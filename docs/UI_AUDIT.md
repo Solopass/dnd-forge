@@ -1,3 +1,5 @@
+> How to use the app: see [USER_GUIDE.md](USER_GUIDE.md). This file is the history of the click-through audit; the last audit was 2026-11-25 (v1.09), so later versions may differ from what it says.
+
 # UI audit — 2026-11-25 (v1.09)
 
 Click-through of the app at 1440×900 (laptop) and 375×812 (phone), in all three layouts (Beyond Classic, Unified Command, Modular Grid) as DM and as Player, plus a code scan. No JavaScript errors were thrown during any of it (the only console errors are the dev server's live-reload socket, see U8).

@@ -1,28 +1,45 @@
-# Sidereroll — Local-First 5e Character Manager & VTT
+# Sidereroll
 
-Offline-first, zero-bloat D&D 5e (2014 SRD 5.1 & 2024 SRD 5.2) character sheet, rules engine, encounter manager, live table sync, and 2D tactical battlemap.
+A local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in your browser. No account and no server: your data stays in the browser's IndexedDB. Works with the 2014 (SRD 5.1) and 2024 (SRD 5.2) rules.
 
-- **Live App (GitHub Pages):** https://solopass.github.io/dnd-forge/
+**Live app:** <https://solopass.github.io/dnd-forge/>
 
-## Quick Start
+## What it does
+
+- Character sheets with a 3-step creator, level-up wizard, rests, spell slots and pact magic, concentration, inventory with party stash, Wild Shape, and D&D Beyond PDF import.
+- Three player layouts (Beyond Classic, Unified Command, Modular Grid with editable blocks) and a DM Studio (campaign binder, world clock, loot and shops, XP, improv generators, world map, soundboard).
+- Compendium with search, filters, duplicate folding across sources, and import from JSON, Markdown, 5e.tools, CSV and PDF, always with a preview first.
+- Content packs installed from GitHub, with a reviewable "Report / fix" layer for mistakes in imported entries.
+- Encounter builder, combat drawer and a battlemap with tokens, fog, vision, templates and scenes.
+- Live Table sync between laptops over WebRTC (no server) or between tabs of one browser.
+
+## Quick start
 
 ```bash
 bun install
-bun run content:validate
-bun run test
-bun run build
-bun run dev
+bun run dev        # http://127.0.0.1:5198
 ```
 
-## Key Features
-- **3 Workspace Modes:** Switch seamlessly between **Beyond Classic**, **Unified Command** (with interactive **Skill Wheel**), and **Modular Grid** (drag/resize widgets + **DM Master Screen**).
-- **Full SRD 5.1 (2014) & SRD 5.2 (2024) Compendium (`3,154` custom-pack entities + built-in packs):** Pre-installed spells (`658`), monsters (`675`), equipment & magic items (`1,058`), and feats/features/traits (`763`), searchable via `Ctrl+K` or `+ Add Spell` / `+ Add Gear` with class + castable-level + CONC/RITUAL filters.
-- **Right-Slot Inspector & Rich 5e Tags:** Click any spell, weapon, inventory item, or feature/feat to inspect full rules text, metadata, `imageUrl` art, clickable `{@damage}` / `{@dice}` / `{@dc}` roll chips, and rollable actions.
-- **Character Manager & 3-Step Creator (`src/components/CharacterManagerModal.tsx`, `src/components/NewCharacterModal.tsx`):** Searchable roster with avatar/monogram cards, `.json` / `.md` export, D&D Beyond PDF import (auto-enriched against SRD packs), and a 3-step creator with Standard Array / Point Buy / `4d6kh3`, subclasses, senses, speeds, languages, and starting SRD spells/gear.
-- **5-Pass Pure Rules Pipeline (`src/engine/rules-math.ts`):** Resolves ASI, proficiency, exclusive AC formulas, multiclass spell slots, Pact Magic (Short Rest) + upcasting + Ritual casting, Short Rest Hit Dice modal, 2014/2024 Exhaustion speed & d20 penalties, and optional house rules (Flanking Advantage/+2, Crunchy Crits, etc.).
-- **Personal & Party Shared Inventory (`src/components/InventoryHub.tsx`):** Containers (`Carried`, `Backpack`, `Bag of Holding`, `Pouch`), quick coin `+`/`-` + `Simplify Coins`, and shared **Party Stash** with live table sync.
-- **2D Tactical Battlemap & Live Table (`src/components/BattlemapModal.tsx`, `src/engine/live-sync.ts`):** 5ft-grid SVG battlemap with token quick-actions HUD (`HP +/-`, Conditions, Inspect), fog/terrain/AoE templates, token portrait art, and WebRTC / BroadcastChannel live sync (party vitals, token claims, target attacks/saves/heals/buffs, and party stash).
+Check your changes with `bun run build` (type-check and bundle) and `bun run test`. Use `bun` for every script.
 
-## Bulk Content Tool & Local GUI
-- **CLI:** `bun run content:convert <file.(pdf|md|txt|csv|tsv|json)> --category <spell|monster|weapon|armor|gear|feat|feature|character> --ruleset <2014|2024>` and `bun run content:validate` (see `src/custom-content/BULK_CONTENT_IMPORT_GUIDE.md`).
-- **Local GUI:** `bun run content:gui` (or launch `launch-content-gui.bat`) opens `http://127.0.0.1:4179` for drag-and-drop conversion, validation, and testing.
+## Documentation
+
+- [User guide](docs/USER_GUIDE.md): how to use everything in the app.
+- [Pack guide](docs/PACK_GUIDE.md): writing, validating and publishing content packs, and the command-line content tools.
+- [AGENTS.md](AGENTS.md): architecture, commands, tests and rules for contributors and AI agents.
+- Pack starter repo: <https://github.com/Solopass/dnd-forge-pack-template>
+- [UI audit history](docs/UI_AUDIT.md)
+
+## Content tools
+
+```bash
+bun run content:validate                    # validate the built-in content
+bun run content:validate --pack <folder>    # check a pack (add --fix for safe repairs)
+bun run content:report --pack <folder>      # quality report
+bun run content:convert <file>              # PDF / Markdown / CSV / JSON to entity JSON
+bun run content:gui                         # local converter page on 127.0.0.1:4179
+```
+
+## Content and licensing
+
+The built-in SRD 5.1 and 5.2 content is used under CC-BY-4.0, as is the Free5e pack. A public pack repository must only contain content you have the right to publish; see the pack guide.

@@ -1,0 +1,259 @@
+# Pack guide: making content for Sidereroll
+
+This guide is for people who write content (spells, monsters, items, feats, characters, campaign notes) and want to load it into Sidereroll. For using the app, see [USER_GUIDE.md](USER_GUIDE.md). For code, see [../AGENTS.md](../AGENTS.md).
+
+There are two ways to bring content in:
+
+1. **A pack**: a GitHub repository with a `pack.json` and content files. Players install it from the app (Packs tab), and it can be updated or removed cleanly. This is the normal route.
+2. **Built-in content** (maintainers only): JSON files in `src/custom-content/` that ship inside the app. See [Built-in content](#built-in-content-maintainers).
+
+You can also paste or upload single files in the app without a pack (see [Importing single files](#importing-single-files)).
+
+## Quick start
+
+1. Open <https://github.com/Solopass/dnd-forge-pack-template> and click "Use this template" (or copy the folder).
+2. Edit `pack.json`, replace the examples with your content, push.
+3. In the app: **Packs (Ctrl+K)** > **SRD & DLC Packs** tab > **Add pack from GitHub** > `your-name/your-repo` > **Add pack** > review the import preview > **Import**.
+
+## pack.json (format `dnd-forge-pack@1`)
+
+```json
+{
+  "format": "dnd-forge-pack@1",
+  "id": "example-pack",
+  "name": "Example Pack",
+  "version": "0.1.0",
+  "author": "Your name",
+  "license": "CC-BY-4.0",
+  "ruleset": "any",
+  "description": "One line about the pack.",
+  "requires": [],
+  "content": ["monsters/*", "spells/*", "items/*", "features/*"],
+  "characters": ["characters/*.json"],
+  "campaign": "campaign.json"
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `format` | yes | Exactly `"dnd-forge-pack@1"`. |
+| `id` | yes | Lower-case letters, digits and hyphens, starting with a letter or digit, up to 63 characters. Namespaces your entity ids. |
+| `name` | yes | Display name; also the default "source" label of entries. |
+| `version` | yes | Your own version text (a number is accepted and read as text). |
+| `author`, `license`, `description` | no | Text. Shown in the Packs list (`license`). |
+| `ruleset` | no | `"2014"`, `"2024"` or `"any"`. `"2014"`/`"2024"` becomes the default ruleset for entries that do not state one. |
+| `requires` | no | Ids of other packs this one builds on. Informational: if one is not installed, references into it are skipped with a warning. |
+| `content` | one of the three | File paths or globs of content files. |
+| `characters` | one of the three | File paths or globs of character files. |
+| `campaign` | one of the three | A file path (campaign binder entries). |
+
+Paths are relative to the repo root. Absolute paths, drive letters and `..` are rejected. Globs: `*` matches within a folder, `**` across folders, `?` one character. Every problem in `pack.json` is reported with the field it concerns.
+
+Without a `pack.json` the pack doctor (below) treats every `.json`, `.md`, `.markdown`, `.csv`, `.tsv` and `.txt` file as content ("loose files"). An old `campaign-pack.json` (v0 manifest) is still read.
+
+## Folders
+
+The layout is free; `pack.json` lists what to read. The template uses:
+
+```
+pack.json
+monsters/   spells/   items/   features/   characters/   images/
+```
+
+The category of an entry comes from the entry itself (`"category"`). Where the file cannot say (Markdown statblocks, CSV), the **folder or file name** is used as a hint: a path containing `spell` gives spells, `monster`/`creature`/`bestiary` monsters, `feat` feats, `background` backgrounds, `species`/`race` species, `infusion` infusions, `feature`/`class` features, `weapon` weapons, `armor`/`armour` armor; anything else is gear. Keep Markdown statblocks in a folder named `monsters/`.
+
+README, LICENSE, CHANGELOG, CONTRIBUTING and CODE_OF_CONDUCT files are skipped; images and other binaries listed under `content` are skipped with a warning.
+
+## Supported file formats
+
+The importer looks at what is in the file, not at its extension. Every format ends in one of three states per entry: accepted, accepted after automatic repair (listed as notes), or rejected with a reason. Nothing is half-imported.
+
+- **Sidereroll JSON**: one object or an array per file. Minimal entries:
+
+  ```json
+  { "id": "my-pack:steady-hands", "name": "Steady Hands", "category": "feat", "ruleset": "2014",
+    "entries": ["Text of the feat."] }
+  ```
+
+  A spell with a rollable attack:
+
+  ```json
+  { "id": "my-pack:spark-thread", "name": "Spark Thread", "category": "spell", "ruleset": "2014",
+    "spellLevel": 1, "castingTime": "1 action", "range": "30 feet", "components": "V, S",
+    "duration": "Instantaneous", "concentration": false, "ritual": false,
+    "activities": [{ "id": "act-spark", "name": "Spark Thread", "type": "attack",
+      "actionEconomy": "action", "attackAbility": "int", "damageFormula": "2d6", "damageType": "lightning" }],
+    "entries": ["Make a ranged spell attack. On a hit the target takes 2d6 lightning damage."] }
+  ```
+
+  A monster needs `monsterMeta`:
+
+  ```json
+  { "id": "my-pack:lantern-moth", "name": "Lantern Moth", "category": "monster", "ruleset": "2014",
+    "monsterMeta": { "ac": 12, "hp": 9, "dexModifier": 2, "cr": "1/8", "size": "small",
+      "speeds": "10 ft, Fly 40 ft", "senses": "Darkvision 60 ft, Passive Perception 12" },
+    "activities": [{ "id": "act-flutter", "name": "Dusting Wing", "type": "attack",
+      "actionEconomy": "action", "attackBonusFormula": "4", "damageFormula": "1d4+2", "damageType": "bludgeoning" }],
+    "entries": ["A fist-sized moth whose abdomen glows like a shuttered lantern."] }
+  ```
+
+  Categories the app knows: spell, weapon, armor, shield, gear, feat, feature, monster, background, species, infusion (and characters, below). Use the template repo's example files as the reference for field names.
+- **5e.tools JSON** (spell, monster, item, feat bundles and base-item lists).
+- **Markdown**: a statblock (`**Armor Class** 12`, `**Hit Points** 27`, ability line, `**Challenge** 1`, `***Name.*** *Melee Weapon Attack:* +4 to hit ... 9 (2d6 + 2) necrotic damage.`), or a page with `# Name` followed by `Type: weapon`-style lines and text, or Free5e-style Markdown (`[_metadata_:...]` lines, tables).
+- **CSV / TSV**: tables of gear, weapons, armor or spells (quote-aware; cells may contain commas and line breaks).
+- **Backup bundles** (a Sidereroll "Export Full Backup" file) are recognised, but belong in the app's import, not in a pack.
+
+Odd values are repaired on import and listed as notes: fractional or "CR 5 (1,800 XP)" challenge ratings, dice written "1d8 + 3", 5e.tools tags such as `{@b x}`. Entries the importer cannot understand are rejected with a reason (for example a monster with no `monsterMeta`, an unknown category).
+
+Rolls: `damageFormula`, `attackBonusFormula`, `saveDcFormula` and `upcastDicePerLevel` use dice formulas such as `2d6+4`; ability tokens look like `@str` (the autofix turns `2d6+STR` into `2d6+@str`).
+
+## Ids and namespacing
+
+- Give entries an `id` of the form `<pack id>:<slug>` (`my-pack:lantern-moth`) when you want stable ids. Characters refer to items, features and spells by id.
+- Entries **without** an id get `<pack id>:<slug of the name>` at install time. Two entries with the same name in one pack get the category (and then a counter) appended.
+- Ids must be unique inside the pack. Two packs can both contain an "Alert" because the ids differ.
+- Every installed entry remembers its pack (`packId`, `packVersion`, `packRef`), so uninstalling removes exactly that pack's entries.
+
+## Characters
+
+Character files are JSON (one character or an array). The simple shape the template uses:
+
+```json
+{ "id": "my-pack:char-mira", "name": "Mira Lampwright", "ruleset": "2014", "level": 1,
+  "species": "Human", "background": "Guild Artisan",
+  "classes": [{ "name": "Fighter", "level": 1, "hitDie": "d10" }],
+  "abilities": { "str": 15, "dex": 13, "con": 14, "int": 10, "wis": 12, "cha": 8 },
+  "hp": { "current": 12, "max": 12, "temp": 0 }, "ac": 16, "speed": 30, "proficiencyBonus": 2,
+  "savingThrows": ["str", "con"], "skills": ["athletics", "perception"],
+  "equipment": ["my-pack:travelers-lamp"], "features": ["my-pack:feat-steady-hands"], "spells": [] }
+```
+
+Entries in `equipment`, `features` and `spells` are entity ids. They are resolved in this order:
+
+1. the pack's own entities (by the id written in the file, or by the id the install will give it: `<pack id>:<id>`),
+2. packs listed in `requires` that are installed,
+3. the rest of the compendium (SRD, other packs).
+
+A reference that cannot be resolved is skipped with a warning. A reference into a `requires` pack that is not installed is skipped and reported once per pack ("Required pack ... is not installed").
+
+## Images
+
+`imageUrl` (also read from `image`, `img`, `portraitUrl`, `tokenUrl`) goes through one check in every importer. The first usable value is kept; an unusable one is dropped and the entry still imports without a picture.
+
+| Form | Accepted | Notes |
+|---|---|---|
+| `https://host/pic.png` | yes | Any web host; sent without a referrer. Hotlinked pictures can disappear. |
+| `http://localhost...`, `http://127.0.0.1...` | yes | Development only; any other `http://` is dropped. |
+| `./images/pic.png` | yes | In a pack: turned into the raw GitHub URL of the pack's repo at the pinned commit. `..` is refused. |
+| `data:image/png`, `jpeg`, `webp`, `gif`, `svg+xml` with `;base64,` | yes | What in-app uploads produce. |
+| `javascript:`, `file:`, `//host/...`, root paths (`/img/x.png`), bare file names | no | Dropped. |
+
+- Optional `"artCredit": "Art by Name, CC BY 4.0"` (one line, up to 200 characters) is shown under the picture in the Inspector.
+- A picture that fails to load shows the entry's initials instead.
+- Not built: keeping pack images offline.
+- Only publish art you have the right to publish.
+
+## Licensing (public repos)
+
+A public pack repo may contain only content you have the right to publish: your own work, or material under an open licence (for example the 5e SRD under CC-BY-4.0, with attribution). Text from purchased books belongs in a private repo (the app can read a private repo with a GitHub token; see USER_GUIDE, Packs). Set `license` in `pack.json` to what applies. The template itself is CC-BY-4.0.
+
+## Validating: the pack doctor
+
+Run from a checkout of this app (`bun install` first):
+
+```
+bun run content:validate --pack path/to/your-pack
+```
+
+It reads the folder the way an install does and prints the manifest kind, counts (accepted, repaired, rejected, unreadable), the most common repairs, rejections with reasons, and warnings. Exit code 1 if anything is rejected or unreadable, if `pack.json` has problems, or if nothing could be imported; 0 otherwise. Repaired entries are fine but worth a look.
+
+`bun run content:validate` with no arguments validates the app's own built-in content instead (below).
+
+## Quality report
+
+```
+bun run content:report --pack path/to/pack [--out CONTENT_REPORT.md] [--against other-pack-folder ...]
+```
+
+Writes a Markdown report (to stdout, or to `--out`): a 0-100 score per entry, the most common problems, and entries that clash with the built-in SRD data or with the packs given by `--against`. Scoring only looks at fields the app stores (for example a spell without level, class list, components, range, duration or any activity; OCR-looking names such as glued words). It always exits 0; it is advice, not a gate.
+
+## Safe auto-fix
+
+```
+bun run content:validate --pack path/to/pack --fix
+```
+
+Rewrites **JSON files only** (not `pack.json`, `campaign-pack.json` or files under `characters/`), using an allow-list of repairs that never change meaning:
+
+| Code | What it does |
+|---|---|
+| `cr-fraction` | Challenge rating `0.25`, `0.5`, `"CR 5"`, `"5 (1,800 XP)"` becomes `"1/4"`, `"1/2"`, `"5"`. |
+| `dice-format` | `"1d8 + 3"`, `"1D8"` becomes `"1d8+3"`; `"2d6+STR"` becomes `"2d6+@str"`. |
+| `id-slug` | An entity without an id gets `<pack id>:<slug of name>` (skipped when the name would clash). Needs a manifest. |
+| `format-tags` | 5e.tools tags `{@b x}`, `{@atk mw}`, `{@filter ...}` in text become plain text (roll tags stay). |
+| `encoding` | Removes a byte-order mark and CRLF line endings; the file is rewritten as 2-space JSON with a trailing newline. |
+
+Markdown, CSV and text files are never edited; the command lists those with pending repairs as "fixable by hand". Everything else (unit guesses, dropped fields, category guesses, missing stats) stays a human decision. After fixing, it runs the pack doctor.
+
+## Pack repo workflows (from the template)
+
+The template repo ships two GitHub Actions workflows. Both check out this app (`Solopass/dnd-forge`) and run its CLI against your pack.
+
+- `validate.yml`: on every push and pull request runs `content:validate --pack`, builds the quality report, adds it to the job summary and uploads it as the `CONTENT_REPORT` artifact.
+- `autofix.yml`: weekly (and on demand from the Actions tab) runs `content:validate --pack --fix`, refreshes `CONTENT_REPORT.md`, and opens or updates a pull request from the branch `bot/content-autofix`.
+
+For the auto-fix pull request to be created, enable **Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests** in your pack repo.
+
+## Publishing and installing
+
+1. Push the pack to GitHub (public, or private for content you may not publish).
+2. Tag a release or just use a branch; players can pin with `owner/repo@ref` (a tag, branch or commit).
+3. Players: Packs tab > Add pack from GitHub. DMs: link it under Campaign packs so players get exactly the DM's pinned commit when they join a Live Table.
+
+## Importing single files
+
+Without a pack: **Packs (Ctrl+K)** has tabs for Paste Markdown, 5e.tools / Backup JSON (also accepts `.csv`, `.tsv`, `.md`, `.markdown`, `.txt`) and D&D Beyond PDF. All of them go through the same pipeline and show the import preview first.
+
+## Converting files with `content:convert`
+
+```
+bun run content:convert <input.(json|md|txt|csv|tsv|pdf)> [--category spell|weapon|armor|gear|monster|feature|feat|character]
+                        [--ruleset 2014|2024] [--source "Name"] [--out <file.json>] [--id-prefix custom] [--dump-text]
+```
+
+- JSON, CSV/TSV and Markdown/TXT are converted to Sidereroll entity JSON (multi-entry Markdown is split on `---` or `#` headings).
+- PDF: a D&D Beyond character sheet is read from its form fields; with `--category monster` (or another category) running text is extracted and statblocks are parsed. `--dump-text` saves the raw extracted text next to the output so you can check multi-column layouts.
+- Without `--out`, the file is written into this app's `src/custom-content/` tree. For a pack, pass `--out path/to/pack/monsters/name.json`.
+- The conversion is verified (duplicate ids, monsters without `monsterMeta`) and the command exits 1 on errors.
+- PDF statblock extraction exists only here in the CLI; the in-app PDF tab reads D&D Beyond character sheets only.
+
+`bun run content:gui` starts a local page on `http://127.0.0.1:4179` with drag-and-drop conversion (`launch-content-gui.bat` does the same on Windows).
+
+## Built-in content (maintainers)
+
+JSON files in `src/custom-content/` are bundled into the app:
+
+| Content | Folder |
+|---|---|
+| Spells | `src/custom-content/spells/*.json` |
+| Weapons, armor, shields, magic items, gear | `src/custom-content/items/*.json` |
+| Monsters / NPCs | `src/custom-content/monsters/*.json` |
+| Feats, class features, traits, infusions | `src/custom-content/features/*.json` |
+| Pre-built characters | `src/custom-content/characters/*.json` |
+| Pictures | `public/images/...`, referenced as `./images/...` |
+
+Each file is one object or an array. Prefer medium-sized files (for example `spells-2024-level-0-3.json`). `bun run content:validate` checks JSON syntax, duplicate ids across built-ins and custom files, required fields (`name`, `category`, `monsterMeta` on monsters), local `./images/...` files that do not exist under `public/`, and spells/weapons without `activities` (warning). CI runs it before every deploy. Do not commit material you may not publish.
+
+Classes, hit dice, spellcasting progression and subclass grants live in `src/engine/classes.ts` (`CLASS_DEFINITIONS`). A new subclass needs its feature and spell JSON files plus an entry in `subclasses` with `grants` referencing those ids.
+
+## Magic variants (+1 / +2 / +3)
+
+On a sheet, weapons, armor and shields have a Magic bonus (+0 to +3) and an optional custom name. So in a pack, ship the base item and let players set the bonus. Compendium entries named "+N X", "X +N" or "X, +N" are folded into their base item when the base exists (same category and ruleset, name equal after dropping the bonus and a trailing "(note)"): they are hidden from search and Add Gear, not deleted. Add a separate "+N" entry only for items with extra effects. The duplicate finder never flags "+N X" as a near duplicate of "X".
+
+## Duplicates and priority (what players see)
+
+Exact duplicates (same normalized name, category and ruleset) are folded into the copy from the highest-priority source: Mine (homebrew, imported, packs) > SRD 2024 > SRD 2014 > Free5e; the order is changeable in Settings. Near duplicates are flagged in the Duplicates tab. Nothing is deleted. To avoid your entry being folded under an SRD copy, give it a different name or set it up as a deliberate variant.
+
+## Fixes
+
+Players and DMs can flag a mistake in any entry and propose a fix in the app; fixes are a separate, reviewable layer and never edit your pack files. See USER_GUIDE, "Report / fix". If your pack changes an entry that has a fix, the fix is shown as "Needs re-review".

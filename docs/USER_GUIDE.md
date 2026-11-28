@@ -1,0 +1,437 @@
+# Sidereroll user guide
+
+Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.19.
+
+Contents
+
+1. [Getting started](#1-getting-started)
+2. [Screen layout](#2-screen-layout)
+3. [Characters](#3-characters)
+4. [Compendium and content](#4-compendium-and-content)
+5. [Packs](#5-packs)
+6. [Combat and encounters](#6-combat-and-encounters)
+7. [Campaign and DM tools](#7-campaign-and-dm-tools)
+8. [Live Table](#8-live-table)
+9. [Settings and themes](#9-settings-and-themes)
+10. [Making content](#10-making-content)
+11. [Troubleshooting and FAQ](#11-troubleshooting-and-faq)
+
+---
+
+## 1. Getting started
+
+**Open the app.** Use the hosted version at <https://solopass.github.io/dnd-forge/>, or run it yourself:
+
+```
+bun install
+bun run dev
+```
+
+then open `http://127.0.0.1:5198` (the dev server listens on 127.0.0.1 only). Use `bun` for every script.
+
+**Where your data lives.** Everything is stored in your browser's IndexedDB (database `dnd-forge-local-db`): characters, the compendium, encounters, campaigns, battlemap scenes, duplicate decisions, content fixes and installed packs. Some preferences are in localStorage (layout, theme, source priority, GitHub token, Live Table tab). There is no account and no server. Because the data is per browser and per site address, the hosted app, `127.0.0.1:5198` and another browser each have their own separate data. Clearing site data deletes it, so keep backups.
+
+**Backups.** Settings (More ▾ > Settings) > *Print & Data Export*:
+
+- **Export Full Backup (.json)** writes every table listed above into one file (`dnd-forge-backup-<time>.json`).
+- **Restore Backup (.json)** reads a backup (or any importable file) and merges it into what you already have, after showing the import preview (section 4). It does not wipe your data first.
+- **Export Active Character (.json)** writes only the current character.
+- **Print / Save Character Sheet PDF** opens the browser's print dialog for the sheet.
+
+**First start.** The built-in SRD content is loaded into the compendium. On the first start the app also tries to download the Free5e pack from GitHub (needs internet; it is marked done after one success, and if it fails it simply tries again on the next start, or you can press Sync Free5e in the Packs dialog).
+
+**Offline and install.** The hosted app registers a service worker (`sw.js`) that caches the app shell so it can start without a connection after the first visit. It can be installed as a PWA from the browser. GitHub features (packs, Free5e sync, repo sync) need a connection. Live Table over WebRTC needs both laptops online to connect (section 8).
+
+---
+
+## 2. Screen layout
+
+### Header
+
+- **Left:** the SIDEREROLL badge with the version. In DM role: the **Active campaign** selector, **Party (n)** (opens the character manager) and **Encounter Forge** (opens the Encounter Builder). In Player role: the **Active character** selector, **Roster (n)**, **+ New**, **Level Up**.
+- **Center:** the **DM / Player** switch (the DM option is disabled while you are connected to a table as a player), then either **DM Studio / Tactical Battlemap** (DM role) or the three layout buttons **Beyond Classic / Unified Command / Modular Grid** (Player role).
+- **Right:** **Edit Blocks** (Modular Grid, Player role only), **Packs (Ctrl+K)**, **Live Table** (shows the number of people while connected), Undo and Redo buttons, and **More ▾**.
+- **More ▾ menu:** Themes (Theme Studio), Rules (2014 / 2024 / Custom, opens the ruleset dialog), Battlemap (Player role only; in DM role the DM Studio covers it), Keyboard Shortcuts & Tips, Settings.
+
+### DM role and Player role
+
+The role switch is saved in your browser. **DM** shows encounter, monster and campaign controls. **Player** shows the sheet, dice and your own token and hides monster tools. When you connect to a table as a player, the app forces Player role. A DM can preview what players see with the Player View toggle in the combat drawer and the battlemap (Player View: monster HP is replaced by a health label and hidden combatants are not shown).
+
+### The three player layouts
+
+All three layouts share the same panels, so a fix to one panel applies everywhere.
+
+- **Beyond Classic:** a character-sheet layout modelled on D&D Beyond: a vitals column, the actions board with tabs for Actions, Spells, Inventory and Features & Notes, and the combat column. DM/VTT tools open as dialogs. On narrow screens it switches to tabs (Vitals & Skills, Actions & Spells, Combat & Encounter).
+- **Unified Command:** a left rail with *Play Sheet*, *DM Studio* (DM role) and *Tactical VTT*, plus shortcuts for the character builder, the gear drawer, the Encounter Builder and Packs. The skills block here offers a Wheel or List view (the Skill Wheel exists only in this layout).
+- **Modular Grid:** a grid of blocks you can rearrange. The blocks are: HP, AC, Init & Speed; Abilities & Saves; Skills & Passives; Conditions & Defenses; Actions & Combat Buffs; Pinned Favorites; Spell Slots & Spells; My Inventory & Coins; Party Shared Inventory; Features & Notes; Encounter & Turn Tracker; Tactical Mini VTT; Dice & Combat Log; DM Campaign & Clock; DM Party Stash & Gold (the last two show "DM-only widget" for players). **Edit Blocks** opens a toolbar where you can load a layout preset (Balanced Commander, Combat & Mini VTT, Spellcaster Grimoire, DM Master Screen, plus your own), save the current layout under a name, move blocks earlier/later, resize by dragging (width, height or corner), set a height preset (Auto, Compact, Tall) and an accent tint (Standard, Brand, Gold), and hide blocks and bring them back from the "Hidden blocks" list.
+
+### DM Studio
+
+In DM role the main area is the DM Studio with a left rail of tabs and a party strip (each character's AC, HP, passive Perception and an **Open Sheet** button):
+
+| Tab | What it is for |
+|---|---|
+| Party & Sync | Party overview, one-click Live Table roll prompts, Campaign packs, external GitHub repo link |
+| Campaign Binder | Notes, handouts, NPCs, locations, quests |
+| World Clock | Clock, weather, light and spell timers, downtime projects |
+| Loot & Shops | Treasure roller, party treasury and stash, merchant shop generator |
+| DM Screen | Searchable quick-reference rules table |
+| Party XP & Milestones | XP awards and milestone level-ups |
+| Improv | NPC, tavern and random-encounter generators |
+| World Map | Map image with pins |
+| Soundboard | Ambient loops and sound effects |
+| Tactical Battlemap | The battlemap, full size |
+
+The combat drawer (section 6) sits beside the stage.
+
+### Status console and dice tray
+
+The bar at the bottom is the status console: a log of rolls and actions (it is where the app reports feedback instead of pop-up alerts), with a size control (normal, expanded, collapsed), a Clear button, quick dice buttons (d4, d6, d8, d10, d12, d20, d100) and a **Dice tray** field that takes expressions such as `2d6+4`, `4d6kh3`, `1d20+9`. Toasts appear briefly for important results.
+
+### Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+K (Cmd+K) | Open or close the Packs / Compendium dialog |
+| Ctrl+Z / Ctrl+Y (also Ctrl+Shift+Z) | Undo / redo the last sheet or combat edit (ignored while typing in a text field) |
+| Arrow keys | Nudge the selected battlemap token by one cell |
+| Esc | Close the open dialog or the More menu |
+
+The same list is in More ▾ > Keyboard Shortcuts & Tips.
+
+---
+
+## 3. Characters
+
+### Creating a character
+
+**+ New** (Player role) or **+ New Character** in the character manager opens a 3-step creator:
+
+1. **Origin:** name, ruleset (2014 or 2024), class, species, background, starting level, optional subclass, alignment, optional avatar/portrait URL.
+2. **Abilities:** base scores by Standard Array, Point Buy (27 points), or Roll 4d6 keep highest 3, with a Reset (8s) button.
+3. **Gear:** pick starting spells and gear from the compendium for the chosen ruleset (search box).
+
+Classes, species and backgrounds come with presets that fill proficiencies, features and starting items.
+
+### Roster and manager
+
+Party / Roster opens the manager: a searchable list (name, class or species) of character cards. Per card: **Switch**, **Builder** (the full character builder with multiclass level-up), **Duplicate**, **JSON** (download that character), **Push Repo** (only when a campaign repo is linked; see section 7) and **Delete** (asks to confirm). Top buttons: **+ New Character**, **Import D&D Beyond PDF**, **Import JSON**.
+
+### Importing and exporting characters
+
+- **Import JSON:** a character exported from Sidereroll, or a simple-shape character. A file that is not valid JSON, or has no name or classes, is rejected with a message in the status console and a toast.
+- **Import D&D Beyond PDF:** upload a character sheet exported from D&D Beyond ("Export to PDF"). The app reads the PDF's form fields (name, species, classes and levels, ability scores, HP, AC, saves, skills, weapons, spells) locally in the browser and enriches them against the compendium. It goes through the import preview.
+- **Export:** the JSON button on a card, Settings > Export Active Character, or Live Table > Share / Export Character (download, or copy a share code that starts with `DFC1:`; paste a share code to import).
+
+### Vitals
+
+The vitals column (or the "HP, AC, Init & Speed" block) holds:
+
+- **HP:** quick buttons -5, -1, +1, +5; an exact amount field with Damage / Heal; half and double damage buttons (resistance / vulnerability); **Temp HP** field with Set Temp; the Hit Die readout. Damage is absorbed by temp HP first.
+- **Death saving throws** with a **Roll Death Save** button, shown when HP is 0.
+- **AC:** click to see the AC math or set a manual override (Reset clears it). **Init:** click to roll initiative and join the active combat. **Speed / senses:** click to edit walk, fly, swim, climb, burrow speeds and senses.
+- **Heroic Inspiration** toggle and **Exhaustion** (+/- buttons; the 2014 six-tier table or the 2024 linear -2 per level rule, depending on your ruleset settings, applies the penalties to d20 rolls and speed).
+- **Conditions:** pick one from "Add condition..." and use Toggle Cond; active conditions show on the sheet and in combat.
+- **Defenses:** edit resistances, immunities and vulnerabilities by damage type.
+- **Abilities & saves** table (score, check, save) and **Skills** (a list; Unified Command can also show a wheel), with a filter box and a "Prof Only" toggle.
+- **Resource pools:** spell slots, pact slots and class resources (clickable pips), and a form to add a custom pool (name and max).
+
+### Rests and hit dice
+
+- **Short Rest** opens a dialog to spend hit dice: choose how many, it rolls them and adds your Constitution modifier. Pact Magic slots return on a short rest.
+- **Spend Hit Die** is the quick single-die version.
+- **Long Rest** restores full HP, spell slots, long-rest resource pools, and reduces exhaustion by one.
+
+### Level up
+
+**Level Up** opens a wizard: pick the class to advance (or a new class to multiclass), optionally auto-add matching SRD subclass features and domain/oath spells, take an Ability Score Improvement (+2 to one score or +1/+1) or a feat (searchable list), and choose new spells from the class list. Spell picks are filtered by class: spells with no class information only appear when "All classes" is ticked. The Artificer is not in the SRD and has no spell list unless you add one as content.
+
+### Casting and the actions board
+
+The center column is the actions board with tabs **Actions**, **Spells**, **Inventory** and **Features & Notes**, a filter box, and **+ Add Spell** / **+ Add Gear** (open the compendium on that category).
+
+- Filter pills: all, attack, save, heal, summon, concentration. A roll mode switch sets disadvantage, normal or advantage for the next roll.
+- Each action or spell has roll buttons for attack, damage, save DC or healing, built from its activities. Spells show CONC and RITUAL badges.
+- **Slots and upcasting:** casting a leveled spell spends a slot; choose the slot level to upcast (the extra dice are added). **Ritual** casts a ritual spell without spending a slot. Pact slots are listed separately (short-rest recovery). The Spells tab can show all known or prepared only.
+- **Combat buff toggles:** Bless (+1d4 to attacks), Rage (+2 damage), Sneak Attack dice, and Divine Smite with a slot level selector.
+- **Concentration:** concentration spells are marked, and in combat an active concentration effect can be dropped; taking damage while concentrating prompts a Constitution save DC (see section 6).
+- **Weapon Mastery:** under the 2024 ruleset, Mastery badges and Graze/Topple effects apply in combat.
+- **Inspector:** clicking any spell, weapon, item or feature opens it in the inspector panel with full text, picture, clickable `{@damage}`, `{@dice}` and `{@dc}` roll chips, and rollable actions. **Remove from Sheet** is there too.
+
+### Inventory
+
+- **Containers:** each item can be Carried, in a Backpack, Bag of Holding or Pouch.
+- **Currency:** quick coin adjust and **Simplify Coins** (converts copper, silver and electrum into the fewest platinum/gold/silver/copper coins).
+- **Attunement:** items that require attunement have an Attune toggle; the header shows Attuned n/3.
+- **Magic bonus and custom name:** in the item inspector, weapons, armor and shields have a **Magic bonus** select (+0 to +3), added to attack and damage rolls (weapons) or to AC (armor, shields), and a **Name** field. The shown name is the custom name, otherwise "+N <base name>".
+- **Party stash:** "Send 1 to Party Shared Inventory" moves an item to the shared stash; **+ Stash** adds a free-text item. The stash and party gold sync over the Live Table. DMs distribute it from the Loot & Shops tab (section 7).
+- **Custom items and spells:** the gear/spell drawer lets you create a homebrew item, spell, weapon, armor, shield, feat or gear on the spot (name, category, action economy, activity type, damage and so on) and optionally add it straight to the sheet.
+
+### Wild Shape and avatars
+
+- **Wild Shape** (vitals column) lets you pick one of the built-in SRD beast forms (shown with AC, HP and speed) and **Shift** into it; the form's attacks replace yours until you press **Revert Form**.
+- **Avatar:** click the character crest in Beyond Classic to upload a picture; it is also used as the battlemap token portrait. Uploads are shrunk in the browser (section 4, Images).
+
+---
+
+## 4. Compendium and content
+
+### Searching
+
+Press **Ctrl+K** (or the Packs button). The dialog "Compendium, SRD Packs & Importers" has tabs: Compendium, SRD & DLC Packs, D&D Beyond PDF, Paste Markdown, 5e.tools / Backup JSON, Duplicates and Fixes.
+
+In the **Compendium** tab type to search names and text (search tokens cover name, category, source, ruleset and text). Filters:
+
+- **Category** pills, **Ruleset** pills (2014 / 2024 / other), and "custom only" (homebrew, DLC and repo-synced content).
+- For spells: **level** pills, **CONC** and **RITUAL** pills, and a class-castable pill (for example "Wizard (≤ L3)") that limits to spells your class can cast at your current slot level. When you open the dialog from **+ Add Spell** this filter starts on.
+- Each result can be added to your sheet (or, in DM role for monsters, spawned into the encounter; monsters are marked "DM Only" in Player role).
+
+### Sources and priority
+
+Entries come from: **Mine** (homebrew, things you imported, and any installed pack other than Free5e), **SRD 2024** (SRD 5.2), **SRD 2014** (SRD 5.1) and **Free5e**. Priority order is **Mine > SRD 2024 > SRD 2014 > Free5e** by default. Change it in Settings > *Duplicate Source Priority* (Up / Down buttons, Reset to default). It is saved in your browser.
+
+The SRD 5.1 and 5.2 content is used under CC-BY-4.0; Free5e is CC-BY-4.0.
+
+### Duplicates
+
+- **Exact duplicates** (same name ignoring case, accents, punctuation and spaces, same category and same ruleset) are folded: the highest-priority copy is shown, the others are listed as "also in: ..." in the inspector and result rows, and any class list, description or picture the shown copy lacks is filled in from the others. Nothing is deleted.
+- **Near duplicates** (same category; same name after removing a possessive prefix like "Melf's" or a trailing "(note)", or very similar names; same spell level or CR when both have one) are imported as they are and flagged in the **Duplicates** tab. For each group choose **Keep one**, **Keep both** or **Merge**; **Undo** and **Show resolved** are available. Decisions are saved and included in backups.
+- Names like "+1 Longsword" are treated as magic variants of "Longsword" (section 3, Inventory) and are not flagged as near duplicates.
+
+### Ways to bring content in
+
+All of these first show the **import preview**: "N new, M exact duplicates (will fold into X), K possible duplicates (review)", plus a **pack doctor** section listing repaired entries (with notes) and rejected entries (with reasons). Nothing is written until you press **Import**; **Cancel** discards it. (The one-time Free5e auto-sync at startup skips the preview.)
+
+| Path | Where | Accepts |
+|---|---|---|
+| JSON / batch | Compendium dialog > 5e.tools / Backup JSON | One object or an array mixing entities and characters; characters may use the app's shape or a simple shape |
+| Markdown paste | Paste Markdown tab | Statblocks (AC, HP, CR, size, speed, saves, attacks and save actions), spells, weapons, armor; stable ids so re-pasting replaces |
+| 5e.tools / backup | 5e.tools / Backup JSON tab | 5e.tools datasets (spell, item, feat, monster, base items) and Sidereroll backup bundles |
+| CSV / TSV | same tab (also `.md`, `.markdown`, `.txt`) | Simple tables of gear, weapons, armor, spells |
+| D&D Beyond PDF | D&D Beyond PDF tab, or Import in the manager | A character sheet PDF |
+| GitHub pack / Free5e | SRD & DLC Packs tab | See section 5 |
+
+PDF *statblocks* (monster books) can only be converted with the command-line tool (section 10).
+
+Odd values are repaired on import and noted: fractional or text challenge ratings, dice like "1d8 + 3", 5e.tools tags. Entries that cannot be understood (an unknown category, a monster without stats, an unusable character) are rejected with a reason in the console log.
+
+### Report / fix
+
+Imported and built-in entries can contain mistakes. Instead of editing the source data, flag it:
+
+1. Press **Report / fix** on a compendium result or in the item inspector.
+2. Edit the name, text, spell level, range, attack bonus, damage formula and type, save ability and DC, or CR / AC / HP for monsters. The form is prefilled; a note ("what is wrong?") is required.
+3. Saving creates a **proposed** fix that stores only the changed fields plus a hash of the original entry.
+
+In the **Fixes** tab (the tab shows a count of proposed fixes):
+
+- Statuses: **proposed**, **approved**, **rejected**, and **needs re-review** (the original entry changed after the fix was made, for example after a re-import; the fix is not applied until re-approved).
+- The **DM** can approve, reject, or edit then approve, with a before/after diff per field. **Players can propose but not approve.**
+- An approved fix applies everywhere entries are read (search, Add to sheet, level-up picks, new character presets, Encounter Builder, monster picks) and the entry shows a "fixed" badge. Items already on a character sheet keep the values they had when added.
+- **Revert to original** deletes the fix. Stored entries are never edited, so re-imports and resyncs do not remove fixes.
+- **Export fixes / Import fixes** write and read a JSON file (`sidereroll-content-fixes`), so fixes can be shared. Imported fixes arrive as proposed. Backups include fixes.
+- At a Live Table a player's proposed fix is also sent to the host's Fixes queue.
+
+### Images
+
+Entries can have a picture (`imageUrl`), shown in the inspector, the monster statblock and as battlemap token art. Accepted forms: `https://` links, `http://localhost` (development), `./images/...` relative paths (in a pack, resolved to the pack's repo at its pinned commit), and `data:image/...` base64 pictures from uploads. Anything else (`javascript:`, `file:`, root paths, bare file names) is dropped and the entry imports without a picture. A picture that fails to load shows the entry's initials. An optional `artCredit` line shows under the picture.
+
+Pictures you upload (character avatar, token portrait, battlemap, world map, binder entry) are shrunk in the browser: at most 1600 px (512 px for avatars and tokens), converted to WebP (JPEG if the browser cannot), aiming for about 300 KB. SVG and GIF are stored unchanged. Pictures already stored are not touched. The built-in SRD data has no pictures.
+
+---
+
+## 5. Packs
+
+A **pack** is a GitHub repository with a `pack.json` and content files (spells, monsters, items, feats, characters, campaign notes). Installed packs are tracked, so they can be updated or removed cleanly. How to write one: [PACK_GUIDE.md](PACK_GUIDE.md). A ready starter: the template repository `Solopass/dnd-forge-pack-template`.
+
+### Installing, updating, uninstalling
+
+Open Packs (Ctrl+K) > **SRD & DLC Packs** tab > *Installed packs*.
+
+- **Add pack from GitHub:** type `owner/repo`, `owner/repo@ref` (a tag, branch or commit), or a github.com URL (a `/tree/<ref>` URL works). Press **Add pack**. The app reads the repo and shows the import preview; press Import to finish.
+- Each installed pack shows its name, version, short commit id, number of items, repo and license. **Check for update** compares with the repo (Up to date / Update available / Could not check); **Update** (when available) shows the preview again.
+- **Uninstall** asks for confirmation ("Remove its N entries") and removes exactly the entries that came from that pack. Characters you created stay.
+- The tab also lists the built-in SRD packs and the Free5e pack with **Sync Free5e** / **Re-sync Free5e** and **Re-sync All**.
+
+### Campaign packs (DM)
+
+In DM Studio > Party & Sync, **Campaign packs** lists the packs your campaign uses, pinned to a commit. Players who join your Live Table get exactly those commits.
+
+- **Link a GitHub pack** (`owner/repo[@ref]`) or **Add to campaign** from a pack you already installed.
+- A pack shows its commit; if it says "Not pinned", press **Update to latest** to pin the current commit. **Update to latest** later moves the pin forward (and updates your own copy).
+- **Enable / Disable** keeps a pack linked but stops sending it to players. **Remove from campaign** unlinks it; it does not uninstall it.
+- Only enabled and pinned packs are sent.
+
+### What players see
+
+When a player joins a table, the host's campaign packs are installed on the player's browser at the pinned commits (marked "Campaign" in their Packs list). The player's Packs tab lists any pack that did not sync with a reason ("needs access", "could not reach GitHub", or an error) and a **Retry** button.
+
+### Private repos and tokens
+
+To read a private pack repo, or to push to a repo, add a GitHub fine-grained personal access token (Contents: Read, and Write for pushing) in Settings > *GitHub Campaign Repo Sync*. It is stored only in this browser's localStorage and sent only to GitHub. Players of a private campaign pack need their own access (a token, or a collaborator invitation to the repo).
+
+---
+
+## 6. Combat and encounters
+
+### Encounter Builder
+
+**Encounter Forge** (DM header) or Unified rail opens "Encounter Builder & Monster Forge".
+
+- **Encounter Builder tab:** search monsters by name, filter by CR tier (CR 0-1, 2-5, 6-12, 13+), ruleset and size; **+ Stage** adds a monster to the staging list (click a staged entry to remove one). The builder shows XP and an encounter difficulty rating for your party. **Save Preset** stores the staged group under a name; **Load** brings back saved presets. The launch button spawns the monsters into the active encounter and flashes the Roll Initiative alert.
+- **Custom Monster Forge tab:** name, CR, size, DEX, speeds, a primary attack (name, attack bonus, damage, damage type) and notes. **Save to Compendium & Spawn** or **Save to Compendium Only**.
+
+### The combat drawer
+
+The drawer holds the active encounter: **+ New**, duplicate, delete, an encounter selector, and:
+
+- **+ Party** adds every saved character; **Roll All Init** rolls d20 plus Dexterity for everyone; **Start! (Roll Init)** sends the Roll Initiative alert (and your optional alert sound, Settings) to connected players; **Next Turn** advances the turn, round counter and effect timers; **Reset** clears monsters and summons and returns to Round 1; **Builder / Forge** opens the Encounter Builder; **Battlemap** opens the map.
+- **Per combatant:** initiative, turn marker, HP bar and HP controls (Damage with Enter, Heal), conditions (Add condition + `+Cond`), move up/down in turn order, size (T/S/M/L/H/G, which sets the token's cell footprint), **Hide / Reveal** (hidden combatants are invisible in Player View and on the player battlemap), **Stats** (full statblock) and **Remove**. At 0 HP a "0 HP" badge shows.
+- **Targeting:** **Target** marks a combatant as the target; actions with a **Roll** button roll the attack or save against the selected targets and apply damage, healing or buffs. **Clear Targets** resets. This also works from the battlemap.
+- **Attacks and saves:** an attack roll hits if it meets the target's AC (a natural 20 always hits and doubles the damage dice, a natural 1 misses); resistances, immunities and vulnerabilities of the target are applied, and 2024 Weapon Mastery notes are shown. A save action rolls 1d20 plus the target's Dexterity modifier for each target against the DC (default 13 when the action states none); a pass takes half damage, a failure full damage.
+- **Concentration:** casting a concentration spell records it; damage to a concentrating combatant raises a Constitution save prompt (DC 10 or half the damage, whichever is higher). **Drop Conc** ends it.
+- **Effect timers:** add a named effect with a duration in rounds (+Timer); remaining rounds tick down on each new round.
+- **Legendary actions and recharge:** monsters with legendary actions show an LA counter with spend buttons; abilities with recharge can be toggled or rolled.
+- **Spawn:** search the SRD monsters (name, CR) or add a custom NPC with name, AC, HP, CR.
+
+### What players see
+
+In Player role or Player View: only your own and other PCs' exact HP; monsters show a health label instead of numbers (Down, Critical at 25% or less, Bloodied at 50% or less, Wounded at 75% or less, Healthy); hidden combatants and the encounter management controls are not shown; monster tools (spawn, Builder) are not available.
+
+### Battlemap
+
+Open it from the DM Studio's **Tactical Battlemap**, the Unified rail's Tactical VTT, or More ▾ > Battlemap (Player role). It is a 5-foot grid drawn in SVG.
+
+- **Modes:** Move, Target, Measure, Ping, Sketch (with ink colour). Arrow keys nudge the selected token one cell.
+- **Tokens:** click a token for a quick-action HUD (HP +/-, Conditions, Inspect), set a **portrait** (Upload Portrait / Clear Portrait; characters' avatars are used automatically; monsters use their entry's picture) and a **Vision (ft)** radius.
+- **AoE templates:** Sphere 20ft, Cone 15ft, Line 30ft, Cube 20ft (dropdown); clear templates when done.
+- **Fog and terrain:** brush dropdown with Fog Paint, Fog Reveal, Wall, Difficult Terrain, Erase Terrain; **Fog All** covers the whole map.
+- **Vision:** the **Vision ON/OFF** toggle turns on dynamic line-of-sight (walls block sight, token vision radius limits it); with it on, **Auto-Reveal** removes fog where a PC has seen.
+- **Map:** upload a map image or load a preset map; set columns, rows, grid opacity, background scale and offset; zoom in/out.
+- **Scenes:** **Save Scene** stores the current map, fog and terrain under a name; **Load Scene** / **Del Scene** reuse them.
+- **Player View ON/OFF** previews what players see. **Pop-Out Screen** opens a second window of the same browser (it receives updates through the browser's BroadcastChannel) to put on a second monitor or TV.
+- Players may move their own token (they claim one in the Live Table dialog).
+
+---
+
+## 7. Campaign and DM tools
+
+All in DM role (DM Studio tabs; the same tools appear as Modular Grid blocks and dialogs in other layouts).
+
+- **Campaigns:** the header selector switches campaigns; the campaign bar has new, rename and delete, shows the world clock and weather, **Export .md** (the whole campaign as Markdown) and **Print Session Packet** (a printable page).
+- **Campaign Binder:** entries with a folder (NPCs, Session Recap, Location, Quest, Faction, Player Handout), status (Active, Completed, DM Secret), title, short summary and details. Search box over all entries. A handout can have an image (Attach Handout / Portrait Image) and **Show to Players** sends it to connected players' screens (Hide Handout takes it away).
+- **World Clock & weather:** advance by +1 min, +10 min (dungeon turn), +1 hr (short rest), +8 hr (long rest), +1 day; weather menu (Clear Skies, Overcast & Wind, Heavy Rain, Dense Fog, Thunderstorm, Blizzard). **Torch, light and spell timers:** quick adds (Torch 60m, Lantern 6h, Pass without Trace 1h, Mage Armor 8h) or your own label and minutes; they count down as you advance the clock and are removed when they expire. **Downtime, crafting and bastions:** add projects with an owner, title, kind and number of days, +1 Day Progress, Complete, Remove.
+- **Loot & Shops:** the **SRD Treasure & Hoard roller** (roll treasure, then Save to Party Stash); **Party Treasury & Shared Stash** (shared gold with **Distribute All GP**, and **Give to PC** for stash items); a **Merchant Shop Generator** with Give Free. The party stash (shared) is separate from each character's own coin purse.
+- **DM Screen:** a searchable table of quick rules (cover, light, travel, DCs, damage).
+- **Party XP & Milestones:** shows the current encounter's total XP (default award amount; editable) and **Award n XP to the party** (split evenly); a roster table with each character's XP and XP to next level; **Milestone Level-Up (+1 All PCs)** with a confirmation step.
+- **Improv:** **Generate Random NPC**, **Generate Random Tavern** (each with **Save to Binder**), and a **Random Encounter Generator** that rolls an encounter for the party's levels in a chosen environment (Dungeon, Forest, Urban, Underdark), shows its difficulty and XP, and can **Spawn into Active Encounter**.
+- **World Map:** upload a region map, click the map to drop pins (label, kind: location, quest, NPC or danger, optionally linked to a binder entry), select and remove pins, clear the map.
+- **Soundboard:** offline ambient loops (Web Audio) with volume and Stop Ambient; one-shot sound effects; load a local audio file (MP3/WAV/OGG) to play. The optional initiative alert sound URL is in Settings.
+- **Party & Sync:** the party overview and **one-click roll prompts** (Perception, Stealth, Insight, Investigation checks; CON, DEX, WIS saves) with a DC field. They go to Live Table players.
+- **External GitHub repo (legacy sync):** link `owner/repo`, branch and a manifest path (default `campaign-pack.json`); **Sync Repo** pulls the campaign's binder entries, content and characters; **Push Pack** commits this campaign's binder entries and custom content back (needs a token); **Template** downloads a starter manifest. Prefer packs (section 5) for new work.
+
+---
+
+## 8. Live Table
+
+Live Table connects DM and players so vitals, rolls and encounters stay in sync. Open it with the **Live Table** header button. The dialog has a status card (role, room, connected peers) and three tabs; your last tab is remembered.
+
+### Same computer (testing)
+
+For two tabs or windows of the same browser. It uses the browser's BroadcastChannel, so it does not reach other devices. DM tab: enter a room code (a random one like `SIDE-A7K2` is pre-filled) and press **Host Room (DM)**. Player tab: same code, **Join Room (Player)**.
+
+### Remote WebRTC (cross-laptop, no server)
+
+A direct link between two browsers; you copy two codes by chat. The connection uses a public STUN server (Google's) only to discover network addresses; no game data goes through it. It can fail on strict firewalls or mobile hotspots because there is no relay (TURN) server.
+
+DM (host):
+
+1. Click **1. Create WebRTC Invite Code** and **Copy Invite Code** (it starts with `DFO1:`).
+2. Send it to the player.
+3. Paste the player's reply code (`DFA1:...`) into the reply box (step 2 in the dialog).
+4. Click **3. Link Peer**. The status card shows the connected peer.
+
+Player:
+
+1. Paste the DM's invite code into the join box.
+2. Click **Accept Invite & Generate Reply** and **Copy Reply Code for DM**.
+3. Send the reply to the DM.
+4. When the DM links you, the status shows PLAYER.
+
+Repeat the whole exchange for each additional player; a host can have several peers.
+
+### What syncs
+
+- **Players to the host:** your HP, AC, conditions and initiative (party vitals); your rolls in the shared log; your token moves (own token only); your attacks, saves, heals and buffs aimed at combatants; token claims; proposed content fixes; your character when you press **Send My Sheet**.
+- **Host to players:** the encounter state (use **Push Encounter**; it also updates when things change), the Roll Initiative alert, roll prompts, handouts, map pings, the party stash and shared gold, and the host's campaign packs (players install them at the pinned commits).
+- **Roll prompts:** the host's **DM Roll Prompt** card sends a saving throw or skill check with a DC to every player ("Request Roll from Players"), and DM Studio has one-click prompts.
+- **Claim token:** a player selects which PC token on the battlemap they control (the card appears when you are a player and PC tokens exist).
+
+### Share / Export Character
+
+The third tab downloads the active character as JSON, copies a share code (`DFC1:...`), or imports a character from a pasted code.
+
+**Disconnect** ends the session on your side.
+
+---
+
+## 9. Settings and themes
+
+Settings (More ▾ > Settings, "Appearance, Print & Backup Settings") has these cards:
+
+- **Interface layout:** Beyond Classic or Unified Command (Player view only; the Modular Grid is chosen in the header).
+- **Duplicate source priority:** order the sources (section 4).
+- **Theme Studio & modular layouts:** opens the Theme Studio.
+- **Ruleset & house rules:** opens the ruleset dialog.
+- **Color theme & accessibility:** System / Light / Dark; **High Contrast Borders & Labels** toggle; **Dice Roll Sound Effects** on or muted.
+- **Print & data export:** print the sheet, export character, export and restore backups (section 1).
+- **Initiative alert sound (optional):** a URL (`.mp3`, `.wav`, `.ogg`) played on connected players' browsers when the DM presses Start! (Roll Init); **Save URL** and **Test Sound**.
+- **GitHub campaign repo sync (optional):** the personal access token (section 5).
+
+### Theme Studio
+
+Eight built-in themes: Obsidian Forge, Crimson Keep, Parchment Grimoire, Astral Spelljammer, Feywild Emerald, Underdark Neon, Icewind Frost, High-Contrast Tactical. Build a custom theme with colors (live WCAG contrast check), heading, body and monospace fonts, density (compact, comfortable, spacious), corner radius, elevation and background texture; save it by name and delete it later. Modular block layout presets are managed here too. **Share or import setup** exports your theme and layout as a text code (starting `FORGE-UI:`) or setup JSON that another person can paste.
+
+### Rulesets and house rules
+
+More ▾ > Rules shows the preset (2014, 2024 or Custom) and lets you mix: **Exhaustion** (2014 six-tier or 2024 linear -2 per level), **Healing Potions** (Action or Bonus Action), **Weapon Mastery** (enabled or hidden), **Surprise** (2014 skip turn 1, or 2024 disadvantage on initiative), **Flanking** (off, advantage, or +2 to hit), **Critical hits** (standard double dice, or "crunchy": maximize base dice and roll the extra). The rules apply in the sheet math and combat.
+
+---
+
+## 10. Making content
+
+- Write a pack and publish it from a repo: [PACK_GUIDE.md](PACK_GUIDE.md) (pack.json, file formats, ids, images, licensing, validator, quality report, safe auto-fix, workflows).
+- Command-line tools (run from a checkout, with `bun`):
+  - `bun run content:validate --pack <folder> [--fix]` the pack doctor, optionally applying safe repairs.
+  - `bun run content:report --pack <folder> [--out file.md]` the quality report.
+  - `bun run content:convert <file>` converts a PDF, Markdown, CSV or JSON file to entity JSON.
+  - `bun run content:gui` opens a local converter page on `http://127.0.0.1:4179`.
+- The starter repo is `Solopass/dnd-forge-pack-template`.
+
+---
+
+## 11. Troubleshooting and FAQ
+
+**My characters disappeared.** Data is per browser and per address. The hosted app, `127.0.0.1:5198` and another browser each have separate storage, and clearing site data deletes it. Restore from a backup (Settings > Restore Backup).
+
+**How do I move everything to another computer?** Export Full Backup on the old one, then Restore Backup on the new one.
+
+**An import says "rejected".** Open the import preview's pack doctor section: each rejected entry has a reason (unknown category, monster without stats, unusable character). Fix the source and import again, or use the pack validator for packs.
+
+**A spell is missing from my class's list.** Class-filtered spell pickers only show spells that list the class. Free5e spells carry no class lists, so they only show with "All classes". Free5e copies of SRD spells are hidden in favor of the SRD copy.
+
+**Artificer has no spells.** The Artificer is not in the SRD, so its spell list is empty until you add it as content.
+
+**An approved fix did not change my character's item.** Items already on a sheet keep the values they had when added; add the item again to get the fixed version.
+
+**A pack did not sync for a player ("needs access").** The repo is private or does not exist. The player needs repository access or a GitHub token in Settings; they can press Retry in the Packs tab.
+
+**Packs or Free5e sync fails.** They read from GitHub, so they need a connection and are subject to GitHub's request limits; adding a token raises the limit. A missing `campaign-pack.json` on a repo is treated as "no pack" and remembered for 7 days.
+
+**Live Table over WebRTC will not connect.** Make sure the whole code was pasted (they are long), do the steps in order (invite, reply, then link), and that both people have internet. Strict networks can block direct connections, and there is no relay. For testing on one computer use the Same computer tab.
+
+**Players do not see the encounter.** The host needs to press **Push Encounter** in the Live Table dialog after connecting.
+
+**The dev console shows live-reload socket errors.** When using the dev server in the in-app browser pane, the page may be opened as `localhost` while the server listens on 127.0.0.1; open `http://127.0.0.1:5198` instead.
+
+**Undo does not work while typing.** The shortcuts are ignored in text fields so they do not clash with text editing; click outside the field or use the Undo button in the header.

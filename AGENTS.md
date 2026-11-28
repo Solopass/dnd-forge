@@ -1,0 +1,115 @@
+# AGENTS.md
+
+Instructions for any AI agent (Claude, Gemini, local models) working on this repository. Humans: see [README.md](README.md) and [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
+## What this is
+
+Sidereroll (repo `dnd-forge`): a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap. Static single-page app; all data lives in the browser (IndexedDB via Dexie). Public repo: every push to `main` deploys to <https://solopass.github.io/dnd-forge/> (GitHub Pages). Never put secrets, private notes or copyrighted book content in the repo.
+
+Stack: React 19, TypeScript 5.7 (`strict`, `noUncheckedIndexedAccess`), Vite 6, Vitest 2, Dexie 4, pdfjs-dist, PWA (`public/sw.js`). No router, no backend.
+
+## Commands (use bun; do not use npm or npx)
+
+| Command | Purpose |
+|---|---|
+| `bun install` | Install (CI uses `--frozen-lockfile`). |
+| `bun run dev` | Dev server on `http://127.0.0.1:5198` (bound to 127.0.0.1, strict port). |
+| `bun run test` | Vitest, all tests. |
+| `bun run build` | `tsc` type-check, then `vite build`. |
+| `bun run content:validate` | Validate `src/custom-content/**`. With `--pack <dir> [--fix]` = pack doctor / safe auto-fix. |
+| `bun run content:report --pack <dir>` | Pack quality report (Markdown). |
+| `bun run content:convert <file>` | Convert PDF / Markdown / CSV / JSON to entity JSON. |
+| `bun run content:gui` | Local converter page on 127.0.0.1:4179. |
+| `bun run version:bump [small\|medium\|major]` | Bump `src/version.ts` (+0.01 / +0.10 / +1.00). Run before every push. |
+
+**Verify = `bun run build` and `bun run test`, both passing, and for UI work the feature actually exercised in a browser.** Show the command output; do not report "done" from reading code.
+
+CI (`.github/workflows/deploy.yml`, ubuntu): `content:validate`, `bun run test`, `bun run build`, then deploy. A failing test blocks the deploy and the live site stays on the old version. Do not push or merge without the owner's say-so.
+
+## Architecture and layer rules
+
+One-way flow: `components -> state -> engine -> storage`.
+
+- `src/types/`: pure TypeScript interfaces and constants only.
+- `src/engine/`: pure functions. **No React, no DOM, no IndexedDB imports.** All 5e math, parsing, importing, dedupe, pack logic lives here.
+- `src/storage/`: Dexie database (`db.ts`), schema versions, `structuredClone` sanitizing, source priority.
+- `src/state/`: the store (React hooks). Components never touch Dexie directly.
+- `src/components/`: receive resolved view-models (`ResolvedCharacterSheet`) and dispatch semantic actions. **Never embed 5e math or regex parsers in JSX.**
+
+Rules:
+- TypeScript: never introduce `any`; use `unknown` and narrow. Keep `noUncheckedIndexedAccess` clean.
+- Never use `window.alert()`, `window.confirm()` or `window.prompt()`. Route feedback to the status console (`appendLog`) and toasts; use in-page confirm UI.
+- Styling: CSS custom properties from `src/styles/tokens.css` (`#0d1117` base, `#161b22` elevated). Keep numeric readouts aligned with the `.tabular` class. Prefer CSS classes over inline `style={{`; there is an inline-style budget test (below).
+- Servers bind to 127.0.0.1, no CORS `*`.
+
+### Directory map
+
+| Path | What |
+|---|---|
+| `src/App.tsx` | 43 lines: composes `src/components/app/*`. |
+| `src/components/app/` | `useAppUiState.ts` (all UI flags, handlers, keyboard shortcuts), `TopBar.tsx`, `MoreMenu.tsx`, `AppBanners.tsx`, `AppModals.tsx`, `PrintPacket.tsx`, `lazy.ts` (every `lazy()` modal), `panels.tsx` (`buildAppPanels`: panels shared by the layouts), `layouts/{Dm,Modular,Classic,Unified}Layout.tsx`. |
+| `src/components/*.tsx` | Feature components. Biggest: `DmHubModal`, `SummonCombatDrawer` (combat drawer, `CommandPalette` = the Compendium/Packs dialog, `StatusConsole`), `BattlemapModal`, `ModularCanvas`, `VitalsColumn`, `ActionEconomyBoard`. |
+| `src/state/useSheetStore.ts` | Facade (~195 lines). `App` reads state only through `store.x`. |
+| `src/state/store/` | `core.ts` (all `useState`/`useRef`, toasts, log, undo, persist helpers, startup Dexie load) and one slice per feature: `character`, `activities`, `combat`, `battlemap`, `campaign`, `campaign-packs`, `content-import` (all imports, GitHub sync, packs install/update/uninstall), `content-fixes`, `live-table`. Slices are `useXActions(core, deps)`; cross-slice calls come in through `deps`. |
+| `src/state/seed.ts` | Demo character and encounter the app starts with. |
+| `src/engine/import-pipeline.ts` | The one import pipeline: `detectFormat` -> adapters -> `import-normalize.ts` (`sanitizeEntity`: clean, validate, repair one entity) -> `PipelineResult`; also `processPackFiles` and `analyzePackFiles` (pack doctor). |
+| `src/engine/pack-manifest.ts` | `pack.json` v1 parsing (`parsePackManifest`), globs, legacy v0 conversion, id namespacing (`assignPackIdentity`). Types in `src/types/pack.ts`. |
+| `src/engine/compendium-dedupe.ts` | Exact folding ("also in"), near-duplicate detection, source tiers (`sourceTierOf`). Priority setting in `src/storage/source-priority.ts`. |
+| `src/engine/content-fixes.ts` | Reviewable fix layer (patch, hash, apply, status). Types in `src/types/content-fix.ts`. |
+| `src/engine/magic-variants.ts` | "+N X" variants, folded into base items. |
+| `src/engine/image-ref.ts` | The single `imageUrl` accept/resolve check. |
+| `src/engine/content-quality.ts`, `pack-autofix.ts` | Quality scoring/report; safe JSON auto-fix allow-list. Used by `scripts/content-tool.ts`. |
+| `src/engine/campaign-packs.ts`, `campaign-repo-sync.ts` | Campaign pack linking/pinning/table sync; GitHub fetch/push, token (`localStorage` key `sidereroll-github-pat`). |
+| `src/engine/live-sync.ts` | Live Table: `LiveTableMessage` union, BroadcastChannel and WebRTC sessions, invite/reply/share codes. |
+| `src/engine/rules-math.ts`, `combat-machine.ts`, `target-combat.ts`, `classes.ts`, `dice.ts` | Sheet resolution, combat, targeting, class data, dice. |
+| `src/engine/srd-packs.ts`, `custom-content-loader.ts` | Built-in packs; loader for `src/custom-content/**` via `import.meta.glob`. |
+| `src/storage/db.ts` | Dexie database `dnd-forge-local-db`, **schema version 6** (`CURRENT_SCHEMA_VERSION`). Tables: `characters`, `compendium` (indexed incl. `packId`), `encounters`, `campaigns`, `scenes`, `dupDecisions`, `contentFixes`, `packs`. Also `exportFullBundle` / `importBackupBundle`. |
+| `src/custom-content/` | Built-in SRD JSON (spells, items, monsters, features, characters). Large: do not read it whole. |
+| `scripts/` | `content-tool.ts` (validate / report / convert), `content-gui.ts`, `bump-version.ts`. |
+| `docs/` | `USER_GUIDE.md`, `PACK_GUIDE.md`, `UI_AUDIT.md` (history of the 2026-11-25 audit). |
+
+## How to
+
+**Add a store action.** Add it to the matching slice in `src/state/store/<slice>.ts` (state lives in `core.ts`; take cross-slice functions via `deps`), export it from the slice's return, then expose it in the object returned by `useSheetStore.ts`. Update the **inline snapshot of every store key** in `src/state/__tests__/useSheetStore.test.ts` on purpose (an added or removed action changes it). Add a test with `storeHarness.ts` (`setupStore`, `useFreshDatabase`).
+
+**Add a UI panel shared by layouts.** Build the node in `src/components/app/panels.tsx` (`buildAppPanels`) and render it from each layout file that needs it. Never copy the panel into one layout. Lazy-load heavy modals in `lazy.ts`. Update the App render snapshot deliberately (below).
+
+**Add a compendium field.** Add it to the type in `src/types/compendium.ts`; read, clean and validate it in `sanitizeEntity` (`src/engine/import-normalize.ts`) so every importer gets it; add a fixture to `src/engine/__tests__/import-corpus/fixtures.ts` (and extend `validate.ts` `expectValidEntity` when it is an invariant). If users can fix it, add it to the Report / fix editor (`ContentFixEditor.tsx`) and `content-fixes.ts`. If it must survive pack autofix or scoring, see `pack-autofix.ts` and `content-quality.ts`.
+
+**Add an importer format.** Add the value to `DetectedFormat` and a rule to `detectFormat` in `import-pipeline.ts` (detect by content, not extension), parse it in `runImportPipeline` with an adapter in its own engine file, and let the result go through `import-normalize.ts`. Add corpus fixtures and `importers.test.ts` / `import-corpus/*` tests (corpus, fuzz, round-trip). Every in-app import must show the import preview (`stageImport` in `content-import.ts`).
+
+**Change the Dexie schema.** Add a new `this.version(N)` block in `src/storage/db.ts` (never edit an old block), bump `CURRENT_SCHEMA_VERSION`, write an `.upgrade()` if data must change, include the table in `exportFullBundle` / `importBackupBundle` and `BackupBundle`, and add an upgrade test next to `src/storage/__tests__/db-upgrade.test.ts`. Existing user data must load unchanged.
+
+**Add a Live Table message type.** Add a variant to `LiveTableMessage` in `src/engine/live-sync.ts`; send it from the relevant slice via `session.broadcast`; handle it in the message handler in `src/state/store/live-table.ts` (guard by role: many are host-only or player-only); treat received payloads as untrusted (validate shape, see `parseTablePacks`); add a test in `src/engine/__tests__/tabletop-2024-and-live.test.ts` or a store test.
+
+**Change pack format or CLI behavior.** Keep `docs/PACK_GUIDE.md` and the template repo `Solopass/dnd-forge-pack-template` in step.
+
+## Testing rules
+
+- Tests live next to their layer: `src/engine/__tests__`, `src/state/__tests__`, `src/components/__tests__`, `src/components/app/__tests__`, `src/storage/__tests__`, `src/lib/__tests__`, `src/styles/__tests__`.
+- Component, App and store tests need the `// @vitest-environment jsdom` docblock on the first line, and `fake-indexeddb` (`import 'fake-indexeddb/auto'`; `storeHarness.ts` does this). Use `useFreshDatabase()` so each test gets a clean DB and the Free5e auto-sync flag set.
+- The startup load puts ~4,000 compendium entries into Dexie. Wait for it with `src/state/__tests__/compendiumReady.ts` (`expectedCompendiumSize`, `waitForFullCompendiumInDb`) before asserting or snapshotting; never use fixed sleeps.
+- `src/components/app/__tests__/App.render.test.tsx` holds DOM snapshots of 8 layout/role combinations. A snapshot diff after a UI change is expected: **read the diff before running `bun run test -u`, never update blindly.** The version text is normalized (so `version:bump` does not break it) and decimals are rounded to 4 places (float last digits differ between Windows and Linux).
+- `src/styles/__tests__/inline-style-budget.test.ts` caps `style={{` occurrences in `src/**/*.tsx`. Lower the number when you move styles into CSS; never raise it without a real reason (a truly computed value is fine inline).
+- Local-only tests (`src/engine/__tests__/private-material.test.ts`) read the git-ignored `local-content/private-tests.json` and the owner's own files; they skip themselves when the files are missing (CI). Never print book content; counts only.
+- jsdom is pinned to **25**: newer versions break under the Bun runtime ("addEventListener called on an object that is not a valid instance of EventTarget"). Do not bump it.
+- A test that mocks GitHub uses `fakeGithub.ts` / `fakeVersionedGithub.ts`. Never call the real network in tests.
+
+## Content rules
+
+- Never commit purchased or copyrighted material, anything under `DnD content/` or `local-content/` (both git-ignored), or names of private books. Test fixtures are synthetic.
+- Built-in SRD 5.1 / 5.2 and Free5e content is CC-BY-4.0; keep attribution intact.
+- Sources and priority: Mine (homebrew, imports, any installed pack except Free5e) > SRD 2024 > SRD 2014 > Free5e (`sourceTierOf`, user-changeable in Settings). Exact duplicates (normalized name + category + ruleset) fold into the highest tier and nothing is deleted; near duplicates are flagged for review; "+N X" variants are never near duplicates of "X".
+- Pack entity ids are `<packId>:<slug>`; an entity's `packId` / `packVersion` / `packRef` are stamped at install; uninstall removes by `packId`.
+- Character references in a pack resolve against the pack's own entities first, then `requires` packs, then the compendium.
+
+## Gotchas
+
+- **CI differs from Windows:** timing (startup load) and float last digits. Wait on `compendiumReady`, round snapshot decimals.
+- **Content fixes are a separate layer** (Dexie `contentFixes`): an approved fix changes the compendium entry as read, but items already on a character sheet keep the values they had when added.
+- **Artificer has no SRD spell list**: the Level-Up wizard offers it no class spells unless "All classes" is ticked. Free5e spells carry no class lists either.
+- **Known store issues (not fixed):** `adjustHp` / `toggleCondition` compute the next state from closure values while persisting with a functional updater (two calls in one tick can disagree); `recordUndoSnapshot` has a 180 ms throttle that can drop undo steps for fast consecutive actions.
+- **Free5e:** an auto-sync runs once on first start (flag in localStorage `sidereroll-free5e-autosynced`); `campaign-pack.json` 404s are remembered for 7 days.
+- **Targeted saves** (`resolveTargetSaves`) roll 1d20 plus the target's `dexModifier` whatever the save ability.
+- **Dev server HMR:** the server binds 127.0.0.1; opening it as `localhost` in a browser pane gives live-reload socket errors.
+- Version text lives in `src/version.ts`; the PWA cache name is in `public/sw.js`.

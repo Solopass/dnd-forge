@@ -241,6 +241,22 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             store.pushToast(msg, 'warn');
           }}
           onExportMarkdown={(c) => {
+            const profSkills = Object.entries(c.skillProficiencies)
+              .filter(([, level]) => level > 0)
+              .map(([skill, level]) => `${skill.replace(/_/g, ' ')}${level === 2 ? ' (Expertise)' : ''}`);
+            const spells = c.items.filter((it) => it.category === 'spell');
+            const features = c.items.filter((it) => it.category === 'feature' || it.category === 'feat');
+            const equipment = c.items.filter((it) => it.category !== 'spell' && it.category !== 'feature' && it.category !== 'feat');
+            const detailLines = [
+              c.details?.alignment ? `- **Alignment:** ${c.details.alignment}` : '',
+              c.details?.size ? `- **Size:** ${c.details.size}` : '',
+              c.details?.traits ? `- **Personality Traits:** ${c.details.traits}` : '',
+              c.details?.ideals ? `- **Ideals:** ${c.details.ideals}` : '',
+              c.details?.bonds ? `- **Bonds:** ${c.details.bonds}` : '',
+              c.details?.flaws ? `- **Flaws:** ${c.details.flaws}` : '',
+              c.details?.backstory ? `- **Backstory:** ${c.details.backstory}` : '',
+            ].filter(Boolean);
+
             const lines = [
               `# ${c.name}`,
               `*${c.species} • ${c.classes.map((cl) => `${cl.className}${cl.subclassName ? ` (${cl.subclassName})` : ''} ${cl.level}`).join(' / ')} • ${c.background} (${c.ruleset})*`,
@@ -248,6 +264,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               `**HP:** ${c.hp.current}/${c.hp.max}${c.hp.temp ? ` (+${c.hp.temp} temp)` : ''}`,
               c.speeds ? `**Speeds:** Walk ${c.speeds.walk ?? 30}ft${c.speeds.fly ? `, Fly ${c.speeds.fly}ft` : ''}${c.speeds.swim ? `, Swim ${c.speeds.swim}ft` : ''}${c.speeds.climb ? `, Climb ${c.speeds.climb}ft` : ''}${c.speeds.burrow ? `, Burrow ${c.speeds.burrow}ft` : ''}` : '',
               c.senses ? `**Senses:** ${Object.entries(c.senses).filter(([, v]) => (v ?? 0) > 0).map(([k, v]) => `${k} ${v}ft`).join(', ') || 'Normal'}` : '',
+              c.saveProficiencies.length > 0 ? `**Saving Throws:** ${c.saveProficiencies.map((s) => s.toUpperCase()).join(', ')}` : '',
+              profSkills.length > 0 ? `**Skills:** ${profSkills.join(', ')}` : '',
               '',
               '## Ability Scores',
               ...(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((ab) => {
@@ -258,9 +276,26 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               '',
               c.structuredProficiencies
                 ? `## Proficiencies & Languages\n- **Armor:** ${c.structuredProficiencies.armor.join(', ') || '—'}\n- **Weapons:** ${c.structuredProficiencies.weapons.join(', ') || '—'}\n- **Tools:** ${c.structuredProficiencies.tools.join(', ') || '—'}\n- **Languages:** ${c.structuredProficiencies.languages.join(', ') || 'Common'}\n`
+                : c.notes?.proficiencies
+                ? `## Proficiencies & Languages\n${c.notes.proficiencies}\n`
                 : '',
-              '## Spells, Gear & Features',
-              ...c.items.map((it) => `- **${it.name}** (${it.category})${it.entries[0] ? `: ${it.entries[0]}` : ''}`),
+              c.currency
+                ? `## Currency\n- **CP:** ${c.currency.cp} | **SP:** ${c.currency.sp} | **EP:** ${c.currency.ep} | **GP:** ${c.currency.gp} | **PP:** ${c.currency.pp}\n`
+                : '',
+              features.length > 0 ? '## Features & Traits' : '',
+              ...features.map((it) => `- **${it.name}** (${it.category})${it.entries[0] ? `: ${it.entries[0]}` : ''}`),
+              features.length > 0 ? '' : '',
+              spells.length > 0 ? '## Spells' : '',
+              ...spells.map((it) => `- **${it.name}**${it.prepared ? ' *(Prepared)*' : ''}${it.source ? ` [${it.source}]` : ''}${it.entries[0] ? `: ${it.entries[0]}` : ''}`),
+              spells.length > 0 ? '' : '',
+              equipment.length > 0 ? '## Equipment' : '',
+              ...equipment.map((it) => {
+                const qty = it.quantity && it.quantity > 1 ? ` ×${it.quantity}` : '';
+                const att = it.attuned ? ' *(Attuned)*' : '';
+                return `- **${it.name}**${qty}${att} (${it.category})${it.entries[0] ? `: ${it.entries[0]}` : ''}`;
+              }),
+              detailLines.length > 0 ? '\n## Details & Backstory' : '',
+              ...detailLines,
             ].filter(Boolean);
             const blob = new Blob([lines.join('\n')], { type: 'text/markdown' });
             const url = URL.createObjectURL(blob);

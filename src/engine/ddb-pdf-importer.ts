@@ -1,5 +1,5 @@
 import { ClassLevel, RawCharacterState } from '../types/character';
-import { AbilityKey, Ruleset, SkillKey } from '../types/core';
+import { AbilityKey, ActionEconomy, Ruleset, SkillKey, WeaponMastery } from '../types/core';
 import { CompendiumEntity, ItemCategory } from '../types/compendium';
 import { createBlankCharacter, syncSpellSlotPools } from './rules-math';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
@@ -41,7 +41,7 @@ export interface PdfImportSummary {
 
 const PDF_SKILL_MAP: Array<{ pattern: RegExp; key: SkillKey }> = [
   { pattern: /^acrobatics$/i, key: 'acrobatics' },
-  { pattern: /^animal\s*handling$/i, key: 'animal_handling' },
+  { pattern: /^animal(?:\s*handling)?$/i, key: 'animal_handling' },
   { pattern: /^arcana$/i, key: 'arcana' },
   { pattern: /^athletics$/i, key: 'athletics' },
   { pattern: /^deception$/i, key: 'deception' },
@@ -115,14 +115,29 @@ export function buildCharacterFromDdbFields(
     char.skillProficiencies[k] = 0;
   });
 
+  const normalizedFields = new Map<string, string>();
+  for (const [rawKey, rawVal] of Object.entries(fields)) {
+    const trimmedVal = rawVal.trim();
+    if (!trimmedVal) continue;
+    const normKey = rawKey.trim().toLowerCase();
+    if (!normalizedFields.has(normKey)) {
+      normalizedFields.set(normKey, trimmedVal);
+    }
+  }
+
   const getField = (...candidates: string[]): string => {
     for (const c of candidates) {
       const exact = fields[c];
       if (exact && exact.trim()) return exact.trim();
-      const foundKey = Object.keys(fields).find((k) => k.toLowerCase() === c.toLowerCase());
-      if (foundKey && fields[foundKey]?.trim()) return fields[foundKey]!.trim();
+      const norm = normalizedFields.get(c.trim().toLowerCase());
+      if (norm) return norm;
     }
     return '';
+  };
+
+  const hasFieldKey = (candidate: string): boolean => {
+    const target = candidate.trim().toLowerCase();
+    return Object.keys(fields).some((k) => k.trim().toLowerCase() === target);
   };
 
   const charName = getField('CharacterName', 'CharacterName 2', 'Name');
@@ -175,23 +190,36 @@ export function buildCharacterFromDdbFields(
   }
 
   // Extract Save & Skill Proficiencies from D&D Beyond checkbox fields
+  const addSaveProf = (ab: AbilityKey) => {
+    if (!char.saveProficiencies.includes(ab)) {
+      char.saveProficiencies.push(ab);
+    }
+  };
   for (const [k, v] of Object.entries(fields)) {
-    const isChecked = v === 'Yes' || v === 'On' || v === 'true' || v === 'P' || v === 'E';
+    const trimmedKey = k.trim();
+    const trimmedVal = v.trim();
+    const isChecked =
+      trimmedVal === 'Yes' ||
+      trimmedVal === 'On' ||
+      trimmedVal === 'true' ||
+      trimmedVal === 'P' ||
+      trimmedVal === 'E' ||
+      trimmedVal === '•';
     if (!isChecked) continue;
 
-    if (/save.*prof|st\s*prof/i.test(k)) {
-      if (/str/i.test(k)) char.saveProficiencies.push('str');
-      if (/dex/i.test(k)) char.saveProficiencies.push('dex');
-      if (/con/i.test(k)) char.saveProficiencies.push('con');
-      if (/int/i.test(k)) char.saveProficiencies.push('int');
-      if (/wis/i.test(k)) char.saveProficiencies.push('wis');
-      if (/cha/i.test(k)) char.saveProficiencies.push('cha');
+    if (/save.*prof|st\s*prof|^(str|dex|con|int|wis|cha)prof$/i.test(trimmedKey)) {
+      if (/str/i.test(trimmedKey)) addSaveProf('str');
+      if (/dex/i.test(trimmedKey)) addSaveProf('dex');
+      if (/con/i.test(trimmedKey)) addSaveProf('con');
+      if (/int/i.test(trimmedKey)) addSaveProf('int');
+      if (/wis/i.test(trimmedKey)) addSaveProf('wis');
+      if (/cha/i.test(trimmedKey)) addSaveProf('cha');
     }
 
-    const cleanedSkillName = k.replace(/prof|check|box|skill/gi, '').trim();
+    const cleanedSkillName = trimmedKey.replace(/prof|check|box|skill/gi, '').trim();
     for (const { pattern, key } of PDF_SKILL_MAP) {
       if (pattern.test(cleanedSkillName)) {
-        char.skillProficiencies[key] = v === 'E' ? 2 : 1;
+        char.skillProficiencies[key] = trimmedVal === 'E' ? 2 : 1;
       }
     }
   }
@@ -202,7 +230,9 @@ export function buildCharacterFromDdbFields(
   if (walkMatch?.[1]) {
     char.speeds = { walk: Number.parseInt(walkMatch[1], 10) };
   }
-  const sensesRaw = getField('Senses', 'Passive1');
+  const sensesRaw = [getField('Senses'), getField('AdditionalSenses'), getField('Passive1')]
+    .filter(Boolean)
+    .join(' ');
   const dvMatch = sensesRaw.match(/darkvision\s*(\d+)\s*ft/i);
   if (dvMatch?.[1]) {
     char.senses = { darkvision: Number.parseInt(dvMatch[1], 10) };
@@ -216,17 +246,44 @@ export function buildCharacterFromDdbFields(
       campaign: char.notes?.campaign ?? '',
       proficiencies: profLangRaw,
     };
+    const structured = {
+      armor: [] as string[],
+      weapons: [] as string[],
+      tools: [] as string[],
+      languages: [] as string[],
+    };
+    const sectionMatches = profLangRaw.matchAll(/===\s*([A-Z]+)\s*===\s*([\s\S]*?)(?====\s*[A-Z]+\s*===|$)/gi);
+    let foundSection = false;
+    for (const m of sectionMatches) {
+      const section = (m[1] ?? '').toLowerCase();
+      const body = (m[2] ?? '').trim();
+      if (!body) continue;
+      foundSection = true;
+      const tokens = body
+        .split(/[,\n]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0 && !/^(none|—|-)$/i.test(s));
+      if (section === 'armor') structured.armor.push(...tokens);
+      else if (section === 'weapons') structured.weapons.push(...tokens);
+      else if (section === 'tools') structured.tools.push(...tokens);
+      else if (section === 'languages') structured.languages.push(...tokens);
+    }
+    if (foundSection) {
+      char.structuredProficiencies = structured;
+    }
   }
   const alignment = getField('Alignment');
+  const size = getField('Size', 'SIZE');
   const traits = getField('PersonalityTraits ', 'PersonalityTraits');
   const ideals = getField('Ideals');
   const bonds = getField('Bonds');
   const flaws = getField('Flaws');
   const backstory = getField('Backstory');
-  if (alignment || traits || ideals || bonds || flaws || backstory) {
+  if (alignment || size || traits || ideals || bonds || flaws || backstory) {
     char.details = {
       ...(char.details ?? {}),
       alignment: alignment || undefined,
+      size: size || undefined,
       traits: traits || undefined,
       ideals: ideals || undefined,
       bonds: bonds || undefined,
@@ -235,13 +292,15 @@ export function buildCharacterFromDdbFields(
     };
   }
 
-  // Extract Weapons / Attacks (Wpn Name, Wpn1 AtkBonus, Wpn1 Damage)
+  // Extract Weapons / Attacks (Wpn Name, Wpn1 AtkBonus, Wpn1 Damage, Wpn Notes 1..5)
   const importedItems: CompendiumEntity[] = [];
+  const masteryKeywords: WeaponMastery[] = ['Cleave', 'Graze', 'Nick', 'Push', 'Sap', 'Slow', 'Topple', 'Vex'];
   for (let i = 1; i <= 5; i++) {
     const wpnName = getField(`Wpn Name ${i === 1 ? '' : i}`.trim(), `Wpn${i} Name`);
     if (!wpnName) continue;
     const atkBonus = getField(`Wpn${i} AtkBonus`, `Wpn${i} AtkBonus `);
     const dmgRaw = getField(`Wpn${i} Damage`, `Wpn${i} Damage `);
+    const wpnNotes = getField(`Wpn Notes ${i}`, `Wpn${i} Notes`, `WpnNotes${i}`);
     const dmgParts = dmgRaw.split(/\s+/);
 
     const srdWpn = findSrdEntityMatch(wpnName, ['weapon', 'gear'], char.ruleset);
@@ -255,9 +314,35 @@ export function buildCharacterFromDdbFields(
         if (dmgParts[0]) clone.activities[0].damageFormula = dmgParts[0];
         if (dmgParts[1]) clone.activities[0].damageType = dmgParts[1].toLowerCase();
       }
+      if (wpnNotes && !clone.entries.includes(wpnNotes)) {
+        clone.entries = [wpnNotes, ...clone.entries];
+      }
       importedItems.push(clone);
       continue;
     }
+
+    const detectedMastery = masteryKeywords.find((m) =>
+      new RegExp(`\\b${m}\\b`, 'i').test(wpnNotes)
+    );
+    const propertyHints = [
+      'Simple',
+      'Martial',
+      'Melee',
+      'Ranged',
+      'Finesse',
+      'Light',
+      'Thrown',
+      'Versatile',
+      'Two-Handed',
+      'Heavy',
+      'Reach',
+      'Loading',
+      'Ammunition',
+    ].filter((prop) => new RegExp(`\\b${prop}\\b`, 'i').test(wpnNotes));
+    const entries: string[] = [];
+    if (wpnNotes) entries.push(wpnNotes);
+    if (propertyHints.length > 0 && !wpnNotes) entries.push(`Properties: ${propertyHints.join(', ')}`);
+    if (entries.length === 0) entries.push(`Imported weapon: ${wpnName}`);
 
     importedItems.push({
       id: `ddb-wpn-${i}-${Date.now().toString(36)}`,
@@ -266,6 +351,7 @@ export function buildCharacterFromDdbFields(
       ruleset: '2014',
       category: 'weapon',
       equipped: true,
+      weaponMastery: detectedMastery,
       activities: [
         {
           id: `ddb-act-wpn-${i}`,
@@ -275,67 +361,149 @@ export function buildCharacterFromDdbFields(
           attackBonusFormula: atkBonus || '@str + @prof',
           damageFormula: dmgParts[0] || '1d8',
           damageType: dmgParts[1]?.toLowerCase() || 'slashing',
-          description: `Imported from D&D Beyond PDF (${atkBonus || 'attack'}, ${dmgRaw || 'damage'}).`,
+          description: wpnNotes
+            ? `${wpnNotes} (${atkBonus || 'attack'}, ${dmgRaw || 'damage'})`
+            : `Imported from D&D Beyond PDF (${atkBonus || 'attack'}, ${dmgRaw || 'damage'}).`,
         },
       ],
-      entries: [`Imported weapon: ${wpnName}`],
+      entries,
     });
   }
 
-  // Extract Spells (Spells 1014..1099 in D&D Beyond PDF exports)
+  // Extract Spells (Spells 1014..1099 and spellName0..spellName99)
   const seenSpellKeys = new Set<string>();
-  for (const [k, v] of Object.entries(fields)) {
-    if (/^Spells\s+\d+$/i.test(k) && v.trim().length > 1) {
-      const spellName = v.trim();
-      const normKey = normalizeLookupName(spellName);
-      if (seenSpellKeys.has(normKey)) continue;
-      seenSpellKeys.add(normKey);
+  const addImportedSpell = (
+    spellName: string,
+    opts?: {
+      source?: string;
+      prepared?: boolean;
+      castingTime?: string;
+      range?: string;
+      components?: string;
+      duration?: string;
+      notes?: string;
+    }
+  ) => {
+    const sourceLabel = opts?.source?.trim() || '';
+    const dedupeKey = `${normalizeLookupName(spellName)}::${normalizeLookupName(sourceLabel)}`;
+    if (seenSpellKeys.has(dedupeKey)) return;
+    seenSpellKeys.add(dedupeKey);
 
-      const isAlwaysPrep = /\balways\s+prepared\b/i.test(spellName);
-      const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset);
-      if (srdSpell) {
-        const clone = structuredClone(srdSpell);
-        clone.id = `ddb-spell-${srdSpell.id}`;
-        clone.equipped = true;
-        clone.prepared = true;
-        if (isAlwaysPrep) clone.alwaysPrepared = true;
-        importedItems.push(clone);
-        continue;
+    const isAlwaysPrep = /\balways\s+prepared\b/i.test(spellName) || /\balways\s+prepared\b/i.test(opts?.notes ?? '');
+    const prepared = opts?.prepared ?? true;
+    const extraEntries: string[] = [];
+    if (sourceLabel) extraEntries.push(`Source: ${sourceLabel}`);
+    if (opts?.notes) extraEntries.push(opts.notes);
+
+    const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset);
+    if (srdSpell) {
+      const clone = structuredClone(srdSpell);
+      const sourceSuffix = sourceLabel
+        ? `-${sourceLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+        : '';
+      clone.id = `ddb-spell-${srdSpell.id}${sourceSuffix}`;
+      if (sourceLabel && !/^(ranger|wizard|cleric|druid|bard|paladin|sorcerer|warlock|artificer)$/i.test(sourceLabel)) {
+        clone.source = sourceLabel;
       }
+      clone.equipped = true;
+      clone.prepared = prepared;
+      if (isAlwaysPrep) clone.alwaysPrepared = true;
+      if (opts?.castingTime) clone.castingTime = opts.castingTime;
+      if (opts?.range) clone.range = opts.range;
+      if (opts?.components) clone.components = opts.components;
+      if (opts?.duration) clone.duration = opts.duration;
+      if (extraEntries.length > 0) {
+        clone.entries = [...extraEntries, ...clone.entries];
+      }
+      importedItems.push(clone);
+      return;
+    }
 
-      importedItems.push({
-        id: `ddb-spell-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36)}`,
-        name: spellName,
-        source: 'D&D Beyond PDF',
-        ruleset: '2014',
-        category: 'spell',
-        equipped: true,
-        prepared: true,
-        alwaysPrepared: isAlwaysPrep || undefined,
-        spellLevel: 1,
-        activities: [
-          {
-            id: `act-ddb-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-            name: `Cast ${spellName}`,
-            type: 'utility',
-            actionEconomy: 'action',
-            description: `Imported spell from D&D Beyond character sheet PDF.`,
-          },
-        ],
-        entries: [`Imported spell: ${spellName}`],
+    importedItems.push({
+      id: `ddb-spell-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
+      name: spellName,
+      source: sourceLabel || 'D&D Beyond PDF',
+      ruleset: '2014',
+      category: 'spell',
+      equipped: true,
+      prepared,
+      alwaysPrepared: isAlwaysPrep || undefined,
+      castingTime: opts?.castingTime || undefined,
+      range: opts?.range || undefined,
+      components: opts?.components || undefined,
+      duration: opts?.duration || undefined,
+      spellLevel: 1,
+      activities: [
+        {
+          id: `act-ddb-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
+          name: `Cast ${spellName}`,
+          type: 'utility',
+          actionEconomy: 'action',
+          description: opts?.notes || 'Imported spell from D&D Beyond character sheet PDF.',
+        },
+      ],
+      entries: extraEntries.length > 0 ? extraEntries : [`Imported spell: ${spellName}`],
+    });
+  };
+
+  for (const [k, v] of Object.entries(fields)) {
+    const trimmedKey = k.trim();
+    const trimmedVal = v.trim();
+    if (!trimmedVal || trimmedVal.length <= 1) continue;
+
+    const spellNameMatch = trimmedKey.match(/^spellName(\d+)$/i);
+    if (spellNameMatch?.[1]) {
+      const idx = spellNameMatch[1];
+      const prepRaw = getField(`spellPrepared${idx}`);
+      const hasPrepKey = hasFieldKey(`spellPrepared${idx}`);
+      const isPrepared = hasPrepKey
+        ? ['o', 'yes', 'p', 'true', '•'].includes(prepRaw.toLowerCase())
+        : true;
+      addImportedSpell(trimmedVal, {
+        source: getField(`spellSource${idx}`),
+        prepared: isPrepared,
+        castingTime: getField(`spellCastingTime${idx}`),
+        range: getField(`spellRange${idx}`),
+        components: getField(`spellComponents${idx}`),
+        duration: getField(`spellDuration${idx}`),
+        notes: getField(`spellNotes${idx}`),
       });
+      continue;
+    }
+
+    if (/^Spells\s+\d+$/i.test(trimmedKey)) {
+      addImportedSpell(trimmedVal);
     }
   }
 
-  // Extract Equipment lines (EqName0..EqName17 or Equipment) & match against SRD Gear/Armor
-  for (let i = 0; i < 20; i++) {
-    const eqName = getField(`EqName${i}`);
-    if (!eqName || importedItems.some((it) => it.name.toLowerCase() === eqName.toLowerCase())) continue;
+  // Extract Equipment lines (Eq Name0..29 & EqName0..29) & match against SRD Gear/Armor
+  for (let i = 0; i < 30; i++) {
+    const eqName = getField(`Eq Name${i}`, `EqName${i}`);
+    if (!eqName) continue;
+    const qtyRaw = getField(`Eq Qty${i}`, `EqQty${i}`);
+    const weightRaw = getField(`Eq Weight${i}`, `EqWeight${i}`);
+    const parsedQty = Number.parseInt(qtyRaw.replace(/[^\d]/g, ''), 10);
+    const quantity = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+    const parsedWeight = Number.parseFloat(weightRaw.replace(/[^\d.]/g, ''));
+    const weight = Number.isFinite(parsedWeight) && parsedWeight >= 0 ? parsedWeight : undefined;
+
+    const existing = importedItems.find(
+      (it) => it.name.toLowerCase() === eqName.toLowerCase() && it.category !== 'spell'
+    );
+    if (existing) {
+      if (qtyRaw) existing.quantity = quantity;
+      if (weight !== undefined) existing.weight = weight;
+      continue;
+    }
+
     const srdEq = findSrdEntityMatch(eqName, ['armor', 'shield', 'gear', 'weapon'], char.ruleset);
     if (srdEq) {
       const clone = structuredClone(srdEq);
       clone.id = `ddb-eq-${i}-${srdEq.id}`;
+      clone.name = eqName;
       clone.equipped = clone.category === 'armor' || clone.category === 'shield';
+      clone.quantity = quantity;
+      if (weight !== undefined) clone.weight = weight;
       importedItems.push(clone);
     } else {
       importedItems.push({
@@ -344,11 +512,140 @@ export function buildCharacterFromDdbFields(
         source: 'D&D Beyond PDF',
         ruleset: char.ruleset,
         category: 'gear',
-        quantity: 1,
+        quantity,
+        weight,
         activities: [],
         entries: [`Imported equipment: ${eqName}`],
       });
     }
+  }
+
+  // Extract Attunement (Attuned Name1..5 & AttunedName1..5)
+  const attunedNames = new Set<string>();
+  for (let i = 1; i <= 5; i++) {
+    const attuned = getField(`Attuned Name${i}`, `AttunedName${i}`);
+    if (attuned) attunedNames.add(attuned.toLowerCase());
+  }
+  if (attunedNames.size > 0) {
+    for (const item of importedItems) {
+      if (attunedNames.has(item.name.toLowerCase())) {
+        item.attuned = true;
+      }
+    }
+  }
+
+  // Extract Currency (CP, SP, EP, GP, PP)
+  const parseCoin = (key: string): number => {
+    const raw = getField(key).replace(/,/g, '');
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+  };
+  if (
+    hasFieldKey('CP') ||
+    hasFieldKey('SP') ||
+    hasFieldKey('EP') ||
+    hasFieldKey('GP') ||
+    hasFieldKey('PP')
+  ) {
+    char.currency = {
+      cp: parseCoin('CP'),
+      sp: parseCoin('SP'),
+      ep: parseCoin('EP'),
+      gp: parseCoin('GP'),
+      pp: parseCoin('PP'),
+    };
+  }
+
+  // Extract Features, Traits, Subclass & Feats (FeaturesTraits1..4, Actions1, Actions2)
+  const featureBlocks = [
+    getField('FeaturesTraits1'),
+    getField('FeaturesTraits2'),
+    getField('FeaturesTraits3'),
+    getField('FeaturesTraits4'),
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  if (featureBlocks) {
+    const lines = featureBlocks.split(/\r?\n/);
+    let currentCategory: 'feature' | 'feat' = 'feature';
+    let currentName = '';
+    let currentSource = '';
+    let currentBody: string[] = [];
+
+    const flushFeature = () => {
+      const name = currentName.trim();
+      if (!name) return;
+      const bodyText = currentBody.join('\n').trim();
+
+      if (/archetype|subclass/i.test(name)) {
+        const subMatch = bodyText.match(/^\|\s*(.+)$/m);
+        if (subMatch?.[1] && char.classes[0] && !char.classes[0].subclassName) {
+          char.classes[0].subclassName = subMatch[1].trim();
+        }
+      }
+
+      const norm = normalizeLookupName(name);
+      const alreadyExists = importedItems.some(
+        (it) =>
+          (it.category === 'feature' || it.category === 'feat') &&
+          normalizeLookupName(it.name) === norm
+      );
+      if (!alreadyExists) {
+        let actionEconomy: ActionEconomy = 'free';
+        if (/\b1\s*Bonus\s*Action\b/i.test(bodyText)) actionEconomy = 'bonus_action';
+        else if (/\b1\s*Reaction\b/i.test(bodyText)) actionEconomy = 'reaction';
+        else if (/\b1\s*Action\b/i.test(bodyText)) actionEconomy = 'action';
+
+        const restMatch = bodyText.match(/\b(\d+\s*\/\s*(?:Long|Short)\s*Rest)\b/i);
+        const entries: string[] = [];
+        if (restMatch?.[1]) entries.push(`Uses: ${restMatch[1]}`);
+        if (bodyText) entries.push(bodyText);
+
+        importedItems.push({
+          id: `ddb-${currentCategory}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          name,
+          source: currentSource || 'D&D Beyond PDF',
+          ruleset: char.ruleset,
+          category: currentCategory,
+          activities: [
+            {
+              id: `ddb-act-${currentCategory}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+              name,
+              type: 'utility',
+              actionEconomy,
+              description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
+            },
+          ],
+          entries: entries.length > 0 ? entries : [name],
+        });
+      }
+
+      currentName = '';
+      currentSource = '';
+      currentBody = [];
+    };
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      const sectionMatch = line.match(/^===\s*(.+?)\s*===$/);
+      if (sectionMatch?.[1]) {
+        flushFeature();
+        currentCategory = /\bfeats?\b/i.test(sectionMatch[1]) ? 'feat' : 'feature';
+        continue;
+      }
+      const featureMatch = line.match(/^\*\s+(.+?)(?:\s+•\s+(.+))?$/);
+      if (featureMatch?.[1]) {
+        flushFeature();
+        currentName = featureMatch[1].trim();
+        currentSource = featureMatch[2]?.trim() ?? '';
+        continue;
+      }
+      if (currentName && line) {
+        currentBody.push(line);
+      }
+    }
+    flushFeature();
   }
 
   char.items = importedItems;

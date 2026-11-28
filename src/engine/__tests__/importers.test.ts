@@ -251,6 +251,103 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
     expect(character.skillProficiencies.acrobatics).toBe(1);
     expect(character.saveProficiencies).toContain('str');
   });
+
+  it('parses real 4-page D&D Beyond AcroForm field conventions (equipment, spells, profs, features, currency, attunement)', () => {
+    const result = buildCharacterFromDdbFields({
+      CharacterName: 'Xillian the Wise',
+      ClassLevel: 'Ranger 4',
+      Race: 'Half-Orc',
+      Background: 'Outlander',
+      STR: '16',
+      'DEXmod ': '+2',
+      CON: '14',
+      INT: '10',
+      WIS: '14',
+      CHA: '8',
+      HPMax: '36',
+      HPCurrent: '36',
+      StrProf: '•',
+      DexProf: '•',
+      AnimalProf: 'P',
+      SleightofHandProf: 'P',
+      AdditionalSenses: 'Darkvision 60 ft.',
+      SIZE: 'Medium',
+      Backstory: 'Raised in the northern wilds.',
+      ProficienciesLang: '=== ARMOR ===\nLight Armor, Medium Armor, Shields\n=== WEAPONS ===\nSimple Weapons, Martial Weapons\n=== LANGUAGES ===\nCommon, Orc',
+      'Wpn Name': 'Handaxe',
+      'Wpn1 AtkBonus': '+5',
+      'Wpn1 Damage': '1d6+3 Slashing',
+      'Wpn Notes 1': 'Light, Thrown (Range 20/60)',
+      'Wpn Name 2': 'Axe of Flood',
+      'Wpn2 AtkBonus ': '+6',
+      'Wpn2 Damage ': '1d8+4 Slashing',
+      'Wpn Notes 2': 'Martial, Versatile, Vex',
+      'Eq Name0': 'Scale Mail',
+      'Eq Qty0': '1',
+      'Eq Weight0': '45 lb.',
+      'Eq Name1': 'Arrows',
+      'Eq Qty1': '20',
+      'Eq Name2': 'Handaxe',
+      'Eq Qty2': '1',
+      'Eq Weight2': '2 lb.',
+      'Eq Name3': 'Steel Handaxe',
+      'Eq Qty3': '2',
+      'Attuned Name1': 'Axe of Flood',
+      CP: '12',
+      SP: '30',
+      EP: '0',
+      GP: '145',
+      PP: '2',
+      spellName0: 'Create or Destroy Water',
+      spellSource0: 'Axe of Flood',
+      spellPrepared0: 'O',
+      spellCastingTime0: '1 Action',
+      spellRange0: '30 ft.',
+      spellName1: 'Create or Destroy Water',
+      spellSource1: 'Axe of Famine',
+      spellPrepared1: 'O',
+      FeaturesTraits1: [
+        '=== RANGER FEATURES ===',
+        '* Ranger Archetype • PHB 92',
+        '| Beast Master',
+        '* Favored Enemy • PHB 91',
+        'You have advantage on Survival checks to track favored enemies.',
+        '=== FEATS ===',
+        '* Lucky • PHB 167',
+        '1 / Long Rest',
+      ].join('\n'),
+    });
+
+    const c = result.character;
+    expect(c.name).toBe('Xillian the Wise');
+    expect(c.saveProficiencies).toEqual(expect.arrayContaining(['str', 'dex']));
+    expect(c.skillProficiencies.animal_handling).toBe(1);
+    expect(c.skillProficiencies.sleight_of_hand).toBe(1);
+    expect(c.senses?.darkvision).toBe(60);
+    expect(c.details?.size).toBe('Medium');
+    expect(c.details?.backstory).toBe('Raised in the northern wilds.');
+    expect(c.structuredProficiencies?.armor).toContain('Medium Armor');
+    expect(c.structuredProficiencies?.languages).toEqual(['Common', 'Orc']);
+    expect(c.currency).toEqual({ cp: 12, sp: 30, ep: 0, gp: 145, pp: 2 });
+    expect(c.classes[0]?.subclassName).toBe('Beast Master');
+
+    const arrows = c.items.find((i) => i.name === 'Arrows');
+    expect(arrows?.quantity).toBe(20);
+    const handaxe = c.items.find((i) => i.name === 'Handaxe');
+    expect(handaxe?.weight).toBe(2);
+    const steelHandaxe = c.items.find((i) => i.name === 'Steel Handaxe');
+    expect(steelHandaxe?.quantity).toBe(2);
+    const axeOfFlood = c.items.find((i) => i.name === 'Axe of Flood');
+    expect(axeOfFlood?.attuned).toBe(true);
+    expect(axeOfFlood?.weaponMastery).toBe('Vex');
+
+    const waterSpells = c.items.filter(
+      (i) => i.category === 'spell' && i.name.toLowerCase().includes('create or destroy water')
+    );
+    expect(waterSpells).toHaveLength(2);
+    expect(c.items.some((i) => i.category === 'feat' && i.name === 'Lucky')).toBe(true);
+    expect(c.items.some((i) => i.category === 'feature' && i.name === 'Favored Enemy')).toBe(true);
+  });
 });
 
 describe('statblock extractor and import preview', () => {

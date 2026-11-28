@@ -252,21 +252,32 @@ export function buildCharacterFromDdbFields(
       tools: [] as string[],
       languages: [] as string[],
     };
-    const sectionMatches = profLangRaw.matchAll(/===\s*([A-Z]+)\s*===\s*([\s\S]*?)(?====\s*[A-Z]+\s*===|$)/gi);
+    let currentSection: keyof typeof structured | null = null;
     let foundSection = false;
-    for (const m of sectionMatches) {
-      const section = (m[1] ?? '').toLowerCase();
-      const body = (m[2] ?? '').trim();
-      if (!body) continue;
-      foundSection = true;
-      const tokens = body
-        .split(/[,\n]+/)
+    for (const rawLine of profLangRaw.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      const headerMatch = line.match(/^===\s*([A-Z\s]+?)\s*===$/i);
+      if (headerMatch?.[1]) {
+        const key = headerMatch[1].trim().toLowerCase();
+        if (key === 'armor') currentSection = 'armor';
+        else if (key === 'weapons') currentSection = 'weapons';
+        else if (key === 'tools') currentSection = 'tools';
+        else if (key === 'languages') currentSection = 'languages';
+        else currentSection = null;
+        foundSection = true;
+        continue;
+      }
+      if (!currentSection) continue;
+      const tokens = line
+        .split(/,+/)
         .map((s) => s.trim())
-        .filter((s) => s.length > 0 && !/^(none|—|-)$/i.test(s));
-      if (section === 'armor') structured.armor.push(...tokens);
-      else if (section === 'weapons') structured.weapons.push(...tokens);
-      else if (section === 'tools') structured.tools.push(...tokens);
-      else if (section === 'languages') structured.languages.push(...tokens);
+        .filter((s) => s.length > 0 && !/^(none|—|-)$/i.test(s) && !/^===.*===$/.test(s));
+      for (const token of tokens) {
+        if (!structured[currentSection].includes(token)) {
+          structured[currentSection].push(token);
+        }
+      }
     }
     if (foundSection) {
       char.structuredProficiencies = structured;

@@ -338,6 +338,27 @@ describe('useSheetStore characterization', () => {
     expect(h.result.current.pendingConcDc).toBeNull();
   });
 
+  it('triggerActivity on a utility feature or imported spell without rolls/slots still logs usage', async () => {
+    const h = await setup();
+    const utilityActivity: ResolvedActivity = {
+      id: 'act-ddb-favored-enemy',
+      name: 'Favored Enemy',
+      type: 'utility',
+      actionEconomy: 'free',
+      description: 'Advantage on Survival checks to track favored enemies.',
+      parentItemId: 'ddb-feature-favored-enemy',
+      parentItemName: 'Favored Enemy',
+      concentration: false,
+      computedAttackBonus: null,
+      computedDamage: null,
+      computedSaveDc: null,
+    };
+    act(() => h.result.current.triggerActivity(utilityActivity));
+    expect(
+      h.result.current.consoleLines.some((entry) => entry.text.includes('Used Favored Enemy'))
+    ).toBe(true);
+  });
+
   it('toggleItemEquipped flips the equipped flag', async () => {
     const h = await setup();
     const equipped = () => h.result.current.rawChar.items.find((i) => i.id === 'item-plate')?.equipped;

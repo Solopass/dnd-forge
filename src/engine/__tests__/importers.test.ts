@@ -273,7 +273,7 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
       AdditionalSenses: 'Darkvision 60 ft.',
       SIZE: 'Medium',
       Backstory: 'Raised in the northern wilds.',
-      ProficienciesLang: '=== ARMOR ===\nLight Armor, Medium Armor, Shields\n=== WEAPONS ===\nSimple Weapons, Martial Weapons\n=== LANGUAGES ===\nCommon, Orc',
+      ProficienciesLang: '=== ARMOR ===\nLight Armor, Medium Armor, Shields\n=== WEAPONS ===\nSimple Weapons, Martial Weapons\n=== TOOLS ===\n=== LANGUAGES ===\nCommon, Draconic, Orc',
       'Wpn Name': 'Handaxe',
       'Wpn1 AtkBonus': '+5',
       'Wpn1 Damage': '1d6+3 Slashing',
@@ -326,8 +326,10 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
     expect(c.senses?.darkvision).toBe(60);
     expect(c.details?.size).toBe('Medium');
     expect(c.details?.backstory).toBe('Raised in the northern wilds.');
-    expect(c.structuredProficiencies?.armor).toContain('Medium Armor');
-    expect(c.structuredProficiencies?.languages).toEqual(['Common', 'Orc']);
+    expect(c.structuredProficiencies?.armor).toEqual(['Light Armor', 'Medium Armor', 'Shields']);
+    expect(c.structuredProficiencies?.weapons).toEqual(['Simple Weapons', 'Martial Weapons']);
+    expect(c.structuredProficiencies?.tools).toEqual([]);
+    expect(c.structuredProficiencies?.languages).toEqual(['Common', 'Draconic', 'Orc']);
     expect(c.currency).toEqual({ cp: 12, sp: 30, ep: 0, gp: 145, pp: 2 });
     expect(c.classes[0]?.subclassName).toBe('Beast Master');
 

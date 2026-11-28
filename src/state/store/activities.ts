@@ -287,8 +287,19 @@ export function useActivitiesActions(core: StoreCore) {
             }));
           }
         }
-      } else if (spentNote) {
-        appendLog(`Cast ${activity.name}${spentNote}.`, 'info');
+      } else if (
+        activity.computedAttackBonus === null &&
+        activity.computedSaveDc === null &&
+        !activity.concentration &&
+        activity.type !== 'summon' &&
+        !(activity.type === 'utility' && targetIds.length > 0)
+      ) {
+        const desc = activity.description?.trim();
+        const snippet = desc ? ` — ${desc.length > 100 ? `${desc.slice(0, 97)}...` : desc}` : '';
+        appendLog(
+          `${spentNote ? `Cast ${activity.name}${spentNote}` : `Used ${activity.name}`}${snippet}`,
+          'info'
+        );
       }
 
       if (activity.computedSaveDc !== null && activity.saveAbility) {

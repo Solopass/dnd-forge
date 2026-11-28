@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { ActionEconomy, ActiveBuffState, RollMode } from '../types/core';
+import type { RollCheckInput } from '../state/store/activities';
 import { UiMode } from '../engine/ui-mode';
 import { resolveConditionRollMode } from '../engine/conditions';
 import { parse5eToolsEntries } from '../engine/tags';
@@ -28,7 +29,7 @@ interface ActionEconomyBoardProps {
   flankingRule?: 'off' | 'advantage' | 'plus2';
   onToggleBuff?: (key: keyof ActiveBuffState) => void;
   onDivineSmite?: (slotLevel: number) => void;
-  onRollCheck?: (label: string, modifier: number) => void;
+  onRollCheck?: (input: RollCheckInput) => void;
   campaign?: CampaignRecord | null;
   onUpdateQuantity?: (itemId: string, delta: number) => void;
   onUpdateContainer?: (itemId: string, container: string) => void;
@@ -792,7 +793,11 @@ export function ActionEconomyBoard({
                         className="pill"
                         title={`Roll ${t} check (+${sheet.proficiencyBonus.final} Prof + DEX)`}
                         onClick={() =>
-                          onRollCheck?.(`${t} (Tool)`, sheet.proficiencyBonus.final + sheet.abilities.dex.modifier)
+                          onRollCheck?.({
+                            label: `${t} (Tool)`,
+                            modifier: sheet.proficiencyBonus.final + sheet.abilities.dex.modifier,
+                            kind: 'skill',
+                          })
                         }
                       >
                         🎲 {t}

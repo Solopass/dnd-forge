@@ -2,13 +2,27 @@ import { useCallback } from 'react';
 import { ResolvedActivity } from '../../types/character';
 import { resolveConditionRollMode } from '../../engine/conditions';
 import { Activity } from '../../types/compendium';
-import { ActiveBuffState, RollMode } from '../../types/core';
-import { resolveResourcePoolForCost } from '../../engine/rules-math';
+import { AbilityKey, ActiveBuffState, RollMode, SkillKey } from '../../types/core';
+import { resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast } from '../../engine/dice';
 import { applyEffectWithConcentrationCheck, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
 import type { StoreCore } from './core';
+import type { useCombatActions } from './combat';
 
-export function useActivitiesActions(core: StoreCore) {
+export interface RollCheckInput {
+  label: string;
+  modifier: number;
+  kind: 'skill' | 'ability' | 'save';
+  ability?: AbilityKey;
+  skill?: SkillKey;
+}
+
+export type ActivitiesDeps = Pick<
+  ReturnType<typeof useCombatActions>,
+  'targetAttackCombatants' | 'targetSaveCombatants'
+>;
+
+export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
   const {
     resolvedSheet,
     rollMode,
@@ -54,6 +68,36 @@ export function useActivitiesActions(core: StoreCore) {
     });
     appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll');
   }, [rawChar, resolvedSheet, rollMode, persistEncounter, appendLog]);
+
+  const rollCheck = useCallback(
+    (input: RollCheckInput) => {
+      const abilityKey = input.ability ?? (input.skill ? SKILL_ABILITY_MAP[input.skill] : undefined);
+      const condRoll = resolveConditionRollMode(
+        rawChar.conditions,
+        input.kind === 'save' ? 'save' : 'check',
+        abilityKey,
+        rollMode
+      );
+      if (condRoll.autoFail) {
+        const condTag = condRoll.reasons.length > 0 ? ` [${condRoll.reasons.join(', ')}]` : '';
+        appendLog(`${input.label}: AUTO-FAIL${condTag}`, 'warn');
+        return;
+      }
+      const sign = input.modifier >= 0 ? '+' : '';
+      const res = evaluateDiceExpression(`1d20${sign}${input.modifier}`, condRoll.mode);
+      const tag = res.isCrit ? ' [CRIT!]' : res.isFumble ? ' [FUMBLE]' : '';
+      const condReasons = [...condRoll.reasons];
+      if (rawChar.exhaustion > 0) {
+        condReasons.push(`Exhaustion ${rawChar.exhaustion}`);
+      }
+      const condTag = condReasons.length > 0 ? ` [${condReasons.join(', ')}]` : '';
+      appendLog(
+        `${input.label} (${res.mode}): ${res.total}${tag}${condTag} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
+        res.isCrit ? 'crit' : 'roll'
+      );
+    },
+    [rawChar.conditions, rawChar.exhaustion, rollMode, appendLog]
+  );
 
   const rollInlineExpression = useCallback(
     (label: string, expression: string) => {
@@ -175,8 +219,44 @@ export function useActivitiesActions(core: StoreCore) {
         }));
       }
 
+      const resolvedActivityForTarget: Activity = {
+        ...activity,
+        attackBonusFormula:
+          activity.computedAttackBonus !== null
+            ? String(activity.computedAttackBonus)
+            : activity.attackBonusFormula,
+        damageFormula: activity.computedDamage ?? activity.damageFormula,
+      };
+      const hasTargets = targetIds.length > 0;
+      const handledTargetAttack = hasTargets && activity.computedAttackBonus !== null;
+      const handledTargetSave =
+        hasTargets && activity.computedSaveDc !== null && Boolean(activity.saveAbility);
+
+      if (handledTargetAttack && activity.computedAttackBonus !== null) {
+        const abilityMod = activity.attackAbility
+          ? resolvedSheet.abilities[activity.attackAbility].modifier
+          : Math.max(0, activity.computedAttackBonus - resolvedSheet.proficiencyBonus.final);
+        deps.targetAttackCombatants(
+          rawChar.name,
+          targetIds,
+          resolvedActivityForTarget,
+          activity.computedAttackBonus,
+          activity.weaponMastery,
+          abilityMod
+        );
+      }
+
+      if (handledTargetSave && activity.computedSaveDc !== null) {
+        deps.targetSaveCombatants(
+          rawChar.name,
+          targetIds,
+          resolvedActivityForTarget,
+          activity.computedSaveDc
+        );
+      }
+
       let attackIsCrit = false;
-      if (activity.computedAttackBonus !== null) {
+      if (!handledTargetAttack && activity.computedAttackBonus !== null) {
         const condRoll = resolveConditionRollMode(rawChar.conditions, 'attack', undefined, rollMode);
         const flankAdv = activeBuffs.flanking && houseRules.flankingRule === 'advantage';
         const flankBonus = activeBuffs.flanking && houseRules.flankingRule === 'plus2' ? '+2' : '';
@@ -216,7 +296,7 @@ export function useActivitiesActions(core: StoreCore) {
         );
       }
 
-      if (activity.computedDamage) {
+      if (!handledTargetAttack && !handledTargetSave && activity.computedDamage) {
         const extraLevels = baseSpellLevel > 0 ? Math.max(0, effectiveSlotLevel - baseSpellLevel) : 0;
         let upcastFormula = scaleDiceForUpcast(
           activity.computedDamage,
@@ -302,7 +382,7 @@ export function useActivitiesActions(core: StoreCore) {
         );
       }
 
-      if (activity.computedSaveDc !== null && activity.saveAbility) {
+      if (!handledTargetSave && activity.computedSaveDc !== null && activity.saveAbility) {
         appendLog(
           `${activity.name}${spentNote}: Target makes DC ${activity.computedSaveDc} ${activity.saveAbility.toUpperCase()} saving throw.`,
           'info'
@@ -390,12 +470,15 @@ export function useActivitiesActions(core: StoreCore) {
       resolvedSheet.spellcasting.attackBonus.final,
       resolvedSheet.critThreshold,
       resolvedSheet.totalLevel,
+      resolvedSheet.abilities,
+      resolvedSheet.proficiencyBonus.final,
       rollMode,
       activeBuffs,
       houseRules,
       persistCharacter,
       persistEncounter,
       appendLog,
+      deps,
     ]
   );
 
@@ -430,6 +513,7 @@ export function useActivitiesActions(core: StoreCore) {
 
   return {
     rollCharacterInitiative,
+    rollCheck,
     rollInlineExpression,
     triggerCombatantActivity,
     triggerActivity,

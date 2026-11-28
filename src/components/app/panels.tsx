@@ -3,7 +3,6 @@ import { VitalsColumn } from '../VitalsColumn';
 import { ActionEconomyBoard } from '../ActionEconomyBoard';
 import { SummonCombatDrawer } from '../SummonCombatDrawer';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
-import { evaluateDiceExpression } from '../../engine/dice';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { ItemInspectorPanel } from './lazy';
 import type { AppUi } from './useAppUiState';
@@ -41,12 +40,6 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     isInDmStudio,
   } = ui;
 
-  const rollCheck = (label: string, mod: number) => {
-    const sign = mod >= 0 ? '+' : '';
-    const res = evaluateDiceExpression(`1d20${sign}${mod}`, store.rollMode);
-    store.appendLog(`${label} (${res.mode}): ${res.total}`, res.isCrit ? 'crit' : 'roll');
-  };
-
   type TriggerArgs = Parameters<SheetStore['triggerActivity']>;
   const triggerActivity = (act: TriggerArgs[0], slot: TriggerArgs[1], ritual: TriggerArgs[2]) =>
     store.triggerActivity(act, slot, ritual, selectedTargetIds);
@@ -75,7 +68,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onSpendHitDie={store.spendHitDie}
       onUpdateSenses={store.updateSenses}
       onUpdateSpeeds={store.updateSpeeds}
-      onRollCheck={rollCheck}
+      onRollCheck={store.rollCheck}
     />
   );
 
@@ -98,7 +91,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       flankingRule={store.houseRules.flankingRule}
       onToggleBuff={store.toggleBuff}
       onDivineSmite={store.divineSmite}
-      onRollCheck={rollCheck}
+      onRollCheck={store.rollCheck}
       campaign={store.campaign}
       onUpdateQuantity={store.updateItemQuantity}
       onUpdateContainer={store.updateItemContainer}
@@ -349,7 +342,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
 
   return {
     triggerActivity,
-    rollCheck,
+    rollCheck: store.rollCheck,
     vitalsNode,
     actionBoardNode,
     combatDrawerNode,

@@ -298,14 +298,24 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
       EP: '0',
       GP: '145',
       PP: '2',
+      spellHeader0: '=== 1st LEVEL ===',
       spellName0: 'Create or Destroy Water',
       spellSource0: 'Axe of Flood',
       spellPrepared0: 'O',
       spellCastingTime0: '1 Action',
       spellRange0: '30 ft.',
+      spellNotes0: '1 Charge, 30 ft. Cube, V/S/M',
       spellName1: 'Create or Destroy Water',
       spellSource1: 'Axe of Famine',
       spellPrepared1: 'O',
+      spellName2: 'Ensnaring Strike',
+      spellSource2: 'Ranger',
+      spellPrepared2: 'O',
+      spellSaveHit2: 'STR 12',
+      spellName3: 'Custom Frost Bolt',
+      spellSource3: 'Ranger',
+      spellPrepared3: 'O',
+      spellSaveHit3: 'Ranged +4',
       FeaturesTraits1: [
         '=== RANGER FEATURES ===',
         '* Ranger Archetype • PHB 92',
@@ -315,6 +325,11 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
         '=== FEATS ===',
         '* Lucky • PHB 167',
         '1 / Long Rest',
+      ].join('\n'),
+      Actions1: [
+        '=== REACTIONS ===',
+        '* Sentinel Attack • PHB 169',
+        '1 Reaction — make a melee weapon attack.',
       ].join('\n'),
     });
 
@@ -347,7 +362,28 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
       (i) => i.category === 'spell' && i.name.toLowerCase().includes('create or destroy water')
     );
     expect(waterSpells).toHaveLength(2);
-    expect(c.items.some((i) => i.category === 'feat' && i.name === 'Lucky')).toBe(true);
+    expect(waterSpells[0]?.activities[0]?.resourceCost?.poolId).toBe('item-charge-axe-of-flood');
+    expect(c.resources.find((r) => r.id === 'item-charge-axe-of-flood')?.max).toBe(1);
+
+    const ensnaring = c.items.find((i) => i.name.toLowerCase().includes('ensnaring strike'));
+    expect(ensnaring?.activities[0]?.type).toBe('save');
+    expect(ensnaring?.activities[0]?.saveAbility).toBe('str');
+    expect(ensnaring?.activities[0]?.saveDcFormula).toBe('@spell_dc');
+
+    const customBolt = c.items.find((i) => i.name === 'Custom Frost Bolt');
+    expect(customBolt?.spellLevel).toBe(1);
+    expect(customBolt?.activities[0]?.type).toBe('attack');
+    expect(customBolt?.activities[0]?.resourceCost?.poolId).toBe('spell_slot_1');
+
+    const lucky = c.items.find((i) => i.category === 'feat' && i.name === 'Lucky');
+    expect(lucky).toBeDefined();
+    expect(lucky?.activities[0]?.resourceCost?.poolId).toBe('ddb-pool-lucky');
+    expect(c.resources.find((r) => r.id === 'ddb-pool-lucky')?.max).toBe(1);
+
+    const sentinel = c.items.find((i) => i.name === 'Sentinel Attack');
+    expect(sentinel?.activities[0]?.type).toBe('attack');
+    expect(sentinel?.activities[0]?.actionEconomy).toBe('reaction');
+
     expect(c.items.some((i) => i.category === 'feature' && i.name === 'Favored Enemy')).toBe(true);
   });
 });

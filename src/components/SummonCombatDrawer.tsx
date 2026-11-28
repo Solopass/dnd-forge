@@ -609,16 +609,14 @@ export function SummonCombatDrawer({
                 </span>
               </span>
               <div className="forge-row wrap gap-1">
-                {!playerView && (
-                  <button
-                    type="button"
-                    className={`pill ${selectedTargetIds.includes(node.id) ? 'active' : ''}`}
-                    onClick={() => onToggleTarget(node.id)}
-                    title="Select as attack/spell target"
-                  >
-                    {selectedTargetIds.includes(node.id) ? 'Targeted' : 'Target'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={`pill ${selectedTargetIds.includes(node.id) ? 'active' : ''}`}
+                  onClick={() => onToggleTarget(node.id)}
+                  title="Select as attack/spell target"
+                >
+                  {selectedTargetIds.includes(node.id) ? 'Targeted' : 'Target'}
+                </button>
                 {node.kind !== 'pc' && !isPlayerRole && (
                   <button
                     type="button"

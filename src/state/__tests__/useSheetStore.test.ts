@@ -179,6 +179,7 @@ describe('useSheetStore characterization', () => {
         "reviewContentFix",
         "rollAllInitiative",
         "rollCharacterInitiative",
+        "rollCheck",
         "rollConcentrationSave",
         "rollDeathSave",
         "rollInlineExpression",
@@ -356,6 +357,71 @@ describe('useSheetStore characterization', () => {
     act(() => h.result.current.triggerActivity(utilityActivity));
     expect(
       h.result.current.consoleLines.some((entry) => entry.text.includes('Used Favored Enemy'))
+    ).toBe(true);
+  });
+
+  it('rollCheck applies condition disadvantage/auto-fail and logs condition tags', async () => {
+    const h = await setup();
+    act(() => h.result.current.toggleCondition('Poisoned'));
+    act(() =>
+      h.result.current.rollCheck({
+        label: 'Perception Check',
+        modifier: 4,
+        kind: 'skill',
+        skill: 'perception',
+        ability: 'wis',
+      })
+    );
+    expect(
+      h.result.current.consoleLines.some(
+        (entry) =>
+          entry.text.includes('Perception Check (disadvantage)') &&
+          entry.text.includes('Poisoned')
+      )
+    ).toBe(true);
+
+    act(() => h.result.current.toggleCondition('Paralyzed'));
+    act(() =>
+      h.result.current.rollCheck({
+        label: 'Dexterity Save',
+        modifier: 2,
+        kind: 'save',
+        ability: 'dex',
+      })
+    );
+    expect(
+      h.result.current.consoleLines.some((entry) => entry.text.includes('Dexterity Save: AUTO-FAIL'))
+    ).toBe(true);
+  });
+
+  it('triggerActivity with selected targetIds resolves attacks against target AC and HP', async () => {
+    const h = await setup();
+    act(() =>
+      h.result.current.addMonsterToEncounter('Goblin Target', 5, 30, 2)
+    );
+    const targetId = h.result.current.encounter.combatants.find((c) => c.name === 'Goblin Target')?.id;
+    expect(targetId).toBeDefined();
+
+    const attackActivity: ResolvedActivity = {
+      id: 'act-test-sword',
+      name: 'Test Longsword',
+      type: 'attack',
+      actionEconomy: 'action',
+      attackBonusFormula: '+20',
+      damageFormula: '1d8+5',
+      damageType: 'slashing',
+      parentItemId: 'item-test-sword',
+      parentItemName: 'Test Longsword',
+      concentration: false,
+      computedAttackBonus: 20,
+      computedDamage: '1d8+5',
+      computedSaveDc: null,
+    };
+    act(() => h.result.current.triggerActivity(attackActivity, undefined, false, [targetId!]));
+    const updatedTarget = h.result.current.encounter.combatants.find((c) => c.id === targetId);
+    expect(updatedTarget!.hp.current).toBeLessThan(30);
+    expect(
+      h.result.current.consoleLines.some((entry) => entry.text.includes('Goblin Target'))
     ).toBe(true);
   });
 

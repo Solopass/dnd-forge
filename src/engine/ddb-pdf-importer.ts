@@ -393,6 +393,8 @@ export function buildCharacterFromDdbFields(
       components?: string;
       duration?: string;
       notes?: string;
+      saveHit?: string;
+      inferredLevel?: number;
     }
   ) => {
     const sourceLabel = opts?.source?.trim() || '';
@@ -405,6 +407,27 @@ export function buildCharacterFromDdbFields(
     const extraEntries: string[] = [];
     if (sourceLabel) extraEntries.push(`Source: ${sourceLabel}`);
     if (opts?.notes) extraEntries.push(opts.notes);
+
+    const saveMatch = opts?.saveHit?.match(/\b(STR|DEX|CON|INT|WIS|CHA)\b(?:\s*(\d+))?/i);
+    const saveAbility = saveMatch?.[1] ? (saveMatch[1].toLowerCase() as AbilityKey) : undefined;
+    const hasSpellAttack = Boolean(opts?.saveHit?.match(/\b(?:Melee|Ranged)\s*([+-]\d+)\b/i));
+
+    const chargeMatch = opts?.notes?.match(/\b(\d+)\s*Charges?\b/i);
+    let chargeResourceCost: { poolId: string; amount: number } | undefined;
+    if (chargeMatch?.[1] && sourceLabel) {
+      const maxCharges = Math.max(1, Number.parseInt(chargeMatch[1], 10) || 1);
+      const poolId = `item-charge-${sourceLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+      if (!char.resources.some((r) => r.id === poolId)) {
+        char.resources.push({
+          id: poolId,
+          name: `${sourceLabel} Charges`,
+          current: maxCharges,
+          max: maxCharges,
+          recovery: 'long_rest',
+        });
+      }
+      chargeResourceCost = { poolId, amount: 1 };
+    }
 
     const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset);
     if (srdSpell) {
@@ -426,9 +449,40 @@ export function buildCharacterFromDdbFields(
       if (extraEntries.length > 0) {
         clone.entries = [...extraEntries, ...clone.entries];
       }
+      if (!clone.activities[0]) {
+        clone.activities.push({
+          id: `act-${clone.id}`,
+          name: `Cast ${clone.name}`,
+          type: 'utility',
+          actionEconomy: 'action',
+          description: opts?.notes || clone.entries[0] || clone.name,
+        });
+      }
+      if (clone.activities[0]) {
+        if (saveAbility) {
+          clone.activities[0].type = 'save';
+          clone.activities[0].saveAbility = saveAbility;
+          clone.activities[0].saveDcFormula = clone.activities[0].saveDcFormula || '@spell_dc';
+        } else if (hasSpellAttack && clone.activities[0].type === 'utility') {
+          clone.activities[0].type = 'attack';
+          clone.activities[0].attackBonusFormula = clone.activities[0].attackBonusFormula || '@spell_atk';
+        }
+        if (chargeResourceCost) {
+          clone.activities[0].resourceCost = chargeResourceCost;
+        }
+      }
       importedItems.push(clone);
       return;
     }
+
+    const inferredLevel = opts?.inferredLevel ?? 1;
+    const isClassSource =
+      !sourceLabel ||
+      /^(ranger|wizard|cleric|druid|bard|paladin|sorcerer|warlock|artificer)$/i.test(sourceLabel);
+    const spellSlotCost =
+      !chargeResourceCost && isClassSource && inferredLevel >= 1
+        ? { poolId: `spell_slot_${inferredLevel}`, amount: 1 }
+        : undefined;
 
     importedItems.push({
       id: `ddb-spell-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
@@ -443,13 +497,17 @@ export function buildCharacterFromDdbFields(
       range: opts?.range || undefined,
       components: opts?.components || undefined,
       duration: opts?.duration || undefined,
-      spellLevel: 1,
+      spellLevel: inferredLevel,
       activities: [
         {
           id: `act-ddb-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
           name: `Cast ${spellName}`,
-          type: 'utility',
+          type: saveAbility ? 'save' : hasSpellAttack ? 'attack' : 'utility',
           actionEconomy: 'action',
+          saveAbility,
+          saveDcFormula: saveAbility ? '@spell_dc' : undefined,
+          attackBonusFormula: hasSpellAttack ? '@spell_atk' : undefined,
+          resourceCost: chargeResourceCost ?? spellSlotCost,
           description: opts?.notes || 'Imported spell from D&D Beyond character sheet PDF.',
         },
       ],
@@ -457,10 +515,25 @@ export function buildCharacterFromDdbFields(
     });
   };
 
+  let currentSpellLevel = 1;
   for (const [k, v] of Object.entries(fields)) {
     const trimmedKey = k.trim();
     const trimmedVal = v.trim();
-    if (!trimmedVal || trimmedVal.length <= 1) continue;
+    if (!trimmedVal) continue;
+
+    if (/^spellHeader\d*$/i.test(trimmedKey)) {
+      if (/cantrip/i.test(trimmedVal)) {
+        currentSpellLevel = 0;
+      } else {
+        const lvlMatch = trimmedVal.match(/(\d+)(?:st|nd|rd|th)\s*level/i);
+        if (lvlMatch?.[1]) {
+          currentSpellLevel = Math.max(0, Number.parseInt(lvlMatch[1], 10) || 1);
+        }
+      }
+      continue;
+    }
+
+    if (trimmedVal.length <= 1) continue;
 
     const spellNameMatch = trimmedKey.match(/^spellName(\d+)$/i);
     if (spellNameMatch?.[1]) {
@@ -478,6 +551,8 @@ export function buildCharacterFromDdbFields(
         components: getField(`spellComponents${idx}`),
         duration: getField(`spellDuration${idx}`),
         notes: getField(`spellNotes${idx}`),
+        saveHit: getField(`spellSaveHit${idx}`),
+        inferredLevel: currentSpellLevel,
       });
       continue;
     }
@@ -573,6 +648,7 @@ export function buildCharacterFromDdbFields(
     getField('FeaturesTraits2'),
     getField('FeaturesTraits3'),
     getField('FeaturesTraits4'),
+    getField('Actions1'),
   ]
     .filter(Boolean)
     .join('\n');
@@ -583,6 +659,14 @@ export function buildCharacterFromDdbFields(
     let currentName = '';
     let currentSource = '';
     let currentBody: string[] = [];
+
+    const bestMeleeWeapon = importedItems.find(
+      (it) =>
+        it.category === 'weapon' &&
+        it.equipped &&
+        it.activities[0]?.damageFormula &&
+        !it.entries.some((e) => /\branged\b/i.test(e))
+    );
 
     const flushFeature = () => {
       const name = currentName.trim();
@@ -603,30 +687,70 @@ export function buildCharacterFromDdbFields(
           normalizeLookupName(it.name) === norm
       );
       if (!alreadyExists) {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         let actionEconomy: ActionEconomy = 'free';
         if (/\b1\s*Bonus\s*Action\b/i.test(bodyText)) actionEconomy = 'bonus_action';
         else if (/\b1\s*Reaction\b/i.test(bodyText)) actionEconomy = 'reaction';
         else if (/\b1\s*Action\b/i.test(bodyText)) actionEconomy = 'action';
 
-        const restMatch = bodyText.match(/\b(\d+\s*\/\s*(?:Long|Short)\s*Rest)\b/i);
+        const isReactionWeaponAttack =
+          /\bmake a melee weapon attack\b/i.test(bodyText) || /\bsentinel\s*attack\b/i.test(name);
+        if (isReactionWeaponAttack && actionEconomy === 'free') {
+          actionEconomy = 'reaction';
+        }
+
+        const restMatch = bodyText.match(/\b(\d+)\s*\/\s*(Long|Short)\s*Rest\b/i);
+        let resourceCost: { poolId: string; amount: number } | undefined;
+        if (restMatch?.[1] && restMatch[2]) {
+          const maxUses = Math.max(1, Number.parseInt(restMatch[1], 10) || 1);
+          const recovery = restMatch[2].toLowerCase() === 'short' ? 'short_rest' : 'long_rest';
+          const poolId = `ddb-pool-${slug}`;
+          if (!char.resources.some((r) => r.id === poolId)) {
+            char.resources.push({
+              id: poolId,
+              name,
+              current: maxUses,
+              max: maxUses,
+              recovery,
+            });
+          }
+          resourceCost = { poolId, amount: 1 };
+        }
+
         const entries: string[] = [];
-        if (restMatch?.[1]) entries.push(`Uses: ${restMatch[1]}`);
+        if (restMatch?.[0]) entries.push(`Uses: ${restMatch[0]}`);
         if (bodyText) entries.push(bodyText);
 
         importedItems.push({
-          id: `ddb-${currentCategory}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          id: `ddb-${currentCategory}-${slug}`,
           name,
           source: currentSource || 'D&D Beyond PDF',
           ruleset: char.ruleset,
           category: currentCategory,
           activities: [
-            {
-              id: `ddb-act-${currentCategory}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-              name,
-              type: 'utility',
-              actionEconomy,
-              description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
-            },
+            isReactionWeaponAttack
+              ? {
+                  id: `ddb-act-${currentCategory}-${slug}`,
+                  name,
+                  type: 'attack',
+                  actionEconomy,
+                  attackAbility: 'str',
+                  attackBonusFormula:
+                    bestMeleeWeapon?.activities[0]?.attackBonusFormula || '@str + @prof',
+                  damageFormula:
+                    bestMeleeWeapon?.activities[0]?.damageFormula || '1d8 + @str',
+                  damageType: bestMeleeWeapon?.activities[0]?.damageType || 'slashing',
+                  resourceCost,
+                  description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
+                }
+              : {
+                  id: `ddb-act-${currentCategory}-${slug}`,
+                  name,
+                  type: 'utility',
+                  actionEconomy,
+                  resourceCost,
+                  description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
+                },
           ],
           entries: entries.length > 0 ? entries : [name],
         });

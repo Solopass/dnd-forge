@@ -24,9 +24,10 @@ export function resolveConditionRollMode(
   kind: 'attack' | 'check' | 'save',
   saveAbility?: AbilityKey,
   baseMode: RollMode = 'normal'
-): { mode: RollMode; reasons: string[] } {
+): { mode: RollMode; reasons: string[]; autoFail: boolean } {
   let adv = baseMode === 'advantage' ? 1 : 0;
   let dis = baseMode === 'disadvantage' ? 1 : 0;
+  let autoFail = false;
   const reasons: string[] = [];
 
   for (const raw of conditions) {
@@ -45,10 +46,17 @@ export function resolveConditionRollMode(
         dis += 1;
         reasons.push(`DIS: ${raw}`);
       }
-    } else if (kind === 'save' && saveAbility === 'dex') {
-      if (c === 'restrained') {
+    } else if (kind === 'save') {
+      if (saveAbility === 'dex' && c === 'restrained') {
         dis += 1;
         reasons.push(`DIS: ${raw}`);
+      }
+      if (
+        (saveAbility === 'str' || saveAbility === 'dex') &&
+        (c === 'paralyzed' || c === 'stunned' || c === 'unconscious')
+      ) {
+        autoFail = true;
+        reasons.push(`AUTO-FAIL: ${raw}`);
       }
     }
   }
@@ -56,5 +64,6 @@ export function resolveConditionRollMode(
   return {
     mode: resolveRollMode(adv, dis),
     reasons,
+    autoFail,
   };
 }

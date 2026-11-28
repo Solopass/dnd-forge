@@ -16,8 +16,8 @@ export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types'
 export function useSheetStore(initialCharacter: RawCharacterState, initialEncounter: CombatEncounterState) {
   const core = useStoreCore(initialCharacter, initialEncounter);
   const character = useCharacterActions(core);
-  const activities = useActivitiesActions(core);
   const combat = useCombatActions(core, { adjustHp: character.adjustHp, toggleCondition: character.toggleCondition });
+  const activities = useActivitiesActions(core, { targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants });
   const contentImport = useContentImportActions(core, { addMonsterToEncounter: combat.addMonsterToEncounter });
   const contentFixActions = useContentFixActions(core);
   const liveTable = useLiveTableActions(core, { importSingleCharacter: contentImport.importSingleCharacter, syncTablePacks: contentImport.syncTablePacks, targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants });
@@ -192,6 +192,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     installContentPack: contentImport.installContentPack,
     importDdbPdfFile: contentImport.importDdbPdfFile,
     rollInlineExpression: activities.rollInlineExpression,
+    rollCheck: activities.rollCheck,
     triggerCombatantActivity: activities.triggerCombatantActivity,
     triggerActivity: activities.triggerActivity,
     stepCombatTurn: combat.stepCombatTurn,

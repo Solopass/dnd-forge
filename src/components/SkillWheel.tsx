@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom';
 import { ResolvedCharacterSheet } from '../types/character';
 import { AbilityKey, SkillKey } from '../types/core';
 import { SKILL_ABILITY_MAP } from '../engine/rules-math';
+import type { RollCheckInput } from '../state/store/activities';
 
 interface SkillWheelProps {
   sheet: ResolvedCharacterSheet;
   exhaustionCheckPenalty?: number;
-  onRollCheck: (label: string, modifier: number) => void;
+  onRollCheck: (input: RollCheckInput) => void;
 }
 
 const ABILITY_ORDER: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -243,11 +244,25 @@ export function SkillWheel({
                       ? 'proficient, '
                       : ''
                 }${sign}${item.bonus}`}
-                onClick={() => onRollCheck(`${item.fullLabel} Check`, item.bonus)}
+                onClick={() =>
+                  onRollCheck({
+                    label: `${item.fullLabel} Check`,
+                    modifier: item.bonus,
+                    kind: 'skill',
+                    skill: item.id in SKILL_ABILITY_MAP ? (item.id as SkillKey) : undefined,
+                    ability: item.ability,
+                  })
+                }
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onRollCheck(`${item.fullLabel} Check`, item.bonus);
+                    onRollCheck({
+                      label: `${item.fullLabel} Check`,
+                      modifier: item.bonus,
+                      kind: 'skill',
+                      skill: item.id in SKILL_ABILITY_MAP ? (item.id as SkillKey) : undefined,
+                      ability: item.ability,
+                    });
                   }
                 }}
                 onMouseEnter={() =>
@@ -324,11 +339,23 @@ export function SkillWheel({
               role="button"
               tabIndex={0}
               aria-label={`Roll ${arc.ability.toUpperCase()} check, score ${ab.score.final}, ${sign}${checkMod}`}
-              onClick={() => onRollCheck(`${arc.ability.toUpperCase()} Check`, checkMod)}
+              onClick={() =>
+                onRollCheck({
+                  label: `${arc.ability.toUpperCase()} Check`,
+                  modifier: checkMod,
+                  kind: 'ability',
+                  ability: arc.ability,
+                })
+              }
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  onRollCheck(`${arc.ability.toUpperCase()} Check`, checkMod);
+                  onRollCheck({
+                    label: `${arc.ability.toUpperCase()} Check`,
+                    modifier: checkMod,
+                    kind: 'ability',
+                    ability: arc.ability,
+                  });
                 }
               }}
               onMouseEnter={() =>

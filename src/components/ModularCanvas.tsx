@@ -407,7 +407,9 @@ export function ModularCanvas({
               <Suspense fallback={null}>
                 <SkillWheel
                   sheet={sheet}
-                  onRollCheck={(label, mod) => onRollInlineExpression(label, `1d20${mod >= 0 ? '+' : ''}${mod}`)}
+                  onRollCheck={(input) =>
+                    onRollInlineExpression(input.label, `1d20${input.modifier >= 0 ? '+' : ''}${input.modifier}`)
+                  }
                 />
               </Suspense>
             ) : (

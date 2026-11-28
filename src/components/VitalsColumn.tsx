@@ -5,6 +5,7 @@ import { SKILL_ABILITY_MAP } from '../engine/rules-math';
 import { CONDITION_RULES, resolveConditionRollMode } from '../engine/conditions';
 import { WILD_SHAPE_BEAST_FORMS } from '../engine/srd-packs';
 import { UiMode } from '../engine/ui-mode';
+import type { RollCheckInput } from '../state/store/activities';
 
 const SkillWheel = lazy(() =>
   import('./SkillWheel').then((m) => ({ default: m.SkillWheel }))
@@ -26,7 +27,7 @@ interface VitalsColumnProps {
   onAdjustResource: (poolId: string, delta: number) => void;
   onAddResource: (name: string, max: number, recovery: RecoveryTrigger) => void;
   onSetAcOverride: (val: number | null) => void;
-  onRollCheck: (label: string, modifier: number) => void;
+  onRollCheck: (input: RollCheckInput) => void;
   onRollInitiative: () => void;
   onToggleCondition: (cond: string) => void;
   onTakeRest: (type: 'short_rest' | 'long_rest') => void;
@@ -742,7 +743,14 @@ export function VitalsColumn({
                     type="button"
                     role="cell"
                     className="btn tabular"
-                    onClick={() => onRollCheck(`${fullName} Check`, checkMod)}
+                    onClick={() =>
+                      onRollCheck({
+                        label: `${fullName} Check`,
+                        modifier: checkMod,
+                        kind: 'ability',
+                        ability: key,
+                      })
+                    }
                     aria-label={`Roll ${fullName} check, ${modSign}${checkMod}`}
                   >
                     {modSign}{checkMod}
@@ -751,7 +759,14 @@ export function VitalsColumn({
                     type="button"
                     role="cell"
                     className={`btn tabular ${isSaveProf ? 'btn-primary' : ''}`}
-                    onClick={() => onRollCheck(`${fullName} Save`, ab.save.final)}
+                    onClick={() =>
+                      onRollCheck({
+                        label: `${fullName} Save`,
+                        modifier: ab.save.final,
+                        kind: 'save',
+                        ability: key,
+                      })
+                    }
                     aria-label={`Roll ${fullName} saving throw${isSaveProf ? ', proficient' : ''}, ${saveSign}${ab.save.final}`}
                   >
                     {isSaveProf ? '★ ' : ''}
@@ -1021,7 +1036,15 @@ export function VitalsColumn({
                   <button
                     type="button"
                     className="btn tabular"
-                    onClick={() => onRollCheck(formatSkillLabel(skillKey), stat.final)}
+                    onClick={() =>
+                      onRollCheck({
+                        label: formatSkillLabel(skillKey),
+                        modifier: stat.final,
+                        kind: 'skill',
+                        skill: skillKey,
+                        ability: SKILL_ABILITY_MAP[skillKey],
+                      })
+                    }
                   >
                     {sign}{stat.final}
                   </button>

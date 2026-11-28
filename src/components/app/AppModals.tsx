@@ -437,6 +437,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onExportActiveCharacter={handleExportActiveCharacter}
           sourcePriority={store.sourcePriority}
           onChangeSourcePriority={store.updateSourcePriority}
+          onLog={store.appendLog}
         />
 
         <RulesetModal

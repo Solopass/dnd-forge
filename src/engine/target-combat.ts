@@ -1,6 +1,6 @@
 import { Activity } from '../types/compendium';
 import { CombatantNode } from '../types/combat';
-import { RollMode, WeaponMastery } from '../types/core';
+import { AbilityKey, RollMode, WeaponMastery } from '../types/core';
 import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
 
 export interface TargetAttackOutcome {
@@ -135,6 +135,25 @@ export function resolveTargetAttack(
   };
 }
 
+export function resolveTargetSaveModifier(
+  target: CombatantNode,
+  saveAbility?: AbilityKey
+): number {
+  if (saveAbility && target.monsterMeta?.saves) {
+    const match = target.monsterMeta.saves.match(
+      new RegExp(`\\b${saveAbility}\\s*([+-]?\\d+)`, 'i')
+    );
+    if (match?.[1]) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (!Number.isNaN(parsed)) return parsed;
+    }
+  }
+  if (!saveAbility || saveAbility === 'dex') {
+    return target.dexModifier ?? 0;
+  }
+  return 0;
+}
+
 export function resolveTargetSaves(
   activity: Activity,
   targets: CombatantNode[],
@@ -147,7 +166,7 @@ export function resolveTargetSaves(
   const baseDmg = activity.damageFormula ? Math.max(0, diceRoller(activity.damageFormula, 'normal').total) : 0;
 
   return targets.map((target) => {
-    const saveMod = target.dexModifier ?? 0;
+    const saveMod = resolveTargetSaveModifier(target, activity.saveAbility);
     const modStr = saveMod >= 0 ? `+${saveMod}` : `${saveMod}`;
     const saveRoll = diceRoller(`1d20${modStr}`, 'normal').total;
     const passed = saveRoll >= saveDc;

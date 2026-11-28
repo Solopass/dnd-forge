@@ -108,8 +108,7 @@ Rules:
 - **CI differs from Windows:** timing (startup load) and float last digits. Wait on `compendiumReady`, round snapshot decimals.
 - **Content fixes are a separate layer** (Dexie `contentFixes`): an approved fix changes the compendium entry as read, but items already on a character sheet keep the values they had when added.
 - **Artificer has no SRD spell list**: the Level-Up wizard offers it no class spells unless "All classes" is ticked. Free5e spells carry no class lists either.
-- **Known store issues (not fixed):** `adjustHp` / `toggleCondition` compute the next state from closure values while persisting with a functional updater (two calls in one tick can disagree); `recordUndoSnapshot` has a 180 ms throttle that can drop undo steps for fast consecutive actions.
 - **Free5e:** an auto-sync runs once on first start (flag in localStorage `sidereroll-free5e-autosynced`); `campaign-pack.json` 404s are remembered for 7 days.
-- **Targeted saves** (`resolveTargetSaves`) roll 1d20 plus the target's `dexModifier` whatever the save ability.
+- **Targeted saves** (`resolveTargetSaves`) look up `activity.saveAbility` in `monsterMeta.saves` first, falling back to `dexModifier` for DEX/unspecified saves and `0` otherwise.
 - **Dev server HMR:** the server binds 127.0.0.1; opening it as `localhost` in a browser pane gives live-reload socket errors.
 - Version text lives in `src/version.ts`; the PWA cache name is in `public/sw.js`.

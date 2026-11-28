@@ -196,11 +196,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   const recordUndoSnapshot = useCallback(() => {
     if (isApplyingHistoryRef.current || isApplyingRemoteRef.current) return;
-    const now = Date.now();
-    if (now - lastSnapshotTsRef.current < 180 && pastRef.current.length > 0) {
-      return;
-    }
-    lastSnapshotTsRef.current = now;
+    if (lastSnapshotTsRef.current === 1) return;
+    lastSnapshotTsRef.current = 1;
+    queueMicrotask(() => {
+      lastSnapshotTsRef.current = 0;
+    });
     pastRef.current = [
       ...pastRef.current.slice(-24),
       {
@@ -361,6 +361,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         const withClassPools = syncClassResourcePools(drafted.classes, drafted.resources, totalAbilities);
         const syncedResources = syncSpellSlotPools(drafted.classes, withClassPools);
         const next = { ...drafted, resources: syncedResources };
+        rawCharRef.current = next;
         void saveCharacter(next);
         setCharacterList((list) =>
           list.some((c) => c.id === next.id)
@@ -378,6 +379,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       recordUndoSnapshot();
       setEncounter((prev) => {
         const next = updater(prev);
+        encounterRef.current = next;
         void saveEncounter(next);
         setEncounterList((list) =>
           list.some((e) => e.id === next.id)

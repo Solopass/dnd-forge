@@ -199,9 +199,10 @@ export function useCharacterActions(core: StoreCore) {
         return { ...hp, current: nextCurrent, temp: nextTemp };
       };
 
-      const nextHp = computeAdjusted(rawChar.hp);
+      let resolvedNextHp: RawCharacterState['hp'] = rawChar.hp;
       persistCharacter((prev) => {
         const updated = computeAdjusted(prev.hp);
+        resolvedNextHp = updated;
         return {
           ...prev,
           hp: updated,
@@ -213,7 +214,7 @@ export function useCharacterActions(core: StoreCore) {
         ...prev,
         combatants: prev.combatants.map((c) =>
           c.id === rawChar.id
-            ? { ...c, hp: { ...c.hp, current: nextHp.current, temp: nextHp.temp } }
+            ? { ...c, hp: { ...c.hp, current: resolvedNextHp.current, temp: resolvedNextHp.temp } }
             : c
         ),
       }));
@@ -455,17 +456,19 @@ export function useCharacterActions(core: StoreCore) {
 
   const toggleCondition = useCallback(
     (condition: string) => {
-      const adding = !rawChar.conditions.includes(condition);
-      const nextConditions = adding
-        ? [...rawChar.conditions, condition]
-        : rawChar.conditions.filter((c) => c !== condition);
+      let adding = false;
+      let resolvedConditions: string[] = [];
 
-      persistCharacter((prev) => ({
-        ...prev,
-        conditions: prev.conditions.includes(condition)
-          ? prev.conditions.filter((c) => c !== condition)
-          : [...prev.conditions, condition],
-      }));
+      persistCharacter((prev) => {
+        adding = !prev.conditions.includes(condition);
+        resolvedConditions = adding
+          ? [...prev.conditions, condition]
+          : prev.conditions.filter((c) => c !== condition);
+        return {
+          ...prev,
+          conditions: resolvedConditions,
+        };
+      });
 
       const breaksConc =
         adding &&
@@ -484,7 +487,7 @@ export function useCharacterActions(core: StoreCore) {
         let updated: CombatEncounterState = {
           ...prev,
           combatants: prev.combatants.map((c) =>
-            c.id === rawChar.id ? { ...c, conditions: nextConditions } : c
+            c.id === rawChar.id ? { ...c, conditions: resolvedConditions } : c
           ),
         };
         if (breaksConc && hasConc) {

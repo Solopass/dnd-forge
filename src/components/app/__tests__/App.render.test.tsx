@@ -151,7 +151,7 @@ describe('App layouts render', () => {
 
   it('Player x Modular Grid', async () => {
     const { container } = await renderApp({ role: 'player', uiMode: 'classic', modular: true }, async () => {
-      await screen.findByText('Edit Blocks');
+      await waitFor(() => expect(document.querySelector('.modular-shell')).not.toBeNull());
     });
     expect(screen.getByRole('button', { name: 'Modular Grid' }).getAttribute('aria-pressed')).toBe('true');
     expect(normalize(container.innerHTML)).toMatchSnapshot();
@@ -189,7 +189,7 @@ describe('Player view hides DM detail', () => {
       combatants: [pc, { ...pc, id: 'mon-goblin-01', name: 'Goblin', kind: 'monster', hp: { current: 7, max: 7, temp: 0 }, ac: 15 }],
     });
     const { container } = await renderApp({ role: 'player', uiMode: 'classic', modular: true }, async () => {
-      await screen.findByText('Edit Blocks');
+      await waitFor(() => expect(document.querySelector('.modular-shell')).not.toBeNull());
       await waitFor(() => expect(document.querySelector('.battlemap-scroll')).not.toBeNull());
     });
     // the embedded map is just the SVG grid (no toolbar), so the HP bars are the visible DM detail
@@ -300,7 +300,7 @@ describe('Player view hides DM detail', () => {
     fireEvent.click(within(header).getByRole('button', { name: /More/ }));
     fireEvent.click(within(header).getByRole('button', { name: 'Settings' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Layouts apply to the Player view.')).toBeTruthy();
-    expect(within(dialog).getByRole('button', { name: /Unified Command Studio/ }).hasAttribute('disabled')).toBe(true);
+    expect(within(dialog).getByText(/Applies to Player view/)).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: /Unified Command Studio/ }).hasAttribute('disabled')).toBe(false);
   });
 });

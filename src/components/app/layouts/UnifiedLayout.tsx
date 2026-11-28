@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
-import { BackpackIcon, BookIcon, MapIcon, SwordsIcon } from '../../Icons';
-import { BattlemapModal, DmHubModal } from '../lazy';
+import { BackpackIcon, MapIcon, SwordsIcon } from '../../Icons';
+import { BattlemapModal } from '../lazy';
 import type { AppLayoutProps } from '../types';
 
 export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
@@ -16,14 +16,12 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
     effectivePlayerView,
     isCombatActive,
     charLevel,
-    isInDmStudio,
   } = ui;
   const {
     vitalsNode,
     actionBoardNode,
     rightSlotNode,
     sharedBattlemapProps,
-    sharedDmHubProps,
   } = panels;
   return (
     <div className="unified-shell">
@@ -38,18 +36,6 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           <span className="forge-row gap-2"><SwordsIcon size={14} /> Play Sheet</span>
           <span className="badge">Lvl {charLevel}</span>
         </button>
-        {!isPlayerRole && (
-          <button
-            type="button"
-            className={`unified-rail-btn ${unifiedView === 'dm' ? 'active' : ''}`}
-            aria-label="DM Studio"
-            aria-current={unifiedView === 'dm' ? 'page' : undefined}
-            onClick={() => setUnifiedView('dm')}
-          >
-            <span className="forge-row gap-2"><BookIcon size={14} /> DM Studio</span>
-            <span className="badge">{store.campaign.entries.length}</span>
-          </button>
-        )}
         <button
           type="button"
           className={`unified-rail-btn ${unifiedView === 'vtt' ? 'active' : ''}`}
@@ -60,8 +46,6 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           <span className="forge-row gap-2"><MapIcon size={14} /> Tactical VTT</span>
           <span className="badge">{isCombatActive ? `Live R${store.encounter.round}` : `Rnd ${store.encounter.round}`}</span>
         </button>
-        {!isInDmStudio && (
-          <>
             <div className="subpanel forge-stack" style={{ padding: '8px', gap: 6, marginTop: 4 }}>
               <div className="forge-row-between tabular text-sm">
                 <strong>HP {store.resolvedSheet.hp.current}/{store.resolvedSheet.hp.max}</strong>
@@ -84,8 +68,6 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
               <span className="forge-row gap-2"><BackpackIcon size={14} /> Gear &amp; Spells</span>
               <span className="badge">{store.resolvedSheet.attunementCount}/3</span>
             </button>
-          </>
-        )}
         {!isPlayerRole && (
           <button type="button" className="unified-rail-btn" onClick={() => setEncounterBuilderOpen(true)}>
             <span>Encounter Forge</span>
@@ -131,14 +113,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
               {actionBoardNode}
             </div>
           )}
-          {unifiedView === 'dm' && !isPlayerRole && (
-            <div className="pane" style={{ padding: 14, flex: 1, minHeight: 0 }}>
-              <Suspense fallback={null}>
-                <DmHubModal {...sharedDmHubProps} />
-              </Suspense>
-            </div>
-          )}
-          {(unifiedView === 'vtt' || (unifiedView === 'dm' && isPlayerRole)) && (
+          {unifiedView === 'vtt' && (
             <div className="pane center-stage-pane" style={{ padding: '10px 14px', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="subpanel forge-row-between" style={{ padding: '6px 10px', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
                 <div className="pill-row tabular">

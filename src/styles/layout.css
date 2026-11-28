@@ -543,9 +543,34 @@
   .pill,
   .forge-input,
   .input,
-  .select {
+  .select,
+  .mobile-tab,
+  .beyond-tab,
+  .mode-switcher-btn {
     min-height: 36px;
     padding: 6px 10px;
+  }
+
+  .topbar,
+  .topbar-brand,
+  .topbar-center,
+  .topbar-actions,
+  .mode-switcher,
+  .beyond-hero-banner,
+  .beyond-stat-strip {
+    max-width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .topbar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .beyond-hero-banner {
+    padding: 8px 10px;
+    gap: 8px;
   }
 }
 

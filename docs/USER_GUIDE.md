@@ -50,8 +50,8 @@ then open `http://127.0.0.1:5198` (the dev server listens on 127.0.0.1 only). Us
 
 - **Left:** the SIDEREROLL badge with the version. In DM role: the **Active campaign** selector, **Party (n)** (opens the character manager) and **Encounter Forge** (opens the Encounter Builder). In Player role: the **Active character** selector, **Roster (n)**, **+ New**, **Level Up**.
 - **Center:** the **DM / Player** switch (the DM option is disabled while you are connected to a table as a player), then either **DM Studio / Tactical Battlemap** (DM role) or the three layout buttons **Beyond Classic / Unified Command / Modular Grid** (Player role).
-- **Right:** **Edit Blocks** (Modular Grid, Player role only), **Packs (Ctrl+K)**, **Live Table** (shows the number of people while connected), Undo and Redo buttons, and **More ▾**.
-- **More ▾ menu:** Themes (Theme Studio), Rules (2014 / 2024 / Custom, opens the ruleset dialog), Battlemap (Player role only; in DM role the DM Studio covers it), Keyboard Shortcuts & Tips, Settings.
+- **Right:** **Packs (Ctrl+K)**, **Live Table** (shows the number of people while connected), Undo and Redo buttons, and **More ▾**.
+- **More ▾ menu:** Themes (Theme Studio), Rules (2014 / 2024 / Custom, opens the ruleset dialog), Battlemap (Player role only; in DM role the DM Studio covers it), Edit Blocks (Modular Grid, Player role only), Keyboard Shortcuts & Tips, Settings.
 
 ### DM role and Player role
 

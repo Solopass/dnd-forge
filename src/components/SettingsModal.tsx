@@ -27,6 +27,7 @@ interface SettingsModalProps {
   onExportBackup: () => Promise<void>;
   onImportBackup?: (file: File) => Promise<void>;
   onExportActiveCharacter: () => void;
+  onLog?: (message: string, tone?: 'info' | 'warn') => void;
   /** Which source's copy is shown when the same entry exists in several (first = shown). */
   sourcePriority?: SourceTier[];
   onChangeSourcePriority?: (next: SourceTier[]) => void;
@@ -63,6 +64,7 @@ export function SettingsModal({
   onExportBackup,
   onImportBackup,
   onExportActiveCharacter,
+  onLog,
   sourcePriority,
   onChangeSourcePriority,
 }: SettingsModalProps) {
@@ -118,8 +120,8 @@ export function SettingsModal({
     try {
       if (next === 'system') localStorage.removeItem('color-scheme');
       else localStorage.setItem('color-scheme', next);
-    } catch {
-      // ignore storage failure
+    } catch (err) {
+      onLog?.(`Could not save color scheme preference: ${err instanceof Error ? err.message : String(err)}`, 'warn');
     }
   };
 
@@ -131,8 +133,8 @@ export function SettingsModal({
     try {
       if (next) localStorage.setItem('dnd-forge-contrast', 'high');
       else localStorage.removeItem('dnd-forge-contrast');
-    } catch {
-      // ignore
+    } catch (err) {
+      onLog?.(`Could not save contrast preference: ${err instanceof Error ? err.message : String(err)}`, 'warn');
     }
   };
 
@@ -148,7 +150,6 @@ export function SettingsModal({
             <button
               type="button"
               className={`pill ${effectiveUiMode === 'classic' ? 'active' : ''}`}
-              disabled={layoutsLocked}
               onClick={() => setUiMode('classic')}
             >
               D&amp;D Beyond Classic (Default)
@@ -156,13 +157,16 @@ export function SettingsModal({
             <button
               type="button"
               className={`pill ${effectiveUiMode === 'unified' ? 'active' : ''}`}
-              disabled={layoutsLocked}
               onClick={() => setUiMode('unified')}
             >
               Unified Command Studio
             </button>
           </div>
-          {layoutsLocked && <div className="forge-muted">Layouts apply to the Player view.</div>}
+          {layoutsLocked && (
+            <div className="forge-muted">
+              Applies to Player view (you can pre-select your Player layout here before switching back to Player).
+            </div>
+          )}
           <div className="forge-muted">
             Classic mimics the familiar D&amp;D Beyond character sheet with modal DM/VTT tools. Unified embeds DM Studio &amp; Tactical VTT directly in the main canvas with a left workspace rail.
           </div>

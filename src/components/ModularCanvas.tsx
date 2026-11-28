@@ -53,6 +53,7 @@ interface ModularCanvasProps {
   onAdjustHp: (delta: number) => void;
   onSetTempHp: (temp: number) => void;
   onSetExhaustion: (level: number) => void;
+  onLog?: (message: string, tone?: 'info' | 'warn') => void;
   onRollAbilityCheck: (ability: AbilityKey) => void;
   onRollSavingThrow: (ability: AbilityKey) => void;
   onRollSkillCheck: (skill: SkillKey) => void;
@@ -104,6 +105,7 @@ export function ModularCanvas({
   onAdjustHp,
   onSetTempHp,
   onSetExhaustion,
+  onLog,
   onRollAbilityCheck,
   onRollSavingThrow,
   onRollSkillCheck,
@@ -157,8 +159,8 @@ export function ModularCanvas({
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       try {
         localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
-      } catch {
-        // ignore
+      } catch (err) {
+        onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
       }
       return next;
     });

@@ -46,6 +46,16 @@ export function TopBar({ store, ui }: AppSectionProps) {
     ...(isPlayerRole
       ? [{ key: 'battlemap', label: 'Battlemap', onSelect: () => setBattlemapOpen(true) }]
       : []),
+    ...(modularMode && isPlayerRole
+      ? [
+          {
+            key: 'edit-blocks',
+            label: isEditingLayout ? 'Done Editing Blocks' : 'Edit Blocks',
+            title: 'Reorder, resize, hide, or restore workspace blocks',
+            onSelect: () => setIsEditingLayout((v) => !v),
+          },
+        ]
+      : []),
     {
       key: 'shortcuts',
       label: 'Keyboard Shortcuts & Tips',
@@ -224,16 +234,6 @@ export function TopBar({ store, ui }: AppSectionProps) {
       </div>
 
       <div className="topbar-actions">
-        {modularMode && isPlayerRole && (
-          <button
-            type="button"
-            className={`btn ${isEditingLayout ? 'btn-primary' : ''}`}
-            onClick={() => setIsEditingLayout((v) => !v)}
-            title="Reorder, resize, hide, or restore workspace blocks"
-          >
-            {isEditingLayout ? 'Done Editing' : 'Edit Blocks'}
-          </button>
-        )}
         <button type="button" className="btn" onClick={() => setPaletteOpen(true)} title="Compendium, Packs & PDF Import (Ctrl+K)">
           Packs (Ctrl+K)
         </button>

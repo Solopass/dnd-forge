@@ -42,6 +42,7 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         onAdjustHp={store.adjustHp}
         onSetTempHp={store.setTempHp}
         onSetExhaustion={store.setExhaustion}
+        onLog={store.appendLog}
         onRollAbilityCheck={(ab) => {
           const mod = store.resolvedSheet.abilities[ab].modifier;
           store.rollInlineExpression(`${ab.toUpperCase()} Check`, `1d20${mod >= 0 ? '+' : ''}${mod}`);

@@ -24,4 +24,15 @@ const minor = String(nextHundredths % 100).padStart(2, '0');
 const nextVersion = `v${major}.${minor}`;
 
 writeFileSync(versionPath, `export const APP_VERSION = '${nextVersion}';\n`, 'utf8');
+
+const swPath = resolve(import.meta.dir, '../public/sw.js');
+const swRaw = readFileSync(swPath, 'utf8');
+const swUpdated = swRaw.replace(
+  /const CACHE_NAME\s*=\s*'[^']*';/,
+  `const CACHE_NAME = 'dnd-forge-${nextVersion}';`
+);
+if (swUpdated !== swRaw) {
+  writeFileSync(swPath, swUpdated, 'utf8');
+}
+
 console.log(`Bumped APP_VERSION (${tier}): v${match[1]}.${match[2]} -> ${nextVersion}`);

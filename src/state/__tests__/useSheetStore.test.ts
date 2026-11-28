@@ -418,12 +418,68 @@ describe('useSheetStore characterization', () => {
       computedDamage: '1d8+5',
       computedSaveDc: null,
     };
+    const randSpy = vi.spyOn(Math, 'random').mockReturnValue(0.5);
     act(() => h.result.current.toggleBuff('rage'));
     act(() => h.result.current.triggerActivity(attackActivity, undefined, false, [targetId!]));
+    randSpy.mockRestore();
     const updatedTarget = h.result.current.encounter.combatants.find((c) => c.id === targetId);
     expect(updatedTarget!.hp.current).toBeLessThan(30);
     expect(
       h.result.current.consoleLines.some((entry) => entry.text.includes('Goblin Target'))
+    ).toBe(true);
+  });
+
+  it('triggerCombatantActivity logs utility/Multiattack, save-only monster abilities, and condition disadvantage', async () => {
+    const h = await setup();
+    act(() => h.result.current.addMonsterToEncounter('Goblin Boss', 17, 21, 2));
+    const boss = h.result.current.encounter.combatants.find((c) => c.name === 'Goblin Boss');
+    expect(boss).toBeDefined();
+
+    act(() => h.result.current.toggleCombatantCondition(boss!.id, 'Poisoned'));
+    act(() =>
+      h.result.current.triggerCombatantActivity(boss!.name, {
+        id: 'act-multi',
+        name: 'Multiattack',
+        type: 'utility',
+        actionEconomy: 'action',
+        description: 'The goblin makes two attacks with its scimitar.',
+      })
+    );
+    expect(
+      h.result.current.consoleLines.some((e) => e.text.includes('Goblin Boss uses Multiattack'))
+    ).toBe(true);
+
+    act(() =>
+      h.result.current.triggerCombatantActivity(boss!.name, {
+        id: 'act-breath',
+        name: 'Fire Breath',
+        type: 'save',
+        actionEconomy: 'action',
+        saveAbility: 'dex',
+        saveDcFormula: '14',
+        damageFormula: '4d6',
+        damageType: 'fire',
+      })
+    );
+    expect(
+      h.result.current.consoleLines.some((e) => e.text.includes('DC 14 DEX saving throw'))
+    ).toBe(true);
+
+    act(() =>
+      h.result.current.triggerCombatantActivity(boss!.name, {
+        id: 'act-scimitar',
+        name: 'Scimitar',
+        type: 'attack',
+        actionEconomy: 'action',
+        attackBonusFormula: '+4',
+        damageFormula: '1d6+2',
+        damageType: 'slashing',
+      })
+    );
+    expect(
+      h.result.current.consoleLines.some(
+        (e) => e.text.includes('Scimitar Attack (disadvantage)') && e.text.includes('Poisoned')
+      )
     ).toBe(true);
   });
 

@@ -25,6 +25,7 @@ import type { PackApi } from '../PacksPanel';
 
 export function AppModals({ store, ui, panels }: AppLayoutProps) {
   const {
+    selectedTargetIds,
     paletteOpen,
     setPaletteOpen,
     builderOpen,
@@ -446,8 +447,11 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         <MonsterStatblockModal
           combatant={inspectedCombatant}
           playerView={effectivePlayerView}
+          selectedTargetIds={selectedTargetIds}
           onClose={() => setInspectedCombatantId(null)}
           onTriggerActivity={store.triggerCombatantActivity}
+          onTargetAttack={store.targetAttackCombatants}
+          onTargetSave={store.targetSaveCombatants}
           onAdjustLegendary={store.adjustLegendaryActions}
           onToggleOrRollRecharge={store.toggleOrRollRecharge}
         />

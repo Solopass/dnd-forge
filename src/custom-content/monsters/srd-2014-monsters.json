@@ -5073,7 +5073,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands."
+        "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands.",
+        "damageFormula": "1d8+3",
+        "damageType": "slashing"
       },
       {
         "id": "act-srd14-mob-drider-3",
@@ -5173,7 +5175,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "description": " Melee Weapon Attack: +2 to hit (+4 to hit with shillelagh), reach 5 ft., one target. Hit: 3 (1d6) bludgeoning damage, 4 (1d8) bludgeoning damage if wielded with two hands, or 6 (1d8 + 2) bludgeoning damage with shillelagh."
+        "description": " Melee Weapon Attack: +2 to hit (+4 to hit with shillelagh), reach 5 ft., one target. Hit: 3 (1d6) bludgeoning damage, 4 (1d8) bludgeoning damage if wielded with two hands, or 6 (1d8 + 2) bludgeoning damage with shillelagh.",
+        "damageFormula": "1d6",
+        "damageType": "bludgeoning"
       }
     ],
     "monsterMeta": {
@@ -5627,7 +5631,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "description": "Melee Weapon Attack: +8 to hit, reach 5 ft., one target. Hit: 8 (1d8 + 4) slashing damage, or 9 (1d10 + 4) slashing damage if used with two hands, plus 13 (3d8) poison damage."
+        "description": "Melee Weapon Attack: +8 to hit, reach 5 ft., one target. Hit: 8 (1d8 + 4) slashing damage, or 9 (1d10 + 4) slashing damage if used with two hands, plus 13 (3d8) poison damage.",
+        "damageFormula": "1d8+4",
+        "damageType": "slashing"
       },
       {
         "id": "act-srd14-mob-erinyes-2",
@@ -7780,7 +7786,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "description": "Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 11 (2d6 + 4) piercing damage, or 13 (2d8 + 4) piercing damage if used with two hands to make a melee attack."
+        "description": "Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 11 (2d6 + 4) piercing damage, or 13 (2d8 + 4) piercing damage if used with two hands to make a melee attack.",
+        "damageFormula": "2d6+4",
+        "damageType": "piercing"
       },
       {
         "id": "act-srd14-mob-gladiator-2",
@@ -7837,7 +7845,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "description": "Melee or Ranged Weapon Attack: +4 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 5 (1d6 + 2) piercing damage, or 6 (1d8 + 2) piercing damage if used with two hands to make a melee attack."
+        "description": "Melee or Ranged Weapon Attack: +4 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 5 (1d6 + 2) piercing damage, or 6 (1d8 + 2) piercing damage if used with two hands to make a melee attack.",
+        "damageFormula": "1d6+2",
+        "damageType": "piercing"
       },
       {
         "id": "act-srd14-mob-gnoll-2",
@@ -8375,7 +8385,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "description": "Melee or Ranged Weapon Attack: +3 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d6 + 1) piercing damage or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack."
+        "description": "Melee or Ranged Weapon Attack: +3 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d6 + 1) piercing damage or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack.",
+        "damageFormula": "1d6+1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -8418,7 +8430,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "description": "Ranged Weapon Attack: +8 to hit, range 15/30 ft., one creature. Hit: The target must make a DC 15 Constitution saving throw, taking 45 (10d8) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Ranged Weapon Attack: +8 to hit, range 15/30 ft., one creature. Hit: The target must make a DC 15 Constitution saving throw, taking 45 (10d8) poison damage on a failed save, or half as much damage on a successful one.",
+        "saveDcFormula": "15",
+        "saveAbility": "con"
       }
     ],
     "monsterMeta": {
@@ -8515,7 +8529,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands."
+        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands.",
+        "damageFormula": "1d8+3",
+        "damageType": "slashing"
       },
       {
         "id": "act-srd14-mob-half-red-dragon-veteran-2",
@@ -8900,7 +8916,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "description": "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 5 (1d8 + 1) slashing damage, or 6 (1d10 + 1) slashing damage if used with two hands."
+        "description": "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 5 (1d8 + 1) slashing damage, or 6 (1d10 + 1) slashing damage if used with two hands.",
+        "damageFormula": "1d8+1",
+        "damageType": "slashing"
       },
       {
         "id": "act-srd14-mob-hobgoblin-1",
@@ -10503,7 +10521,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "description": "Melee or Ranged Weapon Attack: +2 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 3 (1d6) piercing damage, or 4 (1d8) piercing damage if used with two hands to make a melee attack."
+        "description": "Melee or Ranged Weapon Attack: +2 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 3 (1d6) piercing damage, or 4 (1d8) piercing damage if used with two hands to make a melee attack.",
+        "damageFormula": "1d6",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -12879,7 +12899,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "description": "Melee or Ranged Weapon Attack: +3 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d6 + 1) piercing damage, or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack."
+        "description": "Melee or Ranged Weapon Attack: +3 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d6 + 1) piercing damage, or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack.",
+        "damageFormula": "1d6+1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -12924,7 +12946,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "description": "Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 11 (2d6 + 4) piercing damage, or 13 (2d8 + 4) piercing damage if used with two hands to make a melee attack, plus 3 (1d6) fire damage."
+        "description": "Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 11 (2d6 + 4) piercing damage, or 13 (2d8 + 4) piercing damage if used with two hands to make a melee attack, plus 3 (1d6) fire damage.",
+        "damageFormula": "2d6+4",
+        "damageType": "piercing"
       },
       {
         "id": "act-srd14-mob-salamander-2",
@@ -14853,7 +14877,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "description": "Melee or Ranged Weapon Attack: +3 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d6 + 1) piercing damage, or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack."
+        "description": "Melee or Ranged Weapon Attack: +3 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 4 (1d6 + 1) piercing damage, or 5 (1d8 + 1) piercing damage if used with two hands to make a melee attack.",
+        "damageFormula": "1d6+1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -15362,7 +15388,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands."
+        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands.",
+        "damageFormula": "1d8+3",
+        "damageType": "slashing"
       },
       {
         "id": "act-srd14-mob-veteran-2",
@@ -16442,7 +16470,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "description": "Melee or Ranged Weapon Attack: +4 to hit, reach 5 ft. or range 20/60 ft., one creature. Hit: 5 (1d6 + 2) piercing damage, or 6 (1d8 + 2) piercing damage if used with two hands to make a melee attack."
+        "description": "Melee or Ranged Weapon Attack: +4 to hit, reach 5 ft. or range 20/60 ft., one creature. Hit: 5 (1d6 + 2) piercing damage, or 6 (1d8 + 2) piercing damage if used with two hands to make a melee attack.",
+        "damageFormula": "1d6+2",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -16645,7 +16675,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 6 (1d8 + 2) slashing damage, or 7 (1d10 + 2) slashing damage if used with two hands."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 6 (1d8 + 2) slashing damage, or 7 (1d10 + 2) slashing damage if used with two hands.",
+        "damageFormula": "1d8+2",
+        "damageType": "slashing"
       },
       {
         "id": "act-srd14-mob-wight-3",

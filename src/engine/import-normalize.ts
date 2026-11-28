@@ -374,6 +374,17 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
   const summon = str(raw.summonTemplateId, MAX_ID_LENGTH);
   if (summon) act.summonTemplateId = summon;
   if (typeof raw.description === 'string' && raw.description.trim()) act.description = cleanText(raw.description).slice(0, MAX_ENTRY_LENGTH);
+  if (act.type === 'attack' && !act.damageFormula && act.description) {
+    const diceMatch = act.description.match(/Hit:\s*\d+\s*\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)\s*([a-zA-Z]+)\s+damage/i);
+    const flatMatch = act.description.match(/Hit:\s*(\d+)\s+([a-zA-Z]+)\s+damage/i);
+    if (diceMatch?.[1]) {
+      act.damageFormula = diceMatch[1].replace(/\s+/g, '');
+      if (!act.damageType && diceMatch[2]) act.damageType = diceMatch[2].toLowerCase();
+    } else if (flatMatch?.[1]) {
+      act.damageFormula = flatMatch[1];
+      if (!act.damageType && flatMatch[2]) act.damageType = flatMatch[2].toLowerCase();
+    }
+  }
   if (isObj(raw.resourceCost)) {
     const amount = toNumber(raw.resourceCost.amount);
     const poolId = str(raw.resourceCost.poolId, 100);

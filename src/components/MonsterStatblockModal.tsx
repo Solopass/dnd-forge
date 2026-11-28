@@ -7,8 +7,11 @@ import { EntityImage } from './EntityImage';
 interface MonsterStatblockModalProps {
   combatant: CombatantNode | null;
   playerView: boolean;
+  selectedTargetIds?: string[];
   onClose: () => void;
-  onTriggerActivity: (combatantName: string, act: Activity) => void;
+  onTriggerActivity: (combatantName: string, act: Activity, targetIds?: string[]) => void;
+  onTargetAttack?: (attackerName: string, targetIds: string[], act: Activity) => void;
+  onTargetSave?: (attackerName: string, targetIds: string[], act: Activity) => void;
   onAdjustLegendary: (combatantId: string, delta: number) => void;
   onToggleOrRollRecharge: (combatantId: string, abilityName: string, forceSpend?: boolean) => void;
 }
@@ -16,8 +19,11 @@ interface MonsterStatblockModalProps {
 export function MonsterStatblockModal({
   combatant,
   playerView,
+  selectedTargetIds = [],
   onClose,
   onTriggerActivity,
+  onTargetAttack,
+  onTargetSave,
   onAdjustLegendary,
   onToggleOrRollRecharge,
 }: MonsterStatblockModalProps) {
@@ -142,13 +148,28 @@ export function MonsterStatblockModal({
                     {act.damageFormula ? ` • ${act.damageFormula} ${act.damageType ?? ''}` : ''}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="btn btn-primary tabular"
-                  onClick={() => onTriggerActivity(combatant.name, act)}
-                >
-                  Roll
-                </button>
+                <div className="forge-row gap-1">
+                  <button
+                    type="button"
+                    className="btn btn-primary tabular"
+                    onClick={() => onTriggerActivity(combatant.name, act, selectedTargetIds)}
+                  >
+                    Roll
+                  </button>
+                  {selectedTargetIds.length > 0 && (act.type === 'attack' || act.type === 'save') && (
+                    <button
+                      type="button"
+                      className="btn btn-danger tabular"
+                      onClick={() =>
+                        act.type === 'attack'
+                          ? onTargetAttack?.(combatant.name, selectedTargetIds, act)
+                          : onTargetSave?.(combatant.name, selectedTargetIds, act)
+                      }
+                    >
+                      {act.type === 'attack' ? 'Hit' : 'Save'} ({selectedTargetIds.length})
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

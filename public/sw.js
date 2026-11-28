@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dnd-forge-offline-v2';
+const CACHE_NAME = 'dnd-forge-v1.27';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -31,21 +31,29 @@ self.addEventListener('fetch', (event) => {
           void caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
           return res;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() =>
+          caches.match('./index.html').then((res) => res ?? new Response('Offline', { status: 503 }))
+        )
     );
     return;
   }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const net = fetch(event.request).then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          void caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return res;
-      });
-      return cached ?? net;
+      const net = fetch(event.request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            void caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached ?? new Response('Offline', { status: 503, statusText: 'Offline' }));
+      if (cached) {
+        void net;
+        return cached;
+      }
+      return net;
     })
   );
 });

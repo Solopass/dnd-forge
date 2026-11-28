@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeVisibleCells } from '../vtt-vision';
 import { resolveTargetAttack, resolveTargetSaves } from '../target-combat';
+import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import {
   checkLineOfSightAndCover,
   getCombatantsInAoe,
@@ -215,5 +216,20 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     };
     expect(checkLineOfSightAndCover(attacker, far, encWithWall).obscuredOrCover).toBe(true);
     expect(checkLineOfSightAndCover(attacker, near, encWithWall).obscuredOrCover).toBe(false);
+  });
+
+  it('ensures all SRD 2014/2024 monster attack activities with Hit damage text have a non-empty damageFormula', () => {
+    const monsters = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter(
+      (e) => e.category === 'monster'
+    );
+    const missing: string[] = [];
+    for (const m of monsters) {
+      for (const act of m.activities) {
+        if (act.type === 'attack' && /Hit:\s*\d+/i.test(act.description ?? '') && !act.damageFormula) {
+          missing.push(`${m.name}:${act.name}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });

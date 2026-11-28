@@ -382,7 +382,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "1",
-        "description": "Melee Attack Roll: +1, reach 5 ft. Hit: 1 Slashing damage."
+        "description": "Melee Attack Roll: +1, reach 5 ft. Hit: 1 Slashing damage.",
+        "damageFormula": "1",
+        "damageType": "slashing"
       }
     ],
     "monsterMeta": {
@@ -6444,7 +6446,9 @@
         "attackBonusFormula": "4",
         "saveAbility": "con",
         "saveDcFormula": "12",
-        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage, and the target is subjected to the following effect. Constitution Saving Throw: DC 12. Failure: The target has the Poisoned condition until the end of the homunculus’s next turn. Failure by 5 or More: The target has the Poisoned condition for 1 minute. While Poisoned, the target has the Unconscious condition, which ends early if the target takes any damage."
+        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage, and the target is subjected to the following effect. Constitution Saving Throw: DC 12. Failure: The target has the Poisoned condition until the end of the homunculus’s next turn. Failure by 5 or More: The target has the Poisoned condition for 1 minute. While Poisoned, the target has the Unconscious condition, which ends early if the target takes any damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -11015,7 +11019,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "description": "Ranged Attack Roll: +6, range 40/160 ft. Hit: 1 Piercing damage, and the target has the Charmed condition until the start of the sprite’s next turn."
+        "description": "Ranged Attack Roll: +6, range 40/160 ft. Hit: 1 Piercing damage, and the target has the Charmed condition until the start of the sprite’s next turn.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       },
       {
         "id": "act-srd24-mob-sprite-2",
@@ -14046,7 +14052,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -14081,7 +14089,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -14319,7 +14329,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Slashing damage."
+        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Slashing damage.",
+        "damageFormula": "1",
+        "damageType": "slashing"
       }
     ],
     "monsterMeta": {
@@ -14401,7 +14413,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Bludgeoning damage."
+        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Bludgeoning damage.",
+        "damageFormula": "1",
+        "damageType": "bludgeoning"
       }
     ],
     "monsterMeta": {
@@ -14738,7 +14752,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "description": "Melee Attack Roll: +3, reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +3, reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -15206,7 +15222,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "1",
-        "description": "Melee Attack Roll: +1, reach 5 ft. Hit: 1 Fire damage."
+        "description": "Melee Attack Roll: +1, reach 5 ft. Hit: 1 Fire damage.",
+        "damageFormula": "1",
+        "damageType": "fire"
       }
     ],
     "monsterMeta": {
@@ -15984,7 +16002,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 1 Slashing damage."
+        "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 1 Slashing damage.",
+        "damageFormula": "1",
+        "damageType": "slashing"
       }
     ],
     "monsterMeta": {
@@ -16266,7 +16286,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -16417,7 +16439,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "description": "Melee Attack Roll: +3, reach 5 ft. Hit: 1 Slashing damage."
+        "description": "Melee Attack Roll: +3, reach 5 ft. Hit: 1 Slashing damage.",
+        "damageFormula": "1",
+        "damageType": "slashing"
       }
     ],
     "monsterMeta": {
@@ -16488,7 +16512,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "description": "Melee Attack Roll: +5 (with Advantage if the target doesn’t have all its Hit Points), reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +5 (with Advantage if the target doesn’t have all its Hit Points), reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -16679,7 +16705,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -16715,7 +16743,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {
@@ -17516,7 +17546,9 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 1 Piercing damage."
+        "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 1 Piercing damage.",
+        "damageFormula": "1",
+        "damageType": "piercing"
       }
     ],
     "monsterMeta": {

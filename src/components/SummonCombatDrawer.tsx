@@ -52,7 +52,7 @@ interface SummonDrawerProps {
   onToggleCombatantCondition: (id: string, condition: string) => void;
   onToggleCombatantEconomy: (id: string, economy: ActionEconomy) => void;
   onRemoveCombatant: (id: string) => void;
-  onTriggerCombatantActivity: (combatantName: string, act: Activity) => void;
+  onTriggerCombatantActivity: (combatantName: string, act: Activity, targetIds?: string[]) => void;
   onDropConcentration: (sourceId: string) => void;
   onRollConcentrationSave: (dc?: number) => void;
   selectedTargetIds: string[];
@@ -160,7 +160,21 @@ export function SummonCombatDrawer({
       if (!q) return true;
       return `${m.name} ${m.monsterMeta?.cr ?? ''} ${m.ruleset}`.toLowerCase().includes(q);
     })
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort((a, b) => {
+      const q = mobSearch.trim().toLowerCase();
+      if (q) {
+        const rank = (name: string) => {
+          const lower = name.toLowerCase();
+          if (lower === q) return 0;
+          if (lower.startsWith(q)) return 1;
+          if (lower.split(/\W+/).some((w) => w.startsWith(q))) return 2;
+          return 3;
+        };
+        const diff = rank(a.name) - rank(b.name);
+        if (diff !== 0) return diff;
+      }
+      return a.name.localeCompare(b.name);
+    })
     .slice(0, 80);
   const visibleCombatants = playerView
     ? encounter.combatants.filter((c) => !c.hidden || c.kind === 'pc')
@@ -429,12 +443,24 @@ export function SummonCombatDrawer({
                 className="btn btn-primary"
                 onClick={() => {
                   if (!mobName.trim()) return;
+                  const cleanName = mobName.trim();
                   onAddMonster(
-                    mobName.trim(),
+                    cleanName,
                     Number.parseInt(mobAc, 10) || 12,
                     Number.parseInt(mobHp, 10) || 20,
                     1,
-                    undefined,
+                    [
+                      {
+                        id: `act-custom-${Date.now().toString(36)}`,
+                        name: 'Strike',
+                        type: 'attack',
+                        actionEconomy: 'action',
+                        attackBonusFormula: '+4',
+                        damageFormula: '1d8+2',
+                        damageType: 'slashing',
+                        description: `${cleanName} melee/ranged strike (+4 to hit, 1d8+2 slashing damage).`,
+                      },
+                    ],
                     mobCr.trim() || '1'
                   );
                   setMobName('');
@@ -864,7 +890,7 @@ export function SummonCombatDrawer({
                         <button
                           type="button"
                           className="btn btn-primary tabular"
-                          onClick={() => onTriggerCombatantActivity(node.name, act)}
+                          onClick={() => onTriggerCombatantActivity(node.name, act, selectedTargetIds)}
                         >
                           {act.name} {act.attackBonusFormula ? `(${act.attackBonusFormula})` : ''}
                         </button>

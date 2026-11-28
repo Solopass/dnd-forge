@@ -112,15 +112,41 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
   );
 
   const triggerCombatantActivity = useCallback(
-    (combatantName: string, act: Activity) => {
+    (combatantIdOrName: string, act: Activity, targetIds?: string[]) => {
+      const node = encounter.combatants.find(
+        (c) => c.id === combatantIdOrName || c.name === combatantIdOrName
+      );
+      const combatantName = node?.name ?? combatantIdOrName;
+      const condRoll = resolveConditionRollMode(node?.conditions ?? [], 'attack', undefined, rollMode);
+
+      if (targetIds && targetIds.length > 0) {
+        if (act.type === 'attack' || act.attackBonusFormula) {
+          deps.targetAttackCombatants(
+            combatantName,
+            targetIds,
+            act,
+            undefined,
+            undefined,
+            3,
+            { rollModeOverride: condRoll.mode }
+          );
+          return;
+        }
+        if (act.type === 'save' || (act.saveDcFormula && act.saveAbility)) {
+          deps.targetSaveCombatants(combatantName, targetIds, act);
+          return;
+        }
+      }
+
       let attackIsCrit = false;
       if (act.attackBonusFormula) {
         const sign = act.attackBonusFormula.startsWith('+') || act.attackBonusFormula.startsWith('-') ? '' : '+';
-        const atk = evaluateDiceExpression(`1d20${sign}${act.attackBonusFormula}`, rollMode);
+        const atk = evaluateDiceExpression(`1d20${sign}${act.attackBonusFormula}`, condRoll.mode);
         attackIsCrit = atk.isCrit;
         const tag = atk.isCrit ? ' [CRIT!]' : atk.isFumble ? ' [FUMBLE]' : '';
+        const condTag = condRoll.reasons.length > 0 ? ` [${condRoll.reasons.join(', ')}]` : '';
         appendLog(
-          `${combatantName} — ${act.name} Attack: ${atk.total}${tag}`,
+          `${combatantName} — ${act.name} Attack (${atk.mode}): ${atk.total}${tag}${condTag}`,
           atk.isCrit ? 'crit' : 'roll'
         );
       }
@@ -135,8 +161,28 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           attackIsCrit ? 'crit' : 'roll'
         );
       }
+      if (!act.attackBonusFormula && act.saveDcFormula && act.saveAbility) {
+        appendLog(
+          `${combatantName} — ${act.name}: Targets make DC ${act.saveDcFormula} ${act.saveAbility.toUpperCase()} saving throw${act.damageFormula ? ` (${act.damageFormula} ${act.damageType ?? ''})` : ''}.`,
+          'info'
+        );
+        return;
+      }
+      if (!act.attackBonusFormula && !act.damageFormula) {
+        appendLog(
+          `${combatantName} uses ${act.name}${act.description ? `: ${act.description}` : '.'}`,
+          'info'
+        );
+      }
     },
-    [rollMode, appendLog]
+    [
+      encounter.combatants,
+      rollMode,
+      houseRules.critRule,
+      appendLog,
+      deps.targetAttackCombatants,
+      deps.targetSaveCombatants,
+    ]
   );
 
   const triggerActivity = useCallback(

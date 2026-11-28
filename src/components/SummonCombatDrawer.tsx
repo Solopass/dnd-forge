@@ -580,9 +580,11 @@ export function SummonCombatDrawer({
           <div
             key={node.id}
             className={`card ${isActive ? 'combatant-active' : ''}`}
+            onClick={() => toggleExpanded(node.id)}
             style={{
               marginLeft: node.ownerId ? 14 : 0,
               opacity: isDown ? 0.56 : node.hidden ? 0.72 : 1,
+              cursor: 'pointer',
             }}
           >
             <div className="forge-row-between wrap gap-1">
@@ -593,6 +595,7 @@ export function SummonCombatDrawer({
                   value={node.initiative}
                   disabled={playerView && node.kind !== 'pc'}
                   title="Initiative"
+                  onClick={(e) => e.stopPropagation()}
                   onChange={(e) => {
                     const val = Number.parseInt(e.target.value, 10);
                     if (!Number.isNaN(val)) onSetCombatantInitiative(node.id, val);
@@ -608,7 +611,7 @@ export function SummonCombatDrawer({
                   AC {hideHp ? '?' : node.ac}
                 </span>
               </span>
-              <div className="forge-row wrap gap-1">
+              <div className="forge-row wrap gap-1" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
                   className={`pill ${selectedTargetIds.includes(node.id) ? 'active' : ''}`}
@@ -638,14 +641,6 @@ export function SummonCombatDrawer({
                     ×
                   </button>
                 )}
-                <button
-                  type="button"
-                  className={`pill ${isExpanded ? 'active' : ''}`}
-                  onClick={() => toggleExpanded(node.id)}
-                  title={isExpanded ? 'Collapse combatant controls' : 'Expand combatant controls'}
-                >
-                  {isExpanded ? 'Less' : 'More'}
-                </button>
               </div>
             </div>
 
@@ -660,7 +655,7 @@ export function SummonCombatDrawer({
                     HP <strong>{node.hp.current}</strong> / {node.hp.max}
                     {node.hp.temp > 0 ? ` (+${node.hp.temp})` : ''}
                   </span>
-                  <div className="forge-row gap-1">
+                  <div className="forge-row gap-1" onClick={(e) => e.stopPropagation()}>
                     <div className="econ-pill-row" role="group" aria-label={`${node.name} turn economy`}>
                       {([
                         { key: 'action', label: 'A', title: 'Action' },
@@ -700,7 +695,7 @@ export function SummonCombatDrawer({
             )}
 
             {node.conditions.length > 0 && (
-              <div className="pill-row combat-drawer__pill-row">
+              <div className="pill-row combat-drawer__pill-row" onClick={(e) => e.stopPropagation()}>
                 {node.conditions.map((c) => (
                   <button
                     key={c}
@@ -716,7 +711,7 @@ export function SummonCombatDrawer({
             )}
 
             {isExpanded && (
-              <div className="forge-stack combat-drawer__stack">
+              <div className="forge-stack combat-drawer__stack" onClick={(e) => e.stopPropagation()}>
                 {!playerView && (
                   <div className="forge-row wrap gap-1">
                     {!isPlayerRole && onMoveCombatantOrder && (
@@ -818,7 +813,7 @@ export function SummonCombatDrawer({
                 )}
 
                 {!hideHp && (
-                  <div className="forge-row gap-1">
+                  <div className="forge-row gap-1" onClick={(e) => e.stopPropagation()}>
                     <input
                       aria-label={`${node.name} HP delta`}
                       type="number"

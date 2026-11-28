@@ -13,7 +13,7 @@ import { evaluateDiceExpression } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
 import { advanceTurn, dropConcentrationForCombatant, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
-import { db, saveEncounter } from '../../storage/db';
+import { db, saveCharacter, saveEncounter } from '../../storage/db';
 import type { StoreCore } from './core';
 import type { useCharacterActions } from './character';
 
@@ -106,11 +106,52 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     }
   }, [encounter, persistEncounter, appendLog]);
 
+  const syncSavedPcFromCombatant = useCallback(
+    (combatantId: string, updater: (prevChar: StoreCore['rawChar']) => StoreCore['rawChar']) => {
+      const node = encounter.combatants.find((c) => c.id === combatantId);
+      const targetCharId = node?.characterId ?? combatantId;
+      if (targetCharId === rawChar.id) {
+        core.persistCharacter(updater);
+        return;
+      }
+      const saved = core.characterList.find((c) => c.id === targetCharId);
+      if (saved) {
+        const nextChar = updater(saved);
+        core.setCharacterList((list) => list.map((c) => (c.id === targetCharId ? nextChar : c)));
+        void saveCharacter(nextChar);
+      }
+    },
+    [encounter.combatants, rawChar.id, core]
+  );
+
   const adjustCombatantHp = useCallback(
     (combatantId: string, delta: number) => {
-      if (combatantId === rawChar.id) {
+      const node = encounter.combatants.find((c) => c.id === combatantId);
+      const targetCharId = node?.characterId ?? combatantId;
+      if (targetCharId === rawChar.id) {
         adjustHp(delta);
         return;
+      }
+      if (node?.kind === 'pc') {
+        syncSavedPcFromCombatant(combatantId, (prevChar) => {
+          if (delta < 0) {
+            const dmg = Math.abs(delta);
+            const absorbed = Math.min(prevChar.hp.temp, dmg);
+            const leftover = dmg - absorbed;
+            return {
+              ...prevChar,
+              hp: {
+                ...prevChar.hp,
+                temp: prevChar.hp.temp - absorbed,
+                current: Math.max(0, prevChar.hp.current - leftover),
+              },
+            };
+          }
+          return {
+            ...prevChar,
+            hp: { ...prevChar.hp, current: Math.min(prevChar.hp.max, prevChar.hp.current + delta) },
+          };
+        });
       }
       persistEncounter((prev) => ({
         ...prev,
@@ -136,7 +177,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }),
       }));
     },
-    [rawChar.id, adjustHp, persistEncounter]
+    [rawChar.id, encounter.combatants, adjustHp, persistEncounter, syncSavedPcFromCombatant]
   );
 
   const setCombatantInitiative = useCallback(
@@ -153,11 +194,23 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   const toggleCombatantCondition = useCallback(
     (combatantId: string, condition: string) => {
-      if (combatantId === rawChar.id) {
+      const target = encounter.combatants.find((c) => c.id === combatantId);
+      const targetCharId = target?.characterId ?? combatantId;
+      if (targetCharId === rawChar.id) {
         toggleCondition(condition);
         return;
       }
-      const target = encounter.combatants.find((c) => c.id === combatantId);
+      if (target?.kind === 'pc') {
+        syncSavedPcFromCombatant(combatantId, (prevChar) => {
+          const has = prevChar.conditions.includes(condition);
+          return {
+            ...prevChar,
+            conditions: has
+              ? prevChar.conditions.filter((x) => x !== condition)
+              : [...prevChar.conditions, condition],
+          };
+        });
+      }
       const adding = target ? !target.conditions.includes(condition) : false;
       const breaksConc =
         adding &&
@@ -692,16 +745,24 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           );
           if (o.targetId === rawChar.id) {
             adjustHp(-o.appliedDamage);
-          } else if (
-            o.concentrationDc &&
-            encounter.activeEffects.some(
-              (eff) => eff.sourceCombatantId === o.targetId && eff.isConcentration
-            )
-          ) {
-            appendLog(
-              `Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`,
-              'warn'
-            );
+          } else {
+            const pcNode = inRangeTargets.find((t) => t.id === o.targetId && t.kind === 'pc');
+            if (pcNode && o.appliedDamage > 0) {
+              syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
+                ...prevChar,
+                hp: { ...prevChar.hp, current: o.nextHp },
+              }));
+            } else if (
+              o.concentrationDc &&
+              encounter.activeEffects.some(
+                (eff) => eff.sourceCombatantId === o.targetId && eff.isConcentration
+              )
+            ) {
+              appendLog(
+                `Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`,
+                'warn'
+              );
+            }
           }
         }
       }
@@ -756,16 +817,24 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         );
         if (o.targetId === rawChar.id) {
           adjustHp(-o.appliedDamage);
-        } else if (
-          o.concentrationDc &&
-          encounter.activeEffects.some(
-            (eff) => eff.sourceCombatantId === o.targetId && eff.isConcentration
-          )
-        ) {
-          appendLog(
-            `Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`,
-            'warn'
-          );
+        } else {
+          const pcNode = targets.find((t) => t.id === o.targetId && t.kind === 'pc');
+          if (pcNode && o.appliedDamage > 0) {
+            syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
+              ...prevChar,
+              hp: { ...prevChar.hp, current: o.nextHp },
+            }));
+          } else if (
+            o.concentrationDc &&
+            encounter.activeEffects.some(
+              (eff) => eff.sourceCombatantId === o.targetId && eff.isConcentration
+            )
+          ) {
+            appendLog(
+              `Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`,
+              'warn'
+            );
+          }
         }
       }
     },

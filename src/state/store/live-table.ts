@@ -96,8 +96,26 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           const matched = msg.encounter.combatants.find(
             (c) =>
               c.kind === 'pc' &&
-              (c.id === rawChar.id || c.name.toLowerCase() === rawChar.name.toLowerCase())
+              (c.id === rawChar.id ||
+                c.characterId === rawChar.id ||
+                c.name.toLowerCase() === rawChar.name.toLowerCase())
           );
+          if (matched) {
+            core.persistCharacter((prevChar) => {
+              const hpChanged =
+                prevChar.hp.current !== matched.hp.current ||
+                prevChar.hp.temp !== matched.hp.temp;
+              const condChanged =
+                prevChar.conditions.length !== matched.conditions.length ||
+                prevChar.conditions.some((cond, idx) => matched.conditions[idx] !== cond);
+              if (!hpChanged && !condChanged) return prevChar;
+              return {
+                ...prevChar,
+                hp: { ...prevChar.hp, current: matched.hp.current, temp: matched.hp.temp },
+                conditions: [...matched.conditions],
+              };
+            });
+          }
           return matched ? matched.id : prevClaim;
         });
         appendLog(`[LIVE] Encounter synced from DM (${msg.senderName}).`, 'info');

@@ -315,6 +315,32 @@ export function AppBanners({ store, ui }: AppSectionProps) {
           </div>
         </div>
       )}
+      {(store.rawChar.conditions.length > 0 || store.rawChar.exhaustion > 0) && (
+        <div
+          className="subpanel forge-row-between wrap gap-2"
+          role="status"
+          aria-label="Active status effects"
+          style={{ borderColor: 'var(--accent-amber-dark)' }}
+        >
+          <div className="pill-row">
+            <strong className="text-sm">Active Status:</strong>
+            {store.rawChar.conditions.map((cond) => (
+              <button
+                key={cond}
+                type="button"
+                className="pill active"
+                onClick={() => store.toggleCondition(cond)}
+                title={`Active condition: ${cond} (click to clear)`}
+              >
+                {cond} ×
+              </button>
+            ))}
+            {store.rawChar.exhaustion > 0 && (
+              <span className="badge">Exhaustion {store.rawChar.exhaustion}</span>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

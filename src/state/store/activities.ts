@@ -219,13 +219,24 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         }));
       }
 
+      let targetAttackDamageFormula = activity.computedDamage ?? activity.damageFormula;
+      if (targetIds.length > 0 && activity.computedAttackBonus !== null && activity.type === 'attack' && targetAttackDamageFormula) {
+        if (activeBuffs.rage) {
+          targetAttackDamageFormula = `${targetAttackDamageFormula} + 2`;
+        }
+        if (activeBuffs.sneakAttack) {
+          const sneakDice = Math.max(1, Math.ceil(resolvedSheet.totalLevel / 2));
+          targetAttackDamageFormula = `${targetAttackDamageFormula} + ${sneakDice}d6`;
+        }
+      }
+
       const resolvedActivityForTarget: Activity = {
         ...activity,
         attackBonusFormula:
           activity.computedAttackBonus !== null
             ? String(activity.computedAttackBonus)
             : activity.attackBonusFormula,
-        damageFormula: activity.computedDamage ?? activity.damageFormula,
+        damageFormula: targetAttackDamageFormula,
       };
       const hasTargets = targetIds.length > 0;
       const handledTargetAttack = hasTargets && activity.computedAttackBonus !== null;
@@ -236,13 +247,27 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         const abilityMod = activity.attackAbility
           ? resolvedSheet.abilities[activity.attackAbility].modifier
           : Math.max(0, activity.computedAttackBonus - resolvedSheet.proficiencyBonus.final);
+        const condRoll = resolveConditionRollMode(rawChar.conditions, 'attack', undefined, rollMode);
+        const flankAdv = activeBuffs.flanking && houseRules.flankingRule === 'advantage';
+        const flankBonus = activeBuffs.flanking && houseRules.flankingRule === 'plus2' ? '+2' : '';
+        const effectiveAtkMode: RollMode =
+          flankAdv && condRoll.mode === 'disadvantage'
+            ? 'normal'
+            : flankAdv
+              ? 'advantage'
+              : condRoll.mode;
+        const blessTerm = activeBuffs.bless ? '+1d4' : '';
         deps.targetAttackCombatants(
           rawChar.name,
           targetIds,
           resolvedActivityForTarget,
           activity.computedAttackBonus,
           activity.weaponMastery,
-          abilityMod
+          abilityMod,
+          {
+            rollModeOverride: effectiveAtkMode,
+            extraAttackBonusExpr: `${blessTerm}${flankBonus}`,
+          }
         );
       }
 
@@ -478,13 +503,42 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       persistCharacter,
       persistEncounter,
       appendLog,
-      deps,
+      deps.targetAttackCombatants,
+      deps.targetSaveCombatants,
     ]
   );
 
   const toggleBuff = useCallback((key: keyof ActiveBuffState) => {
     setActiveBuffs((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  const dashCombatant = useCallback(
+    (combatantId?: string) => {
+      const targetId = combatantId ?? rawChar.id;
+      const node = encounter.combatants.find((c) => c.id === targetId);
+      const speed =
+        targetId === rawChar.id
+          ? resolvedSheet.speed.final
+          : (node?.speedFeet ?? 30);
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                dashed: true,
+                turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+              }
+            : c
+        ),
+      }));
+      appendLog(
+        `${node?.name ?? rawChar.name} takes the Dash action (movement doubled to ${speed * 2} ft).`,
+        'info'
+      );
+    },
+    [rawChar.id, rawChar.name, resolvedSheet.speed.final, encounter.combatants, persistEncounter, appendLog]
+  );
 
   const divineSmite = useCallback(
     (slotLevel: number) => {
@@ -518,6 +572,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     triggerCombatantActivity,
     triggerActivity,
     toggleBuff,
+    dashCombatant,
     divineSmite,
   };
 }

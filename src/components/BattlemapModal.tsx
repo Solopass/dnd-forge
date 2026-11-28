@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
 import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
 import { computeVisibleCells } from '../engine/vtt-vision';
+import { getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
 import { EyeIcon } from './Icons';
+import type { ResolvedActivity } from '../types/character';
 import {
   BattlemapScene,
   CombatantNode,
@@ -43,6 +45,14 @@ interface BattlemapModalProps {
   onPing?: (x: number, y: number) => void;
   selectedTargetIds?: string[];
   onToggleTarget?: (combatantId: string) => void;
+  onSetTargets?: (combatantIds: string[]) => void;
+  resolvedActions?: ResolvedActivity[];
+  onTriggerActivity?: (
+    activity: ResolvedActivity,
+    slotLevelOverride?: number,
+    asRitual?: boolean,
+    targetIdsOverride?: string[]
+  ) => void;
   onSetTokenPortrait?: (combatantId: string, url: string | undefined) => void;
   onSetTokenVision?: (combatantId: string, feet: number) => void;
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
@@ -50,6 +60,8 @@ interface BattlemapModalProps {
   onInspectToken?: (combatantId: string) => void;
   onOpenPopOutPlayer?: () => void;
   ownedCharacterId?: string;
+  activeCharSpeedFeet?: number;
+  onDashCombatant?: (combatantId?: string) => void;
 }
 
 type MapMode =
@@ -117,12 +129,17 @@ export function BattlemapModal({
   onPing,
   selectedTargetIds = [],
   onToggleTarget,
+  onSetTargets,
+  resolvedActions = [],
+  onTriggerActivity,
   onSetTokenPortrait,
   onSetTokenVision,
   onAdjustTokenHp,
   onToggleTokenCondition,
   onInspectToken,
   onOpenPopOutPlayer,
+  activeCharSpeedFeet = 30,
+  onDashCombatant,
 }: BattlemapModalProps) {
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(1);
@@ -137,6 +154,16 @@ export function BattlemapModal({
   const [measureEnd, setMeasureEnd] = useState<{ x: number; y: number } | null>(null);
   const [isPainting, setIsPainting] = useState(false);
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
+  const [draftAoE, setDraftAoE] = useState<{
+    kind: AoeShape;
+    x: number;
+    y: number;
+    radiusFeet: number;
+    angleDeg: number;
+    activity?: ResolvedActivity;
+  } | null>(null);
+  const [draggingAoE, setDraggingAoE] = useState(false);
+  const [selectedActionId, setSelectedActionId] = useState('');
   const lastPaintedCellRef = useRef<string>('');
   const svgRef = useRef<SVGSVGElement | null>(null);
 
@@ -253,6 +280,20 @@ export function BattlemapModal({
       setMeasureEnd({ x: gx, y: gy });
       return;
     }
+    if (draftAoE) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic event capture errors
+      }
+      setDraggingAoE(true);
+      setDraftAoE((prev) => (prev ? { ...prev, x: gx, y: gy } : null));
+      return;
+    }
+    if (draggingAoE) {
+      setDraftAoE((prev) => (prev ? { ...prev, x: gx, y: gy } : null));
+      return;
+    }
     if (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') {
       const radius = mode === 'cone' ? 15 : mode === 'line' ? 30 : 20;
       onAddTemplate(mode, gx, gy, radius);
@@ -281,6 +322,10 @@ export function BattlemapModal({
     const { sx, sy } = toSvgCoords(e.clientX, e.clientY);
     const { gx, gy } = toGridCoords(e.clientX, e.clientY);
 
+    if (draggingAoE) {
+      setDraftAoE((prev) => (prev ? { ...prev, x: gx, y: gy } : null));
+      return;
+    }
     if (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') {
       setHoverCell({ x: gx, y: gy });
     } else if (hoverCell) {
@@ -290,10 +335,21 @@ export function BattlemapModal({
     if (dragPreview) {
       const node = encounter.combatants.find((c) => c.id === dragPreview.id);
       const span = sizeToGridCells(node?.size);
+      let nextX = Math.max(0, Math.min(cols - span, gx));
+      let nextY = Math.max(0, Math.min(rows - span, gy));
+      if (playerView && node) {
+        const baseSpeed = node.id === ownedCharacterId ? activeCharSpeedFeet : (node.speedFeet ?? 30);
+        const maxMoveFeet = node.dashed ? baseSpeed * 2 : baseSpeed;
+        const maxCells = Math.max(0, Math.floor(maxMoveFeet / gridFeet));
+        nextX = Math.max(dragPreview.origX - maxCells, Math.min(dragPreview.origX + maxCells, nextX));
+        nextY = Math.max(dragPreview.origY - maxCells, Math.min(dragPreview.origY + maxCells, nextY));
+        nextX = Math.max(0, Math.min(cols - span, nextX));
+        nextY = Math.max(0, Math.min(rows - span, nextY));
+      }
       setDragPreview({
         ...dragPreview,
-        x: Math.max(0, Math.min(cols - span, gx)),
-        y: Math.max(0, Math.min(rows - span, gy)),
+        x: nextX,
+        y: nextY,
       });
     } else if (activeStroke) {
       setActiveStroke((prev) =>
@@ -326,6 +382,7 @@ export function BattlemapModal({
       setMeasureStart(null);
       setMeasureEnd(null);
     }
+    setDraggingAoE(false);
     setIsPainting(false);
     lastPaintedCellRef.current = '';
   };
@@ -358,6 +415,21 @@ export function BattlemapModal({
   const selectedToken = selectedTokenId
     ? encounter.combatants.find((c) => c.id === selectedTokenId) ?? null
     : null;
+
+  const aoeHitCombatants = useMemo(
+    () => (draftAoE ? getCombatantsInAoe(draftAoE, visibleCombatants, gridFeet) : []),
+    [draftAoE, visibleCombatants, gridFeet]
+  );
+  const aoeHitSet = new Set(aoeHitCombatants.map((c) => c.id));
+  const selectedAction = resolvedActions.find((a) => a.id === selectedActionId) ?? resolvedActions[0];
+  const movementTargetNode =
+    mode === 'move'
+      ? (dragPreview
+          ? encounter.combatants.find((c) => c.id === dragPreview.id) ?? null
+          : selectedToken && (!playerView || selectedToken.id === ownedCharacterId)
+            ? selectedToken
+            : null)
+      : null;
 
   const svgGrid = (
     <div className="battlemap-scroll" style={{ maxHeight: embedded ? 'calc(100vh - 110px)' : '62vh' }}>
@@ -508,6 +580,98 @@ export function BattlemapModal({
           );
         })}
 
+        {/* Movement Range Circle */}
+        {movementTargetNode && (() => {
+          const idx = encounter.combatants.findIndex((c) => c.id === movementTargetNode.id);
+          const span = sizeToGridCells(movementTargetNode.size);
+          const originX = dragPreview && dragPreview.id === movementTargetNode.id
+            ? dragPreview.origX
+            : (movementTargetNode.x ?? (movementTargetNode.kind === 'pc' ? 2 : 12 + (idx % 5)));
+          const originY = dragPreview && dragPreview.id === movementTargetNode.id
+            ? dragPreview.origY
+            : (movementTargetNode.y ?? 2 + (idx % 6));
+          const baseSpeed =
+            movementTargetNode.id === ownedCharacterId
+              ? activeCharSpeedFeet
+              : (movementTargetNode.speedFeet ?? 30);
+          const maxMoveFeet = movementTargetNode.dashed ? baseSpeed * 2 : baseSpeed;
+          const cx = (originX + span / 2) * CELL_PX;
+          const cy = (originY + span / 2) * CELL_PX;
+          const rPx = (maxMoveFeet / gridFeet) * CELL_PX;
+          return (
+            <g pointerEvents="none">
+              <circle
+                cx={cx}
+                cy={cy}
+                r={rPx}
+                fill={movementTargetNode.dashed ? 'rgba(63, 185, 80, 0.08)' : 'rgba(88, 166, 255, 0.08)'}
+                stroke={movementTargetNode.dashed ? '#3fb950' : '#58a6ff'}
+                strokeWidth={2}
+                strokeDasharray="6 4"
+              />
+            </g>
+          );
+        })()}
+
+        {/* Interactive Draggable AoE Draft */}
+        {draftAoE && (() => {
+          const cx = draftAoE.x * CELL_PX + CELL_PX / 2;
+          const cy = draftAoE.y * CELL_PX + CELL_PX / 2;
+          const pxSize = (draftAoE.radiusFeet / gridFeet) * CELL_PX;
+          const rot = draftAoE.angleDeg ? `rotate(${draftAoE.angleDeg} ${cx} ${cy})` : undefined;
+          return (
+            <g className="battlemap__aoe-draft" style={{ cursor: 'grab' }}>
+              {draftAoE.kind === 'sphere' && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={pxSize}
+                  fill="rgba(248, 81, 73, 0.22)"
+                  stroke="#f85149"
+                  strokeWidth={2.5}
+                  strokeDasharray="6 4"
+                />
+              )}
+              {draftAoE.kind === 'cone' && (
+                <polygon
+                  points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`}
+                  transform={rot}
+                  fill="rgba(245, 158, 11, 0.24)"
+                  stroke="#f59e0b"
+                  strokeWidth={2.5}
+                  strokeDasharray="6 4"
+                />
+              )}
+              {draftAoE.kind === 'line' && (
+                <rect
+                  x={cx}
+                  y={cy - CELL_PX * 0.4}
+                  width={pxSize}
+                  height={CELL_PX * 0.8}
+                  transform={rot}
+                  fill="rgba(88, 166, 255, 0.24)"
+                  stroke="#58a6ff"
+                  strokeWidth={2.5}
+                  strokeDasharray="6 4"
+                />
+              )}
+              {draftAoE.kind === 'cube' && (
+                <rect
+                  x={draftAoE.x * CELL_PX}
+                  y={draftAoE.y * CELL_PX}
+                  width={pxSize}
+                  height={pxSize}
+                  fill="rgba(163, 113, 247, 0.24)"
+                  stroke="#a371f7"
+                  strokeWidth={2.5}
+                  strokeDasharray="6 4"
+                />
+              )}
+              <circle cx={cx} cy={cy} r={6} fill="#f0f6fc" stroke="#0d1117" strokeWidth={2} />
+            </g>
+          );
+        })()}
+
         {/* AoE Ghost Hover Preview */}
         {hoverCell && (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') && (() => {
           const radiusFeet = mode === 'cone' ? 15 : mode === 'line' ? 30 : 20;
@@ -580,8 +744,18 @@ export function BattlemapModal({
                   return;
                 }
                 if (mode === 'move') {
-                  if (playerView && node.id !== ownedCharacterId) return;
+                  if (playerView && node.id !== ownedCharacterId) {
+                    e.stopPropagation();
+                    onToggleTarget?.(node.id);
+                    setSelectedTokenId(node.id);
+                    return;
+                  }
                   e.stopPropagation();
+                  try {
+                    e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId);
+                  } catch {
+                    // ignore synthetic event capture errors
+                  }
                   setSelectedTokenId(node.id);
                   setDragPreview({ id: node.id, x: baseGx, y: baseGy, origX: baseGx, origY: baseGy });
                 }
@@ -592,6 +766,17 @@ export function BattlemapModal({
                   ? `${node.name} • ${getQualitativeHealthLabel(node.hp.current, node.hp.max)}`
                   : `${node.name} (${(node.size ?? 'medium').toUpperCase()}) • HP ${node.hp.current}/${node.hp.max} • AC ${node.ac}`}
               </title>
+              {aoeHitSet.has(node.id) && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={r + 7}
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth={2.5}
+                  strokeDasharray="5 3"
+                />
+              )}
               {isActive && (
                 <circle
                   cx={cx}
@@ -768,6 +953,144 @@ export function BattlemapModal({
 
   const fullVttContent = (
     <div className="forge-stack">
+      {(resolvedActions.length > 0 || draftAoE) && (
+        <div className="subpanel forge-row-between wrap gap-2">
+          {resolvedActions.length > 0 && (
+            <div className="forge-row wrap gap-2">
+              <select
+                aria-label="Choose attack or spell on battlemap"
+                className="forge-input battlemap__input"
+                value={selectedAction?.id ?? ''}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedActionId(nextId);
+                  const act = resolvedActions.find((a) => a.id === nextId);
+                  const aoe = act ? parseAoeFromActivity(act) : null;
+                  if (act && aoe) {
+                    setDraftAoE({
+                      kind: aoe.kind,
+                      radiusFeet: aoe.radiusFeet,
+                      x: Math.floor(cols / 2),
+                      y: Math.floor(rows / 2),
+                      angleDeg: 0,
+                      activity: act,
+                    });
+                  }
+                }}
+              >
+                {resolvedActions.map((act) => (
+                  <option key={act.id} value={act.id}>
+                    {act.name}
+                    {act.computedAttackBonus !== null
+                      ? ` (+${act.computedAttackBonus})`
+                      : act.computedSaveDc !== null
+                        ? ` (DC ${act.computedSaveDc})`
+                        : ''}
+                  </option>
+                ))}
+              </select>
+              {selectedAction && !draftAoE && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const aoe = parseAoeFromActivity(selectedAction);
+                    if (aoe) {
+                      setDraftAoE({
+                        kind: aoe.kind,
+                        radiusFeet: aoe.radiusFeet,
+                        x: Math.floor(cols / 2),
+                        y: Math.floor(rows / 2),
+                        angleDeg: 0,
+                        activity: selectedAction,
+                      });
+                      return;
+                    }
+                    onTriggerActivity?.(selectedAction);
+                  }}
+                >
+                  {parseAoeFromActivity(selectedAction)
+                    ? 'Place AoE'
+                    : selectedTargetIds.length > 0
+                      ? `Attack / Cast (${selectedTargetIds.length})`
+                      : 'Use / Cast'}
+                </button>
+              )}
+              {onDashCombatant && (
+                <button
+                  type="button"
+                  className="pill"
+                  onClick={() =>
+                    onDashCombatant(
+                      selectedToken && !playerView ? selectedToken.id : ownedCharacterId
+                    )
+                  }
+                  title="Take the Dash action (doubles movement speed this turn)"
+                >
+                  Dash (2× Move)
+                </button>
+              )}
+            </div>
+          )}
+          {draftAoE && (
+            <div className="forge-row wrap gap-2">
+              <span className="badge tabular">
+                {draftAoE.kind.toUpperCase()} {draftAoE.radiusFeet}ft • Hits {aoeHitCombatants.length}
+                {aoeHitCombatants.length > 0
+                  ? `: ${aoeHitCombatants.map((c) => c.name).join(', ')}`
+                  : ''}
+              </span>
+              {(draftAoE.kind === 'cone' || draftAoE.kind === 'line') && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    setDraftAoE((prev) =>
+                      prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
+                    )
+                  }
+                >
+                  ↻ 45°
+                </button>
+              )}
+              {draftAoE.activity && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const hitIds = aoeHitCombatants.map((c) => c.id);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    if (hitIds.length > 0) {
+                      onSetTargets?.(hitIds);
+                    }
+                    onTriggerActivity?.(draftAoE.activity!, undefined, false, hitIds);
+                    setDraftAoE(null);
+                  }}
+                >
+                  Apply AoE ({aoeHitCombatants.length})
+                </button>
+              )}
+              {!draftAoE.activity && aoeHitCombatants.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    onSetTargets?.(aoeHitCombatants.map((c) => c.id));
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    setDraftAoE(null);
+                  }}
+                >
+                  Target Inside ({aoeHitCombatants.length})
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => setDraftAoE(null)}>
+                Cancel AoE
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="forge-row-between wrap gap-2">
         <div className="toolbar-group">
           {(
@@ -854,6 +1177,144 @@ export function BattlemapModal({
         </button>
       </div>
 
+      {(resolvedActions.length > 0 || draftAoE) && (
+        <div className="subpanel forge-row-between wrap gap-2">
+          {resolvedActions.length > 0 && (
+            <div className="forge-row wrap gap-2">
+              <select
+                aria-label="Choose attack or spell on battlemap"
+                className="forge-input battlemap__input"
+                value={selectedAction?.id ?? ''}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedActionId(nextId);
+                  const act = resolvedActions.find((a) => a.id === nextId);
+                  const aoe = act ? parseAoeFromActivity(act) : null;
+                  if (act && aoe) {
+                    setDraftAoE({
+                      kind: aoe.kind,
+                      radiusFeet: aoe.radiusFeet,
+                      x: Math.floor(cols / 2),
+                      y: Math.floor(rows / 2),
+                      angleDeg: 0,
+                      activity: act,
+                    });
+                  }
+                }}
+              >
+                {resolvedActions.map((act) => (
+                  <option key={act.id} value={act.id}>
+                    {act.name}
+                    {act.computedAttackBonus !== null
+                      ? ` (+${act.computedAttackBonus})`
+                      : act.computedSaveDc !== null
+                        ? ` (DC ${act.computedSaveDc})`
+                        : ''}
+                  </option>
+                ))}
+              </select>
+              {selectedAction && !draftAoE && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const aoe = parseAoeFromActivity(selectedAction);
+                    if (aoe) {
+                      setDraftAoE({
+                        kind: aoe.kind,
+                        radiusFeet: aoe.radiusFeet,
+                        x: Math.floor(cols / 2),
+                        y: Math.floor(rows / 2),
+                        angleDeg: 0,
+                        activity: selectedAction,
+                      });
+                      return;
+                    }
+                    onTriggerActivity?.(selectedAction);
+                  }}
+                >
+                  {parseAoeFromActivity(selectedAction)
+                    ? 'Place AoE'
+                    : selectedTargetIds.length > 0
+                      ? `Attack / Cast (${selectedTargetIds.length})`
+                      : 'Use / Cast'}
+                </button>
+              )}
+              {onDashCombatant && (
+                <button
+                  type="button"
+                  className="pill"
+                  onClick={() =>
+                    onDashCombatant(
+                      selectedToken && !playerView ? selectedToken.id : ownedCharacterId
+                    )
+                  }
+                  title="Take the Dash action (doubles movement speed this turn)"
+                >
+                  Dash (2× Move)
+                </button>
+              )}
+            </div>
+          )}
+          {draftAoE && (
+            <div className="forge-row wrap gap-2">
+              <span className="badge tabular">
+                {draftAoE.kind.toUpperCase()} {draftAoE.radiusFeet}ft • Hits {aoeHitCombatants.length}
+                {aoeHitCombatants.length > 0
+                  ? `: ${aoeHitCombatants.map((c) => c.name).join(', ')}`
+                  : ''}
+              </span>
+              {(draftAoE.kind === 'cone' || draftAoE.kind === 'line') && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    setDraftAoE((prev) =>
+                      prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
+                    )
+                  }
+                >
+                  ↻ 45°
+                </button>
+              )}
+              {draftAoE.activity && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const hitIds = aoeHitCombatants.map((c) => c.id);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    if (hitIds.length > 0) {
+                      onSetTargets?.(hitIds);
+                    }
+                    onTriggerActivity?.(draftAoE.activity!, undefined, false, hitIds);
+                    setDraftAoE(null);
+                  }}
+                >
+                  Apply AoE ({aoeHitCombatants.length})
+                </button>
+              )}
+              {!draftAoE.activity && aoeHitCombatants.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    onSetTargets?.(aoeHitCombatants.map((c) => c.id));
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    setDraftAoE(null);
+                  }}
+                >
+                  Target Inside ({aoeHitCombatants.length})
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => setDraftAoE(null)}>
+                Cancel AoE
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="forge-row-between wrap gap-2">
         <div className="toolbar-group">
           <button
@@ -935,7 +1396,145 @@ export function BattlemapModal({
 
       {showCalibrate && (
         <div className="subpanel forge-stack battlemap__subpanel">
-          <div className="forge-row-between wrap gap-2">
+          {(resolvedActions.length > 0 || draftAoE) && (
+        <div className="subpanel forge-row-between wrap gap-2">
+          {resolvedActions.length > 0 && (
+            <div className="forge-row wrap gap-2">
+              <select
+                aria-label="Choose attack or spell on battlemap"
+                className="forge-input battlemap__input"
+                value={selectedAction?.id ?? ''}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedActionId(nextId);
+                  const act = resolvedActions.find((a) => a.id === nextId);
+                  const aoe = act ? parseAoeFromActivity(act) : null;
+                  if (act && aoe) {
+                    setDraftAoE({
+                      kind: aoe.kind,
+                      radiusFeet: aoe.radiusFeet,
+                      x: Math.floor(cols / 2),
+                      y: Math.floor(rows / 2),
+                      angleDeg: 0,
+                      activity: act,
+                    });
+                  }
+                }}
+              >
+                {resolvedActions.map((act) => (
+                  <option key={act.id} value={act.id}>
+                    {act.name}
+                    {act.computedAttackBonus !== null
+                      ? ` (+${act.computedAttackBonus})`
+                      : act.computedSaveDc !== null
+                        ? ` (DC ${act.computedSaveDc})`
+                        : ''}
+                  </option>
+                ))}
+              </select>
+              {selectedAction && !draftAoE && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const aoe = parseAoeFromActivity(selectedAction);
+                    if (aoe) {
+                      setDraftAoE({
+                        kind: aoe.kind,
+                        radiusFeet: aoe.radiusFeet,
+                        x: Math.floor(cols / 2),
+                        y: Math.floor(rows / 2),
+                        angleDeg: 0,
+                        activity: selectedAction,
+                      });
+                      return;
+                    }
+                    onTriggerActivity?.(selectedAction);
+                  }}
+                >
+                  {parseAoeFromActivity(selectedAction)
+                    ? 'Place AoE'
+                    : selectedTargetIds.length > 0
+                      ? `Attack / Cast (${selectedTargetIds.length})`
+                      : 'Use / Cast'}
+                </button>
+              )}
+              {onDashCombatant && (
+                <button
+                  type="button"
+                  className="pill"
+                  onClick={() =>
+                    onDashCombatant(
+                      selectedToken && !playerView ? selectedToken.id : ownedCharacterId
+                    )
+                  }
+                  title="Take the Dash action (doubles movement speed this turn)"
+                >
+                  Dash (2× Move)
+                </button>
+              )}
+            </div>
+          )}
+          {draftAoE && (
+            <div className="forge-row wrap gap-2">
+              <span className="badge tabular">
+                {draftAoE.kind.toUpperCase()} {draftAoE.radiusFeet}ft • Hits {aoeHitCombatants.length}
+                {aoeHitCombatants.length > 0
+                  ? `: ${aoeHitCombatants.map((c) => c.name).join(', ')}`
+                  : ''}
+              </span>
+              {(draftAoE.kind === 'cone' || draftAoE.kind === 'line') && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    setDraftAoE((prev) =>
+                      prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
+                    )
+                  }
+                >
+                  ↻ 45°
+                </button>
+              )}
+              {draftAoE.activity && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const hitIds = aoeHitCombatants.map((c) => c.id);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    if (hitIds.length > 0) {
+                      onSetTargets?.(hitIds);
+                    }
+                    onTriggerActivity?.(draftAoE.activity!, undefined, false, hitIds);
+                    setDraftAoE(null);
+                  }}
+                >
+                  Apply AoE ({aoeHitCombatants.length})
+                </button>
+              )}
+              {!draftAoE.activity && aoeHitCombatants.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    onSetTargets?.(aoeHitCombatants.map((c) => c.id));
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    setDraftAoE(null);
+                  }}
+                >
+                  Target Inside ({aoeHitCombatants.length})
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => setDraftAoE(null)}>
+                Cancel AoE
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="forge-row-between wrap gap-2">
             <div className="forge-row wrap">
               <select
                 aria-label="Load preset battlemap"

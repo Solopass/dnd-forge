@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { computeVisibleCells } from '../vtt-vision';
 import { resolveTargetAttack, resolveTargetSaves } from '../target-combat';
+import {
+  checkLineOfSightAndCover,
+  getCombatantsInAoe,
+  measureGridDistanceFeet,
+  parseAoeFromActivity,
+  parseAttackRangeFeet,
+} from '../vtt-aoe';
 import { generateRandomEncounter, generateRandomNpc, generateRandomTavern } from '../improv';
 import { tabletopSoundboard } from '../soundboard';
 import { CombatantNode } from '../../types/combat';
@@ -154,5 +161,59 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     expect(tabletopSoundboard.getVolume()).toBe(1);
     tabletopSoundboard.setVolume(-0.2);
     expect(tabletopSoundboard.getVolume()).toBe(0);
+  });
+
+  it('parses AoE shapes from spell text and finds overlapping tokens on the grid', () => {
+    expect(parseAoeFromActivity({ name: 'Fireball', description: 'Each creature in a 20-foot-radius sphere.' })).toEqual({
+      kind: 'sphere',
+      radiusFeet: 20,
+    });
+    expect(parseAoeFromActivity({ name: 'Burning Hands', description: 'Each creature in a 15-foot cone.' })).toEqual({
+      kind: 'cone',
+      radiusFeet: 15,
+    });
+    expect(parseAoeFromActivity({ name: 'Lightning Bolt', description: 'A stroke of lightning forming a 100-foot line.' })).toEqual({
+      kind: 'line',
+      radiusFeet: 100,
+    });
+
+    const tokens = [
+      { id: 'g1', name: 'Goblin 1', kind: 'monster' as const, x: 5, y: 5, ac: 15, hp: { current: 7, max: 7, temp: 0 }, initiative: 10, dexModifier: 2, conditions: [], turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false } },
+      { id: 'g2', name: 'Goblin Far', kind: 'monster' as const, x: 18, y: 18, ac: 15, hp: { current: 7, max: 7, temp: 0 }, initiative: 10, dexModifier: 2, conditions: [], turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false } },
+    ];
+    const hit = getCombatantsInAoe({ kind: 'sphere', x: 6, y: 5, radiusFeet: 20 }, tokens, 5);
+    expect(hit.map((c) => c.id)).toEqual(['g1']);
+  });
+
+  it('parses weapon/spell ranges, measures grid distance, and detects wall cover or fog obscuration', () => {
+    expect(parseAttackRangeFeet({ range: '30/120 ft.' })).toEqual({ normalFeet: 30, longFeet: 120 });
+    expect(parseAttackRangeFeet({ description: 'Reach 10 ft.' })).toEqual({ normalFeet: 10 });
+    expect(parseAttackRangeFeet({ name: 'Longsword' })).toEqual({ normalFeet: 5 });
+
+    const attacker = { x: 2, y: 2, size: 'medium' as const };
+    const near = { x: 3, y: 2, size: 'medium' as const };
+    const far = { x: 10, y: 2, size: 'medium' as const };
+    expect(measureGridDistanceFeet(attacker, near, 5)).toBe(5);
+    expect(measureGridDistanceFeet(attacker, far, 5)).toBe(40);
+
+    const encWithWall = {
+      id: 'enc-1',
+      name: 'Test',
+      round: 1,
+      activeTurnIndex: 0,
+      combatants: [],
+      activeEffects: [],
+      log: [],
+      map: {
+        cols: 20,
+        rows: 12,
+        gridFeet: 5,
+        templates: [],
+        terrainCells: [{ x: 6, y: 2, kind: 'wall' as const }],
+        fogCells: ['10,2'],
+      },
+    };
+    expect(checkLineOfSightAndCover(attacker, far, encWithWall).obscuredOrCover).toBe(true);
+    expect(checkLineOfSightAndCover(attacker, near, encWithWall).obscuredOrCover).toBe(false);
   });
 });

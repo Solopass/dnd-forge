@@ -91,16 +91,19 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
             </div>
           </div>
           {showCenterBattlemap ? (
-            <div className="center-battlemap-slot" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-              <Suspense fallback={null}>
-                <BattlemapModal
-                  isOpen
-                  embeddedFull
-                  onClose={() => setCenterStage('sheet')}
-                  {...sharedBattlemapProps}
-                  playerView={effectivePlayerView}
-                />
-              </Suspense>
+            <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="center-battlemap-slot" style={{ flexShrink: 0 }}>
+                <Suspense fallback={null}>
+                  <BattlemapModal
+                    isOpen
+                    embeddedFull
+                    onClose={() => setCenterStage('sheet')}
+                    {...sharedBattlemapProps}
+                    playerView={effectivePlayerView}
+                  />
+                </Suspense>
+              </div>
+              {actionBoardNode}
             </div>
           ) : (
             actionBoardNode

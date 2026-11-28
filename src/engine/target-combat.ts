@@ -82,13 +82,14 @@ export function resolveTargetAttack(
   diceRoller: (expr: string, mode: RollMode) => { total: number; isCrit: boolean; isFumble: boolean } = evaluateDiceExpression,
   weaponMastery?: WeaponMastery,
   attackerAbilityMod = 3,
-  critRule: 'standard' | 'crunchy' = 'standard'
+  critRule: 'standard' | 'crunchy' = 'standard',
+  extraAttackBonusExpr = ''
 ): TargetAttackOutcome {
   const bonus =
     customAttackBonus ??
     (activity.attackBonusFormula ? Number.parseInt(activity.attackBonusFormula, 10) || 0 : 0);
   const signStr = bonus >= 0 ? `+${bonus}` : `${bonus}`;
-  const atkRes = diceRoller(`1d20${signStr}`, rollMode);
+  const atkRes = diceRoller(`1d20${signStr}${extraAttackBonusExpr}`, rollMode);
   const hit = !atkRes.isFumble && (atkRes.isCrit || atkRes.total >= target.ac);
 
   let rawDamage = 0;

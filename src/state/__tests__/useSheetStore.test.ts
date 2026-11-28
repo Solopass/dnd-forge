@@ -110,6 +110,7 @@ describe('useSheetStore characterization', () => {
         "createHomebrewEntity",
         "createNewCharacter",
         "createWebRtcInvite",
+        "dashCombatant",
         "deleteCampaign",
         "deleteCampaignEntry",
         "deleteCharacter",
@@ -417,6 +418,7 @@ describe('useSheetStore characterization', () => {
       computedDamage: '1d8+5',
       computedSaveDc: null,
     };
+    act(() => h.result.current.toggleBuff('rage'));
     act(() => h.result.current.triggerActivity(attackActivity, undefined, false, [targetId!]));
     const updatedTarget = h.result.current.encounter.combatants.find((c) => c.id === targetId);
     expect(updatedTarget!.hp.current).toBeLessThan(30);

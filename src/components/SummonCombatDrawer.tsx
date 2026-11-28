@@ -553,7 +553,7 @@ export function SummonCombatDrawer({
         )}
       </div>
 
-      {!playerView && selectedTargetIds.length > 0 && (
+      {playerView && selectedTargetIds.length > 0 && (
         <div
           className="subpanel forge-row-between combat-drawer__subpanel-2"
         >
@@ -625,6 +625,17 @@ export function SummonCombatDrawer({
                     title="Inspect full statblock & traits"
                   >
                     Stats
+                  </button>
+                )}
+                {!playerView && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => onRemoveCombatant(node.id)}
+                    title={`Remove ${node.name} from combat`}
+                    aria-label={`Remove ${node.name}`}
+                  >
+                    ×
                   </button>
                 )}
                 <button

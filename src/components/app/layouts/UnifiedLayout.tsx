@@ -114,7 +114,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
             </div>
           )}
           {unifiedView === 'vtt' && (
-            <div className="pane center-stage-pane" style={{ padding: '10px 14px', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="pane center-stage-pane" style={{ padding: '10px 14px', flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="subpanel forge-row-between" style={{ padding: '6px 10px', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
                 <div className="pill-row tabular">
                   <span className="badge">

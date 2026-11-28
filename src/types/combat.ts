@@ -33,6 +33,8 @@ export interface CombatantNode {
   hidden?: boolean;
   portraitUrl?: string;
   visionFeet?: number;
+  speedFeet?: number;
+  dashed?: boolean;
   x?: number;
   y?: number;
   tokenColor?: string;

@@ -90,6 +90,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       activeBuffs={store.activeBuffs}
       flankingRule={store.houseRules.flankingRule}
       onToggleBuff={store.toggleBuff}
+      onDash={() => store.dashCombatant()}
       onDivineSmite={store.divineSmite}
       onRollCheck={store.rollCheck}
       campaign={store.campaign}
@@ -256,12 +257,22 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       setSelectedTargetIds((prev) =>
         prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       ),
+    onSetTargets: setSelectedTargetIds,
+    resolvedActions: Object.values(store.resolvedSheet.actionsByEconomy).flat(),
+    onTriggerActivity: (
+      act: TriggerArgs[0],
+      slot?: TriggerArgs[1],
+      ritual?: TriggerArgs[2],
+      targetIdsOverride?: string[]
+    ) => store.triggerActivity(act, slot, ritual, targetIdsOverride ?? selectedTargetIds),
     onSetTokenPortrait: store.setCombatantPortrait,
     onSetTokenVision: store.setCombatantVision,
     onAdjustTokenHp: store.adjustCombatantHp,
     onToggleTokenCondition: store.toggleCombatantCondition,
     onInspectToken: setInspectedCombatantId,
-    ownedCharacterId: isPlayerRole ? (store.claimedTokenId ?? store.rawChar.id) : undefined,
+    ownedCharacterId: store.claimedTokenId ?? store.rawChar.id,
+    activeCharSpeedFeet: store.resolvedSheet.speed.final,
+    onDashCombatant: store.dashCombatant,
     onOpenPopOutPlayer: () => {
       window.open('?player=1', 'dnd-forge-player-display', 'width=1280,height=800');
     },

@@ -1,0 +1,193 @@
+import { sizeToGridCells } from './dm-tools';
+import { CombatantNode, CombatEncounterState } from '../types/combat';
+
+export type AoeShape = 'sphere' | 'cone' | 'line' | 'cube';
+
+export interface ParsedAoeSpec {
+  kind: AoeShape;
+  radiusFeet: number;
+}
+
+export interface AoePlacement {
+  kind: AoeShape;
+  x: number;
+  y: number;
+  radiusFeet: number;
+  angleDeg?: number;
+}
+
+/**
+ * Extracts an area-of-effect shape and size in feet from a spell/feature description or range.
+ */
+export function parseAoeFromActivity(act: {
+  name?: string;
+  description?: string;
+  range?: string;
+}): ParsedAoeSpec | null {
+  const text = `${act.description ?? ''} ${act.range ?? ''}`;
+  const sphereMatch =
+    text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*(?:radius\s+)?(?:sphere|cylinder|emanation)/i) ??
+    text.match(/(?:radius\s+of\s+|within\s+)(\d+)[\s-]*(?:foot|ft\.?)/i);
+  if (sphereMatch?.[1]) {
+    return { kind: 'sphere', radiusFeet: Math.max(5, Number.parseInt(sphereMatch[1], 10) || 20) };
+  }
+  const coneMatch = text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*cone/i);
+  if (coneMatch?.[1]) {
+    return { kind: 'cone', radiusFeet: Math.max(5, Number.parseInt(coneMatch[1], 10) || 15) };
+  }
+  const lineMatch = text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*line/i);
+  if (lineMatch?.[1]) {
+    return { kind: 'line', radiusFeet: Math.max(5, Number.parseInt(lineMatch[1], 10) || 30) };
+  }
+  const cubeMatch = text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*cube/i);
+  if (cubeMatch?.[1]) {
+    return { kind: 'cube', radiusFeet: Math.max(5, Number.parseInt(cubeMatch[1], 10) || 20) };
+  }
+  return null;
+}
+
+/**
+ * Returns all visible combatants whose grid footprint overlaps the given AoE template.
+ */
+export function getCombatantsInAoe(
+  tpl: AoePlacement,
+  combatants: CombatantNode[],
+  gridFeet = 5
+): CombatantNode[] {
+  const stepFeet = Math.max(1, gridFeet);
+  const sizeCells = tpl.radiusFeet / stepFeet;
+  const originX = tpl.x + 0.5;
+  const originY = tpl.y + 0.5;
+  const angleRad = ((tpl.angleDeg ?? 0) * Math.PI) / 180;
+  const dirX = Math.cos(angleRad);
+  const dirY = Math.sin(angleRad);
+
+  return combatants.filter((node) => {
+    if (node.hidden) return false;
+    const span = sizeToGridCells(node.size);
+    const nx = node.x ?? 0;
+    const ny = node.y ?? 0;
+    const centerX = nx + span / 2;
+    const centerY = ny + span / 2;
+    const tokenRadiusCells = span / 2;
+
+    if (tpl.kind === 'sphere') {
+      const dist = Math.hypot(centerX - originX, centerY - originY);
+      return dist <= sizeCells + tokenRadiusCells * 0.6;
+    }
+
+    if (tpl.kind === 'cube') {
+      return (
+        nx + span > tpl.x &&
+        nx < tpl.x + sizeCells &&
+        ny + span > tpl.y &&
+        ny < tpl.y + sizeCells
+      );
+    }
+
+    const dx = centerX - originX;
+    const dy = centerY - originY;
+    const proj = dx * dirX + dy * dirY;
+    const perp = Math.abs(-dx * dirY + dy * dirX);
+
+    if (tpl.kind === 'line') {
+      return proj >= -0.25 && proj <= sizeCells + 0.25 && perp <= 0.6 + tokenRadiusCells * 0.5;
+    }
+
+    // Cone: width at distance d equals d (half-angle ~26.6 deg, i.e. perp <= proj * 0.55)
+    return (
+      proj >= 0 &&
+      proj <= sizeCells + tokenRadiusCells * 0.5 &&
+      perp <= Math.max(0.5, proj * 0.55) + tokenRadiusCells * 0.4
+    );
+  });
+}
+
+export function parseAttackRangeFeet(act: {
+  name?: string;
+  description?: string;
+  range?: string;
+}): { normalFeet: number; longFeet?: number } {
+  const text = `${act.range ?? ''} ${act.description ?? ''}`;
+  if (/\bself\b/i.test(act.range ?? '')) {
+    return { normalFeet: Number.POSITIVE_INFINITY };
+  }
+  const slashMatch = text.match(/(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)?/i);
+  if (slashMatch?.[1] && slashMatch[2]) {
+    return {
+      normalFeet: Math.max(5, Number.parseInt(slashMatch[1], 10) || 30),
+      longFeet: Math.max(5, Number.parseInt(slashMatch[2], 10) || 120),
+    };
+  }
+  const reachMatch = text.match(/reach\s*(\d+)\s*(?:ft\.?|feet)?/i);
+  if (reachMatch?.[1]) {
+    return { normalFeet: Math.max(5, Number.parseInt(reachMatch[1], 10) || 10) };
+  }
+  const rangeMatch = text.match(/(\d+)\s*(?:ft\.?|feet)\b/i);
+  if (rangeMatch?.[1]) {
+    return { normalFeet: Math.max(5, Number.parseInt(rangeMatch[1], 10) || 30) };
+  }
+  return { normalFeet: 5 };
+}
+
+export function measureGridDistanceFeet(
+  a: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  b: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  gridFeet = 5
+): number {
+  const ax = a.x ?? 0;
+  const ay = a.y ?? 0;
+  const aSpan = sizeToGridCells(a.size);
+  const bx = b.x ?? 0;
+  const by = b.y ?? 0;
+  const bSpan = sizeToGridCells(b.size);
+
+  const dx = Math.max(0, bx - (ax + aSpan - 1), ax - (bx + bSpan - 1));
+  const dy = Math.max(0, by - (ay + aSpan - 1), ay - (by + bSpan - 1));
+  return Math.max(dx, dy) * gridFeet;
+}
+
+export function checkLineOfSightAndCover(
+  attacker: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  target: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  encounter: CombatEncounterState
+): { obscuredOrCover: boolean; reason?: string } {
+  if (
+    attacker.x === undefined ||
+    attacker.y === undefined ||
+    target.x === undefined ||
+    target.y === undefined
+  ) {
+    return { obscuredOrCover: false };
+  }
+  const fogSet = new Set(encounter.map?.fogCells ?? []);
+  const wallSet = new Set(
+    (encounter.map?.terrainCells ?? []).filter((c) => c.kind === 'wall').map((c) => `${c.x},${c.y}`)
+  );
+
+  const tSpan = sizeToGridCells(target.size);
+  for (let dy = 0; dy < tSpan; dy++) {
+    for (let dx = 0; dx < tSpan; dx++) {
+      if (fogSet.has(`${target.x + dx},${target.y + dy}`)) {
+        return { obscuredOrCover: true, reason: 'Obscured' };
+      }
+    }
+  }
+
+  const aSpan = sizeToGridCells(attacker.size);
+  const x0 = attacker.x + Math.floor(aSpan / 2);
+  const y0 = attacker.y + Math.floor(aSpan / 2);
+  const x1 = target.x + Math.floor(tSpan / 2);
+  const y1 = target.y + Math.floor(tSpan / 2);
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+
+  for (let i = 1; i < steps; i++) {
+    const cx = Math.round(x0 + ((x1 - x0) * i) / steps);
+    const cy = Math.round(y0 + ((y1 - y0) * i) / steps);
+    if (wallSet.has(`${cx},${cy}`)) {
+      return { obscuredOrCover: true, reason: 'Cover / Wall' };
+    }
+  }
+
+  return { obscuredOrCover: false };
+}

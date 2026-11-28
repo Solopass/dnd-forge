@@ -195,6 +195,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     rollCheck: activities.rollCheck,
     triggerCombatantActivity: activities.triggerCombatantActivity,
     triggerActivity: activities.triggerActivity,
+    dashCombatant: activities.dashCombatant,
     stepCombatTurn: combat.stepCombatTurn,
     adjustCombatantHp: combat.adjustCombatantHp,
     setCombatantInitiative: combat.setCombatantInitiative,

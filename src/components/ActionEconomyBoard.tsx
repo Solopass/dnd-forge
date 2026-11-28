@@ -28,6 +28,7 @@ interface ActionEconomyBoardProps {
   activeBuffs?: ActiveBuffState;
   flankingRule?: 'off' | 'advantage' | 'plus2';
   onToggleBuff?: (key: keyof ActiveBuffState) => void;
+  onDash?: () => void;
   onDivineSmite?: (slotLevel: number) => void;
   onRollCheck?: (input: RollCheckInput) => void;
   campaign?: CampaignRecord | null;
@@ -101,6 +102,7 @@ export function ActionEconomyBoard({
   activeBuffs,
   flankingRule = 'off',
   onToggleBuff,
+  onDash,
   onDivineSmite,
   onRollCheck,
   campaign,
@@ -447,6 +449,16 @@ export function ActionEconomyBoard({
                     onClick={() => onToggleBuff('flanking')}
                   >
                     Flanking {flankingRule === 'advantage' ? '(ADV)' : '(+2)'}
+                  </button>
+                )}
+                {onDash && (
+                  <button
+                    type="button"
+                    className="pill"
+                    onClick={onDash}
+                    title="Take the Dash action (doubles your movement speed this turn)"
+                  >
+                    Dash (2× Move)
                   </button>
                 )}
                 {onDivineSmite && (() => {

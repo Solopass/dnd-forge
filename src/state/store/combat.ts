@@ -1,6 +1,11 @@
 import { useCallback } from 'react';
 import { CombatEncounterState } from '../../types/combat';
 import { resolveTargetAttack, resolveTargetSaves } from '../../engine/target-combat';
+import {
+  checkLineOfSightAndCover,
+  measureGridDistanceFeet,
+  parseAttackRangeFeet,
+} from '../../engine/vtt-aoe';
 import { Activity, CreatureSize, MonsterStatMeta } from '../../types/compendium';
 import { ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
 import { computeCharacterSheet } from '../../engine/rules-math';
@@ -535,7 +540,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       activity: Activity,
       customBonus?: number,
       weaponMastery?: WeaponMastery,
-      attackerAbilityMod = 3
+      attackerAbilityMod = 3,
+      opts?: { rollModeOverride?: RollMode; extraAttackBonusExpr?: string }
     ) => {
       if (targetIds.length === 0) {
         appendLog('Select one or more targets first.', 'warn');
@@ -561,18 +567,65 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
 
-      const outcomes = targets.map((t) =>
-        resolveTargetAttack(
+      const effectiveRollMode = opts?.rollModeOverride ?? rollMode;
+      const attackerNode = encounter.combatants.find(
+        (c) => c.name === attackerName || c.id === rawChar.id && attackerName === rawChar.name
+      );
+      const rangeSpec = parseAttackRangeFeet(activity);
+      const maxRangeFeet = rangeSpec.longFeet ?? rangeSpec.normalFeet;
+      const gridFeet = encounter.map?.gridFeet ?? 5;
+
+      const inRangeTargets: typeof targets = [];
+      const targetDisadvantageReason = new Map<string, string>();
+      for (const t of targets) {
+        const hasCoords =
+          attackerNode?.x !== undefined &&
+          attackerNode?.y !== undefined &&
+          t.x !== undefined &&
+          t.y !== undefined;
+        if (hasCoords && attackerNode) {
+          const distFeet = measureGridDistanceFeet(attackerNode, t, gridFeet);
+          if (distFeet > maxRangeFeet) {
+            appendLog(
+              `${attackerName} → ${t.name} (${activity.name}): Out of range (${distFeet} ft > ${maxRangeFeet} ft).`,
+              'warn'
+            );
+            continue;
+          }
+          const los = checkLineOfSightAndCover(attackerNode, t, encounter);
+          if (los.obscuredOrCover) {
+            targetDisadvantageReason.set(t.id, los.reason ?? 'Obscured / Cover');
+          } else if (distFeet > rangeSpec.normalFeet) {
+            targetDisadvantageReason.set(t.id, 'Long Range');
+          }
+        }
+        inRangeTargets.push(t);
+      }
+      if (inRangeTargets.length === 0) return;
+
+      const outcomes = inRangeTargets.map((t) => {
+        const disReason = targetDisadvantageReason.get(t.id);
+        const perTargetMode: RollMode = disReason
+          ? effectiveRollMode === 'advantage'
+            ? 'normal'
+            : 'disadvantage'
+          : effectiveRollMode;
+        const outcome = resolveTargetAttack(
           activity,
           t,
-          rollMode,
+          perTargetMode,
           customBonus,
           undefined,
           weaponMastery,
           attackerAbilityMod,
-          houseRules.critRule
-        )
-      );
+          houseRules.critRule,
+          opts?.extraAttackBonusExpr ?? ''
+        );
+        if (disReason) {
+          outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
+        }
+        return outcome;
+      });
       const hpUpdates = new Map(
         outcomes.filter((o) => o.targetId !== rawChar.id).map((o) => [o.targetId, o.nextHp])
       );

@@ -231,10 +231,12 @@ export function useBattlemapActions(core: StoreCore) {
   }, [persistEncounter]);
 
   const setTerrainCell = useCallback(
-    (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | null) => {
+    (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | null) => {
       persistEncounter((prev) => {
         const filtered = (prev.map?.terrainCells ?? []).filter((t) => !(t.x === x && t.y === y));
-        const nextTerrain = kind ? [...filtered, { x, y, kind }] : filtered;
+        const nextTerrain = kind
+          ? [...filtered, kind === 'door' ? { x, y, kind, doorOpen: false } : { x, y, kind }]
+          : filtered;
         return {
           ...prev,
           map: {
@@ -246,6 +248,71 @@ export function useBattlemapActions(core: StoreCore) {
             terrainCells: nextTerrain,
           },
         };
+      });
+    },
+    [persistEncounter]
+  );
+
+  const toggleMapDoor = useCallback(
+    (x: number, y: number) => {
+      persistEncounter((prev) => {
+        const currentCells = prev.map?.terrainCells ?? [];
+        const hasDoor = currentCells.some((t) => t.x === x && t.y === y && t.kind === 'door');
+        if (!hasDoor) return prev;
+        const nextTerrain = currentCells.map((t) =>
+          t.x === x && t.y === y && t.kind === 'door' ? { ...t, doorOpen: !t.doorOpen } : t
+        );
+        const nextMap = {
+          cols: 20,
+          rows: 12,
+          gridFeet: 5,
+          templates: [],
+          ...(prev.map ?? {}),
+          terrainCells: nextTerrain,
+        };
+        if (nextMap.dynamicVision && nextMap.autoRevealFog && nextMap.fogCells?.length) {
+          const visible = computeVisibleCells(
+            prev.combatants,
+            nextMap.cols,
+            nextMap.rows,
+            nextMap.gridFeet,
+            nextTerrain
+          );
+          nextMap.fogCells = nextMap.fogCells.filter((cell) => !visible.has(cell));
+        }
+        return { ...prev, map: nextMap };
+      });
+    },
+    [persistEncounter]
+  );
+
+  const setCombatantLight = useCallback(
+    (combatantId: string, brightFeet: number, dimFeet: number) => {
+      persistEncounter((prev) => {
+        const nextCombatants = prev.combatants.map((c) =>
+          c.id === combatantId
+            ? {
+                ...c,
+                lightBrightFeet: brightFeet > 0 ? brightFeet : undefined,
+                lightDimFeet: dimFeet > 0 ? dimFeet : undefined,
+              }
+            : c
+        );
+        if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
+          const visible = computeVisibleCells(
+            nextCombatants,
+            prev.map.cols,
+            prev.map.rows,
+            prev.map.gridFeet,
+            prev.map.terrainCells ?? []
+          );
+          return {
+            ...prev,
+            combatants: nextCombatants,
+            map: { ...prev.map, fogCells: prev.map.fogCells.filter((cell) => !visible.has(cell)) },
+          };
+        }
+        return { ...prev, combatants: nextCombatants };
       });
     },
     [persistEncounter]
@@ -457,6 +524,8 @@ export function useBattlemapActions(core: StoreCore) {
     fillAllFog,
     clearAllFog,
     setTerrainCell,
+    toggleMapDoor,
+    setCombatantLight,
     clearTerrain,
     saveCurrentMapAsScene,
     loadSceneToEncounter,

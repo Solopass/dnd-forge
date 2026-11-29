@@ -22,15 +22,14 @@ export function AppBanners({ store, ui }: AppSectionProps) {
         <div className="beyond-hero-banner">
           <div className="beyond-hero-identity">
             <label
-              className="beyond-crest"
-              style={{ cursor: 'pointer', overflow: 'hidden' }}
+              className="beyond-crest beyond-crest--clickable"
               title="Click to upload character avatar"
             >
               {store.rawChar.avatarUrl ? (
                 <img
                   src={store.rawChar.avatarUrl}
                   alt={store.rawChar.name}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  className="beyond-crest-img"
                 />
               ) : (
                 store.rawChar.name.slice(0, 2).toUpperCase()
@@ -48,7 +47,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
               />
             </label>
             <div>
-              <div style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.15 }}>
+              <div className="beyond-hero-name">
                 {store.rawChar.name}
               </div>
               <div className="forge-muted text-sm">
@@ -92,17 +91,15 @@ export function AppBanners({ store, ui }: AppSectionProps) {
               return (
                 <div
                   key={key}
-                  className="ability-tile"
-                  style={{ borderColor: isSaveProf ? 'var(--accent-gold)' : 'var(--border-subtle)' }}
+                  className={`ability-tile ${isSaveProf ? 'ability-tile--prof' : ''}`}
                 >
                   <div className="ability-tile-head">
                     <strong>{key}</strong>
-                    <span className="badge tabular" style={{ padding: '0 4px' }}>{ab.score.final}</span>
+                    <span className="badge tabular ability-tile-score">{ab.score.final}</span>
                   </div>
                   <button
                     type="button"
-                    className="ability-tile-mod tabular"
-                    style={{ background: 'transparent', border: 0, color: 'inherit', cursor: 'pointer', width: '100%' }}
+                    className="ability-tile-mod ability-tile-mod-btn tabular"
                     onClick={() => {
                       const s = ab.modifier >= 0 ? '+' : '';
                       const res = evaluateDiceExpression(`1d20${s}${ab.modifier}`, store.rollMode);
@@ -113,8 +110,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                   </button>
                   <button
                     type="button"
-                    className={`btn tabular ${isSaveProf ? 'btn-primary' : ''}`}
-                    style={{ width: '100%', padding: '1px 4px', fontSize: 10 }}
+                    className={`btn tabular ability-tile-save-btn ${isSaveProf ? 'btn-primary' : ''}`}
                     onClick={() => {
                       const s = ab.save.final >= 0 ? '+' : '';
                       const res = evaluateDiceExpression(`1d20${s}${ab.save.final}`, store.rollMode);
@@ -130,7 +126,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
           </div>
           <div className="beyond-combat-strip">
             <div className="beyond-stat-box beyond-stat-shield">
-              <span className="stat-tile-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+              <span className="stat-tile-label beyond-stat-label-row">
                 <ShieldIcon size={11} /> AC
               </span>
               <span className="stat-tile-val tabular">{store.resolvedSheet.ac.final}</span>
@@ -161,14 +157,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
 
       {!isPlayerRole && store.encounter.combatants.some((c) => c.kind === 'pc') && (
         <div
-          className="subpanel forge-row"
-          style={{
-            padding: '5px 14px',
-            margin: '6px 14px 0',
-            flexWrap: 'wrap',
-            gap: 8,
-            flexShrink: 0,
-          }}
+          className="subpanel forge-row app-banner-strip"
           aria-label="DM Party Live Status Strip"
         >
           <span className="muted-label">PARTY VITALS</span>
@@ -185,18 +174,11 @@ export function AppBanners({ store, ui }: AppSectionProps) {
 
       {store.initiativeAlert && (
         <div
-          className="subpanel forge-row-between initiative-alert-banner"
+          className="subpanel forge-row-between initiative-alert-banner app-banner-strip--alert"
           role="alert"
-          style={{
-            padding: '10px 14px',
-            margin: '6px 14px 0',
-            flexWrap: 'wrap',
-            gap: 8,
-            flexShrink: 0,
-          }}
         >
           <span>
-            <strong style={{ color: 'var(--accent-red)', letterSpacing: '0.06em' }}>
+            <strong className="initiative-alert-title">
               ⚔ ROLL INITIATIVE!
             </strong>{' '}
             {store.initiativeAlert.senderName} started{' '}
@@ -226,20 +208,11 @@ export function AppBanners({ store, ui }: AppSectionProps) {
 
       {store.pendingConcDc !== null && (
         <div
-          className="subpanel forge-row-between"
+          className="subpanel forge-row-between app-banner-strip--conc"
           role="alert"
-          style={{
-            padding: '8px 14px',
-            margin: '6px 14px 0',
-            borderColor: 'color-mix(in oklab, var(--accent-red) 65%, var(--border-subtle))',
-            background: 'color-mix(in oklab, var(--accent-red) 12%, var(--bg-surface))',
-            flexWrap: 'wrap',
-            gap: 8,
-            flexShrink: 0,
-          }}
         >
           <div className="forge-row gap-3">
-            <span className="badge" style={{ color: 'var(--accent-red)', borderColor: 'var(--accent-red)' }}>
+            <span className="badge badge--danger">
               CONCENTRATION CHECK
             </span>
             <span>

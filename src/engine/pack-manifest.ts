@@ -1,5 +1,10 @@
 import type { CompendiumEntity, ItemCategory } from '../types/compendium';
-import { PACK_FORMAT_V1, type PackManifest } from '../types/pack';
+import {
+  PACK_FORMAT_V1,
+  type PackManifest,
+  type PackSubclassDefinition,
+  type PackSubclassResourceRule,
+} from '../types/pack';
 
 /** Pure pack helpers: manifest parsing, glob expansion, legacy (v0) conversion, ids, the Free5e tree adapter. */
 
@@ -95,6 +100,101 @@ export function parsePackManifest(raw: unknown): ManifestResult {
   if (errors.length === 0 && content.length === 0 && characters.length === 0 && !campaign) {
     errors.push('The pack lists nothing to import: add "content", "characters" or "campaign".');
   }
+
+  let subclasses: PackSubclassDefinition[] | undefined;
+  if (o.subclasses !== undefined) {
+    if (!Array.isArray(o.subclasses)) {
+      errors.push('"subclasses" must be an array.');
+    } else {
+      subclasses = [];
+      for (let i = 0; i < o.subclasses.length; i++) {
+        const sc = o.subclasses[i];
+        if (!sc || typeof sc !== 'object' || Array.isArray(sc)) {
+          errors.push(`"subclasses[${i}]" must be an object.`);
+          continue;
+        }
+        const sObj = sc as Record<string, unknown>;
+        const scName = typeof sObj.name === 'string' ? sObj.name.trim() : '';
+        const parentClass = typeof sObj.parentClass === 'string' ? sObj.parentClass.trim() : '';
+        if (!scName || !parentClass) {
+          errors.push(`"subclasses[${i}]" requires "name" and "parentClass".`);
+          continue;
+        }
+        const parseLevelMap = (rawMap: unknown): Record<number, string[]> | undefined => {
+          if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return undefined;
+          const out: Record<number, string[]> = {};
+          for (const [lvlKey, vals] of Object.entries(rawMap as Record<string, unknown>)) {
+            const lvl = Number.parseInt(lvlKey, 10);
+            if (!Number.isFinite(lvl) || lvl < 1 || !Array.isArray(vals)) continue;
+            const list = vals.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).map((v) => v.trim());
+            if (list.length > 0) out[lvl] = list;
+          }
+          return Object.keys(out).length > 0 ? out : undefined;
+        };
+        const resourcePools: PackSubclassResourceRule[] | undefined = Array.isArray(sObj.resourcePools)
+          ? (sObj.resourcePools as unknown[])
+              .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+              .map((r): PackSubclassResourceRule | null => {
+                const rid = typeof r.id === 'string' ? r.id.trim() : '';
+                const rname = typeof r.name === 'string' ? r.name.trim() : '';
+                const rec = r.recovery;
+                if (
+                  !rid ||
+                  !rname ||
+                  (rec !== 'short_rest' && rec !== 'long_rest' && rec !== 'dawn' && rec !== 'turn_start' && rec !== 'manual')
+                ) {
+                  return null;
+                }
+                const maxByLevel: Record<number, number> = {};
+                if (r.maxByLevel && typeof r.maxByLevel === 'object' && !Array.isArray(r.maxByLevel)) {
+                  for (const [lk, lv] of Object.entries(r.maxByLevel as Record<string, unknown>)) {
+                    const lvl = Number.parseInt(lk, 10);
+                    if (Number.isFinite(lvl) && typeof lv === 'number' && lv >= 0) maxByLevel[lvl] = lv;
+                  }
+                }
+                return {
+                  id: rid,
+                  name: rname,
+                  recovery: rec,
+                  ...(Object.keys(maxByLevel).length > 0 ? { maxByLevel } : {}),
+                  ...(typeof r.maxFlat === 'number' ? { maxFlat: r.maxFlat } : {}),
+                  ...(typeof r.minLevel === 'number' ? { minLevel: r.minLevel } : {}),
+                };
+              })
+              .filter((r): r is PackSubclassResourceRule => r !== null)
+          : undefined;
+        subclasses.push({
+          id: typeof sObj.id === 'string' && sObj.id.trim() ? sObj.id.trim() : slugifyPackText(scName),
+          parentClass,
+          name: scName,
+          ...(typeof sObj.summary === 'string' ? { summary: sObj.summary.trim() } : {}),
+          ...(sObj.grantsByLevel ? { grantsByLevel: parseLevelMap(sObj.grantsByLevel) } : {}),
+          ...(sObj.bonusPreparedSpells ? { bonusPreparedSpells: parseLevelMap(sObj.bonusPreparedSpells) } : {}),
+          ...(resourcePools && resourcePools.length > 0 ? { resourcePools } : {}),
+        });
+      }
+    }
+  }
+
+  let spellLists: Record<string, string[]> | undefined;
+  if (o.spellLists !== undefined) {
+    if (!o.spellLists || typeof o.spellLists !== 'object' || Array.isArray(o.spellLists)) {
+      errors.push('"spellLists" must be an object mapping class names to spell lists.');
+    } else {
+      spellLists = {};
+      for (const [clsKey, listVal] of Object.entries(o.spellLists as Record<string, unknown>)) {
+        if (!Array.isArray(listVal)) {
+          errors.push(`"spellLists.${clsKey}" must be an array of spell ids or names.`);
+          continue;
+        }
+        const cleaned = listVal
+          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+          .map((v) => v.trim());
+        if (cleaned.length > 0) spellLists[clsKey.trim().toLowerCase()] = cleaned;
+      }
+    }
+  }
+
   if (errors.length > 0) return { ok: false, errors };
 
   const manifest: PackManifest = {
@@ -110,6 +210,8 @@ export function parsePackManifest(raw: unknown): ManifestResult {
     ...(typeof o.description === 'string' ? { description: o.description } : {}),
     ...(o.ruleset ? { ruleset: o.ruleset as PackManifest['ruleset'] } : {}),
     ...(campaign ? { campaign } : {}),
+    ...(subclasses && subclasses.length > 0 ? { subclasses } : {}),
+    ...(spellLists && Object.keys(spellLists).length > 0 ? { spellLists } : {}),
   };
   return { ok: true, manifest };
 }

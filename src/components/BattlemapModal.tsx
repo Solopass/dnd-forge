@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
 import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
 import { computeVisibleCells } from '../engine/vtt-vision';
-import { getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
+import { computeRangeAndCover, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
 import { EyeIcon } from './Icons';
 import type { ResolvedActivity } from '../types/character';
 import {
@@ -31,7 +31,9 @@ interface BattlemapModalProps {
   onToggleFogCells: (cellKeys: string[], mode: 'paint' | 'reveal') => void;
   onFillAllFog: () => void;
   onClearAllFog: () => void;
-  onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | null) => void;
+  onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | null) => void;
+  onToggleDoor?: (x: number, y: number) => void;
+  onSetCombatantLight?: (combatantId: string, brightFeet: number, dimFeet: number) => void;
   onClearTerrain: () => void;
   onUpdateMapSettings: (patch: Partial<NonNullable<CombatEncounterState['map']>>) => void;
   onNextTurn: () => void;
@@ -78,6 +80,7 @@ type MapMode =
   | 'fog_reveal'
   | 'wall'
   | 'difficult'
+  | 'door'
   | 'erase_terrain';
 
 const CELL_PX = 50;
@@ -116,6 +119,8 @@ export function BattlemapModal({
   onFillAllFog,
   onClearAllFog,
   onSetTerrainCell,
+  onToggleDoor,
+  onSetCombatantLight,
   onClearTerrain,
   onUpdateMapSettings,
   onNextTurn,
@@ -164,6 +169,7 @@ export function BattlemapModal({
   } | null>(null);
   const [draggingAoE, setDraggingAoE] = useState(false);
   const [previewAngleDeg, setPreviewAngleDeg] = useState(0);
+  const [hoveredTokenId, setHoveredTokenId] = useState<string | null>(null);
   const [selectedActionId, setSelectedActionId] = useState('');
   const lastPaintedCellRef = useRef<string>('');
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -269,6 +275,7 @@ export function BattlemapModal({
     else if (mode === 'fog_reveal') onToggleFogCells([key], 'reveal');
     else if (mode === 'wall') onSetTerrainCell(gx, gy, 'wall');
     else if (mode === 'difficult') onSetTerrainCell(gx, gy, 'difficult');
+    else if (mode === 'door') onSetTerrainCell(gx, gy, 'door');
     else if (mode === 'erase_terrain') onSetTerrainCell(gx, gy, null);
   };
 
@@ -280,6 +287,13 @@ export function BattlemapModal({
     if (mode === 'ping') {
       onPing?.(gx, gy);
       return;
+    }
+    if ((mode === 'move' || mode === 'target') && !playerView) {
+      const doorCell = terrainCells.find((t) => t.x === gx && t.y === gy && t.kind === 'door');
+      if (doorCell) {
+        onToggleDoor?.(gx, gy);
+        return;
+      }
     }
     if (mode === 'sketch') {
       try {
@@ -329,6 +343,7 @@ export function BattlemapModal({
       mode === 'fog_reveal' ||
       mode === 'wall' ||
       mode === 'difficult' ||
+      mode === 'door' ||
       mode === 'erase_terrain'
     ) {
       try {
@@ -501,6 +516,47 @@ export function BattlemapModal({
 
         {/* Terrain markers */}
         {terrainCells.map((cell) => {
+          if (cell.kind === 'door') {
+            const x0 = cell.x * CELL_PX + 2;
+            const y0 = cell.y * CELL_PX + 2;
+            const size = CELL_PX - 4;
+            return (
+              <g key={`ter-${cell.x}-${cell.y}`} className="no-pointer">
+                <rect
+                  x={x0}
+                  y={y0}
+                  width={size}
+                  height={size}
+                  rx={3}
+                  fill="color-mix(in srgb, var(--accent-amber-dark) 18%, transparent)"
+                  stroke="var(--accent-amber-dark)"
+                  strokeWidth={1.5}
+                  strokeDasharray={cell.doorOpen ? '4 3' : undefined}
+                />
+                {cell.doorOpen ? (
+                  <line
+                    x1={x0 + 6}
+                    y1={y0 + 6}
+                    x2={x0 + size - 8}
+                    y2={y0 + 16}
+                    stroke="var(--accent-amber-dark)"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                  />
+                ) : (
+                  <line
+                    x1={x0 + 4}
+                    y1={y0 + size / 2}
+                    x2={x0 + size - 4}
+                    y2={y0 + size / 2}
+                    stroke="var(--accent-amber-dark)"
+                    strokeWidth={4}
+                    strokeLinecap="round"
+                  />
+                )}
+              </g>
+            );
+          }
           const fill =
             cell.kind === 'wall'
               ? 'color-mix(in srgb, var(--text-secondary-dark) 72%, transparent)'
@@ -762,6 +818,8 @@ export function BattlemapModal({
                       ? 'grab'
                       : 'not-allowed',
               }}
+              onMouseEnter={() => setHoveredTokenId(node.id)}
+              onMouseLeave={() => setHoveredTokenId((prev) => (prev === node.id ? null : prev))}
               onPointerDown={(e) => {
                 if (embedded) return;
                 if (mode === 'target') {
@@ -869,9 +927,146 @@ export function BattlemapModal({
                   />
                 </>
               )}
+              {(node.lightBrightFeet || node.lightDimFeet) && (
+                <>
+                  {node.lightDimFeet && node.lightDimFeet > 0 && (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={((node.lightBrightFeet ?? 0) + node.lightDimFeet) / gridFeet * CELL_PX}
+                      fill="#f59e0b"
+                      fillOpacity={0.04}
+                      stroke="#f59e0b"
+                      strokeOpacity={0.22}
+                      strokeDasharray="4 4"
+                      className="no-pointer"
+                    />
+                  )}
+                  {node.lightBrightFeet && node.lightBrightFeet > 0 && (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={(node.lightBrightFeet / gridFeet) * CELL_PX}
+                      fill="#f59e0b"
+                      fillOpacity={0.08}
+                      stroke="#f59e0b"
+                      strokeOpacity={0.35}
+                      className="no-pointer"
+                    />
+                  )}
+                </>
+              )}
+              {(encounter.activeEffects.some((eff) => eff.sourceCombatantId === node.id && eff.isConcentration) ||
+                node.conditions.some((c) => c.toLowerCase() === 'concentrating')) && (
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={r + 3.5}
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth={2}
+                  strokeDasharray="6 3"
+                  className="no-pointer"
+                />
+              )}
+              {node.conditions.slice(0, 3).map((cond, cIdx) => {
+                const condLow = cond.toLowerCase();
+                const pipColor =
+                  condLow.includes('prone')
+                    ? '#f59e0b'
+                    : condLow.includes('blind') || condLow.includes('stun') || condLow.includes('paralyz')
+                      ? '#f85149'
+                      : '#a855f7';
+                return (
+                  <circle
+                    key={`${node.id}-cond-${cond}`}
+                    cx={cx + r - 3 - cIdx * 7}
+                    cy={cy - r + 3}
+                    r={3}
+                    fill={pipColor}
+                    stroke="var(--bg-base-dark)"
+                    strokeWidth={1}
+                    className="no-pointer"
+                  />
+                );
+              })}
             </g>
           );
         })}
+
+        {/* Hover Range & Cover Badge */}
+        {!embedded && hoveredTokenId && (() => {
+          const hovered = encounter.combatants.find((c) => c.id === hoveredTokenId);
+          const attacker =
+            (ownedCharacterId
+              ? encounter.combatants.find((c) => c.id === ownedCharacterId)
+              : undefined) ??
+            (selectedTokenId ? encounter.combatants.find((c) => c.id === selectedTokenId) : undefined) ??
+            encounter.combatants[encounter.activeTurnIndex];
+          if (!hovered || !attacker || hovered.id === attacker.id || hovered.hidden) return null;
+          if (mode !== 'target' && !selectedAction) return null;
+          const info = computeRangeAndCover(attacker, hovered, encounter, selectedAction);
+          const aSpan = sizeToGridCells(attacker.size);
+          const tSpan = sizeToGridCells(hovered.size);
+          const ax = ((attacker.x ?? 0) + aSpan / 2) * CELL_PX;
+          const ay = ((attacker.y ?? 0) + aSpan / 2) * CELL_PX;
+          const tx = ((hovered.x ?? 0) + tSpan / 2) * CELL_PX;
+          const ty = ((hovered.y ?? 0) + tSpan / 2) * CELL_PX;
+          const mx = (ax + tx) / 2;
+          const my = (ay + ty) / 2;
+          const coverLabel =
+            info.cover === 'three_quarters'
+              ? ' • 3/4 Cover (+5 AC)'
+              : info.cover === 'half'
+                ? ' • Half Cover (+2 AC)'
+                : '';
+          const rangeLabel =
+            info.rangeStatus === 'out_of_range'
+              ? ' [Out of Range]'
+              : info.rangeStatus === 'long_range'
+                ? ' [Long Range]'
+                : '';
+          const badgeText = `${info.distanceFeet} ft${rangeLabel}${coverLabel}`;
+          const lineStroke =
+            info.rangeStatus === 'out_of_range'
+              ? 'var(--accent-red-dark)'
+              : info.rangeStatus === 'long_range'
+                ? 'var(--accent-amber-dark)'
+                : 'var(--accent-blue-dark)';
+          return (
+            <g className="no-pointer">
+              <line
+                x1={ax}
+                y1={ay}
+                x2={tx}
+                y2={ty}
+                stroke={lineStroke}
+                strokeWidth={2}
+                strokeDasharray="5 4"
+              />
+              <rect
+                x={mx - Math.max(48, badgeText.length * 3.5)}
+                y={my - 11}
+                width={Math.max(96, badgeText.length * 7)}
+                height={20}
+                rx={5}
+                fill="var(--bg-base-dark)"
+                stroke={lineStroke}
+                strokeWidth={1}
+              />
+              <text
+                x={mx}
+                y={my + 3}
+                textAnchor="middle"
+                fill="var(--text-primary-dark)"
+                fontSize={10}
+                fontWeight={700}
+              >
+                {badgeText}
+              </text>
+            </g>
+          );
+        })()}
 
         {/* Dynamic Vision Line-of-Sight Darkness */}
         {visibleCells &&
@@ -1057,6 +1252,29 @@ export function BattlemapModal({
                   Dash (2× Move)
                 </button>
               )}
+              {onSetCombatantLight && selectedToken && (!playerView || selectedToken.id === ownedCharacterId) && (
+                <select
+                  aria-label="Token light emitter"
+                  className="forge-input battlemap__input"
+                  value={
+                    !selectedToken.lightBrightFeet
+                      ? 'none'
+                      : selectedToken.lightBrightFeet >= 60
+                        ? 'daylight'
+                        : 'torch'
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
+                    else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
+                    else onSetCombatantLight(selectedToken.id, 0, 0);
+                  }}
+                >
+                  <option value="none">Light: Off</option>
+                  <option value="torch">Light: Torch (20/40 ft)</option>
+                  <option value="daylight">Light: Daylight (60/120 ft)</option>
+                </select>
+              )}
             </div>
           )}
           {draftAoE && (
@@ -1160,7 +1378,12 @@ export function BattlemapModal({
             aria-label="Fog and terrain brush"
             className="forge-input battlemap__input"
             value={
-              mode === 'fog_paint' || mode === 'fog_reveal' || mode === 'wall' || mode === 'difficult' || mode === 'erase_terrain'
+              mode === 'fog_paint' ||
+              mode === 'fog_reveal' ||
+              mode === 'wall' ||
+              mode === 'difficult' ||
+              mode === 'door' ||
+              mode === 'erase_terrain'
                 ? mode
                 : ''
             }
@@ -1173,6 +1396,7 @@ export function BattlemapModal({
             <option value="fog_paint">Fog Paint</option>
             <option value="fog_reveal">Fog Reveal</option>
             <option value="wall">Wall</option>
+            <option value="door">Door (Toggleable)</option>
             <option value="difficult">Difficult Terrain</option>
             <option value="erase_terrain">Erase Terrain</option>
           </select>
@@ -1280,6 +1504,29 @@ export function BattlemapModal({
                 >
                   Dash (2× Move)
                 </button>
+              )}
+              {onSetCombatantLight && selectedToken && (!playerView || selectedToken.id === ownedCharacterId) && (
+                <select
+                  aria-label="Token light emitter"
+                  className="forge-input battlemap__input"
+                  value={
+                    !selectedToken.lightBrightFeet
+                      ? 'none'
+                      : selectedToken.lightBrightFeet >= 60
+                        ? 'daylight'
+                        : 'torch'
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
+                    else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
+                    else onSetCombatantLight(selectedToken.id, 0, 0);
+                  }}
+                >
+                  <option value="none">Light: Off</option>
+                  <option value="torch">Light: Torch (20/40 ft)</option>
+                  <option value="daylight">Light: Daylight (60/120 ft)</option>
+                </select>
               )}
             </div>
           )}
@@ -1499,6 +1746,29 @@ export function BattlemapModal({
                 >
                   Dash (2× Move)
                 </button>
+              )}
+              {onSetCombatantLight && selectedToken && (!playerView || selectedToken.id === ownedCharacterId) && (
+                <select
+                  aria-label="Token light emitter"
+                  className="forge-input battlemap__input"
+                  value={
+                    !selectedToken.lightBrightFeet
+                      ? 'none'
+                      : selectedToken.lightBrightFeet >= 60
+                        ? 'daylight'
+                        : 'torch'
+                  }
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
+                    else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
+                    else onSetCombatantLight(selectedToken.id, 0, 0);
+                  }}
+                >
+                  <option value="none">Light: Off</option>
+                  <option value="torch">Light: Torch (20/40 ft)</option>
+                  <option value="daylight">Light: Daylight (60/120 ft)</option>
+                </select>
               )}
             </div>
           )}

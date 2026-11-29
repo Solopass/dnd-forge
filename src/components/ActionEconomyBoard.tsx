@@ -33,6 +33,7 @@ interface ActionEconomyBoardProps {
   onRollCheck?: (input: RollCheckInput) => void;
   campaign?: CampaignRecord | null;
   onUpdateQuantity?: (itemId: string, delta: number) => void;
+  onLog?: (message: string, tone?: 'info' | 'warn') => void;
   onUpdateContainer?: (itemId: string, container: string) => void;
   onUpdateCurrency?: (coin: 'cp' | 'sp' | 'ep' | 'gp' | 'pp', value: number) => void;
   onSimplifyCurrency?: () => void;
@@ -115,6 +116,7 @@ export function ActionEconomyBoard({
   onAddPartyStashItem,
   onInspectItem,
   onOpenCompendium,
+  onLog,
 }: ActionEconomyBoardProps) {
   const [beyondTab, setBeyondTab] = useState<'actions' | 'spells' | 'inventory' | 'features'>('actions');
   const [filter, setFilter] = useState<'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration'>('all');
@@ -136,8 +138,8 @@ export function ActionEconomyBoard({
       const next = prev.includes(actId) ? prev.filter((id) => id !== actId) : [...prev, actId];
       try {
         localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
-      } catch {
-        // Ignore storage errors
+      } catch (err) {
+        onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
       }
       return next;
     });

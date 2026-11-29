@@ -1,6 +1,7 @@
 import { ClassLevel, RawCharacterState, ResourcePool } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
+import { InstalledPack } from '../types/pack';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from './backgrounds';
 import { computeAbilityModifier, createBlankCharacter, syncSpellSlotPools } from './rules-math';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
@@ -59,14 +60,59 @@ export function extractSrdSpellcasterClasses(classNames: string[]): Set<string> 
   return out;
 }
 
+export function buildPackSpellListIndex(installedPacks: InstalledPack[] = []): Map<string, Set<string>> {
+  const index = new Map<string, Set<string>>();
+  for (const pack of installedPacks) {
+    if (!pack.spellLists) continue;
+    for (const [clsKey, spells] of Object.entries(pack.spellLists)) {
+      const normClass = clsKey.trim().toLowerCase();
+      if (!normClass) continue;
+      let set = index.get(normClass);
+      if (!set) {
+        set = new Set<string>();
+        index.set(normClass, set);
+      }
+      for (const s of spells) {
+        const clean = s.trim().toLowerCase();
+        if (clean) set.add(clean);
+      }
+    }
+  }
+  return index;
+}
+
 /**
  * True when a spell may be offered to a character whose classes map to `classSet`
  * (see extractSrdSpellcasterClasses). A spell with no class info never matches a non-empty class
- * set; an empty set (no known spell list) matches everything.
+ * set unless a pack's `spellLists` extension includes it; an empty set matches everything.
  */
-export function spellOnClassList(spell: { classes?: string[] }, classSet: Set<string>): boolean {
+export function spellOnClassList(
+  spell: { id?: string; name?: string; classes?: string[] },
+  classSet: Set<string>,
+  packSpellIndex?: Map<string, Set<string>>
+): boolean {
   if (classSet.size === 0) return true;
-  return Boolean(spell.classes?.some((c) => classSet.has(c.toLowerCase())));
+  if (spell.classes?.some((c) => classSet.has(c.toLowerCase()))) return true;
+  if (packSpellIndex && packSpellIndex.size > 0) {
+    const idLower = spell.id?.toLowerCase() ?? '';
+    const slugLower = (spell.name ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const nameLower = spell.name?.trim().toLowerCase() ?? '';
+    for (const cls of classSet) {
+      const entries = packSpellIndex.get(cls);
+      if (!entries) continue;
+      if (
+        (idLower && entries.has(idLower)) ||
+        (slugLower && entries.has(slugLower)) ||
+        (nameLower && entries.has(nameLower))
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export const CLASS_DEFINITIONS: ClassDefinition[] = [
@@ -342,6 +388,34 @@ export function getSubclassPresets(className: string): SubclassPreset[] {
   return getClassDefinition(className)?.subclassPresets ?? [];
 }
 
+export function getMergedSubclassPresets(
+  className: string,
+  installedPacks: InstalledPack[] = []
+): SubclassPreset[] {
+  const base = getSubclassPresets(className);
+  const seen = new Set(base.map((s) => s.name.trim().toLowerCase()));
+  const merged = [...base];
+  const clsLower = className.trim().toLowerCase();
+  for (const pack of installedPacks) {
+    for (const sc of pack.subclasses ?? []) {
+      if (sc.parentClass.trim().toLowerCase() !== clsLower) continue;
+      const key = sc.name.trim().toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const bonusIds = [
+        ...Object.values(sc.grantsByLevel ?? {}).flat(),
+        ...Object.values(sc.bonusPreparedSpells ?? {}).flat(),
+      ];
+      merged.push({
+        name: sc.name,
+        summary: sc.summary || `From ${pack.name}`,
+        ...(bonusIds.length > 0 ? { bonusEntityIds: bonusIds } : {}),
+      });
+    }
+  }
+  return merged;
+}
+
 /**
  * Computes standard fixed HP for a class stack: Level 1 = max hit die + CON mod;
  * Levels 2..N = (hitDie / 2 + 1 + CON mod) per level (min 1 HP per level).
@@ -380,7 +454,8 @@ export function computeFixedMaxHp(
 export function syncClassResourcePools(
   classes: ClassLevel[],
   existingPools: ResourcePool[],
-  abilities?: Record<AbilityKey, number>
+  abilities?: Record<AbilityKey, number>,
+  installedPacks: InstalledPack[] = []
 ): ResourcePool[] {
   const prevMap = new Map(existingPools.map((p) => [p.id, p]));
   const preservedSpellSlots = existingPools.filter((p) => p.isAutoSpellSlot);
@@ -420,6 +495,38 @@ export function syncClassResourcePools(
         isAutoClassPool: true,
       });
     }
+    const subLower = (cls.subclassName ?? '').trim().toLowerCase();
+    if (subLower) {
+      for (const pack of installedPacks) {
+        for (const sc of pack.subclasses ?? []) {
+          if (sc.parentClass.trim().toLowerCase() !== cls.className.trim().toLowerCase()) continue;
+          if (sc.name.trim().toLowerCase() !== subLower) continue;
+          for (const rule of sc.resourcePools ?? []) {
+            if (rule.minLevel !== undefined && cls.level < rule.minLevel) continue;
+            let poolMax = rule.maxFlat ?? 0;
+            if (rule.maxByLevel) {
+              const matchingLevels = Object.keys(rule.maxByLevel)
+                .map((k) => Number.parseInt(k, 10))
+                .filter((lvl) => Number.isFinite(lvl) && lvl <= cls.level)
+                .sort((a, b) => b - a);
+              if (matchingLevels[0] !== undefined) {
+                poolMax = rule.maxByLevel[matchingLevels[0]] ?? poolMax;
+              }
+            }
+            if (poolMax > 0) {
+              subclassPools.push({
+                id: rule.id,
+                name: rule.name,
+                current: poolMax,
+                max: poolMax,
+                recovery: rule.recovery,
+                isAutoClassPool: true,
+              });
+            }
+          }
+        }
+      }
+    }
     for (const pool of [...def.resourcePoolsForLevel(cls.level, abilities), ...subclassPools]) {
       if (seenIds.has(pool.id)) continue;
       seenIds.add(pool.id);
@@ -437,24 +544,50 @@ export function syncClassResourcePools(
 export function buildSubclassGrantEntities(
   className: string,
   subclassName: string,
-  ruleset: Ruleset
+  ruleset: Ruleset,
+  installedPacks: InstalledPack[] = [],
+  extraEntities: CompendiumEntity[] = [],
+  upToLevel = 20
 ): CompendiumEntity[] {
   const trimmedSub = subclassName.trim().toLowerCase();
   if (!trimmedSub) return [];
   const def = getClassDefinition(className);
-  if (!def) return [];
-  const preset = def.subclassPresets.find((sub) => {
+  const preset = def?.subclassPresets.find((sub) => {
     const subLower = sub.name.toLowerCase();
     return subLower === trimmedSub || subLower.includes(trimmedSub) || trimmedSub.includes(subLower);
   });
-  if (!preset?.bonusEntityIds || preset.bonusEntityIds.length === 0) return [];
+
+  const bonusIds = new Set<string>(preset?.bonusEntityIds ?? []);
+  const clsLower = className.trim().toLowerCase();
+  for (const pack of installedPacks) {
+    for (const sc of pack.subclasses ?? []) {
+      if (sc.parentClass.trim().toLowerCase() !== clsLower) continue;
+      if (sc.name.trim().toLowerCase() !== trimmedSub) continue;
+      for (const [lvlStr, ids] of Object.entries(sc.grantsByLevel ?? {})) {
+        const lvl = Number.parseInt(lvlStr, 10);
+        if (Number.isFinite(lvl) && lvl <= upToLevel) {
+          for (const id of ids) bonusIds.add(id);
+        }
+      }
+      for (const [lvlStr, ids] of Object.entries(sc.bonusPreparedSpells ?? {})) {
+        const lvl = Number.parseInt(lvlStr, 10);
+        if (Number.isFinite(lvl) && lvl <= upToLevel) {
+          for (const id of ids) bonusIds.add(id);
+        }
+      }
+    }
+  }
+  if (bonusIds.size === 0) return [];
 
   const packLookup = new Map<string, CompendiumEntity>(
     BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).map((e) => [e.id, e])
   );
+  for (const e of extraEntities) {
+    packLookup.set(e.id, e);
+  }
 
   const granted: CompendiumEntity[] = [];
-  for (const entityId of preset.bonusEntityIds) {
+  for (const entityId of bonusIds) {
     const found = packLookup.get(entityId);
     if (!found) continue;
     const clone = structuredClone(found);

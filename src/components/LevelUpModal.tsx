@@ -1,5 +1,13 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { CLASS_DEFINITIONS, extractSrdSpellcasterClasses, getClassDefinition, getSubclassPresets, spellOnClassList } from '../engine/classes';
+import {
+  buildPackSpellListIndex,
+  CLASS_DEFINITIONS,
+  extractSrdSpellcasterClasses,
+  getClassDefinition,
+  getMergedSubclassPresets,
+  spellOnClassList,
+} from '../engine/classes';
+import { InstalledPack } from '../types/pack';
 import { dedupeCompendium, normalizeEntityName } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { evaluateDiceExpression } from '../engine/dice';
@@ -14,6 +22,7 @@ interface LevelUpModalProps {
   isOpen: boolean;
   character: RawCharacterState;
   compendiumEntities?: import('../types/compendium').CompendiumEntity[];
+  installedPacks?: InstalledPack[];
   onClose: () => void;
   onApplyLevelUp: (input: LevelUpPlanInput) => void;
 }
@@ -32,6 +41,7 @@ export function LevelUpModal({
   isOpen,
   character,
   compendiumEntities = [],
+  installedPacks = [],
   onClose,
   onApplyLevelUp,
 }: LevelUpModalProps) {
@@ -87,7 +97,14 @@ export function LevelUpModal({
       : fixedHpGain;
   const finalHpGain = hpMode === 'rolled' ? computedRolledGain : fixedHpGain;
 
-  const subclasses = getSubclassPresets(selectedClass);
+  const subclasses = useMemo(
+    () => getMergedSubclassPresets(selectedClass, installedPacks),
+    [selectedClass, installedPacks]
+  );
+  const packSpellIndex = useMemo(
+    () => buildPackSpellListIndex(installedPacks),
+    [installedPacks]
+  );
   const needsSubclassPrompt = !existingEntry?.subclassName && subclasses.length > 0 && newClassLevel >= 2;
   const showAsi = isAsiLevel(selectedClass, newClassLevel);
 
@@ -147,11 +164,11 @@ export function LevelUpModal({
           !ownedSpellNames.has(normalizeEntityName(e.name)) &&
           (e.spellLevel ?? 0) <= maxNewSpellLevel &&
           (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew') &&
-          (showAllClassSpells || spellOnClassList(e, classSet))
+          (showAllClassSpells || spellOnClassList(e, classSet, packSpellIndex))
       )
       .filter((e) => !q || e.name.toLowerCase().includes(q))
       .sort((a, b) => (a.spellLevel ?? 0) - (b.spellLevel ?? 0) || a.name.localeCompare(b.name));
-  }, [allPackEntities, ownedIds, ownedSpellNames, maxNewSpellLevel, spellFilter, matchCharRulesetOnly, character.ruleset, showAllClassSpells, selectedClass, effectiveSub]);
+  }, [allPackEntities, ownedIds, ownedSpellNames, maxNewSpellLevel, spellFilter, matchCharRulesetOnly, character.ruleset, showAllClassSpells, selectedClass, effectiveSub, packSpellIndex]);
 
   const matchingClassFeatures = useMemo(() => {
     const clsLower = selectedClass.toLowerCase();

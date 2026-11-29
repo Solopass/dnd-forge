@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // Lower this when you move more inline styles into CSS classes.
 // Never raise it without a reason (a truly computed value is fine inline,
 // a static value belongs in utilities.css / components.css).
-const INLINE_STYLE_BUDGET = 210;
+const INLINE_STYLE_BUDGET = 200;
 
 const sources = import.meta.glob<string>('/src/**/*.tsx', { query: '?raw', import: 'default', eager: true });
 

@@ -544,6 +544,8 @@ export function toInstalledPack(fetched: FetchedPack, config: ExternalRepoConfig
     ...(fetched.sha ? { sha: fetched.sha } : {}),
     ...(m.license ? { license: m.license } : {}),
     ...(m.requires.length > 0 ? { requires: m.requires } : {}),
+    ...(m.subclasses ? { subclasses: m.subclasses } : {}),
+    ...(m.spellLists ? { spellLists: m.spellLists } : {}),
     entityCount: fetched.entities.length,
     installedAt: new Date().toISOString(),
   };

@@ -897,7 +897,17 @@ export function useCharacterActions(core: StoreCore) {
         }
 
         if (input.applySubclassGrants && input.subclassName) {
-          const grants = buildSubclassGrantEntities(input.className, input.subclassName, prev.ruleset);
+          const targetClassLevel = nextClasses.find(
+            (c) => c.className.toLowerCase() === input.className.toLowerCase()
+          )?.level ?? 20;
+          const grants = buildSubclassGrantEntities(
+            input.className,
+            input.subclassName,
+            prev.ruleset,
+            core.packs,
+            effectiveCompendium,
+            targetClassLevel
+          );
           for (const g of grants) {
             if (existingIds.has(g.id) || existingNames.has(g.name.toLowerCase())) continue;
             additions.push(g);
@@ -923,7 +933,7 @@ export function useCharacterActions(core: StoreCore) {
       appendLog(`Leveled up ${input.className} (+${Math.max(1, Math.round(input.hpGain))} HP).`, 'info');
       pushToast(`${rawChar.name}: ${input.className} level up (+${Math.max(1, Math.round(input.hpGain))} HP)!`, 'info');
     },
-    [rawChar.name, persistCharacter, appendLog, pushToast, effectiveCompendium]
+    [rawChar.name, persistCharacter, appendLog, pushToast, effectiveCompendium, core.packs]
   );
 
   const setCharacterAvatar = useCallback(

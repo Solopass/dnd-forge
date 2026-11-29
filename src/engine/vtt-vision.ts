@@ -42,7 +42,9 @@ export function computeVisibleCells(
   const visible = new Set<string>();
   const wallSet = new Set<string>();
   for (const cell of terrainCells) {
-    if (cell.kind === 'wall') wallSet.add(`${cell.x},${cell.y}`);
+    if (cell.kind === 'wall' || (cell.kind === 'door' && !cell.doorOpen)) {
+      wallSet.add(`${cell.x},${cell.y}`);
+    }
   }
 
   const viewers = combatants.filter(
@@ -56,7 +58,11 @@ export function computeVisibleCells(
     const span = sizeToGridCells(viewer.size);
     const vx = (viewer.x ?? 0) + (span - 1) / 2;
     const vy = (viewer.y ?? 0) + (span - 1) / 2;
-    const radiusCells = Math.max(1, Math.ceil((viewer.visionFeet ?? 60) / safeGridFeet));
+    const effectiveVisionFeet = Math.max(
+      viewer.visionFeet ?? 60,
+      (viewer.lightBrightFeet ?? 0) + (viewer.lightDimFeet ?? 0)
+    );
+    const radiusCells = Math.max(1, Math.ceil(effectiveVisionFeet / safeGridFeet));
 
     const minX = Math.max(0, Math.floor(vx - radiusCells));
     const maxX = Math.min(cols - 1, Math.ceil(vx + radiusCells));

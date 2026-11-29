@@ -1,5 +1,26 @@
+import type { RecoveryTrigger } from './core';
+
 /** Pack format v1: the `pack.json` at the root of a pack repo. */
 export const PACK_FORMAT_V1 = 'dnd-forge-pack@1';
+
+export interface PackSubclassResourceRule {
+  id: string;
+  name: string;
+  recovery: RecoveryTrigger;
+  maxByLevel?: Record<number, number>;
+  maxFlat?: number;
+  minLevel?: number;
+}
+
+export interface PackSubclassDefinition {
+  id: string;
+  parentClass: string;
+  name: string;
+  summary?: string;
+  grantsByLevel?: Record<number, string[]>;
+  bonusPreparedSpells?: Record<number, string[]>;
+  resourcePools?: PackSubclassResourceRule[];
+}
 
 export interface PackManifest {
   format: typeof PACK_FORMAT_V1;
@@ -19,6 +40,10 @@ export interface PackManifest {
   characters: string[];
   /** Optional JSON file with campaign binder entries. */
   campaign?: string;
+  /** Optional data-driven subclass definitions merged into Level-Up and resource sync. */
+  subclasses?: PackSubclassDefinition[];
+  /** Optional class spell list extensions (e.g. `{ artificer: ["cure-wounds", ...] }`). */
+  spellLists?: Record<string, string[]>;
 }
 
 /** A pack that is installed in this browser (the Dexie `packs` table). */
@@ -38,4 +63,6 @@ export interface InstalledPack {
   installedAt: string;
   /** Installed for a campaign by the Live Table sync (pinned to the DM's commit); personal packs leave this unset. */
   managedByCampaign?: boolean;
+  subclasses?: PackSubclassDefinition[];
+  spellLists?: Record<string, string[]>;
 }

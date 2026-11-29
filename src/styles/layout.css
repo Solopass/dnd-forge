@@ -397,28 +397,29 @@
 
 @media (max-width: 1080px) {
   .app-shell {
-    display: grid;
-    grid-template-rows: auto auto 1fr 110px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    height: auto;
+    overflow-x: clip;
+    overflow-y: auto;
   }
 
-  .app-shell.console-collapsed {
-    grid-template-rows: auto auto 1fr auto;
+  .app-shell > .workspace-grid,
+  .app-shell > .unified-shell,
+  .app-shell > .modular-shell,
+  .app-shell > .dm-workspace-grid {
+    flex: 1 0 auto;
+    min-height: 420px;
   }
 
-  .app-shell.console-expanded {
-    grid-template-rows: auto auto 1fr 220px;
+  .app-shell > .status-console-shell {
+    height: auto;
+    min-height: 92px;
   }
 
-  :root[data-ui-mode='classic'] .app-shell {
-    grid-template-rows: auto auto auto auto 1fr 110px;
-  }
-
-  :root[data-ui-mode='classic'] .app-shell.console-collapsed {
-    grid-template-rows: auto auto auto auto 1fr auto;
-  }
-
-  :root[data-ui-mode='classic'] .app-shell.console-expanded {
-    grid-template-rows: auto auto auto auto 1fr 220px;
+  .app-shell.console-expanded > .status-console-shell {
+    height: 220px;
   }
 
   .mobile-tab-bar {
@@ -558,6 +559,9 @@
   .topbar-actions,
   .mode-switcher,
   .beyond-hero-banner,
+  .beyond-ability-bar,
+  .beyond-ability-strip,
+  .beyond-combat-strip,
   .beyond-stat-strip {
     max-width: 100%;
     min-width: 0;
@@ -566,7 +570,8 @@
 
   .topbar select,
   .beyond-stat-strip > *,
-  .beyond-hero-banner > * {
+  .beyond-hero-banner > *,
+  .beyond-ability-bar > * {
     max-width: 100%;
     min-width: 0;
   }
@@ -588,6 +593,7 @@
   .card {
     max-width: 100%;
     min-width: 0;
+    overflow-x: clip;
   }
 
   .topbar-brand,
@@ -596,9 +602,41 @@
     gap: 4px;
   }
 
+  .topbar-brand select {
+    max-width: 145px;
+    flex: 1 1 auto;
+  }
+
+  .topbar .btn,
+  .topbar .pill,
+  .topbar .mode-switcher-btn {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .beyond-ability-strip {
+    flex: 1 1 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .beyond-combat-strip {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .beyond-stat-box {
+    min-width: 0;
+  }
+
   .beyond-stat-strip {
     gap: 6px;
     padding: 6px 8px;
+  }
+
+  .status-console-header {
+    flex-wrap: wrap;
+    gap: 6px;
   }
 }
 
@@ -2108,6 +2146,7 @@ button.stat-tile:hover {
   .dm-workspace-grid,
   .pc-sheet-modal-grid {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(420px, auto) auto;
     overflow-y: auto;
     height: auto;
   }

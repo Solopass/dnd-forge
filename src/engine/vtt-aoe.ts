@@ -162,7 +162,9 @@ export function checkLineOfSightAndCover(
   }
   const fogSet = new Set(encounter.map?.fogCells ?? []);
   const wallSet = new Set(
-    (encounter.map?.terrainCells ?? []).filter((c) => c.kind === 'wall').map((c) => `${c.x},${c.y}`)
+    (encounter.map?.terrainCells ?? [])
+      .filter((c) => c.kind === 'wall' || (c.kind === 'door' && !c.doorOpen))
+      .map((c) => `${c.x},${c.y}`)
   );
 
   const tSpan = sizeToGridCells(target.size);
@@ -190,4 +192,66 @@ export function checkLineOfSightAndCover(
   }
 
   return { obscuredOrCover: false };
+}
+
+export interface RangeAndCoverInfo {
+  distanceFeet: number;
+  rangeStatus: 'in_range' | 'long_range' | 'out_of_range';
+  cover: 'none' | 'half' | 'three_quarters';
+  acBonus: 0 | 2 | 5;
+}
+
+export function computeRangeAndCover(
+  attacker: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  target: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  encounter: CombatEncounterState,
+  activity?: { name?: string; description?: string; range?: string }
+): RangeAndCoverInfo {
+  const gridFeet = encounter.map?.gridFeet ?? 5;
+  const distanceFeet = measureGridDistanceFeet(attacker, target, gridFeet);
+  let rangeStatus: RangeAndCoverInfo['rangeStatus'] = 'in_range';
+  if (activity) {
+    const spec = parseAttackRangeFeet(activity);
+    if (distanceFeet > (spec.longFeet ?? spec.normalFeet)) {
+      rangeStatus = 'out_of_range';
+    } else if (spec.longFeet && distanceFeet > spec.normalFeet) {
+      rangeStatus = 'long_range';
+    }
+  }
+
+  let wallHits = 0;
+  if (
+    attacker.x !== undefined &&
+    attacker.y !== undefined &&
+    target.x !== undefined &&
+    target.y !== undefined
+  ) {
+    const wallSet = new Set(
+      (encounter.map?.terrainCells ?? [])
+        .filter((c) => c.kind === 'wall' || (c.kind === 'door' && !c.doorOpen))
+        .map((c) => `${c.x},${c.y}`)
+    );
+    const aSpan = sizeToGridCells(attacker.size);
+    const tSpan = sizeToGridCells(target.size);
+    const x0 = attacker.x + Math.floor(aSpan / 2);
+    const y0 = attacker.y + Math.floor(aSpan / 2);
+    const x1 = target.x + Math.floor(tSpan / 2);
+    const y1 = target.y + Math.floor(tSpan / 2);
+    const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    const hitCells = new Set<string>();
+    for (let i = 1; i < steps; i++) {
+      const cx = Math.round(x0 + ((x1 - x0) * i) / steps);
+      const cy = Math.round(y0 + ((y1 - y0) * i) / steps);
+      const key = `${cx},${cy}`;
+      if (wallSet.has(key)) hitCells.add(key);
+    }
+    wallHits = hitCells.size;
+  }
+
+  const cover: RangeAndCoverInfo['cover'] =
+    wallHits >= 2 ? 'three_quarters' : wallHits === 1 ? 'half' : 'none';
+  const acBonus: RangeAndCoverInfo['acBonus'] =
+    cover === 'three_quarters' ? 5 : cover === 'half' ? 2 : 0;
+
+  return { distanceFeet, rangeStatus, cover, acBonus };
 }

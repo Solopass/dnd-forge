@@ -320,6 +320,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           isOpen={levelUpOpen}
           character={store.rawChar}
           compendiumEntities={store.effectiveCompendium}
+          installedPacks={store.packs}
           onClose={() => setLevelUpOpen(false)}
           onApplyLevelUp={store.applyLevelUpPlan}
         />

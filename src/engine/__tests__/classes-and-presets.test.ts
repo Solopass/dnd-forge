@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildCharacterFromPreset,
+  buildPackSpellListIndex,
+  buildSubclassGrantEntities,
   CLASS_DEFINITIONS,
   computeFixedMaxHp,
   extractSrdSpellcasterClasses,
+  getMergedSubclassPresets,
   spellOnClassList,
   syncClassResourcePools,
 } from '../classes';
+import type { InstalledPack } from '../../types/pack';
 import { computeCharacterSheet, syncSpellSlotPools } from '../rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 
@@ -223,5 +227,74 @@ describe('spell class lists (audit C4)', () => {
 
   it('an empty class set (no known spell list) matches any spell', () => {
     expect(spellOnClassList({}, new Set())).toBe(true);
+  });
+
+  it('merges pack-defined subclasses, custom resource pools, grants, and class spellLists', () => {
+    const mockPack: InstalledPack = {
+      id: 'artificer-plus',
+      name: 'Artificer Plus',
+      version: '1.0.0',
+      repo: 'owner/artificer-plus',
+      ref: 'main',
+      installedAt: '2026-11-29T00:00:00Z',
+      subclasses: [
+        {
+          id: 'alchemist',
+          parentClass: 'Artificer',
+          name: 'Alchemist',
+          summary: 'Elixirs and potions',
+          grantsByLevel: { 3: ['artificer-plus:experimental-elixir'] },
+          bonusPreparedSpells: { 3: ['srd-spell-cure-wounds'] },
+          resourcePools: [
+            {
+              id: 'auto_alch_elixir',
+              name: 'Experimental Elixirs',
+              recovery: 'long_rest',
+              minLevel: 3,
+              maxByLevel: { 3: 1, 6: 2 },
+            },
+          ],
+        },
+      ],
+      spellLists: {
+        artificer: ['cure-wounds', 'faerie-fire'],
+      },
+    };
+
+    const subs = getMergedSubclassPresets('Artificer', [mockPack]);
+    expect(subs.some((s) => s.name === 'Alchemist')).toBe(true);
+
+    const spellIdx = buildPackSpellListIndex([mockPack]);
+    const artClasses = extractSrdSpellcasterClasses(['Artificer']);
+    expect(spellOnClassList({ name: 'Cure Wounds', classes: ['Cleric'] }, artClasses, spellIdx)).toBe(true);
+    expect(spellOnClassList({ name: 'Eldritch Blast', classes: ['Warlock'] }, artClasses, spellIdx)).toBe(false);
+
+    const pools = syncClassResourcePools(
+      [{ className: 'Artificer', subclassName: 'Alchemist', level: 6, casterProgression: 'half_up', hitDie: 8 }],
+      [],
+      undefined,
+      [mockPack]
+    );
+    expect(pools.find((p) => p.id === 'auto_alch_elixir')?.max).toBe(2);
+
+    const grants = buildSubclassGrantEntities(
+      'Artificer',
+      'Alchemist',
+      '2014',
+      [mockPack],
+      [
+        {
+          id: 'artificer-plus:experimental-elixir',
+          name: 'Experimental Elixir',
+          source: 'Artificer Plus',
+          ruleset: '2014',
+          category: 'feature',
+          activities: [],
+          entries: ['Brew an elixir.'],
+        },
+      ],
+      3
+    );
+    expect(grants.some((g) => g.id === 'artificer-plus:experimental-elixir')).toBe(true);
   });
 });

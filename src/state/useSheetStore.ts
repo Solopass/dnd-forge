@@ -52,6 +52,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     fillAllFog: battlemap.fillAllFog,
     clearAllFog: battlemap.clearAllFog,
     setTerrainCell: battlemap.setTerrainCell,
+    toggleMapDoor: battlemap.toggleMapDoor,
+    setCombatantLight: battlemap.setCombatantLight,
     clearTerrain: battlemap.clearTerrain,
     scenes: core.scenes,
     saveCurrentMapAsScene: battlemap.saveCurrentMapAsScene,

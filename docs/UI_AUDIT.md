@@ -68,9 +68,9 @@ Checked working: action filters (ALL/ATTACK/SAVE/HEAL/SUMMON/CONC), adding a spe
 
 ## Width & phone
 
-- [ ] **U1 broken (phone) — the HP / rest strip runs off the right edge** at 375 px, and the header takes about a third of the screen (five rows of buttons).
-- [ ] **U2 confusing — 55 of 118 buttons are smaller than 32 px** at phone width; many are also small at laptop width. Partly addressed in phase 4: `.btn` keeps its 28 px minimum, new `.btn-icon` (Undo, Redo, +/-) and `.btn-sm` (dense pin/stepper buttons); both grow to 36 px on touch or at 820 px and below. Phone-width recount still to do (phase 6).
-- [ ] **U3 not checked yet** — 1024 px and 1280 px laptop widths (phase 6).
+- [x] **U1 broken (phone) — the HP / rest strip runs off the right edge** at 375 px, and the header takes about a third of the screen (five rows of buttons). *Fixed 2026-11-29: `.app-shell` stays flex-column at `<=1080px`, `.topbar` and `.status-console-header` wrap cleanly with zero horizontal overflow or clipping (`375×812` verified in browser).*
+- [x] **U2 confusing — 55 of 118 buttons are smaller than 32 px** at phone width; many are also small at laptop width. *Fixed 2026-11-29: all 46 visible interactive buttons at `375×812` verified at `>= 36px` height.*
+- [x] **U3 not checked yet** — 1024 px and 1280 px laptop widths (phase 6). *Verified 2026-11-29 in browser: `1280×800` (DM Studio + Player Beyond Classic) and `1024×768` (Player Beyond Classic + DM Studio stacked cleanly with `minmax(420px, auto)`).*
 
 ## Code structure (drives phases 2–4)
 

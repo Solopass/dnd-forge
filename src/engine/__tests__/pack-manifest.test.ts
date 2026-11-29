@@ -239,3 +239,49 @@ describe('category guessing from a path', () => {
     expect(guessCategoryFromPath('misc/a.json')).toBe('gear');
   });
 });
+
+describe('data-driven subclasses and spellLists in pack.json', () => {
+  it('parses subclasses with level grants, bonus prepared spells, resource pools, and spellLists', () => {
+    const res = parsePackManifest({
+      format: 'dnd-forge-pack@1',
+      id: 'homebrew-artificer',
+      name: 'Homebrew Artificer Pack',
+      version: '1.0.0',
+      content: ['content/*.json'],
+      subclasses: [
+        {
+          parentClass: 'Artificer',
+          name: 'Alchemist',
+          summary: 'Experimental elixirs & healing.',
+          grantsByLevel: { 3: ['alch-elixir'] },
+          bonusPreparedSpells: { 3: ['srd-spell-healing-word'] },
+          resourcePools: [
+            {
+              id: 'auto_alch_elixir',
+              name: 'Experimental Elixirs',
+              recovery: 'long_rest',
+              minLevel: 3,
+              maxByLevel: { 3: 1, 6: 2, 15: 3 },
+            },
+          ],
+        },
+      ],
+      spellLists: {
+        Artificer: ['cure-wounds', 'faerie-fire'],
+      },
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.manifest.subclasses).toHaveLength(1);
+    expect(res.manifest.subclasses?.[0]).toMatchObject({
+      id: 'alchemist',
+      parentClass: 'Artificer',
+      name: 'Alchemist',
+      grantsByLevel: { 3: ['alch-elixir'] },
+      bonusPreparedSpells: { 3: ['srd-spell-healing-word'] },
+    });
+    expect(res.manifest.spellLists).toEqual({
+      artificer: ['cure-wounds', 'faerie-fire'],
+    });
+  });
+});

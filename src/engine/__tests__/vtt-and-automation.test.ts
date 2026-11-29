@@ -5,6 +5,7 @@ import { isPactMagicPoolId, resolveResourcePoolForCost } from '../rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import {
   checkLineOfSightAndCover,
+  computeRangeAndCover,
   getCombatantsInAoe,
   measureGridDistanceFeet,
   parseAoeFromActivity,
@@ -305,5 +306,82 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
       1
     );
     expect(res).toEqual({ poolId: 'pact_magic', note: 'via Pact Slot Lvl 2' });
+  });
+
+  it('blocks LOS through closed doors, opens LOS through open doors, expands light emitters, and computes range & cover', () => {
+    const pc: CombatantNode = {
+      id: 'pc-1',
+      name: 'Scout',
+      kind: 'pc',
+      x: 2,
+      y: 2,
+      visionFeet: 20,
+      lightBrightFeet: 20,
+      lightDimFeet: 20,
+      ac: 15,
+      hp: { current: 20, max: 20, temp: 0 },
+      initiative: 10,
+      dexModifier: 2,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const enemy: CombatantNode = {
+      id: 'gob-1',
+      name: 'Goblin',
+      kind: 'monster',
+      x: 8,
+      y: 2,
+      ac: 15,
+      hp: { current: 7, max: 7, temp: 0 },
+      initiative: 10,
+      dexModifier: 2,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+
+    const closedDoor = { x: 5, y: 2, kind: 'door' as const, doorOpen: false };
+    const visClosed = computeVisibleCells([pc], 15, 10, 5, [closedDoor]);
+    expect(visClosed.has('7,2')).toBe(false);
+
+    const openDoor = { x: 5, y: 2, kind: 'door' as const, doorOpen: true };
+    const visOpen = computeVisibleCells([pc], 15, 10, 5, [openDoor]);
+    // Light emitter (20+20=40ft -> 8 cells) reaches (8,2) once door is open
+    expect(visOpen.has('8,2')).toBe(true);
+
+    const encCover = {
+      id: 'enc-cov',
+      name: 'Cover Test',
+      round: 1,
+      activeTurnIndex: 0,
+      combatants: [pc, enemy],
+      activeEffects: [],
+      log: [],
+      map: {
+        cols: 15,
+        rows: 10,
+        gridFeet: 5,
+        templates: [],
+        terrainCells: [closedDoor],
+      },
+    };
+    expect(computeRangeAndCover(pc, enemy, encCover, { range: '20/60 ft.' })).toEqual({
+      distanceFeet: 30,
+      rangeStatus: 'long_range',
+      cover: 'half',
+      acBonus: 2,
+    });
+    expect(
+      computeRangeAndCover(
+        pc,
+        enemy,
+        { ...encCover, map: { ...encCover.map, terrainCells: [openDoor] } },
+        { range: '30 ft.' }
+      )
+    ).toEqual({
+      distanceFeet: 30,
+      rangeStatus: 'in_range',
+      cover: 'none',
+      acBonus: 0,
+    });
   });
 });

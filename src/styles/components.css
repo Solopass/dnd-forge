@@ -239,3 +239,18 @@
 .entity-image--inspector .entity-image__fallback { width: 100%; height: 72px; font-size: 24px; }
 .entity-image__glyph { font-size: 0.7em; opacity: 0.7; }
 .entity-image__credit { margin-top: 4px; font-size: 11px; color: var(--text-muted); text-align: center; }
+
+.beyond-crest--clickable { cursor: pointer; overflow: hidden; }
+.beyond-crest-img { width: 100%; height: 100%; object-fit: cover; }
+.beyond-hero-name { font-weight: 800; font-size: 15px; line-height: 1.15; }
+.ability-tile--prof { border-color: var(--accent-gold); }
+.ability-tile-score { padding: 0 4px; }
+.ability-tile-mod-btn { background: transparent; border: 0; color: inherit; cursor: pointer; width: 100%; }
+.ability-tile-save-btn { width: 100%; padding: 1px 4px; font-size: 10px; }
+.beyond-stat-label-row { display: inline-flex; align-items: center; gap: 3px; }
+.app-banner-strip { padding: 5px 14px; margin: 6px 14px 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.app-banner-strip--alert { padding: 10px 14px; margin: 6px 14px 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.app-banner-strip--conc { padding: 8px 14px; margin: 6px 14px 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0; border-color: color-mix(in oklab, var(--accent-red) 65%, var(--border-subtle)); background: color-mix(in oklab, var(--accent-red) 12%, var(--bg-surface)); }
+.initiative-alert-title { color: var(--accent-red); letter-spacing: 0.06em; }
+.badge--danger { color: var(--accent-red); border-color: var(--accent-red); }
+

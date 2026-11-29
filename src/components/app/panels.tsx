@@ -89,6 +89,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onOpenBuilderDrawer={() => setBuilderOpen(true)}
       activeBuffs={store.activeBuffs}
       flankingRule={store.houseRules.flankingRule}
+      onLog={store.appendLog}
       onToggleBuff={store.toggleBuff}
       onDash={() => store.dashCombatant()}
       onDivineSmite={store.divineSmite}
@@ -241,6 +242,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onFillAllFog: store.fillAllFog,
     onClearAllFog: store.clearAllFog,
     onSetTerrainCell: store.setTerrainCell,
+    onToggleDoor: store.toggleMapDoor,
+    onSetCombatantLight: store.setCombatantLight,
     onClearTerrain: store.clearTerrain,
     onUpdateMapSettings: store.updateEncounterMapSettings,
     onNextTurn: store.stepCombatTurn,

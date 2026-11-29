@@ -94,6 +94,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const [dupDecisions, setDupDecisions] = useState<DuplicateDecision[]>([]);
   const [contentFixes, setContentFixes] = useState<ContentFix[]>([]);
   const [packs, setPacks] = useState<InstalledPack[]>([]);
+  const packsRef = useRef<InstalledPack[]>([]);
+  packsRef.current = packs;
   /** Outcome of the last "campaign packs" sync from a Live Table host (null until one ran). */
   const [tablePackSync, setTablePackSync] = useState<TablePackSyncState | null>(null);
   const tablePackRequestRef = useRef<{ wanted: TablePack[]; campaignId: string } | null>(null);
@@ -358,7 +360,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           wis: drafted.baseAbilities.wis + drafted.bonusAbilities.wis,
           cha: drafted.baseAbilities.cha + drafted.bonusAbilities.cha,
         };
-        const withClassPools = syncClassResourcePools(drafted.classes, drafted.resources, totalAbilities);
+        const withClassPools = syncClassResourcePools(drafted.classes, drafted.resources, totalAbilities, packsRef.current);
         const syncedResources = syncSpellSlotPools(drafted.classes, withClassPools);
         const next = { ...drafted, resources: syncedResources };
         rawCharRef.current = next;

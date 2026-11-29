@@ -33,6 +33,8 @@ export interface CombatantNode {
   hidden?: boolean;
   portraitUrl?: string;
   visionFeet?: number;
+  lightBrightFeet?: number;
+  lightDimFeet?: number;
   speedFeet?: number;
   dashed?: boolean;
   x?: number;
@@ -58,7 +60,8 @@ export interface CombatantNode {
 export interface TerrainCell {
   x: number;
   y: number;
-  kind: 'wall' | 'difficult' | 'water';
+  kind: 'wall' | 'difficult' | 'water' | 'door';
+  doorOpen?: boolean;
 }
 
 export interface BattlemapTemplate {

@@ -67,6 +67,7 @@ export interface BattlemapTemplate {
   x: number;
   y: number;
   radiusFeet: number;
+  angleDeg?: number;
   color: string;
 }
 

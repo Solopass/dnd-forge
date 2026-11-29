@@ -94,9 +94,10 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   );
 
   const stepCombatTurn = useCallback(() => {
-    const prevLogLen = encounter.log.length;
-    const next = advanceTurn(encounter);
-    persistEncounter(() => next);
+    const current = core.encounterRef.current ?? encounter;
+    const prevLogLen = current.log.length;
+    const next = advanceTurn(current);
+    persistEncounter((prev) => advanceTurn(prev));
     const added = next.log.slice(prevLogLen);
     for (const entry of added) {
       appendLog(
@@ -104,7 +105,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         entry.severity === 'warning' ? 'warn' : entry.severity === 'crit' ? 'crit' : 'info'
       );
     }
-  }, [encounter, persistEncounter, appendLog]);
+  }, [core.encounterRef, encounter, persistEncounter, appendLog]);
 
   const syncSavedPcFromCombatant = useCallback(
     (combatantId: string, updater: (prevChar: StoreCore['rawChar']) => StoreCore['rawChar']) => {
@@ -250,7 +251,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         appendLog(`${condition} automatically ended ${target?.name ?? 'Combatant'}'s Concentration.`, 'warn');
       }
     },
-    [rawChar.id, encounter.combatants, encounter.activeEffects, toggleCondition, persistEncounter, appendLog]
+    [rawChar.id, encounter.combatants, encounter.activeEffects, toggleCondition, syncSavedPcFromCombatant, persistEncounter, appendLog]
   );
 
   const toggleCombatantEconomy = useCallback(
@@ -680,7 +681,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         return outcome;
       });
       const hpUpdates = new Map(
-        outcomes.filter((o) => o.targetId !== rawChar.id).map((o) => [o.targetId, o.nextHp])
+        outcomes
+          .filter((o) => o.targetId !== rawChar.id)
+          .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
       );
       const proneTargets = new Set<string>();
       const toppleDc = 8 + resolvedSheet.proficiencyBonus.final + attackerAbilityMod;
@@ -711,12 +714,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) => {
-            const nextHp = hpUpdates.get(c.id);
+            const hpUpd = hpUpdates.get(c.id);
             const addProne = proneTargets.has(c.id) && !c.conditions.includes('Prone');
-            if (nextHp === undefined && !addProne) return c;
+            if (hpUpd === undefined && !addProne) return c;
             return {
               ...c,
-              hp: nextHp !== undefined ? { ...c.hp, current: nextHp } : c.hp,
+              hp: hpUpd !== undefined ? { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } : c.hp,
               conditions: addProne ? [...c.conditions, 'Prone'] : c.conditions,
             };
           }),
@@ -750,7 +753,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             if (pcNode && o.appliedDamage > 0) {
               syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
                 ...prevChar,
-                hp: { ...prevChar.hp, current: o.nextHp },
+                hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
               }));
             } else if (
               o.concentrationDc &&
@@ -796,15 +799,19 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
       const outcomes = resolveTargetSaves(activity, targets, explicitDc);
       const hpUpdates = new Map(
-        outcomes.filter((o) => o.targetId !== rawChar.id).map((o) => [o.targetId, o.nextHp])
+        outcomes
+          .filter((o) => o.targetId !== rawChar.id)
+          .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
       );
 
       if (hpUpdates.size > 0) {
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) => {
-            const nextHp = hpUpdates.get(c.id);
-            return nextHp !== undefined ? { ...c, hp: { ...c.hp, current: nextHp } } : c;
+            const hpUpd = hpUpdates.get(c.id);
+            return hpUpd !== undefined
+              ? { ...c, hp: { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } }
+              : c;
           }),
         }));
       }
@@ -822,7 +829,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           if (pcNode && o.appliedDamage > 0) {
             syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
               ...prevChar,
-              hp: { ...prevChar.hp, current: o.nextHp },
+              hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
             }));
           } else if (
             o.concentrationDc &&

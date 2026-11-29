@@ -462,10 +462,10 @@ export function buildCharacterFromDdbFields(
         if (saveAbility) {
           clone.activities[0].type = 'save';
           clone.activities[0].saveAbility = saveAbility;
-          clone.activities[0].saveDcFormula = clone.activities[0].saveDcFormula || '@spell_dc';
+          clone.activities[0].saveDcFormula = clone.activities[0].saveDcFormula || '8+@prof+@spell';
         } else if (hasSpellAttack && clone.activities[0].type === 'utility') {
           clone.activities[0].type = 'attack';
-          clone.activities[0].attackBonusFormula = clone.activities[0].attackBonusFormula || '@spell_atk';
+          clone.activities[0].attackBonusFormula = clone.activities[0].attackBonusFormula || '@prof+@spell';
         }
         if (chargeResourceCost) {
           clone.activities[0].resourceCost = chargeResourceCost;
@@ -505,14 +505,40 @@ export function buildCharacterFromDdbFields(
           type: saveAbility ? 'save' : hasSpellAttack ? 'attack' : 'utility',
           actionEconomy: 'action',
           saveAbility,
-          saveDcFormula: saveAbility ? '@spell_dc' : undefined,
-          attackBonusFormula: hasSpellAttack ? '@spell_atk' : undefined,
+          saveDcFormula: saveAbility ? '8+@prof+@spell' : undefined,
+          attackBonusFormula: hasSpellAttack ? '@prof+@spell' : undefined,
           resourceCost: chargeResourceCost ?? spellSlotCost,
           description: opts?.notes || 'Imported spell from D&D Beyond character sheet PDF.',
         },
       ],
       entries: extraEntries.length > 0 ? extraEntries : [`Imported spell: ${spellName}`],
     });
+  };
+
+  const headerLevels = new Map<number, number>();
+  for (const [k, v] of Object.entries(fields)) {
+    const hm = k.trim().match(/^spellHeader(\d*)$/i);
+    if (!hm) continue;
+    const val = v.trim();
+    if (!val) continue;
+    const hIdx = hm[1] ? Number.parseInt(hm[1], 10) : 0;
+    if (/cantrip/i.test(val)) {
+      headerLevels.set(hIdx, 0);
+    } else {
+      const lvlMatch = val.match(/(\d+)(?:st|nd|rd|th)\s*level/i);
+      if (lvlMatch?.[1]) {
+        headerLevels.set(hIdx, Math.max(0, Number.parseInt(lvlMatch[1], 10) || 1));
+      }
+    }
+  }
+  const sortedHeaderIndices = [...headerLevels.keys()].sort((a, b) => a - b);
+  const resolveSpellLevelForIndex = (idxNum: number, fallbackLevel: number): number => {
+    let resolved = fallbackLevel;
+    for (const hIdx of sortedHeaderIndices) {
+      if (hIdx <= idxNum) resolved = headerLevels.get(hIdx) ?? resolved;
+      else break;
+    }
+    return resolved;
   };
 
   let currentSpellLevel = 1;
@@ -538,6 +564,7 @@ export function buildCharacterFromDdbFields(
     const spellNameMatch = trimmedKey.match(/^spellName(\d+)$/i);
     if (spellNameMatch?.[1]) {
       const idx = spellNameMatch[1];
+      const idxNum = Number.parseInt(idx, 10) || 0;
       const prepRaw = getField(`spellPrepared${idx}`);
       const hasPrepKey = hasFieldKey(`spellPrepared${idx}`);
       const isPrepared = hasPrepKey
@@ -552,13 +579,13 @@ export function buildCharacterFromDdbFields(
         duration: getField(`spellDuration${idx}`),
         notes: getField(`spellNotes${idx}`),
         saveHit: getField(`spellSaveHit${idx}`),
-        inferredLevel: currentSpellLevel,
+        inferredLevel: resolveSpellLevelForIndex(idxNum, currentSpellLevel),
       });
       continue;
     }
 
     if (/^Spells\s+\d+$/i.test(trimmedKey)) {
-      addImportedSpell(trimmedVal);
+      addImportedSpell(trimmedVal, { inferredLevel: currentSpellLevel });
     }
   }
 

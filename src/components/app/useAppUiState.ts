@@ -187,7 +187,7 @@ export function useAppUiState(store: SheetStore) {
     a.href = url;
     a.download = `${store.rawChar.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'character'}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     store.appendLog(`Exported single character "${store.rawChar.name}" (.json).`, 'info');
   };
 
@@ -199,7 +199,7 @@ export function useAppUiState(store: SheetStore) {
     a.href = url;
     a.download = `dnd-forge-backup-${Date.now()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     store.appendLog('Exported full local IndexedDB bundle (.json).', 'info');
   };
 

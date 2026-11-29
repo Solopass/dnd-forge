@@ -146,7 +146,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           ...store.resolvedSheet.resources
             .filter((r) => r.max > 0 && /^spell_slot_(\d+)$/.test(r.id))
             .map((r) => Number.parseInt(r.id.replace('spell_slot_', ''), 10)),
-          ...(store.resolvedSheet.resources.some((r) => r.max > 0 && (r.id === 'pact_magic' || r.id === 'auto_class_pact_magic'))
+          ...(store.resolvedSheet.resources.some((r) => r.max > 0 && (r.id === 'pact_slot' || r.id === 'pact_magic' || r.id === 'auto_class_pact_magic'))
             ? [
                 Math.min(
                   5,
@@ -304,7 +304,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             a.href = url;
             a.download = `${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'character'}.md`;
             a.click();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
           onPushToCampaignRepo={store.pushCharacterToCampaignRepo}
           campaignRepoLabel={

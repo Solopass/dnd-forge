@@ -3,7 +3,7 @@ import { ResolvedActivity } from '../../types/character';
 import { resolveConditionRollMode } from '../../engine/conditions';
 import { Activity } from '../../types/compendium';
 import { AbilityKey, ActiveBuffState, RollMode, SkillKey } from '../../types/core';
-import { resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
+import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast } from '../../engine/dice';
 import { applyEffectWithConcentrationCheck, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
 import type { StoreCore } from './core';
@@ -189,7 +189,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     (activity: ResolvedActivity, slotLevelOverride?: number, asRitual = false, targetIds: string[] = []) => {
       let spentNote = '';
       const baseSlotMatch = activity.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
-      const baseSpellLevel = baseSlotMatch?.[1] ? Number.parseInt(baseSlotMatch[1], 10) : 0;
+      const parsedPoolLevel = baseSlotMatch?.[1] ? Number.parseInt(baseSlotMatch[1], 10) : 0;
+      const baseSpellLevel = activity.spellLevel ?? parsedPoolLevel;
       let effectiveSlotLevel = baseSpellLevel > 0 ? baseSpellLevel : activity.resourceCost?.amount ?? 4;
 
       if (asRitual && activity.ritual) {
@@ -223,7 +224,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         const slotMatch = resolution.poolId.match(/^spell_slot_(\d+)$/);
         if (slotMatch && slotMatch[1]) {
           effectiveSlotLevel = Number.parseInt(slotMatch[1], 10);
-        } else if (resolution.poolId === 'pact_slot') {
+        } else if (isPactMagicPoolId(resolution.poolId)) {
           const pactLevel = rawChar.classes
             .filter((c) => c.casterProgression === 'pact')
             .reduce((sum, c) => sum + c.level, 0);
@@ -265,7 +266,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         }));
       }
 
-      let targetAttackDamageFormula = activity.computedDamage ?? activity.damageFormula;
+      const extraLevels = baseSpellLevel > 0 ? Math.max(0, effectiveSlotLevel - baseSpellLevel) : 0;
+      const rawBaseDamage = activity.computedDamage ?? activity.damageFormula;
+      let targetAttackDamageFormula = rawBaseDamage
+        ? scaleDiceForUpcast(rawBaseDamage, activity.upcastDicePerLevel, extraLevels)
+        : undefined;
       if (targetIds.length > 0 && activity.computedAttackBonus !== null && activity.type === 'attack' && targetAttackDamageFormula) {
         if (activeBuffs.rage) {
           targetAttackDamageFormula = `${targetAttackDamageFormula} + 2`;
@@ -282,6 +287,10 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           activity.computedAttackBonus !== null
             ? String(activity.computedAttackBonus)
             : activity.attackBonusFormula,
+        saveDcFormula:
+          activity.computedSaveDc !== null
+            ? String(activity.computedSaveDc)
+            : activity.saveDcFormula,
         damageFormula: targetAttackDamageFormula,
       };
       const hasTargets = targetIds.length > 0;
@@ -528,7 +537,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
                   },
                 ],
               },
-              activity.concentration ? concId : undefined
+              activity.concentration ? `${concId}-0` : undefined
             );
           }
           return updated;

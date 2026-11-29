@@ -45,4 +45,15 @@ if (guideUpdated !== guideRaw) {
   writeFileSync(guidePath, guideUpdated, 'utf8');
 }
 
-console.log(`Bumped APP_VERSION (${tier}): v${match[1]}.${match[2]} -> ${nextVersion}`);
+const pkgPath = resolve(import.meta.dir, '../package.json');
+const pkgRaw = readFileSync(pkgPath, 'utf8');
+const semver = `${major}.${minor}.0`;
+const pkgUpdated = pkgRaw.replace(
+  /"version":\s*"[^"]*"/,
+  `"version": "${semver}"`
+);
+if (pkgUpdated !== pkgRaw) {
+  writeFileSync(pkgPath, pkgUpdated, 'utf8');
+}
+
+console.log(`Bumped APP_VERSION (${tier}): v${match[1]}.${match[2]} -> ${nextVersion} (package.json -> ${semver})`);

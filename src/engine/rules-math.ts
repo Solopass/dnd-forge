@@ -146,7 +146,10 @@ export function syncSpellSlotPools(classes: ClassLevel[], existingPools: Resourc
   if (pactLevel > 0) {
     const pactCount = pactLevel >= 17 ? 4 : pactLevel >= 11 ? 3 : pactLevel >= 2 ? 2 : 1;
     const pactSlotRank = Math.min(5, Math.ceil(pactLevel / 2));
-    const prevPact = previousSlotMap.get('pact_slot');
+    const prevPact =
+      previousSlotMap.get('pact_slot') ??
+      previousSlotMap.get('pact_magic') ??
+      previousSlotMap.get('auto_class_pact_magic');
     generatedSlots.push({
       id: 'pact_slot',
       name: `Pact Slots (Lvl ${pactSlotRank})`,
@@ -158,6 +161,10 @@ export function syncSpellSlotPools(classes: ClassLevel[], existingPools: Resourc
   }
 
   return [...generatedSlots, ...preservedCustom];
+}
+
+export function isPactMagicPoolId(id: string): boolean {
+  return id === 'pact_slot' || id === 'pact_magic' || id === 'auto_class_pact_magic';
 }
 
 export function resolveResourcePoolForCost(
@@ -178,7 +185,7 @@ export function resolveResourcePoolForCost(
       .filter((c) => c.casterProgression === 'pact')
       .reduce((sum, c) => sum + c.level, 0);
     const pactSlotRank = pactLevel > 0 ? Math.min(5, Math.ceil(pactLevel / 2)) : 0;
-    const pactPool = resources.find((r) => r.id === 'pact_slot');
+    const pactPool = resources.find((r) => isPactMagicPoolId(r.id));
     if (pactPool && pactSlotRank >= levelNeeded && pactPool.current >= amount) {
       return { poolId: pactPool.id, note: `via Pact Slot Lvl ${pactSlotRank}` };
     }
@@ -298,7 +305,11 @@ export function resolveFormulaVariables(
 ): string {
   const modVal = attackAbility ? abilityMods[attackAbility] : 0;
   const cantripDice = computeCantripDiceTier(totalLevel);
+  const spellAttackBonus = profBonus + castingMod;
+  const spellSaveDc = 8 + profBonus + castingMod;
   return formula
+    .replace(/(?<!\{)@spell_dc/gi, String(spellSaveDc))
+    .replace(/(?<!\{)@spell_atk/gi, String(spellAttackBonus))
     .replace(/(?<!\{)@prof/gi, String(profBonus))
     .replace(/(?<!\{)@mod/gi, String(modVal))
     .replace(/(?<!\{)@spell/gi, String(castingMod))
@@ -313,7 +324,11 @@ export function resolveFormulaVariables(
 }
 
 function evaluateSimpleMath(expr: string): number {
-  const tokens = expr.replace(/\s+/g, '').match(/[+-]?\d+/g);
+  const normalized = expr
+    .replace(/\s+/g, '')
+    .replace(/--/g, '+')
+    .replace(/\+-|-\+/g, '-');
+  const tokens = normalized.match(/[+-]?\d+/g);
   if (!tokens) return 0;
   return tokens.reduce((sum, tok) => sum + Number.parseInt(tok, 10), 0);
 }
@@ -685,6 +700,7 @@ export function computeCharacterSheet(
         weaponMastery: effectiveWeaponMastery === 'enabled' ? item.weaponMastery : undefined,
         concentration: Boolean(item.concentration),
         ritual: Boolean(item.ritual),
+        spellLevel: item.category === 'spell' ? item.spellLevel : undefined,
         spellMeta,
         computedAttackBonus: resolvedAttack,
         computedSaveDc: resolvedDc,

@@ -310,7 +310,7 @@ export function DmHubModal({
             a.href = url;
             a.download = `${campaign.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'campaign'}.md`;
             a.click();
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
         >
           Export .md
@@ -553,7 +553,7 @@ export function DmHubModal({
                       a.href = url;
                       a.download = 'campaign-pack.json';
                       a.click();
-                      URL.revokeObjectURL(url);
+                      setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }}
                   >
                     Template

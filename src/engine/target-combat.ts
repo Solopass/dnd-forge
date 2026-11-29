@@ -15,6 +15,7 @@ export interface TargetAttackOutcome {
   modifierNote: string;
   masteryNote: string;
   nextHp: number;
+  tempRemaining: number;
   concentrationDc: number | null;
 }
 
@@ -28,6 +29,7 @@ export interface TargetSaveOutcome {
   appliedDamage: number;
   modifierNote: string;
   nextHp: number;
+  tempRemaining: number;
   concentrationDc: number | null;
 }
 
@@ -57,10 +59,11 @@ export function adjustDamageForTargetDefenses(
   return { appliedDamage: rawDamage, note: '' };
 }
 
-function applyDamageToHp(hp: CombatantNode['hp'], damage: number): number {
+function applyDamageToHp(hp: CombatantNode['hp'], damage: number): { nextHp: number; tempRemaining: number } {
   const absorbed = Math.min(hp.temp, damage);
+  const tempRemaining = Math.max(0, hp.temp - absorbed);
   const rem = Math.max(0, damage - absorbed);
-  return Math.max(0, hp.current - rem);
+  return { nextHp: Math.max(0, hp.current - rem), tempRemaining };
 }
 
 const MASTERY_HIT_NOTES: Record<WeaponMastery, string> = {
@@ -85,9 +88,15 @@ export function resolveTargetAttack(
   critRule: 'standard' | 'crunchy' = 'standard',
   extraAttackBonusExpr = ''
 ): TargetAttackOutcome {
-  const bonus =
-    customAttackBonus ??
-    (activity.attackBonusFormula ? Number.parseInt(activity.attackBonusFormula, 10) || 0 : 0);
+  const computedAtk =
+    'computedAttackBonus' in activity && typeof activity.computedAttackBonus === 'number'
+      ? activity.computedAttackBonus
+      : undefined;
+  const atkFormulaTrimmed = activity.attackBonusFormula?.trim() ?? '';
+  const parsedAtk = /^[+-]?\d+$/.test(atkFormulaTrimmed)
+    ? Number.parseInt(atkFormulaTrimmed, 10)
+    : undefined;
+  const bonus = customAttackBonus ?? computedAtk ?? parsedAtk ?? 0;
   const signStr = bonus >= 0 ? `+${bonus}` : `${bonus}`;
   const atkRes = diceRoller(`1d20${signStr}${extraAttackBonusExpr}`, rollMode);
   const hit = !atkRes.isFumble && (atkRes.isCrit || atkRes.total >= target.ac);
@@ -116,7 +125,10 @@ export function resolveTargetAttack(
     masteryNote = `Graze: Dealt ${appliedDamage} miss dmg`;
   }
 
-  const nextHp = appliedDamage > 0 ? applyDamageToHp(target.hp, appliedDamage) : target.hp.current;
+  const hpRes =
+    appliedDamage > 0
+      ? applyDamageToHp(target.hp, appliedDamage)
+      : { nextHp: target.hp.current, tempRemaining: target.hp.temp };
   const concentrationDc =
     appliedDamage > 0 ? Math.max(10, Math.floor(appliedDamage / 2)) : null;
 
@@ -131,7 +143,8 @@ export function resolveTargetAttack(
     appliedDamage,
     modifierNote,
     masteryNote,
-    nextHp,
+    nextHp: hpRes.nextHp,
+    tempRemaining: hpRes.tempRemaining,
     concentrationDc,
   };
 }
@@ -161,9 +174,15 @@ export function resolveTargetSaves(
   explicitDc?: number,
   diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression
 ): TargetSaveOutcome[] {
-  const saveDc =
-    explicitDc ??
-    (activity.saveDcFormula ? Number.parseInt(activity.saveDcFormula, 10) || 13 : 13);
+  const computedDc =
+    'computedSaveDc' in activity && typeof activity.computedSaveDc === 'number'
+      ? activity.computedSaveDc
+      : undefined;
+  const dcFormulaTrimmed = activity.saveDcFormula?.trim() ?? '';
+  const parsedDc = /^[+-]?\d+$/.test(dcFormulaTrimmed)
+    ? Number.parseInt(dcFormulaTrimmed, 10)
+    : undefined;
+  const saveDc = explicitDc ?? computedDc ?? parsedDc ?? 13;
   const baseDmg = activity.damageFormula ? Math.max(0, diceRoller(activity.damageFormula, 'normal').total) : 0;
 
   return targets.map((target) => {
@@ -173,7 +192,10 @@ export function resolveTargetSaves(
     const passed = saveRoll >= saveDc;
     const rawDamage = passed ? Math.floor(baseDmg / 2) : baseDmg;
     const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target);
-    const nextHp = applyDamageToHp(target.hp, adjusted.appliedDamage);
+    const hpRes =
+      adjusted.appliedDamage > 0
+        ? applyDamageToHp(target.hp, adjusted.appliedDamage)
+        : { nextHp: target.hp.current, tempRemaining: target.hp.temp };
     const concentrationDc =
       adjusted.appliedDamage > 0 ? Math.max(10, Math.floor(adjusted.appliedDamage / 2)) : null;
 
@@ -186,7 +208,8 @@ export function resolveTargetSaves(
       rawDamage,
       appliedDamage: adjusted.appliedDamage,
       modifierNote: adjusted.note,
-      nextHp,
+      nextHp: hpRes.nextHp,
+      tempRemaining: hpRes.tempRemaining,
       concentrationDc,
     };
   });

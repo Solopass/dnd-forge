@@ -247,8 +247,8 @@ export function useCharacterActions(core: StoreCore) {
             `Wild Shape (${ws.beastName}) took ${ws.dmgOrHeal} damage (${ws.nextBeastHp}/${ws.beastMaxHp} HP).`,
             'info'
           );
+          return;
         }
-        return;
       }
 
       persistEncounter((prev) => ({

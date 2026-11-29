@@ -231,8 +231,8 @@ export function AppBanners({ store, ui }: AppSectionProps) {
           style={{
             padding: '8px 14px',
             margin: '6px 14px 0',
-            borderColor: 'color-mix(in oklab, var(--accent-danger) 65%, var(--border-subtle))',
-            background: 'color-mix(in oklab, var(--accent-danger) 12%, var(--bg-surface))',
+            borderColor: 'color-mix(in oklab, var(--accent-red) 65%, var(--border-subtle))',
+            background: 'color-mix(in oklab, var(--accent-red) 12%, var(--bg-surface))',
             flexWrap: 'wrap',
             gap: 8,
             flexShrink: 0,

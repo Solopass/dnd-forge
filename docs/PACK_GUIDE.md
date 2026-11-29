@@ -214,20 +214,9 @@ For the auto-fix pull request to be created, enable **Settings > Actions > Gener
 
 Without a pack: **Packs (Ctrl+K)** has tabs for Paste Markdown, 5e.tools / Backup JSON (also accepts `.csv`, `.tsv`, `.md`, `.markdown`, `.txt`) and D&D Beyond PDF. All of them go through the same pipeline and show the import preview first.
 
-## Converting files with `content:convert`
+## Converting files
 
-```
-bun run content:convert <input.(json|md|txt|csv|tsv|pdf)> [--category spell|weapon|armor|gear|monster|feature|feat|character]
-                        [--ruleset 2014|2024] [--source "Name"] [--out <file.json>] [--id-prefix custom] [--dump-text]
-```
-
-- JSON, CSV/TSV and Markdown/TXT are converted to Sidereroll entity JSON (multi-entry Markdown is split on `---` or `#` headings).
-- PDF: a D&D Beyond character sheet is read from its form fields; with `--category monster` (or another category) running text is extracted and statblocks are parsed. `--dump-text` saves the raw extracted text next to the output so you can check multi-column layouts.
-- Without `--out`, the file is written into this app's `src/custom-content/` tree. For a pack, pass `--out path/to/pack/monsters/name.json`.
-- The conversion is verified (duplicate ids, monsters without `monsterMeta`) and the command exits 1 on errors.
-- PDF statblock extraction exists only here in the CLI; the in-app PDF tab reads D&D Beyond character sheets only.
-
-`bun run content:gui` starts a local page on `http://127.0.0.1:4179` with drag-and-drop conversion (`launch-content-gui.bat` does the same on Windows).
+Standalone and bulk file/PDF conversion (PDF, Markdown, CSV, TSV, JSON to Sidereroll entity JSON) lives in the separate `dnd-forge-pdf-converter` repository.
 
 ## Built-in content (maintainers)
 

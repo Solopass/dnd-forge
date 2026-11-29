@@ -217,7 +217,12 @@ export function decodeCharacterShareCode(rawInput: string): RawCharacterState {
   const hashIdx = trimmed.indexOf('#char=');
   const code = hashIdx >= 0 ? trimmed.slice(hashIdx + 6) : trimmed;
   const payload = code.startsWith('DFC1:') ? code.slice(5) : code;
-  const parsed: unknown = JSON.parse(fromBase64Url(payload));
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fromBase64Url(payload));
+  } catch {
+    throw new Error('Invalid or corrupted character share code.');
+  }
   if (!isValidRawCharacter(parsed)) {
     throw new Error('Invalid character share code payload.');
   }
@@ -404,8 +409,13 @@ export class LiveTableSession {
     }
     const clean = inviteCode.trim();
     const body = clean.startsWith('DFO1:') ? clean.slice(5) : clean;
-    const decoded = JSON.parse(fromBase64Url(body)) as SignalPayload;
-    if (!decoded.sdp?.sdp) throw new Error('Invalid WebRTC invite code.');
+    let decoded: SignalPayload;
+    try {
+      decoded = JSON.parse(fromBase64Url(body)) as SignalPayload;
+    } catch {
+      throw new Error('Invalid or corrupted WebRTC invite code.');
+    }
+    if (!decoded?.sdp?.sdp) throw new Error('Invalid WebRTC invite code.');
 
     if (this.role === 'idle') this.role = 'player';
     this.displayName = displayName.trim() || 'Remote Player';
@@ -440,8 +450,13 @@ export class LiveTableSession {
     if (!entry) throw new Error('No matching pending WebRTC invite found.');
     const clean = replyCode.trim();
     const body = clean.startsWith('DFA1:') ? clean.slice(5) : clean;
-    const decoded = JSON.parse(fromBase64Url(body)) as SignalPayload;
-    if (!decoded.sdp?.sdp) throw new Error('Invalid WebRTC reply code.');
+    let decoded: SignalPayload;
+    try {
+      decoded = JSON.parse(fromBase64Url(body)) as SignalPayload;
+    } catch {
+      throw new Error('Invalid or corrupted WebRTC reply code.');
+    }
+    if (!decoded?.sdp?.sdp) throw new Error('Invalid WebRTC reply code.');
 
     if (decoded.senderName) {
       entry.name = decoded.senderName;

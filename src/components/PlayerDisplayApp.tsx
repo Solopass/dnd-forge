@@ -102,7 +102,7 @@ export function PlayerDisplayApp() {
                   className="subpanel forge-row-between"
                   style={{
                     padding: '8px 10px',
-                    borderColor: isActive ? 'var(--accent)' : undefined,
+                    borderColor: isActive ? 'var(--accent-brand)' : undefined,
                   }}
                 >
                   <div>

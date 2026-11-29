@@ -1,6 +1,6 @@
 # Sidereroll user guide
 
-Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.29.
+Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.30.
 
 Contents
 
@@ -62,7 +62,7 @@ The role switch is saved in your browser. **DM** shows encounter, monster and ca
 All three layouts share the same panels, so a fix to one panel applies everywhere.
 
 - **Beyond Classic:** a character-sheet layout modelled on D&D Beyond: a vitals column, the actions board with tabs for Actions, Spells, Inventory and Features & Notes, and the combat column. DM/VTT tools open as dialogs. On narrow screens it switches to tabs (Vitals & Skills, Actions & Spells, Combat & Encounter).
-- **Unified Command:** a left rail with *Play Sheet*, *DM Studio* (DM role) and *Tactical VTT*, plus shortcuts for the character builder, the gear drawer, the Encounter Builder and Packs. The skills block here offers a Wheel or List view (the Skill Wheel exists only in this layout).
+- **Unified Command:** a left rail with *Play Sheet* and *Tactical VTT*, plus shortcuts for the character builder, the gear drawer, the Encounter Builder and Packs. The skills block here offers a Wheel or List view (the Skill Wheel exists only in this layout).
 - **Modular Grid:** a grid of blocks you can rearrange. The blocks are: HP, AC, Init & Speed; Abilities & Saves; Skills & Passives; Conditions & Defenses; Actions & Combat Buffs; Pinned Favorites; Spell Slots & Spells; My Inventory & Coins; Party Shared Inventory; Features & Notes; Encounter & Turn Tracker; Tactical Mini VTT; Dice & Combat Log; DM Campaign & Clock; DM Party Stash & Gold (the last two show "DM-only widget" for players). **Edit Blocks** opens a toolbar where you can load a layout preset (Balanced Commander, Combat & Mini VTT, Spellcaster Grimoire, DM Master Screen, plus your own), save the current layout under a name, move blocks earlier/later, resize by dragging (width, height or corner), set a height preset (Auto, Compact, Tall) and an accent tint (Standard, Brand, Gold), and hide blocks and bring them back from the "Hidden blocks" list.
 
 ### DM Studio

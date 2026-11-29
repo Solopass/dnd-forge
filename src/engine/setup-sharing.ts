@@ -94,11 +94,15 @@ export function encodeSetupShareCode(bundle: DndForgeSetupBundle): string {
 
 export function decodeSetupShareCode(rawInput: string): DndForgeSetupBundle {
   const trimmed = rawInput.trim();
-  const jsonText = trimmed.startsWith(SETUP_PREFIX)
-    ? fromBase64Utf8(trimmed.slice(SETUP_PREFIX.length))
-    : trimmed;
-
-  const parsed = JSON.parse(jsonText) as Partial<DndForgeSetupBundle>;
+  let parsed: Partial<DndForgeSetupBundle>;
+  try {
+    const jsonText = trimmed.startsWith(SETUP_PREFIX)
+      ? fromBase64Utf8(trimmed.slice(SETUP_PREFIX.length))
+      : trimmed;
+    parsed = JSON.parse(jsonText) as Partial<DndForgeSetupBundle>;
+  } catch {
+    throw new Error('Invalid or corrupted setup share code.');
+  }
   if (!parsed || typeof parsed !== 'object' || !parsed.theme || !parsed.layout) {
     throw new Error('Invalid D&D Forge setup payload: missing theme or layout.');
   }
@@ -115,6 +119,7 @@ export function decodeSetupShareCode(rawInput: string): DndForgeSetupBundle {
 }
 
 export function downloadSetupJson(bundle: DndForgeSetupBundle): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
   const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -122,5 +127,5 @@ export function downloadSetupJson(bundle: DndForgeSetupBundle): void {
   a.href = url;
   a.download = `${slug}.dndforge-setup.json`;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

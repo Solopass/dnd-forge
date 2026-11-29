@@ -20,6 +20,7 @@ export interface Activity {
   damageFormula?: string;
   damageType?: string;
   upcastDicePerLevel?: string;
+  spellLevel?: number;
   summonTemplateId?: string;
   description?: string;
 }

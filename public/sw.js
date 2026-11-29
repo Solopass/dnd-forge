@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dnd-forge-v1.29';
+const CACHE_NAME = 'dnd-forge-v1.30';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -24,39 +24,47 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
+    let cacheDone = Promise.resolve();
+    const responsePromise = fetch(event.request)
+      .then((res) => {
+        if (res.ok) {
           const copy = res.clone();
-          void caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
-          return res;
-        })
-        .catch(() =>
-          caches.match('./index.html').then((res) => res ?? new Response('Offline', { status: 503 }))
-        )
-    );
+          cacheDone = caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put('./index.html', copy))
+            .catch(() => {});
+        }
+        return res;
+      })
+      .catch(() =>
+        caches
+          .match('./index.html', { ignoreSearch: true })
+          .then((res) => res ?? new Response('Offline', { status: 503 }))
+      );
+    event.respondWith(responsePromise);
+    event.waitUntil(responsePromise.then(() => cacheDone));
     return;
   }
 
+  let cacheDone = Promise.resolve();
+  const net = fetch(event.request).then((res) => {
+    if (res.ok && res.status !== 206) {
+      const copy = res.clone();
+      cacheDone = caches
+        .open(CACHE_NAME)
+        .then((cache) => cache.put(event.request, copy))
+        .catch(() => {});
+    }
+    return res;
+  });
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
-      const net = fetch(event.request)
-        .then((res) => {
-          if (res.ok && res.status !== 206) {
-            const copy = res.clone();
-            void caches
-              .open(CACHE_NAME)
-              .then((cache) => cache.put(event.request, copy))
-              .catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached ?? new Response('Offline', { status: 503, statusText: 'Offline' }));
       if (cached) {
-        void net;
         return cached;
       }
-      return net;
+      return net.catch(() => new Response('Offline', { status: 503, statusText: 'Offline' }));
     })
   );
+  event.waitUntil(net.then(() => cacheDone).catch(() => {}));
 });

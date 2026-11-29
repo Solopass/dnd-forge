@@ -108,7 +108,7 @@ export function LiveTableModal({
     a.href = url;
     a.download = `${activeCharacter.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'character'}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     onLog(`Exported single character "${activeCharacter.name}" (.json).`);
   };
 
@@ -476,6 +476,8 @@ export function LiveTableModal({
                     onClose();
                   } catch (err) {
                     onLog(`Character JSON import failed: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+                  } finally {
+                    e.target.value = '';
                   }
                 }}
               />

@@ -796,10 +796,10 @@ export function VitalsColumn({
         {isUnified ? (
           (() => {
             const spellSlots = sheet.resources.filter(
-              (p) => /^spell_slot_\d+$/.test(p.id) || p.id === 'pact_slot'
+              (p) => /^spell_slot_\d+$/.test(p.id) || p.id === 'pact_slot' || p.id === 'pact_magic' || p.id === 'auto_class_pact_magic'
             );
             const otherPools = sheet.resources.filter(
-              (p) => !/^spell_slot_\d+$/.test(p.id) && p.id !== 'pact_slot'
+              (p) => !/^spell_slot_\d+$/.test(p.id) && p.id !== 'pact_slot' && p.id !== 'pact_magic' && p.id !== 'auto_class_pact_magic'
             );
             return (
               <div className="forge-stack gap-2">
@@ -807,7 +807,7 @@ export function VitalsColumn({
                   <div className="resource-slot-grid" role="group" aria-label="Spell slots">
                     {spellSlots.map((pool) => {
                       const shortLbl =
-                        pool.id === 'pact_slot'
+                        pool.id === 'pact_slot' || pool.id === 'pact_magic' || pool.id === 'auto_class_pact_magic'
                           ? 'Pact'
                           : `L${pool.id.replace('spell_slot_', '')}`;
                       return (

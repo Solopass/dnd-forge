@@ -18,8 +18,6 @@ Stack: React 19, TypeScript 5.7 (`strict`, `noUncheckedIndexedAccess`), Vite 6, 
 | `bun run build` | `tsc` type-check, then `vite build`. |
 | `bun run content:validate` | Validate `src/custom-content/**`. With `--pack <dir> [--fix]` = pack doctor / safe auto-fix. |
 | `bun run content:report --pack <dir>` | Pack quality report (Markdown). |
-| `bun run content:convert <file>` | Convert PDF / Markdown / CSV / JSON to entity JSON. |
-| `bun run content:gui` | Local converter page on 127.0.0.1:4179. |
 | `bun run version:bump [small\|medium\|major]` | Bump `src/version.ts` (+0.01 / +0.10 / +1.00). Run before every push. |
 
 **Verify = `bun run build` and `bun run test`, both passing, and for UI work the feature actually exercised in a browser.** Show the command output; do not report "done" from reading code.
@@ -65,7 +63,7 @@ Rules:
 | `src/engine/srd-packs.ts`, `custom-content-loader.ts` | Built-in packs; loader for `src/custom-content/**` via `import.meta.glob`. |
 | `src/storage/db.ts` | Dexie database `dnd-forge-local-db`, **schema version 6** (`CURRENT_SCHEMA_VERSION`). Tables: `characters`, `compendium` (indexed incl. `packId`), `encounters`, `campaigns`, `scenes`, `dupDecisions`, `contentFixes`, `packs`. Also `exportFullBundle` / `importBackupBundle`. |
 | `src/custom-content/` | Built-in SRD JSON (spells, items, monsters, features, characters). Large: do not read it whole. |
-| `scripts/` | `content-tool.ts` (validate / report / convert), `content-gui.ts`, `bump-version.ts`. |
+| `scripts/` | `content-tool.ts` (validate / report), `bump-version.ts`. (Standalone/bulk file & PDF conversion lives in `dnd-forge-pdf-converter`.) |
 | `docs/` | `USER_GUIDE.md`, `PACK_GUIDE.md`, `UI_AUDIT.md` (history of the 2026-11-25 audit). |
 
 ## How to

@@ -46,7 +46,7 @@ function downloadJson(name: string, data: unknown) {
   a.href = url;
   a.download = name;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** The Fixes tab of the Packs dialog: every fix with its before/after, and the review buttons for the DM. */

@@ -3,7 +3,7 @@ import { resolveConditionRollMode } from '../conditions';
 import { resolveTargetAttack } from '../target-combat';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import { parse5eToolsEntries } from '../tags';
-import { generateRoomCode } from '../live-sync';
+import { decodeCharacterShareCode, generateRoomCode } from '../live-sync';
 import { CombatantNode } from '../../types/combat';
 import { Activity } from '../../types/compendium';
 
@@ -113,5 +113,14 @@ describe('2024 Weapon Mastery & Target Combat', () => {
   it('generates Sidereroll SIDE- room codes', () => {
     const code = generateRoomCode();
     expect(code).toMatch(/^SIDE-[A-Z0-9]{4}$/);
+  });
+
+  it('throws a clean error for malformed or truncated character share codes', () => {
+    expect(() => decodeCharacterShareCode('DFC1:!!!not-base64!!!')).toThrow(
+      'Invalid or corrupted character share code.'
+    );
+    expect(() => decodeCharacterShareCode('DFC1:eyJpZCI6')).toThrow(
+      'Invalid or corrupted character share code.'
+    );
   });
 });

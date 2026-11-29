@@ -368,7 +368,7 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
     const ensnaring = c.items.find((i) => i.name.toLowerCase().includes('ensnaring strike'));
     expect(ensnaring?.activities[0]?.type).toBe('save');
     expect(ensnaring?.activities[0]?.saveAbility).toBe('str');
-    expect(ensnaring?.activities[0]?.saveDcFormula).toBe('@spell_dc');
+    expect(ensnaring?.activities[0]?.saveDcFormula).toBe('8+@prof+@spell');
 
     const customBolt = c.items.find((i) => i.name === 'Custom Frost Bolt');
     expect(customBolt?.spellLevel).toBe(1);
@@ -385,6 +385,27 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
     expect(sentinel?.activities[0]?.actionEconomy).toBe('reaction');
 
     expect(c.items.some((i) => i.category === 'feature' && i.name === 'Favored Enemy')).toBe(true);
+  });
+
+  it('assigns spell levels accurately when spellHeader keys are grouped before spellName keys', () => {
+    const res = buildCharacterFromDdbFields({
+      CharacterName: 'Grouped Spells',
+      ClassLevel: 'Wizard 3',
+      spellHeader0: '=== CANTRIPS ===',
+      spellHeader2: '=== 2nd LEVEL ===',
+      spellName0: 'Custom Spark',
+      spellSource0: 'Wizard',
+      spellName2: 'Custom Frost Web',
+      spellSource2: 'Wizard',
+      spellSaveHit2: 'DEX 13',
+    });
+    const spark = res.character.items.find((i) => i.name === 'Custom Spark');
+    const web = res.character.items.find((i) => i.name === 'Custom Frost Web');
+    expect(spark?.spellLevel).toBe(0);
+    expect(spark?.activities[0]?.resourceCost).toBeUndefined();
+    expect(web?.spellLevel).toBe(2);
+    expect(web?.activities[0]?.resourceCost?.poolId).toBe('spell_slot_2');
+    expect(web?.activities[0]?.saveDcFormula).toBe('8+@prof+@spell');
   });
 });
 

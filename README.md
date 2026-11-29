@@ -36,9 +36,9 @@ Check your changes with `bun run build` (type-check and bundle) and `bun run tes
 bun run content:validate                    # validate the built-in content
 bun run content:validate --pack <folder>    # check a pack (add --fix for safe repairs)
 bun run content:report --pack <folder>      # quality report
-bun run content:convert <file>              # PDF / Markdown / CSV / JSON to entity JSON
-bun run content:gui                         # local converter page on 127.0.0.1:4179
 ```
+
+Standalone/bulk file and PDF conversion lives in the separate `dnd-forge-pdf-converter` repository.
 
 ## Content and licensing
 

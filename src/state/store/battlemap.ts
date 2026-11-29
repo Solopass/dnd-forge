@@ -26,10 +26,15 @@ export function useBattlemapActions(core: StoreCore) {
 
   const moveCombatantToken = useCallback(
     (combatantId: string, x: number, y: number) => {
-      if (liveStatus.role === 'player') {
-        const session = liveSessionRef.current;
-        const ownedId = claimedTokenId ?? rawChar.id;
-        if (session && combatantId === ownedId) {
+      const session = liveSessionRef.current;
+      const role = session?.getState().role ?? liveStatus.role;
+      if (role === 'player' && session) {
+        const target = encounter.combatants.find((c) => c.id === combatantId);
+        const isOwned =
+          combatantId === claimedTokenId ||
+          combatantId === rawChar.id ||
+          (target?.kind === 'pc' && target.name.trim().toLowerCase() === rawChar.name.trim().toLowerCase());
+        if (isOwned) {
           session.broadcast({
             type: 'token_move',
             senderId: session.senderId,
@@ -65,7 +70,7 @@ export function useBattlemapActions(core: StoreCore) {
         };
       });
     },
-    [persistEncounter]
+    [persistEncounter, liveStatus.role, liveSessionRef, claimedTokenId, rawChar.id, rawChar.name, encounter.combatants]
   );
 
   const setEncounterMapImage = useCallback(
@@ -87,7 +92,7 @@ export function useBattlemapActions(core: StoreCore) {
   );
 
   const addMapTemplate = useCallback(
-    (kind: 'sphere' | 'cone' | 'line' | 'cube', x: number, y: number, radiusFeet: number) => {
+    (kind: 'sphere' | 'cone' | 'line' | 'cube', x: number, y: number, radiusFeet: number, angleDeg?: number) => {
       const colorMap = {
         sphere: 'rgba(248, 81, 73, 0.28)',
         cone: 'rgba(210, 153, 34, 0.28)',
@@ -109,6 +114,7 @@ export function useBattlemapActions(core: StoreCore) {
               x,
               y,
               radiusFeet,
+              angleDeg,
               color: colorMap[kind],
             },
           ],

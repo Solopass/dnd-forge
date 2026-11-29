@@ -67,7 +67,7 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
     a.href = url;
     a.download = `${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'character'}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (

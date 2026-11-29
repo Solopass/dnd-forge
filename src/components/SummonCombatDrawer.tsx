@@ -1372,6 +1372,7 @@ export function CommandPalette({
                 const file = e.target.files?.[0];
                 if (!file) return;
                 await onImportDdbPdf(file);
+                e.target.value = '';
                 onClose();
               }}
               className="combat-drawer__input-13"
@@ -1420,6 +1421,7 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`}
                 if (!file) return;
                 const text = await file.text();
                 await onImportJsonText(text, file.name);
+                e.target.value = '';
                 onClose();
               }}
               className="combat-drawer__input-13"

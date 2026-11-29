@@ -26,7 +26,7 @@ interface BattlemapModalProps {
   onClose: () => void;
   onMoveToken: (combatantId: string, x: number, y: number) => void;
   onSetMapImage: (dataUrl: string | undefined) => void;
-  onAddTemplate: (kind: 'sphere' | 'cone' | 'line' | 'cube', x: number, y: number, radiusFeet: number) => void;
+  onAddTemplate: (kind: 'sphere' | 'cone' | 'line' | 'cube', x: number, y: number, radiusFeet: number, angleDeg?: number) => void;
   onClearTemplates: () => void;
   onToggleFogCells: (cellKeys: string[], mode: 'paint' | 'reveal') => void;
   onFillAllFog: () => void;
@@ -163,6 +163,7 @@ export function BattlemapModal({
     activity?: ResolvedActivity;
   } | null>(null);
   const [draggingAoE, setDraggingAoE] = useState(false);
+  const [previewAngleDeg, setPreviewAngleDeg] = useState(0);
   const [selectedActionId, setSelectedActionId] = useState('');
   const lastPaintedCellRef = useRef<string>('');
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -198,6 +199,30 @@ export function BattlemapModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, embedded, selectedTokenId, mode, encounter.combatants, cols, rows, onMoveToken]);
+
+  useEffect(() => {
+    setPreviewAngleDeg(0);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!isOpen || embedded) return;
+    const onRotateKey = (e: KeyboardEvent) => {
+      if (e.key !== 'r' && e.key !== 'R') return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (draftAoE && (draftAoE.kind === 'cone' || draftAoE.kind === 'line')) {
+        e.preventDefault();
+        setDraftAoE((prev) =>
+          prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
+        );
+      } else if (mode === 'cone' || mode === 'line') {
+        e.preventDefault();
+        setPreviewAngleDeg((prev) => (prev + 45) % 360);
+      }
+    };
+    window.addEventListener('keydown', onRotateKey);
+    return () => window.removeEventListener('keydown', onRotateKey);
+  }, [isOpen, embedded, mode, draftAoE]);
   const gridOpacity = encounter.map?.gridOpacity ?? 0.25;
   const imageScale = encounter.map?.imageScale ?? 1;
   const imageOffsetX = encounter.map?.imageOffsetX ?? 0;
@@ -296,7 +321,7 @@ export function BattlemapModal({
     }
     if (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') {
       const radius = mode === 'cone' ? 15 : mode === 'line' ? 30 : 20;
-      onAddTemplate(mode, gx, gy, radius);
+      onAddTemplate(mode, gx, gy, radius, previewAngleDeg);
       return;
     }
     if (
@@ -546,6 +571,7 @@ export function BattlemapModal({
               <polygon
                 key={tpl.id}
                 points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`}
+                transform={tpl.angleDeg ? `rotate(${tpl.angleDeg} ${cx} ${cy})` : undefined}
                 fill={tpl.color}
                 stroke="var(--accent-amber-dark)"
                 strokeWidth={2}
@@ -560,6 +586,7 @@ export function BattlemapModal({
                 y={cy - CELL_PX * 0.4}
                 width={pxSize}
                 height={CELL_PX * 0.8}
+                transform={tpl.angleDeg ? `rotate(${tpl.angleDeg} ${cx} ${cy})` : undefined}
                 fill={tpl.color}
                 stroke="var(--accent-blue-dark)"
                 strokeWidth={2}
@@ -682,10 +709,10 @@ export function BattlemapModal({
             return <circle cx={cx} cy={cy} r={pxSize} fill="var(--accent-red-dark)" fillOpacity={0.14} stroke="var(--accent-red-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
           }
           if (mode === 'cone') {
-            return <polygon points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`} fill="var(--accent-amber-dark)" fillOpacity={0.14} stroke="var(--accent-amber-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
+            return <polygon points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`} transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined} fill="var(--accent-amber-dark)" fillOpacity={0.14} stroke="var(--accent-amber-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
           }
           if (mode === 'line') {
-            return <rect x={cx} y={cy - CELL_PX * 0.4} width={pxSize} height={CELL_PX * 0.8} fill="var(--accent-blue-dark)" fillOpacity={0.14} stroke="var(--accent-blue-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
+            return <rect x={cx} y={cy - CELL_PX * 0.4} width={pxSize} height={CELL_PX * 0.8} transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined} fill="var(--accent-blue-dark)" fillOpacity={0.14} stroke="var(--accent-blue-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
           }
           return <rect x={hoverCell.x * CELL_PX} y={hoverCell.y * CELL_PX} width={pxSize} height={pxSize} fill="var(--accent-purple-dark)" fillOpacity={0.14} stroke="var(--accent-purple-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
         })()}
@@ -1059,7 +1086,7 @@ export function BattlemapModal({
                   className="btn btn-primary"
                   onClick={() => {
                     const hitIds = aoeHitCombatants.map((c) => c.id);
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
                     if (hitIds.length > 0) {
                       onSetTargets?.(hitIds);
                     }
@@ -1076,7 +1103,7 @@ export function BattlemapModal({
                   className="btn btn-primary"
                   onClick={() => {
                     onSetTargets?.(aoeHitCombatants.map((c) => c.id));
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
                     setDraftAoE(null);
                   }}
                 >
@@ -1283,7 +1310,7 @@ export function BattlemapModal({
                   className="btn btn-primary"
                   onClick={() => {
                     const hitIds = aoeHitCombatants.map((c) => c.id);
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
                     if (hitIds.length > 0) {
                       onSetTargets?.(hitIds);
                     }
@@ -1300,7 +1327,7 @@ export function BattlemapModal({
                   className="btn btn-primary"
                   onClick={() => {
                     onSetTargets?.(aoeHitCombatants.map((c) => c.id));
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
                     setDraftAoE(null);
                   }}
                 >
@@ -1502,7 +1529,7 @@ export function BattlemapModal({
                   className="btn btn-primary"
                   onClick={() => {
                     const hitIds = aoeHitCombatants.map((c) => c.id);
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
                     if (hitIds.length > 0) {
                       onSetTargets?.(hitIds);
                     }
@@ -1519,7 +1546,7 @@ export function BattlemapModal({
                   className="btn btn-primary"
                   onClick={() => {
                     onSetTargets?.(aoeHitCombatants.map((c) => c.id));
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet);
+                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
                     setDraftAoE(null);
                   }}
                 >

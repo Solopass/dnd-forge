@@ -544,7 +544,7 @@ export function ActionEconomyBoard({
           .sort((a, b) => a.lvl - b.lvl);
 
         const pactPool = sheet.resources.find(
-          (r) => (r.id === 'pact_magic' || r.id === 'auto_class_pact_magic') && r.max > 0
+          (r) => (r.id === 'pact_slot' || r.id === 'pact_magic' || r.id === 'auto_class_pact_magic') && r.max > 0
         );
 
         return (

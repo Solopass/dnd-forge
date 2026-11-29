@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeVisibleCells } from '../vtt-vision';
 import { resolveTargetAttack, resolveTargetSaves } from '../target-combat';
+import { isPactMagicPoolId, resolveResourcePoolForCost } from '../rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import {
   checkLineOfSightAndCover,
@@ -142,6 +143,15 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     expect(outcomes[1]?.passed).toBe(false);
     expect(outcomes[1]?.appliedDamage).toBe(28);
     expect(outcomes[1]?.nextHp).toBe(31);
+
+    const resolvedLike = {
+      ...fireball,
+      saveDcFormula: '8+@prof+@spell',
+      computedSaveDc: 18,
+    };
+    const resolvedOutcomes = resolveTargetSaves(resolvedLike, [goblin], undefined, () => ({ total: 17 }));
+    expect(resolvedOutcomes[0]?.saveDc).toBe(18);
+    expect(resolvedOutcomes[0]?.passed).toBe(false);
   });
 
   it('generates improv NPCs, taverns, scaled encounters, and clamps soundboard volume', () => {
@@ -231,5 +241,69 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('tracks tempRemaining on target attacks/saves and ignores un-evaluated formula strings like 8+@prof+@spell', () => {
+    const target: CombatantNode = {
+      id: 'pc-temp',
+      name: 'Shielded Fighter',
+      kind: 'pc',
+      x: 1,
+      y: 1,
+      ac: 14,
+      hp: { current: 20, max: 20, temp: 6 },
+      initiative: 10,
+      dexModifier: 0,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const saveSpell: Activity = {
+      id: 'spell-save',
+      name: 'Burning Hands',
+      type: 'save',
+      actionEconomy: 'action',
+      saveAbility: 'dex',
+      saveDcFormula: '8+@prof+@spell',
+      damageFormula: '10',
+      damageType: 'fire',
+    };
+    const saveOutcomes = resolveTargetSaves(saveSpell, [target], undefined, (expr) => {
+      if (expr.startsWith('1d20')) return { total: 5 };
+      return { total: 10 };
+    });
+    expect(saveOutcomes[0]?.saveDc).toBe(13);
+    expect(saveOutcomes[0]?.nextHp).toBe(16);
+    expect(saveOutcomes[0]?.tempRemaining).toBe(0);
+
+    const atkWeapon: Activity = {
+      id: 'atk-1',
+      name: 'Bolt',
+      type: 'attack',
+      actionEconomy: 'action',
+      attackBonusFormula: '@prof+@mod',
+      damageFormula: '4',
+    };
+    const atkOutcome = resolveTargetAttack(atkWeapon, { ...target, hp: { current: 20, max: 20, temp: 6 } }, 'normal', undefined, (expr) => {
+      if (expr.startsWith('1d20')) return { total: 15, isCrit: false, isFumble: false };
+      return { total: 4, isCrit: false, isFumble: false };
+    });
+    expect(atkOutcome.hit).toBe(true);
+    expect(atkOutcome.nextHp).toBe(20);
+    expect(atkOutcome.tempRemaining).toBe(2);
+  });
+
+  it('matches all Warlock Pact Magic pool IDs (pact_slot, pact_magic, auto_class_pact_magic)', () => {
+    expect(isPactMagicPoolId('pact_slot')).toBe(true);
+    expect(isPactMagicPoolId('pact_magic')).toBe(true);
+    expect(isPactMagicPoolId('auto_class_pact_magic')).toBe(true);
+    expect(isPactMagicPoolId('spell_slot_1')).toBe(false);
+
+    const res = resolveResourcePoolForCost(
+      [{ id: 'pact_magic', name: 'Pact Slots (Lvl 2)', current: 1, max: 2, recovery: 'short_rest' }],
+      [{ className: 'Warlock', level: 3, casterProgression: 'pact', hitDie: 8 }],
+      'spell_slot_1',
+      1
+    );
+    expect(res).toEqual({ poolId: 'pact_magic', note: 'via Pact Slot Lvl 2' });
   });
 });

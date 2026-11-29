@@ -25,7 +25,6 @@ export function useCampaignActions(core: StoreCore) {
     persistCharacter,
     setActiveSharedHandout,
     liveSessionRef,
-    liveStatus,
   } = core;
 
   const switchCampaign = useCallback(
@@ -465,7 +464,7 @@ export function useCampaignActions(core: StoreCore) {
               ];
         return { ...prev, partyStash: nextStash };
       });
-      if (liveSessionRef.current && liveStatus.role !== 'idle') {
+      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
         const nextStash = (() => {
           const stash = campaign?.partyStash ?? [];
           const existingIdx = stash.findIndex((s) => s.name === item.name && s.category === item.category);
@@ -483,7 +482,16 @@ export function useCampaignActions(core: StoreCore) {
       }
       appendLog(`${rawChar.name} deposited "${item.name}" into Party Shared Inventory.`, 'info');
     },
-    [rawChar.items, rawChar.name, persistCharacter, persistCampaign, appendLog]
+    [
+      rawChar.items,
+      rawChar.name,
+      campaign?.partyStash,
+      campaign?.partyLootGp,
+      liveSessionRef,
+      persistCharacter,
+      persistCampaign,
+      appendLog,
+    ]
   );
 
   const claimPartyStashItem = useCallback(
@@ -502,7 +510,7 @@ export function useCampaignActions(core: StoreCore) {
             : prevStash.filter((s) => s.id !== stashItemId);
         return { ...prev, partyStash: nextStash };
       });
-      if (liveSessionRef.current && liveStatus.role !== 'idle') {
+      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
         const prevStash = campaign?.partyStash ?? [];
         const nextStash =
           qty > 1
@@ -544,7 +552,15 @@ export function useCampaignActions(core: StoreCore) {
       });
       appendLog(`${rawChar.name} claimed "${item.name}" from Party Shared Inventory.`, 'info');
     },
-    [campaign?.partyStash, rawChar.name, persistCampaign, persistCharacter, appendLog]
+    [
+      campaign?.partyStash,
+      campaign?.partyLootGp,
+      liveSessionRef,
+      rawChar.name,
+      persistCampaign,
+      persistCharacter,
+      appendLog,
+    ]
   );
 
   const addPartyStashItem = useCallback(
@@ -565,7 +581,7 @@ export function useCampaignActions(core: StoreCore) {
         };
         return { ...prev, partyStash: [newItem, ...stash] };
       });
-      if (liveSessionRef.current && liveStatus.role !== 'idle') {
+      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
         const stash = campaign?.partyStash ?? [];
         const previewItem: CompendiumEntity = {
           id: `stash-${Date.now()}`,
@@ -587,7 +603,15 @@ export function useCampaignActions(core: StoreCore) {
       }
       appendLog(`Added "${clean}" (×${Math.max(1, quantity)}) to Party Shared Inventory.`, 'info');
     },
-    [rawChar.ruleset, persistCampaign, appendLog]
+    [
+      rawChar.ruleset,
+      rawChar.name,
+      campaign?.partyStash,
+      campaign?.partyLootGp,
+      liveSessionRef,
+      persistCampaign,
+      appendLog,
+    ]
   );
 
   const upsertDowntimeProject = useCallback(

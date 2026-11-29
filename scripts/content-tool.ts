@@ -138,65 +138,14 @@ export function validateCustomContentDir(repoRoot: string): ValidationReport {
   return report;
 }
 
-function getOutputFolder(category: ItemCategory | 'character'): string {
-  if (category === 'character') return 'characters';
-  if (category === 'spell') return 'spells';
-  if (category === 'monster') return 'monsters';
-  if (category === 'feature' || category === 'feat' || category === 'infusion') return 'features';
-  return 'items';
-}
-
-function verifyConvertedOutput(
-  converted: CompendiumEntity[],
-  repoRoot: string,
-  outPath: string
-): void {
-  const relOut = path.relative(repoRoot, outPath);
-  if (converted.length === 0) {
-    console.warn(`[WARN] ${relOut}: 0 entities were extracted. Try --dump-text to inspect raw text.`);
-    return;
-  }
-
-  const knownIds = new Set<string>(
-    BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities.map((e) => e.id))
-  );
-  const localIds = new Set<string>();
-  let errorCount = 0;
-
-  for (const entity of converted) {
-    if (knownIds.has(entity.id) || localIds.has(entity.id)) {
-      console.error(`[ERR]  ${relOut}: Duplicate id "${entity.id}" (${entity.name}).`);
-      errorCount += 1;
-    }
-    localIds.add(entity.id);
-
-    if (entity.category === 'monster' && !entity.monsterMeta) {
-      console.error(`[ERR]  ${relOut}: Monster "${entity.name}" is missing monsterMeta.`);
-      errorCount += 1;
-    }
-    if ((entity.category === 'spell' || entity.category === 'weapon') && entity.activities.length === 0) {
-      console.warn(`[WARN] ${relOut}: ${entity.category} "${entity.name}" has no rollable activities[].`);
-    }
-  }
-
-  const fullReport = validateCustomContentDir(repoRoot);
-  for (const e of fullReport.errors) {
-    console.error(`[ERR]  ${e.file}: ${e.message}`);
-    errorCount += 1;
-  }
-
-  if (errorCount > 0) {
-    console.error(`Verification failed with ${errorCount} error(s).`);
-    process.exit(1);
-  }
-  console.log(`Verified ${converted.length} converted entities in ${relOut} (0 errors).`);
-}
-
 const PACK_SKIP_DIRS = new Set(['node_modules', '.git', '.github', '.vscode', 'dist']);
 const PACK_BINARY = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|woff2?|ttf|mp3|ogg|wav|mp4)$/i;
 
 /** Every text file under `dir`, keyed by forward-slash path relative to it. */
 function readPackFiles(dir: string): Record<string, string> {
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(`Pack folder not found or is not a directory: ${dir}`);
+  }
   const files: Record<string, string> = {};
   const walk = (current: string) => {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
@@ -338,14 +287,26 @@ async function runCli() {
       console.error('Usage: bun run content:report --pack <folder> [--out <file>] [--against <folder>...]');
       process.exit(1);
     }
+    const resolvedPackDir = path.resolve(dir);
+    if (!fs.existsSync(resolvedPackDir) || !fs.statSync(resolvedPackDir).isDirectory()) {
+      console.error(`Error: Pack folder not found or is not a directory: ${resolvedPackDir}`);
+      process.exit(1);
+    }
     const outIdx = args.indexOf('--out');
     const out = outIdx >= 0 ? args[outIdx + 1] : undefined;
     const against: string[] = [];
     for (let i = 0; i < args.length; i++) {
       if (args[i] !== '--against') continue;
-      for (let j = i + 1; j < args.length && !args[j]!.startsWith('--'); j++) against.push(path.resolve(args[j]!));
+      for (let j = i + 1; j < args.length && !args[j]!.startsWith('--'); j++) {
+        const resolvedAgainst = path.resolve(args[j]!);
+        if (!fs.existsSync(resolvedAgainst) || !fs.statSync(resolvedAgainst).isDirectory()) {
+          console.error(`Error: --against folder not found or is not a directory: ${resolvedAgainst}`);
+          process.exit(1);
+        }
+        against.push(resolvedAgainst);
+      }
     }
-    const res = await runPackReport(path.resolve(dir), against);
+    const res = await runPackReport(resolvedPackDir, against);
     if (out) {
       fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
       fs.writeFileSync(path.resolve(out), res.markdown, 'utf8');
@@ -363,11 +324,16 @@ async function runCli() {
       console.error('Usage: bun run content:validate --pack <folder> [--fix]');
       process.exit(1);
     }
+    const resolvedPackDir = path.resolve(dir);
+    if (!fs.existsSync(resolvedPackDir) || !fs.statSync(resolvedPackDir).isDirectory()) {
+      console.error(`Error: Pack folder not found or is not a directory: ${resolvedPackDir}`);
+      process.exit(1);
+    }
     if (args.includes('--fix')) {
-      const fix = await runPackFix(path.resolve(dir));
+      const fix = await runPackFix(resolvedPackDir);
       for (const line of fix.lines) console.log(line);
     }
-    const res = await runPackDoctor(path.resolve(dir));
+    const res = await runPackDoctor(resolvedPackDir);
     for (const line of res.lines) console.log(line);
     process.exit(res.code);
   }

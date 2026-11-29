@@ -122,86 +122,82 @@ export function useCharacterActions(core: StoreCore) {
 
   const adjustHp = useCallback(
     (delta: number) => {
-      if (rawChar.wildShapeForm) {
-        const beast = rawChar.wildShapeForm;
-        if (delta < 0) {
-          const dmg = Math.abs(delta);
-          const beastAbsorb = Math.min(beast.hp.current, dmg);
-          const leftover = dmg - beastAbsorb;
-          const nextBeastHp = beast.hp.current - beastAbsorb;
-          const reverted = nextBeastHp <= 0;
+      let resolvedNextHp: RawCharacterState['hp'] = rawChar.hp;
+      let wildShapeOutcome: {
+        kind: 'damage' | 'heal';
+        beastName: string;
+        dmgOrHeal: number;
+        nextBeastHp: number;
+        beastMaxHp: number;
+        reverted: boolean;
+        leftover: number;
+      } | null = null;
 
-          let nextHumanHp = rawChar.hp;
-          if (reverted && leftover > 0) {
-            const absorbedTemp = Math.min(rawChar.hp.temp, leftover);
-            nextHumanHp = {
-              ...rawChar.hp,
-              temp: rawChar.hp.temp - absorbedTemp,
-              current: Math.max(0, rawChar.hp.current - (leftover - absorbedTemp)),
+      persistCharacter((prev) => {
+        if (prev.wildShapeForm) {
+          const beast = prev.wildShapeForm;
+          if (delta < 0) {
+            const dmg = Math.abs(delta);
+            const beastAbsorb = Math.min(beast.hp.current, dmg);
+            const leftover = dmg - beastAbsorb;
+            const nextBeastHp = beast.hp.current - beastAbsorb;
+            const reverted = nextBeastHp <= 0;
+
+            let nextHumanHp = prev.hp;
+            if (reverted && leftover > 0) {
+              const absorbedTemp = Math.min(prev.hp.temp, leftover);
+              nextHumanHp = {
+                ...prev.hp,
+                temp: prev.hp.temp - absorbedTemp,
+                current: Math.max(0, prev.hp.current - (leftover - absorbedTemp)),
+              };
+            }
+            resolvedNextHp = reverted ? nextHumanHp : prev.hp;
+            wildShapeOutcome = {
+              kind: 'damage',
+              beastName: beast.name,
+              dmgOrHeal: dmg,
+              nextBeastHp,
+              beastMaxHp: beast.hp.max,
+              reverted,
+              leftover,
+            };
+            return {
+              ...prev,
+              wildShapeForm: reverted ? null : { ...beast, hp: { ...beast.hp, current: nextBeastHp } },
+              hp: resolvedNextHp,
+              deathSaves: reverted && nextHumanHp.current > 0 ? { successes: 0, failures: 0 } : prev.deathSaves,
             };
           }
 
-          persistCharacter((prev) => ({
+          const healedBeastHp = Math.min(beast.hp.max, beast.hp.current + delta);
+          resolvedNextHp = prev.hp;
+          wildShapeOutcome = {
+            kind: 'heal',
+            beastName: beast.name,
+            dmgOrHeal: delta,
+            nextBeastHp: healedBeastHp,
+            beastMaxHp: beast.hp.max,
+            reverted: false,
+            leftover: 0,
+          };
+          return {
             ...prev,
-            wildShapeForm: reverted ? null : { ...beast, hp: { ...beast.hp, current: nextBeastHp } },
-            hp: reverted ? nextHumanHp : prev.hp,
-            deathSaves: reverted && nextHumanHp.current > 0 ? { successes: 0, failures: 0 } : prev.deathSaves,
-          }));
-
-          const dc = Math.max(10, Math.floor(dmg / 2));
-          const hasActiveConc =
-            encounter.activeEffects.some(
-              (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
-            ) || rawChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
-          if (hasActiveConc) {
-            setPendingConcDc(dc);
-            appendLog(
-              `Concentration Check required: DC ${dc} CON save! (took ${dmg} damage)`,
-              'warn'
-            );
-          }
-
-          if (reverted) {
-            appendLog(
-              `${beast.name} dropped to 0 HP — reverted!${leftover > 0 ? ` Carry-over damage: ${leftover}.` : ''}`,
-              'warn'
-            );
-            pushToast(`Wild Shape (${beast.name}) ended!`, 'warn');
-          } else {
-            appendLog(`Wild Shape (${beast.name}) took ${dmg} damage (${nextBeastHp}/${beast.hp.max} HP).`, 'info');
-          }
-          return;
+            wildShapeForm: { ...beast, hp: { ...beast.hp, current: healedBeastHp } },
+          };
         }
 
-        const healedBeastHp = Math.min(beast.hp.max, beast.hp.current + delta);
-        persistCharacter((prev) => ({
-          ...prev,
-          wildShapeForm: prev.wildShapeForm
-            ? { ...prev.wildShapeForm, hp: { ...prev.wildShapeForm.hp, current: healedBeastHp } }
-            : null,
-        }));
-        playTableSound('heal');
-        appendLog(`Wild Shape (${beast.name}) healed +${delta} (${healedBeastHp}/${beast.hp.max} HP).`, 'info');
-        return;
-      }
-
-      const computeAdjusted = (hp: RawCharacterState['hp']) => {
-        let nextTemp = hp.temp;
-        let nextCurrent = hp.current;
+        let nextTemp = prev.hp.temp;
+        let nextCurrent = prev.hp.current;
         if (delta < 0) {
           const dmg = Math.abs(delta);
           const absorbed = Math.min(nextTemp, dmg);
           nextTemp -= absorbed;
           nextCurrent = Math.max(0, nextCurrent - (dmg - absorbed));
         } else {
-          nextCurrent = Math.min(hp.max, nextCurrent + delta);
+          nextCurrent = Math.min(prev.hp.max, nextCurrent + delta);
         }
-        return { ...hp, current: nextCurrent, temp: nextTemp };
-      };
-
-      let resolvedNextHp: RawCharacterState['hp'] = rawChar.hp;
-      persistCharacter((prev) => {
-        const updated = computeAdjusted(prev.hp);
+        const updated = { ...prev.hp, current: nextCurrent, temp: nextTemp };
         resolvedNextHp = updated;
         return {
           ...prev,
@@ -209,6 +205,51 @@ export function useCharacterActions(core: StoreCore) {
           deathSaves: updated.current > 0 ? { successes: 0, failures: 0 } : prev.deathSaves,
         };
       });
+
+      if (wildShapeOutcome) {
+        const ws = wildShapeOutcome as {
+          kind: 'damage' | 'heal';
+          beastName: string;
+          dmgOrHeal: number;
+          nextBeastHp: number;
+          beastMaxHp: number;
+          reverted: boolean;
+          leftover: number;
+        };
+        if (ws.kind === 'heal') {
+          playTableSound('heal');
+          appendLog(
+            `Wild Shape (${ws.beastName}) healed +${ws.dmgOrHeal} (${ws.nextBeastHp}/${ws.beastMaxHp} HP).`,
+            'info'
+          );
+          return;
+        }
+        const dc = Math.max(10, Math.floor(ws.dmgOrHeal / 2));
+        const hasActiveConc =
+          encounter.activeEffects.some(
+            (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
+          ) || rawChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
+        if (hasActiveConc) {
+          setPendingConcDc(dc);
+          appendLog(
+            `Concentration Check required: DC ${dc} CON save! (took ${ws.dmgOrHeal} damage)`,
+            'warn'
+          );
+        }
+        if (ws.reverted) {
+          appendLog(
+            `${ws.beastName} dropped to 0 HP — reverted!${ws.leftover > 0 ? ` Carry-over damage: ${ws.leftover}.` : ''}`,
+            'warn'
+          );
+          pushToast(`Wild Shape (${ws.beastName}) ended!`, 'warn');
+        } else {
+          appendLog(
+            `Wild Shape (${ws.beastName}) took ${ws.dmgOrHeal} damage (${ws.nextBeastHp}/${ws.beastMaxHp} HP).`,
+            'info'
+          );
+        }
+        return;
+      }
 
       persistEncounter((prev) => ({
         ...prev,

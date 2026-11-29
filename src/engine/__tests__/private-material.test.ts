@@ -113,24 +113,3 @@ describe.skipIf(!fs.existsSync(packDir))('LOCAL real pack through the import pip
     expect(lost.length).toBeLessThanOrEqual(Math.ceil(old.size * 0.01));
   });
 });
-
-describe.skipIf(!fs.existsSync(vrPdf))('LOCAL monster book PDF (bulk PDF -> monsters)', () => {
-  it('finds and parses the bestiary statblocks; output goes to local-content/ only', async () => {
-    const toolPath = path.join(root, 'scripts', 'content-tool.ts'); // variable path: keeps scripts/ out of the app type-check
-    const { extractPdfTextAndFields } = await import(/* @vite-ignore */ toolPath);
-    const { pagesText } = await extractPdfTextAndFields(vrPdf);
-    const pages = pagesText.split('\n---\n').filter((p) => /Armor\s*Class/i.test(p));
-    const res = extractStatblocksFromText(pages.join('\n---\n'), { source: 'Local Test', ruleset: '2024' });
-    const s = summarizeExtraction(res);
-    fs.writeFileSync(path.join(root, 'local-content', 'vr-statblocks.json'), JSON.stringify(res.flatMap((r) => (r.entity ? [r.entity] : []))), 'utf8');
-    console.log(
-      `LOCAL monster pdf: ${pages.length} pages with Armor Class, ${s.found} statblocks found, ${s.clean} parsed cleanly, ` +
-        `${s.withEntity} usable; top failures: ${s.failureKinds.slice(0, 3).map((k) => `${k.kind} x${k.count}`).join('; ') || 'none'}`
-    );
-    expect(s.found).toBeGreaterThan(20);
-    expect(s.clean).toBeGreaterThan(s.found / 2);
-    const piped = runImportPipeline(pages.join('\n---\n'), { assumeFormat: 'pdf-text' });
-    console.log(`LOCAL monster pdf through the pipeline: ${piped.accepted.length} accepted (${piped.repaired.length} repaired), ${piped.rejected.length} rejected`);
-    expect(piped.accepted.length).toBeGreaterThan(20);
-  }, 60000);
-});

@@ -35,4 +35,14 @@ if (swUpdated !== swRaw) {
   writeFileSync(swPath, swUpdated, 'utf8');
 }
 
+const guidePath = resolve(import.meta.dir, '../docs/USER_GUIDE.md');
+const guideRaw = readFileSync(guidePath, 'utf8');
+const guideUpdated = guideRaw.replace(
+  /at version v\d+\.\d{2}\./,
+  `at version ${nextVersion}.`
+);
+if (guideUpdated !== guideRaw) {
+  writeFileSync(guidePath, guideUpdated, 'utf8');
+}
+
 console.log(`Bumped APP_VERSION (${tier}): v${match[1]}.${match[2]} -> ${nextVersion}`);

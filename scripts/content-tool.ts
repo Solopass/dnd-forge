@@ -2,19 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BUILTIN_CONTENT_PACKS } from '../src/engine/srd-packs';
-import {
-  convertCsvToSidererollList,
-  convertMarkdownToSidererollList,
-  convertRawEntityToSidereroll,
-} from '../src/engine/content-converter';
-import { extractStatblocksFromText, summarizeExtraction } from '../src/engine/statblock-extractor';
 import { analyzePackFiles, formatPackDoctor } from '../src/engine/import-pipeline';
 import { normalizeCustomEntity } from '../src/engine/custom-content-loader';
 import { buildQualityReport, summarizeQuality } from '../src/engine/content-quality';
 import { collectIds, fixPackJson, SAFE_REPAIR_CODES, type SafeRepairCode } from '../src/engine/pack-autofix';
-import { buildCharacterFromDdbFields } from '../src/engine/ddb-pdf-importer';
 import { CompendiumEntity, ItemCategory } from '../src/types/compendium';
-import { Ruleset } from '../src/types/core';
 
 export interface ValidationIssue {
   file: string;
@@ -144,59 +136,6 @@ export function validateCustomContentDir(repoRoot: string): ValidationReport {
   }
 
   return report;
-}
-
-export async function extractPdfTextAndFields(pdfPath: string): Promise<{
-  fields: Record<string, string>;
-  pagesText: string;
-}> {
-  const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const bytes = new Uint8Array(fs.readFileSync(pdfPath));
-  const loadingTask = pdfjsLib.getDocument({ data: bytes, verbosity: 0 });
-  const pdf = await loadingTask.promise;
-
-  const fields: Record<string, string> = {};
-  const pageBlocks: string[] = [];
-
-  for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
-    const page = await pdf.getPage(pageNum);
-    const annotations = await page.getAnnotations();
-    for (const ann of annotations) {
-      const fieldName = typeof ann.fieldName === 'string' ? ann.fieldName : '';
-      if (!fieldName) continue;
-      if (typeof ann.fieldValue === 'string' && ann.fieldValue.trim() !== '') {
-        fields[fieldName] = ann.fieldValue.trim();
-      } else if (typeof ann.buttonValue === 'string' && ann.checkBox && ann.fieldValue !== 'Off') {
-        fields[fieldName] = 'Yes';
-      }
-    }
-
-    const textContent = await page.getTextContent();
-    const lines: string[] = [];
-    let currentLine = '';
-    let lastY: number | null = null;
-
-    for (const item of textContent.items) {
-      if (!('str' in item)) continue;
-      const str = item.str;
-      const transform = (item as { transform?: number[] }).transform;
-      const y = transform ? transform[5] ?? null : null;
-
-      if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
-        if (currentLine.trim()) lines.push(currentLine.trim());
-        currentLine = str;
-      } else {
-        currentLine += (currentLine && str && !currentLine.endsWith(' ') && !str.startsWith(' ') ? ' ' : '') + str;
-      }
-      if (y !== null) lastY = y;
-    }
-    if (currentLine.trim()) lines.push(currentLine.trim());
-    if (lines.length > 0) {
-      pageBlocks.push(lines.join('\n'));
-    }
-  }
-
-  return { fields, pagesText: pageBlocks.join('\n---\n') };
 }
 
 function getOutputFolder(category: ItemCategory | 'character'): string {
@@ -446,151 +385,7 @@ async function runCli() {
     return;
   }
 
-  if (cmd === 'convert') {
-    const inputPath = args[1];
-    if (!inputPath) {
-      console.error(
-        'Usage: bun run content:convert <input.(json|md|txt|csv|tsv|pdf)> [--category spell|weapon|gear|monster|feature|feat|character] [--out <output.json>] [--ruleset 2014|2024] [--source "..."] [--dump-text]'
-      );
-      process.exit(1);
-    }
-    const getFlag = (flag: string): string | undefined => {
-      const idx = args.indexOf(flag);
-      return idx >= 0 ? args[idx + 1] : undefined;
-    };
-    const hasFlag = (flag: string): boolean => args.includes(flag);
-
-    const resolvedInput = path.resolve(inputPath);
-    const ext = path.extname(resolvedInput).toLowerCase();
-    const explicitCategory = getFlag('--category');
-    const category = (explicitCategory ?? 'gear') as ItemCategory | 'character';
-    const ruleset = (getFlag('--ruleset') === '2024' ? '2024' : '2014') as Ruleset;
-    const source = getFlag('--source');
-    const idPrefix = getFlag('--id-prefix') ?? 'custom';
-    const baseNameNoExt = path.basename(resolvedInput, ext);
-
-    if (ext === '.pdf') {
-      const { fields, pagesText } = await extractPdfTextAndFields(resolvedInput);
-      const isCharPdf =
-        category === 'character' || (!explicitCategory && Object.keys(fields).length >= 5);
-
-      if (isCharPdf) {
-        const summary = buildCharacterFromDdbFields(fields, baseNameNoExt);
-        const outPath = path.resolve(
-          getFlag('--out') ??
-            path.join(repoRoot, 'src', 'custom-content', 'characters', `${slugify(baseNameNoExt)}.json`)
-        );
-        fs.mkdirSync(path.dirname(outPath), { recursive: true });
-        fs.writeFileSync(outPath, `${JSON.stringify(summary.character, null, 2)}\n`, 'utf8');
-        console.log(
-          `Extracted Character PDF (${summary.extractedFieldsCount} fields) -> ${path.relative(repoRoot, outPath)}`
-        );
-        for (const w of summary.warnings) console.warn(`[WARN] ${w}`);
-        return;
-      }
-
-      if (hasFlag('--dump-text')) {
-        const txtOut = path.resolve(
-          path.join(repoRoot, 'src', 'custom-content', `${slugify(baseNameNoExt)}.extracted.md`)
-        );
-        fs.writeFileSync(txtOut, pagesText, 'utf8');
-        console.log(`Dumped extracted PDF text -> ${path.relative(repoRoot, txtOut)}`);
-      }
-
-      let converted: CompendiumEntity[];
-      if (category === 'monster') {
-        const found = extractStatblocksFromText(pagesText, { ruleset, source, idPrefix });
-        const sum = summarizeExtraction(found);
-        converted = found.flatMap((r) => (r.entity ? [r.entity] : []));
-        console.log(
-          `Statblocks: ${sum.found} found, ${sum.clean} parsed cleanly, ${sum.withEntity} usable; problems: ${sum.failureKinds.map((k) => `${k.kind} x${k.count}`).join('; ') || 'none'}`
-        );
-      } else {
-        converted = convertMarkdownToSidererollList(pagesText, category as ItemCategory, ruleset, source);
-      }
-      const outPath = path.resolve(
-        getFlag('--out') ??
-          path.join(
-            repoRoot,
-            'src',
-            'custom-content',
-            getOutputFolder(category),
-            `${slugify(baseNameNoExt)}.json`
-          )
-      );
-      fs.mkdirSync(path.dirname(outPath), { recursive: true });
-      fs.writeFileSync(outPath, `${JSON.stringify(converted, null, 2)}\n`, 'utf8');
-      console.log(
-        `Extracted ${converted.length} ${category} entities from PDF -> ${path.relative(repoRoot, outPath)}`
-      );
-      verifyConvertedOutput(converted, repoRoot, outPath);
-      return;
-    }
-
-    const rawText = fs.readFileSync(resolvedInput, 'utf8');
-    let converted: CompendiumEntity[] = [];
-
-    if (ext === '.md' || ext === '.markdown' || ext === '.txt') {
-      converted = convertMarkdownToSidererollList(
-        rawText,
-        category as ItemCategory,
-        ruleset,
-        source
-      );
-    } else if (ext === '.csv' || ext === '.tsv') {
-      converted = convertCsvToSidererollList(
-        rawText,
-        category as ItemCategory,
-        ruleset,
-        source,
-        ext === '.tsv' ? '\t' : ','
-      );
-    } else {
-      const rawJson = JSON.parse(rawText) as unknown;
-      let rawList: unknown[] = [];
-      if (Array.isArray(rawJson)) {
-        rawList = rawJson;
-      } else if (rawJson && typeof rawJson === 'object') {
-        const obj = rawJson as Record<string, unknown>;
-        const arrayProp = ['spell', 'monster', 'item', 'feat', 'feature', 'entries', 'items', 'results'].find((k) =>
-          Array.isArray(obj[k])
-        );
-        rawList = arrayProp ? (obj[arrayProp] as unknown[]) : [obj];
-      }
-      const rawConverted = rawList
-        .filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'))
-        .map((item) => convertRawEntityToSidereroll(item, category as ItemCategory, ruleset, source, idPrefix))
-        .filter((x): x is CompendiumEntity => x !== null);
-      const seenIds = new Set<string>();
-      converted = rawConverted.map((entity) => {
-        let finalId = entity.id;
-        let suffix = 2;
-        while (seenIds.has(finalId)) {
-          finalId = `${entity.id}-${suffix++}`;
-        }
-        seenIds.add(finalId);
-        return finalId === entity.id ? entity : { ...entity, id: finalId };
-      });
-    }
-
-    const outPath = path.resolve(
-      getFlag('--out') ??
-        path.join(
-          repoRoot,
-          'src',
-          'custom-content',
-          getOutputFolder(category),
-          `${slugify(baseNameNoExt)}.json`
-        )
-    );
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, `${JSON.stringify(converted, null, 2)}\n`, 'utf8');
-    console.log(`Converted ${converted.length} ${category} entities -> ${path.relative(repoRoot, outPath)}`);
-    verifyConvertedOutput(converted, repoRoot, outPath);
-    return;
-  }
-
-  console.error(`Unknown command "${cmd}". Use "validate" or "convert".`);
+  console.error(`Unknown command "${cmd}". Use "validate" or "report".`);
   process.exit(1);
 }
 

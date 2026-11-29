@@ -1,6 +1,6 @@
 # Sidereroll user guide
 
-Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.19.
+Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.28.
 
 Contents
 
@@ -208,7 +208,7 @@ All of these first show the **import preview**: "N new, M exact duplicates (will
 | Markdown paste | Paste Markdown tab | Statblocks (AC, HP, CR, size, speed, saves, attacks and save actions), spells, weapons, armor; stable ids so re-pasting replaces |
 | 5e.tools / backup | 5e.tools / Backup JSON tab | 5e.tools datasets (spell, item, feat, monster, base items) and Sidereroll backup bundles |
 | CSV / TSV | same tab (also `.md`, `.markdown`, `.txt`) | Simple tables of gear, weapons, armor, spells |
-| D&D Beyond PDF | D&D Beyond PDF tab, or Import in the manager | A character sheet PDF |
+| D&D Beyond PDF | D&D Beyond PDF tab, or Import in the manager | 4-page D&D Beyond AcroForm character PDFs (abilities, saves, skills, senses, structured proficiencies, currency, attunement, equipment quantities/weights, weapons/notes, spells/item charges, features/feats, and subclass) |
 | GitHub pack / Free5e | SRD & DLC Packs tab | See section 5 |
 
 PDF *statblocks* (monster books) can only be converted with the command-line tool (section 10).
@@ -286,8 +286,8 @@ To read a private pack repo, or to push to a repo, add a GitHub fine-grained per
 The drawer holds the active encounter: **+ New**, duplicate, delete, an encounter selector, and:
 
 - **+ Party** adds every saved character; **Roll All Init** rolls d20 plus Dexterity for everyone; **Start! (Roll Init)** sends the Roll Initiative alert (and your optional alert sound, Settings) to connected players; **Next Turn** advances the turn, round counter and effect timers; **Reset** clears monsters and summons and returns to Round 1; **Builder / Forge** opens the Encounter Builder; **Battlemap** opens the map.
-- **Per combatant:** initiative, turn marker, HP bar and HP controls (Damage with Enter, Heal), conditions (Add condition + `+Cond`), move up/down in turn order, size (T/S/M/L/H/G, which sets the token's cell footprint), **Hide / Reveal** (hidden combatants are invisible in Player View and on the player battlemap), **Stats** (full statblock) and **Remove**. At 0 HP a "0 HP" badge shows.
-- **Targeting:** **Target** marks a combatant as the target; actions with a **Roll** button roll the attack or save against the selected targets and apply damage, healing or buffs. **Clear Targets** resets. This also works from the battlemap.
+- **Per combatant:** click anywhere on a combatant card to expand/collapse its controls (initiative, turn marker, HP bar and HP controls, conditions, move up/down, size, **Hide / Reveal**, **Stats**, and 1-click **Remove** `×`). For PCs, HP and condition changes sync directly to their character sheet (including an **Active Status** banner), and **Dash (2× Move)** doubles movement for the turn. At 0 HP a "0 HP" badge shows.
+- **Targeting & range:** **Target** marks a combatant as the target; clicking a spell/weapon or monster action rolls against selected targets, enforces weapon/spell range and cover/obscuration Disadvantage on the battlemap, applies resistances/immunities/vulnerabilities and 2024 Weapon Mastery, and logs condition Disadvantage (`Poisoned`, `Prone`, `Blinded`, `Frightened`, `Restrained`). **Clear Targets** resets.
 - **Attacks and saves:** an attack roll hits if it meets the target's AC (a natural 20 always hits and doubles the damage dice, a natural 1 misses); resistances, immunities and vulnerabilities of the target are applied, and 2024 Weapon Mastery notes are shown. A save action rolls 1d20 plus the target's Dexterity modifier for each target against the DC (default 13 when the action states none); a pass takes half damage, a failure full damage.
 - **Concentration:** casting a concentration spell records it; damage to a concentrating combatant raises a Constitution save prompt (DC 10 or half the damage, whichever is higher). **Drop Conc** ends it.
 - **Effect timers:** add a named effect with a duration in rounds (+Timer); remaining rounds tick down on each new round.
@@ -302,9 +302,8 @@ In Player role or Player View: only your own and other PCs' exact HP; monsters s
 
 Open it from the DM Studio's **Tactical Battlemap**, the Unified rail's Tactical VTT, or More ▾ > Battlemap (Player role). It is a 5-foot grid drawn in SVG.
 
-- **Modes:** Move, Target, Measure, Ping, Sketch (with ink colour). Arrow keys nudge the selected token one cell.
-- **Tokens:** click a token for a quick-action HUD (HP +/-, Conditions, Inspect), set a **portrait** (Upload Portrait / Clear Portrait; characters' avatars are used automatically; monsters use their entry's picture) and a **Vision (ft)** radius.
-- **AoE templates:** Sphere 20ft, Cone 15ft, Line 30ft, Cube 20ft (dropdown); clear templates when done.
+- **Modes & drag-to-move:** Move, Target, Measure, Ping, Sketch (with ink colour). Hold and drag your token to move within its live movement range circle (doubled by **Dash**); the DM can move any token freely. In Player view, clicking an enemy token in Move mode toggles targeting, and character sheet actions appear directly under the embedded battlemap.
+- **Quick Combat & AoE templates:** pick an attack or spell right on the battlemap; AoE spells (Sphere, Cone, Line, Cube) open a draggable preview (with 45° rotation for cones/lines) that highlights every token inside and lets you **Apply AoE** to all hit targets at once.
 - **Fog and terrain:** brush dropdown with Fog Paint, Fog Reveal, Wall, Difficult Terrain, Erase Terrain; **Fog All** covers the whole map.
 - **Vision:** the **Vision ON/OFF** toggle turns on dynamic line-of-sight (walls block sight, token vision radius limits it); with it on, **Auto-Reveal** removes fog where a PC has seen.
 - **Map:** upload a map image or load a preset map; set columns, rows, grid opacity, background scale and offset; zoom in/out.
@@ -404,8 +403,7 @@ More ▾ > Rules shows the preset (2014, 2024 or Custom) and lets you mix: **Exh
 - Command-line tools (run from a checkout, with `bun`):
   - `bun run content:validate --pack <folder> [--fix]` the pack doctor, optionally applying safe repairs.
   - `bun run content:report --pack <folder> [--out file.md]` the quality report.
-  - `bun run content:convert <file>` converts a PDF, Markdown, CSV or JSON file to entity JSON.
-  - `bun run content:gui` opens a local converter page on `http://127.0.0.1:4179`.
+  - Bulk PDF bestiary/book scraping and standalone file conversion now live in the companion `dnd-forge-pdf-converter` repository.
 - The starter repo is `Solopass/dnd-forge-pack-template`.
 
 ---

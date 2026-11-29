@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
 import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
 import { computeVisibleCells } from '../engine/vtt-vision';
-import { computeRangeAndCover, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
+import { computeDragMovementAndOa, computeRangeAndCover, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
 import { EyeIcon } from './Icons';
 import type { ResolvedActivity } from '../types/character';
 import {
@@ -1063,6 +1063,57 @@ export function BattlemapModal({
                 fontWeight={700}
               >
                 {badgeText}
+              </text>
+            </g>
+          );
+        })()}
+
+        {/* Drag Movement Cost & Opportunity Attack Cue */}
+        {!embedded && dragPreview && (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) && (() => {
+          const dragged = encounter.combatants.find((c) => c.id === dragPreview.id);
+          if (!dragged) return null;
+          const span = sizeToGridCells(dragged.size);
+          const info = computeDragMovementAndOa(
+            dragged,
+            dragPreview.origX,
+            dragPreview.origY,
+            dragPreview.x,
+            dragPreview.y,
+            encounter,
+            dragged.id === ownedCharacterId ? activeCharSpeedFeet : dragged.speedFeet
+          );
+          const ox = (dragPreview.origX + span / 2) * CELL_PX;
+          const oy = (dragPreview.origY + span / 2) * CELL_PX;
+          const nx = (dragPreview.x + span / 2) * CELL_PX;
+          const ny = (dragPreview.y + span / 2) * CELL_PX;
+          const oaSuffix = info.oaThreats.length > 0 ? ` • ⚠ OA (${info.oaThreats.join(', ')})` : '';
+          const label = `${info.moveCostFeet}/${info.maxSpeedFeet} ft${oaSuffix}`;
+          const color =
+            info.oaThreats.length > 0 || info.overBudget
+              ? 'var(--accent-red-dark)'
+              : 'var(--accent-blue-dark)';
+          return (
+            <g className="no-pointer">
+              <line x1={ox} y1={oy} x2={nx} y2={ny} stroke={color} strokeWidth={2} strokeDasharray="4 4" />
+              <rect
+                x={nx - Math.max(44, label.length * 3.5)}
+                y={ny - span * CELL_PX * 0.5 - 24}
+                width={Math.max(88, label.length * 7)}
+                height={18}
+                rx={5}
+                fill="var(--bg-base-dark)"
+                stroke={color}
+                strokeWidth={1}
+              />
+              <text
+                x={nx}
+                y={ny - span * CELL_PX * 0.5 - 12}
+                textAnchor="middle"
+                fill="var(--text-primary-dark)"
+                fontSize={10}
+                fontWeight={700}
+              >
+                {label}
               </text>
             </g>
           );

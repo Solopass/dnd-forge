@@ -255,3 +255,63 @@ export function computeRangeAndCover(
 
   return { distanceFeet, rangeStatus, cover, acBonus };
 }
+
+export interface DragMovementInfo {
+  moveCostFeet: number;
+  maxSpeedFeet: number;
+  overBudget: boolean;
+  oaThreats: string[];
+}
+
+export function computeDragMovementAndOa(
+  node: CombatantNode,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  encounter: CombatEncounterState,
+  baseSpeedFeet?: number
+): DragMovementInfo {
+  const gridFeet = encounter.map?.gridFeet ?? 5;
+  const maxSpeedFeet = (baseSpeedFeet ?? node.speedFeet ?? 30) * (node.dashed ? 2 : 1);
+  const steps = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
+  const difficultSet = new Set(
+    (encounter.map?.terrainCells ?? [])
+      .filter((c) => c.kind === 'difficult' || c.kind === 'water')
+      .map((c) => `${c.x},${c.y}`)
+  );
+
+  let moveCostFeet = 0;
+  for (let i = 1; i <= steps; i++) {
+    const cx = Math.round(fromX + ((toX - fromX) * i) / steps);
+    const cy = Math.round(fromY + ((toY - fromY) * i) / steps);
+    moveCostFeet += difficultSet.has(`${cx},${cy}`) ? gridFeet * 2 : gridFeet;
+  }
+
+  const isAlly = node.kind === 'pc' || node.kind === 'summon';
+  const oaThreats: string[] = [];
+  for (const other of encounter.combatants) {
+    if (other.id === node.id || other.hidden || other.hp.current <= 0) continue;
+    const otherIsAlly = other.kind === 'pc' || other.kind === 'summon';
+    if (isAlly === otherIsAlly) continue;
+    if (
+      other.conditions.some((c) =>
+        /incapacitated|stunned|paralyzed|unconscious|petrified/i.test(c)
+      )
+    ) {
+      continue;
+    }
+    const startDist = measureGridDistanceFeet({ ...node, x: fromX, y: fromY }, other, gridFeet);
+    const endDist = measureGridDistanceFeet({ ...node, x: toX, y: toY }, other, gridFeet);
+    if (startDist <= 5 && endDist > 5) {
+      oaThreats.push(other.name);
+    }
+  }
+
+  return {
+    moveCostFeet,
+    maxSpeedFeet,
+    overBudget: moveCostFeet > maxSpeedFeet,
+    oaThreats,
+  };
+}

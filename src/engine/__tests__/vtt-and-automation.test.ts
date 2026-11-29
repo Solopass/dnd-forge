@@ -5,6 +5,7 @@ import { isPactMagicPoolId, resolveResourcePoolForCost } from '../rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import {
   checkLineOfSightAndCover,
+  computeDragMovementAndOa,
   computeRangeAndCover,
   getCombatantsInAoe,
   measureGridDistanceFeet,
@@ -383,5 +384,77 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
       cover: 'none',
       acBonus: 0,
     });
+  });
+
+  it('computes drag movement cost with difficult terrain, dash speed, and opportunity attack threats', () => {
+    const pc: CombatantNode = {
+      id: 'pc-move',
+      name: 'Rogue',
+      kind: 'pc',
+      x: 2,
+      y: 2,
+      speedFeet: 30,
+      ac: 15,
+      hp: { current: 20, max: 20, temp: 0 },
+      initiative: 10,
+      dexModifier: 3,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const enemyActive: CombatantNode = {
+      id: 'orc-1',
+      name: 'Orc',
+      kind: 'monster',
+      x: 3,
+      y: 2,
+      ac: 13,
+      hp: { current: 15, max: 15, temp: 0 },
+      initiative: 8,
+      dexModifier: 1,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const enemyStunned: CombatantNode = {
+      ...enemyActive,
+      id: 'orc-2',
+      name: 'Stunned Orc',
+      x: 2,
+      y: 3,
+      conditions: ['Stunned'],
+    };
+
+    const enc = {
+      id: 'enc-move',
+      name: 'Move Test',
+      round: 1,
+      activeTurnIndex: 0,
+      combatants: [pc, enemyActive, enemyStunned],
+      activeEffects: [],
+      log: [],
+      map: {
+        cols: 15,
+        rows: 10,
+        gridFeet: 5,
+        templates: [],
+        terrainCells: [
+          { x: 4, y: 2, kind: 'difficult' as const },
+          { x: 5, y: 2, kind: 'difficult' as const },
+        ],
+      },
+    };
+
+    // Moving 5 cells right: (3,2)=5ft, (4,2)=10ft, (5,2)=10ft, (6,2)=5ft, (7,2)=5ft => 35ft (over 30ft budget)
+    const normalRes = computeDragMovementAndOa(pc, 2, 2, 7, 2, enc);
+    expect(normalRes).toEqual({
+      moveCostFeet: 35,
+      maxSpeedFeet: 30,
+      overBudget: true,
+      oaThreats: ['Orc'],
+    });
+
+    // With dashed=true, maxSpeedFeet is 60ft so 35ft is within budget
+    const dashRes = computeDragMovementAndOa({ ...pc, dashed: true }, 2, 2, 7, 2, enc);
+    expect(dashRes.overBudget).toBe(false);
+    expect(dashRes.maxSpeedFeet).toBe(60);
   });
 });

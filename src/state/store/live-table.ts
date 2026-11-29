@@ -230,6 +230,75 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
+    if (msg.type === 'door_toggle' && liveStatus.role === 'player') {
+      if (typeof msg.x !== 'number' || typeof msg.y !== 'number') return;
+      persistEncounter((prev) => {
+        const currentCells = prev.map?.terrainCells ?? [];
+        const hasDoor = currentCells.some((t) => t.x === msg.x && t.y === msg.y && t.kind === 'door');
+        if (!hasDoor) return prev;
+        const nextTerrain = currentCells.map((t) =>
+          t.x === msg.x && t.y === msg.y && t.kind === 'door' ? { ...t, doorOpen: Boolean(msg.doorOpen) } : t
+        );
+        const nextMap = {
+          cols: 20,
+          rows: 12,
+          gridFeet: 5,
+          templates: [],
+          ...(prev.map ?? {}),
+          terrainCells: nextTerrain,
+        };
+        if (nextMap.dynamicVision && nextMap.autoRevealFog && nextMap.fogCells?.length) {
+          const visible = computeVisibleCells(
+            prev.combatants,
+            nextMap.cols,
+            nextMap.rows,
+            nextMap.gridFeet,
+            nextTerrain
+          );
+          nextMap.fogCells = nextMap.fogCells.filter((cell) => !visible.has(cell));
+        }
+        return { ...prev, map: nextMap };
+      });
+      return;
+    }
+
+    if (msg.type === 'token_light' && (liveStatus.role === 'host' || liveStatus.role === 'player')) {
+      if (
+        typeof msg.combatantId !== 'string' ||
+        typeof msg.brightFeet !== 'number' ||
+        typeof msg.dimFeet !== 'number'
+      ) {
+        return;
+      }
+      persistEncounter((prev) => {
+        const nextCombatants = prev.combatants.map((c) => {
+          if (c.id !== msg.combatantId) return c;
+          if (liveStatus.role === 'host' && c.kind !== 'pc') return c;
+          return {
+            ...c,
+            lightBrightFeet: msg.brightFeet > 0 ? msg.brightFeet : undefined,
+            lightDimFeet: msg.dimFeet > 0 ? msg.dimFeet : undefined,
+          };
+        });
+        if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
+          const visible = computeVisibleCells(
+            nextCombatants,
+            prev.map.cols,
+            prev.map.rows,
+            prev.map.gridFeet,
+            prev.map.terrainCells ?? []
+          );
+          return {
+            ...prev,
+            combatants: nextCombatants,
+            map: { ...prev.map, fogCells: prev.map.fogCells.filter((cell) => !visible.has(cell)) },
+          };
+        }
+        return { ...prev, combatants: nextCombatants };
+      });
+      return;
+    }
+
     if (msg.type === 'target_attack' && liveStatus.role === 'host') {
       targetAttackCombatants(
         msg.attackerName,

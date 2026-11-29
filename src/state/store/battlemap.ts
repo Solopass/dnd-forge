@@ -255,10 +255,12 @@ export function useBattlemapActions(core: StoreCore) {
 
   const toggleMapDoor = useCallback(
     (x: number, y: number) => {
+      let nextOpenState: boolean | null = null;
       persistEncounter((prev) => {
         const currentCells = prev.map?.terrainCells ?? [];
-        const hasDoor = currentCells.some((t) => t.x === x && t.y === y && t.kind === 'door');
-        if (!hasDoor) return prev;
+        const target = currentCells.find((t) => t.x === x && t.y === y && t.kind === 'door');
+        if (!target) return prev;
+        nextOpenState = !target.doorOpen;
         const nextTerrain = currentCells.map((t) =>
           t.x === x && t.y === y && t.kind === 'door' ? { ...t, doorOpen: !t.doorOpen } : t
         );
@@ -282,8 +284,19 @@ export function useBattlemapActions(core: StoreCore) {
         }
         return { ...prev, map: nextMap };
       });
+      const session = liveSessionRef.current;
+      if (session && session.getState().role === 'host' && nextOpenState !== null) {
+        session.broadcast({
+          type: 'door_toggle',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          x,
+          y,
+          doorOpen: nextOpenState,
+        });
+      }
     },
-    [persistEncounter]
+    [persistEncounter, liveSessionRef, rawChar.name]
   );
 
   const setCombatantLight = useCallback(
@@ -314,8 +327,19 @@ export function useBattlemapActions(core: StoreCore) {
         }
         return { ...prev, combatants: nextCombatants };
       });
+      const session = liveSessionRef.current;
+      if (session && session.getState().role !== 'idle') {
+        session.broadcast({
+          type: 'token_light',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+          brightFeet,
+          dimFeet,
+        });
+      }
     },
-    [persistEncounter]
+    [persistEncounter, liveSessionRef, rawChar.name]
   );
 
   const clearTerrain = useCallback(() => {

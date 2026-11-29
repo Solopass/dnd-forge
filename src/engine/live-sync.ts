@@ -99,6 +99,22 @@ export type LiveTableMessage =
       y: number;
     }
   | {
+      type: 'door_toggle';
+      senderId: string;
+      senderName: string;
+      x: number;
+      y: number;
+      doorOpen: boolean;
+    }
+  | {
+      type: 'token_light';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
+      brightFeet: number;
+      dimFeet: number;
+    }
+  | {
       type: 'target_attack';
       senderId: string;
       senderName: string;

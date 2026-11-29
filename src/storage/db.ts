@@ -3,7 +3,7 @@ import { CampaignRecord } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import { BattlemapScene, CombatEncounterState } from '../types/combat';
-import type { DuplicateDecision } from '../engine/compendium-dedupe';
+import { nearGroupId, type DuplicateDecision } from '../engine/compendium-dedupe';
 import type { ContentFix } from '../types/content-fix';
 import type { InstalledPack } from '../types/pack';
 
@@ -37,8 +37,9 @@ export function normalizeSearchQuery(raw: string): string {
 }
 
 export function buildSearchTokens(entity: CompendiumEntity): string {
+  const entriesText = Array.isArray(entity.entries) ? entity.entries.join(' ') : '';
   return normalizeSearchQuery(
-    `${entity.name} ${entity.category} ${entity.source} ${entity.ruleset} ${entity.entries.join(' ')}`
+    `${entity.name} ${entity.category} ${entity.source} ${entity.ruleset} ${entriesText}`
   );
 }
 
@@ -226,10 +227,20 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
     if (fixes.length > 0) await db.contentFixes.bulkPut(fixes);
     done.fixes = fixes.length;
     const decisions = (await db.dupDecisions.toArray()).filter((d) => d.memberIds.some((m) => map.has(m)) || (d.keepId !== undefined && map.has(d.keepId)));
+    const staleDecisionIds: string[] = [];
     for (const d of decisions) {
+      const oldGroupId = nearGroupId(d.memberIds);
       d.memberIds = d.memberIds.map((m) => map.get(m) ?? m);
       if (d.keepId !== undefined && map.has(d.keepId)) d.keepId = map.get(d.keepId)!;
+      if (d.id === oldGroupId) {
+        const nextId = nearGroupId(d.memberIds);
+        if (nextId !== d.id) {
+          staleDecisionIds.push(d.id);
+          d.id = nextId;
+        }
+      }
     }
+    if (staleDecisionIds.length > 0) await db.dupDecisions.bulkDelete(staleDecisionIds);
     if (decisions.length > 0) await db.dupDecisions.bulkPut(decisions);
     done.decisions = decisions.length;
     const characters = await db.characters.toArray();
@@ -378,7 +389,7 @@ export async function importBackupBundle(
   const validFixes = Array.isArray(candidate.contentFixes)
     ? candidate.contentFixes.filter(
         (f): f is ContentFix =>
-          typeof f === 'object' && f !== null && typeof f.id === 'string' && typeof f.entityId === 'string' && typeof f.patch === 'object'
+          typeof f === 'object' && f !== null && typeof f.id === 'string' && typeof f.entityId === 'string' && f.patch !== null && typeof f.patch === 'object'
       )
     : [];
 

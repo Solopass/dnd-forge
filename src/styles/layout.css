@@ -397,6 +397,7 @@
 
 @media (max-width: 1080px) {
   .app-shell {
+    display: grid;
     grid-template-rows: auto auto 1fr 110px;
   }
 
@@ -1576,7 +1577,6 @@ button.stat-tile:hover {
 
 .pill-row {
   flex-wrap: wrap;
-  flex-wrap: balance;
 }
 
 .btn-primary,

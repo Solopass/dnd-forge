@@ -133,7 +133,7 @@
 :root .modular-canvas__input { width: 52px; }
 :root .modular-canvas__badge-3 { justify-self: center; padding: 1px 6px; }
 :root .modular-canvas__stack { max-height: 240px; overflow-y: auto; }
-:root .modular-canvas__badge-4 { color: var(--accent-warning); }
+:root .modular-canvas__badge-4 { color: var(--accent-amber); }
 :root .modular-canvas__input-2 { padding: 1px 4px; font-size: 10px; width: 46px; }
 :root .modular-canvas__btn-2 { font-size: 10px; padding: 2px 8px; }
 :root .modular-canvas__row { gap: 3px; }

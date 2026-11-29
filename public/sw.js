@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dnd-forge-v1.28';
+const CACHE_NAME = 'dnd-forge-v1.29';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -42,9 +42,12 @@ self.addEventListener('fetch', (event) => {
     caches.match(event.request).then((cached) => {
       const net = fetch(event.request)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && res.status !== 206) {
             const copy = res.clone();
-            void caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+            void caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, copy))
+              .catch(() => {});
           }
           return res;
         })

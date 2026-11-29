@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BUILTIN_CONTENT_PACKS } from '../src/engine/srd-packs';
 import { analyzePackFiles, formatPackDoctor } from '../src/engine/import-pipeline';
 import { normalizeCustomEntity } from '../src/engine/custom-content-loader';
@@ -242,7 +242,7 @@ export async function loadPackFolder(dir: string) {
 
 /** The bundled SRD JSON (src/custom-content/{monsters,spells,items,features}) read with fs and normalized like the app does (Bun has no import.meta.glob). */
 export function loadBundledSrdEntities(): CompendiumEntity[] {
-  const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', 'src', 'custom-content');
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'custom-content');
   const out: CompendiumEntity[] = [];
   for (const [folder, cat] of Object.entries(FOLDER_CATEGORY_MAP)) {
     const dir = path.join(root, folder);

@@ -3,7 +3,7 @@ import { CombatEncounterState } from '../types/combat';
 import { Activity, CompendiumEntity } from '../types/compendium';
 import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
-import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, parseLiveTableMessage } from './live-protocol';
+import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, HOST_ONLY_TYPES, parseLiveTableMessage, RELAY_TYPES, SeenIds } from './live-protocol';
 import { createWebRtcTransport, type LiveLink, type LiveSdp, type LiveTransport } from './live-transport';
 
 export type LiveTableRole = 'idle' | 'host' | 'player';
@@ -315,6 +315,7 @@ export class LiveTableSession {
   }
 
   private msgCounter = 0;
+  private seenIds = new SeenIds();
 
   private stamp(msg: LiveTableMessage): LiveTableMessage {
     if (msg.msgId) return msg;
@@ -352,6 +353,13 @@ export class LiveTableSession {
     if (!parsed || parsed.type === 'chunk') return;
     const msg: LiveTableMessage = parsed;
     if (msg.senderId === this.senderId) return;
+    if (this.seenIds.seen(msg.msgId)) return;
+
+    if (linkId && this.role === 'host') {
+      // a player can never speak with the DM's voice, and what players say is passed on to the rest of the table
+      if (HOST_ONLY_TYPES.has(msg.type)) return;
+      if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
+    }
 
     if (linkId && msg.type === 'hello' && typeof msg.senderName === 'string') {
       // a hello over a direct link names that link's peer; it never creates a second (local) peer
@@ -434,6 +442,14 @@ export class LiveTableSession {
     const entry = this.links.get(peerId);
     if (!entry?.link.isOpen) return;
     this.writeTo(entry, JSON.stringify(this.stamp(msg)));
+  }
+
+  /** Host: forwards a player's message to every other connected player (and the same-computer room). */
+  private relayFrom(originLinkId: string, msg: LiveTableMessage) {
+    const serialized = JSON.stringify(msg);
+    for (const entry of this.links.values()) {
+      if (entry.id !== originLinkId) this.writeTo(entry, serialized);
+    }
   }
 
   /** Sends one serialized message on a link, split into chunks when it is big. */
@@ -530,6 +546,7 @@ export class LiveTableSession {
     for (const { link } of this.links.values()) link.close();
     this.links.clear();
     this.peers.clear();
+    this.seenIds.clear();
     this.role = 'idle';
     this.roomCode = '';
     this.emitPeers();

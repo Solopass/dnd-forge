@@ -312,3 +312,37 @@ export class ChunkReassembler {
     return this.partials.size;
   }
 }
+
+/** Message types only the host may originate. The host drops them when a player sends one, and never forwards them. */
+export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
+  'encounter_state',
+  'campaign_packs',
+  'handout_show',
+  'handout_hide',
+  'roll_request',
+  'initiative_alert',
+  'door_toggle',
+]);
+
+/** Player messages the host forwards to the other players, so everyone at the table sees them. */
+export const RELAY_TYPES: ReadonlySet<string> = new Set(['roll', 'ping', 'token_move', 'character_share', 'party_stash_sync']);
+
+/** Remembers recent message ids so a message that arrives twice (e.g. relayed and direct) is handled once. */
+export class SeenIds {
+  private ids = new Set<string>();
+  constructor(private cap = 500) {}
+  /** Returns true if the id was already seen; records it otherwise. Messages without an id are never "seen". */
+  seen(id: string | undefined): boolean {
+    if (!id) return false;
+    if (this.ids.has(id)) return true;
+    this.ids.add(id);
+    if (this.ids.size > this.cap) {
+      const oldest = this.ids.values().next().value;
+      if (oldest !== undefined) this.ids.delete(oldest);
+    }
+    return false;
+  }
+  clear() {
+    this.ids.clear();
+  }
+}

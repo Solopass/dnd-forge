@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { LiveTableMessage } from '../live-sync';
+import type { LiveSessionEvent, LiveTableMessage } from '../live-sync';
 import { connect, FakeNetwork, flush, makeSeat } from './live-harness';
 
 const sessions: Array<{ disconnect(): void }> = [];
@@ -29,7 +29,7 @@ describe('live session over the fake network (step 1 harness)', () => {
     expect(ann.received.some((m) => m.type === 'roll' && m.text === 'DM rolled 4')).toBe(true);
   });
 
-  it('drops the peer when the channel closes', async () => {
+  it('keeps the seat, marked lost, when the channel closes', async () => {
     const net = new FakeNetwork();
     const host = makeSeat(net, 'DM');
     const ann = makeSeat(net, 'Ann');
@@ -37,7 +37,8 @@ describe('live session over the fake network (step 1 harness)', () => {
     await connect(host, ann);
     net.all()[0]?.drop();
     await flush();
-    expect(host.peers).toEqual([]);
+    // the seat stays, marked lost, so the player can come back to it
+    expect(host.peers.map((p) => [p.name, p.status])).toEqual([['Ann', 'lost']]);
   });
 });
 
@@ -99,3 +100,57 @@ describe('host relay (step 3)', () => {
   });
 });
 
+
+describe('stable identity and seats (step 4)', () => {
+  it('gives a returning player the same seat and token claim', async () => {
+    const net = new FakeNetwork();
+    const events: LiveSessionEvent[] = [];
+    const host = makeSeat(net, 'DM', { onEvent: (e) => events.push(e) });
+    const ann = makeSeat(net, 'Ann', { playerId: 'pl-ann' });
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    ann.session.broadcast({ type: 'claim_token', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'tok-9' });
+    await flush();
+    const first = host.peers[0];
+    expect(first?.claimedTokenId).toBe('tok-9');
+
+    // Ann reloads: old connection dies, a brand new session (new senderId, same player id) accepts a fresh invite
+    net.all()[0]?.drop();
+    await flush();
+    expect(host.peers[0]?.status).toBe('lost');
+    ann.session.disconnect();
+    const ann2 = makeSeat(net, 'Ann', { playerId: 'pl-ann' });
+    sessions.push(ann2.session);
+    await connect(host, ann2);
+
+    expect(host.peers).toHaveLength(1);
+    expect(host.peers[0]?.seatId).toBe(first?.seatId);
+    expect(host.peers[0]?.status).toBe('good');
+    expect(host.peers[0]?.claimedTokenId).toBe('tok-9');
+    expect(events.filter((e) => e.type === 'peer_joined').map((e) => e.type === 'peer_joined' && e.rejoined)).toEqual([false, true]);
+    expect(events.some((e) => e.type === 'peer_lost')).toBe(true);
+  });
+
+  it('gives two connected players with the same player id separate seats (two tabs of one browser)', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const a = makeSeat(net, 'Tab A', { playerId: 'same' });
+    const b = makeSeat(net, 'Tab B', { playerId: 'same' });
+    sessions.push(host.session, a.session, b.session);
+    await connect(host, a);
+    await connect(host, b);
+    expect(new Set(host.peers.map((p) => p.seatId)).size).toBe(2);
+    expect(host.peers.every((p) => p.status === 'good')).toBe(true);
+  });
+
+  it('does not let one player take over another connected player seat', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann', { playerId: 'pl-ann' });
+    const evil = makeSeat(net, 'Mallory', { playerId: 'pl-ann' });
+    sessions.push(host.session, ann.session, evil.session);
+    await connect(host, ann);
+    await connect(host, evil);
+    expect(host.peers.map((p) => p.name).sort()).toEqual(['Ann', 'Mallory']);
+  });
+});

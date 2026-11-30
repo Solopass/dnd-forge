@@ -12,6 +12,21 @@ import type { StoreCore } from './core';
 import type { useContentImportActions } from './content-import';
 import type { useCombatActions } from './combat';
 
+export const LIVE_PLAYER_ID_KEY = 'sidereroll-live-player-id';
+
+/** This browser's stable Live Table player id (a random id, kept in localStorage), so a reload or rejoin gets the same seat back. */
+export function getOrCreateLivePlayerId(): string {
+  try {
+    const existing = localStorage.getItem(LIVE_PLAYER_ID_KEY);
+    if (existing && existing.length >= 8 && existing.length <= 100) return existing;
+    const fresh = `pl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(LIVE_PLAYER_ID_KEY, fresh);
+    return fresh;
+  } catch {
+    return `pl-${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
 export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants'>;
 
 export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
@@ -393,7 +408,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             roomCode: st?.roomCode ?? '',
             peers,
           });
-        }
+        },
+        { playerId: getOrCreateLivePlayerId() }
       );
     }
     return liveSessionRef.current;

@@ -8,10 +8,18 @@ import { createWebRtcTransport, type LiveLink, type LiveSdp, type LiveTransport 
 
 export type LiveTableRole = 'idle' | 'host' | 'player';
 
+export type LivePeerStatus = 'good' | 'slow' | 'lost';
+
 export interface LivePeerInfo {
+  /** Host side: the seat id (stable across reconnects). Player side: the link id. */
   id: string;
   name: string;
   transport: 'local' | 'webrtc';
+  status?: LivePeerStatus;
+  /** Host only: this player's seat. */
+  seatId?: string;
+  /** Host only: the battlemap token this player claimed. */
+  claimedTokenId?: string | null;
 }
 
 export type LiveTableMessageBody =
@@ -267,9 +275,17 @@ interface SignalPayload {
   senderName: string;
 }
 
+/** Things the app may want to react to (toasts, sending the new player their snapshot). */
+export type LiveSessionEvent =
+  | { type: 'peer_joined'; peerId: string; seatId: string; name: string; rejoined: boolean }
+  | { type: 'peer_lost'; seatId: string; name: string };
+
 export interface LiveSessionOptions {
   /** Where the WebRTC part runs. Default: the browser's RTCPeerConnection. Tests pass an in-memory fake. */
   transport?: LiveTransport;
+  /** This player's stable id (kept in localStorage by the app), sent in `hello` so the host can restore their seat. */
+  playerId?: string;
+  onEvent?: (event: LiveSessionEvent) => void;
 }
 
 interface LinkEntry {
@@ -277,19 +293,39 @@ interface LinkEntry {
   link: LiveLink;
   name: string;
   chunks: ChunkReassembler;
+  open: boolean;
+  /** True once the other side's hello arrived. */
+  helloed: boolean;
+  seatId: string | null;
+}
+
+/** The host's record of one player: survives a lost connection so a rejoin gets the same seat back. */
+interface Seat {
+  seatId: string;
+  playerId: string;
+  name: string;
+  claimedTokenId: string | null;
+  lastSeen: number;
+  linkId: string | null;
 }
 
 export class LiveTableSession {
   readonly senderId: string;
+  readonly playerId: string;
   private role: LiveTableRole = 'idle';
   private roomCode = '';
   private displayName = 'Adventurer';
   private bc: BroadcastChannel | null = null;
   private links = new Map<string, LinkEntry>();
-  private peers = new Map<string, LivePeerInfo>();
+  private seats = new Map<string, Seat>();
+  /** People in the same-computer (BroadcastChannel) room. */
+  private localPeers = new Map<string, LivePeerInfo>();
   private transport: LiveTransport;
   private onMessageCb: (msg: LiveTableMessage) => void;
   private onPeersChangeCb: (peers: LivePeerInfo[]) => void;
+  private onEventCb: (event: LiveSessionEvent) => void;
+  private msgCounter = 0;
+  private seenIds = new SeenIds();
 
   constructor(
     onMessage: (msg: LiveTableMessage) => void,
@@ -297,25 +333,51 @@ export class LiveTableSession {
     options: LiveSessionOptions = {}
   ) {
     this.senderId = `peer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    this.playerId = options.playerId || this.senderId;
     this.onMessageCb = onMessage;
     this.onPeersChangeCb = onPeersChange;
+    this.onEventCb = options.onEvent ?? (() => {});
     this.transport = options.transport ?? createWebRtcTransport();
   }
 
   getState(): { role: LiveTableRole; roomCode: string; peers: LivePeerInfo[] } {
-    return {
-      role: this.role,
-      roomCode: this.roomCode,
-      peers: Array.from(this.peers.values()),
-    };
+    return { role: this.role, roomCode: this.roomCode, peers: this.computePeers() };
+  }
+
+  private computePeers(): LivePeerInfo[] {
+    const out: LivePeerInfo[] = Array.from(this.localPeers.values());
+    if (this.role === 'host') {
+      for (const seat of this.seats.values()) {
+        const live = seat.linkId ? this.links.get(seat.linkId)?.open === true : false;
+        out.push({
+          id: seat.seatId,
+          name: seat.name,
+          transport: 'webrtc',
+          status: live ? 'good' : 'lost',
+          seatId: seat.seatId,
+          claimedTokenId: seat.claimedTokenId,
+        });
+      }
+    } else if (this.role === 'player') {
+      for (const entry of this.links.values()) {
+        if (!entry.helloed) continue;
+        out.push({ id: entry.id, name: entry.name, transport: 'webrtc', status: entry.open ? 'good' : 'lost' });
+      }
+    }
+    return out;
   }
 
   private emitPeers() {
-    this.onPeersChangeCb(Array.from(this.peers.values()));
+    this.onPeersChangeCb(this.computePeers());
   }
 
-  private msgCounter = 0;
-  private seenIds = new SeenIds();
+  private emitEvent(event: LiveSessionEvent) {
+    try {
+      this.onEventCb(event);
+    } catch {
+      // a failing listener must not break the session
+    }
+  }
 
   private stamp(msg: LiveTableMessage): LiveTableMessage {
     if (msg.msgId) return msg;
@@ -359,36 +421,81 @@ export class LiveTableSession {
       // a player can never speak with the DM's voice, and what players say is passed on to the rest of the table
       if (HOST_ONLY_TYPES.has(msg.type)) return;
       if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
+      const seat = this.seatOfLink(linkId);
+      if (seat) {
+        seat.lastSeen = Date.now();
+        if (msg.type === 'claim_token') {
+          seat.claimedTokenId = msg.combatantId;
+          this.emitPeers();
+        }
+      }
     }
 
-    if (linkId && msg.type === 'hello' && typeof msg.senderName === 'string') {
-      // a hello over a direct link names that link's peer; it never creates a second (local) peer
-      const entry = this.links.get(linkId);
-      if (entry) {
-        entry.name = msg.senderName;
-        this.peers.set(linkId, { id: linkId, name: msg.senderName, transport: 'webrtc' });
-        this.emitPeers();
-      }
-    } else if (!linkId && msg.type === 'hello' && typeof msg.senderName === 'string') {
-      const existing = this.peers.get(msg.senderId);
-      if (!existing) {
-        this.peers.set(msg.senderId, {
-          id: msg.senderId,
-          name: msg.senderName,
-          transport: 'local',
-        });
+    if (linkId && msg.type === 'hello') {
+      this.onLinkHello(linkId, msg);
+    } else if (!linkId && msg.type === 'hello') {
+      if (!this.localPeers.has(msg.senderId)) {
+        this.localPeers.set(msg.senderId, { id: msg.senderId, name: msg.senderName, transport: 'local', status: 'good' });
         this.emitPeers();
         // Reply with our own hello so joining peers immediately see host/others
-        this.broadcast({
-          type: 'hello',
-          senderId: this.senderId,
-          senderName: this.displayName,
-          role: this.role === 'host' ? 'host' : 'player',
-        });
+        this.broadcast(this.helloMessage());
       }
     }
 
     this.onMessageCb(msg);
+  }
+
+  private helloMessage(): LiveTableMessage {
+    return {
+      type: 'hello',
+      senderId: this.senderId,
+      senderName: this.displayName,
+      role: this.role === 'host' ? 'host' : 'player',
+      playerId: this.playerId,
+    };
+  }
+
+  /** A hello over a direct link names that link's peer; on the host it also finds or creates the player's seat. */
+  private onLinkHello(linkId: string, msg: Extract<LiveTableMessage, { type: 'hello' }>) {
+    const entry = this.links.get(linkId);
+    if (!entry) return;
+    entry.name = msg.senderName;
+    entry.helloed = true;
+    if (this.role === 'host' && msg.role === 'player') {
+      const seat = this.bindSeat(entry, msg.playerId ?? `anon:${msg.senderId}`, msg.senderName);
+      this.emitPeers();
+      this.emitEvent({ type: 'peer_joined', peerId: entry.id, seatId: seat.seat.seatId, name: msg.senderName, rejoined: seat.rejoined });
+      return;
+    }
+    this.emitPeers();
+  }
+
+  private bindSeat(entry: LinkEntry, playerId: string, name: string): { seat: Seat; rejoined: boolean } {
+    let seat: Seat | undefined;
+    for (const s of this.seats.values()) {
+      if (s.playerId === playerId && (s.linkId === null || s.linkId === entry.id || this.links.get(s.linkId)?.open !== true)) {
+        seat = s;
+        break;
+      }
+    }
+    const rejoined = Boolean(seat);
+    if (!seat) {
+      // a second tab or device with the same player id gets its own seat while the first is still connected
+      let seatId = playerId;
+      for (let n = 2; this.seats.has(seatId); n++) seatId = `${playerId}~${n}`;
+      seat = { seatId, playerId, name, claimedTokenId: null, lastSeen: Date.now(), linkId: null };
+      this.seats.set(seatId, seat);
+    }
+    seat.linkId = entry.id;
+    seat.name = name;
+    seat.lastSeen = Date.now();
+    entry.seatId = seat.seatId;
+    return { seat, rejoined };
+  }
+
+  private seatOfLink(linkId: string): Seat | undefined {
+    const seatId = this.links.get(linkId)?.seatId;
+    return seatId ? this.seats.get(seatId) : undefined;
   }
 
   startLocalRoom(role: 'host' | 'player', roomCode: string, displayName: string): string {
@@ -404,12 +511,7 @@ export class LiveTableSession {
         this.handleIncomingRaw(ev.data);
       };
       this.bc = channel;
-      this.broadcast({
-        type: 'hello',
-        senderId: this.senderId,
-        senderName: this.displayName,
-        role,
-      });
+      this.broadcast(this.helloMessage());
     }
     this.emitPeers();
     return cleanCode;
@@ -418,38 +520,40 @@ export class LiveTableSession {
   private newLink(peerId: string, name: string): LiveLink {
     const link = this.transport.createLink({
       onOpen: () => {
-        this.peers.set(peerId, { id: peerId, name: this.links.get(peerId)?.name ?? name, transport: 'webrtc' });
-        this.emitPeers();
-        this.sendOn(peerId, {
-          type: 'hello',
-          senderId: this.senderId,
-          senderName: this.displayName,
-          role: this.role === 'host' ? 'host' : 'player',
-        });
+        const entry = this.links.get(peerId);
+        if (!entry) return;
+        entry.open = true;
+        this.sendOn(peerId, this.helloMessage());
       },
       onMessage: (raw) => this.handleLinkText(raw, peerId),
-      onClose: () => {
-        this.peers.delete(peerId);
-        this.emitPeers();
-      },
+      onClose: () => this.onLinkClosed(peerId),
       onState: () => {},
     });
-    this.links.set(peerId, { id: peerId, link, name, chunks: new ChunkReassembler() });
+    this.links.set(peerId, { id: peerId, link, name, chunks: new ChunkReassembler(), open: false, helloed: false, seatId: null });
     return link;
+  }
+
+  private onLinkClosed(peerId: string) {
+    const entry = this.links.get(peerId);
+    if (!entry) return;
+    entry.open = false;
+    if (this.role === 'host') {
+      // the seat stays so the player can come back to it; the dead link does not
+      this.links.delete(peerId);
+      const seat = entry.seatId ? this.seats.get(entry.seatId) : undefined;
+      if (seat && seat.linkId === peerId) {
+        seat.linkId = null;
+        seat.lastSeen = Date.now();
+        this.emitEvent({ type: 'peer_lost', seatId: seat.seatId, name: seat.name });
+      }
+    }
+    this.emitPeers();
   }
 
   private sendOn(peerId: string, msg: LiveTableMessage) {
     const entry = this.links.get(peerId);
     if (!entry?.link.isOpen) return;
     this.writeTo(entry, JSON.stringify(this.stamp(msg)));
-  }
-
-  /** Host: forwards a player's message to every other connected player (and the same-computer room). */
-  private relayFrom(originLinkId: string, msg: LiveTableMessage) {
-    const serialized = JSON.stringify(msg);
-    for (const entry of this.links.values()) {
-      if (entry.id !== originLinkId) this.writeTo(entry, serialized);
-    }
   }
 
   /** Sends one serialized message on a link, split into chunks when it is big. */
@@ -461,6 +565,42 @@ export class LiveTableSession {
     } catch {
       // ignore transient write failure
     }
+  }
+
+  /** Host: forwards a player's message to every other connected player. */
+  private relayFrom(originLinkId: string, msg: LiveTableMessage) {
+    const serialized = JSON.stringify(msg);
+    for (const entry of this.links.values()) {
+      if (entry.id !== originLinkId) this.writeTo(entry, serialized);
+    }
+  }
+
+  /** Sends to one person: a seat id or link id for a WebRTC peer. Same-computer peers share one channel, so they all get it. */
+  sendTo(peerOrSeatId: string, input: LiveTableMessage): boolean {
+    const msg = this.stamp(input);
+    const seat = this.seats.get(peerOrSeatId);
+    const linkId = seat?.linkId ?? peerOrSeatId;
+    const entry = this.links.get(linkId);
+    if (entry) {
+      if (!entry.link.isOpen) return false;
+      this.writeTo(entry, JSON.stringify(msg));
+      return true;
+    }
+    if (this.localPeers.has(peerOrSeatId) && this.bc) {
+      try {
+        this.bc.postMessage(msg);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /** What the host knows about a seat (name, claimed token); used to build per-player snapshots. */
+  getSeat(peerOrSeatId: string): { seatId: string; name: string; claimedTokenId: string | null } | null {
+    const seat = this.seats.get(peerOrSeatId) ?? this.seatOfLink(peerOrSeatId);
+    return seat ? { seatId: seat.seatId, name: seat.name, claimedTokenId: seat.claimedTokenId } : null;
   }
 
   private requireTransport() {
@@ -498,6 +638,11 @@ export class LiveTableSession {
 
     if (this.role === 'idle') this.role = 'player';
     this.displayName = displayName.trim() || 'Remote Player';
+    // a player has exactly one host: joining again replaces the old (dead or stale) link
+    if (this.role === 'player') {
+      for (const old of this.links.values()) old.link.close();
+      this.links.clear();
+    }
 
     const peerId = decoded.senderId || `rtc-${Date.now().toString(36)}`;
     const link = this.newLink(peerId, decoded.senderName || 'DM Host');
@@ -545,7 +690,8 @@ export class LiveTableSession {
     }
     for (const { link } of this.links.values()) link.close();
     this.links.clear();
-    this.peers.clear();
+    this.seats.clear();
+    this.localPeers.clear();
     this.seenIds.clear();
     this.role = 'idle';
     this.roomCode = '';

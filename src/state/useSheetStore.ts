@@ -11,6 +11,7 @@ import { useBattlemapActions } from './store/battlemap';
 import { useCampaignActions } from './store/campaign';
 import { useCampaignPackActions } from './store/campaign-packs';
 import { useBackupActions } from './store/backup';
+import { useSpellListActions } from './store/spell-lists';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -26,6 +27,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const campaign = useCampaignActions(core);
   const campaignPacks = useCampaignPackActions(core, { updatePack: contentImport.updatePack });
   const backup = useBackupActions(core, { syncFree5ePack: contentImport.syncFree5ePack });
+  const spellLists = useSpellListActions(core);
 
   return {
     rawChar: core.rawChar,
@@ -238,5 +240,6 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     restoreBackupReplace: backup.restoreBackupReplace,
     requestPersist: backup.requestPersist,
     setGithubBackupRepo: backup.setGithubBackupRepo,
+    saveSpellList: spellLists.saveSpellList,
   };
 }

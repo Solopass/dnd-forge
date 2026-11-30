@@ -193,6 +193,7 @@ describe('useSheetStore characterization', () => {
         "rollMode",
         "runBackupNow",
         "saveCurrentMapAsScene",
+        "saveSpellList",
         "scenes",
         "searchCompendium",
         "sendRollRequestToPeers",

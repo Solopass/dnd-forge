@@ -8,6 +8,7 @@ import { DuplicatesReview } from './DuplicatesReview';
 import { ContentFixEditor } from './ContentFixEditor';
 import { ContentFixesReview, type ContentFixApi } from './ContentFixesReview';
 import { PacksPanel, type PackApi } from './PacksPanel';
+import { SpellListEditor, type SpellListApi } from './SpellListEditor';
 import {
   dedupeCompendium,
   DEFAULT_SOURCE_PRIORITY,
@@ -960,6 +961,8 @@ interface CommandPaletteProps {
   fixApi?: ContentFixApi;
   /** Installed packs: list, add from GitHub, update, uninstall. */
   packApi?: PackApi;
+  /** Class spell lists: the "Class spell lists" tab. */
+  spellListApi?: SpellListApi;
   /** Opens the dialog straight on the fix editor for this entry (from the item inspector). */
   initialFixEntityId?: string | null;
   onImportHomebrew: (rawMarkdown: string) => Promise<void>;
@@ -989,11 +992,12 @@ export function CommandPalette({
   onUndoDuplicate,
   fixApi,
   packApi,
+  spellListApi,
   initialFixEntityId = null,
   onImportHomebrew,
   onImportJsonText,
 }: CommandPaletteProps) {
-  const [tab, setTab] = useState<'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes'>('search');
+  const [tab, setTab] = useState<'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists'>('search');
   const [fixTargetId, setFixTargetId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | CompendiumEntity['category']>(initialCategory);
   const [rulesetFilter, setRulesetFilter] = useState<'all' | '2014' | '2024'>(initialRuleset);
@@ -1095,6 +1099,11 @@ export function CommandPalette({
                 onClick={() => setTab('dupes')}
               >
                 Duplicates
+              </button>
+            )}
+            {spellListApi && (
+              <button type="button" className={`pill ${tab === 'lists' ? 'active' : ''}`} onClick={() => setTab('lists')}>
+                Class spell lists
               </button>
             )}
             {fixApi && (
@@ -1359,6 +1368,7 @@ export function CommandPalette({
         )}
 
         {tab === 'fixes' && fixApi && !fixTarget && <ContentFixesReview api={fixApi} />}
+        {tab === 'lists' && spellListApi && <SpellListEditor api={spellListApi} />}
 
         {tab === 'pdf' && (
           <div className="combat-drawer__div-6">

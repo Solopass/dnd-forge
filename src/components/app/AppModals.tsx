@@ -22,6 +22,8 @@ import {
 import type { AppLayoutProps } from './types';
 import type { ContentFixApi } from '../ContentFixesReview';
 import type { PackApi } from '../PacksPanel';
+import type { SpellListApi } from '../SpellListEditor';
+import { HOMEBREW_LISTS_PACK_ID, isHomebrewListsPack } from '../../engine/spell-list-editor';
 
 export function AppModals({ store, ui, panels }: AppLayoutProps) {
   const {
@@ -107,8 +109,21 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     exportFile: store.exportContentFixes,
     importText: store.importContentFixes,
   };
+  const spellListApi: SpellListApi = {
+    spells: store.effectiveCompendium.filter((e) => e.category === 'spell'),
+    lists: store.packs.find((p) => p.id === HOMEBREW_LISTS_PACK_ID)?.spellLists ?? {},
+    save: store.saveSpellList,
+    download: (fileName, text) => {
+      const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  };
   const packApi: PackApi = {
-    packs: store.packs,
+    packs: store.packs.filter((p) => !isHomebrewListsPack(p)),
     install: store.installPack,
     update: store.updatePack,
     uninstall: store.uninstallPack,
@@ -175,6 +190,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         onUndoDuplicate={store.undoDuplicateDecision}
         fixApi={fixApi}
         packApi={packApi}
+        spellListApi={spellListApi}
         initialFixEntityId={paletteFixEntityId}
       />
 

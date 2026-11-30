@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { CompendiumEntity } from '../types/compendium';
 import { CLASS_DEFINITIONS } from '../engine/classes';
+import { normalizeEntityName } from '../engine/compendium-dedupe';
 import { exportSpellListsJson, normalizeClassKey } from '../engine/spell-list-editor';
 
 export type SpellListOutcome = { ok: true } | { ok: false; error: string };
@@ -35,18 +36,35 @@ export function SpellListEditor({ api }: { api: SpellListApi }) {
     return [...set].sort();
   }, [api.lists]);
 
+  /** One row per spell name (SRD 2014, SRD 2024 and Free5e copies fold together); ticking lists every spelling in the group. */
+  const groups = useMemo(() => {
+    const map = new Map<string, { key: string; spell: CompendiumEntity; names: string[]; copies: CompendiumEntity[] }>();
+    for (const sp of api.spells) {
+      const k = normalizeEntityName(sp.name);
+      const g = map.get(k);
+      if (!g) map.set(k, { key: k, spell: sp, names: [sp.name], copies: [sp] });
+      else {
+        g.copies.push(sp);
+        if (!g.names.some((n) => n.toLowerCase() === sp.name.toLowerCase())) g.names.push(sp.name);
+      }
+    }
+    return [...map.values()];
+  }, [api.spells]);
+
   const rows = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return api.spells
-      .filter((s) => (level === 'all' || (s.spellLevel ?? 0) === level) && (!q || s.name.toLowerCase().includes(q)))
-      .sort((a, b) => (a.spellLevel ?? 0) - (b.spellLevel ?? 0) || a.name.localeCompare(b.name));
-  }, [api.spells, filter, level]);
+    return groups
+      .filter((g) => (level === 'all' || (g.spell.spellLevel ?? 0) === level) && (!q || g.names.some((n) => n.toLowerCase().includes(q))))
+      .sort((a, b) => (a.spell.spellLevel ?? 0) - (b.spell.spellLevel ?? 0) || a.spell.name.localeCompare(b.spell.name));
+  }, [groups, filter, level]);
 
-  const toggle = (name: string) => {
+  const isTicked = (names: readonly string[]) => names.some((n) => current.has(n.toLowerCase()));
+  const tickedCount = groups.filter((g) => isTicked(g.names)).length;
+
+  const toggle = (names: readonly string[]) => {
     const next = new Set(current);
-    const k = name.toLowerCase();
-    if (next.has(k)) next.delete(k);
-    else next.add(k);
+    if (isTicked(names)) for (const n of names) next.delete(n.toLowerCase());
+    else for (const n of names) next.add(n.toLowerCase());
     setPicked(next);
   };
 
@@ -55,7 +73,7 @@ export function SpellListEditor({ api }: { api: SpellListApi }) {
     // keep names that were saved earlier but are not in the compendium right now (a pack not installed yet)
     for (const n of api.lists[key] ?? []) if (current.has(n.toLowerCase()) && !names.some((x) => x.toLowerCase() === n.toLowerCase())) names.push(n);
     const res = await api.save(key, names);
-    setMessage(res.ok ? `Saved ${names.length} spells for ${key}.` : res.error);
+    setMessage(res.ok ? `Saved ${names.length} spell names for ${key}.` : res.error);
     if (res.ok) setPicked(null);
   };
 
@@ -105,17 +123,21 @@ export function SpellListEditor({ api }: { api: SpellListApi }) {
         </label>
       </div>
       <p className="packs-panel__meta tabular">
-        {current.size} ticked for {key || '(no class)'} - showing {Math.min(rows.length, MAX_ROWS)} of {rows.length} spells
+        {tickedCount} ticked for {key || '(no class)'} - showing {Math.min(rows.length, MAX_ROWS)} of {rows.length} spells
       </p>
       <ul className="packs-panel__list spell-list-editor__rows">
-        {rows.slice(0, MAX_ROWS).map((s) => {
-          const builtIn = (s.classes ?? []).some((c) => c.toLowerCase() === key);
+        {rows.slice(0, MAX_ROWS).map((g) => {
+          const s = g.spell;
+          // locked only when every copy already lists the class; otherwise ticking covers the copies that do not
+          const builtIn = g.copies.every((c) => (c.classes ?? []).some((cl) => cl.toLowerCase() === key));
+          const sources = [...new Set(g.copies.map((c) => c.source))].join(', ');
           return (
-            <li key={s.id}>
+            <li key={g.key}>
               <label className="forge-row gap-2">
-                <input type="checkbox" checked={builtIn || current.has(s.name.toLowerCase())} disabled={builtIn} onChange={() => toggle(s.name)} />
+                <input type="checkbox" checked={builtIn || isTicked(g.names)} disabled={builtIn} onChange={() => toggle(g.names)} />
                 <span className="tabular">{s.spellLevel === 0 ? 'C' : (s.spellLevel ?? 0)}</span>
                 <span>{s.name}</span>
+                <span className="forge-muted text-xs" title="Copies of this spell in the compendium">{sources}</span>
                 {builtIn && <span className="badge">already on the {key} list</span>}
               </label>
             </li>

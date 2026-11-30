@@ -37,3 +37,21 @@ describe('SpellListEditor', () => {
     expect(api.download).toHaveBeenCalledWith('spell-lists.json', expect.stringContaining('"spellLists"'));
   });
 });
+
+describe('SpellListEditor duplicates', () => {
+  it('shows one row per spell name, counts rows, and saves every spelling', async () => {
+    const copy = (id: string, source: string, name = 'Acid Splash') => ({ ...spell(name, 0), id, source });
+    const api: SpellListApi = {
+      spells: [copy('a', 'SRD 5.1'), copy('b', 'SRD 5.2'), copy('c', 'Free5e', 'Acid  Splash'), spell('Zap', 1)],
+      lists: {},
+      save: vi.fn(async () => ({ ok: true as const })),
+      download: vi.fn(),
+    };
+    render(<SpellListEditor api={api} />);
+    expect(screen.getAllByLabelText(/Acid/)).toHaveLength(1);
+    expect(screen.getByText(/showing 2 of 2 spells/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/Acid/));
+    fireEvent.click(screen.getByRole('button', { name: /Save artificer/ }));
+    await waitFor(() => expect(api.save).toHaveBeenCalledWith('artificer', ['Acid Splash', 'Acid  Splash']));
+  });
+});

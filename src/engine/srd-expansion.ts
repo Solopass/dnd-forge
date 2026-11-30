@@ -1,6 +1,7 @@
 import { CompendiumEntity, MonsterStatMeta } from '../types/compendium';
 import type { ContentPack } from './srd-packs';
 import { AbilityKey } from '../types/core';
+import { srdWeightFor } from './srd-weights';
 
 function wpn(
   id: string,
@@ -17,6 +18,7 @@ function wpn(
     ruleset: '2014',
     category: 'weapon',
     equipped: false,
+    ...(srdWeightFor(name) === undefined ? {} : { weight: srdWeightFor(name) }),
     activities: [
       {
         id: `act-${id}`,
@@ -220,6 +222,7 @@ export const SRD_EXPANSION_PACKS: ContentPack[] = [
         ruleset: '2014',
         category: 'armor',
         equipped: false,
+        weight: srdWeightFor('Padded Armor'),
         acFormula: { base: 11, dexCap: null },
         activities: [],
         entries: ['Light Armor: AC 11 + DEX modifier, Stealth disadvantage.'],

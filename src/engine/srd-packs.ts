@@ -3,6 +3,7 @@ import { AcFormulaRule, CompendiumEntity, CreatureSize, MonsterStatMeta, Passive
 import { AbilityKey, ActionEconomy, Ruleset } from '../types/core';
 import { SRD_EXPANSION_PACKS } from './srd-expansion';
 import { CUSTOM_REPO_CONTENT_PACK } from './custom-content-loader';
+import { srdWeightFor } from './srd-weights';
 
 export interface ContentPack {
   id: string;
@@ -77,6 +78,12 @@ function makeSpell(
   };
 }
 
+/** `{ weight }` from the SRD table for a base weapon/armor/shield name, or nothing when unknown. */
+function weightField(name: string): { weight?: number } {
+  const weight = srdWeightFor(name);
+  return weight === undefined ? {} : { weight };
+}
+
 function makeWeapon(
   id: string,
   name: string,
@@ -96,6 +103,7 @@ function makeWeapon(
     ruleset,
     category: 'weapon',
     equipped: false,
+    ...weightField(name),
     weaponMastery,
     activities: [
       {
@@ -130,6 +138,7 @@ function makeArmor(
     ruleset: '2014',
     category,
     equipped: false,
+    ...weightField(name),
     acFormula: category === 'armor' ? { base, dexCap } : undefined,
     acFlatBonus,
     activities: [],
@@ -278,6 +287,7 @@ function makeGear(
     ruleset: '2014',
     category: opts?.category ?? 'gear',
     equipped: false,
+    ...(opts?.category && opts.category !== 'gear' ? weightField(name) : {}),
     requiresAttunement: opts?.requiresAttunement,
     attuned: false,
     acFormula: opts?.acFormula,

@@ -67,3 +67,27 @@ describe('Free5e class spell lists', () => {
     expect(spellOnClassList(spell!, extractSrdSpellcasterClasses(['Wizard']))).toBe(false);
   });
 });
+
+describe('catch-up for existing Free5e installs', () => {
+  const stored = { id: 'free5e-spl-test-spark', name: 'Test Spark', category: 'spell', source: 'Free5e', ruleset: '2014', entries: ['x'], activities: [] } as never;
+
+  it('returns only the spells whose classes changed, from the list pages alone', async () => {
+    stubGitHub({
+      'Solopass/free5e': {
+        files: { 'en-US/Characters_Codex/06_Spellcasting/Spell_Lists/Testmage_Spells.md': LIST_MD },
+      },
+    });
+    const { fetchFree5eSpellClassPatch } = await import('../campaign-repo-sync');
+    const changed = await fetchFree5eSpellClassPatch([stored]);
+    expect(changed?.map((e) => e.classes)).toEqual([['testmage']]);
+    expect(await fetchFree5eSpellClassPatch(changed!)).toEqual([]);
+  });
+
+  it('returns null when offline so the caller retries later', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('offline');
+    });
+    const { fetchFree5eSpellClassPatch } = await import('../campaign-repo-sync');
+    expect(await fetchFree5eSpellClassPatch([stored])).toBeNull();
+  });
+});

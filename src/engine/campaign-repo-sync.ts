@@ -732,3 +732,30 @@ export async function pushBackupToPrivateRepo(
     cleanToken
   );
 }
+
+/**
+ * Quiet catch-up for installs that synced Free5e before class spell lists were read: fetches only the
+ * `Spell_Lists/*_Spells.md` pages and returns the given Free5e spells with `classes` set (changed ones only).
+ * Returns null when GitHub can't be reached or lists no pages, so the caller can try again later.
+ */
+export async function fetchFree5eSpellClassPatch(
+  spells: readonly CompendiumEntity[],
+  config: ExternalRepoConfig = { owner: 'Solopass', repo: 'free5e', branch: 'main' },
+  token?: string
+): Promise<CompendiumEntity[] | null> {
+  try {
+    const files = await fetchRepoTreePaths(config, token);
+    const listPaths = (files ?? []).filter((p) => free5eSpellListClass(p));
+    if (listPaths.length === 0) return null;
+    const lists: Record<string, string[]> = {};
+    await Promise.all(
+      listPaths.map(async (p) => {
+        lists[free5eSpellListClass(p) as string] = parseSpellListPage(await fetchRepoText(config, p, token));
+      })
+    );
+    const applied = applySpellLists([...spells], lists);
+    return applied.entities.filter((e, i) => JSON.stringify(e.classes ?? []) !== JSON.stringify(spells[i]?.classes ?? []));
+  } catch {
+    return null;
+  }
+}

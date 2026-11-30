@@ -12,7 +12,7 @@ import { ActiveBuffState, RollMode } from '../../types/core';
 import { computeCharacterSheet, syncSpellSlotPools } from '../../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { CUSTOM_REPO_CHARACTERS, loadCustomRepoEntities } from '../../engine/custom-content-loader';
-import { fetchCampaignPackFromGitHub, toInstalledPack } from '../../engine/campaign-repo-sync';
+import { fetchCampaignPackFromGitHub, fetchFree5eSpellClassPatch, toInstalledPack } from '../../engine/campaign-repo-sync';
 import type { InstalledPack } from '../../types/pack';
 import { HouseRulesConfig, readStoredHouseRules, saveHouseRules } from '../../engine/ruleset-config';
 import { syncClassResourcePools } from '../../engine/classes';
@@ -300,6 +300,36 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         const alreadyAutoSynced =
           typeof localStorage !== 'undefined' &&
           localStorage.getItem('sidereroll-free5e-autosynced') === '1';
+        // installs from before class spell lists were read: fetch just those pages once, quietly
+        const CLASSES_FLAG = 'sidereroll-free5e-classes-v1';
+        let classesDone = true;
+        try {
+          classesDone = typeof localStorage === 'undefined' || localStorage.getItem(CLASSES_FLAG) === '1';
+        } catch {
+          // no storage: skip the catch-up
+        }
+        if (active && hasFree5e && !classesDone) {
+          void fetchFree5eSpellClassPatch(refreshed.filter((e) => e.id.startsWith('free5e-') && e.category === 'spell'))
+            .then(async (changed) => {
+              if (!active || changed === null) return;
+              if (changed.length > 0) {
+                await upsertCompendiumEntities(changed, { trackChange: false });
+                setCompendium((prev) => {
+                  const map = new Map(changed.map((e) => [e.id, e]));
+                  return prev.map((e) => map.get(e.id) ?? e);
+                });
+                appendLog(`Free5e: added class spell lists to ${changed.length} spells.`, 'info');
+              }
+              try {
+                localStorage.setItem(CLASSES_FLAG, '1');
+              } catch {
+                // ignore
+              }
+            })
+            .catch(() => {
+              // offline: try again next start
+            });
+        }
         if (active && !hasFree5e && !alreadyAutoSynced) {
           setFree5eSyncing(true);
           void fetchCampaignPackFromGitHub({ owner: 'Solopass', repo: 'free5e', branch: 'main' })

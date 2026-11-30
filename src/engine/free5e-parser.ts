@@ -317,3 +317,56 @@ export function parseFree5eMarkdownBatch(
   const single = parseFree5eMarkdownAuto(md, fallbackCategory, sourceLabel);
   return single ? [single] : [];
 }
+
+/** Path of a Free5e class spell list page (`.../Spell_Lists/Cleric_Spells.md`), or null. */
+export function free5eSpellListClass(path: string): string | null {
+  const m = path.match(/\/06_Spellcasting\/Spell_Lists\/([^/]+?)_Spells\.md$/);
+  return m?.[1] ? m[1].replace(/_/g, ' ').toLowerCase() : null;
+}
+
+/**
+ * Spell names listed on a Free5e class spell list page: every `- [Name](#anchor)` bullet.
+ * Trailing "(concentration)" / "(ritual)" tags and HTML comments are ignored.
+ */
+export function parseSpellListPage(md: string): string[] {
+  const names: string[] = [];
+  const re = /^\s*[-*]\s+\[([^\]]+)\]\(#[^)]*\)/gm;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(md.replace(/<!--[\s\S]*?-->/g, ''))) !== null) {
+    const name = m[1]?.trim();
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
+/**
+ * Sets `classes` on spells whose normalized name appears in a class list. Mutates nothing: returns
+ * new entities, how many spells were touched, and the listed names that matched no spell.
+ */
+export function applySpellLists(
+  entities: CompendiumEntity[],
+  lists: Record<string, string[]>
+): { entities: CompendiumEntity[]; matched: number; unmatched: string[] } {
+  const classesBySlug = new Map<string, Set<string>>();
+  const unmatched: string[] = [];
+  const spellSlugs = new Set(entities.filter((e) => e.category === 'spell').map((e) => slugify(e.name)));
+  for (const [cls, names] of Object.entries(lists)) {
+    for (const name of names) {
+      const slug = slugify(name);
+      let set = classesBySlug.get(slug);
+      if (!set) classesBySlug.set(slug, (set = new Set()));
+      set.add(cls.toLowerCase());
+      if (!spellSlugs.has(slug)) unmatched.push(`${cls}: ${name}`);
+    }
+  }
+  let matched = 0;
+  const out = entities.map((e) => {
+    if (e.category !== 'spell') return e;
+    const add = classesBySlug.get(slugify(e.name));
+    if (!add) return e;
+    const classes = [...new Set([...(e.classes ?? []).map((c) => c.toLowerCase()), ...add])].sort();
+    matched++;
+    return { ...e, classes };
+  });
+  return { entities: out, matched, unmatched };
+}

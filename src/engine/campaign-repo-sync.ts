@@ -11,6 +11,7 @@ import {
 } from './import-pipeline';
 import { PACK_FORMAT_V1, type InstalledPack, type PackManifest } from '../types/pack';
 import { sanitizeImageRef } from './image-ref';
+import { applySpellLists, free5eSpellListClass, parseSpellListPage } from './free5e-parser';
 import {
   FREE5E_PACK_ID,
   assignPackIdentity,
@@ -334,6 +335,32 @@ async function fetchFree5eTreeFromGitHub(
   if (results.length === 0) return null;
   const merged = mergePipelineResults(results, 'free5e-markdown');
 
+  // class spell lists (Spell_Lists/<Class>_Spells.md): the spell pages carry no classes themselves
+  const listWarnings: string[] = [];
+  const listPaths = (files ?? []).filter((p) => free5eSpellListClass(p));
+  if (listPaths.length > 0) {
+    const lists: Record<string, string[]> = {};
+    await Promise.all(
+      listPaths.map(async (p) => {
+        try {
+          lists[free5eSpellListClass(p) as string] = parseSpellListPage(await fetchRepoText(config, p, token));
+        } catch {
+          unreadable.push(p);
+        }
+      })
+    );
+    const applied = applySpellLists(
+      merged.items.map((i) => i.entity),
+      lists
+    );
+    merged.items.forEach((item, idx) => {
+      item.entity = applied.entities[idx] as CompendiumEntity;
+    });
+    listWarnings.push(
+      `Class spell lists: ${applied.matched} spells assigned to classes; ${applied.unmatched.length} listed names matched no spell.`
+    );
+  }
+
   const ref = sha ?? (config.branch?.trim() || 'main');
   const manifest: PackManifest = {
     format: PACK_FORMAT_V1,
@@ -358,7 +385,7 @@ async function fetchFree5eTreeFromGitHub(
     entities,
     characters: [],
     entries: [],
-    warnings: unreadable.map((p) => `${p}: could not be read.`),
+    warnings: [...unreadable.map((p) => `${p}: could not be read.`), ...listWarnings],
     report: buildImportReport(merged, { files: results.length, unreadable, format: 'pack' }),
     unreadable,
     syncedAt: new Date().toISOString(),

@@ -86,6 +86,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const [rollMode, setRollMode] = useState<RollMode>('normal');
 
   const [free5eSyncing, setFree5eSyncing] = useState(false);
+  /** True once the startup load from Dexie / built-in content has finished (or failed). Backups wait for it. */
+  const [startupDone, setStartupDone] = useState(false);
   const [sourcePriority, setSourcePriority] = useState<SourceTier[]>(() => readStoredSourcePriority());
   const updateSourcePriority = useCallback((next: SourceTier[]) => {
     setSourcePriority(next);
@@ -328,6 +330,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         }
       } catch (err) {
         appendLog(`Storage hydration warning: ${String(err)}`, 'warn');
+      } finally {
+        if (active) setStartupDone(true);
       }
     })();
     return () => {
@@ -517,6 +521,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setRollMode,
     free5eSyncing,
     setFree5eSyncing,
+    startupDone,
     sourcePriority,
     updateSourcePriority,
     dupDecisions,

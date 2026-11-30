@@ -10,6 +10,7 @@ import { useLiveTableActions } from './store/live-table';
 import { useBattlemapActions } from './store/battlemap';
 import { useCampaignActions } from './store/campaign';
 import { useCampaignPackActions } from './store/campaign-packs';
+import { useBackupActions } from './store/backup';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -24,6 +25,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const battlemap = useBattlemapActions(core);
   const campaign = useCampaignActions(core);
   const campaignPacks = useCampaignPackActions(core, { updatePack: contentImport.updatePack });
+  const backup = useBackupActions(core, { syncFree5ePack: contentImport.syncFree5ePack });
 
   return {
     rawChar: core.rawChar,
@@ -228,5 +230,12 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     patchAgainstOriginal: contentFixActions.patchAgainstOriginal,
     previewFix: contentFixActions.previewFix,
     searchCompendium: contentImport.searchCompendium,
+    backupStatus: backup.backupStatus,
+    chooseBackupFolder: backup.chooseBackupFolder,
+    resumeBackupFolder: backup.resumeBackupFolder,
+    clearBackupFolder: backup.clearBackupFolder,
+    runBackupNow: backup.runBackupNow,
+    restoreBackupReplace: backup.restoreBackupReplace,
+    requestPersist: backup.requestPersist,
   };
 }

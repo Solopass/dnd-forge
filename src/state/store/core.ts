@@ -18,7 +18,7 @@ import { HouseRulesConfig, readStoredHouseRules, saveHouseRules } from '../../en
 import { syncClassResourcePools } from '../../engine/classes';
 import { createDefaultCampaign } from '../../engine/dm-tools';
 import { migrateCampaignPacks, type TablePack, type TablePackSyncState } from '../../engine/campaign-packs';
-import { LivePeerInfo, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
+import { LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { buildVariantBaseIndex, migrateCharacterVariants } from '../../engine/magic-variants';
 import {
@@ -496,6 +496,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   const onRemoteMessageRef = useRef<(msg: LiveTableMessage) => void>(() => {});
 
+  const onLiveEventRef = useRef<(event: LiveSessionEvent) => void>(() => {});
+
   const persistCampaign = useCallback((updater: (prev: CampaignRecord) => CampaignRecord) => {
     setCampaign((prev) => {
       const next = updater(prev);
@@ -602,6 +604,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     redo,
     clearConsoleLog,
     onRemoteMessageRef,
+    onLiveEventRef,
     persistCampaign,
     playerDisplayChannelRef,
     sharedHandoutRef,

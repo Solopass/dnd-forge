@@ -250,3 +250,78 @@ describe('health and reconnect (step 5)', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('full-state resync (step 6)', () => {
+  const encounter = { id: 'e1', name: 'Goblin ambush', round: 2, activeTurnIndex: 1, combatants: [{ id: 'c1', name: 'Goblin' }], activeEffects: [], log: [] };
+
+  it('tells the host when a player joins and when one asks for a resync, and hands over the seat claim', async () => {
+    const net = new FakeNetwork();
+    const events: LiveSessionEvent[] = [];
+    const host = makeSeat(net, 'DM', { onEvent: (e) => events.push(e) });
+    const ann = makeSeat(net, 'Ann', { playerId: 'pl-ann' });
+    sessions.push(host.session, ann.session);
+    const { peerId } = await connect(host, ann);
+    const joined = events.find((e) => e.type === 'peer_joined');
+    expect(joined && joined.type === 'peer_joined' ? joined.peerId : '').toBe(peerId);
+
+    ann.session.broadcast({ type: 'claim_token', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'c1' });
+    ann.session.broadcast({ type: 'resync_request', senderId: ann.session.senderId, senderName: 'Ann' });
+    await flush(10);
+    const asked = events.find((e) => e.type === 'resync_requested');
+    expect(asked && asked.type === 'resync_requested' ? asked.peerId : '').toBe(peerId);
+    expect(host.session.getSeat(peerId)?.claimedTokenId).toBe('c1');
+    expect(host.received.some((m) => m.type === 'resync_request')).toBe(false);
+  });
+
+  it('delivers a snapshot to exactly one player, including a big battlemap image in chunks', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    const bob = makeSeat(net, 'Bob');
+    sessions.push(host.session, ann.session, bob.session);
+    const { peerId } = await connect(host, ann);
+    await connect(host, bob);
+    const image = `data:image/png;base64,${'B'.repeat(120_000)}`;
+    host.session.sendTo(peerId, {
+      type: 'snapshot',
+      senderId: host.session.senderId,
+      senderName: 'DM',
+      encounter: { ...encounter, map: { imageDataUrl: image, cols: 20, rows: 12, gridFeet: 5, templates: [] } } as never,
+      campaignId: 'camp',
+      packs: [],
+      partyLootGp: 12,
+      partyStash: [],
+      handout: { id: 'h', title: 'Letter', summary: '', body: 'Dear Ann' },
+      yourClaim: 'c1',
+    });
+    await flush(30);
+    const snap = ann.received.find((m) => m.type === 'snapshot');
+    expect(snap && snap.type === 'snapshot' ? snap.encounter.map?.imageDataUrl : '').toBe(image);
+    expect(snap && snap.type === 'snapshot' ? snap.yourClaim : '').toBe('c1');
+    expect(snap && snap.type === 'snapshot' ? snap.handout?.title : '').toBe('Letter');
+    expect(bob.received.some((m) => m.type === 'snapshot')).toBe(false);
+  });
+
+  it('refuses a snapshot a player tries to send', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    const bob = makeSeat(net, 'Bob');
+    sessions.push(host.session, ann.session, bob.session);
+    await connect(host, ann);
+    await connect(host, bob);
+    ann.session.broadcast({ type: 'snapshot', senderId: ann.session.senderId, senderName: 'Ann', encounter: encounter as never, campaignId: 'x', packs: [], partyLootGp: 0, partyStash: [], handout: null, yourClaim: null });
+    await flush(10);
+    expect(host.received.some((m) => m.type === 'snapshot')).toBe(false);
+    expect(bob.received.some((m) => m.type === 'snapshot')).toBe(false);
+  });
+
+  it('rejects a malformed snapshot', async () => {
+    const { parseLiveTableMessage } = await import('../live-protocol');
+    const good = { type: 'snapshot', senderId: 'h', senderName: 'DM', encounter, campaignId: 'c', packs: [], partyLootGp: 0, partyStash: [], handout: null, yourClaim: null };
+    expect(parseLiveTableMessage(good)).not.toBeNull();
+    expect(parseLiveTableMessage({ ...good, packs: [{ owner: 1 }] })).toBeNull();
+    expect(parseLiveTableMessage({ ...good, handout: { id: 1 } })).toBeNull();
+    expect(parseLiveTableMessage({ ...good, encounter: { id: 'x' } })).toBeNull();
+  });
+});

@@ -1,8 +1,8 @@
 import { useCallback, useEffect } from 'react';
-import { MapPingEvent } from '../../types/combat';
+import { CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells } from '../../engine/vtt-vision';
 import { applyEffectWithConcentrationCheck } from '../../engine/combat-machine';
-import { decodeCharacterShareCode, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
+import { decodeCharacterShareCode, LiveSessionEvent, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { tabletopSoundboard } from '../../engine/soundboard';
 import { saveContentFix, saveEncounter } from '../../storage/db';
@@ -32,6 +32,7 @@ export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'im
 export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   const {
     onRemoteMessageRef,
+    onLiveEventRef,
     appendLog,
     pushToast,
     liveStatus,
@@ -57,6 +58,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     contentFixes,
     setContentFixes,
     campaign,
+    sharedHandoutRef,
   } = core;
   const { importSingleCharacter, syncTablePacks, targetAttackCombatants, targetSaveCombatants } = deps;
 
@@ -69,19 +71,117 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     session.broadcast({ type: 'campaign_packs', senderId: session.senderId, senderName: rawChar.name, campaignId: campaign.id, packs });
   };
 
+  /** Player: installs the host's pinned packs (see syncTablePacks). */
+  const applyCampaignPacks = (rawPacks: Array<{ owner: string; repo: string; sha: string }>, campaignId: string, fromName: string) => {
+    const wanted = parseTablePacks(rawPacks);
+    if (wanted.length === 0) return;
+    appendLog(`[LIVE] ${fromName} sent ${wanted.length} campaign pack${wanted.length === 1 ? '' : 's'}.`, 'info');
+    void syncTablePacks(wanted, campaignId);
+  };
+
+  /** Player: takes the DM's encounter as the table's state (and finds or restores this player's token). */
+  const applyRemoteEncounter = (remote: CombatEncounterState, fromName: string, restoredClaim: string | null) => {
+    isApplyingRemoteRef.current = true;
+    try {
+      setEncounter(remote);
+      void saveEncounter(remote);
+      setEncounterList((list) =>
+        list.some((e) => e.id === remote.id) ? list.map((e) => (e.id === remote.id ? remote : e)) : [...list, remote]
+      );
+      setClaimedTokenId((prevClaim) => {
+        if (prevClaim && remote.combatants.some((c) => c.id === prevClaim)) {
+          return prevClaim;
+        }
+        if (restoredClaim && remote.combatants.some((c) => c.id === restoredClaim)) {
+          return restoredClaim;
+        }
+        const matched = remote.combatants.find(
+          (c) =>
+            c.kind === 'pc' &&
+            (c.id === rawChar.id ||
+              c.characterId === rawChar.id ||
+              c.name.toLowerCase() === rawChar.name.toLowerCase())
+        );
+        if (matched) {
+          core.persistCharacter((prevChar) => {
+            const hpChanged =
+              prevChar.hp.current !== matched.hp.current ||
+              prevChar.hp.temp !== matched.hp.temp;
+            const condChanged =
+              prevChar.conditions.length !== matched.conditions.length ||
+              prevChar.conditions.some((cond, idx) => matched.conditions[idx] !== cond);
+            if (!hpChanged && !condChanged) return prevChar;
+            return {
+              ...prevChar,
+              hp: { ...prevChar.hp, current: matched.hp.current, temp: matched.hp.temp },
+              conditions: [...matched.conditions],
+            };
+          });
+        }
+        return matched ? matched.id : prevClaim;
+      });
+      appendLog(`[LIVE] Encounter synced from DM (${fromName}).`, 'info');
+    } finally {
+      setTimeout(() => {
+        isApplyingRemoteRef.current = false;
+      }, 40);
+    }
+  };
+
+  /** Host: everything a player needs to be level with the table (the claim is that player's own seat). */
+  const buildSnapshot = (session: LiveTableSession, yourClaim: string | null): LiveTableMessage => {
+    const handout = sharedHandoutRef.current;
+    return {
+      type: 'snapshot',
+      senderId: session.senderId,
+      senderName: rawCharRef.current.name,
+      encounter: encounterRef.current,
+      campaignId: campaign.id,
+      packs: toTablePacks(campaign.packs),
+      partyLootGp: campaign.partyLootGp ?? 0,
+      partyStash: campaign.partyStash ?? [],
+      handout: handout
+        ? { id: handout.id, title: handout.title, summary: handout.summary, body: handout.body, ...(handout.imageDataUrl ? { imageDataUrl: handout.imageDataUrl } : {}) }
+        : null,
+      yourClaim,
+    };
+  };
+
+  const sendSnapshotTo = (peerId: string) => {
+    const session = liveSessionRef.current;
+    if (!session || session.getState().role !== 'host') return;
+    session.sendTo(peerId, buildSnapshot(session, session.getSeat(peerId)?.claimedTokenId ?? null));
+  };
+
+  onLiveEventRef.current = (event: LiveSessionEvent) => {
+    if (event.type === 'peer_joined') {
+      sendSnapshotTo(event.peerId);
+      appendLog(`[LIVE] ${event.name} ${event.rejoined ? 'rejoined' : 'joined'} the table.`, 'info');
+    } else if (event.type === 'resync_requested') {
+      sendSnapshotTo(event.peerId);
+      appendLog(`[LIVE] ${event.name} asked for a resync.`, 'info');
+    }
+  };
+
   onRemoteMessageRef.current = (msg: LiveTableMessage) => {
     if (msg.type === 'hello') {
-      // a player joined: hand them the campaign's pack list
-      if (msg.role === 'player') sendCampaignPacks(true);
+      // joining is handled by the session (seat) and onLiveEventRef (snapshot)
+      return;
+    }
+
+    if (msg.type === 'snapshot') {
+      if (liveStatus.role !== 'player') return;
+      applyRemoteEncounter(msg.encounter, msg.senderName, msg.yourClaim);
+      applyCampaignPacks(msg.packs, msg.campaignId, msg.senderName);
+      persistCampaign((prev) => ({ ...prev, partyLootGp: msg.partyLootGp, partyStash: msg.partyStash }));
+      setActiveSharedHandout(msg.handout ? { ...msg.handout, senderName: msg.senderName } : null);
+      appendLog(`[LIVE] Table state synced from ${msg.senderName}.`, 'info');
       return;
     }
 
     if (msg.type === 'campaign_packs') {
       if (liveStatus.role !== 'player') return;
-      const wanted = parseTablePacks(msg.packs);
-      if (wanted.length === 0) return;
-      appendLog(`[LIVE] ${msg.senderName} sent ${wanted.length} campaign pack${wanted.length === 1 ? '' : 's'}.`, 'info');
-      void syncTablePacks(wanted, String(msg.campaignId ?? ''));
+      applyCampaignPacks(msg.packs, String(msg.campaignId ?? ''), msg.senderName);
       return;
     }
 
@@ -95,50 +195,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'encounter_state' && liveStatus.role === 'player') {
-      isApplyingRemoteRef.current = true;
-      try {
-        setEncounter(msg.encounter);
-        void saveEncounter(msg.encounter);
-        setEncounterList((list) =>
-          list.some((e) => e.id === msg.encounter.id)
-            ? list.map((e) => (e.id === msg.encounter.id ? msg.encounter : e))
-            : [...list, msg.encounter]
-        );
-        setClaimedTokenId((prevClaim) => {
-          if (prevClaim && msg.encounter.combatants.some((c) => c.id === prevClaim)) {
-            return prevClaim;
-          }
-          const matched = msg.encounter.combatants.find(
-            (c) =>
-              c.kind === 'pc' &&
-              (c.id === rawChar.id ||
-                c.characterId === rawChar.id ||
-                c.name.toLowerCase() === rawChar.name.toLowerCase())
-          );
-          if (matched) {
-            core.persistCharacter((prevChar) => {
-              const hpChanged =
-                prevChar.hp.current !== matched.hp.current ||
-                prevChar.hp.temp !== matched.hp.temp;
-              const condChanged =
-                prevChar.conditions.length !== matched.conditions.length ||
-                prevChar.conditions.some((cond, idx) => matched.conditions[idx] !== cond);
-              if (!hpChanged && !condChanged) return prevChar;
-              return {
-                ...prevChar,
-                hp: { ...prevChar.hp, current: matched.hp.current, temp: matched.hp.temp },
-                conditions: [...matched.conditions],
-              };
-            });
-          }
-          return matched ? matched.id : prevClaim;
-        });
-        appendLog(`[LIVE] Encounter synced from DM (${msg.senderName}).`, 'info');
-      } finally {
-        setTimeout(() => {
-          isApplyingRemoteRef.current = false;
-        }, 40);
-      }
+      applyRemoteEncounter(msg.encounter, msg.senderName, null);
       return;
     }
 
@@ -409,7 +466,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             peers,
           });
         },
-        { playerId: getOrCreateLivePlayerId() }
+        { playerId: getOrCreateLivePlayerId(), onEvent: (event) => onLiveEventRef.current(event) }
       );
     }
     return liveSessionRef.current;
@@ -495,6 +552,28 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     });
     appendLog('Broadcasted current encounter to connected players.', 'info');
   }, [liveStatus.role, appendLog]);
+
+  /** Player: asks the DM for the table's full state again. */
+  const requestResync = useCallback(() => {
+    const session = liveSessionRef.current;
+    if (!session || session.getState().role !== 'player') return;
+    session.broadcast({ type: 'resync_request', senderId: session.senderId, senderName: rawCharRef.current.name });
+    appendLog('Asked the DM for a fresh table snapshot.', 'info');
+  }, [appendLog]);
+
+  /** Host: sends every connected player a fresh snapshot. */
+  const resyncEveryone = () => {
+    const session = liveSessionRef.current;
+    if (!session || session.getState().role !== 'host') return;
+    let sent = 0;
+    for (const peer of session.getState().peers) {
+      if (peer.status === 'lost') continue;
+      sendSnapshotTo(peer.id);
+      sent += 1;
+    }
+    appendLog(`[LIVE] Resynced ${sent} player${sent === 1 ? '' : 's'}.`, 'info');
+    pushToast(`Resynced ${sent} player${sent === 1 ? '' : 's'}`, 'info');
+  };
 
   const shareActiveCharacterToPeers = useCallback(() => {
     const session = liveSessionRef.current;
@@ -628,6 +707,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     completeWebRtcLink,
     disconnectLiveTable,
     pushEncounterToPeers,
+    requestResync,
+    resyncEveryone,
     shareActiveCharacterToPeers,
     claimCombatantToken,
     sendRollRequestToPeers,

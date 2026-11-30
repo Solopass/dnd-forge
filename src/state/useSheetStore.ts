@@ -146,6 +146,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     completeWebRtcLink: liveTable.completeWebRtcLink,
     disconnectLiveTable: liveTable.disconnectLiveTable,
     pushEncounterToPeers: liveTable.pushEncounterToPeers,
+    requestResync: liveTable.requestResync,
+    resyncEveryone: liveTable.resyncEveryone,
     shareActiveCharacterToPeers: liveTable.shareActiveCharacterToPeers,
     consoleLines: core.consoleLines,
     appendLog: core.appendLog,

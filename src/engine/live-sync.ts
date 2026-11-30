@@ -197,6 +197,26 @@ export type LiveTableMessageBody =
       durationRounds?: number;
     }
   | {
+      /** The host's whole table state, sent to a player who just joined or rejoined, or on request. The player applies it as one update. */
+      type: 'snapshot';
+      senderId: string;
+      senderName: string;
+      encounter: CombatEncounterState;
+      campaignId: string;
+      packs: Array<{ owner: string; repo: string; sha: string }>;
+      partyLootGp: number;
+      partyStash: CompendiumEntity[];
+      handout: { id: string; title: string; summary: string; body: string; imageDataUrl?: string } | null;
+      /** The battlemap token this player's seat had claimed (null if none). */
+      yourClaim: string | null;
+    }
+  | {
+      /** Player asks the host for a fresh snapshot. Handled by the host's session, never delivered to the app. */
+      type: 'resync_request';
+      senderId: string;
+      senderName: string;
+    }
+  | {
       /** Link health probe. The receiver answers with `reply: true`; the sender measures the round trip. Handled inside the session. */
       type: 'heartbeat';
       senderId: string;
@@ -297,6 +317,8 @@ interface SignalPayload {
 /** Things the app may want to react to (toasts, sending the new player their snapshot). */
 export type LiveSessionEvent =
   | { type: 'peer_joined'; peerId: string; seatId: string; name: string; rejoined: boolean }
+  /** Host: a player asked for a fresh snapshot. */
+  | { type: 'resync_requested'; peerId: string; seatId: string; name: string }
   /** Host: gave up on a player's connection (the seat stays; a rejoin invite brings them back). */
   | { type: 'peer_lost'; seatId: string; name: string }
   /** Host: a player's connection came back by itself. */
@@ -479,6 +501,13 @@ export class LiveTableSession {
       this.onHeartbeat(linkId, msg);
       return;
     }
+    if (msg.type === 'resync_request') {
+      if (this.role === 'host') {
+        const seat = linkId ? this.seatOfLink(linkId) : undefined;
+        this.emitEvent({ type: 'resync_requested', peerId: linkId ?? msg.senderId, seatId: seat?.seatId ?? msg.senderId, name: msg.senderName });
+      }
+      return;
+    }
     if (linkId && msg.type === 'rtc_restart') {
       void this.onRestartSignal(linkId, msg);
       return;
@@ -506,6 +535,9 @@ export class LiveTableSession {
         this.emitPeers();
         // Reply with our own hello so joining peers immediately see host/others
         this.broadcast(this.helloMessage());
+        if (this.role === 'host' && msg.role === 'player') {
+          this.emitEvent({ type: 'peer_joined', peerId: msg.senderId, seatId: msg.senderId, name: msg.senderName, rejoined: false });
+        }
       }
     }
 

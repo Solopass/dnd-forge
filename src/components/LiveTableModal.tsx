@@ -39,6 +39,8 @@ interface LiveTableModalProps {
   onCompleteWebRtcLink: (peerId: string, replyCode: string) => Promise<void>;
   onDisconnect: () => void;
   onPushEncounter: () => void;
+  onRequestResync?: () => void;
+  onResyncEveryone?: () => void;
   onShareCharacterToPeers: () => void;
   onImportCharacter: (char: RawCharacterState) => Promise<void>;
   onSendRollRequest?: (label: string, kind: 'check' | 'save', abilityOrSkill: string, dc?: number) => void;
@@ -60,6 +62,8 @@ export function LiveTableModal({
   onCompleteWebRtcLink,
   onDisconnect,
   onPushEncounter,
+  onRequestResync,
+  onResyncEveryone,
   onShareCharacterToPeers,
   onImportCharacter,
   onSendRollRequest,
@@ -147,6 +151,16 @@ export function LiveTableModal({
               {liveStatus.role === 'host' && (
                 <button type="button" className="btn btn-primary" onClick={onPushEncounter}>
                   Push Encounter
+                </button>
+              )}
+              {liveStatus.role === 'host' && onResyncEveryone && (
+                <button type="button" className="btn" onClick={onResyncEveryone}>
+                  Resync everyone
+                </button>
+              )}
+              {liveStatus.role === 'player' && onRequestResync && (
+                <button type="button" className="btn" onClick={onRequestResync}>
+                  Resync
                 </button>
               )}
               <button type="button" className="btn" onClick={onShareCharacterToPeers}>

@@ -70,6 +70,31 @@ function isImageUrl(v: unknown): v is string {
   return typeof v === 'string' && v.length <= IMAGE_MAX && /^data:image\/(png|jpe?g|gif|webp|avif);base64,/i.test(v);
 }
 
+function cleanHandout(v: unknown): { id: string; title: string; summary: string; body: string; imageDataUrl?: string } | null {
+  if (!isObj(v)) return null;
+  const id = str(v['id'], ID_MAX);
+  const title = str(v['title'], 300);
+  const summary = str(v['summary'], TEXT_MAX);
+  const body = str(v['body'], BODY_MAX);
+  const image = v['imageDataUrl'];
+  if (id === null || title === null || summary === null || body === null) return null;
+  if (image !== undefined && !isImageUrl(image)) return null;
+  return { id, title, summary, body, ...(image !== undefined ? { imageDataUrl: image } : {}) };
+}
+
+function cleanPacks(v: unknown): Array<{ owner: string; repo: string; sha: string }> | null {
+  if (!arrOfObjects(v, 50)) return null;
+  const out: Array<{ owner: string; repo: string; sha: string }> = [];
+  for (const p of v as Array<Record<string, unknown>>) {
+    const owner = str(p['owner'], 100);
+    const repo = str(p['repo'], 100);
+    const sha = str(p['sha'], 100);
+    if (owner === null || repo === null || sha === null) return null;
+    out.push({ owner, repo, sha });
+  }
+  return out;
+}
+
 type Parsed = LiveTableMessage | null;
 
 /** Validates one raw (already JSON-parsed) message. Returns a cleaned copy, or null if it is not a well-formed Live Table message. */
@@ -124,14 +149,9 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       return { type, ...base, senderName, x, y, color, timestamp };
     }
     case 'handout_show': {
-      const id = str(raw['id'], ID_MAX);
-      const title = str(raw['title'], 300);
-      const summary = str(raw['summary'], TEXT_MAX);
-      const body = str(raw['body'], BODY_MAX);
-      const image = raw['imageDataUrl'];
-      if (senderName === null || id === null || title === null || summary === null || body === null) return null;
-      if (image !== undefined && !isImageUrl(image)) return null;
-      return { type, ...base, senderName, id, title, summary, body, ...(image !== undefined ? { imageDataUrl: image } : {}) };
+      const h = cleanHandout(raw);
+      if (senderName === null || !h) return null;
+      return { type, ...base, senderName, ...h };
     }
     case 'handout_hide':
       return { type, ...base };
@@ -207,11 +227,9 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
     }
     case 'campaign_packs': {
       const campaignId = str(raw['campaignId'], ID_MAX);
-      const packs = raw['packs'];
-      if (senderName === null || campaignId === null || !arrOfObjects(packs, 50)) return null;
-      const clean = (packs as Array<Record<string, unknown>>).map((p) => ({ owner: p['owner'], repo: p['repo'], sha: p['sha'] }));
-      if (!clean.every((p) => typeof p.owner === 'string' && typeof p.repo === 'string' && typeof p.sha === 'string' && p.owner.length < 100 && p.repo.length < 100 && p.sha.length < 100)) return null;
-      return { type, ...base, senderName, campaignId, packs: clean as Array<{ owner: string; repo: string; sha: string }> };
+      const packs = cleanPacks(raw['packs']);
+      if (senderName === null || campaignId === null || !packs) return null;
+      return { type, ...base, senderName, campaignId, packs };
     }
     case 'claim_token': {
       const combatantId = str(raw['combatantId'], ID_MAX);
@@ -238,6 +256,21 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || !targetIds || effectName === null || sourceCombatantId === null || typeof raw['isConcentration'] !== 'boolean' || durationRounds === null) return null;
       return { type, ...base, senderName, targetIds, effectName, sourceCombatantId, isConcentration: raw['isConcentration'], ...(durationRounds !== undefined ? { durationRounds } : {}) };
     }
+    case 'snapshot': {
+      const campaignId = str(raw['campaignId'], ID_MAX);
+      const packs = cleanPacks(raw['packs']);
+      const partyLootGp = num(raw['partyLootGp']);
+      const handoutRaw = raw['handout'];
+      const handout = handoutRaw === null || handoutRaw === undefined ? null : cleanHandout(handoutRaw);
+      const yourClaim = raw['yourClaim'] === null || raw['yourClaim'] === undefined ? null : str(raw['yourClaim'], ID_MAX);
+      if (senderName === null || campaignId === null || !packs || partyLootGp === null) return null;
+      if (!isEncounterShape(raw['encounter']) || !isStashShape(raw['partyStash'])) return null;
+      if ((handoutRaw !== null && handoutRaw !== undefined && !handout) || (raw['yourClaim'] != null && yourClaim === null)) return null;
+      return { type, ...base, senderName, encounter: raw['encounter'] as never, campaignId, packs, partyLootGp, partyStash: raw['partyStash'] as never, handout, yourClaim };
+    }
+    case 'resync_request':
+      if (senderName === null) return null;
+      return { type, ...base, senderName };
     case 'heartbeat': {
       const seq = num(raw['seq']);
       const sentAt = num(raw['sentAt']);
@@ -334,6 +367,7 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'roll_request',
   'initiative_alert',
   'door_toggle',
+  'snapshot',
 ]);
 
 /** Player messages the host forwards to the other players, so everyone at the table sees them. */

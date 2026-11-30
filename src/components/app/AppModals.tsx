@@ -355,6 +355,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onCompleteWebRtcLink={store.completeWebRtcLink}
           onDisconnect={store.disconnectLiveTable}
           onPushEncounter={store.pushEncounterToPeers}
+          onRequestResync={store.requestResync}
+          onResyncEveryone={store.resyncEveryone}
           onShareCharacterToPeers={store.shareActiveCharacterToPeers}
           onImportCharacter={store.importSingleCharacter}
           onSendRollRequest={store.sendRollRequestToPeers}

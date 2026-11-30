@@ -14,6 +14,7 @@ import { normalizeCr } from '../../engine/encounter-math';
 import { advanceTurn, dropConcentrationForCombatant, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
 import { db, saveCharacter, saveEncounter } from '../../storage/db';
+import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
 import type { useCharacterActions } from './character';
 
@@ -384,6 +385,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         return;
       }
       await db.encounters.delete(encounterId);
+      noteDataChanged();
       const remaining = encounterList.filter((e) => e.id !== encounterId);
       setEncounterList(remaining);
       if (encounter.id === encounterId && remaining[0]) {

@@ -7,6 +7,7 @@ import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { computeFixedMaxHp, syncClassResourcePools } from '../../engine/classes';
 import { advanceWorldClock, createDefaultCampaign, getXpForNextLevel, ShopItem } from '../../engine/dm-tools';
 import { db, saveCampaign, saveCharacter } from '../../storage/db';
+import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
 
 export function useCampaignActions(core: StoreCore) {
@@ -59,6 +60,7 @@ export function useCampaignActions(core: StoreCore) {
         return;
       }
       await db.campaigns.delete(campaignId);
+      noteDataChanged();
       const remaining = campaignList.filter((c) => c.id !== campaignId);
       setCampaignList(remaining);
       if (campaign.id === campaignId && remaining[0]) {

@@ -6,6 +6,7 @@ import { BattlemapScene, CombatEncounterState } from '../types/combat';
 import { nearGroupId, type DuplicateDecision } from '../engine/compendium-dedupe';
 import type { ContentFix } from '../types/content-fix';
 import type { InstalledPack } from '../types/pack';
+import { noteDataChanged } from './change-tracker';
 
 export const CURRENT_SCHEMA_VERSION = 6;
 
@@ -148,45 +149,55 @@ export const db = new DndForgeDatabase();
 export async function saveCharacter(character: RawCharacterState): Promise<void> {
   const cleanPayload = structuredClone(character);
   await db.characters.put(cleanPayload);
+  noteDataChanged();
 }
 
 export async function saveEncounter(encounter: CombatEncounterState): Promise<void> {
   const cleanPayload = structuredClone(encounter);
   await db.encounters.put(cleanPayload);
+  noteDataChanged();
 }
 
 export async function saveCampaign(campaign: CampaignRecord): Promise<void> {
   const cleanPayload = structuredClone(campaign);
   await db.campaigns.put(cleanPayload);
+  noteDataChanged();
 }
 
 export async function saveScene(scene: BattlemapScene): Promise<void> {
   const cleanPayload = structuredClone(scene);
   await db.scenes.put(cleanPayload);
+  noteDataChanged();
 }
 
 export async function saveDuplicateDecision(decision: DuplicateDecision): Promise<void> {
   await db.dupDecisions.put(structuredClone(decision));
+  noteDataChanged();
 }
 
 export async function deleteDuplicateDecision(id: string): Promise<void> {
   await db.dupDecisions.delete(id);
+  noteDataChanged();
 }
 
 export async function saveContentFix(fix: ContentFix): Promise<void> {
   await db.contentFixes.put(structuredClone(fix));
+  noteDataChanged();
 }
 
 export async function saveContentFixes(fixes: ContentFix[]): Promise<void> {
   if (fixes.length > 0) await db.contentFixes.bulkPut(structuredClone(fixes));
+  noteDataChanged();
 }
 
 export async function deleteContentFix(id: string): Promise<void> {
   await db.contentFixes.delete(id);
+  noteDataChanged();
 }
 
 export async function savePack(pack: InstalledPack): Promise<void> {
   await db.packs.put(structuredClone(pack));
+  noteDataChanged();
 }
 
 /**
@@ -203,6 +214,7 @@ export async function removePackFromDb(packId: string): Promise<string[]> {
     await db.packs.delete(packId);
     if (owned.length > 0) await markOrphans(new Set(owned), true);
   });
+  noteDataChanged();
   return removed;
 }
 
@@ -281,14 +293,17 @@ export async function markOrphans(entityIds: ReadonlySet<string>, orphaned: bool
 
 export async function deleteSceneRecord(sceneId: string): Promise<void> {
   await db.scenes.delete(sceneId);
+  noteDataChanged();
 }
 
-export async function upsertCompendiumEntities(entities: CompendiumEntity[]): Promise<number> {
+/** `trackChange: false` for rebuildable writes (built-in content, Free5e auto-sync) that must not count as the person's edits. */
+export async function upsertCompendiumEntities(entities: CompendiumEntity[], options: { trackChange?: boolean } = {}): Promise<number> {
   const indexed: IndexedCompendiumRecord[] = entities.map((item) => ({
     ...structuredClone(item),
     searchTokens: buildSearchTokens(item),
   }));
   await db.compendium.bulkPut(indexed);
+  if (options.trackChange !== false) noteDataChanged();
   return indexed.length;
 }
 
@@ -440,6 +455,7 @@ export async function importBackupBundle(
       await db.packs.bulkPut(structuredClone(validPacks));
     }
   });
+  noteDataChanged();
 
   return {
     importedCharacters: validCharacters.length,

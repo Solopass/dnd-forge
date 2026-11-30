@@ -242,7 +242,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           setRawChar(combined[0]!);
         } else {
           await saveCharacter(initialCharacter);
-          await upsertCompendiumEntities(initialCharacter.items);
+          await upsertCompendiumEntities(initialCharacter.items, { trackChange: false });
           for (const rc of CUSTOM_REPO_CHARACTERS) {
             await saveCharacter(rc);
           }
@@ -285,7 +285,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         const basePackEntities = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities);
         const customRepoEntities = await loadCustomRepoEntities();
         const combinedEntities = [...basePackEntities, ...customRepoEntities];
-        await upsertCompendiumEntities(combinedEntities);
+        await upsertCompendiumEntities(combinedEntities, { trackChange: false });
         await removeFree5eIndexJunk();
         const refreshed = await db.compendium.toArray();
         if (active && refreshed.length > 0) {
@@ -303,7 +303,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           void fetchCampaignPackFromGitHub({ owner: 'Solopass', repo: 'free5e', branch: 'main' })
             .then(async (res) => {
               if (!active || res.entities.length === 0) return;
-              await upsertCompendiumEntities(res.entities);
+              await upsertCompendiumEntities(res.entities, { trackChange: false });
               const packRecord = toInstalledPack(res, { owner: 'Solopass', repo: 'free5e', branch: 'main' });
               await savePack(packRecord);
               setPacks((prev) => [...prev.filter((p) => p.id !== packRecord.id), packRecord]);

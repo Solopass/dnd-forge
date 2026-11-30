@@ -11,6 +11,7 @@ import { buildCharacterFromPreset, buildSubclassGrantEntities, NewCharacterPrese
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
 import { playTableSound } from '../../engine/sound';
 import { db, saveCharacter } from '../../storage/db';
+import { noteDataChanged } from '../../storage/change-tracker';
 import type { LevelUpPlanInput } from './types';
 import type { StoreCore } from './core';
 
@@ -93,6 +94,7 @@ export function useCharacterActions(core: StoreCore) {
         return;
       }
       await db.characters.delete(characterId);
+      noteDataChanged();
       const remaining = characterList.filter((c) => c.id !== characterId);
       setCharacterList(remaining);
       if (rawChar.id === characterId && remaining[0]) {

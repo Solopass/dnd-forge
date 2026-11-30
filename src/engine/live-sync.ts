@@ -3,6 +3,7 @@ import { CombatEncounterState } from '../types/combat';
 import { Activity, CompendiumEntity } from '../types/compendium';
 import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
+import { createWebRtcTransport, type LiveLink, type LiveSdp, type LiveTransport } from './live-transport';
 
 export type LiveTableRole = 'idle' | 'host' | 'player';
 
@@ -245,28 +246,21 @@ export function decodeCharacterShareCode(rawInput: string): RawCharacterState {
   return parsed;
 }
 
-function waitForIceGathering(pc: RTCPeerConnection, timeoutMs = 2500): Promise<void> {
-  if (pc.iceGatheringState === 'complete') return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      pc.removeEventListener('icegatheringstatechange', onChange);
-      resolve();
-    }, timeoutMs);
-    const onChange = () => {
-      if (pc.iceGatheringState === 'complete') {
-        clearTimeout(timer);
-        pc.removeEventListener('icegatheringstatechange', onChange);
-        resolve();
-      }
-    };
-    pc.addEventListener('icegatheringstatechange', onChange);
-  });
-}
-
 interface SignalPayload {
-  sdp: RTCSessionDescriptionInit;
+  sdp: LiveSdp;
   senderId: string;
   senderName: string;
+}
+
+export interface LiveSessionOptions {
+  /** Where the WebRTC part runs. Default: the browser's RTCPeerConnection. Tests pass an in-memory fake. */
+  transport?: LiveTransport;
+}
+
+interface LinkEntry {
+  id: string;
+  link: LiveLink;
+  name: string;
 }
 
 export class LiveTableSession {
@@ -275,18 +269,21 @@ export class LiveTableSession {
   private roomCode = '';
   private displayName = 'Adventurer';
   private bc: BroadcastChannel | null = null;
-  private peerConnections = new Map<string, { pc: RTCPeerConnection; dc: RTCDataChannel | null; name: string }>();
+  private links = new Map<string, LinkEntry>();
   private peers = new Map<string, LivePeerInfo>();
+  private transport: LiveTransport;
   private onMessageCb: (msg: LiveTableMessage) => void;
   private onPeersChangeCb: (peers: LivePeerInfo[]) => void;
 
   constructor(
     onMessage: (msg: LiveTableMessage) => void,
-    onPeersChange: (peers: LivePeerInfo[]) => void
+    onPeersChange: (peers: LivePeerInfo[]) => void,
+    options: LiveSessionOptions = {}
   ) {
     this.senderId = `peer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     this.onMessageCb = onMessage;
     this.onPeersChangeCb = onPeersChange;
+    this.transport = options.transport ?? createWebRtcTransport();
   }
 
   getState(): { role: LiveTableRole; roomCode: string; peers: LivePeerInfo[] } {
@@ -301,12 +298,20 @@ export class LiveTableSession {
     this.onPeersChangeCb(Array.from(this.peers.values()));
   }
 
-  private handleIncomingRaw(data: unknown) {
+  private handleIncomingRaw(data: unknown, linkId?: string) {
     if (typeof data !== 'object' || data === null) return;
     const msg = data as Partial<LiveTableMessage>;
     if (!msg.senderId || msg.senderId === this.senderId || !msg.type) return;
 
-    if (msg.type === 'hello' && typeof msg.senderName === 'string') {
+    if (linkId && msg.type === 'hello' && typeof msg.senderName === 'string') {
+      // a hello over a direct link names that link's peer; it never creates a second (local) peer
+      const entry = this.links.get(linkId);
+      if (entry) {
+        entry.name = msg.senderName;
+        this.peers.set(linkId, { id: linkId, name: msg.senderName, transport: 'webrtc' });
+        this.emitPeers();
+      }
+    } else if (!linkId && msg.type === 'hello' && typeof msg.senderName === 'string') {
       const existing = this.peers.get(msg.senderId);
       if (!existing) {
         this.peers.set(msg.senderId, {
@@ -352,67 +357,60 @@ export class LiveTableSession {
     return cleanCode;
   }
 
-  private attachDataChannel(peerId: string, dc: RTCDataChannel, peerName: string) {
-    const entry = this.peerConnections.get(peerId);
-    if (entry) entry.dc = dc;
+  private newLink(peerId: string, name: string): LiveLink {
+    const link = this.transport.createLink({
+      onOpen: () => {
+        this.peers.set(peerId, { id: peerId, name: this.links.get(peerId)?.name ?? name, transport: 'webrtc' });
+        this.emitPeers();
+        this.sendOn(peerId, {
+          type: 'hello',
+          senderId: this.senderId,
+          senderName: this.displayName,
+          role: this.role === 'host' ? 'host' : 'player',
+        });
+      },
+      onMessage: (raw) => {
+        try {
+          this.handleIncomingRaw(JSON.parse(raw), peerId);
+        } catch {
+          // ignore malformed message
+        }
+      },
+      onClose: () => {
+        this.peers.delete(peerId);
+        this.emitPeers();
+      },
+      onState: () => {},
+    });
+    this.links.set(peerId, { id: peerId, link, name });
+    return link;
+  }
 
-    dc.onopen = () => {
-      this.peers.set(peerId, { id: peerId, name: peerName, transport: 'webrtc' });
-      this.emitPeers();
-      try {
-        dc.send(
-          JSON.stringify({
-            type: 'hello',
-            senderId: this.senderId,
-            senderName: this.displayName,
-            role: this.role === 'host' ? 'host' : 'player',
-          } satisfies LiveTableMessage)
-        );
-      } catch {
-        // ignore transient open failure
-      }
-    };
+  private sendOn(peerId: string, msg: LiveTableMessage) {
+    const entry = this.links.get(peerId);
+    if (!entry?.link.isOpen) return;
+    try {
+      entry.link.send(JSON.stringify(msg));
+    } catch {
+      // ignore transient write failure
+    }
+  }
 
-    dc.onmessage = (ev: MessageEvent<string>) => {
-      try {
-        const parsed: unknown = JSON.parse(ev.data);
-        this.handleIncomingRaw(parsed);
-      } catch {
-        // ignore malformed message
-      }
-    };
-
-    dc.onclose = () => {
-      this.peers.delete(peerId);
-      this.emitPeers();
-    };
+  private requireTransport() {
+    if (!this.transport.isSupported()) {
+      throw new Error('WebRTC RTCPeerConnection is not supported in this browser.');
+    }
   }
 
   async createWebRtcInvite(displayName: string): Promise<{ peerId: string; inviteCode: string }> {
-    if (typeof RTCPeerConnection === 'undefined') {
-      throw new Error('WebRTC RTCPeerConnection is not supported in this browser.');
-    }
+    this.requireTransport();
     if (this.role === 'idle') this.role = 'host';
     this.displayName = displayName.trim() || 'DM Host';
 
     const peerId = `rtc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-    const dc = pc.createDataChannel('dnd-forge');
-    this.peerConnections.set(peerId, { pc, dc, name: 'Remote Player' });
-    this.attachDataChannel(peerId, dc, 'Remote Player');
-
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    await waitForIceGathering(pc);
-
-    if (!pc.localDescription) {
-      throw new Error('Failed to gather WebRTC offer SDP.');
-    }
-    const payload: SignalPayload = {
-      sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
-      senderId: this.senderId,
-      senderName: this.displayName,
-    };
+    const link = this.newLink(peerId, 'Remote Player');
+    const sdp = await link.createOffer();
+    const payload: SignalPayload = { sdp, senderId: this.senderId, senderName: this.displayName };
     return { peerId, inviteCode: `DFO1:${toBase64Url(JSON.stringify(payload))}` };
   }
 
@@ -420,9 +418,7 @@ export class LiveTableSession {
     inviteCode: string,
     displayName: string
   ): Promise<{ peerId: string; replyCode: string }> {
-    if (typeof RTCPeerConnection === 'undefined') {
-      throw new Error('WebRTC RTCPeerConnection is not supported in this browser.');
-    }
+    this.requireTransport();
     const clean = inviteCode.trim();
     const body = clean.startsWith('DFO1:') ? clean.slice(5) : clean;
     let decoded: SignalPayload;
@@ -437,32 +433,14 @@ export class LiveTableSession {
     this.displayName = displayName.trim() || 'Remote Player';
 
     const peerId = decoded.senderId || `rtc-${Date.now().toString(36)}`;
-    const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
-    const peerName = decoded.senderName || 'DM Host';
-    this.peerConnections.set(peerId, { pc, dc: null, name: peerName });
-
-    pc.ondatachannel = (ev: RTCDataChannelEvent) => {
-      this.attachDataChannel(peerId, ev.channel, peerName);
-    };
-
-    await pc.setRemoteDescription(decoded.sdp);
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await waitForIceGathering(pc);
-
-    if (!pc.localDescription) {
-      throw new Error('Failed to gather WebRTC answer SDP.');
-    }
-    const replyPayload: SignalPayload = {
-      sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
-      senderId: this.senderId,
-      senderName: this.displayName,
-    };
+    const link = this.newLink(peerId, decoded.senderName || 'DM Host');
+    const sdp = await link.acceptOffer(decoded.sdp);
+    const replyPayload: SignalPayload = { sdp, senderId: this.senderId, senderName: this.displayName };
     return { peerId, replyCode: `DFA1:${toBase64Url(JSON.stringify(replyPayload))}` };
   }
 
   async completeWebRtcLink(peerId: string, replyCode: string): Promise<void> {
-    const entry = this.peerConnections.get(peerId);
+    const entry = this.links.get(peerId);
     if (!entry) throw new Error('No matching pending WebRTC invite found.');
     const clean = replyCode.trim();
     const body = clean.startsWith('DFA1:') ? clean.slice(5) : clean;
@@ -477,7 +455,7 @@ export class LiveTableSession {
     if (decoded.senderName) {
       entry.name = decoded.senderName;
     }
-    await entry.pc.setRemoteDescription(decoded.sdp);
+    await entry.link.acceptAnswer(decoded.sdp);
   }
 
   broadcast(msg: LiveTableMessage) {
@@ -489,10 +467,10 @@ export class LiveTableSession {
       }
     }
     const serialized = JSON.stringify(msg);
-    for (const { dc } of this.peerConnections.values()) {
-      if (dc && dc.readyState === 'open') {
+    for (const { link } of this.links.values()) {
+      if (link.isOpen) {
         try {
-          dc.send(serialized);
+          link.send(serialized);
         } catch {
           // ignore open channel write failure
         }
@@ -505,15 +483,8 @@ export class LiveTableSession {
       this.bc.close();
       this.bc = null;
     }
-    for (const { pc, dc } of this.peerConnections.values()) {
-      try {
-        dc?.close();
-        pc.close();
-      } catch {
-        // ignore
-      }
-    }
-    this.peerConnections.clear();
+    for (const { link } of this.links.values()) link.close();
+    this.links.clear();
     this.peers.clear();
     this.role = 'idle';
     this.roomCode = '';

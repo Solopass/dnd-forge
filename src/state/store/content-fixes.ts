@@ -8,6 +8,7 @@ import {
   exportFixesFile,
   hashEntity,
   parseFixesFile,
+  patchMapToFixes,
   type FixFile,
 } from '../../engine/content-fixes';
 import { deleteContentFix, saveContentFix, saveContentFixes } from '../../storage/db';
@@ -111,7 +112,11 @@ export function useContentFixActions(core: StoreCore) {
       } catch {
         return { imported: 0, skipped: ['Not valid JSON.'] };
       }
-      const { fixes, skipped } = parseFixesFile(raw, new Set(contentFixes.map((f) => f.id)));
+      // a fixes file, or the plain patch map `{ "<entity id>": { "weight": 1 } }` that content:gaps / content:patch use
+      const isFixesFile = Array.isArray(raw) || Array.isArray((raw as { fixes?: unknown } | null)?.fixes);
+      const { fixes, skipped } = isFixesFile
+        ? parseFixesFile(raw, new Set(contentFixes.map((f) => f.id)))
+        : patchMapToFixes(raw, compendium);
       await saveContentFixes(fixes);
       setContentFixes((prev) => [...prev, ...fixes]);
       if (fixes.length > 0) {
@@ -120,7 +125,7 @@ export function useContentFixActions(core: StoreCore) {
       }
       return { imported: fixes.length, skipped };
     },
-    [contentFixes, setContentFixes, appendLog, pushToast]
+    [contentFixes, compendium, setContentFixes, appendLog, pushToast]
   );
 
   /** For the editor's "Edit then approve": the patch that turns the original into `edited`. */

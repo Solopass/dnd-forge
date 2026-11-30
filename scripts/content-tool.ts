@@ -6,6 +6,8 @@ import { analyzePackFiles, formatPackDoctor } from '../src/engine/import-pipelin
 import { normalizeCustomEntity } from '../src/engine/custom-content-loader';
 import { buildQualityReport, summarizeQuality } from '../src/engine/content-quality';
 import { collectIds, fixPackJson, SAFE_REPAIR_CODES, type SafeRepairCode } from '../src/engine/pack-autofix';
+import { applyFixFileToPackFiles, loadPackEntities, patchPackFiles, type PatchResult } from '../src/engine/pack-patch';
+import { GAP_CODES, countGaps, findGapRows, formatGapLine, type GapRow } from '../src/engine/pack-gaps';
 import { CompendiumEntity, ItemCategory } from '../src/types/compendium';
 
 export interface ValidationIssue {
@@ -184,6 +186,59 @@ export async function runPackDoctor(dir: string): Promise<{ code: number; lines:
   return { code: failed ? 1 : 0, lines };
 }
 
+/** `content:gaps`: one short line per gap, capped (default 60 lines) with a "N more" count. */
+export async function runPackGaps(dir: string, opts: { codes?: string[]; limit?: number; json?: boolean } = {}): Promise<{ lines: string[]; rows: GapRow[]; total: number }> {
+  const files = readPackFiles(dir);
+  const { entities, packId } = await loadPackEntities(files, path.basename(path.resolve(dir)));
+  const codes = opts.codes && opts.codes.length > 0 ? opts.codes : [...GAP_CODES];
+  // most useful gaps first: the order of GAP_CODES, entries in pack order within a code
+  const order = (c: string) => { const i = (GAP_CODES as readonly string[]).indexOf(c); return i < 0 ? GAP_CODES.length : i; };
+  const all = findGapRows(entities, codes).sort((x, y) => order(x.code) - order(y.code));
+  const limit = opts.limit === undefined ? 60 : opts.limit;
+  const shown = limit > 0 ? all.slice(0, limit) : all;
+  if (opts.json) return { lines: [JSON.stringify(shown, null, 2)], rows: shown, total: all.length };
+  const counts = countGaps(all);
+  const lines = [`Gaps in ${packId}: ${all.length} (${Object.entries(counts).map(([c, n]) => `${c} ${n}`).join(', ') || 'none'}) - id | category | name | code | detail`];
+  for (const r of shown) lines.push(formatGapLine(r));
+  if (all.length > shown.length) lines.push(`... ${all.length - shown.length} more (raise --limit, or narrow with --code)`);
+  return { lines, rows: shown, total: all.length };
+}
+
+/** Writes the changed files of a patch result (unless dry-run) and returns the short summary (10 lines at most). */
+export function summarizePatch(res: PatchResult, dir: string, dryRun: boolean, extra: string[] = []): string[] {
+  const changed = Object.keys(res.changedFiles).sort();
+  if (!dryRun) for (const f of changed) fs.writeFileSync(path.join(dir, f), res.changedFiles[f] ?? '', 'utf8');
+  const lines = [...extra];
+  lines.push(`${dryRun ? 'Dry run: would apply' : 'Applied'} ${res.applied.length}, rejected ${res.rejected.length}; ${changed.length} file(s) ${dryRun ? 'would change' : 'changed'}${changed.length ? `: ${changed.slice(0, 4).join(', ')}${changed.length > 4 ? ', ...' : ''}` : ''}`);
+  for (const r of res.rejected.slice(0, 5)) lines.push(`Rejected ${r.id}: ${r.reason}`);
+  if (res.rejected.length > 5) lines.push(`... ${res.rejected.length - 5} more rejected`);
+  lines.push(`Score (average of ${res.entityCount} entries): ${res.scoreBefore.toFixed(1)} -> ${res.scoreAfter.toFixed(1)}${dryRun ? ' (not written)' : ''}`);
+  return lines.slice(0, 10);
+}
+
+export async function runPackPatch(dir: string, patchFile: string, dryRun: boolean): Promise<{ lines: string[]; code: number }> {
+  let patches: unknown;
+  try {
+    patches = JSON.parse(fs.readFileSync(patchFile, 'utf8').replace(/^\ufeff/, ''));
+  } catch (err) {
+    return { lines: [`Cannot read the patch file ${patchFile}: ${err instanceof Error ? err.message : String(err)}`], code: 1 };
+  }
+  const res = await patchPackFiles(readPackFiles(dir), patches, path.basename(path.resolve(dir)));
+  return { lines: summarizePatch(res, dir, dryRun), code: res.applied.length === 0 && res.rejected.length > 0 ? 1 : 0 };
+}
+
+export async function runApplyFixes(dir: string, fixFile: string, dryRun: boolean): Promise<{ lines: string[]; code: number }> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(fixFile, 'utf8').replace(/^\ufeff/, ''));
+  } catch (err) {
+    return { lines: [`Cannot read the fixes file ${fixFile}: ${err instanceof Error ? err.message : String(err)}`], code: 1 };
+  }
+  const res = await applyFixFileToPackFiles(readPackFiles(dir), raw, path.basename(path.resolve(dir)));
+  const head = `Fixes: ${res.fixesUsed} approved fix(es) for this pack used, ${res.notApproved} not approved, ${res.otherPack} for other packs.`;
+  return { lines: summarizePatch(res, dir, dryRun, [head]), code: res.applied.length === 0 && res.rejected.length > 0 ? 1 : 0 };
+}
+
 /** Everything `content:report` needs about a pack folder. */
 export async function loadPackFolder(dir: string) {
   return analyzePackFiles(readPackFiles(dir), path.basename(path.resolve(dir)));
@@ -318,6 +373,46 @@ async function runCli() {
     process.exit(0);
   }
 
+  if (cmd === 'gaps' || cmd === 'patch' || cmd === 'apply-fixes') {
+    const flagsWithValue = new Set(['--pack', '--code', '--limit']);
+    const positional: string[] = [];
+    for (let i = 1; i < args.length; i++) {
+      if (flagsWithValue.has(args[i]!)) i++;
+      else if (!args[i]!.startsWith('--')) positional.push(args[i]!);
+    }
+    const dir = args[args.indexOf('--pack') + 1];
+    const usage = {
+      gaps: 'Usage: bun run content:gaps --pack <folder> [--code item-no-weight,spell-no-classes] [--limit N] [--json]',
+      patch: 'Usage: bun run content:patch --pack <folder> <patches.json> [--dry-run]',
+      'apply-fixes': 'Usage: bun run content:apply-fixes --pack <folder> <fixes.json> [--dry-run]',
+    }[cmd];
+    if (!args.includes('--pack') || !dir || dir.startsWith('--') || (cmd !== 'gaps' && !positional[0])) {
+      console.error(usage);
+      process.exit(1);
+    }
+    const resolvedPackDir = path.resolve(dir);
+    if (!fs.existsSync(resolvedPackDir) || !fs.statSync(resolvedPackDir).isDirectory()) {
+      console.error(`Error: Pack folder not found or is not a directory: ${resolvedPackDir}`);
+      process.exit(1);
+    }
+    if (cmd === 'gaps') {
+      const codeIdx = args.indexOf('--code');
+      const limitIdx = args.indexOf('--limit');
+      const limit = limitIdx >= 0 ? Number(args[limitIdx + 1]) : undefined;
+      const res = await runPackGaps(resolvedPackDir, {
+        ...(codeIdx >= 0 && args[codeIdx + 1] ? { codes: args[codeIdx + 1]!.split(',').map((c) => c.trim()).filter(Boolean) } : {}),
+        ...(limit !== undefined && Number.isFinite(limit) ? { limit } : {}),
+        json: args.includes('--json'),
+      });
+      for (const line of res.lines) console.log(line);
+      process.exit(0);
+    }
+    const dryRun = args.includes('--dry-run');
+    const res = cmd === 'patch' ? await runPackPatch(resolvedPackDir, path.resolve(positional[0]!), dryRun) : await runApplyFixes(resolvedPackDir, path.resolve(positional[0]!), dryRun);
+    for (const line of res.lines) console.log(line);
+    process.exit(res.code);
+  }
+
   if (cmd === 'validate' && args.includes('--pack')) {
     const dir = args[args.indexOf('--pack') + 1];
     if (!dir || dir.startsWith('--')) {
@@ -351,7 +446,7 @@ async function runCli() {
     return;
   }
 
-  console.error(`Unknown command "${cmd}". Use "validate" or "report".`);
+  console.error(`Unknown command "${cmd}". Use validate, report, gaps, patch or apply-fixes.`);
   process.exit(1);
 }
 

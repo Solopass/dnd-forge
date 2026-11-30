@@ -317,3 +317,73 @@ export function parseFixesFile(
   });
   return { fixes, skipped };
 }
+
+// ---------------------------------------------------------------- patch maps
+
+/**
+ * True for a patch path that `applyPatch` would apply: a top-level content field, `monsterMeta.<k>` or
+ * `activities.<id>.<k>`. Never the id, sheet-copy state or pack provenance.
+ */
+export function isPatchablePath(path: string): boolean {
+  const parts = path.split('.');
+  const head = parts[0] ?? '';
+  if (head === 'activities') return parts.length >= 3 && parts.slice(1).every(Boolean);
+  if (head === 'monsterMeta') return parts.length === 2 && !!parts[1];
+  return parts.length === 1 && !!head && head !== 'id' && !NON_CONTENT_FIELDS.has(head) && !head.startsWith('pack') && head !== 'searchTokens';
+}
+
+/**
+ * The AI-friendly patch map `{ "<entity id>": { "weight": 1 } }` as proposed fixes, one per entry that exists in
+ * `entities` (the same mapping `content:patch` and `content:apply-fixes` use for files). Unknown ids and bad paths are skipped with a reason.
+ */
+export function patchMapToFixes(
+  raw: unknown,
+  entities: readonly CompendiumEntity[],
+  author = 'Imported patch',
+  now = new Date()
+): { fixes: ContentFix[]; skipped: string[] } {
+  const fixes: ContentFix[] = [];
+  const skipped: string[] = [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { fixes, skipped: ['Not a patch map (expected {"<entity id>": {"field": value}}).'] };
+  const byId = new Map(entities.map((e) => [e.id, e]));
+  let n = 0;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (id === 'spellLists') {
+      skipped.push('spellLists: belongs in a pack.json (use content:patch or the spell list editor).');
+      continue;
+    }
+    const base = byId.get(id);
+    if (!base) {
+      skipped.push(`${id}: no such entry in the compendium`);
+      continue;
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      skipped.push(`${id}: the patch must be an object`);
+      continue;
+    }
+    const patch: ContentFixPatch = {};
+    for (const [path, v] of Object.entries(value as Record<string, unknown>)) {
+      if (!isPatchablePath(path)) skipped.push(`${id}: "${path}" cannot be patched`);
+      else patch[path] = v;
+    }
+    const changed: ContentFixPatch = {};
+    const flatBase = flatten(base);
+    for (const [path, v] of Object.entries(patch)) {
+      if (!sameValue(flatBase[path], v === null ? undefined : v)) changed[path] = v;
+    }
+    if (Object.keys(changed).length === 0) continue;
+    fixes.push({
+      id: newFixId(now.getTime() + n, 0.5 + n / 1000),
+      entityId: id,
+      baseSnapshotHash: hashEntity(base),
+      patch: changed,
+      note: 'Imported patch file',
+      author,
+      status: 'proposed',
+      createdAt: now.toISOString(),
+      reviewedAt: null,
+    });
+    n++;
+  }
+  return { fixes, skipped };
+}

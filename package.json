@@ -9,6 +9,9 @@
     "test": "vitest run",
     "content:validate": "bun run scripts/content-tool.ts validate",
     "content:report": "bun run scripts/content-tool.ts report",
+    "content:gaps": "bun run scripts/content-tool.ts gaps",
+    "content:patch": "bun run scripts/content-tool.ts patch",
+    "content:apply-fixes": "bun run scripts/content-tool.ts apply-fixes",
     "version:bump": "bun run scripts/bump-version.ts"
   },
   "dependencies": {

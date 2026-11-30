@@ -3,6 +3,7 @@ import { CampaignRecord } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
 import { CompendiumEntity, ItemCategory } from '../types/compendium';
 import { displayItemName } from '../engine/magic-variants';
+import { useSheetRefresh } from './SheetRefreshContext';
 
 interface InventoryHubProps {
   mode: 'personal' | 'party' | 'both';
@@ -55,6 +56,9 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   const [stashName, setStashName] = useState('');
   const [stashQty, setStashQty] = useState(1);
 
+  const refreshApi = useSheetRefresh();
+  const staleIds = new Set((refreshApi?.updates ?? []).map((u) => u.itemId));
+  const staleCount = items.filter((i) => staleIds.has(i.id)).length;
   const view = mode === 'both' ? activeView : mode;
   const coins = currency ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
   const totalGpValue =
@@ -137,6 +141,17 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             </div>
           </div>
 
+          {refreshApi && staleCount > 0 && (
+            <div className="sheet-refresh forge-row-between wrap gap-2" role="status">
+              <span>
+                {staleCount} item{staleCount === 1 ? '' : 's'} differ{staleCount === 1 ? 's' : ''} from the compendium entry.
+              </span>
+              <button type="button" className="btn" onClick={() => refreshApi.refresh()}>
+                Update all ({staleCount})
+              </button>
+            </div>
+          )}
+
           {onUpdateCurrency && (
             <div className="forge-row wrap gap-1">
               {COINS.map((coin) => (
@@ -213,6 +228,13 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     ) : (
                       <strong>{displayItemName(item)}</strong>
                     )}{' '}
+                    {staleIds.has(item.id) && (
+                      <>
+                        <span className="badge sheet-refresh__badge" title="The compendium entry changed. Open the item to see what and update it.">
+                          Update available
+                        </span>{' '}
+                      </>
+                    )}
                     <span className="forge-muted text-xs">
                       {item.category.toUpperCase()}
                       {item.container ? ` • ${item.container}` : ''}

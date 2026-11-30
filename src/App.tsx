@@ -14,6 +14,7 @@ import { DmLayout } from './components/app/layouts/DmLayout';
 import { ModularLayout } from './components/app/layouts/ModularLayout';
 import { ClassicLayout } from './components/app/layouts/ClassicLayout';
 import { UnifiedLayout } from './components/app/layouts/UnifiedLayout';
+import { SheetRefreshProvider } from './components/SheetRefreshContext';
 
 export function App() {
   const store = useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER);
@@ -22,6 +23,7 @@ export function App() {
   const { shellClass, isPlayerRole, modularMode, uiMode } = ui;
 
   return (
+    <SheetRefreshProvider updates={store.sheetItemUpdates} refresh={store.refreshSheetItems}>
     <div className={shellClass}>
       <TopBar store={store} ui={ui} />
 
@@ -41,5 +43,6 @@ export function App() {
 
       <PrintPacket store={store} ui={ui} />
     </div>
+    </SheetRefreshProvider>
   );
 }

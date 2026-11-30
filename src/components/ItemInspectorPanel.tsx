@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
+import type { FieldChange } from '../engine/content-fixes';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { canHaveMagicBonus, clampMagicBonus, displayItemName } from '../engine/magic-variants';
 import { EntityImage } from './EntityImage';
+import { useSheetRefresh } from './SheetRefreshContext';
 
 interface ItemInspectorPanelProps {
   item: CompendiumEntity | null;
@@ -24,6 +26,32 @@ interface ItemInspectorPanelProps {
   onBackToCombat?: () => void;
 }
 
+/** "The compendium entry changed": what differs, and one button to update this copy (your quantity, equipped, attuned, magic bonus and name stay). */
+function SheetItemUpdateBox({ changes, onUpdate }: { changes: readonly FieldChange[]; onUpdate: () => void }) {
+  const shown = (v: unknown): string => {
+    if (v === undefined || v === null) return '(none)';
+    const text = Array.isArray(v) ? v.join(' / ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    return text.length > 80 ? `${text.slice(0, 77)}...` : text;
+  };
+  return (
+    <div className="sheet-refresh" role="status">
+      <strong>Update available</strong>
+      <span className="forge-muted text-sm"> The compendium entry differs from the copy on your sheet.</span>
+      <ul className="sheet-refresh__diff">
+        {changes.slice(0, 8).map((c) => (
+          <li key={c.path}>
+            {c.label}: <span className="forge-muted">{shown(c.before)}</span> {'->'} <strong>{shown(c.after)}</strong>
+          </li>
+        ))}
+        {changes.length > 8 && <li className="forge-muted">... and {changes.length - 8} more</li>}
+      </ul>
+      <button type="button" className="btn btn-primary text-sm" onClick={onUpdate}>
+        Update this item
+      </button>
+    </div>
+  );
+}
+
 export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   item,
   sheet,
@@ -41,6 +69,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   onBackToCombat,
 }) => {
   const [upcastLevel, setUpcastLevel] = useState<number | null>(null);
+  const refreshApi = useSheetRefresh();
 
   if (!item) {
     return (
@@ -149,6 +178,13 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
           )}
         </div>
       </div>
+
+      {refreshApi?.updates.find((u) => u.itemId === item.id) && (
+        <SheetItemUpdateBox
+          changes={refreshApi.updates.find((u) => u.itemId === item.id)?.changes ?? []}
+          onUpdate={() => refreshApi.refresh([item.id])}
+        />
+      )}
 
       {item.imageUrl && (
         <EntityImage src={item.imageUrl} name={item.name} category={item.category} size="inspector" artCredit={item.artCredit} />

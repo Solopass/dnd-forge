@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import type { CompendiumEntity } from '../../types/compendium';
+import { applySheetRefresh, computeSheetUpdates, refreshSheetItem } from '../sheet-refresh';
+
+const entry = (over: Partial<CompendiumEntity> = {}): CompendiumEntity => ({
+  id: 'pk:sword',
+  name: 'Test Sword',
+  source: 'Pack',
+  ruleset: '2014',
+  category: 'weapon',
+  entries: ['A sword.'],
+  activities: [],
+  packId: 'pk',
+  packVersion: '1',
+  ...over,
+});
+const copy = (e: CompendiumEntity, over: Partial<CompendiumEntity> = {}): CompendiumEntity => ({
+  ...structuredClone(e),
+  id: `${e.id}-lq3k2a9z`,
+  equipped: true,
+  prepared: true,
+  ...over,
+});
+
+describe('sheet item refresh', () => {
+  it('flags nothing when the copy matches, ignoring player fields and pack bookkeeping', () => {
+    const e = entry();
+    const item = copy(e, { quantity: 3, attuned: true, customName: 'Glint', magicBonus: 2, container: 'Backpack', packVersion: '0' });
+    expect(computeSheetUpdates([item], [e])).toEqual([]);
+  });
+
+  it('flags a changed entry and refresh keeps the player fields and the sheet id', () => {
+    const old = entry();
+    const item = copy(old, { quantity: 3, attuned: true, customName: 'Glint', magicBonus: 2, equipped: false });
+    const fixed = entry({ weight: 3, entries: ['A fine sword.'] });
+    const updates = computeSheetUpdates([item], [fixed]);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]!.changes.map((c) => c.path).sort()).toEqual(['entries', 'weight']);
+    const next = refreshSheetItem(item, fixed);
+    expect(next).toMatchObject({ id: item.id, weight: 3, entries: ['A fine sword.'], quantity: 3, attuned: true, customName: 'Glint', magicBonus: 2, equipped: false });
+    expect(computeSheetUpdates([next], [fixed])).toEqual([]);
+  });
+
+  it('applySheetRefresh touches only the listed ids and skips items with no source', () => {
+    const e1 = entry({ weight: 5 });
+    const e2 = entry({ id: 'pk:axe', name: 'Axe', weight: 5 });
+    const a = copy(entry());
+    const b = copy(entry({ id: 'pk:axe', name: 'Axe' }));
+    const handmade = { ...entry({ id: 'my-own', name: 'Mine' }) };
+    const some = applySheetRefresh([a, b, handmade], [e1, e2], new Set([a.id]));
+    expect(some.refreshed).toEqual([a.id]);
+    expect(some.items[0]!.weight).toBe(5);
+    expect(some.items[1]!.weight).toBeUndefined();
+    const all = applySheetRefresh([a, b, handmade], [e1, e2]);
+    expect(all.refreshed).toEqual([a.id, b.id]);
+    expect(all.items[2]).toBe(handmade);
+  });
+});

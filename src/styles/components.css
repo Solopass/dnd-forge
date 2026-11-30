@@ -263,3 +263,7 @@
 .backup-settings__repo { flex: 1 1 220px; min-width: 0; }
 
 .spell-list-editor__rows { max-height: 320px; overflow-y: auto; }
+
+.sheet-refresh { border: 1px solid var(--accent-amber-border); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
+.sheet-refresh__badge { border-color: var(--accent-amber-border); color: var(--accent-amber); }
+.sheet-refresh__diff { margin: 4px 0 6px; padding-left: 16px; }

@@ -1,0 +1,314 @@
+/**
+ * Live Table wire protocol: validation of every received message and chunking of large ones.
+ * Everything that arrives from a peer is untrusted; `parseLiveTableMessage` is the only door in.
+ * Pure engine file: no React, no storage, no network.
+ */
+import { isValidRawCharacter } from './live-sync';
+import type { LiveTableMessage } from './live-sync';
+
+/** A serialized message longer than this is sent as chunks. */
+export const CHUNK_THRESHOLD = 16 * 1024;
+/** Characters of the serialized message carried by one chunk. */
+export const CHUNK_SLICE = 8 * 1024;
+/** Largest reassembled message we accept. */
+export const MAX_MESSAGE_CHARS = 8 * 1024 * 1024;
+/** Incomplete chunked messages are dropped after this long. */
+export const CHUNK_TTL_MS = 30_000;
+const MAX_CHUNKS = Math.ceil(MAX_MESSAGE_CHARS / CHUNK_SLICE) + 2;
+const MAX_PARTIALS = 8;
+
+const ID_MAX = 120;
+const NAME_MAX = 80;
+const TEXT_MAX = 4000;
+const BODY_MAX = 200_000;
+const IMAGE_MAX = 6 * 1024 * 1024;
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length <= max ? v : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const optNum = (v: unknown): number | undefined | null => (v === undefined ? undefined : num(v));
+const strList = (v: unknown, maxItems: number, maxLen: number): string[] | null => {
+  if (!Array.isArray(v) || v.length > maxItems) return null;
+  const out: string[] = [];
+  for (const item of v) {
+    if (typeof item !== 'string' || item.length > maxLen) return null;
+    out.push(item);
+  }
+  return out;
+};
+const arrOfObjects = (v: unknown, maxItems: number): boolean =>
+  Array.isArray(v) && v.length <= maxItems && v.every(isObj);
+
+export function isEncounterShape(v: unknown): boolean {
+  if (!isObj(v)) return false;
+  return (
+    typeof v['id'] === 'string' &&
+    typeof v['name'] === 'string' &&
+    num(v['round']) !== null &&
+    num(v['activeTurnIndex']) !== null &&
+    arrOfObjects(v['combatants'], 500) &&
+    (v['combatants'] as Array<Record<string, unknown>>).every((c) => typeof c['id'] === 'string' && typeof c['name'] === 'string') &&
+    Array.isArray(v['activeEffects']) &&
+    Array.isArray(v['log']) &&
+    (v['map'] === undefined || isObj(v['map']))
+  );
+}
+
+function isActivityShape(v: unknown): boolean {
+  return isObj(v) && typeof v['id'] === 'string' && typeof v['name'] === 'string' && typeof v['type'] === 'string';
+}
+
+function isStashShape(v: unknown): boolean {
+  return arrOfObjects(v, 500) && (v as Array<Record<string, unknown>>).every((e) => typeof e['id'] === 'string' && typeof e['name'] === 'string');
+}
+
+function isHpShape(v: unknown): boolean {
+  return isObj(v) && num(v['current']) !== null && num(v['max']) !== null;
+}
+
+function isImageUrl(v: unknown): v is string {
+  return typeof v === 'string' && v.length <= IMAGE_MAX && /^data:image\/(png|jpe?g|gif|webp|avif);base64,/i.test(v);
+}
+
+type Parsed = LiveTableMessage | null;
+
+/** Validates one raw (already JSON-parsed) message. Returns a cleaned copy, or null if it is not a well-formed Live Table message. */
+export function parseLiveTableMessage(raw: unknown): Parsed {
+  if (!isObj(raw)) return null;
+  const type = raw['type'];
+  const senderId = str(raw['senderId'], ID_MAX);
+  if (typeof type !== 'string' || !senderId) return null;
+  const msgId = raw['msgId'] === undefined ? undefined : str(raw['msgId'], ID_MAX);
+  if (msgId === null) return null;
+  const base = { senderId, ...(msgId ? { msgId } : {}) };
+  const senderName = str(raw['senderName'], NAME_MAX);
+
+  switch (type) {
+    case 'hello': {
+      const role = raw['role'];
+      if (senderName === null || (role !== 'host' && role !== 'player')) return null;
+      const playerId = raw['playerId'] === undefined ? undefined : str(raw['playerId'], ID_MAX);
+      if (playerId === null) return null;
+      return { type, ...base, senderName, role, ...(playerId ? { playerId } : {}) };
+    }
+    case 'roll': {
+      const text = str(raw['text'], TEXT_MAX);
+      const tone = raw['tone'];
+      const timestamp = num(raw['timestamp']);
+      if (senderName === null || text === null || timestamp === null) return null;
+      if (tone !== 'roll' && tone !== 'crit' && tone !== 'info' && tone !== 'warn') return null;
+      return { type, ...base, senderName, text, tone, timestamp };
+    }
+    case 'encounter_state': {
+      if (senderName === null || !isEncounterShape(raw['encounter'])) return null;
+      return { type, ...base, senderName, encounter: raw['encounter'] as never };
+    }
+    case 'player_sync': {
+      const characterId = str(raw['characterId'], ID_MAX);
+      const ac = num(raw['ac']);
+      const conditions = strList(raw['conditions'], 60, 80);
+      const initiative = optNum(raw['initiative']);
+      if (senderName === null || characterId === null || ac === null || !conditions || !isHpShape(raw['hp']) || initiative === null) return null;
+      return { type, ...base, senderName, characterId, hp: raw['hp'] as never, ac, conditions, ...(initiative !== undefined ? { initiative } : {}) };
+    }
+    case 'character_share': {
+      if (senderName === null || !isValidRawCharacter(raw['character'])) return null;
+      return { type, ...base, senderName, character: raw['character'] };
+    }
+    case 'ping': {
+      const x = num(raw['x']);
+      const y = num(raw['y']);
+      const color = str(raw['color'], 40);
+      const timestamp = num(raw['timestamp']);
+      if (senderName === null || x === null || y === null || color === null || timestamp === null) return null;
+      return { type, ...base, senderName, x, y, color, timestamp };
+    }
+    case 'handout_show': {
+      const id = str(raw['id'], ID_MAX);
+      const title = str(raw['title'], 300);
+      const summary = str(raw['summary'], TEXT_MAX);
+      const body = str(raw['body'], BODY_MAX);
+      const image = raw['imageDataUrl'];
+      if (senderName === null || id === null || title === null || summary === null || body === null) return null;
+      if (image !== undefined && !isImageUrl(image)) return null;
+      return { type, ...base, senderName, id, title, summary, body, ...(image !== undefined ? { imageDataUrl: image } : {}) };
+    }
+    case 'handout_hide':
+      return { type, ...base };
+    case 'roll_request': {
+      const id = str(raw['id'], ID_MAX);
+      const label = str(raw['label'], 200);
+      const kind = raw['kind'];
+      const abilityOrSkill = str(raw['abilityOrSkill'], 80);
+      const dc = optNum(raw['dc']);
+      if (senderName === null || id === null || label === null || abilityOrSkill === null || dc === null) return null;
+      if (kind !== 'check' && kind !== 'save') return null;
+      return { type, ...base, senderName, id, label, kind, abilityOrSkill, ...(dc !== undefined ? { dc } : {}) };
+    }
+    case 'initiative_alert': {
+      const encounterName = str(raw['encounterName'], 200);
+      const timestamp = num(raw['timestamp']);
+      const soundUrl = raw['soundUrl'] === undefined ? undefined : str(raw['soundUrl'], 2000);
+      if (senderName === null || encounterName === null || timestamp === null || soundUrl === null) return null;
+      return { type, ...base, senderName, encounterName, timestamp, ...(soundUrl !== undefined ? { soundUrl } : {}) };
+    }
+    case 'token_move': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      const x = num(raw['x']);
+      const y = num(raw['y']);
+      if (senderName === null || combatantId === null || x === null || y === null) return null;
+      return { type, ...base, senderName, combatantId, x, y };
+    }
+    case 'door_toggle': {
+      const x = num(raw['x']);
+      const y = num(raw['y']);
+      if (senderName === null || x === null || y === null || typeof raw['doorOpen'] !== 'boolean') return null;
+      return { type, ...base, senderName, x, y, doorOpen: raw['doorOpen'] };
+    }
+    case 'token_light': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      const brightFeet = num(raw['brightFeet']);
+      const dimFeet = num(raw['dimFeet']);
+      if (senderName === null || combatantId === null || brightFeet === null || dimFeet === null) return null;
+      return { type, ...base, senderName, combatantId, brightFeet, dimFeet };
+    }
+    case 'target_attack': {
+      const attackerName = str(raw['attackerName'], NAME_MAX);
+      const targetIds = strList(raw['targetIds'], 100, ID_MAX);
+      const customBonus = optNum(raw['customBonus']);
+      const attackerAbilityMod = optNum(raw['attackerAbilityMod']);
+      const mastery = raw['weaponMastery'];
+      if (senderName === null || attackerName === null || !targetIds || !isActivityShape(raw['activity'])) return null;
+      if (customBonus === null || attackerAbilityMod === null) return null;
+      if (mastery !== undefined && typeof mastery !== 'string') return null;
+      return {
+        type,
+        ...base,
+        senderName,
+        attackerName,
+        targetIds,
+        activity: raw['activity'] as never,
+        ...(customBonus !== undefined ? { customBonus } : {}),
+        ...(mastery !== undefined ? { weaponMastery: mastery as never } : {}),
+        ...(attackerAbilityMod !== undefined ? { attackerAbilityMod } : {}),
+      };
+    }
+    case 'target_save': {
+      const attackerName = str(raw['attackerName'], NAME_MAX);
+      const targetIds = strList(raw['targetIds'], 100, ID_MAX);
+      const explicitDc = optNum(raw['explicitDc']);
+      if (senderName === null || attackerName === null || !targetIds || !isActivityShape(raw['activity']) || explicitDc === null) return null;
+      return { type, ...base, senderName, attackerName, targetIds, activity: raw['activity'] as never, ...(explicitDc !== undefined ? { explicitDc } : {}) };
+    }
+    case 'content_fix_proposed': {
+      const fix = raw['fix'];
+      if (senderName === null || !isObj(fix) || typeof fix['id'] !== 'string' || typeof fix['entityId'] !== 'string') return null;
+      return { type, ...base, senderName, fix: fix as never };
+    }
+    case 'campaign_packs': {
+      const campaignId = str(raw['campaignId'], ID_MAX);
+      const packs = raw['packs'];
+      if (senderName === null || campaignId === null || !arrOfObjects(packs, 50)) return null;
+      const clean = (packs as Array<Record<string, unknown>>).map((p) => ({ owner: p['owner'], repo: p['repo'], sha: p['sha'] }));
+      if (!clean.every((p) => typeof p.owner === 'string' && typeof p.repo === 'string' && typeof p.sha === 'string' && p.owner.length < 100 && p.repo.length < 100 && p.sha.length < 100)) return null;
+      return { type, ...base, senderName, campaignId, packs: clean as Array<{ owner: string; repo: string; sha: string }> };
+    }
+    case 'claim_token': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      if (senderName === null || combatantId === null) return null;
+      return { type, ...base, senderName, combatantId };
+    }
+    case 'party_stash_sync': {
+      const partyLootGp = num(raw['partyLootGp']);
+      if (senderName === null || partyLootGp === null || !isStashShape(raw['partyStash'])) return null;
+      return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never };
+    }
+    case 'target_heal': {
+      const targetIds = strList(raw['targetIds'], 100, ID_MAX);
+      const amount = num(raw['amount']);
+      const sourceName = str(raw['sourceName'], 200);
+      if (senderName === null || !targetIds || amount === null || sourceName === null) return null;
+      return { type, ...base, senderName, targetIds, amount, sourceName };
+    }
+    case 'target_buff': {
+      const targetIds = strList(raw['targetIds'], 100, ID_MAX);
+      const effectName = str(raw['effectName'], 200);
+      const sourceCombatantId = str(raw['sourceCombatantId'], ID_MAX);
+      const durationRounds = optNum(raw['durationRounds']);
+      if (senderName === null || !targetIds || effectName === null || sourceCombatantId === null || typeof raw['isConcentration'] !== 'boolean' || durationRounds === null) return null;
+      return { type, ...base, senderName, targetIds, effectName, sourceCombatantId, isConcentration: raw['isConcentration'], ...(durationRounds !== undefined ? { durationRounds } : {}) };
+    }
+    case 'chunk': {
+      const id = str(raw['chunkId'], ID_MAX);
+      const index = num(raw['index']);
+      const total = num(raw['total']);
+      const data = str(raw['data'], CHUNK_SLICE * 4);
+      if (id === null || index === null || total === null || data === null) return null;
+      if (!Number.isInteger(index) || !Number.isInteger(total) || total < 1 || total > MAX_CHUNKS || index < 0 || index >= total) return null;
+      return { type, ...base, chunkId: id, index, total, data };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Splits a serialized message into serialized `chunk` messages when it is too big for one send. */
+export function chunkSerialized(serialized: string, senderId: string, chunkId: string): string[] {
+  if (serialized.length <= CHUNK_THRESHOLD) return [serialized];
+  const total = Math.ceil(serialized.length / CHUNK_SLICE);
+  const out: string[] = [];
+  for (let i = 0; i < total; i++) {
+    out.push(JSON.stringify({ type: 'chunk', senderId, chunkId, index: i, total, data: serialized.slice(i * CHUNK_SLICE, (i + 1) * CHUNK_SLICE) }));
+  }
+  return out;
+}
+
+interface PartialMsg {
+  total: number;
+  parts: Map<number, string>;
+  chars: number;
+  startedAt: number;
+}
+
+/** Collects chunks per link. Time is checked lazily on every call (no timers). */
+export class ChunkReassembler {
+  private partials = new Map<string, PartialMsg>();
+
+  constructor(private now: () => number = Date.now) {}
+
+  /** Returns the full serialized message once the last chunk arrives, otherwise null. */
+  accept(chunk: { senderId: string; chunkId: string; index: number; total: number; data: string }): string | null {
+    this.sweep();
+    const key = `${chunk.senderId}/${chunk.chunkId}`;
+    let p = this.partials.get(key);
+    if (!p) {
+      if (this.partials.size >= MAX_PARTIALS) return null;
+      p = { total: chunk.total, parts: new Map(), chars: 0, startedAt: this.now() };
+      this.partials.set(key, p);
+    }
+    if (p.total !== chunk.total || p.parts.has(chunk.index)) return null;
+    p.chars += chunk.data.length;
+    if (p.chars > MAX_MESSAGE_CHARS) {
+      this.partials.delete(key);
+      return null;
+    }
+    p.parts.set(chunk.index, chunk.data);
+    if (p.parts.size < p.total) return null;
+    this.partials.delete(key);
+    let full = '';
+    for (let i = 0; i < p.total; i++) full += p.parts.get(i) ?? '';
+    return full;
+  }
+
+  /** Drops incomplete messages older than the TTL. */
+  sweep(): void {
+    const t = this.now();
+    for (const [key, p] of this.partials) {
+      if (t - p.startedAt > CHUNK_TTL_MS) this.partials.delete(key);
+    }
+  }
+
+  get pending(): number {
+    return this.partials.size;
+  }
+}

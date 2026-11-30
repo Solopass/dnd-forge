@@ -3,6 +3,7 @@ import { CombatEncounterState } from '../types/combat';
 import { Activity, CompendiumEntity } from '../types/compendium';
 import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
+import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, parseLiveTableMessage } from './live-protocol';
 import { createWebRtcTransport, type LiveLink, type LiveSdp, type LiveTransport } from './live-transport';
 
 export type LiveTableRole = 'idle' | 'host' | 'player';
@@ -13,12 +14,14 @@ export interface LivePeerInfo {
   transport: 'local' | 'webrtc';
 }
 
-export type LiveTableMessage =
+export type LiveTableMessageBody =
   | {
       type: 'hello';
       senderId: string;
       senderName: string;
       role: 'host' | 'player';
+      /** The player's stable id (survives reloads), so the host can give a returning player the same seat. */
+      playerId?: string;
     }
   | {
       type: 'roll';
@@ -180,7 +183,19 @@ export type LiveTableMessage =
       sourceCombatantId: string;
       isConcentration: boolean;
       durationRounds?: number;
+    }
+  | {
+      /** Transport detail: one slice of a message too big for a single send. Never reaches the app. */
+      type: 'chunk';
+      senderId: string;
+      chunkId: string;
+      index: number;
+      total: number;
+      data: string;
     };
+
+/** Every message may carry a unique id (the session adds one on send) so relayed copies are delivered once. */
+export type LiveTableMessage = LiveTableMessageBody & { msgId?: string };
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -261,6 +276,7 @@ interface LinkEntry {
   id: string;
   link: LiveLink;
   name: string;
+  chunks: ChunkReassembler;
 }
 
 export class LiveTableSession {
@@ -298,10 +314,44 @@ export class LiveTableSession {
     this.onPeersChangeCb(Array.from(this.peers.values()));
   }
 
+  private msgCounter = 0;
+
+  private stamp(msg: LiveTableMessage): LiveTableMessage {
+    if (msg.msgId) return msg;
+    this.msgCounter += 1;
+    return { ...msg, msgId: `${this.senderId}:${this.msgCounter}` };
+  }
+
+  /** Raw JSON text from a direct link: validate, reassemble chunks, then hand to the normal path. */
+  private handleLinkText(raw: string, linkId: string) {
+    let json: unknown;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    const first = parseLiveTableMessage(json);
+    if (!first) return;
+    if (first.type === 'chunk') {
+      const entry = this.links.get(linkId);
+      const full = entry?.chunks.accept(first);
+      if (full === null || full === undefined) return;
+      try {
+        const inner = parseLiveTableMessage(JSON.parse(full));
+        if (inner && inner.type !== 'chunk') this.handleIncomingRaw(inner, linkId);
+      } catch {
+        // ignore a corrupt reassembled message
+      }
+      return;
+    }
+    this.handleIncomingRaw(first, linkId);
+  }
+
   private handleIncomingRaw(data: unknown, linkId?: string) {
-    if (typeof data !== 'object' || data === null) return;
-    const msg = data as Partial<LiveTableMessage>;
-    if (!msg.senderId || msg.senderId === this.senderId || !msg.type) return;
+    const parsed = parseLiveTableMessage(data);
+    if (!parsed || parsed.type === 'chunk') return;
+    const msg: LiveTableMessage = parsed;
+    if (msg.senderId === this.senderId) return;
 
     if (linkId && msg.type === 'hello' && typeof msg.senderName === 'string') {
       // a hello over a direct link names that link's peer; it never creates a second (local) peer
@@ -330,7 +380,7 @@ export class LiveTableSession {
       }
     }
 
-    this.onMessageCb(msg as LiveTableMessage);
+    this.onMessageCb(msg);
   }
 
   startLocalRoom(role: 'host' | 'player', roomCode: string, displayName: string): string {
@@ -369,28 +419,29 @@ export class LiveTableSession {
           role: this.role === 'host' ? 'host' : 'player',
         });
       },
-      onMessage: (raw) => {
-        try {
-          this.handleIncomingRaw(JSON.parse(raw), peerId);
-        } catch {
-          // ignore malformed message
-        }
-      },
+      onMessage: (raw) => this.handleLinkText(raw, peerId),
       onClose: () => {
         this.peers.delete(peerId);
         this.emitPeers();
       },
       onState: () => {},
     });
-    this.links.set(peerId, { id: peerId, link, name });
+    this.links.set(peerId, { id: peerId, link, name, chunks: new ChunkReassembler() });
     return link;
   }
 
   private sendOn(peerId: string, msg: LiveTableMessage) {
     const entry = this.links.get(peerId);
     if (!entry?.link.isOpen) return;
+    this.writeTo(entry, JSON.stringify(this.stamp(msg)));
+  }
+
+  /** Sends one serialized message on a link, split into chunks when it is big. */
+  private writeTo(entry: LinkEntry, serialized: string) {
+    if (!entry.link.isOpen) return;
+    const parts = serialized.length > CHUNK_THRESHOLD ? chunkSerialized(serialized, this.senderId, `${this.senderId}:c${++this.msgCounter}`) : [serialized];
     try {
-      entry.link.send(JSON.stringify(msg));
+      for (const part of parts) entry.link.send(part);
     } catch {
       // ignore transient write failure
     }
@@ -458,7 +509,8 @@ export class LiveTableSession {
     await entry.link.acceptAnswer(decoded.sdp);
   }
 
-  broadcast(msg: LiveTableMessage) {
+  broadcast(input: LiveTableMessage) {
+    const msg = this.stamp(input);
     if (this.bc) {
       try {
         this.bc.postMessage(msg);
@@ -467,15 +519,7 @@ export class LiveTableSession {
       }
     }
     const serialized = JSON.stringify(msg);
-    for (const { link } of this.links.values()) {
-      if (link.isOpen) {
-        try {
-          link.send(serialized);
-        } catch {
-          // ignore open channel write failure
-        }
-      }
-    }
+    for (const entry of this.links.values()) this.writeTo(entry, serialized);
   }
 
   disconnect() {

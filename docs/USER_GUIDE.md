@@ -384,8 +384,21 @@ Settings (More ▾ > Settings, "Appearance, Print & Backup Settings") has these 
 - **Ruleset & house rules:** opens the ruleset dialog.
 - **Color theme & accessibility:** System / Light / Dark; **High Contrast Borders & Labels** toggle; **Dice Roll Sound Effects** on or muted.
 - **Print & data export:** print the sheet, export character, export and restore backups (section 1).
+- **Backups:** protection status, backup folder, Back up now, restore (merge or replace), optional private GitHub repo (see Backups and restoring below).
 - **Initiative alert sound (optional):** a URL (`.mp3`, `.wav`, `.ogg`) played on connected players' browsers when the DM presses Start! (Roll Init); **Save URL** and **Test Sound**.
 - **GitHub campaign repo sync (optional):** the personal access token (section 5).
+
+### Backups and restoring
+
+Everything is stored in this browser, so clearing site data (or the browser freeing space) would erase it. **Settings > Backups** is the protection:
+
+- **Browser storage:** shows "Protected" or "Browser may clear data". The app asks the browser to keep its data on every start; **Ask browser to protect it** asks again.
+- **Backup folder (Chrome and Edge):** **Choose backup folder...** picks a folder (ideally one your cloud drive syncs). The app then writes one file a day there, `sidereroll-backup-YYYY-MM-DD.json`, and keeps the last 14 days. It backs up when the app starts and it has been over 24 hours, and when you switch away from or close the tab after at least 10 minutes of changes. After the browser restarts it may need one click to write again: a banner (and **Resume backups**) appears. Firefox and Safari cannot write to a folder, so there **Back up now** downloads a file instead.
+- **Back up now:** saves right away to the folder (or downloads a file) and shows when the last backup happened.
+- **Small files:** these backups leave out the built-in SRD and Free5e entries, which the app puts back by itself; homebrew, imports, pack entities, characters, encounters, campaigns, maps, fixes and duplicate decisions are all kept. **Export Full Backup (.json)** in Print & data export still saves everything.
+- **Reminder banner:** appears when there has never been a backup (after the first 30 minutes of use) or none for over a week. **Dismiss** hides it for 3 days.
+- **Restore from a backup:** **Choose backup file...**, then **Merge** (adds to what you have, through the import preview) or **Replace everything...** (asks you to confirm in the page). Before replacing, the app saves what is there now as `sidereroll-before-restore-<time>.json` (to the folder, or as a download), and it puts the built-in content back afterwards. If the backup had Free5e installed, it syncs again from GitHub.
+- **Private GitHub repo (optional):** enter `owner/repo` and each backup is also pushed to `backups/sidereroll-backup.json` there (git history keeps the versions). It uses the GitHub token from Settings and refuses any repo that is not private. By hand it pushes every time; automatically at most once a day.
 
 ### Theme Studio
 

@@ -39,6 +39,8 @@ export interface BackupStatus {
   error: string | null;
   busy: boolean;
   folderSupported: boolean;
+  /** The saved status (last backup, folder) has been read after startup. */
+  ready: boolean;
 }
 
 export type BackupResult = { ok: true; target: BackupTargetKind; fileName: string } | { ok: false; error: string };
@@ -57,6 +59,7 @@ const INITIAL_STATUS: BackupStatus = {
   error: null,
   busy: false,
   folderSupported: false,
+  ready: false,
 };
 
 /** Automatic backups: slim daily files in a chosen folder, a download fallback, and replace-restore. */
@@ -326,6 +329,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         persisted,
         error: meta.lastError ?? null,
         folderSupported: folderPickerSupported(),
+        ready: true,
       });
       if (perm !== 'granted') return;
       const now = Date.now();

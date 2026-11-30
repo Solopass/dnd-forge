@@ -2,6 +2,7 @@ import { ShieldIcon } from '../Icons';
 import { evaluateDiceExpression } from '../../engine/dice';
 import type { AppSectionProps } from './types';
 import { pickImage } from '../../lib/image-upload';
+import { BackupBanner } from './BackupBanner';
 
 export function AppBanners({ store, ui }: AppSectionProps) {
   const {
@@ -18,6 +19,8 @@ export function AppBanners({ store, ui }: AppSectionProps) {
   } = ui;
   return (
     <>
+      <BackupBanner store={store} />
+
       {isPlayerRole && !modularMode && uiMode === 'classic' && (
         <div className="beyond-hero-banner">
           <div className="beyond-hero-identity">

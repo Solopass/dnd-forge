@@ -84,3 +84,32 @@ export function backupAgeText(lastAt: number | null, now: number): string {
   if (hours < 48) return `${hours}h ago`;
   return `${Math.round(hours / 24)} days ago`;
 }
+
+export type BackupBannerKind = 'resume' | 'stale' | 'never' | null;
+
+export interface BackupBannerInput {
+  /** The saved backup status has been read (before that, show nothing). */
+  ready: boolean;
+  lastAt: number | null;
+  /** A folder was chosen but the browser wants a click before it can be written again. */
+  folderNeedsClick: boolean;
+  /** Epoch ms when this browser first ran the app. */
+  firstSeenAt: number;
+  /** Banner hidden until this time (epoch ms), or null. */
+  snoozedUntil: number | null;
+  now: number;
+}
+
+export const BANNER_SNOOZE_MS = 3 * DAY_MS;
+const NEW_INSTALL_QUIET_MS = 30 * 60 * 1000;
+
+/** Which backup banner to show, if any. A brand-new install gets 30 quiet minutes before the "never backed up" nag. */
+export function backupBannerKind(i: BackupBannerInput): BackupBannerKind {
+  if (!i.ready) return null;
+  if (i.snoozedUntil !== null && i.now < i.snoozedUntil) return null;
+  if (i.folderNeedsClick) return 'resume';
+  const age = backupAgeStatus(i.lastAt, i.now);
+  if (age === 'stale') return 'stale';
+  if (age === 'never' && i.now - i.firstSeenAt >= NEW_INSTALL_QUIET_MS) return 'never';
+  return null;
+}

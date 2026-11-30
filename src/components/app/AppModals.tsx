@@ -474,6 +474,18 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onImportBackup={async (file) => {
             await store.importJsonFilePayload(await file.text());
           }}
+          backup={{
+            status: store.backupStatus,
+            onBackupNow: () => store.runBackupNow('manual'),
+            onChooseFolder: store.chooseBackupFolder,
+            onResumeFolder: store.resumeBackupFolder,
+            onClearFolder: store.clearBackupFolder,
+            onRequestPersist: store.requestPersist,
+            onRestoreMerge: async (text) => {
+              await store.importJsonFilePayload(text);
+            },
+            onRestoreReplace: store.restoreBackupReplace,
+          }}
           onExportActiveCharacter={handleExportActiveCharacter}
           sourcePriority={store.sourcePriority}
           onChangeSourcePriority={store.updateSourcePriority}

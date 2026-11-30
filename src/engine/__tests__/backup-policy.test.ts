@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import {
   backupAgeStatus,
+  backupBannerKind,
   backupAgeText,
   backupDue,
   backupFileName,
@@ -131,5 +132,28 @@ describe('slim bundle round trip', () => {
     expect(after.compendium.find((e) => e.id === 'homebrew-test-spell')?.name).toBe('Homebrew Test Spell');
     expect(after.compendium.some((e) => e.source.startsWith('SRD'))).toBe(true);
     expect(await db.compendium.count()).toBe(before.compendium.length);
+  });
+});
+
+describe('backupBannerKind', () => {
+  const now = 1000 * D;
+  const base = { ready: true, lastAt: null, folderNeedsClick: false, firstSeenAt: now - 2 * H, snoozedUntil: null, now };
+  it('shows nothing until the saved status is read', () => {
+    expect(backupBannerKind({ ...base, ready: false })).toBeNull();
+  });
+  it('is quiet for 30 minutes on a new install, then nags about "never"', () => {
+    expect(backupBannerKind({ ...base, firstSeenAt: now - 10 * 60_000 })).toBeNull();
+    expect(backupBannerKind(base)).toBe('never');
+  });
+  it('shows stale after a week and nothing for a fresh backup', () => {
+    expect(backupBannerKind({ ...base, lastAt: now - 8 * D })).toBe('stale');
+    expect(backupBannerKind({ ...base, lastAt: now - 1 * D })).toBeNull();
+  });
+  it('asks for a click when the folder needs it, even with a fresh backup', () => {
+    expect(backupBannerKind({ ...base, lastAt: now - 1 * H, folderNeedsClick: true })).toBe('resume');
+  });
+  it('stays hidden while snoozed', () => {
+    expect(backupBannerKind({ ...base, snoozedUntil: now + H })).toBeNull();
+    expect(backupBannerKind({ ...base, snoozedUntil: now - H })).toBe('never');
   });
 });

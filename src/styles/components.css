@@ -254,3 +254,9 @@
 .initiative-alert-title { color: var(--accent-red); letter-spacing: 0.06em; }
 .badge--danger { color: var(--accent-red); border-color: var(--accent-red); }
 
+.badge--success { color: var(--accent-green); border-color: var(--accent-green); }
+.app-banner-strip--backup { padding: 8px 14px; margin: 6px 14px 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0; border-color: color-mix(in oklab, var(--accent-gold, var(--accent-red)) 55%, var(--border-subtle)); }
+.backup-settings__block { padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+.backup-settings__error { color: var(--accent-red); font-size: 0.9em; }
+.backup-settings__confirm { padding: 10px 12px; border-color: color-mix(in oklab, var(--accent-red) 65%, var(--border-subtle)); }
+.backup-settings__file { align-self: flex-start; }

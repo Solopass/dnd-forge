@@ -10,6 +10,7 @@ import { getStoredGithubPat, setStoredGithubPat } from '../engine/campaign-repo-
 import { DEFAULT_SOURCE_PRIORITY, SOURCE_TIER_LABELS, type SourceTier } from '../engine/compendium-dedupe';
 import { moveSourceTier } from '../storage/source-priority';
 import { ModalDialog } from './ModalDialog';
+import { BackupSettings, type BackupControls } from './BackupSettings';
 
 type SchemeChoice = 'system' | 'light' | 'dark';
 
@@ -26,6 +27,8 @@ interface SettingsModalProps {
   onOpenThemeStudio?: () => void;
   onExportBackup: () => Promise<void>;
   onImportBackup?: (file: File) => Promise<void>;
+  /** When given, a Backups section is shown (and the plain Restore button is replaced by its merge/replace choice). */
+  backup?: BackupControls;
   onExportActiveCharacter: () => void;
   onLog?: (message: string, tone?: 'info' | 'warn') => void;
   /** Which source's copy is shown when the same entry exists in several (first = shown). */
@@ -63,6 +66,7 @@ export function SettingsModal({
   onOpenThemeStudio,
   onExportBackup,
   onImportBackup,
+  backup,
   onExportActiveCharacter,
   onLog,
   sourcePriority,
@@ -358,7 +362,7 @@ export function SettingsModal({
             >
               Export Full Backup (.json)
             </button>
-            {onImportBackup && (
+            {onImportBackup && !backup && (
               <label className="btn clickable">
                 Restore Backup (.json)
                 <input
@@ -378,6 +382,8 @@ export function SettingsModal({
             All characters, custom maps, homebrew entries, and encounters are saved offline in your browser IndexedDB.
           </div>
         </div>
+
+        {backup && <BackupSettings controls={backup} />}
 
         <div className="card forge-stack">
           <div className="card-header">

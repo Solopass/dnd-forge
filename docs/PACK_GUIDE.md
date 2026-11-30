@@ -195,6 +195,24 @@ Rewrites **JSON files only** (not `pack.json`, `campaign-pack.json` or files und
 
 Markdown, CSV and text files are never edited; the command lists those with pending repairs as "fixable by hand". Everything else (unit guesses, dropped fields, category guesses, missing stats) stays a human decision. After fixing, it runs the pack doctor.
 
+## Class spell lists (`spellLists`)
+
+`pack.json` may carry `"spellLists": { "artificer": ["Cure Wounds", "my-pack:catapult"] }`: extra spells for a class (spell names or ids). Level-Up offers them to characters of that class even when the spells carry no class list. The in-app **Class spell lists** editor (Compendium dialog) builds one and **Export to pack.json** writes the JSON to paste here; `content:patch` can also merge `{"spellLists": {...}}` into `pack.json`.
+
+## Finding and filling gaps
+
+```
+bun run content:gaps --pack path/to/pack [--code item-no-weight,spell-no-classes] [--limit N] [--json]
+bun run content:patch --pack path/to/pack patches.json [--dry-run]
+bun run content:apply-fixes --pack path/to/pack fixes.json [--dry-run]
+```
+
+`content:gaps` prints one short line per gap (`id | category | name | code | the few fields that help`), 60 lines by default with a "N more" count. Codes: `spell-no-classes`, `spell-no-activity`, `item-no-weight`, `no-image`.
+
+`content:patch` takes a patch map `{ "<entity id>": { "weight": 1 } }` (field names or `monsterMeta.<k>` / `activities.<id>.<k>` paths; `null` removes a field; `"spellLists"` merges into `pack.json`). Each entry is checked the way an import would check it: bad paths, unknown ids, values the import would drop and entries that would be rejected are refused with a reason, and nothing is changed for them. Files keep their formatting (indent, line endings, final newline); files holding one entity or an array both work. It prints at most 10 lines: applied, rejected, and the average quality score before and after. `--dry-run` writes nothing.
+
+`content:apply-fixes` takes a file exported from the app (Fixes tab > Export fixes) and writes the **approved** fixes for this pack into its JSON files, so table fixes can travel upstream as a pull request.
+
 ## Pack repo workflows (from the template)
 
 The template repo ships two GitHub Actions workflows. Both check out this app (`Solopass/dnd-forge`) and run its CLI against your pack.

@@ -18,6 +18,9 @@ Stack: React 19, TypeScript 5.7 (`strict`, `noUncheckedIndexedAccess`), Vite 6, 
 | `bun run build` | `tsc` type-check, then `vite build`. |
 | `bun run content:validate` | Validate `src/custom-content/**`. With `--pack <dir> [--fix]` = pack doctor / safe auto-fix. |
 | `bun run content:report --pack <dir>` | Pack quality report (Markdown). |
+| `bun run content:gaps --pack <dir> [--code a,b] [--limit N] [--json]` | Compact gap list (one line per gap, 60 lines by default). |
+| `bun run content:patch --pack <dir> <patches.json> [--dry-run]` | Apply a tiny patch map to the pack's JSON files. |
+| `bun run content:apply-fixes --pack <dir> <fixes.json> [--dry-run]` | Write approved table fixes (exported fixes file) into the pack's JSON files. |
 | `bun run version:bump [small\|medium\|major]` | Bump `src/version.ts` (+0.01 / +0.10 / +1.00). Run before every push. |
 
 **Verify = `bun run build` and `bun run test`, both passing, and for UI work the feature actually exercised in a browser.** Show the command output; do not report "done" from reading code.
@@ -44,7 +47,7 @@ Rules:
 
 | Path | What |
 |---|---|
-| `src/App.tsx` | 43 lines: composes `src/components/app/*`. |
+| `src/App.tsx` | ~46 lines: composes `src/components/app/*` inside `SheetRefreshProvider`. |
 | `src/components/app/` | `useAppUiState.ts` (all UI flags, handlers, keyboard shortcuts), `TopBar.tsx`, `MoreMenu.tsx`, `AppBanners.tsx`, `AppModals.tsx`, `PrintPacket.tsx`, `lazy.ts` (every `lazy()` modal), `panels.tsx` (`buildAppPanels`: panels shared by the layouts), `layouts/{Dm,Modular,Classic,Unified}Layout.tsx`. |
 | `src/components/*.tsx` | Feature components. Biggest: `DmHubModal`, `SummonCombatDrawer` (combat drawer, `CommandPalette` = the Compendium/Packs dialog, `StatusConsole`), `BattlemapModal`, `ModularCanvas`, `VitalsColumn`, `ActionEconomyBoard`. |
 | `src/state/useSheetStore.ts` | Facade (~195 lines). `App` reads state only through `store.x`. |
@@ -57,6 +60,11 @@ Rules:
 | `src/engine/magic-variants.ts` | "+N X" variants, folded into base items. |
 | `src/engine/image-ref.ts` | The single `imageUrl` accept/resolve check. |
 | `src/engine/content-quality.ts`, `pack-autofix.ts` | Quality scoring/report; safe JSON auto-fix allow-list. Used by `scripts/content-tool.ts`. |
+| `src/engine/spell-list-editor.ts`, `src/state/store/spell-lists.ts`, `src/components/SpellListEditor.tsx` | Class spell list editor ("Class spell lists" tab of the Compendium dialog). Homebrew lists live in one local pseudo-pack record `my-spell-lists` in the Dexie `packs` table (no schema change; backed up with the rest; `buildPackSpellListIndex` already reads it; the Packs panel and campaign pack picker hide it). "Export to pack.json" downloads the `spellLists` JSON. |
+| `src/engine/sheet-refresh.ts`, `src/state/store/sheet-refresh.ts`, `src/components/SheetRefreshContext.tsx` | "Update from compendium" for sheet items: `computeSheetUpdates` diffs each sheet copy (found by `entityIdForSheetItem`) against the effective compendium entry, ignoring player fields (equipped, prepared, attuned, quantity, container, magicBonus, customName) and pack provenance; `refreshSheetItems(ids?)` merges the entry over the copy and keeps those fields. The badge, diff and buttons read the context (no prop threading) in `InventoryHub` and `ItemInspectorPanel`. |
+| `src/engine/srd-weights.ts` | SRD weights for the hand-written base weapons, armor and shield in `srd-packs.ts` / `srd-expansion.ts`; a test keeps it equal to the SRD equipment table in `src/custom-content`. |
+| `src/engine/pack-gaps.ts`, `src/components/PackGapsPanel.tsx` | Gaps (missing class list / weight / activity / image) from `scoreEntity`: the Gaps tab and `content:gaps`. Bulk fixes go through `proposeContentFix`. |
+| `src/engine/pack-patch.ts` | `content:patch` / `content:apply-fixes`: patch map -> pack JSON files (format kept: indent, line endings, final newline), checked through `sanitizeEntity`. The same patch map can be imported in the app (Fixes tab > Import fixes) via `patchMapToFixes` in `content-fixes.ts`. |
 | `src/engine/campaign-packs.ts`, `campaign-repo-sync.ts` | Campaign pack linking/pinning/table sync; GitHub fetch/push, token (`localStorage` key `sidereroll-github-pat`). |
 | `src/engine/live-sync.ts` | Live Table: `LiveTableMessage` union, BroadcastChannel and WebRTC sessions, invite/reply/share codes. |
 | `src/engine/rules-math.ts`, `combat-machine.ts`, `target-combat.ts`, `classes.ts`, `dice.ts` | Sheet resolution, combat, targeting, class data, dice. |
@@ -106,9 +114,19 @@ Rules:
 
 - **CI differs from Windows:** timing (startup load) and float last digits. Wait on `compendiumReady`, round snapshot decimals.
 - **Content fixes are a separate layer** (Dexie `contentFixes`): an approved fix changes the compendium entry as read, but items already on a character sheet keep the values they had when added.
-- **Artificer has no SRD spell list**: the Level-Up wizard offers it no class spells unless "All classes" is ticked. Free5e spells carry no class lists either.
+- **Artificer has no SRD spell list**: the Level-Up wizard offers it no class spells unless "All classes" is ticked. Build one in the Class spell lists tab (never commit Artificer spell names: they come from a paid book). Free5e spells get their classes from `Spell_Lists/<Class>_Spells.md` during the sync; classes with no list page (or spells missing from the pages) still need "All classes".
 - **Free5e:** an auto-sync runs once on first start (flag in localStorage `sidereroll-free5e-autosynced`); `campaign-pack.json` 404s are remembered for 7 days.
 - **Targeted saves** (`resolveTargetSaves`) look up `activity.saveAbility` in `monsterMeta.saves` first, falling back to `dexModifier` for DEX/unspecified saves and `0` otherwise.
 - **Dev server HMR:** the server binds 127.0.0.1; opening it as `localhost` in a browser pane gives live-reload socket errors.
 - Version text lives in `src/version.ts`; the PWA cache name is in `public/sw.js`.
 - **Backups:** folder access (File System Access API, Chromium only) must be re-granted by a click after a browser restart (Chrome may remember it): the slice never writes to a folder whose permission is not `granted` and only the user-click paths (`chooseBackupFolder`, `resumeBackupFolder`) may ask. Automatic backups never trigger downloads. New code that writes user data through `db.ts` helpers is tracked automatically; a direct `db.<table>.put/delete` outside `db.ts` must call `noteDataChanged()`.
+
+## Filling gaps with an AI (cheap loop)
+
+An AI never reads or rewrites whole pack JSON files. It reads a compact gap list and writes a tiny patch file:
+
+1. `bun run content:gaps --pack <dir> --code item-no-weight --limit 40` prints `id | category | name | code | detail` lines (codes: `spell-no-classes`, `spell-no-activity`, `item-no-weight`, `no-image`). The id is the one to use in the patch.
+2. Write `patches.json`: `{ "<entity id>": { "weight": 3 }, "<id>": { "classes": ["wizard"] }, "spellLists": { "artificer": ["Spell name"] } }`. Paths are the same as content fixes: a top-level field, `monsterMeta.<k>` or `activities.<activityId>.<k>`; `null` removes a field. Never patch `id` or pack provenance.
+3. `bun run content:patch --pack <dir> patches.json --dry-run`, read the summary (applied / rejected with reasons / score before -> after), then run it again without `--dry-run`. Run `content:validate --pack <dir>` and commit in the pack repo.
+
+The same `patches.json` can be imported in the app (Compendium dialog > Fixes > Import fixes): it arrives as proposed fixes for the DM to review.

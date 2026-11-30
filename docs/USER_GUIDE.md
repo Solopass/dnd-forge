@@ -164,6 +164,7 @@ The center column is the actions board with tabs **Actions**, **Spells**, **Inve
 - **Currency:** quick coin adjust and **Simplify Coins** (converts copper, silver and electrum into the fewest platinum/gold/silver/copper coins).
 - **Attunement:** items that require attunement have an Attune toggle; the header shows Attuned n/3.
 - **Magic bonus and custom name:** in the item inspector, weapons, armor and shields have a **Magic bonus** select (+0 to +3), added to attack and damage rolls (weapons) or to AC (armor, shields), and a **Name** field. The shown name is the custom name, otherwise "+N <base name>".
+- **Update from compendium:** a sheet item is a copy made when you added it. When the compendium entry changes later (an approved fix, a pack update), the inventory shows **Update available** on that item and an **Update all (N)** bar. Open the item in the inspector to see what differs, then **Update this item**. Your quantity, equipped, attuned, container, magic bonus and custom name stay.
 - **Party stash:** "Send 1 to Party Shared Inventory" moves an item to the shared stash; **+ Stash** adds a free-text item. The stash and party gold sync over the Live Table. DMs distribute it from the Loot & Shops tab (section 7).
 - **Custom items and spells:** the gear/spell drawer lets you create a homebrew item, spell, weapon, armor, shield, feat or gear on the spot (name, category, action economy, activity type, damage and so on) and optionally add it straight to the sheet.
 
@@ -198,6 +199,14 @@ The SRD 5.1 and 5.2 content is used under CC-BY-4.0; Free5e is CC-BY-4.0.
 - **Near duplicates** (same category; same name after removing a possessive prefix like "Melf's" or a trailing "(note)", or very similar names; same spell level or CR when both have one) are imported as they are and flagged in the **Duplicates** tab. For each group choose **Keep one**, **Keep both** or **Merge**; **Undo** and **Show resolved** are available. Decisions are saved and included in backups.
 - Names like "+1 Longsword" are treated as magic variants of "Longsword" (section 3, Inventory) and are not flagged as near duplicates.
 
+### Class spell lists
+
+The Compendium dialog has a **Class spell lists** tab. Pick a class (Artificer, or any class from a pack), tick its spells and press **Save**; Level-Up then offers those spells to that class. Spells that already list the class show as "already on the list". Lists are stored in this browser and included in backups. **Export to pack.json** downloads the `spellLists` JSON for a pack repo (see PACK_GUIDE). The SRD has no Artificer list, and none is shipped: build yours from your own book. When Free5e is synced, its spells get their classes from the Free5e class spell list pages automatically.
+
+### Pack gaps
+
+The **Gaps** tab lists what installed packs still lack (no class list, no cast button, no weight, no image), per pack. Press **Report / fix** on a row, or tick several rows and propose one weight or one class for all of them. Everything lands in the Fixes tab as proposed fixes for the DM to review. Built-in SRD entries are not listed.
+
 ### Ways to bring content in
 
 All of these first show the **import preview**: "N new, M exact duplicates (will fold into X), K possible duplicates (review)", plus a **pack doctor** section listing repaired entries (with notes) and rejected entries (with reasons). Nothing is written until you press **Import**; **Cancel** discards it. (The one-time Free5e auto-sync at startup skips the preview.)
@@ -227,9 +236,9 @@ In the **Fixes** tab (the tab shows a count of proposed fixes):
 
 - Statuses: **proposed**, **approved**, **rejected**, and **needs re-review** (the original entry changed after the fix was made, for example after a re-import; the fix is not applied until re-approved).
 - The **DM** can approve, reject, or edit then approve, with a before/after diff per field. **Players can propose but not approve.**
-- An approved fix applies everywhere entries are read (search, Add to sheet, level-up picks, new character presets, Encounter Builder, monster picks) and the entry shows a "fixed" badge. Items already on a character sheet keep the values they had when added.
+- An approved fix applies everywhere entries are read (search, Add to sheet, level-up picks, new character presets, Encounter Builder, monster picks) and the entry shows a "fixed" badge. Items already on a character sheet keep the values they had when added, until you update them (see Inventory, "Update from compendium").
 - **Revert to original** deletes the fix. Stored entries are never edited, so re-imports and resyncs do not remove fixes.
-- **Export fixes / Import fixes** write and read a JSON file (`sidereroll-content-fixes`), so fixes can be shared. Imported fixes arrive as proposed. Backups include fixes.
+- **Export fixes / Import fixes** write and read a JSON file (`sidereroll-content-fixes`), so fixes can be shared. Import also accepts a plain patch map (`{ "<entry id>": { "weight": 3 } }`, what `content:patch` uses). Imported fixes arrive as proposed. Backups include fixes.
 - At a Live Table a player's proposed fix is also sent to the host's Fixes queue.
 
 ### Images
@@ -429,7 +438,7 @@ More ▾ > Rules shows the preset (2014, 2024 or Custom) and lets you mix: **Exh
 
 **An import says "rejected".** Open the import preview's pack doctor section: each rejected entry has a reason (unknown category, monster without stats, unusable character). Fix the source and import again, or use the pack validator for packs.
 
-**A spell is missing from my class's list.** Class-filtered spell pickers only show spells that list the class. Free5e spells carry no class lists, so they only show with "All classes". Free5e copies of SRD spells are hidden in favor of the SRD copy.
+**A spell is missing from my class's list.** Class-filtered spell pickers only show spells that list the class. Free5e spells get their classes from the Free5e class spell list pages when synced (re-sync to pick them up); a class with no list page still needs "All classes". You can also add spells to a class yourself in the Class spell lists tab (section 4). Free5e copies of SRD spells are hidden in favor of the SRD copy.
 
 **Artificer has no spells.** The Artificer is not in the SRD, so its spell list is empty until you add it as content.
 

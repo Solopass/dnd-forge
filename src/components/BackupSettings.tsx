@@ -10,6 +10,8 @@ export interface BackupControls {
   onResumeFolder: () => Promise<BackupResult | null>;
   onClearFolder: () => Promise<void>;
   onRequestPersist: () => Promise<boolean>;
+  /** Private repo ("owner/repo") to also push each backup to; an empty string turns it off. */
+  onSetGithubRepo: (repo: string) => Promise<{ ok: true } | { ok: false; error: string }>;
   /** Merge: the normal import preview. */
   onRestoreMerge: (text: string) => Promise<void>;
   /** Replace everything (the store saves a safety backup first). */
@@ -30,10 +32,16 @@ export function BackupSettings({ controls }: { controls: BackupControls }) {
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [working, setWorking] = useState(false);
+  const [repoDraft, setRepoDraft] = useState(controls.status.githubRepo);
+  const [repoNote, setRepoNote] = useState<string | null>(null);
 
   useEffect(() => {
     setNow(Date.now());
   }, [status.lastAt]);
+
+  useEffect(() => {
+    setRepoDraft(status.githubRepo);
+  }, [status.githubRepo]);
 
   const run = async (fn: () => Promise<unknown>) => {
     setWorking(true);
@@ -114,6 +122,44 @@ export function BackupSettings({ controls }: { controls: BackupControls }) {
         </span>
       </div>
       {status.error && <div className="backup-settings__error">Last backup problem: {status.error}</div>}
+
+      <div className="forge-stack backup-settings__block">
+        <div className="muted-label">ALSO BACK UP TO A PRIVATE GITHUB REPO (OPTIONAL)</div>
+        <div className="forge-muted text-md">
+          Each backup is pushed to <code>backups/sidereroll-backup.json</code>, so git history keeps the versions. It needs a GitHub Sync Token (above) and refuses any repo that is not private.
+        </div>
+        <div className="forge-row wrap gap-2">
+          <input
+            type="text"
+            className="forge-input backup-settings__repo"
+            placeholder="owner/private-repo"
+            aria-label="Private GitHub repo for backups"
+            value={repoDraft}
+            onChange={(e) => {
+              setRepoDraft(e.target.value);
+              setRepoNote(null);
+            }}
+          />
+          <button
+            type="button"
+            className="btn"
+            disabled={working || repoDraft.trim() === status.githubRepo}
+            onClick={() =>
+              void run(async () => {
+                const res = await controls.onSetGithubRepo(repoDraft);
+                setRepoNote(res.ok ? (repoDraft.trim() ? 'Saved. The next backup also goes to GitHub.' : 'GitHub backup is off.') : res.error);
+              })
+            }
+          >
+            Save repo
+          </button>
+        </div>
+        {repoNote && <div className="forge-muted text-md">{repoNote}</div>}
+        {status.githubRepo && status.githubLastAt !== null && (
+          <div className="forge-muted text-md tabular">Last GitHub backup {backupAgeText(status.githubLastAt, now)}.</div>
+        )}
+        {status.githubError && <div className="backup-settings__error">GitHub backup problem: {status.githubError}</div>}
+      </div>
 
       <div className="forge-stack backup-settings__block">
         <div className="muted-label">RESTORE FROM A BACKUP</div>

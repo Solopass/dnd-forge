@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
 import { setupStore, useFreshDatabase, logTexts } from './storeHarness';
 import { db, exportFullBundle, saveCampaign, upsertCompendiumEntities } from '../../storage/db';
@@ -8,6 +8,7 @@ import { pendingChangeSince } from '../../storage/change-tracker';
 import type { CompendiumEntity } from '../../types/compendium';
 
 useFreshDatabase();
+afterEach(() => vi.unstubAllGlobals());
 
 const homebrew = (id: string): CompendiumEntity => ({
   id,
@@ -109,5 +110,68 @@ describe('backup slice', () => {
     });
     expect(res?.ok).toBe(false);
     expect(await db.characters.count()).toBe(before);
+  });
+});
+
+describe('optional private GitHub backup', () => {
+  function stubRepo(isPrivate: boolean) {
+    const calls: Array<{ method: string; url: string; body?: string }> = [];
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      calls.push({ method, url, ...(typeof init?.body === 'string' ? { body: init.body } : {}) });
+      if (url === 'https://api.github.com/repos/me/vault') {
+        return new Response(JSON.stringify({ private: isPrivate, default_branch: 'trunk' }), { status: 200 });
+      }
+      if (url.startsWith('https://api.github.com/repos/me/vault/contents/backups/sidereroll-backup.json')) {
+        if (method === 'PUT') return new Response(JSON.stringify({ content: { html_url: 'https://github.com/me/vault/blob/trunk/x' } }), { status: 201 });
+        return new Response('Not Found', { status: 404 });
+      }
+      return new Response('?', { status: 500 });
+    });
+    return calls;
+  }
+
+  async function backupWithRepo(isPrivate: boolean) {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    localStorage.setItem('sidereroll-github-pat', 'ghp_test_token');
+    const calls = stubRepo(isPrivate);
+    const h = await setupStore();
+    await act(async () => {
+      expect((await h.result.current.setGithubBackupRepo('https://github.com/me/vault')).ok).toBe(true);
+    });
+    expect(h.result.current.backupStatus.githubRepo).toBe('me/vault');
+    await act(async () => {
+      await h.result.current.runBackupNow('manual');
+    });
+    return { h, calls };
+  }
+
+  it('pushes the slim bundle to a private repo', async () => {
+    const { h, calls } = await backupWithRepo(true);
+    const put = calls.find((c) => c.method === 'PUT');
+    expect(put).toBeDefined();
+    expect(JSON.parse(put!.body!).branch).toBe('trunk');
+    expect(h.result.current.backupStatus.githubLastAt).not.toBeNull();
+    expect(h.result.current.backupStatus.githubError).toBeNull();
+  });
+
+  it('refuses a public repo and pushes nothing, but the local backup still succeeds', async () => {
+    const { h, calls } = await backupWithRepo(false);
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+    expect(h.result.current.backupStatus.githubError).toMatch(/not a private repo/);
+    expect(h.result.current.backupStatus.lastAt).not.toBeNull();
+  });
+
+  it('rejects a repo name that is not owner/repo and can be cleared', async () => {
+    const h = await setupStore();
+    await act(async () => {
+      expect((await h.result.current.setGithubBackupRepo('nonsense')).ok).toBe(false);
+      await h.result.current.setGithubBackupRepo('me/vault');
+      await h.result.current.setGithubBackupRepo('');
+    });
+    expect(h.result.current.backupStatus.githubRepo).toBe('');
   });
 });

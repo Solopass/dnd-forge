@@ -674,3 +674,34 @@ export function buildCampaignPackTemplate(campaignName: string): string {
     2
   );
 }
+
+/**
+ * Pushes a backup file to a PRIVATE GitHub repo (git history = versions). Backups can hold homebrew from purchased
+ * books, so this first asks GitHub about the repo and refuses unless it reports `private: true`.
+ */
+export async function pushBackupToPrivateRepo(
+  slug: { owner: string; repo: string },
+  json: string,
+  token: string,
+  commitMessage: string
+): Promise<{ htmlUrl?: string }> {
+  const cleanToken = token.trim();
+  if (!cleanToken) throw new Error('A GitHub Sync Token is required to back up to GitHub (add one in Settings).');
+  const infoRes = await fetch(`https://api.github.com/repos/${encodeURIComponent(slug.owner)}/${encodeURIComponent(slug.repo)}`, {
+    headers: authHeaders(cleanToken, 'application/vnd.github+json'),
+  });
+  if (!infoRes.ok) {
+    throw new Error(`Could not read ${slug.owner}/${slug.repo} on GitHub (${infoRes.status}). Check the name and the token.`);
+  }
+  const info = (await infoRes.json().catch(() => null)) as { private?: boolean; default_branch?: string } | null;
+  if (info?.private !== true) {
+    throw new Error(`${slug.owner}/${slug.repo} is not a private repo, so nothing was pushed. Backups can contain your own copies of book content.`);
+  }
+  return pushFileToGitHubRepo(
+    { owner: slug.owner, repo: slug.repo, branch: info.default_branch || 'main' },
+    'backups/sidereroll-backup.json',
+    json,
+    commitMessage,
+    cleanToken
+  );
+}

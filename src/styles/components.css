@@ -260,3 +260,4 @@
 .backup-settings__error { color: var(--accent-red); font-size: 0.9em; }
 .backup-settings__confirm { padding: 10px 12px; border-color: color-mix(in oklab, var(--accent-red) 65%, var(--border-subtle)); }
 .backup-settings__file { align-self: flex-start; }
+.backup-settings__repo { flex: 1 1 220px; min-width: 0; }

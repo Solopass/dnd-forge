@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { backupDue, backupFileName, slimBundle } from '../../engine/backup-policy';
 import { loadCustomRepoEntities } from '../../engine/custom-content-loader';
 import { migrateCampaignPacks } from '../../engine/campaign-packs';
+import { getStoredGithubPat, parseRepoSlug, pushBackupToPrivateRepo } from '../../engine/campaign-repo-sync';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import {
   downloadBackupFile,
@@ -41,6 +42,10 @@ export interface BackupStatus {
   folderSupported: boolean;
   /** The saved status (last backup, folder) has been read after startup. */
   ready: boolean;
+  /** "owner/repo" for the optional private GitHub backup, or ''. */
+  githubRepo: string;
+  githubLastAt: number | null;
+  githubError: string | null;
 }
 
 export type BackupResult = { ok: true; target: BackupTargetKind; fileName: string } | { ok: false; error: string };
@@ -60,6 +65,9 @@ const INITIAL_STATUS: BackupStatus = {
   busy: false,
   folderSupported: false,
   ready: false,
+  githubRepo: '',
+  githubLastAt: null,
+  githubError: null,
 };
 
 /** Automatic backups: slim daily files in a chosen folder, a download fallback, and replace-restore. */
@@ -138,6 +146,21 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
           lastAtRef.current = startedAt;
           await saveBackupMeta({ lastBackupAt: startedAt, lastBackupTarget: target }, { clearError: true });
           patchStatus({ lastAt: startedAt, target, error: null });
+          const meta = await readBackupMeta();
+          const slug = meta.githubRepo ? parseRepoSlug(meta.githubRepo) : null;
+          // by hand every time; automatic runs at most once a day
+          if (slug && (reason === 'manual' || startedAt - (meta.lastGithubBackupAt ?? 0) > DAY_MS)) {
+            try {
+              await pushBackupToPrivateRepo(slug, json, getStoredGithubPat(), `Sidereroll backup ${now.toISOString()}`);
+              await saveBackupMeta({ lastGithubBackupAt: startedAt });
+              patchStatus({ githubLastAt: startedAt, githubError: null });
+              appendLog(`Pushed the backup to private repo ${slug.owner}/${slug.repo}.`, 'info');
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              patchStatus({ githubError: message });
+              appendLog(`GitHub backup skipped: ${message}`, 'warn');
+            }
+          }
         }
         appendLog(
           target === 'folder'
@@ -207,6 +230,24 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     setPermission('none');
     appendLog('Stopped using a backup folder. Backups will download as files instead.', 'info');
   }, [patchStatus, setPermission, appendLog]);
+
+  /** Saves (or, with an empty string, clears) the "owner/repo" of the optional private GitHub backup. */
+  const setGithubBackupRepo = useCallback(
+    async (input: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+      const trimmed = input.trim();
+      if (!trimmed) {
+        await saveBackupMeta({ githubRepo: undefined });
+        patchStatus({ githubRepo: '', githubError: null });
+        return { ok: true };
+      }
+      const slug = parseRepoSlug(trimmed);
+      if (!slug) return { ok: false, error: 'Enter the repo as owner/repo.' };
+      await saveBackupMeta({ githubRepo: `${slug.owner}/${slug.repo}` });
+      patchStatus({ githubRepo: `${slug.owner}/${slug.repo}`, githubError: null });
+      return { ok: true };
+    },
+    [patchStatus]
+  );
 
   const requestPersist = useCallback(async (): Promise<boolean> => {
     const ok = await requestPersistentStorage();
@@ -330,6 +371,9 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         error: meta.lastError ?? null,
         folderSupported: folderPickerSupported(),
         ready: true,
+        githubRepo: meta.githubRepo ?? '',
+        githubLastAt: meta.lastGithubBackupAt ?? null,
+        githubError: null,
       });
       if (perm !== 'granted') return;
       const now = Date.now();
@@ -369,5 +413,6 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     runBackupNow,
     restoreBackupReplace,
     requestPersist,
+    setGithubBackupRepo,
   };
 }

@@ -237,5 +237,6 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     runBackupNow: backup.runBackupNow,
     restoreBackupReplace: backup.restoreBackupReplace,
     requestPersist: backup.requestPersist,
+    setGithubBackupRepo: backup.setGithubBackupRepo,
   };
 }

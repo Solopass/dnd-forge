@@ -206,6 +206,7 @@ describe('useSheetStore characterization', () => {
         "setCombatantVision",
         "setEncounterMapImage",
         "setExhaustion",
+        "setGithubBackupRepo",
         "setRollMode",
         "setStatOverride",
         "setTempHp",

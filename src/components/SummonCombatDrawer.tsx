@@ -9,6 +9,7 @@ import { ContentFixEditor } from './ContentFixEditor';
 import { ContentFixesReview, type ContentFixApi } from './ContentFixesReview';
 import { PacksPanel, type PackApi } from './PacksPanel';
 import { SpellListEditor, type SpellListApi } from './SpellListEditor';
+import { PackGapsPanel } from './PackGapsPanel';
 import {
   dedupeCompendium,
   DEFAULT_SOURCE_PRIORITY,
@@ -997,7 +998,7 @@ export function CommandPalette({
   onImportHomebrew,
   onImportJsonText,
 }: CommandPaletteProps) {
-  const [tab, setTab] = useState<'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists'>('search');
+  const [tab, setTab] = useState<'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists' | 'gaps'>('search');
   const [fixTargetId, setFixTargetId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | CompendiumEntity['category']>(initialCategory);
   const [rulesetFilter, setRulesetFilter] = useState<'all' | '2014' | '2024'>(initialRuleset);
@@ -1099,6 +1100,11 @@ export function CommandPalette({
                 onClick={() => setTab('dupes')}
               >
                 Duplicates
+              </button>
+            )}
+            {fixApi && packApi && (
+              <button type="button" className={`pill ${tab === 'gaps' ? 'active' : ''}`} onClick={() => setTab('gaps')}>
+                Gaps
               </button>
             )}
             {spellListApi && (
@@ -1369,6 +1375,9 @@ export function CommandPalette({
 
         {tab === 'fixes' && fixApi && !fixTarget && <ContentFixesReview api={fixApi} />}
         {tab === 'lists' && spellListApi && <SpellListEditor api={spellListApi} />}
+        {tab === 'gaps' && fixApi && packApi && !fixTarget && (
+          <PackGapsPanel fixApi={fixApi} packs={packApi.packs} onReportFix={(id) => setFixTargetId(id)} />
+        )}
 
         {tab === 'pdf' && (
           <div className="combat-drawer__div-6">

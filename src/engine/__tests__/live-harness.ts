@@ -19,11 +19,24 @@ class FakeLink implements LiveLink {
   sent: string[] = [];
   path: LivePathKind = 'same-network';
 
+  restartIce?: () => Promise<LiveSdp | null>;
+  applyRestart?: (sdp: LiveSdp) => Promise<LiveSdp | null>;
+  /** How many ICE restarts this link took part in. */
+  restarts = 0;
+
   constructor(
     private net: FakeNetwork,
     readonly handlers: LiveLinkHandlers
   ) {
     net.links.set(this.id, this);
+    if (net.supportsRestart) {
+      this.restartIce = async () => ({ type: 'offer', sdp: `fake-restart-offer:${this.id}` });
+      this.applyRestart = async (sdp) => {
+        this.restarts += 1;
+        if (sdp.type === 'answer') return null;
+        return { type: 'answer', sdp: `fake-restart-answer:${this.id}` };
+      };
+    }
   }
 
   get isOpen() {
@@ -94,6 +107,8 @@ class FakeLink implements LiveLink {
 
 export class FakeNetwork {
   links = new Map<string, FakeLink>();
+  /** When true the fake links can do an ICE restart (like the real transport); otherwise a dead link is simply given up. */
+  supportsRestart = false;
   transport(): LiveTransport {
     return {
       isSupported: () => true,
@@ -105,6 +120,8 @@ export class FakeNetwork {
     return Array.from(this.links.values());
   }
 }
+
+export type { FakeLink };
 
 export interface Seat {
   session: LiveTableSession;

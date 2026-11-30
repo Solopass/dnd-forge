@@ -238,6 +238,18 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || !targetIds || effectName === null || sourceCombatantId === null || typeof raw['isConcentration'] !== 'boolean' || durationRounds === null) return null;
       return { type, ...base, senderName, targetIds, effectName, sourceCombatantId, isConcentration: raw['isConcentration'], ...(durationRounds !== undefined ? { durationRounds } : {}) };
     }
+    case 'heartbeat': {
+      const seq = num(raw['seq']);
+      const sentAt = num(raw['sentAt']);
+      if (seq === null || sentAt === null) return null;
+      return { type, ...base, seq, sentAt, ...(raw['reply'] === true ? { reply: true } : {}) };
+    }
+    case 'rtc_restart': {
+      const kind = raw['kind'];
+      const sdp = str(raw['sdp'], 200_000);
+      if ((kind !== 'offer' && kind !== 'answer') || sdp === null) return null;
+      return { type, ...base, kind, sdp };
+    }
     case 'chunk': {
       const id = str(raw['chunkId'], ID_MAX);
       const index = num(raw['index']);

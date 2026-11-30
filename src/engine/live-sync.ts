@@ -4,7 +4,7 @@ import { Activity, CompendiumEntity } from '../types/compendium';
 import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
 import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, HOST_ONLY_TYPES, parseLiveTableMessage, RELAY_TYPES, SeenIds } from './live-protocol';
-import { createWebRtcTransport, type LiveLink, type LiveSdp, type LiveTransport } from './live-transport';
+import { createWebRtcTransport, type LiveLink, type LiveLinkState, type LiveSdp, type LiveTransport } from './live-transport';
 
 export type LiveTableRole = 'idle' | 'host' | 'player';
 
@@ -20,6 +20,10 @@ export interface LivePeerInfo {
   seatId?: string;
   /** Host only: the battlemap token this player claimed. */
   claimedTokenId?: string | null;
+  /** Round-trip time of the last heartbeat, in ms. */
+  rttMs?: number;
+  /** Short plain-words note, e.g. "Reconnecting...". */
+  note?: string;
 }
 
 export type LiveTableMessageBody =
@@ -193,6 +197,21 @@ export type LiveTableMessageBody =
       durationRounds?: number;
     }
   | {
+      /** Link health probe. The receiver answers with `reply: true`; the sender measures the round trip. Handled inside the session. */
+      type: 'heartbeat';
+      senderId: string;
+      seq: number;
+      sentAt: number;
+      reply?: boolean;
+    }
+  | {
+      /** ICE restart signalling sent over the still-open data channel. Handled inside the session. */
+      type: 'rtc_restart';
+      senderId: string;
+      kind: 'offer' | 'answer';
+      sdp: string;
+    }
+  | {
       /** Transport detail: one slice of a message too big for a single send. Never reaches the app. */
       type: 'chunk';
       senderId: string;
@@ -278,7 +297,26 @@ interface SignalPayload {
 /** Things the app may want to react to (toasts, sending the new player their snapshot). */
 export type LiveSessionEvent =
   | { type: 'peer_joined'; peerId: string; seatId: string; name: string; rejoined: boolean }
-  | { type: 'peer_lost'; seatId: string; name: string };
+  /** Host: gave up on a player's connection (the seat stays; a rejoin invite brings them back). */
+  | { type: 'peer_lost'; seatId: string; name: string }
+  /** Host: a player's connection came back by itself. */
+  | { type: 'peer_recovered'; seatId: string; name: string }
+  /** Player: gave up on the DM's connection. */
+  | { type: 'host_lost' }
+  /** Player: the DM's connection came back by itself. */
+  | { type: 'host_recovered' };
+
+/** How often the session probes each open link. */
+export const HEARTBEAT_MS = 5000;
+/** No word for this long and the link shows as slow. */
+export const SLOW_AFTER_MS = 10_000;
+/** No word for this long and the link counts as lost (an ICE restart is tried first, if the transport can). */
+export const LOST_AFTER_MS = 15_000;
+/** The browser reported "disconnected" for this long without recovering: treat as lost. */
+export const DISCONNECT_GRACE_MS = 8000;
+/** How long an ICE restart gets before the session gives up on the link. */
+export const RECOVERY_TIMEOUT_MS = 10_000;
+const SLOW_RTT_MS = 800;
 
 export interface LiveSessionOptions {
   /** Where the WebRTC part runs. Default: the browser's RTCPeerConnection. Tests pass an in-memory fake. */
@@ -297,6 +335,14 @@ interface LinkEntry {
   /** True once the other side's hello arrived. */
   helloed: boolean;
   seatId: string | null;
+  lastHeard: number;
+  rttMs?: number;
+  status: LivePeerStatus;
+  /** When the browser first said "disconnected" (null while connected). */
+  disconnectedAt: number | null;
+  /** Set while an ICE restart is being tried. */
+  recovering: { since: number } | null;
+  seq: number;
 }
 
 /** The host's record of one player: survives a lost connection so a rejoin gets the same seat back. */
@@ -326,6 +372,7 @@ export class LiveTableSession {
   private onEventCb: (event: LiveSessionEvent) => void;
   private msgCounter = 0;
   private seenIds = new SeenIds();
+  private ticker: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     onMessage: (msg: LiveTableMessage) => void,
@@ -348,20 +395,29 @@ export class LiveTableSession {
     const out: LivePeerInfo[] = Array.from(this.localPeers.values());
     if (this.role === 'host') {
       for (const seat of this.seats.values()) {
-        const live = seat.linkId ? this.links.get(seat.linkId)?.open === true : false;
+        const entry = seat.linkId ? this.links.get(seat.linkId) : undefined;
         out.push({
           id: seat.seatId,
           name: seat.name,
           transport: 'webrtc',
-          status: live ? 'good' : 'lost',
+          status: entry?.open ? entry.status : 'lost',
           seatId: seat.seatId,
           claimedTokenId: seat.claimedTokenId,
+          ...(entry?.open && entry.rttMs !== undefined ? { rttMs: entry.rttMs } : {}),
+          ...(entry?.recovering ? { note: 'Reconnecting...' } : {}),
         });
       }
     } else if (this.role === 'player') {
       for (const entry of this.links.values()) {
         if (!entry.helloed) continue;
-        out.push({ id: entry.id, name: entry.name, transport: 'webrtc', status: entry.open ? 'good' : 'lost' });
+        out.push({
+          id: entry.id,
+          name: entry.name,
+          transport: 'webrtc',
+          status: entry.open ? entry.status : 'lost',
+          ...(entry.open && entry.rttMs !== undefined ? { rttMs: entry.rttMs } : {}),
+          ...(entry.recovering ? { note: 'Reconnecting...' } : {}),
+        });
       }
     }
     return out;
@@ -395,6 +451,8 @@ export class LiveTableSession {
     }
     const first = parseLiveTableMessage(json);
     if (!first) return;
+    const heard = this.links.get(linkId);
+    if (heard) this.markHeard(heard);
     if (first.type === 'chunk') {
       const entry = this.links.get(linkId);
       const full = entry?.chunks.accept(first);
@@ -416,6 +474,15 @@ export class LiveTableSession {
     const msg: LiveTableMessage = parsed;
     if (msg.senderId === this.senderId) return;
     if (this.seenIds.seen(msg.msgId)) return;
+
+    if (linkId && msg.type === 'heartbeat') {
+      this.onHeartbeat(linkId, msg);
+      return;
+    }
+    if (linkId && msg.type === 'rtc_restart') {
+      void this.onRestartSignal(linkId, msg);
+      return;
+    }
 
     if (linkId && this.role === 'host') {
       // a player can never speak with the DM's voice, and what players say is passed on to the rest of the table
@@ -523,20 +590,167 @@ export class LiveTableSession {
         const entry = this.links.get(peerId);
         if (!entry) return;
         entry.open = true;
+        entry.lastHeard = Date.now();
         this.sendOn(peerId, this.helloMessage());
+        this.startTicker();
       },
       onMessage: (raw) => this.handleLinkText(raw, peerId),
       onClose: () => this.onLinkClosed(peerId),
-      onState: () => {},
+      onState: (state) => this.onLinkState(peerId, state),
     });
-    this.links.set(peerId, { id: peerId, link, name, chunks: new ChunkReassembler(), open: false, helloed: false, seatId: null });
+    this.links.set(peerId, {
+      id: peerId,
+      link,
+      name,
+      chunks: new ChunkReassembler(),
+      open: false,
+      helloed: false,
+      seatId: null,
+      lastHeard: Date.now(),
+      status: 'good',
+      disconnectedAt: null,
+      recovering: null,
+      seq: 0,
+    });
     return link;
+  }
+
+  // ---- health: heartbeat, status, recovery (timers run only while a link is open) ----
+
+  private startTicker() {
+    if (this.ticker !== null) return;
+    this.ticker = setInterval(() => this.tick(), HEARTBEAT_MS);
+  }
+
+  private stopTicker() {
+    if (this.ticker === null) return;
+    clearInterval(this.ticker);
+    this.ticker = null;
+  }
+
+  private tick() {
+    const now = Date.now();
+    let anyOpen = false;
+    for (const entry of Array.from(this.links.values())) {
+      entry.chunks.sweep();
+      if (!entry.open) continue;
+      anyOpen = true;
+      entry.seq += 1;
+      this.sendOn(entry.id, { type: 'heartbeat', senderId: this.senderId, seq: entry.seq, sentAt: now });
+      this.evaluateHealth(entry, now);
+    }
+    if (!anyOpen) this.stopTicker();
+  }
+
+  private evaluateHealth(entry: LinkEntry, now: number) {
+    if (entry.recovering) {
+      if (now - entry.recovering.since > RECOVERY_TIMEOUT_MS) this.giveUp(entry);
+      return;
+    }
+    const silent = now - entry.lastHeard;
+    const disconnectedFor = entry.disconnectedAt === null ? 0 : now - entry.disconnectedAt;
+    if (silent > LOST_AFTER_MS || disconnectedFor > DISCONNECT_GRACE_MS) {
+      this.tryRecover(entry, now);
+      return;
+    }
+    const next: LivePeerStatus = silent > SLOW_AFTER_MS || (entry.rttMs ?? 0) > SLOW_RTT_MS ? 'slow' : 'good';
+    if (next !== entry.status) {
+      entry.status = next;
+      this.emitPeers();
+    }
+  }
+
+  /** Host: try an ICE restart over the still-open channel. Anyone else (or a transport that cannot): give up on the link. */
+  private tryRecover(entry: LinkEntry, now: number) {
+    if (this.role === 'host' && entry.link.restartIce) {
+      entry.recovering = { since: now };
+      entry.status = 'lost';
+      this.emitPeers();
+      void entry.link
+        .restartIce()
+        .then((offer) => {
+          if (!offer) return;
+          this.sendOn(entry.id, { type: 'rtc_restart', senderId: this.senderId, kind: 'offer', sdp: offer.sdp });
+        })
+        .catch(() => {
+          // the recovery timeout gives up on the link
+        });
+      return;
+    }
+    this.giveUp(entry);
+  }
+
+  private async onRestartSignal(linkId: string, msg: Extract<LiveTableMessage, { type: 'rtc_restart' }>) {
+    const entry = this.links.get(linkId);
+    if (!entry?.open || !entry.link.applyRestart) return;
+    try {
+      if (msg.kind === 'offer' && this.role === 'player') {
+        const answer = await entry.link.applyRestart({ type: 'offer', sdp: msg.sdp });
+        if (answer) this.sendOn(linkId, { type: 'rtc_restart', senderId: this.senderId, kind: 'answer', sdp: answer.sdp });
+      } else if (msg.kind === 'answer' && this.role === 'host') {
+        await entry.link.applyRestart({ type: 'answer', sdp: msg.sdp });
+      }
+    } catch {
+      // a failed restart is handled by the recovery timeout
+    }
+  }
+
+  private giveUp(entry: LinkEntry) {
+    entry.recovering = null;
+    entry.link.close();
+    this.onLinkClosed(entry.id);
+  }
+
+  private markHeard(entry: LinkEntry) {
+    entry.lastHeard = Date.now();
+    if (entry.recovering) {
+      entry.recovering = null;
+      entry.status = 'good';
+      entry.disconnectedAt = null;
+      this.emitPeers();
+      if (this.role === 'host') {
+        const seat = entry.seatId ? this.seats.get(entry.seatId) : undefined;
+        if (seat) this.emitEvent({ type: 'peer_recovered', seatId: seat.seatId, name: seat.name });
+      } else {
+        this.emitEvent({ type: 'host_recovered' });
+      }
+    } else if (entry.status === 'slow' && (entry.rttMs ?? 0) <= SLOW_RTT_MS) {
+      entry.status = 'good';
+      this.emitPeers();
+    }
+  }
+
+  private onHeartbeat(linkId: string, msg: Extract<LiveTableMessage, { type: 'heartbeat' }>) {
+    const entry = this.links.get(linkId);
+    if (!entry) return;
+    if (!msg.reply) {
+      this.sendOn(linkId, { type: 'heartbeat', senderId: this.senderId, seq: msg.seq, sentAt: msg.sentAt, reply: true });
+      return;
+    }
+    const rtt = Math.max(0, Date.now() - msg.sentAt);
+    entry.rttMs = rtt;
+    entry.status = rtt > SLOW_RTT_MS ? 'slow' : 'good';
+    this.emitPeers();
+  }
+
+  private onLinkState(linkId: string, state: LiveLinkState) {
+    const entry = this.links.get(linkId);
+    if (!entry) return;
+    if (state === 'disconnected') {
+      entry.disconnectedAt ??= Date.now();
+    } else if (state === 'connected') {
+      entry.disconnectedAt = null;
+    } else if (state === 'failed' && entry.open) {
+      this.tryRecover(entry, Date.now());
+    }
   }
 
   private onLinkClosed(peerId: string) {
     const entry = this.links.get(peerId);
-    if (!entry) return;
+    if (!entry || !entry.open) return;
     entry.open = false;
+    entry.recovering = null;
+    if (this.role === 'player' && entry.helloed) this.emitEvent({ type: 'host_lost' });
     if (this.role === 'host') {
       // the seat stays so the player can come back to it; the dead link does not
       this.links.delete(peerId);
@@ -693,6 +907,7 @@ export class LiveTableSession {
     this.seats.clear();
     this.localPeers.clear();
     this.seenIds.clear();
+    this.stopTicker();
     this.role = 'idle';
     this.roomCode = '';
     this.emitPeers();

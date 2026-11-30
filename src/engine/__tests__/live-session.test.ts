@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveSessionEvent, LiveTableMessage } from '../live-sync';
+import { HEARTBEAT_MS } from '../live-sync';
 import { connect, FakeNetwork, flush, makeSeat } from './live-harness';
 
 const sessions: Array<{ disconnect(): void }> = [];
 afterEach(() => {
   sessions.splice(0).forEach((s) => s.disconnect());
+  vi.useRealTimers();
 });
 
 function rollMsg(senderId: string, text: string): LiveTableMessage {
@@ -152,5 +154,99 @@ describe('stable identity and seats (step 4)', () => {
     await connect(host, ann);
     await connect(host, evil);
     expect(host.peers.map((p) => p.name).sort()).toEqual(['Ann', 'Mallory']);
+  });
+});
+
+describe('health and reconnect (step 5)', () => {
+  async function pair(supportsRestart = false) {
+    vi.useFakeTimers();
+    const net = new FakeNetwork();
+    net.supportsRestart = supportsRestart;
+    const events: LiveSessionEvent[] = [];
+    const playerEvents: LiveSessionEvent[] = [];
+    const host = makeSeat(net, 'DM', { onEvent: (e) => events.push(e) });
+    const ann = makeSeat(net, 'Ann', { playerId: 'pl-ann', onEvent: (e) => playerEvents.push(e) });
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    return { net, host, ann, events, playerEvents };
+  }
+
+  it('measures round-trip time with a heartbeat and shows the peer as good', async () => {
+    const { host, ann } = await pair();
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS + 50);
+    expect(host.peers[0]?.rttMs).toBeDefined();
+    expect(host.peers[0]?.status).toBe('good');
+    expect(ann.peers[0]?.rttMs).toBeDefined();
+  });
+
+  it('does not deliver heartbeats to the app', async () => {
+    const { host, ann } = await pair();
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 3);
+    expect(host.received.some((m) => m.type === 'heartbeat')).toBe(false);
+    expect(ann.received.some((m) => m.type === 'heartbeat')).toBe(false);
+  });
+
+  it('turns slow, then lost, when the network goes silent, and both sides are told', async () => {
+    const { net, host, ann, events, playerEvents } = await pair();
+    for (const l of net.all()) l.blackhole = true;
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 3 + 100);
+    expect(host.peers[0]?.status).toBe('slow');
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 2);
+    expect(host.peers[0]?.status).toBe('lost');
+    expect(events.some((e) => e.type === 'peer_lost')).toBe(true);
+    expect(ann.peers[0]?.status).toBe('lost');
+    expect(playerEvents.some((e) => e.type === 'host_lost')).toBe(true);
+  });
+
+  it('keeps the lost seat so a rejoin invite restores it', async () => {
+    const { net, host, ann } = await pair();
+    const seatId = host.peers[0]?.seatId;
+    for (const l of net.all()) l.blackhole = true;
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 4);
+    expect(host.peers[0]?.status).toBe('lost');
+    const ann2 = makeSeat(net, 'Ann', { playerId: 'pl-ann' });
+    sessions.push(ann2.session);
+    ann.session.disconnect();
+    await connect(host, ann2);
+    expect(host.peers).toHaveLength(1);
+    expect(host.peers[0]?.seatId).toBe(seatId);
+    expect(host.peers[0]?.status).toBe('good');
+  });
+
+  it('tries an ICE restart over the open channel when the browser reports failed, and recovers', async () => {
+    const { net, host, events } = await pair(true);
+    // the host's link is the one created first (the createOffer side)
+    const first = net.all()[0];
+    first?.setState('failed');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(first?.restarts).toBeGreaterThanOrEqual(1);
+    expect(host.peers[0]?.status).toBe('good');
+    expect(events.some((e) => e.type === 'peer_recovered')).toBe(true);
+    expect(events.some((e) => e.type === 'peer_lost')).toBe(false);
+  });
+
+  it('gives up when the restart gets no answer', async () => {
+    const { net, host, events } = await pair(true);
+    for (const l of net.all()) l.blackhole = true;
+    net.all()[0]?.setState('failed');
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 5);
+    expect(host.peers[0]?.status).toBe('lost');
+    expect(events.some((e) => e.type === 'peer_lost')).toBe(true);
+  });
+
+  it('runs no timers once the session is disconnected', async () => {
+    const { host, ann } = await pair();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    host.session.disconnect();
+    ann.session.disconnect();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('runs no timers before any link is open', () => {
+    vi.useFakeTimers();
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    sessions.push(host.session);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

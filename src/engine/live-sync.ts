@@ -214,6 +214,11 @@ export type LiveTableMessageBody =
       yourClaim: string | null;
     }
   | {
+      /** The host removed this player from the table. Handled inside the session (the app only hears a `kicked` event). */
+      type: 'kick';
+      senderId: string;
+    }
+  | {
       /** Player asks the host for a fresh snapshot. Handled by the host's session, never delivered to the app. */
       type: 'resync_request';
       senderId: string;
@@ -301,6 +306,8 @@ export type LiveSessionEvent =
   | { type: 'peer_lost'; seatId: string; name: string }
   /** Host: a player's connection came back by itself. */
   | { type: 'peer_recovered'; seatId: string; name: string }
+  /** Player: the DM removed you from the table. */
+  | { type: 'kicked' }
   /** Player: gave up on the DM's connection. */
   | { type: 'host_lost' }
   /** Player: the DM's connection came back by itself. */
@@ -547,6 +554,14 @@ export class LiveTableSession {
       if (this.role === 'host') {
         const seat = linkId ? this.seatOfLink(linkId) : undefined;
         this.emitEvent({ type: 'resync_requested', peerId: linkId ?? msg.senderId, seatId: seat?.seatId ?? msg.senderId, name: msg.senderName });
+      }
+      return;
+    }
+    if (linkId && msg.type === 'kick') {
+      // only the DM can remove a player; the host never accepts a kick, and a player only from their own host link
+      if (this.role === 'player') {
+        this.emitEvent({ type: 'kicked' });
+        this.disconnect();
       }
       return;
     }
@@ -916,6 +931,24 @@ export class LiveTableSession {
       }
     }
     return false;
+  }
+
+  /** Host: removes a player from the table. They are told, their link closes and the seat is forgotten (a new invite makes a new seat). */
+  kickSeat(seatId: string): boolean {
+    if (this.role !== 'host') return false;
+    const seat = this.seats.get(seatId);
+    if (!seat) return false;
+    const entry = seat.linkId ? this.links.get(seat.linkId) : undefined;
+    if (entry) {
+      this.sendOn(entry.id, { type: 'kick', senderId: this.senderId });
+      entry.open = false;
+      entry.link.close();
+      this.links.delete(entry.id);
+      this.invites.delete(entry.id);
+    }
+    this.seats.delete(seatId);
+    this.emitPeers();
+    return true;
   }
 
   /** What the host knows about a seat (name, claimed token); used to build per-player snapshots. */

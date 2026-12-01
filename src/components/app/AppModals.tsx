@@ -364,6 +364,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onPushEncounter={store.pushEncounterToPeers}
           onRequestResync={store.requestResync}
           onResyncEveryone={store.resyncEveryone}
+          onKickPlayer={store.kickPlayer}
           onShareCharacterToPeers={store.shareActiveCharacterToPeers}
           onImportCharacter={store.importSingleCharacter}
           onSendRollRequest={store.sendRollRequestToPeers}

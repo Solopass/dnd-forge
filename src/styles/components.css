@@ -267,3 +267,12 @@
 .sheet-refresh { border: 1px solid var(--accent-amber-border); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
 .sheet-refresh__badge { border-color: var(--accent-amber-border); color: var(--accent-amber); }
 .sheet-refresh__diff { margin: 4px 0 6px; padding-left: 16px; }
+
+.live-chip { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; font-weight: 400; }
+.live-chip__room { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; opacity: 0.9; }
+.live-chip__peer { display: inline-flex; align-items: center; gap: 4px; max-width: 96px; }
+.live-chip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--accent-green); box-shadow: 0 0 0 1px color-mix(in oklab, var(--bg-surface) 70%, transparent); }
+.live-dot--slow { background: var(--accent-amber); }
+.live-dot--lost { background: var(--accent-red); }
+.forge-grid-2 > .live-order-first { order: -1; }

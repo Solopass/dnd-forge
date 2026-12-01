@@ -172,5 +172,41 @@ describe('Live Table dialog: copy-paste joining', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save TURN server' }));
     expect(screen.getByText(/must start with turn:/)).toBeTruthy();
   });
+
+  it('lets the DM remove a player after a confirm step, and shows which token each player claimed', () => {
+    const onKick = vi.fn();
+    const peers: LivePeerInfo[] = [
+      { id: 's1', seatId: 's1', name: 'Ann', transport: 'webrtc', status: 'good', claimedTokenId: 'pc-1' },
+      { id: 's2', seatId: 's2', name: 'Bob', transport: 'webrtc', status: 'good' },
+    ];
+    render(modal({ onKickPlayer: onKick, pcTokens: [{ id: 'pc-1', name: 'Aria the Bold' }] }, { role: 'host', peers }));
+    expect(screen.getByText('token: Aria the Bold')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove from table' })[0] as HTMLElement);
+    expect(onKick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    expect(screen.queryByRole('button', { name: 'Confirm remove Ann' })).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove from table' })[0] as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm remove Ann' }));
+    expect(onKick).toHaveBeenCalledWith('s1');
+  });
+
+  it('does not offer to remove players when you are not the host', () => {
+    const peers: LivePeerInfo[] = [{ id: 'l1', name: 'DM', transport: 'webrtc', status: 'good' }];
+    render(modal({ onKickPlayer: vi.fn() }, { role: 'player', peers }));
+    expect(screen.queryByRole('button', { name: 'Remove from table' })).toBeNull();
+  });
+
+  it('remembers the last role and name and reopens with the player side first', () => {
+    const view = render(modal());
+    expect(screen.queryByText(/Last time:/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Paste the DM's invite"), { target: { value: 'DFO2:abc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+    return waitFor(() => expect(localStorage.getItem('dnd-forge-live-table-last')).toContain('"player"')).then(() => {
+      view.unmount();
+      render(modal());
+      expect(screen.getByText(/Last time: you joined as/)).toBeTruthy();
+      expect(screen.getByText('JOIN A TABLE (PLAYER)').parentElement?.className).toContain('live-order-first');
+    });
+  });
 });
 

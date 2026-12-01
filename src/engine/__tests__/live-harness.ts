@@ -73,10 +73,9 @@ class FakeLink implements LiveLink {
     if (!this.open) throw new Error('Channel is not open.');
     this.sent.push(data);
     const peer = this.peer;
-    if (!peer || this.blackhole) return;
-    queueMicrotask(() => {
-      if (peer.open && !peer.blackhole) peer.handlers.onMessage(data);
-    });
+    if (!peer || !peer.open || this.blackhole || peer.blackhole) return;
+    // like a real data channel, a message sent just before close() still arrives
+    queueMicrotask(() => peer.handlers.onMessage(data));
   }
 
   close(): void {

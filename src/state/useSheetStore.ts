@@ -156,6 +156,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     pushEncounterToPeers: liveTable.pushEncounterToPeers,
     requestResync: liveTable.requestResync,
     resyncEveryone: liveTable.resyncEveryone,
+    kickPlayer: liveTable.kickPlayer,
     shareActiveCharacterToPeers: liveTable.shareActiveCharacterToPeers,
     consoleLines: core.consoleLines,
     appendLog: core.appendLog,

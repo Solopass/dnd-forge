@@ -8,12 +8,33 @@ import {
   LiveTableRole,
 } from '../engine/live-sync';
 import { buildLiveLink, extractLiveCode } from '../engine/live-signal';
-import { describeLiveFailure, LIVE_PATH_LABEL } from '../engine/live-transport';
+import { describeLiveFailure } from '../engine/live-transport';
+import { peerStatusText } from './liveTableText';
 import { RawCharacterState } from '../types/character';
 import { ModalDialog } from './ModalDialog';
 
 type LiveTab = 'local' | 'webrtc' | 'share';
 export const LIVE_TAB_STORAGE_KEY = 'dnd-forge-live-table-tab';
+export const LIVE_LAST_STORAGE_KEY = 'dnd-forge-live-table-last';
+
+interface LastLive {
+  role: 'host' | 'player';
+  name: string;
+}
+
+/** What this browser did last time (host or player, as whom), so the dialog reopens on the right side. */
+function readLastLive(): LastLive | null {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(LIVE_LAST_STORAGE_KEY) ?? 'null');
+    if (typeof v === 'object' && v !== null) {
+      const { role, name } = v as Record<string, unknown>;
+      if ((role === 'host' || role === 'player') && typeof name === 'string') return { role, name: name.slice(0, 80) };
+    }
+  } catch {
+    // best effort
+  }
+  return null;
+}
 
 /** Cross-device (WebRTC) is the default: laptops at a table are on different devices. */
 function readStoredLiveTab(): LiveTab {
@@ -57,6 +78,8 @@ interface LiveTableModalProps {
   onPushEncounter: () => void;
   onRequestResync?: () => void;
   onResyncEveryone?: () => void;
+  /** Host: removes a player from the table. */
+  onKickPlayer?: (seatId: string) => void;
   onShareCharacterToPeers: () => void;
   onImportCharacter: (char: RawCharacterState) => Promise<void>;
   onSendRollRequest?: (label: string, kind: 'check' | 'save', abilityOrSkill: string, dc?: number) => void;
@@ -64,17 +87,6 @@ interface LiveTableModalProps {
   claimedTokenId?: string | null;
   onClaimToken?: (combatantId: string) => void;
   onLog: (msg: string, tone?: 'info' | 'warn') => void;
-}
-
-function peerStatusText(peer: LivePeerInfo, role: LiveTableRole): string {
-  const rtt = peer.rttMs !== undefined ? ` (${Math.round(peer.rttMs)} ms)` : '';
-  if (peer.status === 'lost') {
-    if (peer.note) return peer.note;
-    return role === 'host' ? 'Lost: send a rejoin invite' : 'Lost: ask the DM for a rejoin invite';
-  }
-  const route = peer.path && peer.path !== 'unknown' ? `, ${LIVE_PATH_LABEL[peer.path]}` : '';
-  if (peer.status === 'slow') return `Slow connection${rtt}${route}`;
-  return `Connected${rtt}${route}`;
 }
 
 function inviteStatusText(inv: LiveInviteInfo): string {
@@ -105,6 +117,7 @@ export function LiveTableModal({
   onPushEncounter,
   onRequestResync,
   onResyncEveryone,
+  onKickPlayer,
   onShareCharacterToPeers,
   onImportCharacter,
   onSendRollRequest,
@@ -128,6 +141,17 @@ export function LiveTableModal({
   const [incomingReply, setIncomingReply] = useState('');
   const [joinNote, setJoinNote] = useState('');
   const [hostNote, setHostNote] = useState('');
+  const [confirmKickId, setConfirmKickId] = useState('');
+  const [lastLive, setLastLive] = useState<LastLive | null>(readLastLive);
+  const rememberLast = (role: 'host' | 'player') => {
+    const next: LastLive = { role, name: activeCharacter.name };
+    setLastLive(next);
+    try {
+      localStorage.setItem(LIVE_LAST_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // best effort
+    }
+  };
   const [turnUrl, setTurnUrl] = useState(turn?.url ?? '');
   const [turnUser, setTurnUser] = useState(turn?.username ?? '');
   const [turnSecret, setTurnSecret] = useState('');
@@ -235,6 +259,11 @@ export function LiveTableModal({
                   <li key={p.id} className="forge-row wrap tabular">
                     <strong>{p.name}</strong>
                     <span className="forge-muted">{peerStatusText(p, liveStatus.role)}</span>
+                    {liveStatus.role === 'host' && p.claimedTokenId && (
+                      <span className="forge-muted">
+                        token: {pcTokens.find((t) => t.id === p.claimedTokenId)?.name ?? p.claimedTokenId}
+                      </span>
+                    )}
                     {liveStatus.role === 'host' && p.status === 'lost' && p.seatId && onCreateRejoinInvite && (
                       <button
                         type="button"
@@ -250,6 +279,29 @@ export function LiveTableModal({
                       >
                         Rejoin invite
                       </button>
+                    )}
+                    {liveStatus.role === 'host' && p.seatId && onKickPlayer && (
+                      confirmKickId === p.seatId ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            onClick={() => {
+                              onKickPlayer(p.seatId ?? '');
+                              setConfirmKickId('');
+                            }}
+                          >
+                            Confirm remove {p.name}
+                          </button>
+                          <button type="button" className="btn" onClick={() => setConfirmKickId('')}>
+                            Keep
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" className="btn" onClick={() => setConfirmKickId(p.seatId ?? '')}>
+                          Remove from table
+                        </button>
+                      )
                     )}
                   </li>
                 ))}
@@ -429,6 +481,7 @@ export function LiveTableModal({
                 className="btn btn-primary"
                 onClick={() => {
                   const code = onHostLocalRoom(roomInput);
+                  rememberLast('host');
                   setRoomInput(code);
                 }}
               >
@@ -439,6 +492,7 @@ export function LiveTableModal({
                 className="btn"
                 onClick={() => {
                   const code = onJoinLocalRoom(roomInput);
+                  rememberLast('player');
                   setRoomInput(code);
                 }}
               >
@@ -453,6 +507,11 @@ export function LiveTableModal({
             <div className="forge-muted">
               Direct link between devices, no account and no server: you swap two short codes (or links) by chat. Codes only describe how to reach your browser; the DM can invite several players, one invite each.
             </div>
+            {liveStatus.role === 'idle' && lastLive && (
+              <div className="forge-muted">
+                Last time: {lastLive.role === 'host' ? 'you hosted' : 'you joined'} as {lastLive.name}.
+              </div>
+            )}
             {liveStatus.failed && (
               <div className="card" role="alert">
                 {describeLiveFailure(Boolean(turn))}
@@ -473,6 +532,7 @@ export function LiveTableModal({
                   onClick={async () => {
                     try {
                       await onCreateWebRtcInvite();
+                      rememberLast('host');
                       setHostNote('');
                     } catch (err) {
                       onLog(`WebRTC error: ${err instanceof Error ? err.message : String(err)}`, 'warn');
@@ -525,7 +585,7 @@ export function LiveTableModal({
                 {hostNote && <div className="forge-muted" role="status">{hostNote}</div>}
               </div>
 
-              <div className="forge-stack">
+              <div className={`forge-stack ${lastLive?.role === 'player' ? 'live-order-first' : ''}`}>
                 <div className="forge-section-label">JOIN A TABLE (PLAYER)</div>
                 <ol className="forge-muted" aria-label="Player steps">
                   <li>Paste the DM&apos;s invite link or code below (an invite link opens this box pre-filled).</li>
@@ -552,6 +612,7 @@ export function LiveTableModal({
                   onClick={async () => {
                     try {
                       const res = await onAcceptWebRtcInvite(inviteDetected.code);
+                      rememberLast('player');
                       setGeneratedReply(res.replyCode);
                       setJoinNote('Now copy your reply and send it to the DM.');
                     } catch (err) {

@@ -158,6 +158,7 @@ describe('useSheetStore characterization', () => {
         "installContentPack",
         "installPack",
         "joinLocalTable",
+        "kickPlayer",
         "linkCampaignPack",
         "linkInstalledPack",
         "liveStatus",

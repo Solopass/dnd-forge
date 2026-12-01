@@ -268,6 +268,8 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if ((handoutRaw !== null && handoutRaw !== undefined && !handout) || (raw['yourClaim'] != null && yourClaim === null)) return null;
       return { type, ...base, senderName, encounter: raw['encounter'] as never, campaignId, packs, partyLootGp, partyStash: raw['partyStash'] as never, handout, yourClaim };
     }
+    case 'kick':
+      return { type, ...base };
     case 'resync_request':
       if (senderName === null) return null;
       return { type, ...base, senderName };
@@ -368,6 +370,7 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'initiative_alert',
   'door_toggle',
   'snapshot',
+  'kick',
 ]);
 
 /** Player messages the host forwards to the other players, so everyone at the table sees them. */

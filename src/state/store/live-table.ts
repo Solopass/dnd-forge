@@ -168,13 +168,28 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     session.sendTo(peerId, buildSnapshot(session, session.getSeat(peerId)?.claimedTokenId ?? null));
   };
 
+  const tell = (text: string, tone: 'info' | 'warn') => {
+    appendLog(`[LIVE] ${text}`, tone);
+    pushToast(text, tone);
+  };
+
   onLiveEventRef.current = (event: LiveSessionEvent) => {
     if (event.type === 'peer_joined') {
       sendSnapshotTo(event.peerId);
-      appendLog(`[LIVE] ${event.name} ${event.rejoined ? 'rejoined' : 'joined'} the table.`, 'info');
+      tell(`${event.name} ${event.rejoined ? 'rejoined' : 'joined'} the table.`, 'info');
     } else if (event.type === 'resync_requested') {
       sendSnapshotTo(event.peerId);
       appendLog(`[LIVE] ${event.name} asked for a resync.`, 'info');
+    } else if (event.type === 'peer_lost') {
+      tell(`${event.name} lost connection. Open Live Table and use "Rejoin invite" to bring them back.`, 'warn');
+    } else if (event.type === 'peer_recovered') {
+      tell(`${event.name} reconnected.`, 'info');
+    } else if (event.type === 'host_lost') {
+      tell('Lost connection to the DM. Ask them for a rejoin invite (Live Table).', 'warn');
+    } else if (event.type === 'host_recovered') {
+      tell('Reconnected to the DM.', 'info');
+    } else if (event.type === 'kicked') {
+      tell('The DM removed you from the table.', 'warn');
     }
   };
 
@@ -653,6 +668,21 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     pushToast(`Resynced ${sent} player${sent === 1 ? '' : 's'}`, 'info');
   };
 
+  /** Host: removes a player from the table. */
+  const kickPlayer = useCallback(
+    (seatId: string) => {
+      const session = liveSessionRef.current;
+      if (!session) return;
+      const name = session.getState().peers.find((p) => p.seatId === seatId)?.name ?? 'A player';
+      if (session.kickSeat(seatId)) {
+        refreshLiveStatus();
+        appendLog(`[LIVE] Removed ${name} from the table.`, 'info');
+        pushToast(`Removed ${name} from the table`, 'info');
+      }
+    },
+    [refreshLiveStatus, appendLog, pushToast]
+  );
+
   const shareActiveCharacterToPeers = useCallback(() => {
     const session = liveSessionRef.current;
     if (!session || liveStatus.role === 'idle') return;
@@ -855,6 +885,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     pushEncounterToPeers,
     requestResync,
     resyncEveryone,
+    kickPlayer,
     shareActiveCharacterToPeers,
     claimCombatantToken,
     sendRollRequestToPeers,

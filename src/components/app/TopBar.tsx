@@ -1,3 +1,4 @@
+import { peerStatusText } from '../liveTableText';
 import { APP_VERSION } from '../../version';
 import { RedoIcon, UndoIcon } from '../Icons';
 import { MoreMenu, type MoreMenuItem } from './MoreMenu';
@@ -241,8 +242,20 @@ export function TopBar({ store, ui }: AppSectionProps) {
           type="button"
           className={`btn ${store.liveStatus.role !== 'idle' ? 'btn-primary' : ''}`}
           onClick={() => setLiveTableOpen(true)}
+          title={store.liveStatus.role !== 'idle' ? 'Open Live Table' : undefined}
         >
-          Live Table{store.liveStatus.role !== 'idle' ? ` (${store.liveStatus.peers.length + 1})` : ''}
+          Live Table{store.liveStatus.role !== 'idle' ? ` (${store.liveStatus.peers.filter((p) => p.status !== 'lost').length + 1})` : ''}
+          {store.liveStatus.role !== 'idle' && (
+            <span className="live-chip" aria-label="Live Table players">
+              {store.liveStatus.roomCode && <span className="live-chip__room">{store.liveStatus.roomCode}</span>}
+              {store.liveStatus.peers.map((p) => (
+                <span key={p.id} className="live-chip__peer" title={`${p.name}: ${peerStatusText(p, store.liveStatus.role)}`}>
+                  <span className={`live-dot live-dot--${p.status ?? 'good'}`} aria-hidden="true" />
+                  <span className="live-chip__name">{p.name}</span>
+                </span>
+              ))}
+            </span>
+          )}
         </button>
         <button
           type="button"

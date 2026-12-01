@@ -366,3 +366,51 @@ describe('connection diagnostics (step 8)', () => {
     expect(inv.peerId).toBeTruthy();
   });
 });
+
+describe('kicking a player (step 10)', () => {
+  it('tells the player, closes the link, forgets the seat and leaves the others connected', async () => {
+    const net = new FakeNetwork();
+    const playerEvents: LiveSessionEvent[] = [];
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann', { playerId: 'pl-ann', onEvent: (e) => playerEvents.push(e) });
+    const bob = makeSeat(net, 'Bob', { playerId: 'pl-bob' });
+    sessions.push(host.session, ann.session, bob.session);
+    await connect(host, ann);
+    await connect(host, bob);
+    const annSeat = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
+    expect(host.session.kickSeat(annSeat)).toBe(true);
+    await flush(10);
+    expect(host.peers.map((p) => p.name)).toEqual(['Bob']);
+    expect(playerEvents.some((e) => e.type === 'kicked')).toBe(true);
+    expect(ann.session.getState().role).toBe('idle');
+    // Bob is untouched and still hears the DM
+    host.session.broadcast({ type: 'handout_hide', senderId: host.session.senderId });
+    await flush(10);
+    expect(bob.received.some((m) => m.type === 'handout_hide')).toBe(true);
+    expect(host.session.kickSeat('nobody')).toBe(false);
+  });
+
+  it('ignores a kick sent by a player, and a kick when you are the host', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    const bob = makeSeat(net, 'Bob');
+    sessions.push(host.session, ann.session, bob.session);
+    await connect(host, ann);
+    await connect(host, bob);
+    ann.session.broadcast({ type: 'kick', senderId: ann.session.senderId });
+    await flush(10);
+    expect(bob.session.getState().role).toBe('player');
+    expect(host.session.getState().role).toBe('host');
+    expect(host.peers.map((p) => p.status)).toEqual(['good', 'good']);
+  });
+
+  it('only the host can kick', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    expect(ann.session.kickSeat('anything')).toBe(false);
+  });
+});

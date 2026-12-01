@@ -30,6 +30,8 @@ interface SettingsModalProps {
   /** When given, a Backups section is shown (and the plain Restore button is replaced by its merge/replace choice). */
   backup?: BackupControls;
   onExportActiveCharacter: () => void;
+  /** Opens the Print dialog. */
+  onOpenPrint: () => void;
   onLog?: (message: string, tone?: 'info' | 'warn') => void;
   /** Which source's copy is shown when the same entry exists in several (first = shown). */
   sourcePriority?: SourceTier[];
@@ -68,6 +70,7 @@ export function SettingsModal({
   onImportBackup,
   backup,
   onExportActiveCharacter,
+  onOpenPrint,
   onLog,
   sourcePriority,
   onChangeSourcePriority,
@@ -343,10 +346,10 @@ export function SettingsModal({
               className="btn btn-primary"
               onClick={() => {
                 onClose();
-                setTimeout(() => window.print(), 100);
+                onOpenPrint();
               }}
             >
-              Print / Save Character Sheet PDF
+              Print / Save as PDF…
             </button>
             <button
               type="button"

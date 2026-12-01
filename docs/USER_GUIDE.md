@@ -14,7 +14,8 @@ Contents
 8. [Live Table](#8-live-table)
 9. [Settings and themes](#9-settings-and-themes)
 10. [Making content](#10-making-content)
-11. [Troubleshooting and FAQ](#11-troubleshooting-and-faq)
+11. [Printing](#11-printing)
+12. [Troubleshooting and FAQ](#12-troubleshooting-and-faq)
 
 ---
 
@@ -36,7 +37,7 @@ then open `http://127.0.0.1:5198` (the dev server listens on 127.0.0.1 only). Us
 - **Export Full Backup (.json)** writes every table listed above into one file (`dnd-forge-backup-<time>.json`).
 - **Restore Backup (.json)** reads a backup (or any importable file) and merges it into what you already have, after showing the import preview (section 4). It does not wipe your data first.
 - **Export Active Character (.json)** writes only the current character.
-- **Print / Save Character Sheet PDF** opens the browser's print dialog for the sheet.
+- **Print / Save as PDF…** opens the Print dialog (section 11).
 
 **First start.** The built-in SRD content is loaded into the compendium. On the first start the app also tries to download the Free5e pack from GitHub (needs internet; it is marked done after one success, and if it fails it simply tries again on the next start, or you can press Sync Free5e in the Packs dialog).
 
@@ -480,7 +481,19 @@ Build a monster, spell or item with forms instead of JSON. Open it from **More >
 
 ---
 
-## 11. Troubleshooting and FAQ
+## 11. Printing
+
+More ▾ > **Print…** (also Settings > Print & data export, the Spellbook's **Print spell cards**, and the Encounter Forge's **Print monster cards**) opens the Print dialog.
+
+- **What:** *Character sheet* (3 pages: abilities, saves, skills, attacks and proficiencies; features and inventory with weights and currency; spellcasting with slots and prepared spells), *Spell cards*, *Item cards*, *Monster cards* (the monsters in the active encounter), or the *Session packet*.
+- **Character:** sheet, spell cards and item cards work for any character in the party.
+- **Options:** include unprepared spells, card size (poker 2.5 x 3.5 in, 9 per page, or large 3.5 x 5 in, 4 per page), black and white.
+- **Cards** have dashed cut lines. A spell or entry whose text is too long for one card continues on a second card ("(cont.)", footer 1/2).
+- **Preview** shows the same document on screen in the dialog. **Print / Save as PDF** opens the browser's print window: pick "Save as PDF" as the destination there. There is no built-in PDF writer.
+
+---
+
+## 12. Troubleshooting and FAQ
 
 **My characters disappeared.** Data is per browser and per address. The hosted app, `127.0.0.1:5198` and another browser each have separate storage, and clearing site data deletes it. Restore from a backup (Settings > Restore Backup).
 

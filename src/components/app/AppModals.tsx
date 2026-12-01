@@ -583,6 +583,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             onRestoreReplace: store.restoreBackupReplace,
           }}
           onExportActiveCharacter={handleExportActiveCharacter}
+          onOpenPrint={() => openPrintDialog()}
           sourcePriority={store.sourcePriority}
           onChangeSourcePriority={store.updateSourcePriority}
           onLog={store.appendLog}

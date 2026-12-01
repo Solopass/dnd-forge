@@ -12,6 +12,7 @@ import { useCampaignActions } from './store/campaign';
 import { useCampaignPackActions } from './store/campaign-packs';
 import { useBackupActions } from './store/backup';
 import { useSpellListActions } from './store/spell-lists';
+import { useBuilderActions } from './store/builders';
 import { useSheetRefreshActions } from './store/sheet-refresh';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
@@ -29,6 +30,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const campaignPacks = useCampaignPackActions(core, { updatePack: contentImport.updatePack });
   const backup = useBackupActions(core, { syncFree5ePack: contentImport.syncFree5ePack });
   const spellLists = useSpellListActions(core);
+  const builders = useBuilderActions(core, { addCompendiumItemToSheet: contentImport.addCompendiumItemToSheet });
   const sheetRefresh = useSheetRefreshActions(core);
 
   return {
@@ -254,6 +256,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     requestPersist: backup.requestPersist,
     setGithubBackupRepo: backup.setGithubBackupRepo,
     saveSpellList: spellLists.saveSpellList,
+    saveBuiltEntity: builders.saveBuiltEntity,
+    duplicateAsHomebrew: builders.duplicateAsHomebrew,
     sheetItemUpdates: sheetRefresh.sheetItemUpdates,
     refreshSheetItems: sheetRefresh.refreshSheetItems,
   };

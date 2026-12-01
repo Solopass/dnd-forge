@@ -45,6 +45,20 @@ export interface LiveTransport {
   isSupported(): boolean;
 }
 
+export const LIVE_PATH_LABEL: Record<LivePathKind, string> = {
+  'same-network': 'same network',
+  direct: 'direct over the internet',
+  relayed: 'relayed through a TURN server',
+  unknown: 'route unknown',
+};
+
+/** Plain-words explanation shown when a link could not be made. */
+export function describeLiveFailure(hasTurn: boolean): string {
+  return hasTurn
+    ? 'The connection failed, even through your TURN server. Check its address, user name and password, or try the same Wi-Fi or a phone hotspot.'
+    : 'The two networks could not reach each other directly. Try the same Wi-Fi, a phone hotspot, or add a TURN server under Connection settings.';
+}
+
 /** Optional relay server the owner may configure; kept in localStorage by the UI, never serialized anywhere else. */
 export interface LiveTurnConfig {
   url: string;

@@ -10,13 +10,13 @@ installDialogPolyfill();
 
 type Props = Partial<React.ComponentProps<typeof LiveTableModal>>;
 
-function modal(props: Props = {}, status: { role?: LiveTableRole; peers?: LivePeerInfo[]; invites?: LiveInviteInfo[] } = {}) {
+function modal(props: Props = {}, status: { role?: LiveTableRole; peers?: LivePeerInfo[]; invites?: LiveInviteInfo[]; failed?: boolean } = {}) {
   return (
     <LiveTableModal
       isOpen
       onClose={() => {}}
       activeCharacter={SEED_CHARACTER}
-      liveStatus={{ role: status.role ?? 'idle', roomCode: '', peers: status.peers ?? [], invites: status.invites ?? [] }}
+      liveStatus={{ role: status.role ?? 'idle', roomCode: '', peers: status.peers ?? [], invites: status.invites ?? [], failed: status.failed ?? false }}
       onHostLocalRoom={(c) => c ?? ''}
       onJoinLocalRoom={(c) => c}
       onCreateWebRtcInvite={async () => ({ peerId: 'p', inviteCode: 'DFO2:abc', label: 'Player 1' })}
@@ -129,4 +129,48 @@ describe('Live Table dialog: copy-paste joining', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rejoin invite' }));
     await waitFor(() => expect(onRejoin).toHaveBeenCalledWith('s2'));
   });
+
+  it('shows the route each player is on', () => {
+    const peers: LivePeerInfo[] = [
+      { id: 's1', seatId: 's1', name: 'Ann', transport: 'webrtc', status: 'good', rttMs: 20, path: 'same-network' },
+      { id: 's2', seatId: 's2', name: 'Bob', transport: 'webrtc', status: 'good', rttMs: 90, path: 'relayed' },
+      { id: 's3', seatId: 's3', name: 'Cy', transport: 'webrtc', status: 'good', path: 'direct' },
+    ];
+    render(modal({}, { role: 'host', peers }));
+    const text = screen.getByLabelText('Players').textContent ?? '';
+    expect(text).toContain('Connected (20 ms), same network');
+    expect(text).toContain('Connected (90 ms), relayed through a TURN server');
+    expect(text).toContain('Connected, direct over the internet');
+  });
+
+  it('explains a failed connection in plain words and points at the TURN settings', () => {
+    render(modal({}, { role: 'host', failed: true }));
+    expect(screen.getByRole('alert').textContent).toMatch(/same Wi-Fi.*hotspot.*TURN server/);
+  });
+
+  it('saves and removes a TURN server, keeping the password out of the page', () => {
+    const onSave = vi.fn(() => null);
+    const onClear = vi.fn();
+    const view = render(modal({ onSaveTurn: onSave, onClearTurn: onClear }));
+    fireEvent.change(screen.getByLabelText('TURN server address'), { target: { value: 'turn:relay.example.com:3478' } });
+    fireEvent.change(screen.getByLabelText('TURN user name'), { target: { value: 'me' } });
+    fireEvent.change(screen.getByLabelText('TURN password'), { target: { value: 'pw' } });
+    expect((screen.getByLabelText('TURN password') as HTMLInputElement).type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Save TURN server' }));
+    expect(onSave).toHaveBeenCalledWith('turn:relay.example.com:3478', 'me', 'pw');
+    expect(screen.getByText('Saved. New invites will use it.')).toBeTruthy();
+    expect((screen.getByLabelText('TURN password') as HTMLInputElement).value).toBe('');
+    view.rerender(modal({ onSaveTurn: onSave, onClearTurn: onClear, turn: { url: 'turn:relay.example.com:3478', username: 'me', hasCredential: true } }));
+    expect((screen.getByLabelText('TURN password') as HTMLInputElement).placeholder).toMatch(/saved/);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove TURN server' }));
+    expect(onClear).toHaveBeenCalled();
+  });
+
+  it('shows the error when the TURN address is not valid', () => {
+    const onSave = vi.fn(() => 'The TURN address must start with turn: or turns:.');
+    render(modal({ onSaveTurn: onSave }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save TURN server' }));
+    expect(screen.getByText(/must start with turn:/)).toBeTruthy();
+  });
 });
+

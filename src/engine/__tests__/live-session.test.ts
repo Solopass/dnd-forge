@@ -325,3 +325,44 @@ describe('full-state resync (step 6)', () => {
     expect(parseLiveTableMessage({ ...good, encounter: { id: 'x' } })).toBeNull();
   });
 });
+
+describe('connection diagnostics (step 8)', () => {
+  it('reports which route the link takes once it is open', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    await flush(10);
+    expect(host.peers[0]?.path).toBe('same-network');
+    expect(ann.peers[0]?.path).toBe('same-network');
+  });
+
+  it('reports a relayed route', async () => {
+    const net = new FakeNetwork();
+    net.pathForNewLinks = 'relayed';
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    await flush(10);
+    expect(host.peers[0]?.path).toBe('relayed');
+  });
+
+  it('marks an invite as failed when the networks cannot reach each other, and clears it when a link opens', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    sessions.push(host.session, ann.session);
+    const inv = await host.session.createWebRtcInvite('DM');
+    expect(host.session.getState().failed).toBe(false);
+    net.all()[0]?.setState('failed');
+    expect(host.session.getState().failed).toBe(true);
+    expect(host.session.getState().invites[0]?.status).toBe('failed');
+    const { replyCode } = await ann.session.acceptWebRtcInvite((await host.session.createWebRtcInvite('DM')).inviteCode, 'Ann');
+    await host.session.completeWebRtcReply(replyCode);
+    await flush();
+    expect(host.session.getState().failed).toBe(false);
+    expect(inv.peerId).toBeTruthy();
+  });
+});

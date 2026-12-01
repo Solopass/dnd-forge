@@ -17,7 +17,7 @@ class FakeLink implements LiveLink {
   blackhole = false;
   /** Every raw string this link was asked to send (for size assertions). */
   sent: string[] = [];
-  path: LivePathKind = 'same-network';
+  path: LivePathKind;
 
   restartIce?: () => Promise<LiveSdp | null>;
   applyRestart?: (sdp: LiveSdp) => Promise<LiveSdp | null>;
@@ -29,6 +29,7 @@ class FakeLink implements LiveLink {
     readonly handlers: LiveLinkHandlers
   ) {
     net.links.set(this.id, this);
+    this.path = net.pathForNewLinks;
     if (net.supportsRestart) {
       this.restartIce = async () => ({ type: 'offer', sdp: `fake-restart-offer:${this.id}` });
       this.applyRestart = async (sdp) => {
@@ -109,6 +110,8 @@ export class FakeNetwork {
   links = new Map<string, FakeLink>();
   /** When true the fake links can do an ICE restart (like the real transport); otherwise a dead link is simply given up. */
   supportsRestart = false;
+  /** The route new links report (what the real transport reads from getStats). */
+  pathForNewLinks: LivePathKind = 'same-network';
   transport(): LiveTransport {
     return {
       isSupported: () => true,

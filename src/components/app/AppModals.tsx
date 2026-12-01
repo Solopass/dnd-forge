@@ -356,6 +356,9 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onCreateRejoinInvite={store.createRejoinInvite}
           onDismissInvite={store.dismissInvite}
           incomingCode={store.incomingLiveCode}
+          turn={store.liveTurn}
+          onSaveTurn={store.saveLiveTurn}
+          onClearTurn={store.clearLiveTurn}
           onIncomingCodeHandled={store.clearIncomingLiveCode}
           onDisconnect={store.disconnectLiveTable}
           onPushEncounter={store.pushEncounterToPeers}

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { setupStore, useFreshDatabase } from './storeHarness';
+import { logTexts, setupStore, useFreshDatabase } from './storeHarness';
 import { act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { LIVE_PLAYER_ID_KEY } from '../store/live-table';
+import { getStoredTurn } from '../../storage/live-turn';
 
 describe('Live Table store: join links and identity', () => {
   useFreshDatabase();
@@ -37,5 +38,29 @@ describe('Live Table store: join links and identity', () => {
     });
     expect(localStorage.getItem(LIVE_PLAYER_ID_KEY)).toBe(id);
     act(() => h.result.current.disconnectLiveTable());
+  });
+
+  it('saves a TURN server in this browser only and logs nothing secret', async () => {
+    const h = await setupStore();
+    let err: string | null = 'x';
+    act(() => {
+      err = h.result.current.saveLiveTurn('turn:relay.example.com:3478', 'me', 'top-secret-pw');
+    });
+    expect(err).toBeNull();
+    expect(h.result.current.liveTurn).toEqual({ url: 'turn:relay.example.com:3478', username: 'me', hasCredential: true });
+    expect(JSON.stringify(h.result.current.liveTurn)).not.toContain('top-secret-pw');
+    expect(logTexts(h).join(' ')).not.toContain('top-secret-pw');
+    // an empty password field keeps the saved one
+    act(() => {
+      h.result.current.saveLiveTurn('turn:relay.example.com:3478', 'me2', '');
+    });
+    expect(getStoredTurn()?.credential).toBe('top-secret-pw');
+    act(() => {
+      err = h.result.current.saveLiveTurn('http://nope', '', '');
+    });
+    expect(err).toMatch(/must start with turn:/);
+    act(() => h.result.current.clearLiveTurn());
+    expect(h.result.current.liveTurn).toBeNull();
+    expect(getStoredTurn()).toBeNull();
   });
 });

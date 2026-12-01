@@ -3,6 +3,8 @@ import { CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells } from '../../engine/vtt-vision';
 import { applyEffectWithConcentrationCheck } from '../../engine/combat-machine';
 import { readLiveFragment } from '../../engine/live-signal';
+import { buildIceServers, createWebRtcTransport } from '../../engine/live-transport';
+import { clearTurn, getStoredTurn, saveTurn } from '../../storage/live-turn';
 import { decodeCharacterShareCode, LiveSessionEvent, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { tabletopSoundboard } from '../../engine/soundboard';
@@ -40,6 +42,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     pushToast,
     liveStatus,
     setIncomingLiveCode,
+    setLiveTurn,
     isApplyingRemoteRef,
     setEncounter,
     setEncounterList,
@@ -469,9 +472,15 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             roomCode: st?.roomCode ?? '',
             peers,
             invites: st?.invites ?? [],
+            failed: st?.failed ?? false,
           });
         },
-        { playerId: getOrCreateLivePlayerId(), onEvent: (event) => onLiveEventRef.current(event) }
+        {
+          playerId: getOrCreateLivePlayerId(),
+          onEvent: (event) => onLiveEventRef.current(event),
+          // read at link-creation time, so a TURN server saved in the dialog applies to the next invite
+          transport: createWebRtcTransport(() => buildIceServers(getStoredTurn())),
+        }
       );
     }
     return liveSessionRef.current;
@@ -484,6 +493,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       roomCode: st?.roomCode ?? '',
       peers: st?.peers ?? [],
       invites: st?.invites ?? [],
+      failed: st?.failed ?? false,
     });
   }, []);
 
@@ -552,6 +562,26 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   );
 
   const clearIncomingLiveCode = useCallback(() => setIncomingLiveCode(null), []);
+
+  /** Saves the optional TURN relay in this browser only. Returns an error text, or null when saved. */
+  const saveLiveTurn = useCallback(
+    (url: string, username: string, credential: string): string | null => {
+      // keep the saved password when the box was left empty
+      const previous = getStoredTurn();
+      const secret = credential !== '' ? credential : previous?.url === url.trim() ? previous.credential : '';
+      if (!saveTurn({ url, username, credential: secret })) return 'The TURN address must start with turn: or turns:, for example turn:relay.example.com:3478.';
+      setLiveTurn({ url: url.trim(), username, hasCredential: secret !== '' });
+      appendLog('Saved a TURN server for Live Table links (kept in this browser only).', 'info');
+      return null;
+    },
+    [appendLog]
+  );
+
+  const clearLiveTurn = useCallback(() => {
+    clearTurn();
+    setLiveTurn(null);
+    appendLog('Removed the TURN server.', 'info');
+  }, [appendLog]);
 
   const acceptWebRtcInvite = useCallback(
     async (inviteCode: string) => {
@@ -809,6 +839,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     completeWebRtcReply,
     dismissInvite,
     clearIncomingLiveCode,
+    saveLiveTurn,
+    clearLiveTurn,
     acceptWebRtcInvite,
     completeWebRtcLink,
     disconnectLiveTable,

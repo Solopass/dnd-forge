@@ -8,6 +8,7 @@ import {
   LiveTableRole,
 } from '../engine/live-sync';
 import { buildLiveLink, extractLiveCode } from '../engine/live-signal';
+import { describeLiveFailure, LIVE_PATH_LABEL } from '../engine/live-transport';
 import { RawCharacterState } from '../types/character';
 import { ModalDialog } from './ModalDialog';
 
@@ -34,6 +35,7 @@ interface LiveTableModalProps {
     roomCode: string;
     peers: LivePeerInfo[];
     invites?: LiveInviteInfo[];
+    failed?: boolean;
   };
   onHostLocalRoom: (roomCode?: string) => string;
   onJoinLocalRoom: (roomCode: string) => string;
@@ -46,6 +48,11 @@ interface LiveTableModalProps {
   /** A code that came in through a #join= / #reply= link; pre-fills the matching box. */
   incomingCode?: { kind: 'invite' | 'reply'; code: string } | null;
   onIncomingCodeHandled?: () => void;
+  /** The optional TURN relay saved in this browser (the password is never passed back). */
+  turn?: { url: string; username: string; hasCredential: boolean } | null;
+  /** Returns an error text, or null when saved. */
+  onSaveTurn?: (url: string, username: string, credential: string) => string | null;
+  onClearTurn?: () => void;
   onDisconnect: () => void;
   onPushEncounter: () => void;
   onRequestResync?: () => void;
@@ -65,13 +72,15 @@ function peerStatusText(peer: LivePeerInfo, role: LiveTableRole): string {
     if (peer.note) return peer.note;
     return role === 'host' ? 'Lost: send a rejoin invite' : 'Lost: ask the DM for a rejoin invite';
   }
-  if (peer.status === 'slow') return `Slow connection${rtt}`;
-  return `Connected${rtt}`;
+  const route = peer.path && peer.path !== 'unknown' ? `, ${LIVE_PATH_LABEL[peer.path]}` : '';
+  if (peer.status === 'slow') return `Slow connection${rtt}${route}`;
+  return `Connected${rtt}${route}`;
 }
 
 function inviteStatusText(inv: LiveInviteInfo): string {
   if (inv.status === 'connected') return 'Connected';
   if (inv.status === 'expired') return 'Expired: remove it and invite again';
+  if (inv.status === 'failed') return 'Could not connect';
   return `Waiting for the reply (expires ${new Date(inv.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
 }
 
@@ -89,6 +98,9 @@ export function LiveTableModal({
   onDismissInvite,
   incomingCode,
   onIncomingCodeHandled,
+  turn,
+  onSaveTurn,
+  onClearTurn,
   onDisconnect,
   onPushEncounter,
   onRequestResync,
@@ -116,6 +128,10 @@ export function LiveTableModal({
   const [incomingReply, setIncomingReply] = useState('');
   const [joinNote, setJoinNote] = useState('');
   const [hostNote, setHostNote] = useState('');
+  const [turnUrl, setTurnUrl] = useState(turn?.url ?? '');
+  const [turnUser, setTurnUser] = useState(turn?.username ?? '');
+  const [turnSecret, setTurnSecret] = useState('');
+  const [turnNote, setTurnNote] = useState('');
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [copiedNotice, setCopiedNotice] = useState('');
   const [reqKind, setReqKind] = useState<'check' | 'save'>('save');
@@ -437,6 +453,11 @@ export function LiveTableModal({
             <div className="forge-muted">
               Direct link between devices, no account and no server: you swap two short codes (or links) by chat. Codes only describe how to reach your browser; the DM can invite several players, one invite each.
             </div>
+            {liveStatus.failed && (
+              <div className="card" role="alert">
+                {describeLiveFailure(Boolean(turn))}
+              </div>
+            )}
             <div className="forge-grid-2">
               <div className="forge-stack">
                 <div className="forge-section-label">HOST A TABLE (DM)</div>
@@ -559,6 +580,73 @@ export function LiveTableModal({
               </div>
             </div>
           </div>
+        )}
+
+        {tab === 'webrtc' && onSaveTurn && (
+          <details className="card forge-stack">
+            <summary>Connection settings (optional TURN relay)</summary>
+            <div className="forge-stack">
+              <div className="forge-muted">
+                Only needed when two networks cannot reach each other directly. A TURN server relays the traffic. It is stored in this browser only: it is never put in backups, logs or messages to other players. Players need their own TURN setting only if they are the ones behind a strict network.
+              </div>
+              <label className="forge-field">
+                <span className="forge-label">TURN SERVER ADDRESS</span>
+                <input
+                  type="text"
+                  className="forge-input"
+                  aria-label="TURN server address"
+                  value={turnUrl}
+                  onChange={(e) => setTurnUrl(e.target.value)}
+                  placeholder="turn:relay.example.com:3478"
+                />
+              </label>
+              <label className="forge-field">
+                <span className="forge-label">USER NAME</span>
+                <input type="text" className="forge-input" aria-label="TURN user name" value={turnUser} onChange={(e) => setTurnUser(e.target.value)} autoComplete="off" />
+              </label>
+              <label className="forge-field">
+                <span className="forge-label">PASSWORD</span>
+                <input
+                  type="password"
+                  className="forge-input"
+                  aria-label="TURN password"
+                  value={turnSecret}
+                  onChange={(e) => setTurnSecret(e.target.value)}
+                  placeholder={turn?.hasCredential ? '(saved, leave empty to keep it)' : ''}
+                  autoComplete="off"
+                />
+              </label>
+              <div className="forge-row wrap">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    const err = onSaveTurn(turnUrl, turnUser, turnSecret);
+                    setTurnNote(err ?? 'Saved. New invites will use it.');
+                    if (!err) setTurnSecret('');
+                  }}
+                >
+                  Save TURN server
+                </button>
+                {turn && onClearTurn && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      onClearTurn();
+                      setTurnUrl('');
+                      setTurnUser('');
+                      setTurnSecret('');
+                      setTurnNote('Removed.');
+                    }}
+                  >
+                    Remove TURN server
+                  </button>
+                )}
+              </div>
+              {turnNote && <div className="forge-muted" role="status">{turnNote}</div>}
+            </div>
+          </details>
         )}
 
         {tab === 'share' && (

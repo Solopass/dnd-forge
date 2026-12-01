@@ -18,6 +18,7 @@ import { HouseRulesConfig, readStoredHouseRules, saveHouseRules } from '../../en
 import { syncClassResourcePools } from '../../engine/classes';
 import { createDefaultCampaign } from '../../engine/dm-tools';
 import { migrateCampaignPacks, type TablePack, type TablePackSyncState } from '../../engine/campaign-packs';
+import { getStoredTurn } from '../../storage/live-turn';
 import { LiveInviteInfo, LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { buildVariantBaseIndex, migrateCharacterVariants } from '../../engine/magic-variants';
@@ -121,7 +122,15 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     roomCode: string;
     peers: LivePeerInfo[];
     invites: LiveInviteInfo[];
-  }>({ role: 'idle', roomCode: '', peers: [], invites: [] });
+    /** A link could not be made at all (the networks could not reach each other). */
+    failed: boolean;
+  }>({ role: 'idle', roomCode: '', peers: [], invites: [], failed: false });
+
+  /** What the Live Table dialog may show of the optional TURN relay (the password itself never leaves storage). */
+  const [liveTurn, setLiveTurn] = useState<{ url: string; username: string; hasCredential: boolean } | null>(() => {
+    const t = getStoredTurn();
+    return t ? { url: t.url, username: t.username, hasCredential: t.credential !== '' } : null;
+  });
 
   /** An invite or reply code that arrived in the page link (#join= / #reply=): the Live Table dialog opens with it pre-filled. */
   const [incomingLiveCode, setIncomingLiveCode] = useState<{ kind: 'invite' | 'reply'; code: string } | null>(null);
@@ -583,6 +592,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setLiveStatus,
     incomingLiveCode,
     setIncomingLiveCode,
+    liveTurn,
+    setLiveTurn,
     historyCounts,
     setHistoryCounts,
     consoleLines,

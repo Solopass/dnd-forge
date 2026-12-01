@@ -5,7 +5,7 @@ import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
 import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, HOST_ONLY_TYPES, parseLiveTableMessage, RELAY_TYPES, SeenIds } from './live-protocol';
 import { decodeSignal, encodeSignal, fromBase64Url, toBase64Url } from './live-signal';
-import { createWebRtcTransport, type LiveLink, type LiveLinkState, type LiveTransport } from './live-transport';
+import { createWebRtcTransport, type LiveLink, type LiveLinkState, type LivePathKind, type LiveTransport } from './live-transport';
 
 export type LiveTableRole = 'idle' | 'host' | 'player';
 
@@ -23,6 +23,8 @@ export interface LivePeerInfo {
   claimedTokenId?: string | null;
   /** Round-trip time of the last heartbeat, in ms. */
   rttMs?: number;
+  /** Which route the data takes (same network / direct / relayed), once the browser can tell. */
+  path?: LivePathKind;
   /** Short plain-words note, e.g. "Reconnecting...". */
   note?: string;
 }
@@ -316,7 +318,7 @@ export const DISCONNECT_GRACE_MS = 8000;
 export const RECOVERY_TIMEOUT_MS = 10_000;
 const SLOW_RTT_MS = 800;
 
-export type LiveInviteStatus = 'waiting' | 'connected' | 'expired';
+export type LiveInviteStatus = 'waiting' | 'connected' | 'expired' | 'failed';
 
 /** One invite the host handed out (a paste-able code). Several can be open at once, one per player. */
 export interface LiveInviteInfo {
@@ -351,6 +353,7 @@ interface InviteRecord {
   forSeatId?: string;
   connected: boolean;
   expired: boolean;
+  failed: boolean;
 }
 
 interface LinkEntry {
@@ -364,6 +367,7 @@ interface LinkEntry {
   seatId: string | null;
   lastHeard: number;
   rttMs?: number;
+  path?: LivePathKind;
   status: LivePeerStatus;
   /** When the browser first said "disconnected" (null while connected). */
   disconnectedAt: number | null;
@@ -400,6 +404,8 @@ export class LiveTableSession {
   private onEventCb: (event: LiveSessionEvent) => void;
   private msgCounter = 0;
   private inviteCounter = 0;
+  /** A link failed before it ever opened (the networks could not reach each other). Cleared when any link opens. */
+  private failed = false;
   private seenIds = new SeenIds();
   private ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -416,8 +422,8 @@ export class LiveTableSession {
     this.transport = options.transport ?? createWebRtcTransport();
   }
 
-  getState(): { role: LiveTableRole; roomCode: string; peers: LivePeerInfo[]; invites: LiveInviteInfo[] } {
-    return { role: this.role, roomCode: this.roomCode, peers: this.computePeers(), invites: this.computeInvites() };
+  getState(): { role: LiveTableRole; roomCode: string; peers: LivePeerInfo[]; invites: LiveInviteInfo[]; failed: boolean } {
+    return { role: this.role, roomCode: this.roomCode, peers: this.computePeers(), invites: this.computeInvites(), failed: this.failed };
   }
 
   private computeInvites(): LiveInviteInfo[] {
@@ -426,7 +432,7 @@ export class LiveTableSession {
       peerId: i.peerId,
       code: i.code,
       label: i.label,
-      status: i.connected ? 'connected' : i.expired ? 'expired' : 'waiting',
+      status: i.connected ? 'connected' : i.failed ? 'failed' : i.expired ? 'expired' : 'waiting',
       createdAt: i.createdAt,
       expiresAt: i.createdAt + INVITE_TTL_MS,
       ...(i.forSeatId ? { forSeatId: i.forSeatId } : {}),
@@ -460,6 +466,7 @@ export class LiveTableSession {
           seatId: seat.seatId,
           claimedTokenId: seat.claimedTokenId,
           ...(entry?.open && entry.rttMs !== undefined ? { rttMs: entry.rttMs } : {}),
+          ...(entry?.open && entry.path ? { path: entry.path } : {}),
           ...(entry?.recovering ? { note: 'Reconnecting...' } : {}),
         });
       }
@@ -472,6 +479,7 @@ export class LiveTableSession {
           transport: 'webrtc',
           status: entry.open ? entry.status : 'lost',
           ...(entry.open && entry.rttMs !== undefined ? { rttMs: entry.rttMs } : {}),
+          ...(entry.open && entry.path ? { path: entry.path } : {}),
           ...(entry.recovering ? { note: 'Reconnecting...' } : {}),
         });
       }
@@ -662,8 +670,10 @@ export class LiveTableSession {
         const invite = this.invites.get(peerId);
         if (invite) invite.connected = true;
         entry.lastHeard = Date.now();
+        this.failed = false;
         this.sendOn(peerId, this.helloMessage());
         this.startTicker();
+        this.refreshPath(entry);
       },
       onMessage: (raw) => {
         if (current()) this.handleLinkText(raw, peerId);
@@ -817,9 +827,28 @@ export class LiveTableSession {
       entry.disconnectedAt ??= Date.now();
     } else if (state === 'connected') {
       entry.disconnectedAt = null;
+      if (entry.open) this.refreshPath(entry);
     } else if (state === 'failed' && entry.open) {
       this.tryRecover(entry, Date.now());
+    } else if (state === 'failed') {
+      // never got as far as an open channel: the networks cannot reach each other
+      this.failed = true;
+      const invite = this.invites.get(linkId);
+      if (invite) invite.failed = true;
+      this.emitPeers();
     }
+  }
+
+  /** Asks the transport which route the data takes (once after open and after a recovery; no polling). */
+  private refreshPath(entry: LinkEntry) {
+    void entry.link
+      .getPath()
+      .then((path) => {
+        if (this.links.get(entry.id) !== entry || !entry.open || entry.path === path) return;
+        entry.path = path;
+        this.emitPeers();
+      })
+      .catch(() => undefined);
   }
 
   private onLinkClosed(peerId: string) {
@@ -917,7 +946,7 @@ export class LiveTableSession {
     const seatName = options.forSeatId ? this.seats.get(options.forSeatId)?.name : undefined;
     this.inviteCounter += 1;
     const label = seatName ? `Rejoin: ${seatName}` : `Player ${this.inviteCounter}`;
-    this.invites.set(peerId, { peerId, code: inviteCode, label, createdAt: Date.now(), ...(options.forSeatId ? { forSeatId: options.forSeatId } : {}), connected: false, expired: false });
+    this.invites.set(peerId, { peerId, code: inviteCode, label, createdAt: Date.now(), ...(options.forSeatId ? { forSeatId: options.forSeatId } : {}), connected: false, expired: false, failed: false });
     while (this.invites.size > MAX_INVITES) {
       const oldest = Array.from(this.invites.values()).find((i) => !i.connected);
       if (!oldest) break;
@@ -1025,6 +1054,7 @@ export class LiveTableSession {
     this.localPeers.clear();
     this.seenIds.clear();
     this.stopTicker();
+    this.failed = false;
     this.role = 'idle';
     this.roomCode = '';
     this.emitPeers();

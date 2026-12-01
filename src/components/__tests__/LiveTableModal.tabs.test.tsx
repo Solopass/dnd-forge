@@ -18,7 +18,7 @@ function modal() {
       onJoinLocalRoom={(c) => c}
       onCreateWebRtcInvite={async () => ({ peerId: 'p', inviteCode: 'DFO1:x' })}
       onAcceptWebRtcInvite={async () => ({ peerId: 'p', replyCode: 'DFA1:x' })}
-      onCompleteWebRtcLink={async () => {}}
+      onCompleteWebRtcReply={async () => ({ peerId: 'p', name: 'Ann' })}
       onDisconnect={() => {}}
       onPushEncounter={() => {}}
       onShareCharacterToPeers={() => {}}

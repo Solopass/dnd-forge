@@ -93,6 +93,11 @@ export function useAppUiState(store: SheetStore) {
     }
   };
 
+  // a join/reply link opened this page: show the Live Table dialog, pre-filled
+  useEffect(() => {
+    if (store.incomingLiveCode) setLiveTableOpen(true);
+  }, [store.incomingLiveCode]);
+
   useEffect(() => {
     applyUiMode(uiMode);
   }, [uiMode]);

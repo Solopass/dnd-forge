@@ -18,7 +18,7 @@ import { HouseRulesConfig, readStoredHouseRules, saveHouseRules } from '../../en
 import { syncClassResourcePools } from '../../engine/classes';
 import { createDefaultCampaign } from '../../engine/dm-tools';
 import { migrateCampaignPacks, type TablePack, type TablePackSyncState } from '../../engine/campaign-packs';
-import { LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
+import { LiveInviteInfo, LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { buildVariantBaseIndex, migrateCharacterVariants } from '../../engine/magic-variants';
 import {
@@ -120,7 +120,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     role: LiveTableRole;
     roomCode: string;
     peers: LivePeerInfo[];
-  }>({ role: 'idle', roomCode: '', peers: [] });
+    invites: LiveInviteInfo[];
+  }>({ role: 'idle', roomCode: '', peers: [], invites: [] });
+
+  /** An invite or reply code that arrived in the page link (#join= / #reply=): the Live Table dialog opens with it pre-filled. */
+  const [incomingLiveCode, setIncomingLiveCode] = useState<{ kind: 'invite' | 'reply'; code: string } | null>(null);
 
   const [historyCounts, setHistoryCounts] = useState({ past: 0, future: 0 });
 
@@ -577,6 +581,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setToasts,
     liveStatus,
     setLiveStatus,
+    incomingLiveCode,
+    setIncomingLiveCode,
     historyCounts,
     setHistoryCounts,
     consoleLines,

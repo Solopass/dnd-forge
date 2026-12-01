@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { LiveTableModal } from '../LiveTableModal';
+import type { LiveInviteInfo, LivePeerInfo, LiveTableRole } from '../../engine/live-sync';
+import { SEED_CHARACTER } from '../../state/seed';
+import { installDialogPolyfill } from './dialogPolyfill';
+
+installDialogPolyfill();
+
+type Props = Partial<React.ComponentProps<typeof LiveTableModal>>;
+
+function modal(props: Props = {}, status: { role?: LiveTableRole; peers?: LivePeerInfo[]; invites?: LiveInviteInfo[] } = {}) {
+  return (
+    <LiveTableModal
+      isOpen
+      onClose={() => {}}
+      activeCharacter={SEED_CHARACTER}
+      liveStatus={{ role: status.role ?? 'idle', roomCode: '', peers: status.peers ?? [], invites: status.invites ?? [] }}
+      onHostLocalRoom={(c) => c ?? ''}
+      onJoinLocalRoom={(c) => c}
+      onCreateWebRtcInvite={async () => ({ peerId: 'p', inviteCode: 'DFO2:abc', label: 'Player 1' })}
+      onAcceptWebRtcInvite={async () => ({ peerId: 'p', replyCode: 'DFA2:xyz' })}
+      onCompleteWebRtcReply={async () => ({ peerId: 'p', name: 'Ann' })}
+      onDisconnect={() => {}}
+      onPushEncounter={() => {}}
+      onShareCharacterToPeers={() => {}}
+      onImportCharacter={async () => {}}
+      onLog={() => {}}
+      {...props}
+    />
+  );
+}
+
+const invite: LiveInviteInfo = { peerId: 'rtc-1', code: 'DFO2:abc-123', label: 'Player 1', status: 'waiting', createdAt: 0, expiresAt: Date.now() + 600_000 };
+
+describe('Live Table dialog: copy-paste joining', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(cleanup);
+
+  it('creates an invite with one click and lists it with Copy buttons and its code', async () => {
+    const onCreate = vi.fn(async () => ({ peerId: 'rtc-1', inviteCode: 'DFO2:abc-123', label: 'Player 1' }));
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    const view = render(modal({ onCreateWebRtcInvite: onCreate }));
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a player' }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    view.rerender(modal({ onCreateWebRtcInvite: onCreate }, { role: 'host', invites: [invite] }));
+    expect(screen.getByText('Player 1')).toBeTruthy();
+    expect(screen.getByText(/Waiting for the reply/)).toBeTruthy();
+    expect((screen.getByLabelText('Invite code for Player 1') as HTMLTextAreaElement).value).toBe('DFO2:abc-123');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy invite link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(String((writeText.mock.calls[0] as unknown[])[0])).toMatch(/#join=DFO2:abc-123$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy invite code' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect((writeText.mock.calls[1] as unknown[])[0]).toBe('DFO2:abc-123');
+  });
+
+  it('links a player as soon as a reply is pasted, even inside a chat message or link', async () => {
+    const onReply = vi.fn(async () => ({ peerId: 'rtc-1', name: 'Ann' }));
+    render(modal({ onCompleteWebRtcReply: onReply }, { role: 'host', invites: [invite] }));
+    fireEvent.change(screen.getByLabelText("Paste a player's reply"), {
+      target: { value: 'here you go https://x.test/dnd-forge/#reply=DFA2:reply-code_9 thanks' },
+    });
+    await waitFor(() => expect(onReply).toHaveBeenCalledWith('DFA2:reply-code_9'));
+    await waitFor(() => expect(screen.getByText(/Linked Ann/)).toBeTruthy());
+  });
+
+  it('does not link when an invite is pasted in the reply box, and says why', () => {
+    const onReply = vi.fn(async () => ({ peerId: 'p', name: 'x' }));
+    render(modal({ onCompleteWebRtcReply: onReply }, { role: 'host' }));
+    fireEvent.change(screen.getByLabelText("Paste a player's reply"), { target: { value: 'DFO2:abc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Link player' }));
+    expect(onReply).not.toHaveBeenCalled();
+    expect(screen.getByText(/That is an invite, not a reply/)).toBeTruthy();
+  });
+
+  it('shows the error when a reply does not match any invite', async () => {
+    const onReply = vi.fn(async () => {
+      throw new Error('No waiting invite matches this reply.');
+    });
+    render(modal({ onCompleteWebRtcReply: onReply }, { role: 'host' }));
+    fireEvent.change(screen.getByLabelText("Paste a player's reply"), { target: { value: 'DFA2:nope' } });
+    await waitFor(() => expect(screen.getByText(/No waiting invite matches/)).toBeTruthy());
+  });
+
+  it('lets a player paste the invite, join, and copy the reply link or code', async () => {
+    const onAccept = vi.fn(async () => ({ peerId: 'p', replyCode: 'DFA2:my-reply' }));
+    const writeText = vi.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(modal({ onAcceptWebRtcInvite: onAccept }));
+    const join = screen.getByRole('button', { name: 'Join' }) as HTMLButtonElement;
+    expect(join.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Paste the DM's invite"), { target: { value: 'https://x.test/#join=DFO2:inv-1' } });
+    expect(join.disabled).toBe(false);
+    fireEvent.click(join);
+    await waitFor(() => expect(onAccept).toHaveBeenCalledWith('DFO2:inv-1'));
+    expect((await screen.findByLabelText('Your reply code') as HTMLTextAreaElement).value).toBe('DFA2:my-reply');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy reply link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(String((writeText.mock.calls[0] as unknown[])[0])).toMatch(/#reply=DFA2:my-reply$/);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy reply code' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+  });
+
+  it('pre-fills the invite box from a join link and tells the app it was used', () => {
+    const handled = vi.fn();
+    render(modal({ incomingCode: { kind: 'invite', code: 'DFO2:from-link' }, onIncomingCodeHandled: handled }));
+    expect((screen.getByLabelText("Paste the DM's invite") as HTMLTextAreaElement).value).toBe('DFO2:from-link');
+    expect(handled).toHaveBeenCalled();
+    expect((screen.getByRole('button', { name: 'Join' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('lists each player with a status, and offers a rejoin invite for a lost seat', async () => {
+    const onRejoin = vi.fn(async () => ({ peerId: 'r', inviteCode: 'DFO2:r', label: 'Rejoin: Bob' }));
+    const peers: LivePeerInfo[] = [
+      { id: 's1', seatId: 's1', name: 'Ann', transport: 'webrtc', status: 'good', rttMs: 42 },
+      { id: 's2', seatId: 's2', name: 'Bob', transport: 'webrtc', status: 'lost' },
+      { id: 's3', seatId: 's3', name: 'Cy', transport: 'webrtc', status: 'slow', rttMs: 1200 },
+    ];
+    render(modal({ onCreateRejoinInvite: onRejoin }, { role: 'host', peers }));
+    const list = screen.getByLabelText('Players');
+    expect(list.textContent).toContain('Ann');
+    expect(list.textContent).toContain('Connected (42 ms)');
+    expect(list.textContent).toContain('Lost: send a rejoin invite');
+    expect(list.textContent).toContain('Slow connection (1200 ms)');
+    expect(screen.getByText('Connected peers: 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rejoin invite' }));
+    await waitFor(() => expect(onRejoin).toHaveBeenCalledWith('s2'));
+  });
+});

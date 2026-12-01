@@ -352,7 +352,11 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onJoinLocalRoom={store.joinLocalTable}
           onCreateWebRtcInvite={store.createWebRtcInvite}
           onAcceptWebRtcInvite={store.acceptWebRtcInvite}
-          onCompleteWebRtcLink={store.completeWebRtcLink}
+          onCompleteWebRtcReply={store.completeWebRtcReply}
+          onCreateRejoinInvite={store.createRejoinInvite}
+          onDismissInvite={store.dismissInvite}
+          incomingCode={store.incomingLiveCode}
+          onIncomingCodeHandled={store.clearIncomingLiveCode}
           onDisconnect={store.disconnectLiveTable}
           onPushEncounter={store.pushEncounterToPeers}
           onRequestResync={store.requestResync}

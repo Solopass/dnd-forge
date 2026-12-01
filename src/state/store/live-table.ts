@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells } from '../../engine/vtt-vision';
 import { applyEffectWithConcentrationCheck } from '../../engine/combat-machine';
+import { readLiveFragment } from '../../engine/live-signal';
 import { decodeCharacterShareCode, LiveSessionEvent, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { tabletopSoundboard } from '../../engine/soundboard';
@@ -11,6 +12,8 @@ import { parseTablePacks, toTablePacks } from '../../engine/campaign-packs';
 import type { StoreCore } from './core';
 import type { useContentImportActions } from './content-import';
 import type { useCombatActions } from './combat';
+
+const LIVE_SIGNAL_CHANNEL = 'dnd-forge-live-signal';
 
 export const LIVE_PLAYER_ID_KEY = 'sidereroll-live-player-id';
 
@@ -36,6 +39,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     appendLog,
     pushToast,
     liveStatus,
+    setIncomingLiveCode,
     isApplyingRemoteRef,
     setEncounter,
     setEncounterList,
@@ -464,6 +468,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             role: st?.role ?? 'idle',
             roomCode: st?.roomCode ?? '',
             peers,
+            invites: st?.invites ?? [],
           });
         },
         { playerId: getOrCreateLivePlayerId(), onEvent: (event) => onLiveEventRef.current(event) }
@@ -478,6 +483,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       role: st?.role ?? 'idle',
       roomCode: st?.roomCode ?? '',
       peers: st?.peers ?? [],
+      invites: st?.invites ?? [],
     });
   }, []);
 
@@ -509,9 +515,43 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     const session = ensureLiveSession();
     const res = await session.createWebRtcInvite(rawCharRef.current.name);
     refreshLiveStatus();
-    appendLog('Generated WebRTC Invite Code for remote player.', 'info');
+    appendLog(`Generated invite "${res.label}" for a remote player.`, 'info');
     return res;
   }, [ensureLiveSession, refreshLiveStatus, appendLog]);
+
+  /** Host: a fresh invite for a player whose connection was lost; their seat and token are restored when they join. */
+  const createRejoinInvite = useCallback(
+    async (seatId: string) => {
+      const session = ensureLiveSession();
+      const res = await session.createWebRtcInvite(rawCharRef.current.name, { forSeatId: seatId });
+      refreshLiveStatus();
+      appendLog(`Generated rejoin invite "${res.label}".`, 'info');
+      return res;
+    },
+    [ensureLiveSession, refreshLiveStatus, appendLog]
+  );
+
+  /** Host: links the player whose invite this reply answers. */
+  const completeWebRtcReply = useCallback(
+    async (replyCode: string) => {
+      const session = ensureLiveSession();
+      const res = await session.completeWebRtcReply(replyCode);
+      refreshLiveStatus();
+      appendLog(`Linked ${res.name}.`, 'info');
+      return res;
+    },
+    [ensureLiveSession, refreshLiveStatus, appendLog]
+  );
+
+  const dismissInvite = useCallback(
+    (peerId: string) => {
+      liveSessionRef.current?.dismissInvite(peerId);
+      refreshLiveStatus();
+    },
+    [refreshLiveStatus]
+  );
+
+  const clearIncomingLiveCode = useCallback(() => setIncomingLiveCode(null), []);
 
   const acceptWebRtcInvite = useCallback(
     async (inviteCode: string) => {
@@ -608,6 +648,68 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A join/reply link (#join= / #reply=): read the fragment once, then remove it from the address bar. The code never leaves the page.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const found = readLiveFragment(window.location.hash);
+    if (!found) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (found.kind === 'invite') {
+      setIncomingLiveCode(found);
+      return;
+    }
+    // A reply link opened in a new tab: hand it to the DM's open tab if there is one (same browser), otherwise open the dialog with it.
+    let delivered = false;
+    let channel: BroadcastChannel | null = null;
+    const nonce = Math.random().toString(36).slice(2);
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel(LIVE_SIGNAL_CHANNEL);
+        channel.onmessage = (ev: MessageEvent) => {
+          const d: unknown = ev.data;
+          if (typeof d === 'object' && d !== null && (d as { type?: unknown }).type === 'reply_ack' && (d as { nonce?: unknown }).nonce === nonce) {
+            delivered = true;
+          }
+        };
+        channel.postMessage({ type: 'reply', nonce, code: found.code });
+      }
+    } catch {
+      channel = null;
+    }
+    setTimeout(() => {
+      channel?.close();
+      if (delivered) pushToast('Reply delivered to your open table tab. You can close this tab.', 'info');
+      else setIncomingLiveCode(found);
+    }, channel ? 1200 : 0);
+    // run once after mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Host: listens for a reply link opened in another tab of this browser and links the player.
+  useEffect(() => {
+    if (liveStatus.role !== 'host' || typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel(LIVE_SIGNAL_CHANNEL);
+    channel.onmessage = (ev: MessageEvent) => {
+      const d: unknown = ev.data;
+      if (typeof d !== 'object' || d === null) return;
+      const { type, nonce, code } = d as { type?: unknown; nonce?: unknown; code?: unknown };
+      if (type !== 'reply' || typeof nonce !== 'string' || typeof code !== 'string' || code.length > 200_000) return;
+      const session = liveSessionRef.current;
+      if (!session) return;
+      session
+        .completeWebRtcReply(code)
+        .then((res) => {
+          channel.postMessage({ type: 'reply_ack', nonce });
+          refreshLiveStatus();
+          appendLog(`Linked ${res.name} from a reply link.`, 'info');
+        })
+        .catch(() => {
+          // not for this table: another tab may answer
+        });
+    };
+    return () => channel.close();
+  }, [liveStatus.role]);
+
   useEffect(() => {
     const session = liveSessionRef.current;
     if (!session || liveStatus.role === 'idle' || isApplyingRemoteRef.current) return;
@@ -703,6 +805,10 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     hostLocalTable,
     joinLocalTable,
     createWebRtcInvite,
+    createRejoinInvite,
+    completeWebRtcReply,
+    dismissInvite,
+    clearIncomingLiveCode,
     acceptWebRtcInvite,
     completeWebRtcLink,
     disconnectLiveTable,

@@ -4,7 +4,8 @@ import { Activity, CompendiumEntity } from '../types/compendium';
 import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
 import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, HOST_ONLY_TYPES, parseLiveTableMessage, RELAY_TYPES, SeenIds } from './live-protocol';
-import { createWebRtcTransport, type LiveLink, type LiveLinkState, type LiveSdp, type LiveTransport } from './live-transport';
+import { decodeSignal, encodeSignal, fromBase64Url, toBase64Url } from './live-signal';
+import { createWebRtcTransport, type LiveLink, type LiveLinkState, type LiveTransport } from './live-transport';
 
 export type LiveTableRole = 'idle' | 'host' | 'player';
 
@@ -254,25 +255,6 @@ export function generateRoomCode(): string {
   return `SIDE-${suffix}`;
 }
 
-function toBase64Url(input: string): string {
-  const bytes = new TextEncoder().encode(input);
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromBase64Url(encoded: string): string {
-  const padded = encoded.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((encoded.length + 3) % 4);
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new TextDecoder().decode(bytes);
-}
-
 export function encodeCharacterShareCode(character: RawCharacterState): string {
   return `DFC1:${toBase64Url(JSON.stringify(character))}`;
 }
@@ -308,12 +290,6 @@ export function decodeCharacterShareCode(rawInput: string): RawCharacterState {
   return parsed;
 }
 
-interface SignalPayload {
-  sdp: LiveSdp;
-  senderId: string;
-  senderName: string;
-}
-
 /** Things the app may want to react to (toasts, sending the new player their snapshot). */
 export type LiveSessionEvent =
   | { type: 'peer_joined'; peerId: string; seatId: string; name: string; rejoined: boolean }
@@ -340,12 +316,41 @@ export const DISCONNECT_GRACE_MS = 8000;
 export const RECOVERY_TIMEOUT_MS = 10_000;
 const SLOW_RTT_MS = 800;
 
+export type LiveInviteStatus = 'waiting' | 'connected' | 'expired';
+
+/** One invite the host handed out (a paste-able code). Several can be open at once, one per player. */
+export interface LiveInviteInfo {
+  peerId: string;
+  /** The invite code (not secret: it only describes how to reach this browser). */
+  code: string;
+  label: string;
+  status: LiveInviteStatus;
+  createdAt: number;
+  expiresAt: number;
+  /** Set for a rejoin invite made for a lost seat. */
+  forSeatId?: string;
+}
+
+/** A waiting invite is dropped after this long. */
+export const INVITE_TTL_MS = 10 * 60 * 1000;
+const MAX_INVITES = 12;
+
 export interface LiveSessionOptions {
   /** Where the WebRTC part runs. Default: the browser's RTCPeerConnection. Tests pass an in-memory fake. */
   transport?: LiveTransport;
   /** This player's stable id (kept in localStorage by the app), sent in `hello` so the host can restore their seat. */
   playerId?: string;
   onEvent?: (event: LiveSessionEvent) => void;
+}
+
+interface InviteRecord {
+  peerId: string;
+  code: string;
+  label: string;
+  createdAt: number;
+  forSeatId?: string;
+  connected: boolean;
+  expired: boolean;
 }
 
 interface LinkEntry {
@@ -386,6 +391,7 @@ export class LiveTableSession {
   private bc: BroadcastChannel | null = null;
   private links = new Map<string, LinkEntry>();
   private seats = new Map<string, Seat>();
+  private invites = new Map<string, InviteRecord>();
   /** People in the same-computer (BroadcastChannel) room. */
   private localPeers = new Map<string, LivePeerInfo>();
   private transport: LiveTransport;
@@ -393,6 +399,7 @@ export class LiveTableSession {
   private onPeersChangeCb: (peers: LivePeerInfo[]) => void;
   private onEventCb: (event: LiveSessionEvent) => void;
   private msgCounter = 0;
+  private inviteCounter = 0;
   private seenIds = new SeenIds();
   private ticker: ReturnType<typeof setInterval> | null = null;
 
@@ -409,8 +416,35 @@ export class LiveTableSession {
     this.transport = options.transport ?? createWebRtcTransport();
   }
 
-  getState(): { role: LiveTableRole; roomCode: string; peers: LivePeerInfo[] } {
-    return { role: this.role, roomCode: this.roomCode, peers: this.computePeers() };
+  getState(): { role: LiveTableRole; roomCode: string; peers: LivePeerInfo[]; invites: LiveInviteInfo[] } {
+    return { role: this.role, roomCode: this.roomCode, peers: this.computePeers(), invites: this.computeInvites() };
+  }
+
+  private computeInvites(): LiveInviteInfo[] {
+    this.pruneInvites();
+    return Array.from(this.invites.values()).map((i) => ({
+      peerId: i.peerId,
+      code: i.code,
+      label: i.label,
+      status: i.connected ? 'connected' : i.expired ? 'expired' : 'waiting',
+      createdAt: i.createdAt,
+      expiresAt: i.createdAt + INVITE_TTL_MS,
+      ...(i.forSeatId ? { forSeatId: i.forSeatId } : {}),
+    }));
+  }
+
+  /** Waiting invites that are too old are closed (checked whenever the state is read; no timer). */
+  private pruneInvites() {
+    const now = Date.now();
+    for (const inv of this.invites.values()) {
+      if (inv.connected || inv.expired || now - inv.createdAt <= INVITE_TTL_MS) continue;
+      inv.expired = true;
+      const entry = this.links.get(inv.peerId);
+      if (entry && !entry.open) {
+        entry.link.close();
+        this.links.delete(inv.peerId);
+      }
+    }
   }
 
   private computePeers(): LivePeerInfo[] {
@@ -617,18 +651,29 @@ export class LiveTableSession {
   }
 
   private newLink(peerId: string, name: string): LiveLink {
-    const link = this.transport.createLink({
+    // events from a replaced (older) link with the same id must not touch the new one
+    const current = () => this.links.get(peerId)?.link === link;
+    const link: LiveLink = this.transport.createLink({
       onOpen: () => {
+        if (!current()) return;
         const entry = this.links.get(peerId);
         if (!entry) return;
         entry.open = true;
+        const invite = this.invites.get(peerId);
+        if (invite) invite.connected = true;
         entry.lastHeard = Date.now();
         this.sendOn(peerId, this.helloMessage());
         this.startTicker();
       },
-      onMessage: (raw) => this.handleLinkText(raw, peerId),
-      onClose: () => this.onLinkClosed(peerId),
-      onState: (state) => this.onLinkState(peerId, state),
+      onMessage: (raw) => {
+        if (current()) this.handleLinkText(raw, peerId);
+      },
+      onClose: () => {
+        if (current()) this.onLinkClosed(peerId);
+      },
+      onState: (state) => {
+        if (current()) this.onLinkState(peerId, state);
+      },
     });
     this.links.set(peerId, {
       id: peerId,
@@ -784,8 +829,9 @@ export class LiveTableSession {
     entry.recovering = null;
     if (this.role === 'player' && entry.helloed) this.emitEvent({ type: 'host_lost' });
     if (this.role === 'host') {
-      // the seat stays so the player can come back to it; the dead link does not
+      // the seat stays so the player can come back to it; the dead link and its invite do not
       this.links.delete(peerId);
+      this.invites.delete(peerId);
       const seat = entry.seatId ? this.seats.get(entry.seatId) : undefined;
       if (seat && seat.linkId === peerId) {
         seat.linkId = null;
@@ -855,7 +901,11 @@ export class LiveTableSession {
     }
   }
 
-  async createWebRtcInvite(displayName: string): Promise<{ peerId: string; inviteCode: string }> {
+  /** Host: makes an invite (one per player). `forSeatId` makes a rejoin invite for a player whose connection was lost. */
+  async createWebRtcInvite(
+    displayName: string,
+    options: { forSeatId?: string } = {}
+  ): Promise<{ peerId: string; inviteCode: string; label: string }> {
     this.requireTransport();
     if (this.role === 'idle') this.role = 'host';
     this.displayName = displayName.trim() || 'DM Host';
@@ -863,24 +913,33 @@ export class LiveTableSession {
     const peerId = `rtc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
     const link = this.newLink(peerId, 'Remote Player');
     const sdp = await link.createOffer();
-    const payload: SignalPayload = { sdp, senderId: this.senderId, senderName: this.displayName };
-    return { peerId, inviteCode: `DFO1:${toBase64Url(JSON.stringify(payload))}` };
+    const inviteCode = await encodeSignal('invite', { sdp, senderId: this.senderId, senderName: this.displayName, inviteId: peerId });
+    const seatName = options.forSeatId ? this.seats.get(options.forSeatId)?.name : undefined;
+    this.inviteCounter += 1;
+    const label = seatName ? `Rejoin: ${seatName}` : `Player ${this.inviteCounter}`;
+    this.invites.set(peerId, { peerId, code: inviteCode, label, createdAt: Date.now(), ...(options.forSeatId ? { forSeatId: options.forSeatId } : {}), connected: false, expired: false });
+    while (this.invites.size > MAX_INVITES) {
+      const oldest = Array.from(this.invites.values()).find((i) => !i.connected);
+      if (!oldest) break;
+      this.invites.delete(oldest.peerId);
+      const entry = this.links.get(oldest.peerId);
+      if (entry && !entry.open) {
+        entry.link.close();
+        this.links.delete(oldest.peerId);
+      }
+    }
+    this.emitPeers();
+    return { peerId, inviteCode, label };
   }
 
+  /** Player: reads the DM's invite (code or link) and returns the reply to send back. */
   async acceptWebRtcInvite(
     inviteCode: string,
     displayName: string
   ): Promise<{ peerId: string; replyCode: string }> {
     this.requireTransport();
-    const clean = inviteCode.trim();
-    const body = clean.startsWith('DFO1:') ? clean.slice(5) : clean;
-    let decoded: SignalPayload;
-    try {
-      decoded = JSON.parse(fromBase64Url(body)) as SignalPayload;
-    } catch {
-      throw new Error('Invalid or corrupted WebRTC invite code.');
-    }
-    if (!decoded?.sdp?.sdp) throw new Error('Invalid WebRTC invite code.');
+    const decoded = await decodeSignal('invite', inviteCode);
+    if (decoded.sdp.type !== 'offer') throw new Error('Invalid WebRTC invite code.');
 
     if (this.role === 'idle') this.role = 'player';
     this.displayName = displayName.trim() || 'Remote Player';
@@ -893,27 +952,52 @@ export class LiveTableSession {
     const peerId = decoded.senderId || `rtc-${Date.now().toString(36)}`;
     const link = this.newLink(peerId, decoded.senderName || 'DM Host');
     const sdp = await link.acceptOffer(decoded.sdp);
-    const replyPayload: SignalPayload = { sdp, senderId: this.senderId, senderName: this.displayName };
-    return { peerId, replyCode: `DFA1:${toBase64Url(JSON.stringify(replyPayload))}` };
+    const replyCode = await encodeSignal('reply', { sdp, senderId: this.senderId, senderName: this.displayName, ...(decoded.inviteId ? { inviteId: decoded.inviteId } : {}) });
+    return { peerId, replyCode };
   }
 
+  /** Host: finishes the link for a known invite. */
   async completeWebRtcLink(peerId: string, replyCode: string): Promise<void> {
     const entry = this.links.get(peerId);
     if (!entry) throw new Error('No matching pending WebRTC invite found.');
-    const clean = replyCode.trim();
-    const body = clean.startsWith('DFA1:') ? clean.slice(5) : clean;
-    let decoded: SignalPayload;
-    try {
-      decoded = JSON.parse(fromBase64Url(body)) as SignalPayload;
-    } catch {
-      throw new Error('Invalid or corrupted WebRTC reply code.');
-    }
-    if (!decoded?.sdp?.sdp) throw new Error('Invalid WebRTC reply code.');
-
-    if (decoded.senderName) {
-      entry.name = decoded.senderName;
-    }
+    const decoded = await decodeSignal('reply', replyCode);
+    if (decoded.sdp.type !== 'answer') throw new Error('Invalid WebRTC reply code.');
+    if (decoded.senderName) entry.name = decoded.senderName;
     await entry.link.acceptAnswer(decoded.sdp);
+  }
+
+  /**
+   * Host: finishes the link for whichever invite this reply answers (the reply carries the invite id).
+   * An older reply without an id works when exactly one invite is waiting.
+   */
+  async completeWebRtcReply(replyCode: string): Promise<{ peerId: string; name: string }> {
+    const decoded = await decodeSignal('reply', replyCode);
+    if (decoded.sdp.type !== 'answer') throw new Error('Invalid WebRTC reply code.');
+    this.pruneInvites();
+    let peerId = decoded.inviteId && this.links.has(decoded.inviteId) ? decoded.inviteId : '';
+    if (!peerId) {
+      const waiting = Array.from(this.invites.values()).filter((i) => !i.connected && !i.expired);
+      if (waiting.length === 1 && waiting[0]) peerId = waiting[0].peerId;
+    }
+    const entry = peerId ? this.links.get(peerId) : undefined;
+    if (!entry) throw new Error('No waiting invite matches this reply. It may have expired: create a new invite.');
+    if (entry.open) throw new Error('That player is already connected.');
+    if (decoded.senderName) entry.name = decoded.senderName;
+    await entry.link.acceptAnswer(decoded.sdp);
+    return { peerId, name: entry.name };
+  }
+
+  /** Host: forgets an invite that is not connected (waiting or expired). */
+  dismissInvite(peerId: string) {
+    const invite = this.invites.get(peerId);
+    if (!invite || invite.connected) return;
+    this.invites.delete(peerId);
+    const entry = this.links.get(peerId);
+    if (entry && !entry.open) {
+      entry.link.close();
+      this.links.delete(peerId);
+    }
+    this.emitPeers();
   }
 
   broadcast(input: LiveTableMessage) {
@@ -937,6 +1021,7 @@ export class LiveTableSession {
     for (const { link } of this.links.values()) link.close();
     this.links.clear();
     this.seats.clear();
+    this.invites.clear();
     this.localPeers.clear();
     this.seenIds.clear();
     this.stopTicker();

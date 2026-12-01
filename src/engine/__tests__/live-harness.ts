@@ -48,7 +48,7 @@ class FakeLink implements LiveLink {
   }
 
   async acceptOffer(offer: LiveSdp): Promise<LiveSdp> {
-    const host = this.net.links.get(offer.sdp.replace('fake-offer:', ''));
+    const host = this.net.links.get(offer.sdp.trim().replace('fake-offer:', ''));
     if (!host) throw new Error('fake network: unknown offer');
     this.peer = host;
     host.peer = this;

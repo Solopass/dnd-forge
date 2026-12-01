@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   decodeCharacterShareCode,
   encodeCharacterShareCode,
   generateRoomCode,
+  LiveInviteInfo,
   LivePeerInfo,
   LiveTableRole,
 } from '../engine/live-sync';
+import { buildLiveLink, extractLiveCode } from '../engine/live-signal';
 import { RawCharacterState } from '../types/character';
 import { ModalDialog } from './ModalDialog';
 
@@ -31,12 +33,19 @@ interface LiveTableModalProps {
     role: LiveTableRole;
     roomCode: string;
     peers: LivePeerInfo[];
+    invites?: LiveInviteInfo[];
   };
   onHostLocalRoom: (roomCode?: string) => string;
   onJoinLocalRoom: (roomCode: string) => string;
   onCreateWebRtcInvite: () => Promise<{ peerId: string; inviteCode: string }>;
   onAcceptWebRtcInvite: (inviteCode: string) => Promise<{ peerId: string; replyCode: string }>;
-  onCompleteWebRtcLink: (peerId: string, replyCode: string) => Promise<void>;
+  /** Host: links whichever invite this reply answers. */
+  onCompleteWebRtcReply: (replyCode: string) => Promise<{ peerId: string; name: string }>;
+  onCreateRejoinInvite?: (seatId: string) => Promise<{ peerId: string; inviteCode: string; label: string }>;
+  onDismissInvite?: (peerId: string) => void;
+  /** A code that came in through a #join= / #reply= link; pre-fills the matching box. */
+  incomingCode?: { kind: 'invite' | 'reply'; code: string } | null;
+  onIncomingCodeHandled?: () => void;
   onDisconnect: () => void;
   onPushEncounter: () => void;
   onRequestResync?: () => void;
@@ -50,6 +59,22 @@ interface LiveTableModalProps {
   onLog: (msg: string, tone?: 'info' | 'warn') => void;
 }
 
+function peerStatusText(peer: LivePeerInfo, role: LiveTableRole): string {
+  const rtt = peer.rttMs !== undefined ? ` (${Math.round(peer.rttMs)} ms)` : '';
+  if (peer.status === 'lost') {
+    if (peer.note) return peer.note;
+    return role === 'host' ? 'Lost: send a rejoin invite' : 'Lost: ask the DM for a rejoin invite';
+  }
+  if (peer.status === 'slow') return `Slow connection${rtt}`;
+  return `Connected${rtt}`;
+}
+
+function inviteStatusText(inv: LiveInviteInfo): string {
+  if (inv.status === 'connected') return 'Connected';
+  if (inv.status === 'expired') return 'Expired: remove it and invite again';
+  return `Waiting for the reply (expires ${new Date(inv.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
+}
+
 export function LiveTableModal({
   isOpen,
   onClose,
@@ -59,7 +84,11 @@ export function LiveTableModal({
   onJoinLocalRoom,
   onCreateWebRtcInvite,
   onAcceptWebRtcInvite,
-  onCompleteWebRtcLink,
+  onCompleteWebRtcReply,
+  onCreateRejoinInvite,
+  onDismissInvite,
+  incomingCode,
+  onIncomingCodeHandled,
   onDisconnect,
   onPushEncounter,
   onRequestResync,
@@ -82,11 +111,11 @@ export function LiveTableModal({
     }
   };
   const [roomInput, setRoomInput] = useState(() => generateRoomCode());
-  const [pendingPeerId, setPendingPeerId] = useState('');
-  const [generatedInvite, setGeneratedInvite] = useState('');
   const [incomingInvite, setIncomingInvite] = useState('');
   const [generatedReply, setGeneratedReply] = useState('');
   const [incomingReply, setIncomingReply] = useState('');
+  const [joinNote, setJoinNote] = useState('');
+  const [hostNote, setHostNote] = useState('');
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [copiedNotice, setCopiedNotice] = useState('');
   const [reqKind, setReqKind] = useState<'check' | 'save'>('save');
@@ -94,6 +123,48 @@ export function LiveTableModal({
   const [reqDc, setReqDc] = useState('14');
 
   const shareCode = encodeCharacterShareCode(activeCharacter);
+
+  const linkBase = `${window.location.origin}${window.location.pathname}`;
+
+  /** Host: a pasted reply links its player by itself (the reply says which invite it answers). */
+  const linkReply = async (text: string) => {
+    const found = extractLiveCode(text);
+    if (found.kind !== 'reply') {
+      setHostNote(
+        found.kind === 'invite'
+          ? 'That is an invite, not a reply. Invites go to players; paste the reply the player sends back.'
+          : 'No reply code found in that text. A reply starts with DFA.'
+      );
+      return;
+    }
+    try {
+      const res = await onCompleteWebRtcReply(found.code);
+      setIncomingReply('');
+      setHostNote(`Linked ${res.name}. They appear under Players in a moment.`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setHostNote(msg);
+      onLog(`Link failed: ${msg}`, 'warn');
+    }
+  };
+
+  const inviteDetected = extractLiveCode(incomingInvite);
+
+  // a #join= / #reply= link opened this page: fill the matching box
+  useEffect(() => {
+    if (!incomingCode) return;
+    setTabState('webrtc');
+    if (incomingCode.kind === 'invite') {
+      setIncomingInvite(incomingCode.code);
+      setJoinNote('Invite link received. Click Join to create your reply.');
+    } else {
+      setIncomingReply(incomingCode.code);
+      void linkReply(incomingCode.code);
+    }
+    onIncomingCodeHandled?.();
+    // only when a new code arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incomingCode]);
 
   const copyText = async (label: string, value: string) => {
     try {
@@ -140,11 +211,34 @@ export function LiveTableModal({
                 : `${liveStatus.role.toUpperCase()} • ${liveStatus.roomCode || 'WebRTC P2P'}`}
             </strong>
             <div className="forge-muted tabular">
-              Connected peers: {liveStatus.peers.length}
-              {liveStatus.peers.length > 0
-                ? ` (${liveStatus.peers.map((p) => p.name).join(', ')})`
-                : ''}
+              Connected peers: {liveStatus.peers.filter((p) => p.status !== 'lost').length}
             </div>
+            {liveStatus.peers.length > 0 && (
+              <ul className="forge-stack" aria-label="Players">
+                {liveStatus.peers.map((p) => (
+                  <li key={p.id} className="forge-row wrap tabular">
+                    <strong>{p.name}</strong>
+                    <span className="forge-muted">{peerStatusText(p, liveStatus.role)}</span>
+                    {liveStatus.role === 'host' && p.status === 'lost' && p.seatId && onCreateRejoinInvite && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={async () => {
+                          try {
+                            await onCreateRejoinInvite(p.seatId ?? '');
+                            setTab('webrtc');
+                          } catch (err) {
+                            onLog(`Rejoin invite failed: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+                          }
+                        }}
+                      >
+                        Rejoin invite
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           {liveStatus.role !== 'idle' && (
             <div className="forge-row wrap">
@@ -341,108 +435,125 @@ export function LiveTableModal({
         {tab === 'webrtc' && (
           <div className="card forge-stack">
             <div className="forge-muted">
-              Serverless peer-to-peer link between two devices on different computers. No account or server is needed; you swap two codes by chat.
+              Direct link between devices, no account and no server: you swap two short codes (or links) by chat. Codes only describe how to reach your browser; the DM can invite several players, one invite each.
             </div>
             <div className="forge-grid-2">
               <div className="forge-stack">
-                <div className="forge-section-label">HOW TO: DM (HOST)</div>
+                <div className="forge-section-label">HOST A TABLE (DM)</div>
                 <ol className="forge-muted" aria-label="Host steps">
-                  <li>Click &quot;1. Create WebRTC Invite Code&quot; and copy the invite.</li>
-                  <li>Send it to your player (Discord, text, anything).</li>
-                  <li>Paste the player&apos;s reply code below and click &quot;3. Link Peer&quot;.</li>
-                  <li>Done: the status at the top shows the connected peer.</li>
+                  <li>Click &quot;Invite a player&quot; once for each player.</li>
+                  <li>Send each player their invite link (or code) by chat.</li>
+                  <li>Paste the reply they send back into the reply box. It links by itself.</li>
+                  <li>Done: they appear under Players with a status.</li>
                 </ol>
-              </div>
-              <div className="forge-stack">
-                <div className="forge-section-label">HOW TO: PLAYER</div>
-                <ol className="forge-muted" aria-label="Player steps">
-                  <li>Paste the DM&apos;s invite code on the right.</li>
-                  <li>Click &quot;Accept Invite &amp; Generate Reply&quot; and copy the reply.</li>
-                  <li>Send the reply code back to the DM.</li>
-                  <li>Done once the DM links you: the status shows PLAYER.</li>
-                </ol>
-              </div>
-            </div>
-            <div className="forge-grid-2">
-              <div className="forge-stack">
-                <div className="forge-section-label">DM HOST STEP</div>
                 <button
                   type="button"
                   className="btn btn-primary"
                   onClick={async () => {
                     try {
-                      const res = await onCreateWebRtcInvite();
-                      setPendingPeerId(res.peerId);
-                      setGeneratedInvite(res.inviteCode);
+                      await onCreateWebRtcInvite();
+                      setHostNote('');
                     } catch (err) {
                       onLog(`WebRTC error: ${err instanceof Error ? err.message : String(err)}`, 'warn');
                     }
                   }}
                 >
-                  1. Create WebRTC Invite Code
+                  Invite a player
                 </button>
-                {generatedInvite && (
-                  <>
-                    <textarea readOnly rows={3} className="forge-input" value={generatedInvite} />
-                    <button type="button" className="btn" onClick={() => void copyText('Invite Code', generatedInvite)}>
-                      Copy Invite Code
-                    </button>
-                  </>
-                )}
+                {(liveStatus.invites ?? []).map((inv) => (
+                  <div key={inv.peerId} className="card forge-stack" aria-label={`Invite ${inv.label}`}>
+                    <div className="forge-row-between wrap">
+                      <strong>{inv.label}</strong>
+                      <span className="forge-muted">{inviteStatusText(inv)}</span>
+                    </div>
+                    {inv.status !== 'connected' && (
+                      <>
+                        <textarea readOnly rows={2} className="forge-input" aria-label={`Invite code for ${inv.label}`} value={inv.code} />
+                        <div className="forge-row wrap">
+                          <button type="button" className="btn" onClick={() => void copyText('Invite Link', buildLiveLink(linkBase, 'join', inv.code))}>
+                            Copy invite link
+                          </button>
+                          <button type="button" className="btn" onClick={() => void copyText('Invite Code', inv.code)}>
+                            Copy invite code
+                          </button>
+                          {onDismissInvite && (
+                            <button type="button" className="btn" onClick={() => onDismissInvite(inv.peerId)}>
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
                 <textarea
                   rows={2}
                   className="forge-input"
+                  aria-label="Paste a player's reply"
                   value={incomingReply}
-                  onChange={(e) => setIncomingReply(e.target.value)}
-                  placeholder="2. Paste Player Reply Code (DFA1:...)"
-                />
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={!pendingPeerId || !incomingReply.trim()}
-                  onClick={async () => {
-                    try {
-                      await onCompleteWebRtcLink(pendingPeerId, incomingReply);
-                      setIncomingReply('');
-                    } catch (err) {
-                      onLog(`Link failed: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-                    }
+                  onChange={(e) => {
+                    setIncomingReply(e.target.value);
+                    setHostNote('');
+                    if (extractLiveCode(e.target.value).kind === 'reply') void linkReply(e.target.value);
                   }}
-                >
-                  3. Link Peer
+                  placeholder="Paste a player's reply link or code (DFA...)"
+                />
+                <button type="button" className="btn" disabled={!incomingReply.trim()} onClick={() => void linkReply(incomingReply)}>
+                  Link player
                 </button>
+                {hostNote && <div className="forge-muted" role="status">{hostNote}</div>}
               </div>
 
               <div className="forge-stack">
-                <div className="forge-section-label">PLAYER JOIN STEP</div>
+                <div className="forge-section-label">JOIN A TABLE (PLAYER)</div>
+                <ol className="forge-muted" aria-label="Player steps">
+                  <li>Paste the DM&apos;s invite link or code below (an invite link opens this box pre-filled).</li>
+                  <li>Click &quot;Join&quot;.</li>
+                  <li>Copy your reply and send it back to the DM.</li>
+                  <li>Done once the DM links you: the status shows PLAYER.</li>
+                </ol>
                 <textarea
                   rows={3}
                   className="forge-input"
+                  aria-label="Paste the DM's invite"
                   value={incomingInvite}
-                  onChange={(e) => setIncomingInvite(e.target.value)}
-                  placeholder="Paste DM Invite Code (DFO1:...)"
+                  onChange={(e) => {
+                    setIncomingInvite(e.target.value);
+                    const kind = extractLiveCode(e.target.value).kind;
+                    setJoinNote(kind === 'invite' ? 'Invite found.' : kind === 'reply' ? 'That is a reply code. Replies go back to the DM; paste the DM\'s invite here.' : '');
+                  }}
+                  placeholder="Paste the DM's invite link or code (DFO...)"
                 />
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={!incomingInvite.trim()}
+                  disabled={inviteDetected.kind !== 'invite'}
                   onClick={async () => {
                     try {
-                      const res = await onAcceptWebRtcInvite(incomingInvite);
+                      const res = await onAcceptWebRtcInvite(inviteDetected.code);
                       setGeneratedReply(res.replyCode);
+                      setJoinNote('Now copy your reply and send it to the DM.');
                     } catch (err) {
-                      onLog(`Accept failed: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+                      const msg = err instanceof Error ? err.message : String(err);
+                      setJoinNote(msg);
+                      onLog(`Accept failed: ${msg}`, 'warn');
                     }
                   }}
                 >
-                  Accept Invite &amp; Generate Reply
+                  Join
                 </button>
+                {joinNote && <div className="forge-muted" role="status">{joinNote}</div>}
                 {generatedReply && (
                   <>
-                    <textarea readOnly rows={3} className="forge-input" value={generatedReply} />
-                    <button type="button" className="btn" onClick={() => void copyText('Reply Code', generatedReply)}>
-                      Copy Reply Code for DM
-                    </button>
+                    <textarea readOnly rows={3} className="forge-input" aria-label="Your reply code" value={generatedReply} />
+                    <div className="forge-row wrap">
+                      <button type="button" className="btn btn-primary" onClick={() => void copyText('Reply Link', buildLiveLink(linkBase, 'reply', generatedReply))}>
+                        Copy reply link
+                      </button>
+                      <button type="button" className="btn" onClick={() => void copyText('Reply Code', generatedReply)}>
+                        Copy reply code
+                      </button>
+                    </div>
                   </>
                 )}
               </div>

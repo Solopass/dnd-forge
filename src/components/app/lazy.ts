@@ -72,3 +72,7 @@ export const ShortRestModal = lazy(() =>
 export const ThemeStudioModal = lazy(() =>
   import('../ThemeStudioModal').then((m) => ({ default: m.ThemeStudioModal }))
 );
+
+export const PrintDialog = lazy(() =>
+  import('../print/PrintDialog').then((m) => ({ default: m.PrintDialog }))
+);

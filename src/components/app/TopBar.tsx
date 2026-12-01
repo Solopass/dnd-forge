@@ -21,6 +21,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
     setLiveTableOpen,
     setEncounterBuilderOpen,
     openHomebrewBuilder,
+    openPrintDialog,
     uiMode,
     setUiMode,
     setShortcutsOpen,
@@ -37,6 +38,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
       label: 'Homebrew Builder',
       title: 'Build a monster, spell or item with forms',
       onSelect: () => openHomebrewBuilder(),
+    },
+    {
+      key: 'print',
+      label: 'Print…',
+      title: 'Print a character sheet, spell, item or monster cards, or the session packet',
+      onSelect: () => openPrintDialog(),
     },
     {
       key: 'themes',

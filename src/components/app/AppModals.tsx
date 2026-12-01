@@ -10,6 +10,7 @@ import {
   EncounterBuilderModal,
   EquipmentSpellDrawer,
   HomebrewBuilderModal,
+  PrintDialog,
   ImportPreviewModal,
   LevelUpModal,
   LiveTableModal,
@@ -69,6 +70,11 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setHomebrewOpen,
     homebrewSeed,
     openHomebrewBuilder,
+    openPrintDialog,
+    printDialogOpen,
+    setPrintDialogOpen,
+    printSeed,
+    printDocument,
     effectivePlayerView,
     inspectedCombatantId,
     setInspectedCombatantId,
@@ -404,6 +410,10 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
       <Suspense fallback={null}>
         <EquipmentSpellDrawer
           isOpen={gearOpen}
+          onPrintSpellCards={() => {
+            setGearOpen(false);
+            openPrintDialog('spell-cards');
+          }}
           items={store.rawChar.items}
           attunementCount={store.resolvedSheet.attunementCount}
           strScore={store.resolvedSheet.abilities.str.score.final}
@@ -494,9 +504,27 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onCreateCustomMonster={(entity) => {
             void store.createHomebrewEntity(entity, false);
           }}
+          onPrintMonsterCards={() => {
+            setEncounterBuilderOpen(false);
+            openPrintDialog('monster-cards');
+          }}
           onOpenMonsterBuilder={() => {
             setEncounterBuilderOpen(false);
             openHomebrewBuilder('monster');
+          }}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <PrintDialog
+          isOpen={printDialogOpen}
+          onClose={() => setPrintDialogOpen(false)}
+          seed={printSeed}
+          store={store}
+          ui={ui}
+          onPrint={(request) => {
+            setPrintDialogOpen(false);
+            printDocument(request);
           }}
         />
       </Suspense>
@@ -640,6 +668,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           liveTableOpen ||
           encounterBuilderOpen ||
           homebrewOpen ||
+          printDialogOpen ||
           shortcutsOpen ||
           Boolean(inspectedCombatantId)
         }

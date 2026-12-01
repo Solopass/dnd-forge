@@ -44,6 +44,8 @@ interface EncounterBuilderModalProps {
   onCreateCustomMonster: (entity: CompendiumEntity) => void;
   /** Opens the full Homebrew Builder on its Monster tab. */
   onOpenMonsterBuilder?: () => void;
+  /** Opens the Print dialog on monster cards. */
+  onPrintMonsterCards?: () => void;
 }
 
 export function EncounterBuilderModal({
@@ -55,6 +57,7 @@ export function EncounterBuilderModal({
   onLaunchAndStart,
   onCreateCustomMonster,
   onOpenMonsterBuilder,
+  onPrintMonsterCards,
 }: EncounterBuilderModalProps) {
   const [tab, setTab] = useState<'builder' | 'forge'>('builder');
   const [query, setQuery] = useState('');
@@ -519,6 +522,13 @@ export function EncounterBuilderModal({
 
         {tab === 'forge' && (
           <div className="subpanel forge-stack" style={{ padding: 12 }}>
+            {onPrintMonsterCards && (
+              <div>
+                <button type="button" className="btn" onClick={onPrintMonsterCards}>
+                  Print monster cards
+                </button>
+              </div>
+            )}
             {onOpenMonsterBuilder && (
               <div className="forge-row-between wrap gap-2">
                 <span className="forge-muted text-md">Need traits, several attacks, saves or a CR check? Use the full builder.</span>

@@ -6,6 +6,8 @@ import { displayItemName } from '../engine/magic-variants';
 
 interface EquipmentSpellDrawerProps {
   isOpen: boolean;
+  /** Opens the Print dialog on spell cards. */
+  onPrintSpellCards?: () => void;
   items: CompendiumEntity[];
   attunementCount: number;
   strScore: number;
@@ -59,6 +61,7 @@ export function EquipmentSpellDrawer({
   onUpdateStructuredProficiencies,
   onUpdateDetails,
   onOpenHomebrewBuilder,
+  onPrintSpellCards,
 }: EquipmentSpellDrawerProps) {
   const [tab, setTab] = useState<'gear' | 'notes' | 'homebrew'>('gear');
 
@@ -102,6 +105,13 @@ export function EquipmentSpellDrawer({
 
       {tab === 'gear' && (
         <div className="forge-stack">
+          {onPrintSpellCards && (
+            <div>
+              <button type="button" className="btn" onClick={onPrintSpellCards}>
+                Print spell cards
+              </button>
+            </div>
+          )}
           <div className="forge-row-between forge-muted tabular text-sm wrap gap-2">
             {maxPrepared !== null && (
               <span style={{ color: preparedCount > maxPrepared ? 'var(--accent-amber)' : 'var(--text-secondary)' }}>

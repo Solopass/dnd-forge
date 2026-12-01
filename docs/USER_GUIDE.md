@@ -29,7 +29,7 @@ bun run dev
 
 then open `http://127.0.0.1:5198` (the dev server listens on 127.0.0.1 only). Use `bun` for every script.
 
-**Where your data lives.** Everything is stored in your browser's IndexedDB (database `dnd-forge-local-db`): characters, the compendium, encounters, campaigns, battlemap scenes, duplicate decisions, content fixes and installed packs. Some preferences are in localStorage (layout, theme, source priority, GitHub token, Live Table tab). There is no account and no server. Because the data is per browser and per site address, the hosted app, `127.0.0.1:5198` and another browser each have their own separate data. Clearing site data deletes it, so keep backups.
+**Where your data lives.** Everything is stored in your browser's IndexedDB (database `dnd-forge-local-db`): characters, the compendium, encounters, campaigns, battlemap scenes, duplicate decisions, content fixes and installed packs. Some preferences are in localStorage (layout, theme, source priority, GitHub token, Live Table tab, Live Table player id and optional TURN server; none of these are in backups). There is no account and no server. Because the data is per browser and per site address, the hosted app, `127.0.0.1:5198` and another browser each have their own separate data. Clearing site data deletes it, so keep backups.
 
 **Backups.** Settings (More ▾ > Settings) > *Print & Data Export*:
 
@@ -350,28 +350,58 @@ For two tabs or windows of the same browser. It uses the browser's BroadcastChan
 
 ### Remote WebRTC (cross-laptop, no server)
 
-A direct link between two browsers; you copy two codes by chat. The connection uses a public STUN server (Google's) only to discover network addresses; no game data goes through it. It can fail on strict firewalls or mobile hotspots because there is no relay (TURN) server.
+A direct link between browsers; you swap two short codes (or links) by chat. No account, no server, nothing is uploaded: a code only describes how to reach your browser. Two public STUN servers (Google's and Cloudflare's) are used only to discover network addresses; no game data goes through them.
 
-DM (host):
+**The DM invites each player (one invite per player, as many as you like):**
 
-1. Click **1. Create WebRTC Invite Code** and **Copy Invite Code** (it starts with `DFO1:`).
-2. Send it to the player.
-3. Paste the player's reply code (`DFA1:...`) into the reply box (step 2 in the dialog).
-4. Click **3. Link Peer**. The status card shows the connected peer.
+1. Click **Invite a player**. A card appears with that player's invite. Click **Copy invite link** (or **Copy invite code**).
+2. Send it to the player by chat.
+3. The player sends back a reply link or code. Paste it into **Paste a player's reply**. It links by itself: the reply says which invite it answers, so replies can arrive in any order.
+4. The player appears under **Players** with a status.
 
-Player:
+Each invite card shows **Waiting for the reply**, **Connected**, **Expired** (after 10 minutes; use **Remove** and invite again) or **Could not connect**.
 
-1. Paste the DM's invite code into the join box.
-2. Click **Accept Invite & Generate Reply** and **Copy Reply Code for DM**.
-3. Send the reply to the DM.
+**The player:**
+
+1. Open the invite link (the dialog opens with the invite already filled in), or paste the link or code into **Paste the DM's invite**.
+2. Click **Join**.
+3. Click **Copy reply link** (or **Copy reply code**) and send it to the DM.
 4. When the DM links you, the status shows PLAYER.
 
-Repeat the whole exchange for each additional player; a host can have several peers.
+**Links.** An invite link looks like `https://.../dnd-forge/#join=DFO2:...` and a reply link like `.../#reply=DFA2:...`. The code is in the part after `#`, which the browser never sends to any server. The app reads it once and removes it from the address bar. If the DM opens a reply link in a new tab of the same browser, that tab hands it to the DM's open table tab and says so; otherwise the reply is pasted in the dialog. (A link made on `127.0.0.1` only works for people who can reach that address, so use the hosted app for real games.)
+
+**Pasting.** Paste anything that contains a code: a bare code, a link, or a whole chat message. Codes starting `DFO2:`/`DFA2:` are the short form. Older `DFO1:`/`DFA1:` codes still work, and a browser without built-in compression writes the older form.
+
+### Players and connection health
+
+The **Players** list in the status card shows each person with a status:
+
+- **Connected (42 ms)**: working. The time is the round trip of a small check the app sends every 5 seconds.
+- **Slow connection**: the link is answering late.
+- **Lost**: the link is gone. The DM keeps that player's **seat** (name and claimed token). The app first tries to repair the link by itself; if that fails the DM sees **Lost: send a rejoin invite** and a **Rejoin invite** button. The player opens the new invite as usual and gets the same seat and token back.
+
+A player's seat is tied to a random player id stored in this browser (`sidereroll-live-player-id`). Two tabs of one browser connected at the same time get separate seats.
+
+Next to each connected player the dialog says how the data travels: **same network**, **direct over the internet**, or **relayed through a TURN server**.
+
+The **Live Table** header button shows the room, a count and a coloured dot per player (green connected, amber slow, red lost). Click it to open the dialog. A toast appears when someone joins, loses their connection or comes back. The dialog remembers whether you last hosted or joined and shows that side first.
+
+The DM can use **Remove from table** (with a confirm step) to drop a player; the player is told. The DM also sees which battlemap token each player claimed. **Resync everyone** (DM) and **Resync** (player) send the table's full state again: encounter and map, campaign packs, party stash and gold, the handout being shown, and the player's token claim. The same snapshot is sent automatically when a player joins or rejoins.
+
+### When a connection will not form
+
+If the two networks cannot reach each other the dialog says so in plain words. Things to try, in order: put both people on the same Wi-Fi, use a phone hotspot on one side, or add a TURN relay server.
+
+**TURN server (optional).** Under **Connection settings (optional TURN relay)** enter a `turn:` or `turns:` address, user name and password, then **Save TURN server**. New invites use it. It is stored only in this browser (`localStorage`), never in backups, logs or messages to other players. Only the side behind a strict network needs it. You must run or rent a TURN server yourself; the app does not provide one.
+
+### Large maps and handouts
+
+Messages bigger than 16 KB (battlemap images, handouts) are split into pieces and put back together on the other side (limit 8 MB; an incomplete message is dropped after 30 seconds). Everything received from another player is checked before it is used; malformed messages are ignored, and a player cannot send DM-only messages (encounter state, handouts, roll prompts, snapshots).
 
 ### What syncs
 
-- **Players to the host:** your HP, AC, conditions and initiative (party vitals); your rolls in the shared log; your token moves (own token only); your attacks, saves, heals and buffs aimed at combatants; token claims; proposed content fixes; your character when you press **Send My Sheet**.
-- **Host to players:** the encounter state (use **Push Encounter**; it also updates when things change), the Roll Initiative alert, roll prompts, handouts, map pings, the party stash and shared gold, and the host's campaign packs (players install them at the pinned commits).
+- **Players to the host (and on to everyone):** your HP, AC, conditions and initiative (party vitals) go to the DM. Your rolls, map pings, token moves (own token only), shared sheet and party stash edits are passed on by the DM's browser to the other players too. Also sent to the host: your attacks, saves, heals and buffs aimed at combatants; token claims; proposed content fixes; your character when you press **Send My Sheet**.
+- **Host to players:** the encounter state (use **Push Encounter**; it also updates when things change), the Roll Initiative alert, roll prompts, handouts, map pings, the party stash and shared gold, and the host's campaign packs (players install them at the pinned commits). When the DM unlinks or disables a pack, players uninstall it if the table installed it for them; a pack a player installed themselves is never touched.
 - **Roll prompts:** the host's **DM Roll Prompt** card sends a saving throw or skill check with a DC to every player ("Request Roll from Players"), and DM Studio has one-click prompts.
 - **Claim token:** a player selects which PC token on the battlemap they control (the card appears when you are a player and PC tokens exist).
 

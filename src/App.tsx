@@ -2,6 +2,7 @@ import './styles/tokens.css';
 import './styles/layout.css';
 import './styles/components.css';
 import './styles/utilities.css';
+import './styles/print.css';
 import { useSheetStore } from './state/useSheetStore';
 import { SEED_CHARACTER, SEED_ENCOUNTER } from './state/seed';
 import { useAppUiState } from './components/app/useAppUiState';
@@ -9,7 +10,7 @@ import { buildAppPanels } from './components/app/panels';
 import { TopBar } from './components/app/TopBar';
 import { AppBanners } from './components/app/AppBanners';
 import { AppModals } from './components/app/AppModals';
-import { PrintPacket } from './components/app/PrintPacket';
+import { PrintRoot } from './components/print/PrintRoot';
 import { DmLayout } from './components/app/layouts/DmLayout';
 import { ModularLayout } from './components/app/layouts/ModularLayout';
 import { ClassicLayout } from './components/app/layouts/ClassicLayout';
@@ -41,7 +42,7 @@ export function App() {
 
       <AppModals store={store} ui={ui} panels={panels} />
 
-      <PrintPacket store={store} ui={ui} />
+      <PrintRoot request={ui.printRequest} store={store} ui={ui} />
     </div>
     </SheetRefreshProvider>
   );

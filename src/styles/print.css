@@ -1,0 +1,112 @@
+/* Printing: the print root, character sheet, cards and session packet.
+   The .print-doc rules apply on screen too (the dialog's Preview) and in print. */
+
+.print-doc {
+  background: #fff;
+  color: #000;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 10pt;
+  line-height: 1.35;
+}
+
+.print-doc h1 { font-size: 20pt; margin: 0 0 2pt; }
+.print-doc h2 { font-size: 12pt; margin: 10pt 0 4pt; border-bottom: 1px solid #000; }
+.print-doc h3 { font-size: 10.5pt; margin: 6pt 0 2pt; }
+.print-doc p { margin: 3pt 0; }
+.print-doc .print-sub,
+.print-doc .print-muted { color: #444; }
+.print-doc .print-empty { padding: 12pt; }
+
+.print-page { padding: 0; }
+
+.print-vitals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 4pt 10pt;
+  margin: 8pt 0;
+}
+.print-vitals div { border: 1px solid #000; padding: 3pt 5pt; }
+.print-vitals dt { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.04em; }
+.print-vitals dd { margin: 0; font-weight: 700; font-size: 11pt; }
+
+.print-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+
+.print-table { width: 100%; border-collapse: collapse; }
+.print-table th,
+.print-table td { text-align: left; padding: 1.5pt 4pt; border-bottom: 1px solid #bbb; }
+.print-table th { font-size: 8pt; text-transform: uppercase; }
+.print-table tfoot td { font-weight: 700; border-top: 1px solid #000; }
+.print-skills td:first-child { width: 14pt; }
+
+.print-currency { display: flex; gap: 14pt; margin-top: 8pt; }
+.print-spell-level ul { margin: 0; padding-left: 0; list-style: none; columns: 2; }
+.print-entry { margin-bottom: 8pt; padding-bottom: 5pt; border-bottom: 1px solid #ccc; }
+
+/* Cards */
+.print-card-page {
+  display: grid;
+  justify-content: center;
+  align-content: start;
+  gap: 0;
+}
+.print-card-page-poker { grid-template-columns: repeat(3, 2.5in); grid-auto-rows: 3.5in; }
+.print-card-page-large { grid-template-columns: repeat(2, 3.5in); grid-auto-rows: 5in; }
+
+.print-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.12in;
+  border: 1px dashed #666; /* cut lines */
+  font-size: 8.5pt;
+}
+.print-card-page-large .print-card { font-size: 11pt; padding: 0.16in; }
+.print-card-head h3 { margin: 0; font-size: 1.25em; }
+.print-card-head p { margin: 0; font-style: italic; color: #333; font-size: 0.9em; }
+.print-card-stats { margin: 0.05in 0; padding: 0.04in 0; border-top: 1px solid #000; border-bottom: 1px solid #000; font-size: 0.85em; }
+.print-card-stats div { display: flex; gap: 0.5ch; }
+.print-card-stats dt { font-weight: 700; }
+.print-card-stats dt::after { content: ':'; }
+.print-card-stats dd { margin: 0; }
+.print-card-body { margin: 0.04in 0 0; flex: 1; white-space: pre-line; overflow: hidden; }
+.print-card[data-card-size='lg'] .print-card-body { font-size: 1.05em; }
+.print-card[data-card-size='md'] .print-card-body { font-size: 0.95em; }
+.print-card[data-card-size='sm'] .print-card-body { font-size: 0.82em; line-height: 1.25; }
+.print-card footer { font-size: 0.75em; color: #444; border-top: 1px solid #bbb; padding-top: 0.03in; }
+
+/* Colour cards unless black and white is chosen */
+.print-doc:not(.print-bw) .print-card[data-card-kind='spell'] .print-card-head { border-left: 0.08in solid #5b4bb7; padding-left: 0.06in; }
+.print-doc:not(.print-bw) .print-card[data-card-kind='item'] .print-card-head { border-left: 0.08in solid #b7863a; padding-left: 0.06in; }
+.print-doc:not(.print-bw) .print-card[data-card-kind='monster'] .print-card-head { border-left: 0.08in solid #a83a3a; padding-left: 0.06in; }
+.print-bw,
+.print-bw * { color: #000 !important; }
+
+/* On-screen preview inside the Print dialog */
+.print-preview { max-height: 55vh; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: #fff; }
+.print-preview .print-doc { padding: 12px; }
+.print-preview .print-page,
+.print-preview .print-card-page { margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px dotted #999; }
+.print-dialog-form { display: grid; gap: 10px; }
+.print-dialog-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+#print-root { display: none; }
+
+@media print {
+  :root { color-scheme: light; }
+  @page { margin: 0.5in; }
+
+  body.print-doc-mode { overflow: visible; background: #fff; color: #000; }
+  /* Show only the print root: hide the app (#root), toasts and anything else on body. */
+  body.print-doc-mode > :not(#print-root) { display: none !important; }
+  body.print-doc-mode > #print-root { display: block; }
+
+  .print-page { break-after: page; }
+  .print-page:last-child { break-after: auto; }
+  .print-card-page { break-after: page; }
+  .print-card-page:last-child { break-after: auto; }
+  .print-card { break-inside: avoid; }
+  .print-table tr,
+  .print-doc p { break-inside: avoid; }
+  .print-doc { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

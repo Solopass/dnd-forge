@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { makePrintRequest } from '../../engine/print-model';
 import { HOMEBREW_LISTS_PACK_ID } from '../../engine/spell-list-editor';
 import { VitalsColumn } from '../VitalsColumn';
 import { ActionEconomyBoard } from '../ActionEconomyBoard';
@@ -346,13 +347,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
         }
       }
     },
-    onPrintPacket: () => {
-      document.body.classList.add('print-session-mode');
-      const cleanup = () => document.body.classList.remove('print-session-mode');
-      window.addEventListener('afterprint', cleanup, { once: true });
-      window.print();
-      setTimeout(cleanup, 1500);
-    },
+    onPrintPacket: () => ui.printDocument(makePrintRequest('packet')),
   };
 
   return {

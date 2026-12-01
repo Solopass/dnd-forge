@@ -967,6 +967,10 @@ interface CommandPaletteProps {
   /** Opens the dialog straight on the fix editor for this entry (from the item inspector). */
   initialFixEntityId?: string | null;
   onImportHomebrew: (rawMarkdown: string) => Promise<void>;
+  /** Opens the Homebrew Builder on a blank form ("New..."). */
+  onNewHomebrew?: (kind: 'monster' | 'spell' | 'item') => void;
+  /** Opens the Homebrew Builder on a copy of this entry ("Copy as homebrew"). */
+  onCopyAsHomebrew?: (entityId: string) => void;
   onImportJsonText: (rawJson: string, fileName?: string) => Promise<void>;
 }
 
@@ -996,6 +1000,8 @@ export function CommandPalette({
   spellListApi,
   initialFixEntityId = null,
   onImportHomebrew,
+  onNewHomebrew,
+  onCopyAsHomebrew,
   onImportJsonText,
 }: CommandPaletteProps) {
   const [tab, setTab] = useState<'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists' | 'gaps'>('search');
@@ -1093,6 +1099,24 @@ export function CommandPalette({
             >
               5e.tools / Backup JSON
             </button>
+            {onNewHomebrew && (
+              <button
+                type="button"
+                className="pill"
+                title="Build a monster, spell or item with forms"
+                onClick={() =>
+                  onNewHomebrew(
+                    categoryFilter === 'spell'
+                      ? 'spell'
+                      : categoryFilter === 'weapon' || categoryFilter === 'armor' || categoryFilter === 'shield' || categoryFilter === 'gear'
+                        ? 'item'
+                        : 'monster'
+                  )
+                }
+              >
+                New…
+              </button>
+            )}
             {allEntities && onResolveDuplicate && onUndoDuplicate && (
               <button
                 type="button"
@@ -1271,6 +1295,11 @@ export function CommandPalette({
                       </div>
                     )}
                   </div>
+                  {onCopyAsHomebrew && ['monster', 'spell', 'weapon', 'armor', 'shield', 'gear'].includes(item.category) && (
+                    <button type="button" className="btn text-sm" title="Open a copy in the Homebrew Builder" onClick={() => onCopyAsHomebrew(item.id)}>
+                      Copy as homebrew
+                    </button>
+                  )}
                   {fixApi && (
                     <button type="button" className="btn text-sm fix-report-btn" title="Report a mistake or propose a fix" onClick={() => setFixTargetId(item.id)}>
                       Report / fix

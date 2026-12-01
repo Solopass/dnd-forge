@@ -9,6 +9,7 @@ import {
   CharacterManagerModal,
   EncounterBuilderModal,
   EquipmentSpellDrawer,
+  HomebrewBuilderModal,
   ImportPreviewModal,
   LevelUpModal,
   LiveTableModal,
@@ -64,6 +65,10 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setLiveTableOpen,
     encounterBuilderOpen,
     setEncounterBuilderOpen,
+    homebrewOpen,
+    setHomebrewOpen,
+    homebrewSeed,
+    openHomebrewBuilder,
     effectivePlayerView,
     inspectedCombatantId,
     setInspectedCombatantId,
@@ -182,6 +187,25 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         free5eCount={store.compendium.filter((e) => e.id.startsWith('free5e-')).length}
         onImportDdbPdf={store.importDdbPdfFile}
         onImportHomebrew={store.importMarkdownHomebrew}
+        onNewHomebrew={(kind) => {
+          setPaletteOpen(false);
+          setPaletteInitialCat('all');
+          setPaletteInitialRuleset('all');
+          setPaletteFixEntityId(null);
+          openHomebrewBuilder(kind);
+        }}
+        onCopyAsHomebrew={(id) => {
+          const draft = store.duplicateAsHomebrew(id);
+          if (!draft) {
+            store.pushToast('The builder cannot copy that kind of entry yet.', 'warn');
+            return;
+          }
+          setPaletteOpen(false);
+          setPaletteInitialCat('all');
+          setPaletteInitialRuleset('all');
+          setPaletteFixEntityId(null);
+          openHomebrewBuilder(draft.kind, draft);
+        }}
         onImportJsonText={store.importJsonFilePayload}
         allEntities={store.compendium}
         sourcePriority={store.sourcePriority}
@@ -402,7 +426,10 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onUpdateNotes={store.updateCharacterNotes}
           onUpdateStructuredProficiencies={store.updateStructuredProficiencies}
           onUpdateDetails={store.updateDetails}
-          onCreateHomebrew={store.createHomebrewEntity}
+          onOpenHomebrewBuilder={() => {
+            setGearOpen(false);
+            openHomebrewBuilder('item');
+          }}
         />
       </Suspense>
 
@@ -467,6 +494,20 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onCreateCustomMonster={(entity) => {
             void store.createHomebrewEntity(entity, false);
           }}
+          onOpenMonsterBuilder={() => {
+            setEncounterBuilderOpen(false);
+            openHomebrewBuilder('monster');
+          }}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <HomebrewBuilderModal
+          isOpen={homebrewOpen}
+          onClose={() => setHomebrewOpen(false)}
+          seed={homebrewSeed}
+          extraClasses={store.packs.flatMap((p) => Object.keys(p.spellLists ?? {})).map((c) => c.charAt(0).toUpperCase() + c.slice(1))}
+          onSave={store.saveBuiltEntity}
         />
       </Suspense>
 
@@ -598,6 +639,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           levelUpOpen ||
           liveTableOpen ||
           encounterBuilderOpen ||
+          homebrewOpen ||
           shortcutsOpen ||
           Boolean(inspectedCombatantId)
         }

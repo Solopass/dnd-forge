@@ -25,6 +25,10 @@ export const EquipmentSpellDrawer = lazy(() =>
   import('../EquipmentSpellDrawer').then((m) => ({ default: m.EquipmentSpellDrawer }))
 );
 
+export const HomebrewBuilderModal = lazy(() =>
+  import('../HomebrewBuilderModal').then((m) => ({ default: m.HomebrewBuilderModal }))
+);
+
 export const ImportPreviewModal = lazy(() =>
   import('../ImportPreviewModal').then((m) => ({ default: m.ImportPreviewModal }))
 );

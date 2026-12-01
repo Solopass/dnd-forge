@@ -14,6 +14,8 @@ import { exportFullBundle } from '../../storage/db';
 import type { ThemeDefinition } from '../../types/theme';
 import type { WorkspaceLayoutConfig } from '../../types/layout';
 import type { ItemCategory } from '../../types/compendium';
+import type { BuilderDraft, BuilderKind } from '../../engine/entity-builder';
+import type { BuilderSeed } from '../HomebrewBuilderModal';
 import type { SheetStore } from './types';
 
 /** All of App's UI state (modal flags, layout mode, role, selections), its effects and derived flags. */
@@ -49,6 +51,13 @@ export function useAppUiState(store: SheetStore) {
   const [paletteFixEntityId, setPaletteFixEntityId] = useState<string | null>(null);
   const [liveTableOpen, setLiveTableOpen] = useState(false);
   const [encounterBuilderOpen, setEncounterBuilderOpen] = useState(false);
+  const [homebrewOpen, setHomebrewOpen] = useState(false);
+  const [homebrewSeed, setHomebrewSeed] = useState<BuilderSeed>({ kind: 'monster', draft: null, nonce: 0 });
+  /** Opens the Homebrew Builder on a tab; pass a draft to start from a copy of an existing entry. */
+  const openHomebrewBuilder = (kind: BuilderKind = 'monster', draft: BuilderDraft | null = null) => {
+    setHomebrewSeed((prev) => ({ kind, draft, nonce: prev.nonce + 1 }));
+    setHomebrewOpen(true);
+  };
   const [selectedTargetIds, setSelectedTargetIds] = useState<string[]>([]);
   const [tableRole, setTableRole] = useState<'dm' | 'player'>(() => {
     try {
@@ -268,6 +277,10 @@ export function useAppUiState(store: SheetStore) {
     setLiveTableOpen,
     encounterBuilderOpen,
     setEncounterBuilderOpen,
+    homebrewOpen,
+    setHomebrewOpen,
+    homebrewSeed,
+    openHomebrewBuilder,
     selectedTargetIds,
     setSelectedTargetIds,
     tableRole,

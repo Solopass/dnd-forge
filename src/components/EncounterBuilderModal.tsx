@@ -42,6 +42,8 @@ interface EncounterBuilderModalProps {
   onSpawnMonsters: (monsters: CompendiumEntity[]) => void;
   onLaunchAndStart?: (monsters: CompendiumEntity[]) => void;
   onCreateCustomMonster: (entity: CompendiumEntity) => void;
+  /** Opens the full Homebrew Builder on its Monster tab. */
+  onOpenMonsterBuilder?: () => void;
 }
 
 export function EncounterBuilderModal({
@@ -52,6 +54,7 @@ export function EncounterBuilderModal({
   onSpawnMonsters,
   onLaunchAndStart,
   onCreateCustomMonster,
+  onOpenMonsterBuilder,
 }: EncounterBuilderModalProps) {
   const [tab, setTab] = useState<'builder' | 'forge'>('builder');
   const [query, setQuery] = useState('');
@@ -443,6 +446,14 @@ export function EncounterBuilderModal({
 
         {tab === 'forge' && (
           <div className="subpanel forge-stack" style={{ padding: 12 }}>
+            {onOpenMonsterBuilder && (
+              <div className="forge-row-between wrap gap-2">
+                <span className="forge-muted text-md">Need traits, several attacks, saves or a CR check? Use the full builder.</span>
+                <button type="button" className="btn" onClick={onOpenMonsterBuilder}>
+                  Open Homebrew Builder
+                </button>
+              </div>
+            )}
             <div className="forge-row wrap">
               <input
                 type="text"

@@ -20,6 +20,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
     setCharManagerOpen,
     setLiveTableOpen,
     setEncounterBuilderOpen,
+    openHomebrewBuilder,
     uiMode,
     setUiMode,
     setShortcutsOpen,
@@ -31,6 +32,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
   } = ui;
   const rulesetPreset = detectRulesetPreset(store.houseRules);
   const moreItems: MoreMenuItem[] = [
+    {
+      key: 'homebrew',
+      label: 'Homebrew Builder',
+      title: 'Build a monster, spell or item with forms',
+      onSelect: () => openHomebrewBuilder(),
+    },
     {
       key: 'themes',
       label: 'Themes',

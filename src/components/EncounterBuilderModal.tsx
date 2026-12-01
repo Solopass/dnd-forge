@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { crToXp, evaluateEncounterDifficulty, normalizeCr } from '../engine/encounter-math';
+import { crToXp, evaluateEncounterDifficulty, generateEncounter, normalizeCr, type GeneratorDifficulty } from '../engine/encounter-math';
 import { dedupeCompendium } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
@@ -65,6 +65,13 @@ export function EncounterBuilderModal({
   const [presets, setPresets] = useState<EncounterPreset[]>(readEncounterPresets);
   const [presetName, setPresetName] = useState('');
 
+  // Encounter generator
+  const [genDifficulty, setGenDifficulty] = useState<GeneratorDifficulty>('medium');
+  const [genMax, setGenMax] = useState(6);
+  const [genTheme, setGenTheme] = useState('');
+  const [genSeed, setGenSeed] = useState<number | null>(null);
+  const [genNote, setGenNote] = useState<{ ok: boolean; text: string } | null>(null);
+
   // Custom Monster Forge fields
   const [mName, setMName] = useState('');
   const [mCr, setMCr] = useState('3');
@@ -120,6 +127,28 @@ export function EncounterBuilderModal({
         return prev.map((p) => (p.entity.id === entity.id ? { ...p, count: p.count + 1 } : p));
       }
       return [...prev, { entity, count: 1 }];
+    });
+  };
+
+  const runGenerator = (seed: number) => {
+    const res = generateEncounter({
+      partyLevels,
+      difficulty: genDifficulty,
+      monsterPool: allMonsters,
+      theme: genTheme,
+      maxMonsters: genMax,
+      seed,
+      ...(rulesetFilter === 'all' ? {} : { ruleset: rulesetFilter }),
+    });
+    setGenSeed(seed);
+    if (!res.ok) {
+      setGenNote({ ok: false, text: res.reason });
+      return;
+    }
+    setStaged(res.groups.map((g) => ({ entity: g.entity, count: g.count })));
+    setGenNote({
+      ok: true,
+      text: `${res.evaluation.rating}: ${res.groups.map((g) => `${g.count} ${g.entity.name}`).join(', ')} (${res.evaluation.adjustedXp} adjusted XP, ${res.template})`,
     });
   };
 
@@ -244,6 +273,50 @@ export function EncounterBuilderModal({
                   Spawn ({stagedCrs.length})
                 </button>
               </div>
+            </div>
+
+            <div className="subpanel forge-stack encgen">
+              <div className="forge-row wrap gap-2">
+                <span className="muted-label">Generate an encounter:</span>
+                <select className="select" aria-label="Generator difficulty" value={genDifficulty} onChange={(e) => setGenDifficulty(e.target.value as GeneratorDifficulty)}>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                  <option value="deadly">Deadly</option>
+                </select>
+                <label className="forge-row">
+                  <span className="muted-label">Max monsters</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    className="input input-compact encgen__max"
+                    value={genMax}
+                    onChange={(e) => setGenMax(Math.max(1, Math.min(20, Number.parseInt(e.target.value, 10) || 1)))}
+                  />
+                </label>
+                <input
+                  type="text"
+                  className="input encgen__filter"
+                  aria-label="Generator filter"
+                  placeholder="Filter: undead, dragon, goblin..."
+                  value={genTheme}
+                  onChange={(e) => setGenTheme(e.target.value)}
+                />
+                <button type="button" className="btn btn-primary" onClick={() => runGenerator(Date.now() % 2147483647)}>
+                  Generate
+                </button>
+                {genSeed !== null && (
+                  <button type="button" className="btn" onClick={() => runGenerator((genSeed + 1) % 2147483647)}>
+                    Reroll
+                  </button>
+                )}
+              </div>
+              {genNote && (
+                <div role="status" className={genNote.ok ? 'text-md' : 'builder-error'}>
+                  {genNote.text}
+                </div>
+              )}
             </div>
 
             {presets.length > 0 && (

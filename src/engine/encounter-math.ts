@@ -1,3 +1,6 @@
+import type { CompendiumEntity } from '../types/compendium';
+import type { Ruleset } from '../types/core';
+
 export const CR_XP_TABLE: Record<string, number> = {
   '0': 10,
   '1/8': 25,
@@ -117,4 +120,189 @@ export function evaluateEncounterDifficulty(
   else if (adjustedXp >= thresholds.easy) rating = 'Easy';
 
   return { rawXp, adjustedXp, rating, thresholds };
+}
+
+// ------------------------------------------------------------------ encounter generator
+
+/** Small seeded random number generator (mulberry32): the same seed always gives the same sequence. */
+export function createSeededRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export type GeneratorDifficulty = 'easy' | 'medium' | 'hard' | 'deadly';
+export type EncounterTemplate = 'single' | 'boss' | 'mixed' | 'horde';
+
+export interface GenerateEncounterInput {
+  partyLevels: number[];
+  difficulty: GeneratorDifficulty;
+  monsterPool: readonly CompendiumEntity[];
+  /** Keywords (comma or space separated): a monster must mention at least one in its name, type line, traits or text. */
+  theme?: string;
+  maxMonsters: number;
+  seed: number;
+  /** Only monsters of this ruleset; omit for all. */
+  ruleset?: Ruleset;
+}
+
+export interface EncounterGroup {
+  entity: CompendiumEntity;
+  count: number;
+}
+
+export type GenerateEncounterResult =
+  | {
+      ok: true;
+      template: EncounterTemplate;
+      /** One entry per monster type, with how many. */
+      groups: EncounterGroup[];
+      /** The monsters expanded (one array element per creature). */
+      monsters: CompendiumEntity[];
+      evaluation: EncounterDifficultyResult;
+      /** Adjusted XP range the result had to land in. */
+      band: { min: number; max: number };
+    }
+  | { ok: false; reason: string };
+
+const RATING_OF: Record<GeneratorDifficulty, DifficultyRating> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', deadly: 'Deadly' };
+
+function monsterText(e: CompendiumEntity): string {
+  return [e.name, ...e.entries, ...(e.monsterMeta?.traits ?? [])].join(' ').toLowerCase();
+}
+
+/** The adjusted-XP range that rates as `difficulty` for this party. Deadly has no top in the rules; it is capped so "deadly" does not mean "any dragon". */
+export function difficultyBand(partyLevels: number[], difficulty: GeneratorDifficulty): { min: number; max: number } {
+  const t = evaluateEncounterDifficulty(partyLevels, []).thresholds;
+  if (difficulty === 'easy') return { min: t.easy, max: t.medium - 1 };
+  if (difficulty === 'medium') return { min: t.medium, max: t.hard - 1 };
+  if (difficulty === 'hard') return { min: t.hard, max: t.deadly - 1 };
+  return { min: t.deadly, max: Math.round(t.deadly * 1.5) };
+}
+
+/**
+ * Picks monsters from the pool so the encounter's adjusted XP lands in the band for `difficulty`
+ * (checked with `evaluateEncounterDifficulty`). Deterministic for a given seed and pool; no Math.random.
+ */
+export function generateEncounter(input: GenerateEncounterInput): GenerateEncounterResult {
+  const maxMonsters = Math.max(1, Math.min(30, Math.floor(input.maxMonsters)));
+  const band = difficultyBand(input.partyLevels, input.difficulty);
+  const rng = createSeededRng(input.seed);
+
+  const keywords = (input.theme ?? '').toLowerCase().split(/[\s,;]+/).filter((k) => k.length >= 2);
+  const seenNames = new Set<string>();
+  const eligible = input.monsterPool
+    .filter((m) => m.category === 'monster' && m.monsterMeta?.cr !== undefined)
+    .filter((m) => (input.ruleset ? m.ruleset === input.ruleset : true))
+    .filter((m) => {
+      if (keywords.length === 0) return true;
+      const text = monsterText(m);
+      return keywords.some((k) => text.includes(k));
+    })
+    // a stable order, so the pool's own order never changes the result
+    .sort((a, b) => crToXp(a.monsterMeta!.cr) - crToXp(b.monsterMeta!.cr) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .filter((m) => {
+      const key = m.name.trim().toLowerCase();
+      if (seenNames.has(key)) return false;
+      seenNames.add(key);
+      return true;
+    });
+  if (eligible.length === 0) {
+    const why = keywords.length > 0 ? ` matching "${(input.theme ?? '').trim()}"` : '';
+    return { ok: false, reason: `No monsters${why}${input.ruleset ? ` in ruleset ${input.ruleset}` : ''} to choose from.` };
+  }
+
+  const xpOf = (m: CompendiumEntity) => crToXp(m.monsterMeta!.cr);
+  const candidates = eligible.filter((m) => xpOf(m) > 0 && xpOf(m) <= band.max);
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(rng() * list.length)]!;
+
+  const evaluate = (groups: EncounterGroup[]) =>
+    evaluateEncounterDifficulty(input.partyLevels, groups.flatMap((g) => Array.from({ length: g.count }, () => g.entity.monsterMeta!.cr!)));
+  const inBand = (groups: EncounterGroup[]) => {
+    const ev = evaluate(groups);
+    return ev.rating === RATING_OF[input.difficulty] && ev.adjustedXp >= band.min && ev.adjustedXp <= band.max ? ev : null;
+  };
+  const finish = (template: EncounterTemplate, groups: EncounterGroup[], ev: EncounterDifficultyResult): GenerateEncounterResult => ({
+    ok: true,
+    template: groups.length === 1 && groups[0]!.count === 1 ? 'single' : template,
+    groups,
+    monsters: groups.flatMap((g) => Array.from({ length: g.count }, () => g.entity)),
+    evaluation: ev,
+    band,
+  });
+  const add = (groups: EncounterGroup[], m: CompendiumEntity) => {
+    const g = groups.find((x) => x.entity.id === m.id);
+    if (g) g.count += 1;
+    else groups.push({ entity: m, count: 1 });
+  };
+  const total = (groups: EncounterGroup[]) => groups.reduce((s, g) => s + g.count, 0);
+
+  if (candidates.length === 0) {
+    return { ok: false, reason: `Every matching monster is too strong for a ${input.difficulty} fight with this party (it needs at most ${band.max} adjusted XP).` };
+  }
+
+  // Random attempts: grow an encounter one creature at a time until it lands in the band.
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const roll = rng();
+    const template: EncounterTemplate = roll < 0.4 ? 'boss' : roll < 0.75 ? 'mixed' : 'horde';
+    const groups: EncounterGroup[] = [];
+    let pool: CompendiumEntity[] = candidates;
+    let boss: CompendiumEntity | undefined;
+    if (template === 'boss') {
+      const bosses = candidates.filter((m) => xpOf(m) >= band.min * 0.3);
+      if (bosses.length === 0) continue;
+      boss = pick(bosses);
+      add(groups, boss);
+      const bossXp = xpOf(boss);
+      pool = candidates.filter((m) => xpOf(m) * 2 <= bossXp);
+      if (pool.length === 0) pool = [boss];
+    } else if (template === 'mixed') {
+      const types = new Set<CompendiumEntity>();
+      const kinds = 2 + Math.floor(rng() * 2);
+      for (let i = 0; i < kinds * 3 && types.size < kinds; i++) types.add(pick(candidates));
+      pool = [...types];
+    } else {
+      pool = [pick(candidates)];
+    }
+    let found: EncounterDifficultyResult | null = inBand(groups);
+    while (!found && total(groups) < maxMonsters) {
+      const reuse = groups.length > 0 && rng() < 0.7;
+      const next = reuse ? pick(groups.map((g) => g.entity).filter((e) => e !== boss).concat(pool)) : pick(pool);
+      add(groups, next);
+      if (evaluate(groups).adjustedXp > band.max) break;
+      found = inBand(groups);
+    }
+    if (found) return finish(template, groups, found);
+  }
+
+  // Fallback: look at every single-type group and every boss + minions pair, then choose one with the seed.
+  const valid: Array<{ template: EncounterTemplate; groups: EncounterGroup[]; ev: EncounterDifficultyResult }> = [];
+  for (const a of candidates) {
+    for (let n = 1; n <= maxMonsters; n++) {
+      const groups = [{ entity: a, count: n }];
+      const ev = inBand(groups);
+      if (ev) valid.push({ template: 'horde', groups, ev });
+    }
+    for (const b of candidates) {
+      if (b.id === a.id || xpOf(b) >= xpOf(a)) continue;
+      for (let n = 1; n < maxMonsters; n++) {
+        const groups = [{ entity: a, count: 1 }, { entity: b, count: n }];
+        const ev = inBand(groups);
+        if (ev) valid.push({ template: 'boss', groups, ev });
+      }
+    }
+  }
+  if (valid.length > 0) {
+    const chosen = pick(valid);
+    return finish(chosen.template, chosen.groups, chosen.ev);
+  }
+  return {
+    ok: false,
+    reason: `These monsters cannot make a ${input.difficulty} encounter (${band.min} to ${band.max} adjusted XP) with at most ${maxMonsters} creatures. Try a wider filter or more monsters.`,
+  };
 }

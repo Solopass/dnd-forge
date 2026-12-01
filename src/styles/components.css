@@ -294,3 +294,8 @@
   :root .builder-layout { grid-template-columns: minmax(0, 1fr); }
   :root .builder-preview { position: static; max-height: none; }
 }
+
+/* EncounterBuilderModal: generator row */
+:root .encgen { padding: 10px; }
+:root .encgen__max { width: 60px; }
+:root .encgen__filter { flex: 1 1 140px; }

@@ -303,7 +303,7 @@ function num(v: unknown, field: string, notes: string[], opts: { min?: number; m
   return n;
 }
 
-function strList(v: unknown, field: string, notes: string[]): string[] | undefined {
+function strList(v: unknown, field: string, notes: string[], maxLen = 100): string[] | undefined {
   if (v === undefined || v === null) return undefined;
   let list: string[];
   if (Array.isArray(v)) {
@@ -315,7 +315,7 @@ function strList(v: unknown, field: string, notes: string[]): string[] | undefin
     notes.push(`${field} is not a list: dropped`);
     return undefined;
   }
-  return list.length > 0 ? list.slice(0, 100).map((s) => s.slice(0, 100)) : undefined;
+  return list.length > 0 ? list.slice(0, 100).map((s) => s.slice(0, maxLen)) : undefined;
 }
 
 function abilityOf(v: unknown): AbilityKey | undefined {
@@ -434,7 +434,7 @@ function sanitizeMonsterMeta(raw: unknown, notes: string[]): { meta: MonsterStat
     if (t) meta[key] = t;
   }
   for (const key of ['resistances', 'immunities', 'vulnerabilities', 'traits'] as const) {
-    const list = strList(raw[key], `monsterMeta.${key}`, notes);
+    const list = strList(raw[key], `monsterMeta.${key}`, notes, key === 'traits' ? 2000 : 100);
     if (list) meta[key] = list;
   }
   const legendary = toNumber(raw.legendaryActionsMax);

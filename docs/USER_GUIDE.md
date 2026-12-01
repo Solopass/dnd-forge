@@ -288,7 +288,16 @@ To read a private pack repo, or to push to a repo, add a GitHub fine-grained per
 **Encounter Forge** (DM header) or Unified rail opens "Encounter Builder & Monster Forge".
 
 - **Encounter Builder tab:** search monsters by name, filter by CR tier (CR 0-1, 2-5, 6-12, 13+), ruleset and size; **+ Stage** adds a monster to the staging list (click a staged entry to remove one). The builder shows XP and an encounter difficulty rating for your party. **Save Preset** stores the staged group under a name; **Load** brings back saved presets. The launch button spawns the monsters into the active encounter and flashes the Roll Initiative alert.
-- **Custom Monster Forge tab:** name, CR, size, DEX, speeds, a primary attack (name, attack bonus, damage, damage type) and notes. **Save to Compendium & Spawn** or **Save to Compendium Only**.
+- **Custom Monster Forge tab:** name, CR, size, DEX, speeds, a primary attack (name, attack bonus, damage, damage type) and notes. **Save to Compendium & Spawn** or **Save to Compendium Only**. For traits, several attacks, saves or a CR check, use **Open Homebrew Builder** on this tab (see [Homebrew builder](#homebrew-builder)).
+
+### Encounter generator
+
+On the Encounter Builder tab, the **Generate an encounter** row picks monsters for you:
+
+- Choose **Easy, Medium, Hard or Deadly**, the **Max monsters**, and an optional **filter** (words like `undead`, `dragon`, `goblin`; a monster matches when its name, traits or text mention one). The ruleset dropdown below also applies.
+- **Generate** stages a group (a boss with weaker minions, a mixed group, or a horde of one kind). The staged badge shows the adjusted XP and the rating, which matches the difficulty you asked for.
+- **Reroll** makes another one. The staged list works exactly like hand-picked monsters: remove one by clicking it, **Save Preset**, **Spawn** or **Launch & Start!**.
+- If nothing fits (no monster matches the filter, or the limit is too low for that difficulty) a message says why and nothing is staged.
 
 ### The combat drawer
 
@@ -450,6 +459,17 @@ More ▾ > Rules shows the preset (2014, 2024 or Custom) and lets you mix: **Exh
 ---
 
 ## 10. Making content
+
+### Homebrew builder
+
+Build a monster, spell or item with forms instead of JSON. Open it from **More > Homebrew Builder**, from the Compendium dialog (**New...** to start blank, **Copy as homebrew** on a monster, spell or item to start from a copy), from the **+ Create Homebrew** tab of the Equipment dialog, or from the Custom Monster Forge tab.
+
+- Tabs **Monster**, **Spell** and **Item**. The preview on the right updates as you type. Fields with problems are highlighted after you press **Save**.
+- **Monster:** name, size, type, alignment, AC, hit points (a number or dice like `6d10+12`, with the average shown), speeds, the six ability scores (with save proficiency ticks that add the proficiency bonus for the CR), skills, senses, resistances, immunities, vulnerabilities, challenge rating, traits, legendary actions per round, and a list of actions: attack (to hit, reach or range, damage dice and type), saving throw (DC, ability, damage, half on success), multiattack and other text. Attack and save descriptions are written for you from the numbers.
+- **Suggested CR:** a **rough estimate** from AC, hit points and damage per round. It interpolates between a handful of SRD 5.1 creatures; it is not the Dungeon Master's Guide table, so treat it as a starting point. **Use CR** copies it into the field.
+- **Spell:** level, school, casting time, range, components, duration, concentration, ritual, classes (core classes plus any class named by an installed pack or homebrew spell list), and what the Roll button does (spell attack, saving throw or healing, with damage dice, damage type and extra dice per slot level).
+- **Item:** weapon (damage, ability, +0 to +3), armor (base AC and Dex rule), shield, or gear; weight, cost, rarity, attunement, AC bonus and charges.
+- **Save** puts the entry in the compendium (source Homebrew, it is backed up with your other data). **Save and add to encounter** (monster) or **Save and add to sheet** (spell or item) also uses it right away. Saving an entry that was opened for editing replaces it; a copy gets a new id.
 
 - Write a pack and publish it from a repo: [PACK_GUIDE.md](PACK_GUIDE.md) (pack.json, file formats, ids, images, licensing, validator, quality report, safe auto-fix, workflows).
 - Command-line tools (run from a checkout, with `bun`):

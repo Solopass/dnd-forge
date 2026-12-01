@@ -23,7 +23,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const activities = useActivitiesActions(core, { targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants });
   const contentImport = useContentImportActions(core, { addMonsterToEncounter: combat.addMonsterToEncounter });
   const contentFixActions = useContentFixActions(core);
-  const liveTable = useLiveTableActions(core, { importSingleCharacter: contentImport.importSingleCharacter, syncTablePacks: contentImport.syncTablePacks, targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants });
+  const liveTable = useLiveTableActions(core, { importSingleCharacter: contentImport.importSingleCharacter, syncTablePacks: contentImport.syncTablePacks, uninstallPack: contentImport.uninstallPack, targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants });
   const battlemap = useBattlemapActions(core);
   const campaign = useCampaignActions(core);
   const campaignPacks = useCampaignPackActions(core, { updatePack: contentImport.updatePack });

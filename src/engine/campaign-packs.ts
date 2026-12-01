@@ -76,6 +76,15 @@ export function parseTablePacks(value: unknown): TablePack[] {
   return out;
 }
 
+/**
+ * Packs a table installed for this player (`managedByCampaign`) that the host's list no longer names.
+ * Personal packs, and packs the player installed themselves, are never returned.
+ */
+export function packsToRemove(installed: readonly InstalledPack[], wanted: readonly TablePack[]): InstalledPack[] {
+  const keep = new Set(wanted.map(packKey));
+  return installed.filter((p) => p.managedByCampaign === true && !keep.has(p.repo.toLowerCase()));
+}
+
 /** True when the player already has this repo at this commit. */
 export const isCurrentAt = (installed: InstalledPack | undefined, sha: string): boolean => !!installed?.sha && installed.sha.toLowerCase() === sha.toLowerCase();
 

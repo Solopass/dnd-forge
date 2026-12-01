@@ -10,7 +10,7 @@ import { playTableSound } from '../../engine/sound';
 import { tabletopSoundboard } from '../../engine/soundboard';
 import { saveContentFix, saveEncounter } from '../../storage/db';
 import { parseFixesFile } from '../../engine/content-fixes';
-import { parseTablePacks, toTablePacks } from '../../engine/campaign-packs';
+import { packsToRemove, parseTablePacks, toTablePacks } from '../../engine/campaign-packs';
 import type { StoreCore } from './core';
 import type { useContentImportActions } from './content-import';
 import type { useCombatActions } from './combat';
@@ -32,7 +32,7 @@ export function getOrCreateLivePlayerId(): string {
   }
 }
 
-export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants'>;
+export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks' | 'uninstallPack'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants'>;
 
 export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   const {
@@ -67,7 +67,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     campaign,
     sharedHandoutRef,
   } = core;
-  const { importSingleCharacter, syncTablePacks, targetAttackCombatants, targetSaveCombatants } = deps;
+  const { importSingleCharacter, syncTablePacks, uninstallPack, targetAttackCombatants, targetSaveCombatants } = deps;
 
   /** Host: tells the table which packs (enabled and pinned only) this campaign uses. Players' own packs are never sent. */
   const sendCampaignPacks = (onlyIfAny: boolean) => {
@@ -78,12 +78,20 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     session.broadcast({ type: 'campaign_packs', senderId: session.senderId, senderName: rawChar.name, campaignId: campaign.id, packs });
   };
 
-  /** Player: installs the host's pinned packs (see syncTablePacks). */
+  /**
+   * Player: installs the host's pinned packs (see syncTablePacks) and uninstalls table-installed packs the host no longer lists.
+   * Packs the player installed themselves are never touched.
+   */
   const applyCampaignPacks = (rawPacks: Array<{ owner: string; repo: string; sha: string }>, campaignId: string, fromName: string) => {
     const wanted = parseTablePacks(rawPacks);
-    if (wanted.length === 0) return;
-    appendLog(`[LIVE] ${fromName} sent ${wanted.length} campaign pack${wanted.length === 1 ? '' : 's'}.`, 'info');
-    void syncTablePacks(wanted, campaignId);
+    if (wanted.length > 0) {
+      appendLog(`[LIVE] ${fromName} sent ${wanted.length} campaign pack${wanted.length === 1 ? '' : 's'}.`, 'info');
+      void syncTablePacks(wanted, campaignId);
+    }
+    for (const gone of packsToRemove(core.packs, wanted)) {
+      appendLog(`[LIVE] ${fromName} removed "${gone.name}" from the table.`, 'info');
+      void uninstallPack(gone.id);
+    }
   };
 
   /** Player: takes the DM's encounter as the table's state (and finds or restores this player's token). */

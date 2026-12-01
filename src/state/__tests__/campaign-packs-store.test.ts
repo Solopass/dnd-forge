@@ -180,6 +180,25 @@ describe('campaign packs sync (host + player at a Live Table)', () => {
   });
 });
 
+describe('campaign packs: removal syncs (Live Table)', () => {
+  it('when the DM unlinks a pack the table installed, the player uninstalls it; their own packs stay', async () => {
+    const { host, player, join } = await table();
+    await act(async () => void (await player.result.current.installPack({ owner: 'Someone', repo: 'mine' })));
+    await act(async () => player.result.current.confirmPendingImport());
+    await link(host, 'alpha');
+    await join();
+    await waitFor(() => expect(player.result.current.packs.map((p) => p.id).sort()).toEqual(['alpha', 'mine']), { timeout: 10_000 });
+    expect(entities(player, 'alpha').length).toBeGreaterThan(0);
+
+    await act(async () => host.result.current.removeCampaignPackLink('someone/alpha'));
+    await waitFor(() => expect(player.result.current.packs.map((p) => p.id)).toEqual(['mine']), { timeout: 10_000 });
+    expect(entities(player, 'alpha')).toHaveLength(0);
+    expect(entities(player, 'mine')).toHaveLength(1);
+    expect(logTexts(player).some((t) => t.includes('removed "Pack alpha" from the table'))).toBe(true);
+    expect(player.result.current.toasts.map((t) => t.text)).toContain('Uninstalled Pack alpha');
+  });
+});
+
 describe('campaign packs: migration of the old single repo link', () => {
   const withoutPacks = (c: CampaignRecord): Partial<CampaignRecord> => {
     const { packs: _gone, ...rest } = c;

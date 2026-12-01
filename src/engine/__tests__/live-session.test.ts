@@ -251,6 +251,22 @@ describe('health and reconnect (step 5)', () => {
   });
 });
 
+describe('join events', () => {
+  it('reports a join once even when the player says hello again on the same link', async () => {
+    const net = new FakeNetwork();
+    const events: LiveSessionEvent[] = [];
+    const host = makeSeat(net, 'DM', { onEvent: (e) => events.push(e) });
+    const ann = makeSeat(net, 'Ann', { playerId: 'pl-ann' });
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    ann.session.broadcast({ type: 'hello', senderId: ann.session.senderId, senderName: 'Ann', role: 'player', playerId: 'pl-ann' });
+    await flush(10);
+    const joins = events.filter((e) => e.type === 'peer_joined');
+    expect(joins).toHaveLength(1);
+    expect(joins[0]?.type === 'peer_joined' && joins[0].rejoined).toBe(false);
+  });
+});
+
 describe('full-state resync (step 6)', () => {
   const encounter = { id: 'e1', name: 'Goblin ambush', round: 2, activeTurnIndex: 1, combatants: [{ id: 'c1', name: 'Goblin' }], activeEffects: [], log: [] };
 

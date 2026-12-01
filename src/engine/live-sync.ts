@@ -616,7 +616,15 @@ export class LiveTableSession {
     const entry = this.links.get(linkId);
     if (!entry) return;
     entry.name = msg.senderName;
+    // a link can say hello more than once (each side greets on open and answers a greeting): only the first one seats the player
+    const alreadySeated = entry.helloed && entry.seatId !== undefined && entry.seatId !== null;
     entry.helloed = true;
+    if (alreadySeated) {
+      const seat = this.seatOfLink(linkId);
+      if (seat) seat.name = msg.senderName;
+      this.emitPeers();
+      return;
+    }
     if (this.role === 'host' && msg.role === 'player') {
       const seat = this.bindSeat(entry, msg.playerId ?? `anon:${msg.senderId}`, msg.senderName);
       this.emitPeers();

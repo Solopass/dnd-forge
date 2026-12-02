@@ -279,6 +279,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     restoreBackupReplace: backup.restoreBackupReplace,
     requestPersist: backup.requestPersist,
     setGithubBackupRepo: backup.setGithubBackupRepo,
+    setIncludeReplays: backup.setIncludeReplays,
     saveSpellList: spellLists.saveSpellList,
     saveBuiltEntity: builders.saveBuiltEntity,
     duplicateAsHomebrew: builders.duplicateAsHomebrew,

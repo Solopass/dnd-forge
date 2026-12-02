@@ -12,6 +12,8 @@ export interface BackupControls {
   onRequestPersist: () => Promise<boolean>;
   /** Private repo ("owner/repo") to also push each backup to; an empty string turns it off. */
   onSetGithubRepo: (repo: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** "Include replays": recorded sessions go into backups (on by default; off makes a backup much smaller). */
+  onSetIncludeReplays: (on: boolean) => Promise<void>;
   /** Merge: the normal import preview. */
   onRestoreMerge: (text: string) => Promise<void>;
   /** Replace everything (the store saves a safety backup first). */
@@ -122,6 +124,16 @@ export function BackupSettings({ controls }: { controls: BackupControls }) {
         </span>
       </div>
       {status.error && <div className="backup-settings__error">Last backup problem: {status.error}</div>}
+      <label className="forge-row gap-2 clickable backup-settings__block">
+        <input
+          type="checkbox"
+          checked={status.includeReplays}
+          disabled={working}
+          onChange={(e) => void run(() => controls.onSetIncludeReplays(e.target.checked))}
+        />
+        <span>Include replays</span>
+        <span className="forge-muted text-md">Recorded sessions (battlemap frames and pictures) go into backups. Turn off to make backups small.</span>
+      </label>
 
       <div className="forge-stack backup-settings__block">
         <div className="muted-label">ALSO BACK UP TO A PRIVATE GITHUB REPO (OPTIONAL)</div>

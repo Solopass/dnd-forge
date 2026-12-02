@@ -19,6 +19,7 @@ const status = (over: Partial<BackupStatus> = {}): BackupStatus => ({
   githubRepo: '',
   githubLastAt: null,
   githubError: null,
+  includeReplays: true,
   ...over,
 });
 
@@ -31,6 +32,7 @@ function controls(over: Partial<BackupControls> = {}): BackupControls {
     onClearFolder: vi.fn(async () => undefined),
     onRequestPersist: vi.fn(async () => true),
     onSetGithubRepo: vi.fn(async () => ({ ok: true as const })),
+    onSetIncludeReplays: vi.fn(async () => undefined),
     onRestoreMerge: vi.fn(async () => undefined),
     onRestoreReplace: vi.fn(async () => ({ ok: true as const, summary: 'Restored 2 character(s).' })),
     ...over,

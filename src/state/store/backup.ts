@@ -46,6 +46,8 @@ export interface BackupStatus {
   githubRepo: string;
   githubLastAt: number | null;
   githubError: string | null;
+  /** Session replays go into backups (the "Include replays" checkbox; on by default). */
+  includeReplays: boolean;
 }
 
 export type BackupResult = { ok: true; target: BackupTargetKind; fileName: string } | { ok: false; error: string };
@@ -68,6 +70,7 @@ const INITIAL_STATUS: BackupStatus = {
   githubRepo: '',
   githubLastAt: null,
   githubError: null,
+  includeReplays: true,
 };
 
 /** Automatic backups: slim daily files in a chosen folder, a download fallback, and replace-restore. */
@@ -125,7 +128,8 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       const startedAt = Date.now();
       const now = new Date(startedAt);
       try {
-        const json = JSON.stringify(slimBundle(await exportFullBundle()));
+        const includeReplays = (await readBackupMeta()).includeReplays !== false;
+        const json = JSON.stringify(slimBundle(await exportFullBundle({ includeReplays })));
         const fileName = reason === 'before-restore' ? `sidereroll-before-restore-${startedAt}.json` : backupFileName(now);
         let target: BackupTargetKind;
         if (folder && folderUsable) {
@@ -245,6 +249,15 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       await saveBackupMeta({ githubRepo: `${slug.owner}/${slug.repo}` });
       patchStatus({ githubRepo: `${slug.owner}/${slug.repo}`, githubError: null });
       return { ok: true };
+    },
+    [patchStatus]
+  );
+
+  /** The "Include replays" checkbox: whether backups carry the recorded sessions. */
+  const setIncludeReplays = useCallback(
+    async (on: boolean) => {
+      await saveBackupMeta({ includeReplays: on });
+      patchStatus({ includeReplays: on });
     },
     [patchStatus]
   );
@@ -374,6 +387,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         githubRepo: meta.githubRepo ?? '',
         githubLastAt: meta.lastGithubBackupAt ?? null,
         githubError: null,
+        includeReplays: meta.includeReplays !== false,
       });
       if (perm !== 'granted') return;
       const now = Date.now();
@@ -414,5 +428,6 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     restoreBackupReplace,
     requestPersist,
     setGithubBackupRepo,
+    setIncludeReplays,
   };
 }

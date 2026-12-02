@@ -587,6 +587,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             onClearFolder: store.clearBackupFolder,
             onRequestPersist: store.requestPersist,
             onSetGithubRepo: store.setGithubBackupRepo,
+            onSetIncludeReplays: store.setIncludeReplays,
             onRestoreMerge: async (text) => {
               await store.importJsonFilePayload(text);
             },

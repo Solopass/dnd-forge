@@ -39,6 +39,38 @@ describe('backup slice', () => {
     expect(pendingChangeSince()).toBeNull();
   });
 
+  it('"Include replays" decides whether a backup carries replay frames', async () => {
+    let lastBlob: Blob | undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    URL.createObjectURL = vi.fn((b: Blob | MediaSource) => {
+      lastBlob = b as Blob;
+      return 'blob:x';
+    });
+    URL.revokeObjectURL = vi.fn();
+    const readLast = () =>
+      new Promise<string>((resolve) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.readAsText(lastBlob!);
+      });
+    const h = await setupStore();
+    expect(h.result.current.backupStatus.includeReplays).toBe(true);
+    await db.replayFrames.add({ sessionId: 's1', campaignId: 'c1', timestamp: 1, kind: 'key', data: { id: 'e1' } as never });
+    await act(async () => {
+      await h.result.current.runBackupNow('manual');
+    });
+    expect(JSON.parse(await readLast()).replayFrames).toHaveLength(1);
+
+    await act(async () => {
+      await h.result.current.setIncludeReplays(false);
+    });
+    expect(h.result.current.backupStatus.includeReplays).toBe(false);
+    await act(async () => {
+      await h.result.current.runBackupNow('manual');
+    });
+    expect(JSON.parse(await readLast()).replayFrames).toBeUndefined();
+  });
+
   it('auto backups never download when there is no folder', async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const h = await setupStore();

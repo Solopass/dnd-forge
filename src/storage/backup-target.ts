@@ -31,6 +31,8 @@ export interface BackupMeta {
   /** "owner/repo" of the optional private GitHub backup repo. */
   githubRepo?: string;
   lastGithubBackupAt?: number;
+  /** Put session replays in backups (default yes; only an explicit `false` leaves them out). */
+  includeReplays?: boolean;
 }
 
 interface SettingRow {

@@ -7,6 +7,7 @@ import {
   getMergedSubclassPresets,
   spellOnClassList,
 } from '../engine/classes';
+import { computeSpellLimits } from '../engine/spell-limits';
 import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot } from '../engine/class-choices';
 import { InstalledPack } from '../types/pack';
 import { dedupeCompendium, normalizeEntityName } from '../engine/compendium-dedupe';
@@ -148,19 +149,28 @@ export function LevelUpModal({
     [featOptions, allPackEntities, selectedFeatId]
   );
 
+  const projectedClasses = useMemo(
+    () =>
+      existingEntry
+        ? character.classes.map((c) =>
+            c.className.toLowerCase() === selectedClass.toLowerCase() ? { ...c, level: c.level + 1 } : c
+          )
+        : [...character.classes, { className: selectedClass, level: 1, hitDie, casterProgression: casterProg }],
+    [existingEntry, character.classes, selectedClass, hitDie, casterProg]
+  );
+
   const maxNewSpellLevel = useMemo(() => {
     if (casterProg === 'none') return 0;
     if (casterProg === 'pact') return Math.min(5, Math.ceil(newClassLevel / 2));
-    const projectedClasses = existingEntry
-      ? character.classes.map((c) =>
-          c.className.toLowerCase() === selectedClass.toLowerCase()
-            ? { ...c, level: c.level + 1 }
-            : c
-        )
-      : [...character.classes, { className: selectedClass, level: 1, hitDie, casterProgression: casterProg }];
     const ecl = computeEffectiveCasterLevel(projectedClasses);
     return Math.min(9, Math.max(1, Math.ceil(ecl / 2)));
-  }, [casterProg, newClassLevel, existingEntry, character.classes, selectedClass, hitDie]);
+  }, [casterProg, newClassLevel, projectedClasses]);
+
+  const spellLimits = useMemo(() => {
+    const mods = {} as Record<AbilityKey, number>;
+    for (const a of ABILITIES) mods[a] = computeAbilityModifier(character.baseAbilities[a] + character.bonusAbilities[a]);
+    return computeSpellLimits(projectedClasses, mods, character.ruleset);
+  }, [projectedClasses, character.baseAbilities, character.bonusAbilities, character.ruleset]);
 
   const learnableSpells = useMemo(() => {
     if (maxNewSpellLevel <= 0) return [];
@@ -196,6 +206,19 @@ export function LevelUpModal({
       })
       .slice(0, 24);
   }, [allPackEntities, ownedIds, selectedClass, effectiveSub, matchCharRulesetOnly, character.ruleset]);
+
+  const spellCounts = useMemo(() => {
+    const picked = new Set(selectedSpellIds);
+    const owned = character.items.filter((i) => i.category === 'spell' && !i.alwaysPrepared);
+    const chosen = allPackEntities.filter((e) => e.category === 'spell' && picked.has(e.id));
+    return {
+      cantrips: owned.filter((i) => (i.spellLevel ?? 0) === 0).length + chosen.filter((e) => (e.spellLevel ?? 0) === 0).length,
+      leveled: owned.filter((i) => (i.spellLevel ?? 0) > 0).length + chosen.filter((e) => (e.spellLevel ?? 0) > 0).length,
+      prepared:
+        owned.filter((i) => (i.spellLevel ?? 0) > 0 && i.prepared !== false).length +
+        chosen.filter((e) => (e.spellLevel ?? 0) > 0).length,
+    };
+  }, [selectedSpellIds, character.items, allPackEntities]);
 
   const toggleChoiceEntity = (id: string, kind: ChoiceSlot['kind'], limit: number) => {
     setChoiceEntityIds((prev) => {
@@ -532,6 +555,26 @@ export function LevelUpModal({
                 LEARN NEW SPELLS (UP TO LEVEL {maxNewSpellLevel})
               </span>
               <span className="forge-muted tabular">{selectedSpellIds.length} selected</span>
+            </div>
+            <div className="pill-row tabular" data-testid="spell-limits">
+              {spellLimits.maxCantrips !== null && (
+                <span className={`badge ${spellCounts.cantrips > spellLimits.maxCantrips ? 'badge--danger' : ''}`}>
+                  Cantrips {spellCounts.cantrips}/{spellLimits.maxCantrips}
+                  {spellCounts.cantrips > spellLimits.maxCantrips ? ' - over the class limit' : ''}
+                </span>
+              )}
+              {spellLimits.maxKnown !== null && (
+                <span className={`badge ${spellCounts.leveled > spellLimits.maxKnown ? 'badge--danger' : ''}`}>
+                  Known {spellCounts.leveled}/{spellLimits.maxKnown}
+                  {spellCounts.leveled > spellLimits.maxKnown ? ' - over the class limit' : ''}
+                </span>
+              )}
+              {spellLimits.maxPrepared !== null && (
+                <span className={`badge ${spellCounts.prepared > spellLimits.maxPrepared ? 'badge--danger' : ''}`}>
+                  Prepared {spellCounts.prepared}/{spellLimits.maxPrepared}
+                  {spellCounts.prepared > spellLimits.maxPrepared ? ' - over the class limit' : ''}
+                </span>
+              )}
             </div>
             <div className="forge-row gap-3">
               <input

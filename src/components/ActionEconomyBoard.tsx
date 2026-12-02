@@ -577,6 +577,32 @@ export function ActionEconomyBoard({
                       }`
                     : `Prepared ${sheet.spellcasting.preparedCount}`}
                 </span>
+                {sheet.spellcasting.maxKnown !== null && (
+                  <span
+                    className={`badge ${sheet.spellcasting.knownCount > sheet.spellcasting.maxKnown ? 'badge--danger' : ''}`}
+                    title={
+                      sheet.spellcasting.knownCount > sheet.spellcasting.maxKnown
+                        ? 'Over your class spells-known limit'
+                        : 'Spells known (class table)'
+                    }
+                  >
+                    Known {sheet.spellcasting.knownCount}/{sheet.spellcasting.maxKnown}
+                    {sheet.spellcasting.knownCount > sheet.spellcasting.maxKnown ? ' ⚠' : ''}
+                  </span>
+                )}
+                {sheet.spellcasting.maxCantrips !== null && (
+                  <span
+                    className={`badge ${sheet.spellcasting.cantripCount > sheet.spellcasting.maxCantrips ? 'badge--danger' : ''}`}
+                    title={
+                      sheet.spellcasting.cantripCount > sheet.spellcasting.maxCantrips
+                        ? 'Over your class cantrips-known limit'
+                        : 'Cantrips known (class table)'
+                    }
+                  >
+                    Cantrips {sheet.spellcasting.cantripCount}/{sheet.spellcasting.maxCantrips}
+                    {sheet.spellcasting.cantripCount > sheet.spellcasting.maxCantrips ? ' ⚠' : ''}
+                  </span>
+                )}
                 {onOpenCompendium && (
                   <button
                     type="button"

@@ -7,6 +7,7 @@ import {
 } from '../types/core';
 import { displayItemName } from './magic-variants';
 import type { HouseRulesConfig } from './ruleset-config';
+import { computeSpellLimits } from './spell-limits';
 import {
   AcFormulaRule,
   Activity,
@@ -761,24 +762,8 @@ export function computeCharacterSheet(
     final: Math.max(0, rawSpeedStat.final),
   };
 
-  const PREPARED_CASTER_MAP: Record<string, { ability: AbilityKey; half: boolean }> = {
-    cleric: { ability: 'wis', half: false },
-    druid: { ability: 'wis', half: false },
-    wizard: { ability: 'int', half: false },
-    paladin: { ability: 'cha', half: true },
-    artificer: { ability: 'int', half: true },
-  };
-  let hasPreparedCaster = false;
-  let maxPreparedTotal = 0;
-  for (const cls of raw.classes) {
-    const rule = PREPARED_CASTER_MAP[cls.className.toLowerCase()];
-    if (!rule) continue;
-    hasPreparedCaster = true;
-    const mod = abilityModifiers[rule.ability];
-    const effective = rule.half ? Math.floor(cls.level / 2) : cls.level;
-    maxPreparedTotal += Math.max(1, effective + mod);
-  }
-  const maxPrepared = hasPreparedCaster ? maxPreparedTotal : null;
+  const spellLimits = computeSpellLimits(raw.classes, abilityModifiers, raw.ruleset);
+  const maxPrepared = spellLimits.maxPrepared;
   const preparedCount = raw.items.filter(
     (i) =>
       i.category === 'spell' &&
@@ -786,6 +771,10 @@ export function computeCharacterSheet(
       i.prepared !== false &&
       !i.alwaysPrepared
   ).length;
+
+  const countedSpells = raw.items.filter((i) => i.category === 'spell' && !i.alwaysPrepared);
+  const knownCount = countedSpells.filter((i) => (i.spellLevel ?? 0) > 0).length;
+  const cantripCount = countedSpells.filter((i) => (i.spellLevel ?? 0) === 0).length;
 
   const spellExhaustionMods: StatModifier[] =
     exhaustion2024Penalty !== 0
@@ -871,6 +860,10 @@ export function computeCharacterSheet(
       ),
       preparedCount,
       maxPrepared,
+      knownCount,
+      maxKnown: spellLimits.maxKnown,
+      cantripCount,
+      maxCantrips: spellLimits.maxCantrips,
     },
     wildShapeForm: raw.wildShapeForm ?? null,
     hp: raw.hp,

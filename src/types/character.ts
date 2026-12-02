@@ -194,6 +194,12 @@ export interface ResolvedCharacterSheet {
     attackBonus: OverridableStat<number>;
     preparedCount: number;
     maxPrepared: number | null;
+    /** Leveled spells on the sheet (not always-prepared) and the class "spells known" limit (2014 bard, ranger, sorcerer, warlock). */
+    knownCount: number;
+    maxKnown: number | null;
+    /** Cantrips on the sheet and the class cantrips-known limit. */
+    cantripCount: number;
+    maxCantrips: number | null;
   };
   wildShapeForm: WildShapeForm | null;
   hp: RawCharacterState['hp'];

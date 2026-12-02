@@ -33,6 +33,7 @@ import {
 } from '../../storage/db';
 import { readStoredSourcePriority, saveSourcePriority } from '../../storage/source-priority';
 import { APP_VERSION } from '../../version';
+import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builtin-fingerprint';
 import type { ConsoleLine, ToastMessage } from './types';
 
 export function useStoreCore(initialCharacter: RawCharacterState, initialEncounter: CombatEncounterState) {
@@ -300,7 +301,29 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         const basePackEntities = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities);
         const customRepoEntities = await loadCustomRepoEntities();
         const combinedEntities = [...basePackEntities, ...customRepoEntities];
-        await upsertCompendiumEntities(combinedEntities, { trackChange: false });
+        // built-in rows only change with a new app version: skip re-writing them when the fingerprint
+        // matches and every row is still there (always write in dev, where content files change live)
+        const builtinIds = combinedEntities.map((e) => e.id);
+        const fingerprint = builtinFingerprint(APP_VERSION, builtinIds);
+        let canSkipBuiltins = false;
+        if (!import.meta.env.DEV) {
+          try {
+            if (localStorage.getItem(BUILTIN_FINGERPRINT_KEY) === fingerprint) {
+              const have = await db.compendium.where(':id').anyOf(builtinIds).primaryKeys();
+              canSkipBuiltins = have.length === new Set(builtinIds).size;
+            }
+          } catch {
+            // no storage or a read error: just upsert
+          }
+        }
+        if (!canSkipBuiltins) {
+          await upsertCompendiumEntities(combinedEntities, { trackChange: false });
+          try {
+            localStorage.setItem(BUILTIN_FINGERPRINT_KEY, fingerprint);
+          } catch {
+            // ignore
+          }
+        }
         await removeFree5eIndexJunk();
         const refreshed = await db.compendium.toArray();
         if (active && refreshed.length > 0) {

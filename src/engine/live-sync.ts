@@ -151,6 +151,16 @@ export type LiveTableMessageBody =
       y: number;
     }
   | {
+      /** The DM started or ended a replay session; players open or close their own session with the same id and number. Host-only. */
+      type: 'session_marker';
+      senderId: string;
+      action: 'start' | 'end';
+      sessionId: string;
+      number: number;
+      title: string;
+      timestamp: number;
+    }
+  | {
       type: 'door_toggle';
       senderId: string;
       senderName: string;

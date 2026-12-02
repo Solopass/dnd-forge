@@ -333,6 +333,17 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || combatantId === null || x === null || y === null) return null;
       return { type, ...base, senderName, combatantId, x, y };
     }
+    case 'session_marker': {
+      const action = raw['action'];
+      const sessionId = str(raw['sessionId'], ID_MAX);
+      const number = num(raw['number']);
+      const title = str(raw['title'], 200);
+      const timestamp = num(raw['timestamp']);
+      if (action !== 'start' && action !== 'end') return null;
+      if (sessionId === null || sessionId === '' || number === null || !Number.isInteger(number) || number < 1 || number > 100_000) return null;
+      if (title === null || timestamp === null) return null;
+      return { type, ...base, action, sessionId, number, title, timestamp };
+    }
     case 'door_toggle': {
       const x = num(raw['x']);
       const y = num(raw['y']);
@@ -523,6 +534,7 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'roll_request',
   'initiative_alert',
   'door_toggle',
+  'session_marker',
   'card_dealt',
   'snapshot',
   'kick',

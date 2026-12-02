@@ -1,6 +1,7 @@
 import { peerStatusText } from '../liveTableText';
 import { APP_VERSION } from '../../version';
 import { RedoIcon, UndoIcon } from '../Icons';
+import { RecButton } from './RecButton';
 import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 import { detectRulesetPreset } from '../../engine/ruleset-config';
 import type { AppSectionProps } from './types';
@@ -22,6 +23,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
     setEncounterBuilderOpen,
     openHomebrewBuilder,
     openPrintDialog,
+    setReplayOpen,
     uiMode,
     setUiMode,
     setShortcutsOpen,
@@ -38,6 +40,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
       label: 'Homebrew Builder',
       title: 'Build a monster, spell or item with forms',
       onSelect: () => openHomebrewBuilder(),
+    },
+    {
+      key: 'replay',
+      label: 'Session Replay…',
+      title: 'Watch a recorded session: battlemap, rolls and chat',
+      onSelect: () => setReplayOpen(true),
     },
     {
       key: 'print',
@@ -249,6 +257,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
       </div>
 
       <div className="topbar-actions">
+        <RecButton
+          session={store.activeSession}
+          onStart={() => store.startSession()}
+          onEnd={() => void store.endSession()}
+          onOpenReplay={() => setReplayOpen(true)}
+        />
         <button type="button" className="btn" onClick={() => setPaletteOpen(true)} title="Compendium, Packs & PDF Import (Ctrl+K)">
           Packs (Ctrl+K)
         </button>

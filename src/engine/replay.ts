@@ -8,6 +8,8 @@
  */
 import type { CombatEncounterState, CombatantNode } from '../types/combat';
 import type { GameLogEvent } from './game-log';
+import { parseLiveTableMessage } from './live-protocol';
+import { redactEncounterForPlayers } from './live-redact';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Types
@@ -392,6 +394,16 @@ export function assetHashesIn(value: unknown): string[] {
     return null;
   });
   return [...found];
+}
+
+/**
+ * The DM's recorded encounter as a player at the table would have seen it: redacted, then cleaned the way a received
+ * state is (so tokens get the stand-in numbers the map expects). Hidden combatants are gone.
+ */
+export function encounterAsPlayersSaw(enc: CombatEncounterState): CombatEncounterState {
+  const redacted = redactEncounterForPlayers(enc);
+  const parsed = parseLiveTableMessage({ type: 'encounter_state', senderId: 'replay', senderName: 'DM', encounter: redacted });
+  return parsed && parsed.type === 'encounter_state' ? parsed.encounter : redacted;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

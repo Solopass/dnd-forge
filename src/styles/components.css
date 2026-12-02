@@ -482,3 +482,108 @@
 .macro-bar__chip { display: inline-flex; align-items: center; gap: 2px; }
 .macro-bar__expr { opacity: 0.7; margin-left: 6px; }
 .macro-bar__add { width: 9rem; }
+
+/* Session replay */
+.rec-group {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.rec-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--accent-red);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-red) 14%, transparent);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rec-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  animation: rec-pulse 1.6s ease-in-out infinite;
+}
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-chip__dot {
+    animation: none;
+  }
+}
+.replay__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.replay__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md, 6px);
+  background: var(--bg-elevated);
+}
+.replay__controls {
+  display: grid;
+  gap: 8px;
+}
+.replay__scrub {
+  position: relative;
+}
+.replay__range {
+  width: 100%;
+  margin: 0;
+}
+.replay__markers {
+  display: block;
+  width: 100%;
+  height: 10px;
+  pointer-events: none;
+}
+.replay__marker {
+  fill: var(--accent-blue);
+}
+.replay__marker--crit {
+  fill: var(--accent-green);
+}
+.replay__marker--round {
+  fill: var(--accent-amber, var(--text-muted));
+}
+.replay__stage {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+.replay__map {
+  min-width: 0;
+  overflow: auto;
+  max-height: 62vh;
+}
+.replay__log {
+  max-height: 62vh;
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md, 6px);
+  background: var(--bg-base);
+}
+@media (max-width: 800px) {
+  .replay__stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

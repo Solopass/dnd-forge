@@ -8,6 +8,7 @@ import {
   assetHashesIn,
   buildTimeline,
   diffEncounter,
+  encounterAsPlayersSaw,
   eventsUpTo,
   frameFor,
   jsonEqual,
@@ -402,5 +403,19 @@ describe('storage size', () => {
     // a generous bound that still fails if a picture or whole states leak into every frame
     expect(bytes).toBeLessThan(2_000_000);
     console.info(`replay size: ${frames} frames, ${keys} keyframes, ${bytes} bytes of frame data, ${assets.get(hash)} bytes of picture stored once`);
+  });
+});
+
+describe('player view of a recorded encounter', () => {
+  it('drops hidden combatants and monster numbers but keeps every token the map needs a number for', () => {
+    const e = encounter(4);
+    e.combatants[2] = { ...e.combatants[2]!, hidden: true, name: 'Lurker' };
+    const seen = encounterAsPlayersSaw(e);
+    expect(seen.combatants.map((c) => c.name)).not.toContain('Lurker');
+    expect(seen.combatants).toHaveLength(3);
+    for (const c of seen.combatants) expect(c.hp.max).toBeGreaterThan(0);
+    const monster = seen.combatants.find((c) => c.kind === 'monster')!;
+    expect(monster.hp.max).toBe(100); // stand-in scale, not the real 20
+    expect(monster.ac).not.toBe(13);
   });
 });

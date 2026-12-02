@@ -11,6 +11,7 @@ import {
   EquipmentSpellDrawer,
   HomebrewBuilderModal,
   PrintDialog,
+  ReplayModal,
   ImportPreviewModal,
   LevelUpModal,
   LiveTableModal,
@@ -72,6 +73,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     homebrewSeed,
     openHomebrewBuilder,
     openPrintDialog,
+    replayOpen,
+    setReplayOpen,
     printDialogOpen,
     setPrintDialogOpen,
     printSeed,
@@ -252,6 +255,27 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             pending={store.pendingImport}
             onImport={() => void store.confirmPendingImport()}
             onCancel={store.cancelPendingImport}
+          />
+        </Suspense>
+      )}
+
+      {replayOpen && (
+        <Suspense fallback={null}>
+          <ReplayModal
+            isOpen={replayOpen}
+            onClose={() => setReplayOpen(false)}
+            api={{
+              campaign: store.campaign,
+              activeSession: store.activeSession,
+              loadList: store.loadReplayList,
+              loadData: store.loadReplayData,
+              onStart: () => store.startSession(),
+              onEnd: () => void store.endSession(),
+              onRename: store.renameSession,
+              onDelete: store.deleteSessionReplay,
+              autoRecord: store.autoRecordSessions,
+              onSetAutoRecord: store.setAutoRecordSessions,
+            }}
           />
         </Suspense>
       )}

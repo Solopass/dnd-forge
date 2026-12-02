@@ -61,6 +61,7 @@ export function useAppUiState(store: SheetStore) {
     setHomebrewOpen(true);
   };
   const { printRequest, printDocument } = usePrintRouter();
+  const [replayOpen, setReplayOpen] = useState(false);
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [printSeed, setPrintSeed] = useState<{ kind: PrintKind; nonce: number }>({ kind: 'sheet', nonce: 0 });
   /** Opens the Print dialog, optionally on a document kind. */
@@ -247,6 +248,8 @@ export function useAppUiState(store: SheetStore) {
   return {
     printRequest,
     printDocument,
+    replayOpen,
+    setReplayOpen,
     printDialogOpen,
     setPrintDialogOpen,
     printSeed,

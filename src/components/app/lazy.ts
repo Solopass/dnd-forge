@@ -73,6 +73,10 @@ export const ThemeStudioModal = lazy(() =>
   import('../ThemeStudioModal').then((m) => ({ default: m.ThemeStudioModal }))
 );
 
+export const ReplayModal = lazy(() =>
+  import('../ReplayModal').then((m) => ({ default: m.ReplayModal }))
+);
+
 export const PrintDialog = lazy(() =>
   import('../print/PrintDialog').then((m) => ({ default: m.PrintDialog }))
 );

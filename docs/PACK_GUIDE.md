@@ -46,6 +46,7 @@ You can also paste or upload single files in the app without a pack (see [Import
 | `content` | one of the three | File paths or globs of content files. |
 | `characters` | one of the three | File paths or globs of character files. |
 | `campaign` | one of the three | A file path (campaign binder entries). |
+| `rollTables`, `decks` | no | Rollable tables and card decks (see Roll tables and decks below). |
 
 Paths are relative to the repo root. Absolute paths, drive letters and `..` are rejected. Globs: `*` matches within a folder, `**` across folders, `?` one character. Every problem in `pack.json` is reported with the field it concerns.
 
@@ -198,6 +199,37 @@ Markdown, CSV and text files are never edited; the command lists those with pend
 ## Class spell lists (`spellLists`)
 
 `pack.json` may carry `"spellLists": { "artificer": ["Cure Wounds", "my-pack:catapult"] }`: extra spells for a class (spell names or ids). Level-Up offers them to characters of that class even when the spells carry no class list. The in-app **Class spell lists** editor (Compendium dialog) builds one and **Export to pack.json** writes the JSON to paste here; `content:patch` can also merge `{"spellLists": {...}}` into `pack.json`.
+
+## Roll tables and decks (`rollTables`, `decks`)
+
+`pack.json` may carry rollable tables and card decks. They show up in the **Table Tools** panel (DM Studio, or the Modular Grid block) next to the built-in examples and the player's own homebrew ones, labelled with the pack name.
+
+```json
+{
+  "rollTables": [
+    {
+      "name": "Rumors of the marsh",
+      "formula": "1d6",
+      "rows": [
+        { "weight": 3, "text": "The old mill is haunted." },
+        { "weight": 2, "text": "A toll-keeper sells maps that are wrong on purpose." },
+        "A boat left a trail of lanterns, then vanished."
+      ]
+    }
+  ],
+  "decks": [
+    {
+      "name": "Omens",
+      "cards": ["The Crow", { "name": "The Lantern", "text": "A door you did not see is open." }, { "name": "The Empty Chair", "count": 2 }]
+    }
+  ]
+}
+```
+
+- **Table:** `name` (required), `rows` (required, up to 200; a row is a text string or `{ "text", "weight"? }`), `id` (optional; defaults to a slug of the name), `formula` (optional `NdS` or `NdS+K`, e.g. `1d20`, `2d6`, `1d100`). With a formula the dice are rolled and rows cover consecutive values starting at the formula's lowest result, `weight` values each, so the weights should add up to the number of possible results. Without a formula a row is picked at random in proportion to its weight. A result outside the rows lands on the first or last row. Texts are cut at 400 characters.
+- **Deck:** `name` and `cards` (required, up to 120 cards after copies). A card is a name string or `{ "name", "text"?, "count"? }`; `count` makes copies.
+- **The pack doctor** (`bun run content:validate --pack <dir>`) reports a table with no rows, a bad formula, a deck with no cards or a duplicate id as a `pack.json` problem (the pack would not install), and warns when a table's weights do not fill its formula.
+- Homebrew tables and decks made in the app are not in a pack: they are kept in the app's local records `my-roll-tables` and `my-decks`, which the Packs list hides, and they are part of backups.
 
 ## Finding and filling gaps
 

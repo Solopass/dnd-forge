@@ -81,6 +81,7 @@ In DM role the main area is the DM Studio with a left rail of tabs and a party s
 | Improv | NPC, tavern and random-encounter generators |
 | World Map | Map image with pins |
 | Soundboard | Ambient loops and sound effects |
+| Table Tools | Rollable tables and card decks (see section 7) |
 | Tactical Battlemap | The battlemap, full size |
 
 The combat drawer (section 6) sits beside the stage.
@@ -166,6 +167,7 @@ The center column is the actions board with tabs **Actions**, **Spells**, **Inve
 - **Combat buff toggles:** Bless (+1d4 to attacks), Rage (+2 damage), Sneak Attack dice, and Divine Smite with a slot level selector.
 - **Concentration:** concentration spells are marked, and in combat an active concentration effect can be dropped; taking damage while concentrating prompts a Constitution save DC (see section 6).
 - **Weapon Mastery:** under the 2024 ruleset, Mastery badges and Graze/Topple effects apply in combat.
+- **Macros:** the Actions tab starts with a **Macros** card: buttons for rolls you make often. **+ Macro** takes a name and dice math (`3d6`, `1d20+7`, `2d6+1d4+3`, `4d6kh3`); each button rolls that expression through the normal dice path, so it makes a roll card in the game log (and follows your roll mode). **x** removes a macro. Macros are saved with the character; anything but plain dice math is refused.
 - **Inspector:** clicking any spell, weapon, item or feature opens it in the inspector panel with full text, picture, clickable `{@damage}`, `{@dice}` and `{@dc}` roll chips, and rollable actions. **Remove from Sheet** is there too.
 
 ### Description
@@ -366,6 +368,11 @@ All in DM role (DM Studio tabs; the same tools appear as Modular Grid blocks and
 - **Improv:** **Generate Random NPC**, **Generate Random Tavern** (each with **Save to Binder**), and a **Random Encounter Generator** that rolls an encounter for the party's levels in a chosen environment (Dungeon, Forest, Urban, Underdark), shows its difficulty and XP, and can **Spawn into Active Encounter**.
 - **World Map:** upload a region map, click the map to drop pins (label, kind: location, quest, NPC or danger, optionally linked to a binder entry), select and remove pins, clear the map.
 - **Soundboard:** offline ambient loops (Web Audio) with volume and Stop Ambient; one-shot sound effects; load a local audio file (MP3/WAV/OGG) to play. The optional initiative alert sound URL is in Settings.
+- **Table Tools:** rollable tables and card decks (DM Studio tab **Table Tools**; also a hidden "Table Tools: Tables & Decks" block in Modular Grid, shown in the DM Master Screen layout).
+  - **Roll tables:** pick a table and press **Roll**. A table with a dice formula (say `1d12`) rolls it and shows the dice total with the row it landed on; a table without one picks a row by weight. The result is a roll card in the game log. Two small examples ship with the app (Tavern names, Weather on the road); **New table** writes your own: a name, an optional formula and one row per line (a leading `3: ` lets the row cover 3 die values). Your tables have **Edit** and **Delete** (asks to confirm). Tables from an installed pack are listed with the pack's name and cannot be edited here.
+  - **Who sees a roll:** the **Results** menu defaults to the **Monster rolls: hidden / public** switch and can be set to Public or Hidden (DM only) for the next rolls. A hidden table roll stays in your log and never leaves your browser.
+  - **Card decks:** a standard 52-card playing deck ships with the app; **New deck** writes your own (one card per line; `3x Name` makes copies; `Name | text` adds card text). **Draw a card** takes the top card; the first draw shuffles the deck. It posts a line in the game log ("drew The Crow from Omens"), public or hidden by the same menu. **Shuffle all** puts every card back, **Reshuffle discards** shuffles the drawn cards back under the ones still waiting, and the panel shows how many cards are left. The piles are saved per campaign (and in backups).
+  - **Deal a card:** at a Live Table as host, choose a player and press **Deal a card to this player**: that player alone gets the card as a private line in their log (with a toast); you get a private "Dealt X to Name" line. If the player cannot be reached the card stays in the deck.
 - **Party & Sync:** the party overview and **one-click roll prompts** (Perception, Stealth, Insight, Investigation checks; CON, DEX, WIS saves) with a DC field. They go to Live Table players.
 - **External GitHub repo (legacy sync):** link `owner/repo`, branch and a manifest path (default `campaign-pack.json`); **Sync Repo** pulls the campaign's binder entries, content and characters; **Push Pack** commits this campaign's binder entries and custom content back (needs a token); **Template** downloads a starter manifest. Prefer packs (section 5) for new work.
 
@@ -434,6 +441,7 @@ Messages bigger than 16 KB (battlemap images, handouts) are split into pieces an
 - **Game log:** rolls (with their cards) and chat go to the host and on to every player; a whisper goes only to the DM. The DM's hidden monster rolls are never sent.
 - **Players to the host (and on to everyone):** your HP, AC, conditions and initiative (party vitals) go to the DM. Your rolls, map pings, token moves (own token only), shared sheet and party stash edits are passed on by the DM's browser to the other players too. Also sent to the host: your attacks, saves, heals and buffs aimed at combatants; token claims; proposed content fixes; your character when you press **Send My Sheet**.
 - **Host to players:** the encounter state (use **Push Encounter**; it also updates when things change), the Roll Initiative alert, roll prompts, handouts, map pings, the map with its ambient light and map lights (players see the lit cells; a hidden token and its light are never sent), the party stash and shared gold, and the host's campaign packs (players install them at the pinned commits). When the DM unlinks or disables a pack, players uninstall it if the table installed it for them; a pack a player installed themselves is never touched.
+- **Dealt cards:** a card the DM deals goes to that one player only (a private line in their log). Table rolls and card draws the DM makes public appear in everyone's log like any other roll or chat line; hidden ones never leave the DM's browser.
 - **Roll prompts:** the host's **DM Roll Prompt** card sends a saving throw or skill check with a DC to every player ("Request Roll from Players"), and DM Studio has one-click prompts.
 - **Claim token:** a player selects which PC token on the battlemap they control (the card appears when you are a player and PC tokens exist).
 

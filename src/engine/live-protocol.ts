@@ -5,7 +5,7 @@
  */
 import { isValidRawCharacter } from './live-sync';
 import type { LiveTableMessage } from './live-sync';
-import type { CombatEncounterState, CombatantNode } from '../types/combat';
+import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
 import { isHealthBand, standInHpForBand } from './live-redact';
 import type { RollCard, RollCardDamage } from './game-log';
 
@@ -62,6 +62,41 @@ export function isEncounterShape(v: unknown): boolean {
  * the band (so label, bar and "down" checks keep working) and drop a band value that is not one of ours.
  * Real hp and ac from a peer are kept as they are (player characters).
  */
+const MAP_LIGHTS_MAX = 100;
+const MAP_LIGHT_FEET_MAX = 300;
+
+/**
+ * The lighting fields of a received map: `ambientLight` must be one of ours, `lights` is capped, every light
+ * is checked field by field and a malformed one is dropped (not repaired).
+ */
+export function cleanReceivedMapLighting(map: Record<string, unknown>): Record<string, unknown> {
+  const { ambientLight, lights, ...rest } = map;
+  const out: Record<string, unknown> = { ...rest };
+  if (ambientLight === 'bright' || ambientLight === 'dim' || ambientLight === 'dark') out['ambientLight'] = ambientLight;
+  if (Array.isArray(lights)) {
+    const clean: MapLight[] = [];
+    for (const l of lights.slice(0, MAP_LIGHTS_MAX)) {
+      if (!isObj(l)) continue;
+      const id = str(l['id'], ID_MAX);
+      const x = num(l['x']);
+      const y = num(l['y']);
+      const bright = num(l['brightFeet']);
+      const dim = num(l['dimFeet']);
+      if (id === null || x === null || y === null || bright === null || dim === null) continue;
+      if (x < 0 || x > 200 || y < 0 || y > 200) continue;
+      clean.push({
+        id,
+        x: Math.round(x),
+        y: Math.round(y),
+        brightFeet: Math.max(0, Math.min(MAP_LIGHT_FEET_MAX, bright)),
+        dimFeet: Math.max(0, Math.min(MAP_LIGHT_FEET_MAX, dim)),
+      });
+    }
+    out['lights'] = clean;
+  }
+  return out;
+}
+
 function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
   const enc = raw as CombatEncounterState;
   const combatants = (enc.combatants as unknown as Array<Record<string, unknown>>).map((c) => {
@@ -75,7 +110,8 @@ function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
     const hasHp = isObj(c['hp']) && num((c['hp'] as Record<string, unknown>)['current']) !== null;
     return { ...c, ...(hasHp ? {} : { hp: standInHpForBand(band) }), ...(num(c['ac']) === null ? { ac: 0 } : {}) };
   });
-  return { ...enc, combatants: combatants as unknown as CombatantNode[] };
+  const map = isObj(enc.map) ? (cleanReceivedMapLighting(enc.map as unknown as Record<string, unknown>) as unknown as CombatEncounterState['map']) : enc.map;
+  return { ...enc, combatants: combatants as unknown as CombatantNode[], ...(map !== undefined ? { map } : {}) };
 }
 
 function isActivityShape(v: unknown): boolean {

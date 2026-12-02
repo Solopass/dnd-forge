@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react';
-import { BattlemapScene, CombatEncounterState, MapPingEvent, MapSketchStroke } from '../../types/combat';
-import { computeVisibleCells } from '../../engine/vtt-vision';
+import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
+import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
 
@@ -55,7 +55,8 @@ export function useBattlemapActions(core: StoreCore) {
             prev.map.cols,
             prev.map.rows,
             prev.map.gridFeet,
-            prev.map.terrainCells ?? []
+            prev.map.terrainCells ?? [],
+            visionOptionsOf(prev.map)
           );
           const nextFog = prev.map.fogCells.filter((cell) => !visible.has(cell));
           return {
@@ -72,6 +73,77 @@ export function useBattlemapActions(core: StoreCore) {
     },
     [persistEncounter, liveStatus.role, liveSessionRef, claimedTokenId, rawChar.id, rawChar.name, encounter.combatants]
   );
+
+  /** DM only: moves several tokens in one persist, so it is one undo step. A player session ignores it. */
+  const moveCombatants = useCallback(
+    (moves: Array<{ id: string; x: number; y: number }>) => {
+      if (moves.length === 0) return;
+      const session = liveSessionRef.current;
+      const role = session?.getState().role ?? liveStatus.role;
+      if (role === 'player') {
+        // players never move groups; the battlemap only offers multi-select to the DM
+        return;
+      }
+      const byId = new Map(moves.map((m) => [m.id, m]));
+      persistEncounter((prev) => {
+        const nextCombatants = prev.combatants.map((c) => {
+          const m = byId.get(c.id);
+          return m ? { ...c, x: m.x, y: m.y } : c;
+        });
+        if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
+          const visible = computeVisibleCells(
+            nextCombatants,
+            prev.map.cols,
+            prev.map.rows,
+            prev.map.gridFeet,
+            prev.map.terrainCells ?? [],
+            visionOptionsOf(prev.map)
+          );
+          return {
+            ...prev,
+            combatants: nextCombatants,
+            map: { ...prev.map, fogCells: prev.map.fogCells.filter((cell) => !visible.has(cell)) },
+          };
+        }
+        return { ...prev, combatants: nextCombatants };
+      });
+    },
+    [persistEncounter, liveStatus.role, liveSessionRef]
+  );
+
+  /** Light brush: clicking a cell that has a map light removes it, otherwise it places one there. */
+  const toggleMapLightAt = useCallback(
+    (x: number, y: number, brightFeet: number, dimFeet: number) => {
+      persistEncounter((prev) => {
+        const existing = prev.map?.lights ?? [];
+        const here = existing.find((l) => l.x === x && l.y === y);
+        const lights: MapLight[] = here
+          ? existing.filter((l) => l.id !== here.id)
+          : [
+              ...existing,
+              {
+                id: `light-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+                x,
+                y,
+                brightFeet: Math.max(0, Math.min(300, Math.round(brightFeet))),
+                dimFeet: Math.max(0, Math.min(300, Math.round(dimFeet))),
+              },
+            ];
+        return {
+          ...prev,
+          map: { cols: 20, rows: 12, gridFeet: 5, templates: [], ...(prev.map ?? {}), lights },
+        };
+      });
+    },
+    [persistEncounter]
+  );
+
+  const clearMapLights = useCallback(() => {
+    persistEncounter((prev) => ({
+      ...prev,
+      map: { cols: 20, rows: 12, gridFeet: 5, templates: [], ...(prev.map ?? {}), lights: [] },
+    }));
+  }, [persistEncounter]);
 
   const setEncounterMapImage = useCallback(
     (imageDataUrl: string | undefined) => {
@@ -154,7 +226,8 @@ export function useBattlemapActions(core: StoreCore) {
             nextMap.cols,
             nextMap.rows,
             nextMap.gridFeet,
-            nextMap.terrainCells ?? []
+            nextMap.terrainCells ?? [],
+            visionOptionsOf(nextMap)
           );
           nextMap.fogCells = nextMap.fogCells.filter((cell) => !visible.has(cell));
         }
@@ -278,7 +351,8 @@ export function useBattlemapActions(core: StoreCore) {
             nextMap.cols,
             nextMap.rows,
             nextMap.gridFeet,
-            nextTerrain
+            nextTerrain,
+            visionOptionsOf(nextMap)
           );
           nextMap.fogCells = nextMap.fogCells.filter((cell) => !visible.has(cell));
         }
@@ -317,7 +391,8 @@ export function useBattlemapActions(core: StoreCore) {
             prev.map.cols,
             prev.map.rows,
             prev.map.gridFeet,
-            prev.map.terrainCells ?? []
+            prev.map.terrainCells ?? [],
+            visionOptionsOf(prev.map)
           );
           return {
             ...prev,
@@ -407,6 +482,8 @@ export function useBattlemapActions(core: StoreCore) {
         imageOffsetY: m?.imageOffsetY,
         dynamicVision: m?.dynamicVision,
         autoRevealFog: m?.autoRevealFog,
+        ambientLight: m?.ambientLight,
+        lights: m?.lights ? m.lights.map((l) => ({ ...l })) : [],
         updatedAt: new Date().toISOString(),
       };
       await saveScene(scene);
@@ -437,6 +514,8 @@ export function useBattlemapActions(core: StoreCore) {
           imageOffsetY: scene.imageOffsetY,
           dynamicVision: scene.dynamicVision,
           autoRevealFog: scene.autoRevealFog,
+          ambientLight: scene.ambientLight,
+          lights: scene.lights ? scene.lights.map((l) => ({ ...l })) : [],
         },
       }));
       appendLog(`Loaded battlemap scene "${scene.name}".`, 'info');
@@ -542,6 +621,9 @@ export function useBattlemapActions(core: StoreCore) {
 
   return {
     moveCombatantToken,
+    moveCombatants,
+    toggleMapLightAt,
+    clearMapLights,
     setEncounterMapImage,
     addMapTemplate,
     clearMapTemplates,

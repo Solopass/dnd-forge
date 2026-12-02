@@ -1,7 +1,7 @@
 import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { useCallback, useEffect } from 'react';
 import { CombatEncounterState, MapPingEvent } from '../../types/combat';
-import { computeVisibleCells } from '../../engine/vtt-vision';
+import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { applyEffectWithConcentrationCheck } from '../../engine/combat-machine';
 import { readLiveFragment } from '../../engine/live-signal';
 import { buildIceServers, createWebRtcTransport } from '../../engine/live-transport';
@@ -339,7 +339,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             prev.map.cols,
             prev.map.rows,
             prev.map.gridFeet,
-            prev.map.terrainCells
+            prev.map.terrainCells,
+            visionOptionsOf(prev.map)
           );
           const nextFog = prev.map.fogCells.filter((cell) => !visible.has(cell));
           return {
@@ -376,7 +377,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             nextMap.cols,
             nextMap.rows,
             nextMap.gridFeet,
-            nextTerrain
+            nextTerrain,
+            visionOptionsOf(nextMap)
           );
           nextMap.fogCells = nextMap.fogCells.filter((cell) => !visible.has(cell));
         }
@@ -409,7 +411,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             prev.map.cols,
             prev.map.rows,
             prev.map.gridFeet,
-            prev.map.terrainCells ?? []
+            prev.map.terrainCells ?? [],
+            visionOptionsOf(prev.map)
           );
           return {
             ...prev,

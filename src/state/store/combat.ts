@@ -435,6 +435,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             portraitUrl: pc.avatarUrl,
             initiative: roll.total,
             dexModifier: sheet.abilities.dex.modifier,
+            darkvisionFeet: sheet.senses.darkvision > 0 ? sheet.senses.darkvision : undefined,
             ac: sheet.ac.final,
             hp: { ...pc.hp },
             conditions: [...pc.conditions],

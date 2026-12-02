@@ -108,4 +108,26 @@ describe('redactEncounterForPlayers', () => {
     const parsed = parseLiveTableMessage({ type: 'encounter_state', senderId: 'h', senderName: 'DM', encounter: out });
     expect(parsed?.type === 'encounter_state' && parsed.encounter.combatants[1]!.healthBand).toBeFalsy();
   });
+
+  it('sends map lights and ambient light, but nothing of a hidden token light', () => {
+    const enc = encounter();
+    enc.combatants = enc.combatants.map((c) =>
+      c.id === 'm-hidden' ? { ...c, lightBrightFeet: 41, lightDimFeet: 43, darkvisionFeet: 97 } : c
+    );
+    enc.map = {
+      cols: 20,
+      rows: 12,
+      gridFeet: 5,
+      templates: [],
+      ambientLight: 'dark',
+      lights: [{ id: 'brazier', x: 3, y: 3, brightFeet: 20, dimFeet: 20 }],
+    };
+    const out = redactEncounterForPlayers(enc);
+    expect(out.map?.ambientLight).toBe('dark');
+    expect(out.map?.lights).toEqual([{ id: 'brazier', x: 3, y: 3, brightFeet: 20, dimFeet: 20 }]);
+    const text = JSON.stringify(out);
+    for (const secret of ['41', '43', '97']) expect(text).not.toContain(`"${secret}"`);
+    expect(text).not.toContain('lightBrightFeet":41');
+    expect(text).not.toContain('darkvisionFeet":97');
+  });
 });

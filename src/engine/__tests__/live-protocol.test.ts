@@ -38,6 +38,33 @@ describe('parseLiveTableMessage', () => {
     expect(parseLiveTableMessage({ ...handout, imageDataUrl: 'data:text/html;base64,AAAA' })).toBeNull();
   });
 
+  it('cleans the lighting fields of a received map', () => {
+    const encounter = { id: 'e', name: 'Fight', round: 1, activeTurnIndex: 0, combatants: [{ id: 'c', name: 'Orc' }], activeEffects: [], log: [] };
+    const lights = [
+      { id: 'ok', x: 3, y: 4, brightFeet: 20, dimFeet: 9999 },
+      { id: 'bad', x: 'a', y: 1, brightFeet: 5, dimFeet: 5 },
+      { id: 'far', x: 5000, y: 1, brightFeet: 5, dimFeet: 5 },
+      'junk',
+      ...Array.from({ length: 200 }, (_, i) => ({ id: `n${i}`, x: 1, y: 1, brightFeet: 1, dimFeet: 1 })),
+    ];
+    const msg = parseLiveTableMessage({
+      type: 'encounter_state',
+      ...base,
+      encounter: { ...encounter, map: { cols: 10, rows: 10, gridFeet: 5, templates: [], ambientLight: 'dark', lights } },
+    });
+    const map = (msg as { encounter: { map: { ambientLight?: string; lights: Array<{ id: string; dimFeet: number }> } } }).encounter.map;
+    expect(map.ambientLight).toBe('dark');
+    expect(map.lights.length).toBeLessThanOrEqual(100);
+    expect(map.lights[0]).toMatchObject({ id: 'ok', x: 3, y: 4, brightFeet: 20, dimFeet: 300 });
+    expect(map.lights.some((l) => l.id === 'bad' || l.id === 'far')).toBe(false);
+    const odd = parseLiveTableMessage({
+      type: 'encounter_state',
+      ...base,
+      encounter: { ...encounter, map: { cols: 10, rows: 10, gridFeet: 5, templates: [], ambientLight: 'pitch' } },
+    });
+    expect((odd as { encounter: { map: { ambientLight?: string } } }).encounter.map.ambientLight).toBeUndefined();
+  });
+
   it('checks the shape of nested payloads', () => {
     const encounter = { id: 'e', name: 'Fight', round: 1, activeTurnIndex: 0, combatants: [{ id: 'c', name: 'Orc' }], activeEffects: [], log: [] };
     expect(parseLiveTableMessage({ type: 'encounter_state', ...base, encounter })).not.toBeNull();

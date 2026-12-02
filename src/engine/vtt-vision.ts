@@ -39,6 +39,13 @@ export interface VisionOptions {
   lights?: MapLight[];
 }
 
+/** The lighting part of a battlemap's settings, as `computeVisionField` wants it. */
+export function visionOptionsOf(
+  map: { ambientLight?: AmbientLight; lights?: MapLight[] } | undefined
+): VisionOptions {
+  return { ambient: map?.ambientLight, lights: map?.lights };
+}
+
 export interface VisionField {
   /** Cells at least one viewer can see. */
   visible: Set<string>;

@@ -44,12 +44,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     const initMod = resolvedSheet.initiative.final;
     const sign = initMod >= 0 ? '+' : '';
     const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, rollMode);
+    const darkvision = resolvedSheet.senses.darkvision > 0 ? resolvedSheet.senses.darkvision : undefined;
     persistEncounter((prev) => {
       const exists = prev.combatants.some((c) => c.id === rawChar.id);
       const updated = exists
         ? prev.combatants.map((c) =>
             c.id === rawChar.id
-              ? { ...c, name: rawChar.name, ac: resolvedSheet.ac.final, hp: { ...rawChar.hp }, initiative: roll.total }
+              ? { ...c, name: rawChar.name, ac: resolvedSheet.ac.final, hp: { ...rawChar.hp }, initiative: roll.total, darkvisionFeet: darkvision }
               : c
           )
         : [
@@ -60,6 +61,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
               kind: 'pc' as const,
               initiative: roll.total,
               dexModifier: resolvedSheet.abilities.dex.modifier,
+              darkvisionFeet: darkvision,
               ac: resolvedSheet.ac.final,
               hp: { ...rawChar.hp },
               conditions: [...rawChar.conditions],

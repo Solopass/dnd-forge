@@ -8,6 +8,7 @@ import { CompanionsPanel } from '../CompanionsPanel';
 import { SummonCombatDrawer } from '../SummonCombatDrawer';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
+import { lightFromEquipment } from '../../engine/light-sources';
 import { ItemInspectorPanel } from './lazy';
 import type { AppUi } from './useAppUiState';
 import type { SheetStore } from './types';
@@ -268,6 +269,10 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     playerView: effectivePlayerView,
     onTogglePlayerView: () => setPlayerView((v) => !v),
     onMoveToken: store.moveCombatantToken,
+    onMoveTokens: store.moveCombatants,
+    onToggleMapLight: store.toggleMapLightAt,
+    onClearMapLights: store.clearMapLights,
+    equipmentLight: lightFromEquipment(store.rawChar.items),
     onSetMapImage: store.setEncounterMapImage,
     onAddTemplate: store.addMapTemplate,
     onClearTemplates: store.clearMapTemplates,

@@ -182,6 +182,15 @@
 :root .battlemap__btn-2 { padding: 1px 6px; font-size: 11px; }
 :root .battlemap__input-3 { width: 64px; }
 :root .battlemap__subpanel-3 { padding: 10px; flex-wrap: wrap; gap: 10px; }
+:root .battlemap__dark { fill: rgba(4, 7, 12, 0.36); }
+:root .battlemap__dark--player { fill: rgba(4, 7, 12, 0.9); }
+:root .battlemap__dim { fill: rgba(4, 7, 12, 0.34); }
+:root .battlemap__dim--player { fill: rgba(4, 7, 12, 0.5); }
+:root .battlemap__select-box { fill: rgba(88, 166, 255, 0.12); stroke: var(--accent-blue-dark); stroke-width: 1.5; stroke-dasharray: 5 3; }
+:root .battlemap__group-ring { stroke: var(--accent-blue-dark); stroke-width: 2.5; stroke-dasharray: 3 2; }
+:root .battlemap__map-light-core { fill: #f59e0b; stroke: var(--bg-base-dark); stroke-width: 2; }
+:root .battlemap__map-light-bright { fill: #f59e0b; fill-opacity: 0.1; stroke: #f59e0b; stroke-opacity: 0.4; }
+:root .battlemap__map-light-dim { fill: #f59e0b; fill-opacity: 0.04; stroke: #f59e0b; stroke-opacity: 0.22; stroke-dasharray: 4 4; }
 
 /* Item inspector: magic bonus select + custom name */
 .magic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; }

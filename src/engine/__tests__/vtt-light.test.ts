@@ -91,7 +91,7 @@ describe('computeVisionField', () => {
     expect(parseDarkvisionFeet('darkvision 60 ft., passive Perception 14')).toBe(60);
     expect(parseDarkvisionFeet('Superior Darkvision 120 ft.')).toBe(120);
     expect(parseDarkvisionFeet('passive Perception 10')).toBe(0);
-    const summon = token('wolf', 5, 5, { kind: 'summon', monsterMeta: { senses: 'darkvision 30 ft.' } });
+    const summon = token('wolf', 5, 5, { kind: 'summon', monsterMeta: { ac: 11, hp: 10, dexModifier: 0, senses: 'darkvision 30 ft.' } });
     expect(computeVisionField([summon], 14, 12, 5, [], { ambient: 'dark' }).visible.has('7,5')).toBe(true);
   });
 

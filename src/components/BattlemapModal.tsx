@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
 import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
-import { computeVisibleCells } from '../engine/vtt-vision';
+import { computeVisionField, visionOptionsOf } from '../engine/vtt-vision';
+import { clampGroupMove, membersInBox } from '../engine/group-move';
+import type { EquipmentLight } from '../engine/light-sources';
 import { computeDragMovementAndOa, computeRangeAndCover, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
 import { EyeIcon } from './Icons';
 import type { ResolvedActivity } from '../types/character';
 import {
+  AmbientLight,
   BattlemapScene,
   CombatantNode,
   CombatEncounterState,
   MapPingEvent,
   MapSketchStroke,
+  TerrainCell,
 } from '../types/combat';
 import { ModalDialog } from './ModalDialog';
 import { TokenPortrait } from './EntityImage';
@@ -25,6 +29,13 @@ interface BattlemapModalProps {
   onTogglePlayerView: () => void;
   onClose: () => void;
   onMoveToken: (combatantId: string, x: number, y: number) => void;
+  /** DM multi-select: moves several tokens in one step. */
+  onMoveTokens?: (moves: Array<{ id: string; x: number; y: number }>) => void;
+  /** Light brush: places a map light on the cell, or removes the one already there. */
+  onToggleMapLight?: (x: number, y: number, brightFeet: number, dimFeet: number) => void;
+  onClearMapLights?: () => void;
+  /** Light the owned character's equipment gives (torch, lantern, candle), if they carry any. */
+  equipmentLight?: EquipmentLight | null;
   onSetMapImage: (dataUrl: string | undefined) => void;
   onAddTemplate: (kind: 'sphere' | 'cone' | 'line' | 'cube', x: number, y: number, radiusFeet: number, angleDeg?: number) => void;
   onClearTemplates: () => void;
@@ -81,9 +92,22 @@ type MapMode =
   | 'wall'
   | 'difficult'
   | 'door'
-  | 'erase_terrain';
+  | 'erase_terrain'
+  | 'light';
 
 const CELL_PX = 50;
+const EMPTY_TERRAIN: TerrainCell[] = [];
+const AMBIENT_OPTIONS: ReadonlyArray<{ value: AmbientLight; label: string }> = [
+  { value: 'bright', label: 'Ambient: Bright' },
+  { value: 'dim', label: 'Ambient: Dim' },
+  { value: 'dark', label: 'Ambient: Dark' },
+];
+const LIGHT_BRUSHES = [
+  { id: 'candle', label: 'Candle (5/10 ft)', bright: 5, dim: 5 },
+  { id: 'torch', label: 'Torch (20/40 ft)', bright: 20, dim: 20 },
+  { id: 'lantern', label: 'Lantern (30/60 ft)', bright: 30, dim: 30 },
+  { id: 'brazier', label: 'Brazier (40/80 ft)', bright: 40, dim: 40 },
+] as const;
 const SKETCH_COLORS = ['#f85149', '#58a6ff', '#3fb950', '#f59e0b', '#f0f6fc'] as const;
 
 function getTokenColor(node: CombatantNode): string {
@@ -112,6 +136,10 @@ export function BattlemapModal({
   onTogglePlayerView,
   onClose,
   onMoveToken,
+  onMoveTokens,
+  onToggleMapLight,
+  onClearMapLights,
+  equipmentLight,
   onSetMapImage,
   onAddTemplate,
   onClearTemplates,
@@ -171,6 +199,9 @@ export function BattlemapModal({
   const [previewAngleDeg, setPreviewAngleDeg] = useState(0);
   const [hoveredTokenId, setHoveredTokenId] = useState<string | null>(null);
   const [selectedActionId, setSelectedActionId] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectBox, setSelectBox] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean } | null>(null);
+  const [lightBrushId, setLightBrushId] = useState<(typeof LIGHT_BRUSHES)[number]['id']>('torch');
   const lastPaintedCellRef = useRef<string>('');
   const svgRef = useRef<SVGSVGElement | null>(null);
 
@@ -237,19 +268,80 @@ export function BattlemapModal({
   const autoRevealFog = Boolean(encounter.map?.autoRevealFog);
   const fogCells = encounter.map?.fogCells ?? [];
   const fogSet = new Set(fogCells);
-  const terrainCells = encounter.map?.terrainCells ?? [];
+  const terrainCells = encounter.map?.terrainCells ?? EMPTY_TERRAIN;
+  const ambientLight: AmbientLight = encounter.map?.ambientLight ?? 'bright';
+  const mapLights = encounter.map?.lights;
   const templates = encounter.map?.templates ?? [];
   const sketches = encounter.map?.sketches ?? [];
   const targetSet = new Set(selectedTargetIds);
 
-  const visibleCells = useMemo(() => {
+  const visionField = useMemo(() => {
     if (!dynamicVision) return null;
     const hasViewer = encounter.combatants.some(
       (c) => (c.kind === 'pc' || c.kind === 'summon') && !c.hidden && c.hp.current > 0
     );
     if (!hasViewer) return null;
-    return computeVisibleCells(encounter.combatants, cols, rows, gridFeet, terrainCells);
-  }, [dynamicVision, encounter.combatants, cols, rows, gridFeet, terrainCells]);
+    return computeVisionField(
+      encounter.combatants,
+      cols,
+      rows,
+      gridFeet,
+      terrainCells,
+      visionOptionsOf({ ambientLight, lights: mapLights })
+    );
+  }, [dynamicVision, encounter.combatants, cols, rows, gridFeet, terrainCells, ambientLight, mapLights]);
+  const visibleCells = visionField?.visible ?? null;
+  const dimCells = visionField?.dim ?? null;
+
+  /** The drag-selected group (DM only); ids that left the encounter are ignored. */
+  const selectedSet = useMemo(() => {
+    if (playerView) return new Set<string>();
+    const present = new Set(encounter.combatants.map((c) => c.id));
+    return new Set(selectedIds.filter((id) => present.has(id)));
+  }, [playerView, selectedIds, encounter.combatants]);
+  const groupSelected = selectedSet.size > 1 && Boolean(onMoveTokens);
+
+  /** Grid position and size of a token (the same fallback and clamping the token drawing uses). */
+  const groupMembers = (): Array<{ id: string; x: number; y: number; span: number }> =>
+    encounter.combatants.flatMap((c, idx) => {
+      const span = sizeToGridCells(c.size);
+      return [{
+        id: c.id,
+        x: Math.max(0, Math.min(cols - span, c.x ?? (c.kind === 'pc' ? 2 : 12 + (idx % 5)))),
+        y: Math.max(0, Math.min(rows - span, c.y ?? 2 + (idx % 6))),
+        span,
+      }];
+    });
+
+  /** While a selected token is dragged, the whole selected group follows by the same offset. */
+  const groupDelta =
+    dragPreview && groupSelected && selectedSet.has(dragPreview.id)
+      ? { dx: dragPreview.x - dragPreview.origX, dy: dragPreview.y - dragPreview.origY }
+      : null;
+
+  useEffect(() => {
+    if (!isOpen || embedded || playerView || mode !== 'move' || selectedSet.size < 2 || !onMoveTokens) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') {
+        setSelectedIds([]);
+        return;
+      }
+      const dx = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      const dy = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+      if (dx === 0 && dy === 0) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const members = groupMembers().filter((m) => selectedSet.has(m.id));
+      const d = clampGroupMove(members, dx, dy, cols, rows);
+      if (d.dx !== 0 || d.dy !== 0) onMoveTokens(members.map((m) => ({ id: m.id, x: m.x + d.dx, y: m.y + d.dy })));
+    };
+    // capture phase: the single-token arrow handler must not also move the anchor token
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, embedded, playerView, mode, selectedSet, onMoveTokens, cols, rows, encounter.combatants]);
 
   const toSvgCoords = (clientX: number, clientY: number): { sx: number; sy: number } => {
     const svg = svgRef.current;
@@ -294,6 +386,12 @@ export function BattlemapModal({
         onToggleDoor?.(gx, gy);
         return;
       }
+    }
+    if (mode === 'light') {
+      if (playerView) return;
+      const brush = LIGHT_BRUSHES.find((b) => b.id === lightBrushId) ?? LIGHT_BRUSHES[1];
+      onToggleMapLight?.(gx, gy, brush.bright, brush.dim);
+      return;
     }
     if (mode === 'sketch') {
       try {
@@ -354,6 +452,16 @@ export function BattlemapModal({
       setIsPainting(true);
       lastPaintedCellRef.current = '';
       applyPaintAt(gx, gy);
+      return;
+    }
+    if (mode === 'move' && !playerView && onMoveTokens) {
+      // empty map in Move mode: drag a box to select tokens (Shift adds to the selection)
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic event capture errors
+      }
+      setSelectBox({ x0: gx, y0: gy, x1: gx, y1: gy, add: e.shiftKey });
     }
   };
 
@@ -386,11 +494,19 @@ export function BattlemapModal({
         nextX = Math.max(0, Math.min(cols - span, nextX));
         nextY = Math.max(0, Math.min(rows - span, nextY));
       }
+      if (groupSelected && !playerView && selectedSet.has(dragPreview.id)) {
+        const members = groupMembers().filter((m) => selectedSet.has(m.id));
+        const d = clampGroupMove(members, nextX - dragPreview.origX, nextY - dragPreview.origY, cols, rows);
+        nextX = dragPreview.origX + d.dx;
+        nextY = dragPreview.origY + d.dy;
+      }
       setDragPreview({
         ...dragPreview,
         x: nextX,
         y: nextY,
       });
+    } else if (selectBox) {
+      setSelectBox({ ...selectBox, x1: gx, y1: gy });
     } else if (activeStroke) {
       setActiveStroke((prev) =>
         prev
@@ -407,10 +523,27 @@ export function BattlemapModal({
   const handleSvgPointerUp = () => {
     if (embedded) return;
     if (dragPreview) {
-      if (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) {
-        onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y);
+      const dx = dragPreview.x - dragPreview.origX;
+      const dy = dragPreview.y - dragPreview.origY;
+      if (dx !== 0 || dy !== 0) {
+        if (groupSelected && onMoveTokens && selectedSet.has(dragPreview.id)) {
+          onMoveTokens(
+            groupMembers()
+              .filter((m) => selectedSet.has(m.id))
+              .map((m) => ({ id: m.id, x: m.x + dx, y: m.y + dy }))
+          );
+        } else {
+          onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y);
+        }
       }
       setDragPreview(null);
+    }
+    if (selectBox) {
+      const hit = membersInBox(groupMembers(), selectBox);
+      if (selectBox.add) setSelectedIds((prev) => Array.from(new Set([...prev, ...hit])));
+      else setSelectedIds(hit);
+      if (hit[0]) setSelectedTokenId(hit[0]);
+      setSelectBox(null);
     }
     if (activeStroke) {
       if (activeStroke.points.length >= 2) {
@@ -456,6 +589,14 @@ export function BattlemapModal({
     ? encounter.combatants.find((c) => c.id === selectedTokenId) ?? null
     : null;
 
+  // the equipment light is offered for the owned token, and only when it differs from the Torch preset
+  const showEquipmentLight = Boolean(
+    equipmentLight &&
+      selectedToken &&
+      selectedToken.id === ownedCharacterId &&
+      !(equipmentLight.brightFeet === 20 && equipmentLight.dimFeet === 20)
+  );
+
   const aoeHitCombatants = useMemo(
     () => (draftAoE ? getCombatantsInAoe(draftAoE, visibleCombatants, gridFeet) : []),
     [draftAoE, visibleCombatants, gridFeet]
@@ -490,8 +631,8 @@ export function BattlemapModal({
             const span = sizeToGridCells(node.size);
             const baseGx = Math.max(0, Math.min(cols - span, node.x ?? (node.kind === 'pc' ? 2 : 12 + (idx % 5))));
             const baseGy = Math.max(0, Math.min(rows - span, node.y ?? 2 + (idx % 6)));
-            const gx = dragPreview?.id === node.id ? dragPreview.x : baseGx;
-            const gy = dragPreview?.id === node.id ? dragPreview.y : baseGy;
+            const gx = dragPreview?.id === node.id ? dragPreview.x : groupDelta && selectedSet.has(node.id) ? baseGx + groupDelta.dx : baseGx;
+            const gy = dragPreview?.id === node.id ? dragPreview.y : groupDelta && selectedSet.has(node.id) ? baseGy + groupDelta.dy : baseGy;
             const cx = (gx + span / 2) * CELL_PX;
             const cy = (gy + span / 2) * CELL_PX;
             const r = span * CELL_PX * 0.38;
@@ -792,8 +933,8 @@ export function BattlemapModal({
           const span = sizeToGridCells(node.size);
           const baseGx = Math.max(0, Math.min(cols - span, node.x ?? (node.kind === 'pc' ? 2 : 12 + (idx % 5))));
           const baseGy = Math.max(0, Math.min(rows - span, node.y ?? 2 + (idx % 6)));
-          const gx = dragPreview?.id === node.id ? dragPreview.x : baseGx;
-          const gy = dragPreview?.id === node.id ? dragPreview.y : baseGy;
+          const gx = dragPreview?.id === node.id ? dragPreview.x : groupDelta && selectedSet.has(node.id) ? baseGx + groupDelta.dx : baseGx;
+          const gy = dragPreview?.id === node.id ? dragPreview.y : groupDelta && selectedSet.has(node.id) ? baseGy + groupDelta.dy : baseGy;
           const cx = (gx + span / 2) * CELL_PX;
           const cy = (gy + span / 2) * CELL_PX;
           const r = span * CELL_PX * 0.38;
@@ -836,6 +977,16 @@ export function BattlemapModal({
                     return;
                   }
                   e.stopPropagation();
+                  if (!playerView && onMoveTokens && e.shiftKey) {
+                    // Shift+click adds or removes the token from the group selection
+                    setSelectedIds((prev) => {
+                      const seed = prev.length === 0 && selectedTokenId && selectedTokenId !== node.id ? [selectedTokenId] : prev;
+                      return seed.includes(node.id) ? seed.filter((id) => id !== node.id) : [...seed, node.id];
+                    });
+                    setSelectedTokenId(node.id);
+                    return;
+                  }
+                  if (!selectedSet.has(node.id)) setSelectedIds([]);
                   try {
                     e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId);
                   } catch {
@@ -883,7 +1034,10 @@ export function BattlemapModal({
                   strokeWidth={2}
                 />
               )}
-              {isSelected && !isTargeted && !embedded && (
+              {selectedSet.has(node.id) && (
+                <circle cx={cx} cy={cy} r={r + 6} fill="none" className="battlemap__group-ring" />
+              )}
+              {isSelected && !isTargeted && !embedded && selectedSet.size < 2 && (
                 <circle
                   cx={cx}
                   cy={cy}
@@ -1124,7 +1278,20 @@ export function BattlemapModal({
           Array.from({ length: rows }).map((_, y) =>
             Array.from({ length: cols }).map((__, x) => {
               const key = `${x},${y}`;
-              if (visibleCells.has(key) || fogSet.has(key)) return null;
+              if (fogSet.has(key)) return null;
+              if (visibleCells.has(key)) {
+                if (!dimCells?.has(key)) return null;
+                return (
+                  <rect
+                    key={`dim-${key}`}
+                    x={x * CELL_PX}
+                    y={y * CELL_PX}
+                    width={CELL_PX}
+                    height={CELL_PX}
+                    className={`no-pointer battlemap__dim${playerView ? ' battlemap__dim--player' : ''}`}
+                  />
+                );
+              }
               return (
                 <rect
                   key={`los-${key}`}
@@ -1132,8 +1299,7 @@ export function BattlemapModal({
                   y={y * CELL_PX}
                   width={CELL_PX}
                   height={CELL_PX}
-                  fill={playerView ? 'rgba(4, 7, 12, 0.9)' : 'rgba(4, 7, 12, 0.36)'}
-                  className="no-pointer"
+                  className={`no-pointer battlemap__dark${playerView ? ' battlemap__dark--player' : ''}`}
                 />
               );
             })
@@ -1158,6 +1324,37 @@ export function BattlemapModal({
             />
           );
         })}
+
+        {/* Map lights (DM only: players see the lit cells, not the fixtures) */}
+        {!playerView &&
+          (mapLights ?? []).map((l) => {
+            const cx = (l.x + 0.5) * CELL_PX;
+            const cy = (l.y + 0.5) * CELL_PX;
+            return (
+              <g key={l.id} className="no-pointer">
+                {l.dimFeet > 0 && (
+                  <circle cx={cx} cy={cy} r={((l.brightFeet + l.dimFeet) / gridFeet) * CELL_PX} className="battlemap__map-light-dim" />
+                )}
+                {l.brightFeet > 0 && (
+                  <circle cx={cx} cy={cy} r={(l.brightFeet / gridFeet) * CELL_PX} className="battlemap__map-light-bright" />
+                )}
+                <circle cx={cx} cy={cy} r={7} className="battlemap__map-light-core">
+                  <title>{`Map light ${l.brightFeet}/${l.brightFeet + l.dimFeet} ft`}</title>
+                </circle>
+              </g>
+            );
+          })}
+
+        {/* Drag-select box */}
+        {selectBox && (
+          <rect
+            x={Math.min(selectBox.x0, selectBox.x1) * CELL_PX}
+            y={Math.min(selectBox.y0, selectBox.y1) * CELL_PX}
+            width={(Math.abs(selectBox.x1 - selectBox.x0) + 1) * CELL_PX}
+            height={(Math.abs(selectBox.y1 - selectBox.y0) + 1) * CELL_PX}
+            className="no-pointer battlemap__select-box"
+          />
+        )}
 
         {/* Live Map Pings */}
         {activePings.map((ping) => (
@@ -1310,13 +1507,19 @@ export function BattlemapModal({
                   value={
                     !selectedToken.lightBrightFeet
                       ? 'none'
-                      : selectedToken.lightBrightFeet >= 60
-                        ? 'daylight'
-                        : 'torch'
+                      : showEquipmentLight &&
+                          equipmentLight &&
+                          selectedToken.lightBrightFeet === equipmentLight.brightFeet &&
+                          (selectedToken.lightDimFeet ?? 0) === equipmentLight.dimFeet
+                        ? 'equipment'
+                        : selectedToken.lightBrightFeet >= 60
+                          ? 'daylight'
+                          : 'torch'
                   }
                   onChange={(e) => {
                     const v = e.target.value;
-                    if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
+                    if (v === 'equipment' && equipmentLight) onSetCombatantLight(selectedToken.id, equipmentLight.brightFeet, equipmentLight.dimFeet);
+                    else if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
                     else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
                     else onSetCombatantLight(selectedToken.id, 0, 0);
                   }}
@@ -1324,6 +1527,11 @@ export function BattlemapModal({
                   <option value="none">Light: Off</option>
                   <option value="torch">Light: Torch (20/40 ft)</option>
                   <option value="daylight">Light: Daylight (60/120 ft)</option>
+                  {showEquipmentLight && equipmentLight && (
+                    <option value="equipment">
+                      {`Light: ${equipmentLight.label} (${equipmentLight.brightFeet}/${equipmentLight.brightFeet + equipmentLight.dimFeet} ft, from equipment)`}
+                    </option>
+                  )}
                 </select>
               )}
             </div>
@@ -1407,6 +1615,14 @@ export function BattlemapModal({
               {label}
             </button>
           ))}
+          {groupSelected && (
+            <>
+              <span className="badge tabular">{selectedSet.size} tokens selected: drag one to move them all</span>
+              <button type="button" className="btn btn-sm" onClick={() => setSelectedIds([])}>
+                Clear selection
+              </button>
+            </>
+          )}
         </div>
 
         <div className="toolbar-group">
@@ -1479,167 +1695,6 @@ export function BattlemapModal({
         </button>
       </div>
 
-      {(resolvedActions.length > 0 || draftAoE) && (
-        <div className="subpanel forge-row-between wrap gap-2">
-          {resolvedActions.length > 0 && (
-            <div className="forge-row wrap gap-2">
-              <select
-                aria-label="Choose attack or spell on battlemap"
-                className="forge-input battlemap__input"
-                value={selectedAction?.id ?? ''}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setSelectedActionId(nextId);
-                  const act = resolvedActions.find((a) => a.id === nextId);
-                  const aoe = act ? parseAoeFromActivity(act) : null;
-                  if (act && aoe) {
-                    setDraftAoE({
-                      kind: aoe.kind,
-                      radiusFeet: aoe.radiusFeet,
-                      x: Math.floor(cols / 2),
-                      y: Math.floor(rows / 2),
-                      angleDeg: 0,
-                      activity: act,
-                    });
-                  }
-                }}
-              >
-                {resolvedActions.map((act) => (
-                  <option key={act.id} value={act.id}>
-                    {act.name}
-                    {act.computedAttackBonus !== null
-                      ? ` (+${act.computedAttackBonus})`
-                      : act.computedSaveDc !== null
-                        ? ` (DC ${act.computedSaveDc})`
-                        : ''}
-                  </option>
-                ))}
-              </select>
-              {selectedAction && !draftAoE && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const aoe = parseAoeFromActivity(selectedAction);
-                    if (aoe) {
-                      setDraftAoE({
-                        kind: aoe.kind,
-                        radiusFeet: aoe.radiusFeet,
-                        x: Math.floor(cols / 2),
-                        y: Math.floor(rows / 2),
-                        angleDeg: 0,
-                        activity: selectedAction,
-                      });
-                      return;
-                    }
-                    onTriggerActivity?.(selectedAction);
-                  }}
-                >
-                  {parseAoeFromActivity(selectedAction)
-                    ? 'Place AoE'
-                    : selectedTargetIds.length > 0
-                      ? `Attack / Cast (${selectedTargetIds.length})`
-                      : 'Use / Cast'}
-                </button>
-              )}
-              {onDashCombatant && (
-                <button
-                  type="button"
-                  className="pill"
-                  onClick={() =>
-                    onDashCombatant(
-                      selectedToken && !playerView ? selectedToken.id : ownedCharacterId
-                    )
-                  }
-                  title="Take the Dash action (doubles movement speed this turn)"
-                >
-                  Dash (2× Move)
-                </button>
-              )}
-              {onSetCombatantLight && selectedToken && (!playerView || selectedToken.id === ownedCharacterId) && (
-                <select
-                  aria-label="Token light emitter"
-                  className="forge-input battlemap__input"
-                  value={
-                    !selectedToken.lightBrightFeet
-                      ? 'none'
-                      : selectedToken.lightBrightFeet >= 60
-                        ? 'daylight'
-                        : 'torch'
-                  }
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
-                    else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
-                    else onSetCombatantLight(selectedToken.id, 0, 0);
-                  }}
-                >
-                  <option value="none">Light: Off</option>
-                  <option value="torch">Light: Torch (20/40 ft)</option>
-                  <option value="daylight">Light: Daylight (60/120 ft)</option>
-                </select>
-              )}
-            </div>
-          )}
-          {draftAoE && (
-            <div className="forge-row wrap gap-2">
-              <span className="badge tabular">
-                {draftAoE.kind.toUpperCase()} {draftAoE.radiusFeet}ft • Hits {aoeHitCombatants.length}
-                {aoeHitCombatants.length > 0
-                  ? `: ${aoeHitCombatants.map((c) => c.name).join(', ')}`
-                  : ''}
-              </span>
-              {(draftAoE.kind === 'cone' || draftAoE.kind === 'line') && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    setDraftAoE((prev) =>
-                      prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
-                    )
-                  }
-                >
-                  ↻ 45°
-                </button>
-              )}
-              {draftAoE.activity && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const hitIds = aoeHitCombatants.map((c) => c.id);
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
-                    if (hitIds.length > 0) {
-                      onSetTargets?.(hitIds);
-                    }
-                    onTriggerActivity?.(draftAoE.activity!, undefined, false, hitIds);
-                    setDraftAoE(null);
-                  }}
-                >
-                  Apply AoE ({aoeHitCombatants.length})
-                </button>
-              )}
-              {!draftAoE.activity && aoeHitCombatants.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    onSetTargets?.(aoeHitCombatants.map((c) => c.id));
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
-                    setDraftAoE(null);
-                  }}
-                >
-                  Target Inside ({aoeHitCombatants.length})
-                </button>
-              )}
-              <button type="button" className="btn" onClick={() => setDraftAoE(null)}>
-                Cancel AoE
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
       <div className="forge-row-between wrap gap-2">
         <div className="toolbar-group">
           <button
@@ -1674,6 +1729,47 @@ export function BattlemapModal({
             >
               Auto-Reveal {autoRevealFog ? 'ON' : 'OFF'}
             </button>
+          )}
+          {dynamicVision && !playerView && (
+            <>
+              <select
+                aria-label="Ambient light"
+                className="forge-input battlemap__input"
+                value={ambientLight}
+                onChange={(e) => onUpdateMapSettings({ ambientLight: e.target.value as AmbientLight })}
+              >
+                {AMBIENT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {onToggleMapLight && (
+                <select
+                  aria-label="Map light brush"
+                  className="forge-input battlemap__input"
+                  value={mode === 'light' ? lightBrushId : ''}
+                  onChange={(e) => {
+                    const v = LIGHT_BRUSHES.find((b) => b.id === e.target.value);
+                    if (!v) return;
+                    setLightBrushId(v.id);
+                    setMode('light');
+                  }}
+                >
+                  <option value="">Light brush...</option>
+                  {LIGHT_BRUSHES.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {(mapLights?.length ?? 0) > 0 && onClearMapLights && (
+                <button type="button" className="btn" onClick={onClearMapLights}>
+                  Clear Lights ({mapLights?.length})
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -1721,167 +1817,6 @@ export function BattlemapModal({
 
       {showCalibrate && (
         <div className="subpanel forge-stack battlemap__subpanel">
-          {(resolvedActions.length > 0 || draftAoE) && (
-        <div className="subpanel forge-row-between wrap gap-2">
-          {resolvedActions.length > 0 && (
-            <div className="forge-row wrap gap-2">
-              <select
-                aria-label="Choose attack or spell on battlemap"
-                className="forge-input battlemap__input"
-                value={selectedAction?.id ?? ''}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setSelectedActionId(nextId);
-                  const act = resolvedActions.find((a) => a.id === nextId);
-                  const aoe = act ? parseAoeFromActivity(act) : null;
-                  if (act && aoe) {
-                    setDraftAoE({
-                      kind: aoe.kind,
-                      radiusFeet: aoe.radiusFeet,
-                      x: Math.floor(cols / 2),
-                      y: Math.floor(rows / 2),
-                      angleDeg: 0,
-                      activity: act,
-                    });
-                  }
-                }}
-              >
-                {resolvedActions.map((act) => (
-                  <option key={act.id} value={act.id}>
-                    {act.name}
-                    {act.computedAttackBonus !== null
-                      ? ` (+${act.computedAttackBonus})`
-                      : act.computedSaveDc !== null
-                        ? ` (DC ${act.computedSaveDc})`
-                        : ''}
-                  </option>
-                ))}
-              </select>
-              {selectedAction && !draftAoE && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const aoe = parseAoeFromActivity(selectedAction);
-                    if (aoe) {
-                      setDraftAoE({
-                        kind: aoe.kind,
-                        radiusFeet: aoe.radiusFeet,
-                        x: Math.floor(cols / 2),
-                        y: Math.floor(rows / 2),
-                        angleDeg: 0,
-                        activity: selectedAction,
-                      });
-                      return;
-                    }
-                    onTriggerActivity?.(selectedAction);
-                  }}
-                >
-                  {parseAoeFromActivity(selectedAction)
-                    ? 'Place AoE'
-                    : selectedTargetIds.length > 0
-                      ? `Attack / Cast (${selectedTargetIds.length})`
-                      : 'Use / Cast'}
-                </button>
-              )}
-              {onDashCombatant && (
-                <button
-                  type="button"
-                  className="pill"
-                  onClick={() =>
-                    onDashCombatant(
-                      selectedToken && !playerView ? selectedToken.id : ownedCharacterId
-                    )
-                  }
-                  title="Take the Dash action (doubles movement speed this turn)"
-                >
-                  Dash (2× Move)
-                </button>
-              )}
-              {onSetCombatantLight && selectedToken && (!playerView || selectedToken.id === ownedCharacterId) && (
-                <select
-                  aria-label="Token light emitter"
-                  className="forge-input battlemap__input"
-                  value={
-                    !selectedToken.lightBrightFeet
-                      ? 'none'
-                      : selectedToken.lightBrightFeet >= 60
-                        ? 'daylight'
-                        : 'torch'
-                  }
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
-                    else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
-                    else onSetCombatantLight(selectedToken.id, 0, 0);
-                  }}
-                >
-                  <option value="none">Light: Off</option>
-                  <option value="torch">Light: Torch (20/40 ft)</option>
-                  <option value="daylight">Light: Daylight (60/120 ft)</option>
-                </select>
-              )}
-            </div>
-          )}
-          {draftAoE && (
-            <div className="forge-row wrap gap-2">
-              <span className="badge tabular">
-                {draftAoE.kind.toUpperCase()} {draftAoE.radiusFeet}ft • Hits {aoeHitCombatants.length}
-                {aoeHitCombatants.length > 0
-                  ? `: ${aoeHitCombatants.map((c) => c.name).join(', ')}`
-                  : ''}
-              </span>
-              {(draftAoE.kind === 'cone' || draftAoE.kind === 'line') && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    setDraftAoE((prev) =>
-                      prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
-                    )
-                  }
-                >
-                  ↻ 45°
-                </button>
-              )}
-              {draftAoE.activity && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const hitIds = aoeHitCombatants.map((c) => c.id);
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
-                    if (hitIds.length > 0) {
-                      onSetTargets?.(hitIds);
-                    }
-                    onTriggerActivity?.(draftAoE.activity!, undefined, false, hitIds);
-                    setDraftAoE(null);
-                  }}
-                >
-                  Apply AoE ({aoeHitCombatants.length})
-                </button>
-              )}
-              {!draftAoE.activity && aoeHitCombatants.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    onSetTargets?.(aoeHitCombatants.map((c) => c.id));
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
-                    setDraftAoE(null);
-                  }}
-                >
-                  Target Inside ({aoeHitCombatants.length})
-                </button>
-              )}
-              <button type="button" className="btn" onClick={() => setDraftAoE(null)}>
-                Cancel AoE
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
       <div className="forge-row-between wrap gap-2">
             <div className="forge-row wrap">
               <select

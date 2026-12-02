@@ -21,6 +21,8 @@ export const WIDGET_LABELS: Record<WidgetId, string> = {
   inventory: 'My Inventory & Coins',
   party_inventory: 'Party Shared Inventory',
   features_notes: 'Features & Notes',
+  description: 'Description & Appearance',
+  companions: 'Companions & Familiars',
   combat_tracker: 'Encounter & Turn Tracker',
   mini_vtt: 'Tactical Mini VTT',
   dice_console: 'Dice & Combat Log',
@@ -61,6 +63,8 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
       ['features_notes', 6, 'compact'],
       ['mini_vtt', 6, 'compact', false],
       ['dice_console', 12, 'compact', false],
+      ['description', 6, 'compact', false],
+      ['companions', 6, 'compact', false],
     ]),
   },
   {

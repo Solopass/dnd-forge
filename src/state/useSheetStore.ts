@@ -15,6 +15,7 @@ import { useSpellListActions } from './store/spell-lists';
 import { useBuilderActions } from './store/builders';
 import { useSheetRefreshActions } from './store/sheet-refresh';
 import { useGameLogActions } from './store/game-log';
+import { useCompanionActions } from './store/companions';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -34,6 +35,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const builders = useBuilderActions(core, { addCompendiumItemToSheet: contentImport.addCompendiumItemToSheet });
   const sheetRefresh = useSheetRefreshActions(core);
   const gameLog = useGameLogActions(core);
+  const companions = useCompanionActions(core);
 
   return {
     rawChar: core.rawChar,
@@ -184,6 +186,10 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     updateSpeeds: character.updateSpeeds,
     updateStructuredProficiencies: character.updateStructuredProficiencies,
     updateDetails: character.updateDetails,
+    addCompanion: companions.addCompanion,
+    removeCompanion: companions.removeCompanion,
+    adjustCompanionHp: companions.adjustCompanionHp,
+    addCompanionToEncounter: companions.addCompanionToEncounter,
     updateItemContainer: character.updateItemContainer,
     updateItemMagic: character.updateItemMagic,
     simplifyCurrency: character.simplifyCurrency,

@@ -18,6 +18,8 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
   } = ui;
   const {
     combatDrawerNode,
+    descriptionNode,
+    companionsNode,
     sharedBattlemapProps,
     triggerActivity,
   } = panels;
@@ -63,6 +65,8 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         onOpenGearDrawer={() => setGearOpen(true)}
         encounter={store.encounter}
         combatDrawerNode={combatDrawerNode}
+        descriptionNode={descriptionNode}
+        companionsNode={companionsNode}
         miniVttNode={
           <Suspense fallback={null}>
             <BattlemapModal isOpen embedded onClose={() => {}} {...sharedBattlemapProps} />

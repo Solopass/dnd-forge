@@ -66,6 +66,8 @@ interface ModularCanvasProps {
   encounter: CombatEncounterState;
   combatDrawerNode: ReactNode;
   miniVttNode: ReactNode;
+  descriptionNode?: ReactNode;
+  companionsNode?: ReactNode;
   consoleLines: Array<{ id: string; text: string; tone: string }>;
   isPlayerRole?: boolean;
   campaign?: CampaignRecord;
@@ -118,6 +120,8 @@ export function ModularCanvas({
   encounter,
   combatDrawerNode,
   miniVttNode,
+  descriptionNode,
+  companionsNode,
   consoleLines,
   isPlayerRole = false,
   campaign,
@@ -721,6 +725,12 @@ export function ModularCanvas({
           </div>
         );
       }
+
+      case 'description':
+        return <div className="modular-canvas__div-4">{descriptionNode}</div>;
+
+      case 'companions':
+        return <div className="modular-canvas__div-4">{companionsNode}</div>;
 
       case 'combat_tracker':
         return <div className="modular-canvas__div-4">{combatDrawerNode}</div>;

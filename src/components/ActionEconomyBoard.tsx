@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { ActionEconomy, ActiveBuffState, RollMode } from '../types/core';
 import type { RollCheckInput } from '../state/store/activities';
@@ -6,7 +6,7 @@ import { UiMode } from '../engine/ui-mode';
 import { resolveConditionRollMode } from '../engine/conditions';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
-import { BackpackIcon, ScrollIcon, SparklesIcon, SwordsIcon } from './Icons';
+import { BackpackIcon, BookIcon, HeartIcon, ScrollIcon, SparklesIcon, SwordsIcon } from './Icons';
 import { InventoryHub } from './InventoryHub';
 import { CampaignRecord } from '../types/campaign';
 import { ItemCategory } from '../types/compendium';
@@ -42,6 +42,9 @@ interface ActionEconomyBoardProps {
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
   onInspectItem?: (itemId: string) => void;
   onOpenCompendium?: (category: ItemCategory) => void;
+  /** Editable Description panel and Companions panel (built once in app/panels.tsx); shown as tabs in the classic layout and as sections in the unified one. */
+  descriptionNode?: ReactNode;
+  companionsNode?: ReactNode;
 }
 
 const ECONOMY_SECTIONS: Array<{ key: Exclude<ActionEconomy, 'special'>; label: string }> = [
@@ -117,8 +120,10 @@ export function ActionEconomyBoard({
   onInspectItem,
   onOpenCompendium,
   onLog,
+  descriptionNode,
+  companionsNode,
 }: ActionEconomyBoardProps) {
-  const [beyondTab, setBeyondTab] = useState<'actions' | 'spells' | 'inventory' | 'features'>('actions');
+  const [beyondTab, setBeyondTab] = useState<'actions' | 'spells' | 'inventory' | 'features' | 'description' | 'companions'>('actions');
   const [filter, setFilter] = useState<'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration'>('all');
   const [search, setSearch] = useState('');
   const [spellbookFilter, setSpellbookFilter] = useState<'all' | 'prepared'>('all');
@@ -325,6 +330,8 @@ export function ActionEconomyBoard({
               ['spells', 'Spells', <SparklesIcon key="i-s" size={13} />],
               ['inventory', 'Inventory', <BackpackIcon key="i-i" size={13} />],
               ['features', 'Features & Notes', <ScrollIcon key="i-f" size={13} />],
+              ['description', 'Description', <BookIcon key="i-d" size={13} />],
+              ['companions', 'Companions', <HeartIcon key="i-c" size={13} />],
             ] as const
           ).map(([key, label, icon]) => (
             <button
@@ -925,6 +932,9 @@ export function ActionEconomyBoard({
         );
       })()}
 
+      {layoutVariant === 'classic' && beyondTab === 'description' && descriptionNode}
+      {layoutVariant === 'classic' && beyondTab === 'companions' && companionsNode}
+
       {(layoutVariant === 'unified' || beyondTab === 'actions') && (() => {
         const allAvailable = [
           ...sheet.actionsByEconomy.action,
@@ -969,6 +979,19 @@ export function ActionEconomyBoard({
           </section>
         );
       })}
+
+      {layoutVariant === 'unified' && companionsNode && (
+        <details className="card unified-extra">
+          <summary className="forge-section-label clickable">COMPANIONS &amp; FAMILIARS</summary>
+          {companionsNode}
+        </details>
+      )}
+      {layoutVariant === 'unified' && descriptionNode && (
+        <details className="card unified-extra">
+          <summary className="forge-section-label clickable">DESCRIPTION</summary>
+          {descriptionNode}
+        </details>
+      )}
     </main>
   );
 }

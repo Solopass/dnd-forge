@@ -197,6 +197,8 @@
 .fix-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .fix-field > span { color: var(--text-muted); }
 .fix-form__text { resize: vertical; min-height: 90px; font-family: inherit; }
+.forge-textarea { resize: vertical; min-height: 64px; font-family: inherit; }
+.unified-extra > summary { padding: 6px 2px; }
 .fix-form__activity { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; }
 .fix-form__activity legend { font-size: 12px; font-weight: 700; padding: 0 4px; }
 .fix-form__error { color: var(--accent-red, #f85149); }

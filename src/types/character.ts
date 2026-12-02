@@ -8,6 +8,7 @@ import {
   WeaponMastery,
 } from './core';
 import { Activity, CompendiumEntity } from './compendium';
+import type { CombatantNode } from './combat';
 import type { CarryLoad } from '../engine/encumbrance';
 
 export interface ClassLevel {
@@ -50,6 +51,15 @@ export interface CharacterOverrides {
   spellAttackBonus?: number | null;
   skills?: Partial<Record<SkillKey, number | null>>;
   saves?: Partial<Record<AbilityKey, number | null>>;
+}
+
+export type CompanionKind = 'companion' | 'familiar' | 'summon';
+
+/** An animal companion, familiar or summoned creature kept on the sheet (see `engine/companions.ts`). */
+export interface Companion {
+  id: string;
+  kind: CompanionKind;
+  node: CombatantNode;
 }
 
 export interface RawCharacterState {
@@ -117,6 +127,7 @@ export interface RawCharacterState {
     tools: string[];
     languages: string[];
   };
+  companions?: Companion[];
   details?: {
     alignment?: string;
     size?: string;

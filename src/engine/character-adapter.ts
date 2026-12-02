@@ -1,6 +1,7 @@
 import type { RawCharacterState, ResourcePool } from '../types/character';
 import type { CompendiumEntity } from '../types/compendium';
 import type { AbilityKey, RecoveryTrigger, Ruleset, SkillKey } from '../types/core';
+import { sanitizeCompanions } from './companions';
 
 const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS: SkillKey[] = [
@@ -128,6 +129,12 @@ export function normalizeIncomingCharacter(
       items: Array.isArray(raw.items) ? (raw.items as CompendiumEntity[]) : [],
       overrides: isObj(raw.overrides) ? (raw.overrides as RawCharacterState['overrides']) : {},
     };
+    // optional parts added later: kept only when they are the right shape
+    const companions = sanitizeCompanions(raw.companions);
+    if (companions) character.companions = companions;
+    else delete character.companions;
+    if (character.details && typeof character.details.appearance !== 'string') delete character.details.appearance;
+    else if (character.details?.appearance) character.details.appearance = character.details.appearance.slice(0, 6000);
     return { character, problems, warnings };
   }
 

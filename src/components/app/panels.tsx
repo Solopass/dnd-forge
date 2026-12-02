@@ -3,6 +3,8 @@ import { makePrintRequest } from '../../engine/print-model';
 import { HOMEBREW_LISTS_PACK_ID } from '../../engine/spell-list-editor';
 import { VitalsColumn } from '../VitalsColumn';
 import { ActionEconomyBoard } from '../ActionEconomyBoard';
+import { CharacterDescriptionPanel } from '../CharacterDescriptionPanel';
+import { CompanionsPanel } from '../CompanionsPanel';
 import { SummonCombatDrawer } from '../SummonCombatDrawer';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
@@ -74,8 +76,37 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     />
   );
 
+  const descriptionNode = (
+    <CharacterDescriptionPanel
+      characterId={store.rawChar.id}
+      details={store.rawChar.details}
+      onUpdate={store.updateDetails}
+    />
+  );
+
+  const companionsNode = (
+    <CompanionsPanel
+      companions={store.rawChar.companions ?? []}
+      monsters={store.effectiveCompendium.filter((e) => e.category === 'monster' && Boolean(e.monsterMeta))}
+      inEncounterIds={
+        new Set(
+          (store.rawChar.companions ?? [])
+            .filter((c) => store.encounter.combatants.some((x) => x.id.startsWith(`${c.id}-enc-`)))
+            .map((c) => c.id)
+        )
+      }
+      onAdd={store.addCompanion}
+      onRemove={store.removeCompanion}
+      onAdjustHp={store.adjustCompanionHp}
+      onAddToEncounter={store.addCompanionToEncounter}
+      onTriggerActivity={(name, act, targetIds) => store.triggerCombatantActivity(name, act, targetIds)}
+    />
+  );
+
   const actionBoardNode = (
     <ActionEconomyBoard
+      descriptionNode={descriptionNode}
+      companionsNode={companionsNode}
       sheet={store.resolvedSheet}
       rawChar={store.rawChar}
       layoutVariant={uiMode}
@@ -354,6 +385,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     triggerActivity,
     rollCheck: store.rollCheck,
     vitalsNode,
+    descriptionNode,
+    companionsNode,
     actionBoardNode,
     combatDrawerNode,
     rightSlotNode,

@@ -9,6 +9,8 @@ export type WidgetId =
   | 'inventory'
   | 'party_inventory'
   | 'features_notes'
+  | 'description'
+  | 'companions'
   | 'combat_tracker'
   | 'mini_vtt'
   | 'dice_console'

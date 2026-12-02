@@ -35,3 +35,55 @@ describe('level-up class choices', () => {
     expect(h.result.current.rawChar.skillProficiencies.athletics).toBe(0);
   });
 });
+
+describe('companions on the sheet', () => {
+  it('adds a creature from the compendium, tracks its hit points, and rolls make cards', async () => {
+    const h = await setupStore();
+    const wolf = h.result.current.compendium.find((e) => e.category === 'monster' && e.monsterMeta && e.activities.some((a) => a.attackBonusFormula));
+    expect(wolf).toBeTruthy();
+    act(() => h.result.current.addCompanion({ kind: 'companion', monsterId: wolf!.id, name: 'Rex' }));
+    const comp = h.result.current.rawChar.companions![0]!;
+    expect(comp.node.name).toBe('Rex');
+    expect(comp.node.hp.max).toBe(wolf!.monsterMeta!.hp);
+
+    act(() => h.result.current.adjustCompanionHp(comp.id, -3));
+    expect(h.result.current.rawChar.companions![0]!.node.hp.current).toBe(wolf!.monsterMeta!.hp - 3);
+
+    const attack = comp.node.actions!.find((a) => a.attackBonusFormula)!;
+    act(() => h.result.current.triggerCombatantActivity('Rex', attack));
+    const rolled = h.result.current.consoleLines.filter((l) => l.text.includes('Rex'));
+    expect(rolled.some((l) => l.card && l.visibility !== 'dm_hidden')).toBe(true);
+  });
+
+  it('adds a custom creature, drops it into the encounter once, and removes it', async () => {
+    const h = await setupStore();
+    act(() => h.result.current.addCompanion({ kind: 'familiar', name: 'Pip', ac: 12, hp: 1 }));
+    const comp = h.result.current.rawChar.companions![0]!;
+    act(() => h.result.current.addCompanionToEncounter(comp.id));
+    act(() => h.result.current.addCompanionToEncounter(comp.id));
+    const inEnc = h.result.current.encounter.combatants.filter((c) => c.id.startsWith(`${comp.id}-enc-`));
+    expect(inEnc).toHaveLength(1);
+    expect(inEnc[0]!.ownerId).toBe(h.result.current.rawChar.id);
+    act(() => h.result.current.removeCompanion(comp.id));
+    expect(h.result.current.rawChar.companions).toBeUndefined();
+  });
+
+  it('refuses a creature without a statblock', async () => {
+    const h = await setupStore();
+    const spell = h.result.current.compendium.find((e) => e.category === 'spell')!;
+    act(() => h.result.current.addCompanion({ kind: 'summon', monsterId: spell.id }));
+    expect(h.result.current.rawChar.companions).toBeUndefined();
+  });
+});
+
+describe('description details', () => {
+  it('saves appearance and other fields through updateDetails and clears them again', async () => {
+    const h = await setupStore();
+    act(() => h.result.current.updateDetails({ appearance: 'Silver braid, ink-stained fingers.', age: '41' }));
+    expect(h.result.current.rawChar.details?.appearance).toBe('Silver braid, ink-stained fingers.');
+    expect(h.result.current.rawChar.details?.age).toBe('41');
+    act(() => h.result.current.updateDetails({ appearance: undefined }));
+    expect(h.result.current.rawChar.details?.appearance).toBeUndefined();
+    expect(h.result.current.rawChar.details?.age).toBe('41');
+  });
+});

@@ -5,6 +5,8 @@ import {
   type PackSubclassDefinition,
   type PackSubclassResourceRule,
 } from '../types/pack';
+import { parseDecks, type DeckDef } from './card-decks';
+import { parseRollTables, type RollTable } from './roll-tables';
 
 /** Pure pack helpers: manifest parsing, glob expansion, legacy (v0) conversion, ids, the Free5e tree adapter. */
 
@@ -195,6 +197,19 @@ export function parsePackManifest(raw: unknown): ManifestResult {
     }
   }
 
+  let rollTables: RollTable[] | undefined;
+  if (o.rollTables !== undefined) {
+    const parsedTables = parseRollTables(o.rollTables);
+    errors.push(...parsedTables.errors);
+    if (parsedTables.tables.length > 0) rollTables = parsedTables.tables;
+  }
+  let decks: DeckDef[] | undefined;
+  if (o.decks !== undefined) {
+    const parsedDecks = parseDecks(o.decks);
+    errors.push(...parsedDecks.errors);
+    if (parsedDecks.decks.length > 0) decks = parsedDecks.decks;
+  }
+
   if (errors.length > 0) return { ok: false, errors };
 
   const manifest: PackManifest = {
@@ -212,6 +227,8 @@ export function parsePackManifest(raw: unknown): ManifestResult {
     ...(campaign ? { campaign } : {}),
     ...(subclasses && subclasses.length > 0 ? { subclasses } : {}),
     ...(spellLists && Object.keys(spellLists).length > 0 ? { spellLists } : {}),
+    ...(rollTables ? { rollTables } : {}),
+    ...(decks ? { decks } : {}),
   };
   return { ok: true, manifest };
 }

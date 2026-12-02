@@ -1,3 +1,5 @@
+import type { DeckDef } from '../engine/card-decks';
+import type { RollTable } from '../engine/roll-tables';
 import type { RecoveryTrigger } from './core';
 
 /** Pack format v1: the `pack.json` at the root of a pack repo. */
@@ -44,6 +46,10 @@ export interface PackManifest {
   subclasses?: PackSubclassDefinition[];
   /** Optional class spell list extensions (e.g. `{ artificer: ["cure-wounds", ...] }`). */
   spellLists?: Record<string, string[]>;
+  /** Optional rollable tables (`{ name, formula?, rows: [{ weight?, text }] }`). */
+  rollTables?: RollTable[];
+  /** Optional card decks (`{ name, cards: ["name" | { name, text?, count? }] }`). */
+  decks?: DeckDef[];
 }
 
 /** A pack that is installed in this browser (the Dexie `packs` table). */
@@ -65,4 +71,6 @@ export interface InstalledPack {
   managedByCampaign?: boolean;
   subclasses?: PackSubclassDefinition[];
   spellLists?: Record<string, string[]>;
+  rollTables?: RollTable[];
+  decks?: DeckDef[];
 }

@@ -9,6 +9,7 @@ import { splitMarkdownBlocks } from './content-converter';
 import { normalizeIncomingCharacter, type ClassLookup } from './character-adapter';
 import { buildCharacterFromDdbFields } from './ddb-pdf-importer';
 import { assignPackIdentity, convertLegacyManifest, expandGlobs, guessCategoryFromPath, isGlob, parsePackManifest } from './pack-manifest';
+import { parseRollTables } from './roll-tables';
 import {
   dedupeProcessedIds,
   normalizeFormula,
@@ -872,6 +873,7 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
   let inlineEntities: unknown[] = [];
   let inlineCharacters: unknown[] = [];
 
+  const manifestWarnings: string[] = [];
   const parseJsonFile = (path: string): unknown => {
     try {
       return JSON.parse((files[path] ?? '').replace(/^﻿/, '')) as unknown;
@@ -894,6 +896,8 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
         content = parsed.manifest.content;
         requires = parsed.manifest.requires;
         characterPatterns = parsed.manifest.characters;
+        // a table whose weights do not fill its dice formula still installs, but the author should know
+        manifestWarnings.push(...parseRollTables((raw as Record<string, unknown>).rollTables).warnings);
       } else problems.push(...parsed.errors);
     }
   } else if (files['campaign-pack.json'] !== undefined) {
@@ -914,7 +918,7 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
     content = paths.filter((p) => /\.(json|md|markdown|csv|tsv|txt)$/i.test(p));
   }
 
-  const warnings: string[] = [];
+  const warnings: string[] = [...manifestWarnings];
   const expand = (patterns: string[], field: string): string[] => {
     const out: string[] = [];
     for (const pattern of patterns) {

@@ -31,7 +31,7 @@ describe('roll cards', () => {
 
   it('merges an attack and a damage roll into one card and writes a plain fallback', () => {
     const atk = rollCardFromResult('Longsword Attack', evaluateDiceExpression('1d20+5', 'normal'));
-    const merged = mergeAttackDamage({ ...atk, total: 17, crit: false }, { formula: '1d8+3', total: 8, type: 'slashing' });
+    const merged = mergeAttackDamage({ ...atk, total: 17, crit: false, fumble: false }, { formula: '1d8+3', total: 8, type: 'slashing' });
     expect(merged.damage).toEqual([{ formula: '1d8+3', total: 8, type: 'slashing' }]);
     expect(rollCardText(merged)).toBe('Longsword Attack: 17 — 8 slashing damage');
   });

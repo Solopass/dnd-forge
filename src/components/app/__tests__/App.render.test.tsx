@@ -14,7 +14,8 @@ import { ACTIVE_LAYOUT_STORAGE_KEY, BUILTIN_LAYOUT_PRESETS } from '../../../engi
 
 // Startup hydration + lazy chunks + settle() can take well over Vitest's default 5 s on a
 // cold or busy machine; give each test room so a slow run fails as a mismatch, not a timeout.
-vi.setConfig({ testTimeout: 30_000 });
+// each test renders the whole app with the ~4,000-entry startup load; under a full parallel run that can pass 30 s
+vi.setConfig({ testTimeout: 60_000 });
 
 const FIXED_NOW = new Date('2026-01-15T12:00:00Z');
 

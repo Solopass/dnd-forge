@@ -7,6 +7,7 @@ import {
   getMergedSubclassPresets,
   spellOnClassList,
 } from '../engine/classes';
+import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot } from '../engine/class-choices';
 import { InstalledPack } from '../types/pack';
 import { dedupeCompendium, normalizeEntityName } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
@@ -15,7 +16,8 @@ import { computeAbilityModifier, computeEffectiveCasterLevel } from '../engine/r
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { LevelUpPlanInput } from '../state/useSheetStore';
 import { RawCharacterState } from '../types/character';
-import { AbilityKey } from '../types/core';
+import { AbilityKey, SkillKey } from '../types/core';
+import { ClassChoicesSection } from './ClassChoicesSection';
 import { ModalDialog } from './ModalDialog';
 
 interface LevelUpModalProps {
@@ -60,6 +62,8 @@ export function LevelUpModal({
   const [spellFilter, setSpellFilter] = useState('');
   const [showAllClassSpells, setShowAllClassSpells] = useState(false);
   const [matchCharRulesetOnly, setMatchCharRulesetOnly] = useState(false);
+  const [choiceEntityIds, setChoiceEntityIds] = useState<string[]>([]);
+  const [expertiseSkills, setExpertiseSkills] = useState<SkillKey[]>([]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -73,6 +77,8 @@ export function LevelUpModal({
     setSpellFilter('');
     setShowAllClassSpells(false);
     setMatchCharRulesetOnly(false);
+    setChoiceEntityIds([]);
+    setExpertiseSkills([]);
   }, [isOpen, character.id]);
 
   const classDef = getClassDefinition(selectedClass) ?? CLASS_DEFINITIONS[0]!;
@@ -107,6 +113,10 @@ export function LevelUpModal({
   );
   const needsSubclassPrompt = !existingEntry?.subclassName && subclasses.length > 0 && newClassLevel >= 2;
   const showAsi = isAsiLevel(selectedClass, newClassLevel);
+  const choiceSlots = useMemo(
+    () => choiceSlotsForLevel(selectedClass, newClassLevel, character.ruleset),
+    [selectedClass, newClassLevel, character.ruleset]
+  );
 
   const allPackEntities = useMemo(() => {
     const map = new Map(BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).map((e) => [e.id, e]));
@@ -187,6 +197,23 @@ export function LevelUpModal({
       .slice(0, 24);
   }, [allPackEntities, ownedIds, selectedClass, effectiveSub, matchCharRulesetOnly, character.ruleset]);
 
+  const toggleChoiceEntity = (id: string, kind: ChoiceSlot['kind'], limit: number) => {
+    setChoiceEntityIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      const sameKind = prev.filter((pid) => {
+        const e = allPackEntities.find((x) => x.id === pid);
+        return e ? choiceOptionKey(kind, e) !== null : false;
+      });
+      return sameKind.length >= limit ? prev : [...prev, id];
+    });
+  };
+
+  const toggleExpertiseSkill = (skill: SkillKey, limit: number) => {
+    setExpertiseSkills((prev) =>
+      prev.includes(skill) ? prev.filter((x) => x !== skill) : prev.length >= limit ? prev : [...prev, skill]
+    );
+  };
+
   const toggleSpell = (id: string) => {
     setSelectedSpellIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -225,6 +252,8 @@ export function LevelUpModal({
       applySubclassGrants: needsSubclassPrompt && Boolean(effectiveSub) && applyGrants,
       abilityIncreases,
       bonusEntityIds,
+      choiceEntityIds: choiceEntityIds.length > 0 ? choiceEntityIds : undefined,
+      expertiseSkills: expertiseSkills.length > 0 ? expertiseSkills : undefined,
     });
     setSelectedSpellIds([]);
     setRolledHpDie(null);
@@ -255,6 +284,8 @@ export function LevelUpModal({
                 setSelectedClass(e.target.value);
                 setRolledHpDie(null);
                 setSubclassInput('');
+                setChoiceEntityIds([]);
+                setExpertiseSkills([]);
               }}
             >
               {CLASS_DEFINITIONS.map((def) => {
@@ -319,6 +350,17 @@ export function LevelUpModal({
             </label>
           </div>
         )}
+
+        <ClassChoicesSection
+          title={`CLASS CHOICES (${selectedClass.toUpperCase()} LEVEL ${newClassLevel})`}
+          slots={choiceSlots}
+          pool={allPackEntities}
+          sheet={character}
+          skillProficiencies={character.skillProficiencies}
+          selection={{ entityIds: choiceEntityIds, expertiseSkills }}
+          onToggleEntity={toggleChoiceEntity}
+          onToggleSkill={toggleExpertiseSkill}
+        />
 
         {showAsi && (
           <div className="card forge-stack">

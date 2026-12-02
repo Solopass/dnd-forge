@@ -1,6 +1,7 @@
 import { FormEvent, useMemo, useRef, useState } from 'react';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from '../engine/backgrounds';
 import { CLASS_DEFINITIONS, getSubclassPresets, NewCharacterPresetInput } from '../engine/classes';
+import { choiceOptionKey, choiceSlotsUpToLevel, ChoiceSlot } from '../engine/class-choices';
 import { evaluateDiceExpression } from '../engine/dice';
 import {
   canAdjustPointBuy,
@@ -9,8 +10,9 @@ import {
   POINT_BUY_BUDGET,
 } from '../engine/point-buy';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
-import { AbilityKey, Ruleset } from '../types/core';
+import { AbilityKey, Ruleset, SkillKey } from '../types/core';
 import { CompendiumEntity } from '../types/compendium';
+import { ClassChoicesSection } from './ClassChoicesSection';
 import { ModalDialog } from './ModalDialog';
 
 interface NewCharacterModalProps {
@@ -47,6 +49,8 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
   });
 
   const [extraEntityIds, setExtraEntityIds] = useState<string[]>([]);
+  const [choiceEntityIds, setChoiceEntityIds] = useState<string[]>([]);
+  const [expertiseSkills, setExpertiseSkills] = useState<SkillKey[]>([]);
   const [compFilterCat, setCompFilterCat] = useState<'spell' | 'weapon' | 'armor' | 'gear' | 'feat'>('spell');
   const [compSearch, setCompSearch] = useState('');
   const isSubmittingRef = useRef(false);
@@ -88,6 +92,40 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
       .slice(0, 50);
   }, [allCompEntities, compFilterCat, ruleset, compSearch]);
 
+  const choiceSlots = useMemo(
+    () => choiceSlotsUpToLevel(className, level, ruleset),
+    [className, level, ruleset]
+  );
+  // skills the new character will be proficient in (class defaults + background), before Expertise
+  const startingSkills = useMemo(() => {
+    const prof = {} as Record<SkillKey, 0 | 0.5 | 1 | 2>;
+    for (const sk of [...selectedClass.defaultSkills, ...selectedBackground.skills]) prof[sk] = 1;
+    return prof;
+  }, [selectedClass, selectedBackground]);
+  const choicePreviewSheet = useMemo(() => ({ items: [], ruleset }), [ruleset]);
+
+  const resetChoices = () => {
+    setChoiceEntityIds([]);
+    setExpertiseSkills([]);
+  };
+
+  const toggleChoiceEntity = (id: string, kind: ChoiceSlot['kind'], limit: number) => {
+    setChoiceEntityIds((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      const sameKind = prev.filter((pid) => {
+        const e = allCompEntities.find((x) => x.id === pid);
+        return e ? choiceOptionKey(kind, e) !== null : false;
+      });
+      return sameKind.length >= limit ? prev : [...prev, id];
+    });
+  };
+
+  const toggleExpertiseSkill = (skill: SkillKey, limit: number) => {
+    setExpertiseSkills((prev) =>
+      prev.includes(skill) ? prev.filter((x) => x !== skill) : prev.length >= limit ? prev : [...prev, skill]
+    );
+  };
+
   const rollAbilities = () => {
     const next: Record<AbilityKey, number> = {
       str: evaluateDiceExpression('4d6kh3', 'normal').total,
@@ -122,8 +160,10 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
         avatarUrl: avatarUrl.trim() || undefined,
         alignment: alignment.trim() || undefined,
         baseAbilities: activeAbilities,
-        extraEntityIds,
+        extraEntityIds: [...extraEntityIds, ...choiceEntityIds],
+        expertiseSkills: expertiseSkills.length > 0 ? expertiseSkills : undefined,
       });
+      resetChoices();
       setName('');
       setSubclassName('');
       setAvatarUrl('');
@@ -189,7 +229,10 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
                       key={rs}
                       type="button"
                       className={`pill ${ruleset === rs ? 'active' : ''}`}
-                      onClick={() => setRuleset(rs)}
+                      onClick={() => {
+                        setRuleset(rs);
+                        resetChoices();
+                      }}
                     >
                       5e ({rs})
                     </button>
@@ -207,6 +250,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
                   onChange={(e) => {
                     setClassName(e.target.value);
                     setSubclassName('');
+                    resetChoices();
                   }}
                 >
                   {CLASS_DEFINITIONS.map((c) => (
@@ -256,7 +300,10 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
                   min={1}
                   max={20}
                   value={level}
-                  onChange={(e) => setLevel(Math.max(1, Math.min(20, Number.parseInt(e.target.value, 10) || 1)))}
+                  onChange={(e) => {
+                    setLevel(Math.max(1, Math.min(20, Number.parseInt(e.target.value, 10) || 1)));
+                    resetChoices();
+                  }}
                   className="forge-input tabular"
                 />
               </label>
@@ -423,6 +470,19 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
               {selectedClass.unarmoredDefense ? selectedClass.unarmoredDefense.label : `d${selectedClass.hitDie} Hit Dice`}.
             </div>
           </div>
+        )}
+
+        {step === 'gear' && (
+          <ClassChoicesSection
+            title={`CLASS CHOICES (${className.toUpperCase()} LEVEL ${level})`}
+            slots={choiceSlots}
+            pool={allCompEntities}
+            sheet={choicePreviewSheet}
+            skillProficiencies={startingSkills}
+            selection={{ entityIds: choiceEntityIds, expertiseSkills }}
+            onToggleEntity={toggleChoiceEntity}
+            onToggleSkill={toggleExpertiseSkill}
+          />
         )}
 
         {step === 'gear' && (

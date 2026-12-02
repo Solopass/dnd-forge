@@ -600,6 +600,8 @@ export interface NewCharacterPresetInput {
   alignment?: string;
   baseAbilities?: Record<AbilityKey, number>;
   extraEntityIds?: string[];
+  /** Skills that start with Expertise (must be skills the class or background makes proficient). */
+  expertiseSkills?: SkillKey[];
 }
 
 const SPECIES_LANGUAGES: Record<string, string[]> = {
@@ -676,6 +678,10 @@ export function buildCharacterFromPreset(
   }
   for (const sk of background.skills) {
     char.skillProficiencies[sk] = 1;
+  }
+
+  for (const sk of input.expertiseSkills ?? []) {
+    if (char.skillProficiencies[sk] === 1) char.skillProficiencies[sk] = 2;
   }
 
   const totalCon = char.baseAbilities.con + char.bonusAbilities.con;

@@ -1,5 +1,5 @@
 import { ClassLevel } from '../../types/character';
-import { AbilityKey } from '../../types/core';
+import { AbilityKey, SkillKey } from '../../types/core';
 import type { GameLogKind, LogVisibility, RollCard } from '../../engine/game-log';
 
 export interface ConsoleLine {
@@ -54,4 +54,8 @@ export interface LevelUpPlanInput {
   applySubclassGrants?: boolean;
   abilityIncreases?: Partial<Record<AbilityKey, number>>;
   bonusEntityIds?: string[];
+  /** Class choices (fighting style, invocations, metamagic) picked in the level-up dialog. */
+  choiceEntityIds?: string[];
+  /** Skills that gain Expertise at this level (proficiency doubled). */
+  expertiseSkills?: SkillKey[];
 }

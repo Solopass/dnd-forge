@@ -886,7 +886,7 @@ export function useCharacterActions(core: StoreCore) {
         const existingNames = new Set(prev.items.map((i) => i.name.toLowerCase()));
         const additions: CompendiumEntity[] = [];
 
-        for (const eid of input.bonusEntityIds ?? []) {
+        for (const eid of [...(input.bonusEntityIds ?? []), ...(input.choiceEntityIds ?? [])]) {
           const found = allPackEntities.get(eid);
           if (!found || existingIds.has(found.id) || existingNames.has(found.name.toLowerCase())) continue;
           const clone = structuredClone(found);
@@ -918,11 +918,17 @@ export function useCharacterActions(core: StoreCore) {
           }
         }
 
+        const nextSkills = { ...prev.skillProficiencies };
+        for (const sk of input.expertiseSkills ?? []) {
+          if (nextSkills[sk] === 1) nextSkills[sk] = 2;
+        }
+
         const hpDelta = Math.max(1, Math.round(input.hpGain));
         return {
           ...prev,
           classes: nextClasses,
           bonusAbilities: nextBonusAbilities,
+          skillProficiencies: nextSkills,
           hp: {
             ...prev.hp,
             max: prev.hp.max + hpDelta,

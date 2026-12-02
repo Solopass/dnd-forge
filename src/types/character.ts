@@ -8,6 +8,7 @@ import {
   WeaponMastery,
 } from './core';
 import { Activity, CompendiumEntity } from './compendium';
+import type { CarryLoad } from '../engine/encumbrance';
 
 export interface ClassLevel {
   className: string;
@@ -131,6 +132,8 @@ export interface RawCharacterState {
     flaws?: string;
     allies?: string;
     backstory?: string;
+    /** Free text: what the character looks like (separate from the numbers above). */
+    appearance?: string;
   };
 }
 
@@ -207,6 +210,8 @@ export interface ResolvedCharacterSheet {
   exhaustion: number;
   inspiration: boolean;
   critThreshold: number;
+  /** Carry weight and the encumbrance level under the active house rule ('off' = untracked). */
+  carry: CarryLoad;
   conditions: string[];
   defenses: {
     resistances: string[];

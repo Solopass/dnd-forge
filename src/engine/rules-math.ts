@@ -8,6 +8,7 @@ import {
 import { displayItemName } from './magic-variants';
 import type { HouseRulesConfig } from './ruleset-config';
 import { computeSpellLimits } from './spell-limits';
+import { carryLevelLabel, computeCarryLoad } from './encumbrance';
 import {
   AcFormulaRule,
   Activity,
@@ -775,6 +776,21 @@ export function computeCharacterSheet(
     }
   }
 
+  const carry = computeCarryLoad(
+    raw.items,
+    raw.currency,
+    resolvedAbilities.str.score.final,
+    raw.details?.size,
+    houseRules?.encumbrance ?? 'off'
+  );
+  if (carry.speedPenalty > 0) {
+    speedModifiers.push({
+      id: 'encumbrance-speed',
+      source: carryLevelLabel(carry.level),
+      value: -carry.speedPenalty,
+    });
+  }
+
   const finalAcStat = raw.wildShapeForm
     ? {
         ...buildOverridable(raw.wildShapeForm.ac, [], raw.overrides.ac),
@@ -848,6 +864,15 @@ export function computeCharacterSheet(
     }
   }
 
+  if (carry.level === 'encumbered' || carry.level === 'heavy' || carry.level === 'over') {
+    conditionWarnings.push(
+      `${carryLevelLabel(carry.level)}: carrying ${Math.round(carry.total)} lb` +
+        (carry.speedPenalty > 0 ? `; -${carry.speedPenalty} ft Speed` : '') +
+        (carry.disadvantage ? '; Disadv. on ability checks, attack rolls and STR/DEX/CON saves' : '') +
+        '.'
+    );
+  }
+
   return {
     id: raw.id,
     name: raw.name,
@@ -902,6 +927,7 @@ export function computeCharacterSheet(
     exhaustion: raw.exhaustion,
     inspiration: Boolean(raw.inspiration),
     critThreshold,
+    carry,
     conditions: raw.conditions,
     defenses: {
       resistances: [...(raw.defenses?.resistances ?? [])],

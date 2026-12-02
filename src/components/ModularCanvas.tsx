@@ -674,6 +674,7 @@ export function ModularCanvas({
             items={rawChar.items}
             currency={rawChar.currency}
             attunementCount={sheet.attunementCount}
+            carry={sheet.carry}
             campaign={campaign ?? null}
             onToggleEquipped={onToggleEquipped}
             onToggleAttuned={onToggleAttuned}
@@ -695,6 +696,7 @@ export function ModularCanvas({
             items={rawChar.items}
             currency={rawChar.currency}
             attunementCount={sheet.attunementCount}
+            carry={sheet.carry}
             campaign={campaign ?? null}
             onToggleEquipped={onToggleEquipped}
             onToggleAttuned={onToggleAttuned}

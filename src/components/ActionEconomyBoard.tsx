@@ -759,6 +759,7 @@ export function ActionEconomyBoard({
             items={rawChar.items}
             currency={rawChar.currency}
             attunementCount={sheet.attunementCount}
+            carry={sheet.carry}
             campaign={campaign ?? null}
             onToggleEquipped={onToggleEquipped ?? (() => {})}
             onToggleAttuned={onToggleAttuned ?? (() => {})}

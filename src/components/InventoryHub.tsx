@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CampaignRecord } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
 import { CompendiumEntity, ItemCategory } from '../types/compendium';
+import { carryLevelLabel, CarryLoad } from '../engine/encumbrance';
 import { displayItemName } from '../engine/magic-variants';
 import { useSheetRefresh } from './SheetRefreshContext';
 
@@ -11,6 +12,8 @@ interface InventoryHubProps {
   items: CompendiumEntity[];
   currency?: RawCharacterState['currency'];
   attunementCount: number;
+  /** Carry weight under the encumbrance house rule; omitted or rule 'off' hides the readout. */
+  carry?: CarryLoad;
   campaign: CampaignRecord | null;
   onToggleEquipped: (id: string) => void;
   onToggleAttuned: (id: string) => void;
@@ -35,6 +38,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   items,
   currency,
   attunementCount,
+  carry,
   campaign,
   onToggleEquipped,
   onToggleAttuned,
@@ -115,6 +119,20 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             <div className="pill-row tabular text-sm">
               <span className="badge">Attuned {attunementCount}/3</span>
               <span className="badge">Purse {totalGpValue.toFixed(1)} gp</span>
+              {carry && carry.rule !== 'off' && (
+                <span
+                  className={`badge ${carry.level === 'over' || carry.level === 'heavy' ? 'badge--danger' : ''}`}
+                  title={`Carrying capacity ${carry.capacity} lb${
+                    carry.rule === 'variant' ? `; Encumbered over ${carry.encumberedAt} lb, Heavily over ${carry.heavyAt} lb` : ''
+                  }${carry.storedWeight > 0 ? `; ${carry.storedWeight} lb stored in extradimensional bags is not counted` : ''}`}
+                  data-testid="carry-load"
+                >
+                  {carry.level === 'light' || carry.level === 'none'
+                    ? 'Load'
+                    : carryLevelLabel(carry.level)}{' '}
+                  {Math.round(carry.total * 10) / 10} / {carry.capacity} lb
+                </span>
+              )}
             </div>
             <div className="forge-row gap-2">
               {onOpenCompendium && (

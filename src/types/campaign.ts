@@ -91,5 +91,7 @@ export interface CampaignRecord {
   packs: CampaignPack[];
   /** Older single-repo link (campaign-pack.json). Still read for old backups: it is migrated into `packs` on load. */
   externalRepo?: ExternalRepoConfig;
+  /** Where the cards of each deck are in this campaign (draw and discard piles), keyed by deck key (see `engine/table-tools.ts`). */
+  deckStates?: Record<string, import('../engine/card-decks').DeckState>;
   createdAt: string;
 }

@@ -128,6 +128,8 @@ export interface RawCharacterState {
     languages: string[];
   };
   companions?: Companion[];
+  /** One-click dice rolls shown in the Actions tab (see `engine/character-macros.ts`). */
+  macros?: import('../engine/character-macros').CharacterMacro[];
   details?: {
     alignment?: string;
     size?: string;

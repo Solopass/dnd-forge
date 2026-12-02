@@ -151,3 +151,43 @@ export function rowsFromText(text: string): { weight: number; text: string }[] {
 export function textFromRows(rows: readonly { weight: number; text: string }[]): string {
   return rows.map((r) => (r.weight > 1 ? `${r.weight}: ${r.text}` : r.text)).join('\n');
 }
+
+/** "One card per line" text -> deck cards. "3x Goblin" makes three copies; "Name | what it does" adds card text. */
+export function cardsFromText(text: string): Array<string | { name: string; text?: string; count?: number }> {
+  const out: Array<string | { name: string; text?: string; count?: number }> = [];
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t) continue;
+    const m = /^(\d{1,2})\s*x\s+(.+)$/i.exec(t);
+    const count = m ? Number.parseInt(m[1]!, 10) : 1;
+    const rest = m ? m[2]! : t;
+    const [name, ...desc] = rest.split('|');
+    const cardText = desc.join('|').trim();
+    if (!name?.trim()) continue;
+    if (count === 1 && !cardText) out.push(name.trim());
+    else out.push({ name: name.trim(), ...(cardText ? { text: cardText } : {}), ...(count > 1 ? { count } : {}) });
+  }
+  return out;
+}
+
+/** The inverse of `cardsFromText` for an existing deck (identical copies fold back into "Nx"). */
+export function textFromCards(cards: readonly { name: string; text?: string }[]): string {
+  const lines: string[] = [];
+  const index = new Map<string, number>();
+  const counts: number[] = [];
+  const keyed: Array<{ name: string; text?: string }> = [];
+  for (const c of cards) {
+    const k = `${c.name}\u0000${c.text ?? ''}`;
+    const at = index.get(k);
+    if (at === undefined) {
+      index.set(k, keyed.length);
+      keyed.push(c);
+      counts.push(1);
+    } else counts[at] = (counts[at] ?? 1) + 1;
+  }
+  keyed.forEach((c, i) => {
+    const n = counts[i] ?? 1;
+    lines.push(`${n > 1 ? `${n}x ` : ''}${c.name}${c.text ? ` | ${c.text}` : ''}`);
+  });
+  return lines.join('\n');
+}

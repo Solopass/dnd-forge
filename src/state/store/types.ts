@@ -37,6 +37,8 @@ export interface LogOptions {
   at?: number;
   /** Text sent to the table instead of `text` (e.g. without the DM's monster hit point numbers). */
   publicText?: string;
+  /** Show and save the line here without sending anything to the table (the caller sends its own message). */
+  localOnly?: boolean;
 }
 
 export interface ToastMessage {

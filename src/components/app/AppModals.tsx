@@ -25,7 +25,8 @@ import type { AppLayoutProps } from './types';
 import type { ContentFixApi } from '../ContentFixesReview';
 import type { PackApi } from '../PacksPanel';
 import type { SpellListApi } from '../SpellListEditor';
-import { HOMEBREW_LISTS_PACK_ID, isHomebrewListsPack } from '../../engine/spell-list-editor';
+import { HOMEBREW_LISTS_PACK_ID } from '../../engine/spell-list-editor';
+import { isHiddenPseudoPack } from '../../engine/table-tools';
 
 export function AppModals({ store, ui, panels }: AppLayoutProps) {
   const {
@@ -134,7 +135,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     },
   };
   const packApi: PackApi = {
-    packs: store.packs.filter((p) => !isHomebrewListsPack(p)),
+    packs: store.packs.filter((p) => !isHiddenPseudoPack(p)),
     install: store.installPack,
     update: store.updatePack,
     uninstall: store.uninstallPack,

@@ -16,6 +16,7 @@ import { useBuilderActions } from './store/builders';
 import { useSheetRefreshActions } from './store/sheet-refresh';
 import { useGameLogActions } from './store/game-log';
 import { useCompanionActions } from './store/companions';
+import { useTableToolsActions } from './store/table-tools';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -36,6 +37,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const sheetRefresh = useSheetRefreshActions(core);
   const gameLog = useGameLogActions(core);
   const companions = useCompanionActions(core);
+  const tableTools = useTableToolsActions(core);
 
   return {
     rawChar: core.rawChar,
@@ -279,5 +281,19 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     setGameLogFilter: gameLog.setGameLogFilter,
     loadOlderLog: gameLog.loadOlderLog,
     canLoadOlderLog: gameLog.canLoadOlderLog,
+    rollTables: tableTools.rollTables,
+    decks: tableTools.decks,
+    deckStates: tableTools.deckStates,
+    saveRollTable: tableTools.saveRollTable,
+    deleteRollTable: tableTools.deleteRollTable,
+    rollTable: tableTools.rollTable,
+    saveDeck: tableTools.saveDeck,
+    deleteDeck: tableTools.deleteDeck,
+    shuffleDeck: tableTools.shuffleDeck,
+    reshuffleDiscards: tableTools.reshuffleDiscards,
+    drawFromDeck: tableTools.drawFromDeck,
+    dealCard: tableTools.dealCard,
+    addMacro: tableTools.addMacro,
+    removeMacro: tableTools.removeMacro,
   };
 }

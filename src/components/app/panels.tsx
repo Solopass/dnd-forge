@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { makePrintRequest } from '../../engine/print-model';
-import { HOMEBREW_LISTS_PACK_ID } from '../../engine/spell-list-editor';
+import { isHiddenPseudoPack } from '../../engine/table-tools';
 import { VitalsColumn } from '../VitalsColumn';
 import { ActionEconomyBoard } from '../ActionEconomyBoard';
 import { CharacterDescriptionPanel } from '../CharacterDescriptionPanel';
@@ -322,7 +322,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   const sharedDmHubProps = {
     campaignPacksApi: {
       campaignPacks: store.campaign.packs ?? [],
-      installedPacks: store.packs.filter((p) => p.id !== HOMEBREW_LISTS_PACK_ID),
+      installedPacks: store.packs.filter((p) => !isHiddenPseudoPack(p)),
       link: store.linkCampaignPack,
       linkInstalled: store.linkInstalledPack,
       update: store.updateCampaignPack,

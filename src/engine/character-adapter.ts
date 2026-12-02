@@ -1,6 +1,7 @@
 import type { RawCharacterState, ResourcePool } from '../types/character';
 import type { CompendiumEntity } from '../types/compendium';
 import type { AbilityKey, RecoveryTrigger, Ruleset, SkillKey } from '../types/core';
+import { sanitizeMacros } from './character-macros';
 import { sanitizeCompanions } from './companions';
 
 const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -133,6 +134,9 @@ export function normalizeIncomingCharacter(
     const companions = sanitizeCompanions(raw.companions);
     if (companions) character.companions = companions;
     else delete character.companions;
+    const macros = sanitizeMacros(raw.macros);
+    if (macros) character.macros = macros;
+    else delete character.macros;
     if (character.details && typeof character.details.appearance !== 'string') delete character.details.appearance;
     else if (character.details?.appearance) character.details.appearance = character.details.appearance.slice(0, 6000);
     return { character, problems, warnings };

@@ -261,7 +261,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           playTableSound(snd);
           pushToast(text, tone);
         }
-        const live = session && session.getState().role !== 'idle' ? session : null;
+        const live = session && !opts.localOnly && session.getState().role !== 'idle' ? session : null;
         if (live) {
           const isHost = live.getState().role === 'host';
           if (kind === 'roll' && (tone === 'roll' || tone === 'crit') && visibility === 'public') {

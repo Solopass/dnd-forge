@@ -36,6 +36,8 @@ export interface CombatantNode {
   hidden?: boolean;
   portraitUrl?: string;
   visionFeet?: number;
+  /** Sees in darkness (as dim light) and dim light (as bright) out to this range. */
+  darkvisionFeet?: number;
   lightBrightFeet?: number;
   lightDimFeet?: number;
   speedFeet?: number;
@@ -60,6 +62,19 @@ export interface CombatantNode {
   turnEconomyUsed: Record<ActionEconomy, boolean>;
   /** Set only on copies sent to players: the real hp/ac were removed and the received node carries stand-in numbers. */
   healthBand?: HealthBand;
+}
+
+/** Light level of a whole map when no light source reaches a cell. */
+export type AmbientLight = 'bright' | 'dim' | 'dark';
+
+/** A light placed on the map itself (a brazier, a lit window); not tied to any token. */
+export interface MapLight {
+  id: string;
+  x: number;
+  y: number;
+  brightFeet: number;
+  /** Extra dim light beyond the bright radius. */
+  dimFeet: number;
 }
 
 export interface TerrainCell {
@@ -119,6 +134,8 @@ export interface BattlemapScene {
   imageOffsetY?: number;
   dynamicVision?: boolean;
   autoRevealFog?: boolean;
+  ambientLight?: AmbientLight;
+  lights?: MapLight[];
   updatedAt: string;
 }
 
@@ -145,5 +162,7 @@ export interface CombatEncounterState {
     imageOffsetY?: number;
     dynamicVision?: boolean;
     autoRevealFog?: boolean;
+    ambientLight?: AmbientLight;
+    lights?: MapLight[];
   };
 }

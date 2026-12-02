@@ -152,6 +152,15 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         }
         onClearLog={store.clearConsoleLog}
         onRollExpression={store.rollInlineExpression}
+        role={store.liveStatus.role}
+        filter={store.gameLogFilter}
+        onFilterChange={store.setGameLogFilter}
+        onSendChat={store.sendChat}
+        onSendWhisper={store.sendWhisperToDm}
+        dmRollsHidden={store.dmRollsHidden}
+        onToggleDmRolls={() => store.setDmRollsHidden(!store.dmRollsHidden)}
+        canLoadOlder={store.canLoadOlderLog}
+        onLoadOlder={store.loadOlderLog}
       />
 
       <CommandPalette

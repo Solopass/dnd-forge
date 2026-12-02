@@ -299,3 +299,168 @@
 :root .encgen { padding: 10px; }
 :root .encgen__max { width: 60px; }
 :root .encgen__filter { flex: 1 1 140px; }
+
+/* Game log: roll cards, chat and whispers in the status console */
+.status-console-filter {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.status-console-chat {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+.status-console-chat__form {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  align-items: center;
+}
+.status-console-chat input[type='text'] {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.log-line {
+  color: var(--text-secondary);
+}
+.log-line--roll {
+  color: var(--accent-blue);
+}
+.log-line--crit {
+  color: var(--accent-green);
+}
+.log-line--warn {
+  color: var(--accent-amber);
+}
+.log-line--chat .log-line__who {
+  color: var(--accent-gold);
+}
+.log-line--whisper {
+  color: var(--accent-purple);
+  font-style: italic;
+}
+.log-line--dm-only::after {
+  content: ' (DM only)';
+  color: var(--text-muted);
+}
+.log-line__who {
+  font-weight: 600;
+}
+.game-log-card {
+  display: grid;
+  gap: 2px;
+  margin: 3px 0;
+  padding: 4px 8px;
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 3px solid var(--accent-blue);
+  border-radius: var(--radius-md, 6px);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-sans, inherit);
+}
+.game-log-card--crit {
+  border-inline-start-color: var(--accent-green);
+}
+.game-log-card--fumble {
+  border-inline-start-color: var(--accent-red);
+}
+.game-log-card--dm-only {
+  border-style: dashed;
+}
+.game-log-card--whisper {
+  border-inline-start-color: var(--accent-purple);
+}
+.game-log-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 11px;
+}
+.game-log-card__label {
+  font-weight: 600;
+}
+.game-log-card__mode,
+.game-log-card__badge {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+.game-log-card__meta {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+.game-log-card__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.game-log-card__total {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+}
+.game-log-card--crit .game-log-card__total {
+  color: var(--accent-green);
+}
+.game-log-card--fumble .game-log-card__total {
+  color: var(--accent-red);
+}
+.game-log-card__dice {
+  display: inline-flex;
+  gap: 4px;
+}
+.game-log-die {
+  min-inline-size: 22px;
+  padding: 1px 4px;
+  border: 1px solid var(--border-accent);
+  border-radius: 4px;
+  text-align: center;
+  font-size: 12px;
+}
+.game-log-die--dropped {
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.game-log-card__flag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.game-log-card--crit .game-log-card__flag {
+  color: var(--accent-green);
+}
+.game-log-card--fumble .game-log-card__flag {
+  color: var(--accent-red);
+}
+.game-log-card__hit {
+  font-size: 11px;
+  font-weight: 700;
+}
+.game-log-card__hit--yes {
+  color: var(--accent-green);
+}
+.game-log-card__hit--no {
+  color: var(--accent-red);
+}
+.game-log-card__damage {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--bg-hover);
+  font-weight: 600;
+}
+.game-log-card__damage--crit {
+  color: var(--accent-green);
+}
+.game-log-card__notes {
+  color: var(--text-muted);
+  font-size: 11px;
+}

@@ -23,6 +23,8 @@ import { CONDITION_RULES } from '../engine/conditions';
 import { getQualitativeHealthLabel } from '../engine/dm-tools';
 import { evaluateEncounterDifficulty } from '../engine/encounter-math';
 import { ConsoleLine } from '../state/useSheetStore';
+import { GameLogCard } from './GameLogCard';
+import { matchesLogFilter, type GameLogFilter } from '../engine/game-log';
 import { DiceIcon } from './Icons';
 import { ModalDialog } from './ModalDialog';
 
@@ -1489,6 +1491,16 @@ interface StatusConsoleProps {
   onCycleConsoleSize: () => void;
   onClearLog: () => void;
   onRollExpression: (label: string, expr: string) => void;
+  /** Who is looking: the DM (or a table-less player) sees DM-only lines and the monster-roll switch; players can whisper. */
+  role: 'idle' | 'host' | 'player';
+  filter: GameLogFilter;
+  onFilterChange: (f: GameLogFilter) => void;
+  onSendChat: (text: string) => boolean;
+  onSendWhisper: (text: string) => boolean;
+  dmRollsHidden: boolean;
+  onToggleDmRolls: () => void;
+  canLoadOlder: boolean;
+  onLoadOlder: () => Promise<void>;
 }
 
 const QUICK_DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'] as const;
@@ -1499,8 +1511,36 @@ export function StatusConsole({
   onCycleConsoleSize,
   onClearLog,
   onRollExpression,
+  role,
+  filter,
+  onFilterChange,
+  onSendChat,
+  onSendWhisper,
+  dmRollsHidden,
+  onToggleDmRolls,
+  canLoadOlder,
+  onLoadOlder,
 }: StatusConsoleProps) {
   const [diceInput, setDiceInput] = useState('');
+  const [chatInput, setChatInput] = useState('');
+  const [toDm, setToDm] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+
+  const loadOlder = async () => {
+    if (loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      await onLoadOlder();
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const handleChatSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const sent = toDm && role === 'player' ? onSendWhisper(chatInput) : onSendChat(chatInput);
+    if (sent) setChatInput('');
+  };
 
   const handleRollSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -1572,24 +1612,91 @@ export function StatusConsole({
           </button>
         </div>
       </div>
-      <div className="status-console-log" aria-live="polite">
-        {lines.map((line) => (
-          <div
-            key={line.id}
-            style={{
-              color:
-                line.tone === 'crit'
-                  ? 'var(--accent-green)'
-                  : line.tone === 'warn'
-                  ? 'var(--accent-amber)'
-                  : line.tone === 'roll'
-                  ? 'var(--accent-blue)'
-                  : 'var(--text-secondary)',
-            }}
+      <div className="status-console-chat">
+        <span className="status-console-filter">
+          <label htmlFor="game-log-filter" className="forge-label combat-drawer__label">
+            Log
+          </label>
+          <select id="game-log-filter" className="forge-input" value={filter} onChange={(e) => onFilterChange(e.target.value as GameLogFilter)}>
+            <option value="all">All</option>
+            <option value="chat">Rolls &amp; chat</option>
+            <option value="system">System</option>
+          </select>
+        </span>
+        {role !== 'player' && (
+          <button
+            type="button"
+            className="btn"
+            aria-pressed={dmRollsHidden}
+            title="Monster and NPC rolls you make: hidden from players, or shown to everyone. Rolls from a player character sheet are always shown."
+            onClick={onToggleDmRolls}
           >
-            [{line.timestamp}] {line.text}
-          </div>
-        ))}
+            Monster rolls: {dmRollsHidden ? 'hidden' : 'public'}
+          </button>
+        )}
+        <form className="forge-row status-console-chat__form" onSubmit={handleChatSubmit}>
+          <input
+            type="text"
+            aria-label={toDm && role === 'player' ? 'Whisper to the DM' : 'Chat message'}
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            maxLength={500}
+            placeholder={toDm && role === 'player' ? 'Whisper to the DM...' : 'Say something to the table...'}
+            className="forge-input"
+          />
+          {role === 'player' && (
+            <label className="forge-label">
+              <input type="checkbox" checked={toDm} onChange={(e) => setToDm(e.target.checked)} /> to DM
+            </label>
+          )}
+          <button type="submit" className="btn">
+            Send
+          </button>
+        </form>
+      </div>
+      <div
+        className="status-console-log"
+        aria-live="polite"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (canLoadOlder && el.scrollTop + el.clientHeight >= el.scrollHeight - 24) void loadOlder();
+        }}
+      >
+        {lines
+          .filter((line) => matchesLogFilter(line.kind, filter))
+          .map((line) => {
+            const dmOnly = line.visibility === 'dm_hidden';
+            const whisper = line.kind === 'whisper';
+            if (line.card) {
+              return (
+                <GameLogCard
+                  key={line.id}
+                  card={line.card}
+                  who={line.remote || whisper ? line.senderName : undefined}
+                  time={line.timestamp}
+                  dmOnly={dmOnly}
+                  whisper={whisper}
+                />
+              );
+            }
+            const toneCls = line.tone === 'crit' ? 'log-line--crit' : line.tone === 'warn' ? 'log-line--warn' : line.tone === 'roll' ? 'log-line--roll' : '';
+            const cls = ['log-line', toneCls, line.kind === 'chat' ? 'log-line--chat' : '', whisper ? 'log-line--whisper' : '', dmOnly ? 'log-line--dm-only' : '']
+              .filter(Boolean)
+              .join(' ');
+            const showWho = line.kind === 'chat' || whisper || line.remote;
+            return (
+              <div key={line.id} className={cls}>
+                [{line.timestamp}]{' '}
+                {showWho && line.senderName ? <span className="log-line__who">{whisper ? `${line.senderName} (whisper): ` : `${line.senderName}: `}</span> : null}
+                {line.text}
+              </div>
+            );
+          })}
+        {canLoadOlder && (
+          <button type="button" className="btn" disabled={loadingOlder} onClick={() => void loadOlder()}>
+            {loadingOlder ? 'Loading...' : 'Load older'}
+          </button>
+        )}
       </div>
     </footer>
   );

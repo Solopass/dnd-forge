@@ -89,6 +89,15 @@ The combat drawer (section 6) sits beside the stage.
 
 The bar at the bottom is the status console: a log of rolls and actions (it is where the app reports feedback instead of pop-up alerts), with a size control (normal, expanded, collapsed), a Clear button, quick dice buttons (d4, d6, d8, d10, d12, d20, d100) and a **Dice tray** field that takes expressions such as `2d6+4`, `4d6kh3`, `1d20+9`. Toasts appear briefly for important results.
 
+The console is also the shared **game log**:
+
+- **Roll cards:** a check, save, initiative or inline roll shows as a card with the d20 dice. On advantage or disadvantage the die that was thrown away is struck through. A critical hit or a fumble gets its own colour. An attack and its damage from the same action are one card (the hit or miss and the damage next to the total).
+- **Chat:** type in the box above the log and press Send; everyone at the table sees it. Players also get a **to DM** tick box: that sends a **whisper** only the DM receives. The host never passes a whisper on to the other players. Players cannot see whispers of others.
+- **Monster rolls:** rolls the DM makes for a monster or NPC are hidden from the players by default (they show in your log marked "DM only" and never leave your browser). The **Monster rolls: hidden / public** button flips that default for this browser. Rolls you make from a player character's sheet are always public. A token the DM has hidden always rolls hidden, even when the button says public. When a monster is hit, the players' log line leaves out its hit point numbers.
+- **Filter:** All, Rolls & chat, or System lines.
+- **Kept forever:** rolls, chat and whispers (what this browser can see) are saved in the browser's database, per campaign, and stay in backups; system lines are not saved. The log shows the last 200 saved lines; scroll to the end or press **Load older** for more. **Clear** only empties the screen, it does not delete the saved log (and the older lines can then only be loaded after a restart or campaign switch). A later version can replay a session from this log.
+
+
 ### Keyboard shortcuts
 
 | Keys | Action |
@@ -410,6 +419,7 @@ Messages bigger than 16 KB (battlemap images, handouts) are split into pieces an
 
 ### What syncs
 
+- **Game log:** rolls (with their cards) and chat go to the host and on to every player; a whisper goes only to the DM. The DM's hidden monster rolls are never sent.
 - **Players to the host (and on to everyone):** your HP, AC, conditions and initiative (party vitals) go to the DM. Your rolls, map pings, token moves (own token only), shared sheet and party stash edits are passed on by the DM's browser to the other players too. Also sent to the host: your attacks, saves, heals and buffs aimed at combatants; token claims; proposed content fixes; your character when you press **Send My Sheet**.
 - **Host to players:** the encounter state (use **Push Encounter**; it also updates when things change), the Roll Initiative alert, roll prompts, handouts, map pings, the party stash and shared gold, and the host's campaign packs (players install them at the pinned commits). When the DM unlinks or disables a pack, players uninstall it if the table installed it for them; a pack a player installed themselves is never touched.
 - **Roll prompts:** the host's **DM Roll Prompt** card sends a saving throw or skill check with a DC to every player ("Request Roll from Players"), and DM Studio has one-click prompts.

@@ -62,9 +62,9 @@ The role switch is saved in your browser. **DM** shows encounter, monster and ca
 
 All three layouts share the same panels, so a fix to one panel applies everywhere.
 
-- **Beyond Classic:** a character-sheet layout modelled on D&D Beyond: a vitals column, the actions board with tabs for Actions, Spells, Inventory and Features & Notes, and the combat column. DM/VTT tools open as dialogs. On narrow screens it switches to tabs (Vitals & Skills, Actions & Spells, Combat & Encounter).
+- **Beyond Classic:** a character-sheet layout modelled on D&D Beyond: a vitals column, the actions board with tabs for Actions, Spells, Inventory, Features & Notes, Description and Companions, and the combat column. DM/VTT tools open as dialogs. On narrow screens it switches to tabs (Vitals & Skills, Actions & Spells, Combat & Encounter).
 - **Unified Command:** a left rail with *Play Sheet* and *Tactical VTT*, plus shortcuts for the character builder, the gear drawer, the Encounter Builder and Packs. The skills block here offers a Wheel or List view (the Skill Wheel exists only in this layout).
-- **Modular Grid:** a grid of blocks you can rearrange. The blocks are: HP, AC, Init & Speed; Abilities & Saves; Skills & Passives; Conditions & Defenses; Actions & Combat Buffs; Pinned Favorites; Spell Slots & Spells; My Inventory & Coins; Party Shared Inventory; Features & Notes; Encounter & Turn Tracker; Tactical Mini VTT; Dice & Combat Log; DM Campaign & Clock; DM Party Stash & Gold (the last two show "DM-only widget" for players). **Edit Blocks** opens a toolbar where you can load a layout preset (Balanced Commander, Combat & Mini VTT, Spellcaster Grimoire, DM Master Screen, plus your own), save the current layout under a name, move blocks earlier/later, resize by dragging (width, height or corner), set a height preset (Auto, Compact, Tall) and an accent tint (Standard, Brand, Gold), and hide blocks and bring them back from the "Hidden blocks" list.
+- **Modular Grid:** a grid of blocks you can rearrange. The blocks are: HP, AC, Init & Speed; Abilities & Saves; Skills & Passives; Conditions & Defenses; Actions & Combat Buffs; Pinned Favorites; Spell Slots & Spells; My Inventory & Coins; Party Shared Inventory; Features & Notes; Description & Appearance and Companions & Familiars (both hidden until you add them from "Hidden blocks"); Encounter & Turn Tracker; Tactical Mini VTT; Dice & Combat Log; DM Campaign & Clock; DM Party Stash & Gold (the last two show "DM-only widget" for players). **Edit Blocks** opens a toolbar where you can load a layout preset (Balanced Commander, Combat & Mini VTT, Spellcaster Grimoire, DM Master Screen, plus your own), save the current layout under a name, move blocks earlier/later, resize by dragging (width, height or corner), set a height preset (Auto, Compact, Tall) and an accent tint (Standard, Brand, Gold), and hide blocks and bring them back from the "Hidden blocks" list.
 
 ### DM Studio
 
@@ -119,7 +119,7 @@ The same list is in More ▾ > Keyboard Shortcuts & Tips.
 
 1. **Origin:** name, ruleset (2014 or 2024), class, species, background, starting level, optional subclass, alignment, optional avatar/portrait URL.
 2. **Abilities:** base scores by Standard Array, Point Buy (27 points), or Roll 4d6 keep highest 3, with a Reset (8s) button.
-3. **Gear:** pick starting spells and gear from the compendium for the chosen ruleset (search box).
+3. **Gear:** pick starting spells and gear from the compendium for the chosen ruleset (search box). Above it, a **Class choices** block appears when the class and starting level earn any: a Fighting Style (Fighter, Paladin, Ranger), Eldritch Invocations (Warlock), Metamagic (Sorcerer) and Expertise (Rogue, Bard, and in the 2024 rules Ranger). Expertise is picked from the skills the class and background make you proficient in.
 
 Classes, species and backgrounds come with presets that fill proficiencies, features and starting items.
 
@@ -154,11 +154,11 @@ The vitals column (or the "HP, AC, Init & Speed" block) holds:
 
 ### Level up
 
-**Level Up** opens a wizard: pick the class to advance (or a new class to multiclass), optionally auto-add matching SRD subclass features and domain/oath spells, take an Ability Score Improvement (+2 to one score or +1/+1) or a feat (searchable list), and choose new spells from the class list. Spell picks are filtered by class: spells with no class information only appear when "All classes" is ticked. The Artificer is not in the SRD and has no spell list unless you add one as content.
+**Level Up** opens a wizard: pick the class to advance (or a new class to multiclass), optionally auto-add matching SRD subclass features and domain/oath spells, take an Ability Score Improvement (+2 to one score or +1/+1) or a feat (searchable list), and choose new spells from the class list. A **Class choices** block shows what the new level grants (for example Metamagic for a Sorcerer, a Fighting Style for a Fighter, invocations for a Warlock, Expertise for a Rogue or Bard) with an "n / m chosen" count; picks are added to the sheet, and Expertise doubles the proficiency bonus of the chosen skill. The numbers follow the SRD class text, and the 2014 and 2024 rules differ (Sorcerer Metamagic is 2 at level 3 then +1, +1 in 2014, but 2 at level 2 then +2, +2 in 2024). Battle Master maneuvers are not in the SRD and are not offered. The spell picker shows **Cantrips**, **Known** (2014 bard, ranger, sorcerer, warlock) and **Prepared** counts against the class limit and warns when a pick goes over; the sheet's Spellcasting header shows the same counts. Spell picks are filtered by class: spells with no class information only appear when "All classes" is ticked. The Artificer is not in the SRD and has no spell list unless you add one as content.
 
 ### Casting and the actions board
 
-The center column is the actions board with tabs **Actions**, **Spells**, **Inventory** and **Features & Notes**, a filter box, and **+ Add Spell** / **+ Add Gear** (open the compendium on that category).
+The center column is the actions board with tabs **Actions**, **Spells**, **Inventory**, **Features & Notes**, **Description** and **Companions**, a filter box, and **+ Add Spell** / **+ Add Gear** (open the compendium on that category).
 
 - Filter pills: all, attack, save, heal, summon, concentration. A roll mode switch sets disadvantage, normal or advantage for the next roll.
 - Each action or spell has roll buttons for attack, damage, save DC or healing, built from its activities. Spells show CONC and RITUAL badges.
@@ -168,11 +168,21 @@ The center column is the actions board with tabs **Actions**, **Spells**, **Inve
 - **Weapon Mastery:** under the 2024 ruleset, Mastery badges and Graze/Topple effects apply in combat.
 - **Inspector:** clicking any spell, weapon, item or feature opens it in the inspector panel with full text, picture, clickable `{@damage}`, `{@dice}` and `{@dc}` roll chips, and rollable actions. **Remove from Sheet** is there too.
 
+### Description
+
+The **Description** tab (Beyond Classic; a collapsible section in Unified Command; a hidden "Description & Appearance" block in Modular Grid) holds appearance, age, height, weight, eyes, skin, hair, personality traits, ideals, bonds, flaws, allies and backstory. Each field saves when you leave it (a small "Saved" note confirms).
+
+### Companions and familiars
+
+The **Companions** tab (a section in Unified Command, a hidden "Companions & Familiars" block in Modular Grid) keeps animal companions, familiars and summoned creatures on the sheet. **Add** picks a creature with a statblock from the compendium (for familiars, a checkbox limits the list to the Find Familiar forms of the SRD 5.1 spell) or a custom creature with just a name, AC and hit points. Each companion shows AC and hit points with -5 / -1 / +1 / +5 buttons (temporary hit points absorb damage first), its full statblock with roll buttons (attacks and damage go to the status console as roll cards like any other roll), **To encounter** (puts a copy into the current encounter with its own hit points, owned by your character) and **Remove** (asks to confirm). Companions are saved with the character.
+
 ### Inventory
 
 - **Containers:** each item can be Carried, in a Backpack, Bag of Holding or Pouch.
 - **Currency:** quick coin adjust and **Simplify Coins** (converts copper, silver and electrum into the fewest platinum/gold/silver/copper coins).
 - **Attunement:** items that require attunement have an Attune toggle; the header shows Attuned n/3.
+- **Carrying weight (optional rule):** with **Carrying Weight** set to Standard or Variant in More > Rules, the header shows your load against capacity (15 lb x STR; Tiny counts half, Large x2, Huge x4, Gargantuan x8). Coins weigh 1 lb per 50, and items kept in a Bag of Holding, Handy Haversack or Portable Hole are not counted. Standard only flags weight over capacity. The SRD 5.1 variant slows you by 10 ft over 5 x STR (Encumbered) and by 20 ft over 10 x STR (Heavily Encumbered, which also gives Disadvantage on ability checks, attack rolls and STR/DEX/CON saves; the sheet lists this as a warning). Only items with a weight count. Off by default.
+- **Magic items that change the sheet:** a number of SRD magic items now apply their effect while worn (and attuned, where required): Ring and Cloak of Protection, Bracers of Defense, Stone of Good Luck, Gauntlets of Ogre Power, Headband of Intellect, Amulet of Health, the SRD 5.1 Belts of Giant Strength (the score is raised only when it beats yours) and Wand of the War Mage. Items already on a sheet pick this up through **Update from compendium**.
 - **Magic bonus and custom name:** in the item inspector, weapons, armor and shields have a **Magic bonus** select (+0 to +3), added to attack and damage rolls (weapons) or to AC (armor, shields), and a **Name** field. The shown name is the custom name, otherwise "+N <base name>".
 - **Update from compendium:** a sheet item is a copy made when you added it. When the compendium entry changes later (an approved fix, a pack update), the inventory shows **Update available** on that item and an **Update all (N)** bar. Open the item in the inspector to see what differs, then **Update this item**. Your quantity, equipped, attuned, container, magic bonus and custom name stay.
 - **Party stash:** "Send 1 to Party Shared Inventory" moves an item to the shared stash; **+ Stash** adds a free-text item. The stash and party gold sync over the Live Table. DMs distribute it from the Loot & Shops tab (section 7).
@@ -465,7 +475,7 @@ Eight built-in themes: Obsidian Forge, Crimson Keep, Parchment Grimoire, Astral 
 
 ### Rulesets and house rules
 
-More ▾ > Rules shows the preset (2014, 2024 or Custom) and lets you mix: **Exhaustion** (2014 six-tier or 2024 linear -2 per level), **Healing Potions** (Action or Bonus Action), **Weapon Mastery** (enabled or hidden), **Surprise** (2014 skip turn 1, or 2024 disadvantage on initiative), **Flanking** (off, advantage, or +2 to hit), **Critical hits** (standard double dice, or "crunchy": maximize base dice and roll the extra). The rules apply in the sheet math and combat.
+More ▾ > Rules shows the preset (2014, 2024 or Custom) and lets you mix: **Exhaustion** (2014 six-tier or 2024 linear -2 per level), **Healing Potions** (Action or Bonus Action), **Weapon Mastery** (enabled or hidden), **Surprise** (2014 skip turn 1, or 2024 disadvantage on initiative), **Flanking** (off, advantage, or +2 to hit), **Critical hits** (standard double dice, or "crunchy": maximize base dice and roll the extra), **Carrying Weight** (off, carrying capacity, or the SRD 5.1 variant encumbrance). The rules apply in the sheet math and combat.
 
 ---
 

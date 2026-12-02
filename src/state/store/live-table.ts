@@ -245,6 +245,23 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
+    if (msg.type === 'card_dealt') {
+      // the session already dropped cards addressed to someone else; only a player's own browser gets here
+      if (liveStatus.role !== 'player') return;
+      const detail = msg.card.text ? ` ${msg.card.text}` : '';
+      appendLog(`${msg.senderName} dealt you ${msg.card.name} from ${msg.deckName}.${detail}`, 'info', {
+        kind: 'whisper',
+        visibility: 'whisper_dm',
+        to: msg.to,
+        remote: true,
+        senderName: msg.senderName,
+        senderId: msg.senderId,
+        at: msg.timestamp,
+      });
+      pushToast(`${msg.senderName} dealt you ${msg.card.name}`, 'info');
+      return;
+    }
+
     if (msg.type === 'encounter_state' && liveStatus.role === 'player') {
       applyRemoteEncounter(msg.encounter, msg.senderName, null);
       return;

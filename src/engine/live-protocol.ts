@@ -265,6 +265,19 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || to === null || to === '' || text === null || timestamp === null || card === null) return null;
       return { type, ...base, senderName, to, text, timestamp, ...(card ? { card } : {}) };
     }
+    case 'card_dealt': {
+      const to = str(raw['to'], ID_MAX);
+      const deckName = str(raw['deckName'], 120);
+      const timestamp = num(raw['timestamp']);
+      const c = raw['card'];
+      if (senderName === null || to === null || to === '' || deckName === null || timestamp === null) return null;
+      if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+      const cardName = str((c as Record<string, unknown>)['name'], 120);
+      const rawText = (c as Record<string, unknown>)['text'];
+      const cardText = rawText === undefined ? undefined : str(rawText, 600);
+      if (cardName === null || cardName === '' || cardText === null) return null;
+      return { type, ...base, senderName, to, deckName, card: { name: cardName, ...(cardText ? { text: cardText } : {}) }, timestamp };
+    }
     case 'encounter_state': {
       if (senderName === null || !isEncounterShape(raw['encounter'])) return null;
       return { type, ...base, senderName, encounter: cleanReceivedEncounter(raw['encounter']) };
@@ -510,6 +523,7 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'roll_request',
   'initiative_alert',
   'door_toggle',
+  'card_dealt',
   'snapshot',
   'kick',
 ]);

@@ -4,7 +4,7 @@ import { Activity, CompendiumEntity } from '../types/compendium';
 import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
 import type { RollCard } from './game-log';
-import { whisperIsForMe } from './game-log';
+import { dealtCardIsForMe, whisperIsForMe } from './game-log';
 import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, HOST_ONLY_TYPES, parseLiveTableMessage, RELAY_TYPES, SeenIds } from './live-protocol';
 import { decodeSignal, encodeSignal, fromBase64Url, toBase64Url } from './live-signal';
 import { createWebRtcTransport, type LiveLink, type LiveLinkState, type LivePathKind, type LiveTransport } from './live-transport';
@@ -67,6 +67,17 @@ export type LiveTableMessageBody =
       text: string;
       timestamp: number;
       card?: RollCard;
+    }
+  | {
+      /** The DM dealt a card to one player. Host-only; sent with `sendTo`, and the receiving session drops it unless `to` is this player. */
+      type: 'card_dealt';
+      senderId: string;
+      senderName: string;
+      /** The receiving player's id (seat id). */
+      to: string;
+      deckName: string;
+      card: { name: string; text?: string };
+      timestamp: number;
     }
   | {
       type: 'encounter_state';
@@ -624,6 +635,9 @@ export class LiveTableSession {
 
     // a whisper is only ever handed to the browser it is addressed to (BroadcastChannel rooms deliver everything to every tab)
     if (msg.type === 'whisper' && !whisperIsForMe(msg.to, { isHost: this.role === 'host', ids: [this.playerId, this.senderId] })) return;
+
+    // a dealt card is only ever handed to the player it is addressed to (BroadcastChannel rooms deliver everything to every tab)
+    if (msg.type === 'card_dealt' && (this.role === 'host' || !dealtCardIsForMe(msg.to, [this.playerId, this.senderId]))) return;
 
     this.onMessageCb(msg);
   }

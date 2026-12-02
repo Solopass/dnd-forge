@@ -158,3 +158,8 @@ export function whisperIsForMe(to: string, me: { isHost: boolean; ids: readonly 
   if (to === 'dm') return me.isHost;
   return me.ids.includes(to);
 }
+
+/** Whether a received dealt card is for this browser (only a player's own ids match; the DM never receives one). */
+export function dealtCardIsForMe(to: string, ids: readonly string[]): boolean {
+  return to !== '' && ids.includes(to);
+}

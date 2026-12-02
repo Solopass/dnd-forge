@@ -22,6 +22,9 @@ export interface ActiveEffect {
   notes?: string;
 }
 
+/** Coarse health shown to players for monsters and NPCs (their HP numbers are never sent). */
+export type HealthBand = 'healthy' | 'hurt' | 'bloodied' | 'critical' | 'down';
+
 export interface CombatantNode {
   id: string;
   name: string;
@@ -55,6 +58,8 @@ export interface CombatantNode {
   monsterMeta?: MonsterStatMeta;
   notes?: string;
   turnEconomyUsed: Record<ActionEconomy, boolean>;
+  /** Set only on copies sent to players: the real hp/ac were removed and the received node carries stand-in numbers. */
+  healthBand?: HealthBand;
 }
 
 export interface TerrainCell {

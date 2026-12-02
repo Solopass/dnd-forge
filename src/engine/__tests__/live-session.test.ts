@@ -430,3 +430,54 @@ describe('kicking a player (step 10)', () => {
     expect(ann.session.kickSeat('anything')).toBe(false);
   });
 });
+
+describe('what a player receives (redacted encounter) and token_light ownership', () => {
+  it('never carries a hidden combatant or a monster hp over the wire', async () => {
+    const { redactEncounterForPlayers } = await import('../live-redact');
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    sessions.push(host.session, ann.session);
+    const { peerId } = await connect(host, ann);
+    const econ = { action: false, bonus_action: false, reaction: false, free: false, special: false };
+    const enc = {
+      id: 'e1', name: 'Fight', round: 1, activeTurnIndex: 0, activeEffects: [], log: [],
+      combatants: [
+        { id: 'pc-ann', name: 'Ann', kind: 'pc', initiative: 10, dexModifier: 0, ac: 16, hp: { current: 21, max: 25, temp: 0 }, conditions: [], turnEconomyUsed: econ },
+        { id: 'mob-secret-77', name: 'Hiddenwyrm', kind: 'monster', hidden: true, initiative: 5, dexModifier: 0, ac: 19, hp: { current: 4217, max: 4217, temp: 0 }, conditions: [], turnEconomyUsed: econ },
+        { id: 'mob-open-1', name: 'Gob', kind: 'monster', initiative: 4, dexModifier: 0, ac: 13, hp: { current: 3191, max: 3191, temp: 0 }, conditions: [], notes: 'weak to fire', turnEconomyUsed: econ },
+      ],
+    };
+    const safe = redactEncounterForPlayers(enc as never);
+    host.session.sendTo(peerId, { type: 'snapshot', senderId: host.session.senderId, senderName: 'DM', encounter: safe, campaignId: 'c', packs: [], partyLootGp: 0, partyStash: [], handout: null, yourClaim: 'pc-ann' });
+    host.session.broadcast({ type: 'encounter_state', senderId: host.session.senderId, senderName: 'DM', encounter: safe });
+    await flush(20);
+    const wire = net.all().flatMap((l) => l.sent).join('\n');
+    const got = JSON.stringify(ann.received);
+    for (const text of [wire, got]) {
+      expect(text).not.toContain('mob-secret-77');
+      expect(text).not.toContain('Hiddenwyrm');
+      expect(text).not.toContain('4217');
+      expect(text).not.toContain('3191');
+      expect(text).not.toContain('weak to fire');
+    }
+    expect(got).toContain('mob-open-1');
+    expect(got).toContain('"healthBand":"healthy"');
+  });
+
+  it('accepts token_light only for the token the sender claimed', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    ann.session.broadcast({ type: 'claim_token', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'c1' });
+    await flush(10);
+    ann.session.broadcast({ type: 'token_light', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'c2', brightFeet: 20, dimFeet: 40 });
+    await flush(10);
+    expect(host.received.some((m) => m.type === 'token_light')).toBe(false);
+    ann.session.broadcast({ type: 'token_light', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'c1', brightFeet: 20, dimFeet: 40 });
+    await flush(10);
+    expect(host.received.filter((m) => m.type === 'token_light')).toHaveLength(1);
+  });
+});

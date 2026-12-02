@@ -5,6 +5,8 @@
  */
 import { isValidRawCharacter } from './live-sync';
 import type { LiveTableMessage } from './live-sync';
+import type { CombatEncounterState, CombatantNode } from '../types/combat';
+import { isHealthBand, standInHpForBand } from './live-redact';
 
 /** A serialized message longer than this is sent as chunks. */
 export const CHUNK_THRESHOLD = 16 * 1024;
@@ -52,6 +54,27 @@ export function isEncounterShape(v: unknown): boolean {
     Array.isArray(v['log']) &&
     (v['map'] === undefined || isObj(v['map']))
   );
+}
+
+/**
+ * A combatant the DM redacted arrives with a `healthBand` and no hp/ac. Give it stand-in numbers that match
+ * the band (so label, bar and "down" checks keep working) and drop a band value that is not one of ours.
+ * Real hp and ac from a peer are kept as they are (player characters).
+ */
+function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
+  const enc = raw as CombatEncounterState;
+  const combatants = (enc.combatants as unknown as Array<Record<string, unknown>>).map((c) => {
+    const band = c['healthBand'];
+    if (band === undefined) return c;
+    if (!isHealthBand(band)) {
+      const { healthBand: _drop, ...rest } = c;
+      void _drop;
+      return rest;
+    }
+    const hasHp = isObj(c['hp']) && num((c['hp'] as Record<string, unknown>)['current']) !== null;
+    return { ...c, ...(hasHp ? {} : { hp: standInHpForBand(band) }), ...(num(c['ac']) === null ? { ac: 0 } : {}) };
+  });
+  return { ...enc, combatants: combatants as unknown as CombatantNode[] };
 }
 
 function isActivityShape(v: unknown): boolean {
@@ -126,7 +149,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
     }
     case 'encounter_state': {
       if (senderName === null || !isEncounterShape(raw['encounter'])) return null;
-      return { type, ...base, senderName, encounter: raw['encounter'] as never };
+      return { type, ...base, senderName, encounter: cleanReceivedEncounter(raw['encounter']) };
     }
     case 'player_sync': {
       const characterId = str(raw['characterId'], ID_MAX);
@@ -266,7 +289,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || campaignId === null || !packs || partyLootGp === null) return null;
       if (!isEncounterShape(raw['encounter']) || !isStashShape(raw['partyStash'])) return null;
       if ((handoutRaw !== null && handoutRaw !== undefined && !handout) || (raw['yourClaim'] != null && yourClaim === null)) return null;
-      return { type, ...base, senderName, encounter: raw['encounter'] as never, campaignId, packs, partyLootGp, partyStash: raw['partyStash'] as never, handout, yourClaim };
+      return { type, ...base, senderName, encounter: cleanReceivedEncounter(raw['encounter']), campaignId, packs, partyLootGp, partyStash: raw['partyStash'] as never, handout, yourClaim };
     }
     case 'kick':
       return { type, ...base };

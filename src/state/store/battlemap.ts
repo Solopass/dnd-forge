@@ -328,7 +328,9 @@ export function useBattlemapActions(core: StoreCore) {
         return { ...prev, combatants: nextCombatants };
       });
       const session = liveSessionRef.current;
-      if (session && session.getState().role !== 'idle') {
+      // the DM changing the light of a hidden token must not tell the table that token exists
+      const secret = session?.getState().role === 'host' && encounterRef.current.combatants.some((c) => c.id === combatantId && c.hidden);
+      if (session && session.getState().role !== 'idle' && !secret) {
         session.broadcast({
           type: 'token_light',
           senderId: session.senderId,

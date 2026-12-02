@@ -1,3 +1,4 @@
+import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { useCallback, useEffect } from 'react';
 import { CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells } from '../../engine/vtt-vision';
@@ -150,7 +151,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       type: 'snapshot',
       senderId: session.senderId,
       senderName: rawCharRef.current.name,
-      encounter: encounterRef.current,
+      encounter: redactEncounterForPlayers(encounterRef.current),
       campaignId: campaign.id,
       packs: toTablePacks(campaign.packs),
       partyLootGp: campaign.partyLootGp ?? 0,
@@ -641,7 +642,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       type: 'encounter_state',
       senderId: session.senderId,
       senderName: rawCharRef.current.name,
-      encounter: encounterRef.current,
+      encounter: redactEncounterForPlayers(encounterRef.current),
     });
     appendLog('Broadcasted current encounter to connected players.', 'info');
   }, [liveStatus.role, appendLog]);
@@ -782,13 +783,15 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     const session = liveSessionRef.current;
     if (!session || liveStatus.role === 'idle' || isApplyingRemoteRef.current) return;
     if (liveStatus.role === 'host') {
+      // what players may see (no hidden tokens, no monster numbers): only a change in that is worth sending
+      const forPlayers = redactEncounterForPlayers(encounter);
       const digest = JSON.stringify({
-        id: encounter.id,
-        round: encounter.round,
-        turn: encounter.activeTurnIndex,
-        combatants: encounter.combatants,
-        effects: encounter.activeEffects,
-        map: encounter.map,
+        id: forPlayers.id,
+        round: forPlayers.round,
+        turn: forPlayers.activeTurnIndex,
+        combatants: forPlayers.combatants,
+        effects: forPlayers.activeEffects,
+        map: forPlayers.map,
       });
       if (digest !== lastBroadcastDigestRef.current) {
         lastBroadcastDigestRef.current = digest;
@@ -796,7 +799,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           type: 'encounter_state',
           senderId: session.senderId,
           senderName: rawChar.name,
-          encounter,
+          encounter: forPlayers,
         });
       }
     } else if (liveStatus.role === 'player') {

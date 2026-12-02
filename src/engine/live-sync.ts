@@ -575,6 +575,8 @@ export class LiveTableSession {
       if (HOST_ONLY_TYPES.has(msg.type)) return;
       if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
       const seat = this.seatOfLink(linkId);
+      // a player may only change the light of the token they claimed
+      if (msg.type === 'token_light' && seat?.claimedTokenId !== msg.combatantId) return;
       if (seat) {
         seat.lastSeen = Date.now();
         if (msg.type === 'claim_token') {

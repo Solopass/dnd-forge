@@ -8,7 +8,7 @@
     {
       "id": "cls-fighter",
       "className": "Fighter",
-      "subclass": "Battle Master",
+      "subclass": "Champion",
       "level": 5,
       "hitDie": 10,
       "casterProgression": "none"

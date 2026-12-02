@@ -131,7 +131,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     ],
     resourcePoolsForLevel: (level) =>
       level >= 3
-        ? [{ id: 'auto_class_defensive_field', name: 'Defensive Field / Infusions', current: Math.max(2, Math.ceil(level / 2)), max: Math.max(2, Math.ceil(level / 2)), recovery: 'long_rest', isAutoClassPool: true }]
+        ? [{ id: 'auto_class_defensive_field', name: 'Defensive Field', current: Math.max(2, Math.ceil(level / 2)), max: Math.max(2, Math.ceil(level / 2)), recovery: 'long_rest', isAutoClassPool: true }]
         : [],
   },
   {
@@ -243,7 +243,6 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     startingEntityIds: ['srd-arm-chain-mail', 'srd-arm-shield', 'srd-wpn-longsword', 'srd-wpn-javelin', 'srd-feat-second-wind', 'srd-feat-action-surge'],
     subclassPresets: [
       { name: 'Champion', summary: 'Improved Critical (19–20) & Remarkable Athlete.', bonusEntityIds: ['srd-sub-improved-critical'] },
-      { name: 'Battle Master', summary: 'Superiority Dice & tactical combat maneuvers.', bonusEntityIds: ['srd-sub-combat-maneuvers'] },
     ],
     resourcePoolsForLevel: (level) => {
       const pools: ResourcePool[] = [
@@ -480,21 +479,6 @@ export function syncClassResourcePools(
     const def = getClassDefinition(cls.className);
     if (!def) continue;
     const subclassPools: ResourcePool[] = [];
-    if (
-      cls.className.toLowerCase() === 'fighter' &&
-      cls.level >= 3 &&
-      (cls.subclassName ?? '').toLowerCase().includes('battle master')
-    ) {
-      const supMax = cls.level >= 15 ? 6 : cls.level >= 7 ? 5 : 4;
-      subclassPools.push({
-        id: 'auto_class_superiority_dice',
-        name: 'Superiority Dice',
-        current: supMax,
-        max: supMax,
-        recovery: 'short_rest',
-        isAutoClassPool: true,
-      });
-    }
     const subLower = (cls.subclassName ?? '').trim().toLowerCase();
     if (subLower) {
       for (const pack of installedPacks) {

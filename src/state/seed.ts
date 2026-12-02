@@ -49,7 +49,7 @@ export const SEED_CHARACTER: RawCharacterState = {
       equipped: true,
       acFlatBonus: 3,
       activities: [],
-      entries: ['+2 base shield plus +1 Artificer Infusion.'],
+      entries: ['+2 base shield plus +1 enhancement.'],
     },
     {
       id: 'item-cloak',

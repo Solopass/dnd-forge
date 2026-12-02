@@ -5,7 +5,6 @@ import {
   buildCharacterFromPreset,
   buildSubclassGrantEntities,
   computeFixedMaxHp,
-  syncClassResourcePools,
 } from '../classes';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import { buildSearchTokens, normalizeSearchQuery } from '../../storage/db';
@@ -103,7 +102,7 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     expect(unarmoredSheet.ac.final).toBe(14);
   });
 
-  it('applies species starting resistances, Draconic HP/AC, Gloom Stalker Init, Battle Master dice, and subclass grants', () => {
+  it('applies species starting resistances, Draconic HP/AC, Gloom Stalker Init, and subclass grants', () => {
     const dwarf = buildCharacterFromPreset({
       id: 'dwarf-1',
       name: 'Thorin',
@@ -133,13 +132,7 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     expect(resolvedSorc.ac.activeFormulaSource).toContain('Draconic');
     expect(resolvedSorc.skills.arcana.final).toBe(1);
 
-    // Battle Master Superiority Dice & Gloom Stalker +WIS to Init
-    const bmPools = syncClassResourcePools(
-      [{ className: 'Fighter', subclassName: 'Battle Master', level: 3, hitDie: 10, casterProgression: 'none' }],
-      []
-    );
-    expect(bmPools.find((p) => p.id === 'auto_class_superiority_dice')?.max).toBe(4);
-
+    // Gloom Stalker +WIS to Init
     const gloom = createBlankCharacter('gloom-1', 'Shade');
     gloom.classes = [{ className: 'Ranger', subclassName: 'Gloom Stalker', level: 3, hitDie: 10, casterProgression: 'half' }];
     gloom.baseAbilities.dex = 16; // +3

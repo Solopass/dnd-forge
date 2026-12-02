@@ -78,7 +78,7 @@ describe('Buckets 3, 4 & 5: Point Buy, Wild Shape, Prepared Spells, Rituals, Pac
     expect(beastSheet.actionsByEconomy.action[0]?.computedAttackBonus).toBe(6);
   });
 
-  it('includes ritual spell metadata, Metamagic/Invocations/Infusions, and SRD Beast packs', () => {
+  it('includes ritual spell metadata, Metamagic/Invocations, and SRD Beast packs', () => {
     const packIds = BUILTIN_CONTENT_PACKS.map((p) => p.id);
     expect(packIds).toContain('pack-srd-class-subsystems');
     expect(packIds).toContain('pack-srd-beasts');
@@ -90,7 +90,7 @@ describe('Buckets 3, 4 & 5: Point Buy, Wild Shape, Prepared Spells, Rituals, Pac
 
     expect(all.some((e) => e.name === 'Metamagic: Quickened Spell')).toBe(true);
     expect(all.some((e) => e.name === 'Invocation: Agonizing Blast')).toBe(true);
-    expect(all.some((e) => e.name === 'Infusion: Enhanced Defense (+1 AC)')).toBe(true);
+    expect(all.some((e) => /^Infusion:/.test(e.name))).toBe(false);
     expect(all.some((e) => e.category === 'monster' && e.name === 'Brown Bear')).toBe(true);
     expect(all.some((e) => e.category === 'monster' && e.name === 'Giant Ape')).toBe(true);
   });

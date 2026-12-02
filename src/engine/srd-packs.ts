@@ -697,11 +697,6 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
       makeFeature('srd-sub-improved-critical', 'Improved Critical (Champion)', 'free', 'Your weapon attacks score a critical hit on a roll of 19 or 20 (18–20 at level 15).', {
         modifiers: [{ target: 'crit.threshold', value: 19 }],
       }),
-      makeFeature('srd-sub-combat-maneuvers', 'Combat Superiority (Battle Master)', 'free', 'Spend 1 Superiority Die ({@dice 1d8}) to perform a maneuver (Trip, Precision, Riposte, Menacing Attack) and add the die to damage.', {
-        damageFormula: '1d8',
-        damageType: 'weapon',
-        resourceCost: { poolId: 'auto_class_superiority_dice', amount: 1 },
-      }),
       makeFeature('srd-sub-disciple-of-life', 'Preserve Life (Life Domain)', 'action', 'Channel Divinity: Restore up to 5 x Cleric level ({@lvl} x 5) HP divided among creatures within 30 ft (max half max HP). Disciple of Life also adds +2 + spell level to healing spells.', {
         heal: true,
         damageFormula: '5',
@@ -1114,9 +1109,9 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
   },
   {
     id: 'pack-srd-class-subsystems',
-    name: 'Class Subsystems (Metamagic, Invocations & Infusions)',
+    name: 'Class Subsystems (Metamagic & Invocations)',
     ruleset: '2014',
-    description: 'Sorcerer Metamagic options, Warlock Eldritch Invocations, and Artificer Infusions.',
+    description: 'Sorcerer Metamagic options and Warlock Eldritch Invocations.',
     entities: [
       makeFeature('srd-meta-quickened', 'Metamagic: Quickened Spell', 'bonus_action', 'Spend 2 Sorcery Points to change a spell casting time from 1 Action to 1 Bonus Action.', {
         resourceCost: { poolId: 'auto_class_sorcery_points', amount: 2 },
@@ -1140,14 +1135,6 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
         acFormula: { base: 13, dexCap: null, requiresUnarmored: true },
       }),
       makeFeature('srd-inv-eldritch-mind', 'Invocation: Eldritch Mind', 'free', 'You have Advantage on CON saving throws made to maintain Concentration on a spell.'),
-      makeFeature('srd-inf-enhanced-defense', 'Infusion: Enhanced Defense (+1 AC)', 'free', 'Artificer Infusion: +1 bonus to Armor Class while wearing infused armor or shield.', {
-        modifiers: [{ target: 'ac.bonus', value: 1 }],
-      }),
-      makeFeature('srd-inf-enhanced-weapon', 'Infusion: Enhanced Weapon (+1)', 'free', 'Artificer Infusion: +1 magic bonus to weapon attack rolls.', {
-        modifiers: [{ target: 'attack.all', value: 1 }],
-      }),
-      makeFeature('srd-inf-repeating-shot', 'Infusion: Repeating Shot', 'free', 'Artificer Infusion: Weapon ignores Loading property, requires no ammunition, and deals +1 magic damage.'),
-      makeFeature('srd-inf-mind-sharpener', 'Infusion: Mind Sharpener', 'reaction', 'Artificer Infusion: Spend 1 charge (4/day) as a Reaction to succeed automatically on a failed Concentration save.'),
     ],
   },
   {

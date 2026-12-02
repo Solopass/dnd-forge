@@ -54,7 +54,8 @@ describe('Expanded D&D Forge Features', () => {
   it('includes subclass presets for every supported class', () => {
     for (const def of CLASS_DEFINITIONS) {
       const presets = getSubclassPresets(def.className);
-      expect(presets.length).toBeGreaterThanOrEqual(2);
+      // the SRD gives the Fighter only Champion
+      expect(presets.length).toBeGreaterThanOrEqual(def.className === 'Fighter' ? 1 : 2);
     }
   });
 

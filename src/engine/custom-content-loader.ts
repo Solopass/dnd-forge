@@ -5,6 +5,7 @@ import type { ThemeDefinition } from '../types/theme';
 import type { WorkspaceLayoutConfig } from '../types/layout';
 import { normalizeEntries } from './entries';
 import { pickImageRef } from './image-ref';
+import { applySrdItemEffects } from './srd-item-modifiers';
 import { normalizeIncomingCharacter, type ClassLookup } from './character-adapter';
 export { normalizeEntries };
 
@@ -133,7 +134,7 @@ export async function loadCustomRepoEntities(): Promise<CompendiumEntity[]> {
     });
     out.push(...collectEntities(map, fallbackCat));
   }
-  return out;
+  return out.map(applySrdItemEffects);
 }
 
 export const CUSTOM_REPO_ENTITIES: CompendiumEntity[] = [];

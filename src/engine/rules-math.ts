@@ -350,6 +350,7 @@ export function computeCharacterSheet(
 
   const abilityModifiers = {} as Record<AbilityKey, number>;
   const resolvedAbilities = {} as ResolvedCharacterSheet['abilities'];
+  const activeItems = raw.items.filter(isEntityActive);
 
   for (const key of ALL_ABILITIES) {
     const base = raw.baseAbilities[key];
@@ -361,6 +362,22 @@ export function computeCharacterSheet(
         value: raw.bonusAbilities[key],
       });
     }
+    // "Your score is N while you wear this" items (Gauntlets of Ogre Power, Belts of Giant Strength...):
+    // the best one counts, and only when it beats the score without it.
+    let bestSetter: { source: string; score: number } | null = null;
+    for (const item of activeItems) {
+      for (const mod of item.modifiers ?? []) {
+        if (mod.target === `ability.${key}.min` && (!bestSetter || mod.value > bestSetter.score)) {
+          bestSetter = { source: item.name, score: mod.value };
+        }
+      }
+    }
+    if (bestSetter) {
+      const without = base + raw.bonusAbilities[key];
+      if (bestSetter.score > without) {
+        mods.push({ id: `set-${key}`, source: bestSetter.source, value: bestSetter.score - without });
+      }
+    }
     const scoreStat = buildOverridable(base, mods, raw.overrides.abilities?.[key]);
     const mod = computeAbilityModifier(scoreStat.final);
     abilityModifiers[key] = mod;
@@ -371,7 +388,6 @@ export function computeCharacterSheet(
     };
   }
 
-  const activeItems = raw.items.filter(isEntityActive);
   const attunementCount = raw.items.filter((i) => i.requiresAttunement && i.attuned).length;
   const wearingArmor = activeItems.some((item) => item.category === 'armor');
   const wearingShield = activeItems.some((item) => item.category === 'shield');
@@ -412,6 +428,8 @@ export function computeCharacterSheet(
   let attackRangedBonus = 0;
   let damageMeleeBonus = 0;
   let spellAttackItemBonus = 0;
+  let spellDcItemBonus = 0;
+  let checkAllBonus = 0;
   let critThreshold = 20;
 
   if (
@@ -484,6 +502,10 @@ export function computeCharacterSheet(
         damageMeleeBonus += mod.value;
       } else if (mod.target === 'spell.attack') {
         spellAttackItemBonus += mod.value;
+      } else if (mod.target === 'spell.dc') {
+        spellDcItemBonus += mod.value;
+      } else if (mod.target === 'check.all') {
+        checkAllBonus += mod.value;
       } else if (mod.target === 'crit.threshold') {
         critThreshold = Math.min(critThreshold, mod.value);
       }
@@ -533,6 +555,9 @@ export function computeCharacterSheet(
         source: profMultiplier === 2 ? 'Expertise' : profMultiplier === 0.5 ? 'Half-Proficiency' : 'Proficiency',
         value: Math.floor(profStat.final * profMultiplier),
       });
+    }
+    if (checkAllBonus !== 0) {
+      skillMods.push({ id: 'check-all-items', source: 'Items & Features', value: checkAllBonus });
     }
     if (exhaustion2024Penalty !== 0) {
       skillMods.push({
@@ -639,7 +664,9 @@ export function computeCharacterSheet(
           )
         : null;
       const resolvedDc =
-        baseDc !== null ? baseDc + exhaustion2024Penalty : null;
+        baseDc !== null
+          ? baseDc + exhaustion2024Penalty + (item.category === 'spell' ? spellDcItemBonus : 0)
+          : null;
 
       const rawResolvedDamage = act.damageFormula
         ? resolveFormulaVariables(
@@ -780,6 +807,10 @@ export function computeCharacterSheet(
     exhaustion2024Penalty !== 0
       ? [{ id: 'exhaustion-2024', source: `Exhaustion (${raw.exhaustion})`, value: exhaustion2024Penalty }]
       : [];
+  const spellDcMods: StatModifier[] = [...spellExhaustionMods];
+  if (spellDcItemBonus !== 0) {
+    spellDcMods.push({ id: 'spell-dc-item', source: 'Items & Features', value: spellDcItemBonus });
+  }
   const spellAttackMods: StatModifier[] = [...spellExhaustionMods];
   if (spellAttackItemBonus !== 0) {
     spellAttackMods.push({ id: 'spell-attack-item', source: 'Items & Features', value: spellAttackItemBonus });
@@ -850,7 +881,7 @@ export function computeCharacterSheet(
       effectiveCasterLevel: computeEffectiveCasterLevel(raw.classes),
       saveDc: buildOverridable(
         8 + profStat.final + castingMod,
-        spellExhaustionMods,
+        spellDcMods,
         raw.overrides.spellSaveDc
       ),
       attackBonus: buildOverridable(

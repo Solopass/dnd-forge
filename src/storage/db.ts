@@ -6,9 +6,10 @@ import { BattlemapScene, CombatEncounterState } from '../types/combat';
 import { nearGroupId, type DuplicateDecision } from '../engine/compendium-dedupe';
 import type { ContentFix } from '../types/content-fix';
 import type { InstalledPack } from '../types/pack';
+import type { GameLogEvent } from '../engine/game-log';
 import { noteDataChanged } from './change-tracker';
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 export interface IndexedCompendiumRecord extends CompendiumEntity {
   searchTokens: string;
@@ -26,6 +27,8 @@ export interface BackupBundle {
   dupDecisions?: DuplicateDecision[];
   contentFixes?: ContentFix[];
   packs?: InstalledPack[];
+  /** Append-only game log (rolls, chat, whispers), kept forever for a later replay. Always in slim backups. */
+  gameLog?: GameLogEvent[];
 }
 
 export function normalizeSearchQuery(raw: string): string {
@@ -53,6 +56,7 @@ export class DndForgeDatabase extends Dexie {
   dupDecisions!: Table<DuplicateDecision, string>;
   contentFixes!: Table<ContentFix, string>;
   packs!: Table<InstalledPack, string>;
+  gameLog!: Table<GameLogEvent, number>;
 
   constructor() {
     super('dnd-forge-local-db');
@@ -102,7 +106,7 @@ export class DndForgeDatabase extends Dexie {
 
     // v6: installed packs (a `packs` table) and a `packId` index on the compendium. Nothing is removed.
     // Entries that older Free5e syncs wrote (ids `free5e-*`) get stamped as belonging to the `free5e` pack.
-    this.version(CURRENT_SCHEMA_VERSION)
+    this.version(6)
       .stores({
         characters: 'id, name, ruleset',
         compendium: 'id, name, category, source, ruleset, searchTokens, packId',
@@ -137,6 +141,20 @@ export class DndForgeDatabase extends Dexie {
           } satisfies InstalledPack);
         }
       });
+
+    // v7: the game log (`gameLog`): one append-only row per roll / chat / whisper, `seq` auto-numbered.
+    // Only a new table; every existing record is kept. Rows are never edited or pruned (a replay feature reads them later).
+    this.version(CURRENT_SCHEMA_VERSION).stores({
+      characters: 'id, name, ruleset',
+      compendium: 'id, name, category, source, ruleset, searchTokens, packId',
+      encounters: 'id, name',
+      campaigns: 'id, name',
+      scenes: 'id, name',
+      dupDecisions: 'id',
+      contentFixes: 'id, entityId, status',
+      packs: 'id',
+      gameLog: '++seq, campaignId, [campaignId+timestamp]',
+    });
 
     this.on('versionchange', () => {
       this.close();
@@ -319,8 +337,27 @@ export async function removeFree5eIndexJunk(): Promise<number> {
   return toDelete.length;
 }
 
+/** Appends events to the game log (one batch write; counts as a change for backups). Rows get their `seq` from the database. */
+export async function appendGameLog(events: GameLogEvent[]): Promise<void> {
+  if (events.length === 0) return;
+  await db.gameLog.bulkAdd(events.map(({ seq: _seq, ...rest }) => rest as GameLogEvent));
+  noteDataChanged();
+}
+
+/** Newest-first page of one campaign's log: the last `limit` rows, or the `limit` rows older than `beforeSeq`. */
+export async function loadGameLog(campaignId: string, options: { limit: number; beforeSeq?: number }): Promise<GameLogEvent[]> {
+  // primary-key (seq) order within the campaign, newest first: `seq` is the true order of play
+  return db.gameLog
+    .where('campaignId')
+    .equals(campaignId)
+    .reverse()
+    .filter((r) => options.beforeSeq === undefined || (r.seq ?? 0) < options.beforeSeq)
+    .limit(options.limit)
+    .toArray();
+}
+
 export async function exportFullBundle(): Promise<BackupBundle> {
-  const [characters, compendiumRecords, encounters, campaigns, scenes, dupDecisions, contentFixes, packs] = await Promise.all([
+  const [characters, compendiumRecords, encounters, campaigns, scenes, dupDecisions, contentFixes, packs, gameLog] = await Promise.all([
     db.characters.toArray(),
     db.compendium.toArray(),
     db.encounters.toArray(),
@@ -329,6 +366,7 @@ export async function exportFullBundle(): Promise<BackupBundle> {
     db.dupDecisions.toArray(),
     db.contentFixes.toArray(),
     db.packs.toArray(),
+    db.gameLog.orderBy('seq').toArray(),
   ]);
 
   const compendium: CompendiumEntity[] = compendiumRecords.map(({ searchTokens: _omit, ...rest }) => rest);
@@ -345,6 +383,7 @@ export async function exportFullBundle(): Promise<BackupBundle> {
     dupDecisions,
     contentFixes,
     packs,
+    gameLog,
   };
 }
 
@@ -415,11 +454,26 @@ export async function importBackupBundle(
       )
     : [];
 
+  const validGameLog = Array.isArray(candidate.gameLog)
+    ? candidate.gameLog.filter(
+        (e): e is GameLogEvent =>
+          typeof e === 'object' &&
+          e !== null &&
+          typeof e.campaignId === 'string' &&
+          typeof e.timestamp === 'number' &&
+          typeof e.text === 'string' &&
+          typeof e.senderName === 'string' &&
+          typeof e.senderId === 'string' &&
+          typeof e.kind === 'string' &&
+          typeof e.visibility === 'string'
+      )
+    : [];
+
   if (Array.isArray(candidate.characters) && validCharacters.length < candidate.characters.length) {
     warnings.push(`Skipped ${candidate.characters.length - validCharacters.length} malformed character record(s).`);
   }
 
-  await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs], async () => {
+  await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog], async () => {
     if (mode === 'replace') {
       await db.characters.clear();
       await db.compendium.clear();
@@ -429,6 +483,7 @@ export async function importBackupBundle(
       await db.dupDecisions.clear();
       await db.contentFixes.clear();
       await db.packs.clear();
+      await db.gameLog.clear();
     }
     if (validCharacters.length > 0) {
       await db.characters.bulkPut(structuredClone(validCharacters));
@@ -453,6 +508,17 @@ export async function importBackupBundle(
     }
     if (validPacks.length > 0) {
       await db.packs.bulkPut(structuredClone(validPacks));
+    }
+    if (validGameLog.length > 0) {
+      if (mode === 'replace') {
+        // keep the original `seq` so the order of play is exactly as it was
+        await db.gameLog.bulkPut(structuredClone(validGameLog));
+      } else {
+        // merge: new `seq` numbers, and a line already in the log (same time, sender and text) is not added twice
+        const have = new Set((await db.gameLog.toArray()).map((r) => `${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
+        const fresh = validGameLog.filter((r) => !have.has(`${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
+        await db.gameLog.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as GameLogEvent));
+      }
     }
   });
   noteDataChanged();

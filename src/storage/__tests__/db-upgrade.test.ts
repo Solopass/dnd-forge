@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { DndForgeDatabase, CURRENT_SCHEMA_VERSION } from '../db';
 import { moveSourceTier, readStoredSourcePriority, saveSourcePriority } from '../source-priority';
 
-describe('Dexie v3 -> v6 (Duplicates decisions + content fixes + packs)', () => {
+describe('Dexie v3 -> v7 (Duplicates decisions + content fixes + packs)', () => {
   it('keeps every existing record and adds an empty dupDecisions table', async () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(6);
+    expect(CURRENT_SCHEMA_VERSION).toBe(7);
     const name = 'dnd-forge-local-db';
     await Dexie.delete(name);
     // an old install: schema version 3, with data
@@ -26,7 +26,7 @@ describe('Dexie v3 -> v6 (Duplicates decisions + content fixes + packs)', () => 
 
     const db = new DndForgeDatabase();
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
     expect((await db.compendium.get('e1'))?.name).toBe('Old Spell');
     expect(await db.dupDecisions.count()).toBe(0);
@@ -38,7 +38,7 @@ describe('Dexie v3 -> v6 (Duplicates decisions + content fixes + packs)', () => 
   });
 });
 
-describe('Dexie v4 -> v6 (content fixes table, then packs)', () => {
+describe('Dexie v4 -> v7 (content fixes table, then packs)', () => {
   it('keeps every existing record (including duplicate decisions) and adds an empty contentFixes table', async () => {
     const name = 'dnd-forge-local-db';
     await Dexie.delete(name);
@@ -59,7 +59,7 @@ describe('Dexie v4 -> v6 (content fixes table, then packs)', () => {
 
     const db = new DndForgeDatabase();
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
     expect(((await db.characters.get('c1')) as unknown as { items: Array<{ name: string }> }).items[0]!.name).toBe('+1 Longsword');
     expect((await db.compendium.get('e1'))?.name).toBe('Old Spell');
@@ -76,7 +76,7 @@ describe('Dexie v4 -> v6 (content fixes table, then packs)', () => {
   });
 });
 
-describe('Dexie v5 -> v6 (packs table + packId index)', () => {
+describe('Dexie v5 -> v7 (packs table + packId index, then game log)', () => {
   it('keeps every record, stamps legacy Free5e entries with the free5e pack and indexes packId', async () => {
     const name = 'dnd-forge-local-db';
     await Dexie.delete(name);
@@ -105,7 +105,7 @@ describe('Dexie v5 -> v6 (packs table + packId index)', () => {
 
     const db = new DndForgeDatabase();
     await db.open();
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
     expect((await db.compendium.get('e1'))?.name).toBe('Old Spell');
     expect((await db.compendium.get('e1'))?.packId).toBeUndefined();
@@ -145,5 +145,80 @@ describe('backup bundle includes packs', () => {
     await importBackupBundle(JSON.parse(JSON.stringify(bundle)), 'replace');
     expect((await db.packs.get('p1'))?.name).toBe('Pack One');
     await db.delete();
+  });
+});
+
+describe('Dexie v6 -> v7 (game log table)', () => {
+  it('keeps every existing record and adds an empty, auto-numbered gameLog table', async () => {
+    const name = 'dnd-forge-local-db';
+    await Dexie.delete(name);
+    const old = new Dexie(name);
+    old.version(6).stores({
+      characters: 'id, name, ruleset',
+      compendium: 'id, name, category, source, ruleset, searchTokens, packId',
+      encounters: 'id, name',
+      campaigns: 'id, name',
+      scenes: 'id, name',
+      dupDecisions: 'id',
+      contentFixes: 'id, entityId, status',
+      packs: 'id',
+    });
+    await old.open();
+    await old.table('characters').put({ id: 'c1', name: 'Old Hero', ruleset: '2014' });
+    await old.table('campaigns').put({ id: 'camp1', name: 'Old Campaign' });
+    await old.table('packs').put({ id: 'p1', name: 'Pack', version: '1', repo: 'a/b', ref: '', installedAt: 'then' });
+    old.close();
+
+    const db = new DndForgeDatabase();
+    await db.open();
+    expect(db.verno).toBe(7);
+    expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
+    expect((await db.campaigns.get('camp1'))?.name).toBe('Old Campaign');
+    expect((await db.packs.get('p1'))?.name).toBe('Pack');
+    expect(await db.gameLog.count()).toBe(0);
+    const a = await db.gameLog.add({ campaignId: 'camp1', timestamp: 1, kind: 'chat', senderId: 's', senderName: 'Ann', visibility: 'public', tone: 'info', text: 'hi' });
+    const b = await db.gameLog.add({ campaignId: 'camp1', timestamp: 2, kind: 'chat', senderId: 's', senderName: 'Ann', visibility: 'public', tone: 'info', text: 'again' });
+    expect(b).toBeGreaterThan(a);
+    db.close();
+    await Dexie.delete(name);
+  });
+});
+
+describe('game log storage', () => {
+  const ev = (campaignId: string, n: number) => ({
+    campaignId,
+    timestamp: n,
+    kind: 'roll' as const,
+    senderId: 's1',
+    senderName: 'Ann',
+    visibility: 'public' as const,
+    tone: 'roll' as const,
+    text: `line ${n}`,
+  });
+
+  it('appends in a batch, pages newest-first per campaign, and is exported and restored', async () => {
+    const { db, appendGameLog, loadGameLog, exportFullBundle, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    await appendGameLog([ev('c1', 1), ev('c1', 2), ev('c2', 3), ev('c1', 4), ev('c1', 5)]);
+    const last2 = await loadGameLog('c1', { limit: 2 });
+    expect(last2.map((r) => r.text)).toEqual(['line 5', 'line 4']);
+    const older = await loadGameLog('c1', { limit: 5, beforeSeq: last2[last2.length - 1]!.seq });
+    expect(older.map((r) => r.text)).toEqual(['line 2', 'line 1']);
+
+    const bundle = JSON.parse(JSON.stringify(await exportFullBundle()));
+    expect(bundle.gameLog).toHaveLength(5);
+    await importBackupBundle(bundle, 'replace');
+    expect((await loadGameLog('c1', { limit: 10 })).map((r) => r.text)).toEqual(['line 5', 'line 4', 'line 2', 'line 1']);
+    // merging the same backup again does not duplicate lines
+    await importBackupBundle(bundle, 'merge');
+    expect(await db.gameLog.count()).toBe(5);
+    await db.delete();
+  });
+
+  it('is kept in slim backups', async () => {
+    const { slimBundle } = await import('../../engine/backup-policy');
+    const bundle = { compendium: [], gameLog: [ev('c1', 1)] };
+    expect(slimBundle(bundle).gameLog).toHaveLength(1);
   });
 });

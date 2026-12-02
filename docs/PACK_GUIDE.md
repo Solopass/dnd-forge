@@ -46,6 +46,7 @@ You can also paste or upload single files in the app without a pack (see [Import
 | `content` | one of the three | File paths or globs of content files. |
 | `characters` | one of the three | File paths or globs of character files. |
 | `campaign` | one of the three | A file path (campaign binder entries). |
+| `classes` | no | Whole classes (see Classes below). |
 | `rollTables`, `decks` | no | Rollable tables and card decks (see Roll tables and decks below). |
 
 Paths are relative to the repo root. Absolute paths, drive letters and `..` are rejected. Globs: `*` matches within a folder, `**` across folders, `?` one character. Every problem in `pack.json` is reported with the field it concerns.
@@ -195,6 +196,44 @@ Rewrites **JSON files only** (not `pack.json`, `campaign-pack.json` or files und
 | `encoding` | Removes a byte-order mark and CRLF line endings; the file is rewritten as 2-space JSON with a trailing newline. |
 
 Markdown, CSV and text files are never edited; the command lists those with pending repairs as "fixable by hand". Everything else (unit guesses, dropped fields, category guesses, missing stats) stays a human decision. After fixing, it runs the pack doctor.
+
+## Classes (`classes`)
+
+`pack.json` may define whole classes. They appear in Level-Up, New Character and the sheet's "Add / Level Class" list, next to the built-in ones.
+
+```json
+"classes": [
+  {
+    "name": "Tidecaller",
+    "hitDie": 8,
+    "casterProgression": "full",
+    "primaryAbility": "wis",
+    "saveProficiencies": ["wis", "cha"],
+    "skills": { "choose": 2, "from": ["nature", "survival", "insight"] },
+    "startingEntityIds": ["my-pack:tide-staff"],
+    "grantsByLevel": { "1": ["my-pack:tide-sense"], "3": ["my-pack:riptide"] },
+    "subclasses": [{ "name": "Deep Current", "summary": "Pressure and dark water." }],
+    "resourcePools": [{ "id": "tide-surge", "name": "Surge", "recovery": "short_rest", "minLevel": 2, "maxByLevel": { "2": 1, "5": 2 } }]
+  }
+]
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes | Class name on the sheet. Matched without regard to case. A built-in class (Fighter, Wizard, ...) cannot be replaced by a pack; a pack class wins over the built-in Free5e extras (Vanguard, Wodewose). The first pack that names a class wins. |
+| `hitDie` | yes | 6, 8, 10 or 12. Drives HP gain at Level-Up (average, or the rolled die). |
+| `casterProgression` | no | `none` (default), `full`, `half` (slots from level 2), `half_up` (slots from level 1), `third`, `pact`. Spell slots on the sheet follow it, also when multiclassing. |
+| `primaryAbility` | no | Used for the suggested ability array of New Character (default: the first saving throw). |
+| `saveProficiencies` | no | Ability keys `str dex con int wis cha`. |
+| `skills` | no | `choose` and the `from` list (keys such as `animal_handling`, `sleight_of_hand`). The first `choose` skills are ticked on a new character. |
+| `startingEntityIds` | no | Entities added to a new level-1 character. |
+| `grantsByLevel` | no | Entities added when the class reaches that level (New Character adds every level up to the starting level; Level-Up adds the level just reached). |
+| `subclasses` | no | Names (and a one-line summary) offered at the subclass prompt. Full subclasses with grants and pools still go in the top-level `subclasses` with `parentClass` set to this class. |
+| `resourcePools` | no | Class pools, same fields as a subclass's `resourcePools`. |
+
+Not covered by a class definition: cantrips known and spells prepared for pack classes (the sheet shows no limit), per-level class choices (fighting styles, invocations), the level at which the subclass is chosen (Level-Up asks from level 2), unarmored defense and armor/weapon proficiencies. Spells are tied to a class through their own `classes` field or through `spellLists` keyed by the class name.
+
+An unknown class on a sheet (a pack that is not installed) no longer turns into another class: Level-Up says "Unknown class" and keeps Apply off until a pack defining it is installed.
 
 ## Class spell lists (`spellLists`)
 

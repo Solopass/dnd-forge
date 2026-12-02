@@ -17,6 +17,7 @@ import { useSheetRefreshActions } from './store/sheet-refresh';
 import { useGameLogActions } from './store/game-log';
 import { useCompanionActions } from './store/companions';
 import { useTableToolsActions } from './store/table-tools';
+import { useReplayActions } from './store/replay';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -38,6 +39,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const gameLog = useGameLogActions(core);
   const companions = useCompanionActions(core);
   const tableTools = useTableToolsActions(core);
+  const replay = useReplayActions(core);
 
   return {
     rawChar: core.rawChar,
@@ -191,6 +193,15 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     updateSpeeds: character.updateSpeeds,
     updateStructuredProficiencies: character.updateStructuredProficiencies,
     updateDetails: character.updateDetails,
+    activeSession: replay.activeSession,
+    startSession: replay.startSession,
+    endSession: replay.endSession,
+    renameSession: replay.renameSession,
+    deleteSessionReplay: replay.deleteSessionReplay,
+    autoRecordSessions: replay.autoRecord,
+    setAutoRecordSessions: replay.setAutoRecord,
+    loadReplayList: replay.loadReplayList,
+    loadReplayData: replay.loadReplayData,
     addCompanion: companions.addCompanion,
     removeCompanion: companions.removeCompanion,
     adjustCompanionHp: companions.adjustCompanionHp,

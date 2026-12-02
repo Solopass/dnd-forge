@@ -36,6 +36,7 @@ import { readStoredSourcePriority, saveSourcePriority } from '../../storage/sour
 import { APP_VERSION } from '../../version';
 import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builtin-fingerprint';
 import type { ConsoleLine, LogOptions, ToastMessage } from './types';
+import type { SessionRecord } from '../../engine/replay';
 import { visibilityForCombatRoll, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
 
 export const DM_ROLL_VISIBILITY_KEY = 'sidereroll-dm-rolls-hidden';
@@ -177,6 +178,10 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const logFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const campaignIdRef = useRef('');
+  /** The replay session that is recording right now (set by the replay slice); game-log rows carry its id. */
+  const replaySessionRef = useRef<SessionRecord | null>(null);
+  /** Set by the replay slice: a player opens or closes their own session when the DM's `session_marker` arrives. */
+  const sessionMarkerRef = useRef<(msg: Extract<LiveTableMessage, { type: 'session_marker' }>) => void>(() => {});
 
   const rawCharRef = useRef(rawChar);
 
@@ -301,6 +306,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
             ...(opts.card ? { card: opts.card } : {}),
             ...(opts.to ? { to: opts.to } : {}),
             ...(opts.remote ? { remote: true } : {}),
+            ...(replaySessionRef.current ? { sessionId: replaySessionRef.current.id } : {}),
           },
         });
         if (logFlushTimerRef.current === null) {
@@ -778,6 +784,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setDmRollsHidden,
     logKeepRef,
     campaignIdRef,
+    replaySessionRef,
+    sessionMarkerRef,
     recordUndoSnapshot,
     houseRules,
     setHouseRules,

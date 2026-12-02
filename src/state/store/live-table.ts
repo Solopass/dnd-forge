@@ -176,6 +176,12 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
 
   onLiveEventRef.current = (event: LiveSessionEvent) => {
     if (event.type === 'peer_joined') {
+      // a player who joins mid-session starts recording the same session first (before the snapshot arrives)
+      const live = liveSessionRef.current;
+      const open = core.replaySessionRef.current;
+      if (live && open && !open.endedAt) {
+        live.sendTo(event.peerId, { type: 'session_marker', senderId: live.senderId, action: 'start', sessionId: open.id, number: open.number, title: open.title, timestamp: Date.now() });
+      }
       sendSnapshotTo(event.peerId);
       tell(`${event.name} ${event.rejoined ? 'rejoined' : 'joined'} the table.`, 'info');
     } else if (event.type === 'resync_requested') {
@@ -207,6 +213,11 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       persistCampaign((prev) => ({ ...prev, partyLootGp: msg.partyLootGp, partyStash: msg.partyStash }));
       setActiveSharedHandout(msg.handout ? { ...msg.handout, senderName: msg.senderName } : null);
       appendLog(`[LIVE] Table state synced from ${msg.senderName}.`, 'info');
+      return;
+    }
+
+    if (msg.type === 'session_marker') {
+      core.sessionMarkerRef.current(msg);
       return;
     }
 

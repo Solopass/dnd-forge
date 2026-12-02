@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
+  buildClassIndex,
   buildPackSpellListIndex,
-  CLASS_DEFINITIONS,
-  extractSrdSpellcasterClasses,
+  spellListClassSet,
   getClassDefinition,
   getMergedSubclassPresets,
+  listClassDefinitions,
   spellOnClassList,
 } from '../engine/classes';
 import { computeSpellLimits } from '../engine/spell-limits';
@@ -82,13 +83,22 @@ export function LevelUpModal({
     setExpertiseSkills([]);
   }, [isOpen, character.id]);
 
-  const classDef = getClassDefinition(selectedClass) ?? CLASS_DEFINITIONS[0]!;
+  const classIndex = useMemo(() => buildClassIndex(installedPacks), [installedPacks]);
+  const classDef = getClassDefinition(selectedClass, classIndex);
+  // the sheet's own classes stay selectable even when no installed pack defines them (then Apply is off)
+  const classOptions = useMemo(() => {
+    const known = listClassDefinitions(classIndex).map((d) => ({ className: d.className }));
+    const extra = character.classes
+      .filter((c) => !classIndex.has(c.className.trim().toLowerCase()))
+      .map((c) => ({ className: c.className }));
+    return [...known, ...extra];
+  }, [classIndex, character.classes]);
   const existingEntry = character.classes.find(
     (c) => c.className.toLowerCase() === selectedClass.toLowerCase()
   );
   const newClassLevel = (existingEntry?.level ?? 0) + 1;
-  const hitDie = existingEntry?.hitDie ?? classDef.hitDie;
-  const casterProg = existingEntry?.casterProgression ?? classDef.casterProgression;
+  const hitDie = existingEntry?.hitDie ?? classDef?.hitDie ?? 8;
+  const casterProg = existingEntry?.casterProgression ?? classDef?.casterProgression ?? 'none';
 
   const conScore = character.baseAbilities.con + character.bonusAbilities.con;
   const conMod = computeAbilityModifier(conScore);
@@ -175,7 +185,7 @@ export function LevelUpModal({
   const learnableSpells = useMemo(() => {
     if (maxNewSpellLevel <= 0) return [];
     const q = spellFilter.trim().toLowerCase();
-    const classSet = extractSrdSpellcasterClasses([selectedClass, effectiveSub]);
+    const classSet = spellListClassSet([selectedClass, effectiveSub], classIndex);
     return allPackEntities
       .filter(
         (e) =>
@@ -188,7 +198,7 @@ export function LevelUpModal({
       )
       .filter((e) => !q || e.name.toLowerCase().includes(q))
       .sort((a, b) => (a.spellLevel ?? 0) - (b.spellLevel ?? 0) || a.name.localeCompare(b.name));
-  }, [allPackEntities, ownedIds, ownedSpellNames, maxNewSpellLevel, spellFilter, matchCharRulesetOnly, character.ruleset, showAllClassSpells, selectedClass, effectiveSub, packSpellIndex]);
+  }, [allPackEntities, ownedIds, ownedSpellNames, maxNewSpellLevel, spellFilter, matchCharRulesetOnly, character.ruleset, showAllClassSpells, selectedClass, effectiveSub, packSpellIndex, classIndex]);
 
   const matchingClassFeatures = useMemo(() => {
     const clsLower = selectedClass.toLowerCase();
@@ -245,6 +255,7 @@ export function LevelUpModal({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (!classDef) return;
     const abilityIncreases: Partial<Record<AbilityKey, number>> = {};
     const bonusEntityIds = [...selectedSpellIds];
     if (showAsi) {
@@ -267,7 +278,7 @@ export function LevelUpModal({
     }
 
     onApplyLevelUp({
-      className: classDef.className,
+      className: classDef?.className ?? selectedClass,
       hitDie,
       casterProgression: casterProg,
       hpGain: finalHpGain,
@@ -297,6 +308,11 @@ export function LevelUpModal({
             <span>Filter spells &amp; feats to {character.ruleset}</span>
           </label>
         </div>
+        {!classDef && (
+          <div className="card" role="alert">
+            Unknown class: {selectedClass}. Add it from a pack (Compendium, Packs) that defines this class, or pick another class below.
+          </div>
+        )}
         <div className="card forge-grid-2">
           <label className="forge-field">
             <span className="forge-label">CLASS TO ADVANCE (OR MULTICLASS)</span>
@@ -311,7 +327,7 @@ export function LevelUpModal({
                 setExpertiseSkills([]);
               }}
             >
-              {CLASS_DEFINITIONS.map((def) => {
+              {classOptions.map((def) => {
                 const cur = character.classes.find((c) => c.className === def.className)?.level ?? 0;
                 return (
                   <option key={def.className} value={def.className}>
@@ -616,7 +632,7 @@ export function LevelUpModal({
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary">
+          <button type="submit" className="btn btn-primary" disabled={!classDef}>
             Apply {selectedClass} Level {newClassLevel} (+{finalHpGain} HP)
           </button>
         </div>

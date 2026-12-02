@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CLASS_DEFINITIONS, computeFixedMaxHp, getSubclassPresets } from '../engine/classes';
+import { buildClassIndex, computeFixedMaxHp, getSubclassPresets, listClassDefinitions } from '../engine/classes';
+import { InstalledPack } from '../types/pack';
 import { SKILL_ABILITY_MAP } from '../engine/rules-math';
 import { ClassLevel, RawCharacterState } from '../types/character';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
@@ -9,6 +10,7 @@ interface CharacterBuilderDrawerProps {
   isOpen: boolean;
   character: RawCharacterState;
   canDelete: boolean;
+  installedPacks?: InstalledPack[];
   onClose: () => void;
   onUpdateCharacter: (updater: (prev: RawCharacterState) => RawCharacterState) => void;
   onApplySubclassGrants: (className: string, subclassName: string) => number;
@@ -25,6 +27,7 @@ export function CharacterBuilderDrawer({
   isOpen,
   character,
   canDelete,
+  installedPacks = [],
   onClose,
   onUpdateCharacter,
   onApplySubclassGrants,
@@ -85,7 +88,7 @@ export function CharacterBuilderDrawer({
   };
 
   const addMulticlass = () => {
-    const preset = CLASS_DEFINITIONS.find((p) => p.className === selectedNewClass);
+    const preset = listClassDefinitions(buildClassIndex(installedPacks)).find((p) => p.className === selectedNewClass);
     if (!preset) return;
     onUpdateCharacter((prev) => {
       const exists = prev.classes.some((c) => c.className === preset.className);
@@ -206,7 +209,7 @@ export function CharacterBuilderDrawer({
             </button>
           </div>
           {character.classes.map((cls) => {
-            const subclasses = getSubclassPresets(cls.className);
+            const subclasses = getSubclassPresets(cls.className, buildClassIndex(installedPacks));
             const activeSub = subclasses.find(
               (s) => s.name.toLowerCase() === (cls.subclassName ?? '').toLowerCase()
             );
@@ -286,7 +289,7 @@ export function CharacterBuilderDrawer({
               value={selectedNewClass}
               onChange={(e) => setSelectedNewClass(e.target.value)}
             >
-              {CLASS_DEFINITIONS.map((p) => (
+              {listClassDefinitions(buildClassIndex(installedPacks)).map((p) => (
                 <option key={p.className} value={p.className}>
                   {p.className} (d{p.hitDie})
                 </option>

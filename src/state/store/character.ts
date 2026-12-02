@@ -7,7 +7,14 @@ import { applyRestRecovery, createBlankCharacter } from '../../engine/rules-math
 import { evaluateDiceExpression } from '../../engine/dice';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
-import { buildCharacterFromPreset, buildSubclassGrantEntities, NewCharacterPresetInput } from '../../engine/classes';
+import {
+  buildCharacterFromPreset,
+  buildClassIndex,
+  buildSubclassGrantEntities,
+  classGrantIds,
+  getClassDefinition,
+  NewCharacterPresetInput,
+} from '../../engine/classes';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
 import { playTableSound } from '../../engine/sound';
 import { db, saveCharacter } from '../../storage/db';
@@ -59,7 +66,7 @@ export function useCharacterActions(core: StoreCore) {
   const createCharacterFromPreset = useCallback(
     async (input: Omit<NewCharacterPresetInput, 'id'>) => {
       const id = `char-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-      const fresh = buildCharacterFromPreset({ ...input, id }, effectiveCompendium);
+      const fresh = buildCharacterFromPreset({ ...input, id }, effectiveCompendium, core.packs);
       await saveCharacter(fresh);
       setCharacterList((prev) => [...prev, fresh]);
       setRawChar(fresh);
@@ -69,7 +76,7 @@ export function useCharacterActions(core: StoreCore) {
         'info'
       );
     },
-    [appendLog, effectiveCompendium]
+    [appendLog, effectiveCompendium, core.packs]
   );
 
   const duplicateCharacter = useCallback(async (targetId?: string) => {
@@ -893,6 +900,21 @@ export function useCharacterActions(core: StoreCore) {
           clone.ruleset = prev.ruleset;
           clone.prepared = true;
           clone.equipped = true;
+          additions.push(clone);
+          existingIds.add(clone.id);
+          existingNames.add(clone.name.toLowerCase());
+        }
+
+        // features a pack class grants at the level just reached
+        const reachedLevel = nextClasses.find((c) => c.className.toLowerCase() === input.className.toLowerCase())?.level ?? 1;
+        const classGrants = classGrantIds(getClassDefinition(input.className, buildClassIndex(core.packs)), reachedLevel, reachedLevel);
+        for (const gid of classGrants) {
+          const found = allPackEntities.get(gid);
+          if (!found || existingIds.has(found.id) || existingNames.has(found.name.toLowerCase())) continue;
+          const clone = structuredClone(found);
+          clone.ruleset = prev.ruleset;
+          if (clone.category === 'spell') clone.prepared = true;
+          else clone.equipped = true;
           additions.push(clone);
           existingIds.add(clone.id);
           existingNames.add(clone.name.toLowerCase());

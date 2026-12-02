@@ -1,9 +1,10 @@
 import { ClassLevel, RawCharacterState, ResourcePool } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
-import { InstalledPack } from '../types/pack';
+import { InstalledPack, PackClassDef, PackSubclassResourceRule } from '../types/pack';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from './backgrounds';
 import { computeAbilityModifier, createBlankCharacter, syncSpellSlotPools } from './rules-math';
+import { FREE5E_CLASS_DEFS } from './free5e-classes';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
 
 export interface SubclassPreset {
@@ -23,6 +24,8 @@ export interface ClassDefinition {
   unarmoredDefense?: { extraAbility: AbilityKey; label: string };
   startingEntityIds: string[];
   subclassPresets: SubclassPreset[];
+  /** Entity ids granted when the class reaches a level (pack classes only). */
+  grantsByLevel?: Record<number, string[]>;
   resourcePoolsForLevel: (level: number, abilities?: Record<AbilityKey, number>) => ResourcePool[];
 }
 
@@ -379,19 +382,121 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
   },
 ];
 
-export function getClassDefinition(className: string): ClassDefinition | undefined {
-  return CLASS_DEFINITIONS.find((c) => c.className.toLowerCase() === className.toLowerCase());
+
+/** The pool size a pack resource rule gives at `level`, or 0 when it does not apply yet. */
+export function packPoolMax(rule: PackSubclassResourceRule, level: number): number {
+  if (rule.minLevel !== undefined && level < rule.minLevel) return 0;
+  let poolMax = rule.maxFlat ?? 0;
+  if (rule.maxByLevel) {
+    const best = Object.keys(rule.maxByLevel)
+      .map((k) => Number.parseInt(k, 10))
+      .filter((lvl) => Number.isFinite(lvl) && lvl <= level)
+      .sort((a, b) => b - a)[0];
+    if (best !== undefined) poolMax = rule.maxByLevel[best] ?? poolMax;
+  }
+  return poolMax;
 }
 
-export function getSubclassPresets(className: string): SubclassPreset[] {
-  return getClassDefinition(className)?.subclassPresets ?? [];
+const ARRAY_VALUES = [15, 14, 13, 12, 10, 8];
+const ARRAY_ORDER: AbilityKey[] = ['dex', 'wis', 'int', 'cha', 'str'];
+
+/** Standard array with the primary ability highest and CON second (packs rarely give an array). */
+function defaultArrayFor(primary: AbilityKey): Record<AbilityKey, number> {
+  const order: AbilityKey[] = [primary, ...(primary === 'con' ? [] : (['con'] as AbilityKey[])), ...ARRAY_ORDER.filter((a) => a !== primary)];
+  const out = {} as Record<AbilityKey, number>;
+  order.forEach((a, i) => {
+    out[a] = ARRAY_VALUES[i] ?? 8;
+  });
+  return out;
+}
+
+/** Turns a pack's class data into the same shape the built-in classes use. */
+export function packClassToDefinition(def: PackClassDef): ClassDefinition {
+  const primary = def.primaryAbility ?? def.saveProficiencies?.[0] ?? 'str';
+  const rules = def.resourcePools ?? [];
+  return {
+    className: def.name,
+    hitDie: def.hitDie,
+    casterProgression: def.casterProgression ?? 'none',
+    primaryAbility: primary,
+    saveProficiencies: [...(def.saveProficiencies ?? [])],
+    recommendedArray: defaultArrayFor(primary),
+    defaultSkills: def.skills ? def.skills.from.slice(0, def.skills.choose) : [],
+    startingEntityIds: [...(def.startingEntityIds ?? [])],
+    subclassPresets: (def.subclasses ?? []).map((s) => ({ name: s.name, summary: s.summary ?? '' })),
+    ...(def.grantsByLevel ? { grantsByLevel: def.grantsByLevel } : {}),
+    resourcePoolsForLevel: (level) =>
+      rules.flatMap((rule): ResourcePool[] => {
+        const max = packPoolMax(rule, level);
+        return max > 0
+          ? [{ id: rule.id, name: rule.name, current: max, max, recovery: rule.recovery, isAutoClassPool: true }]
+          : [];
+      }),
+  };
+}
+
+/** Class name (lower case) to definition. Built-in SRD classes first, then pack classes, then Free5e. */
+export type ClassIndex = Map<string, ClassDefinition>;
+
+const FREE5E_CLASS_DEFINITIONS: ClassDefinition[] = FREE5E_CLASS_DEFS.map(packClassToDefinition);
+const BUILTIN_CLASS_INDEX: ClassIndex = new Map(CLASS_DEFINITIONS.map((c) => [c.className.toLowerCase(), c]));
+for (const c of FREE5E_CLASS_DEFINITIONS) {
+  if (!BUILTIN_CLASS_INDEX.has(c.className.toLowerCase())) BUILTIN_CLASS_INDEX.set(c.className.toLowerCase(), c);
+}
+
+/**
+ * Every class the app knows: the built-ins, the `classes` of the installed packs, then the Free5e
+ * extras. A pack never replaces a built-in or an earlier pack's class of the same name; it does win over Free5e.
+ */
+export function buildClassIndex(installedPacks: InstalledPack[] = []): ClassIndex {
+  if (!installedPacks.some((p) => p.classes?.length)) return BUILTIN_CLASS_INDEX;
+  const index: ClassIndex = new Map(CLASS_DEFINITIONS.map((c) => [c.className.toLowerCase(), c]));
+  for (const pack of installedPacks) {
+    for (const cls of pack.classes ?? []) {
+      const key = cls.name.trim().toLowerCase();
+      if (!key || index.has(key)) continue;
+      index.set(key, packClassToDefinition(cls));
+    }
+  }
+  for (const c of FREE5E_CLASS_DEFINITIONS) {
+    const key = c.className.toLowerCase();
+    if (!index.has(key)) index.set(key, c);
+  }
+  return index;
+}
+
+/** All classes of an index, in display order. */
+export function listClassDefinitions(index: ClassIndex = BUILTIN_CLASS_INDEX): ClassDefinition[] {
+  return [...index.values()];
+}
+
+export function getClassDefinition(className: string, index: ClassIndex = BUILTIN_CLASS_INDEX): ClassDefinition | undefined {
+  return index.get(className.trim().toLowerCase());
+}
+
+/**
+ * Like `extractSrdSpellcasterClasses`, and also names the pack / Free5e classes of `index`
+ * (e.g. Vanguard, Wodewose), whose spells are tagged with the class name by the Free5e sync.
+ */
+export function spellListClassSet(classNames: string[], index: ClassIndex = BUILTIN_CLASS_INDEX): Set<string> {
+  const out = extractSrdSpellcasterClasses(classNames);
+  const builtin = new Set(CLASS_DEFINITIONS.map((c) => c.className.toLowerCase()));
+  for (const raw of classNames) {
+    const key = raw.trim().toLowerCase();
+    if (key && index.has(key) && !builtin.has(key)) out.add(key);
+  }
+  return out;
+}
+
+export function getSubclassPresets(className: string, index: ClassIndex = BUILTIN_CLASS_INDEX): SubclassPreset[] {
+  return getClassDefinition(className, index)?.subclassPresets ?? [];
 }
 
 export function getMergedSubclassPresets(
   className: string,
   installedPacks: InstalledPack[] = []
 ): SubclassPreset[] {
-  const base = getSubclassPresets(className);
+  const base = getSubclassPresets(className, buildClassIndex(installedPacks));
   const seen = new Set(base.map((s) => s.name.trim().toLowerCase()));
   const merged = [...base];
   const clsLower = className.trim().toLowerCase();
@@ -456,6 +561,7 @@ export function syncClassResourcePools(
   abilities?: Record<AbilityKey, number>,
   installedPacks: InstalledPack[] = []
 ): ResourcePool[] {
+  const classIndex = buildClassIndex(installedPacks);
   const prevMap = new Map(existingPools.map((p) => [p.id, p]));
   const preservedSpellSlots = existingPools.filter((p) => p.isAutoSpellSlot);
   const customPools = existingPools.filter(
@@ -476,7 +582,7 @@ export function syncClassResourcePools(
   const autoClassPools: ResourcePool[] = [];
   const seenIds = new Set<string>();
   for (const cls of classes) {
-    const def = getClassDefinition(cls.className);
+    const def = getClassDefinition(cls.className, classIndex);
     if (!def) continue;
     const subclassPools: ResourcePool[] = [];
     const subLower = (cls.subclassName ?? '').trim().toLowerCase();
@@ -486,17 +592,7 @@ export function syncClassResourcePools(
           if (sc.parentClass.trim().toLowerCase() !== cls.className.trim().toLowerCase()) continue;
           if (sc.name.trim().toLowerCase() !== subLower) continue;
           for (const rule of sc.resourcePools ?? []) {
-            if (rule.minLevel !== undefined && cls.level < rule.minLevel) continue;
-            let poolMax = rule.maxFlat ?? 0;
-            if (rule.maxByLevel) {
-              const matchingLevels = Object.keys(rule.maxByLevel)
-                .map((k) => Number.parseInt(k, 10))
-                .filter((lvl) => Number.isFinite(lvl) && lvl <= cls.level)
-                .sort((a, b) => b - a);
-              if (matchingLevels[0] !== undefined) {
-                poolMax = rule.maxByLevel[matchingLevels[0]] ?? poolMax;
-              }
-            }
+            const poolMax = packPoolMax(rule, cls.level);
             if (poolMax > 0) {
               subclassPools.push({
                 id: rule.id,
@@ -535,7 +631,7 @@ export function buildSubclassGrantEntities(
 ): CompendiumEntity[] {
   const trimmedSub = subclassName.trim().toLowerCase();
   if (!trimmedSub) return [];
-  const def = getClassDefinition(className);
+  const def = getClassDefinition(className, buildClassIndex(installedPacks));
   const preset = def?.subclassPresets.find((sub) => {
     const subLower = sub.name.toLowerCase();
     return subLower === trimmedSub || subLower.includes(trimmedSub) || trimmedSub.includes(subLower);
@@ -587,6 +683,16 @@ export function buildSubclassGrantEntities(
   return granted;
 }
 
+/** Entity ids a class grants for levels `from` to `to` (inclusive). */
+export function classGrantIds(def: ClassDefinition | undefined, from: number, to: number): string[] {
+  const ids: string[] = [];
+  for (const [lvlStr, list] of Object.entries(def?.grantsByLevel ?? {})) {
+    const lvl = Number.parseInt(lvlStr, 10);
+    if (Number.isFinite(lvl) && lvl >= from && lvl <= to) ids.push(...list);
+  }
+  return ids;
+}
+
 export interface NewCharacterPresetInput {
   id: string;
   name: string;
@@ -618,9 +724,10 @@ const SPECIES_LANGUAGES: Record<string, string[]> = {
 
 export function buildCharacterFromPreset(
   input: NewCharacterPresetInput,
-  extraPool: CompendiumEntity[] = []
+  extraPool: CompendiumEntity[] = [],
+  installedPacks: InstalledPack[] = []
 ): RawCharacterState {
-  const classDef = getClassDefinition(input.className) ?? CLASS_DEFINITIONS[6]!; // Fighter fallback
+  const classDef = getClassDefinition(input.className, buildClassIndex(installedPacks)) ?? CLASS_DEFINITIONS[6]!; // Fighter fallback
   const species = SPECIES_PRESETS.find((s) => s.name === input.speciesName) ?? SPECIES_PRESETS[0]!;
   const background = BACKGROUND_PRESETS.find((b) => b.name === input.backgroundName) ?? BACKGROUND_PRESETS[7]!;
 
@@ -692,7 +799,8 @@ export function buildCharacterFromPreset(
     [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...extraPool].map((e) => [e.id, e])
   );
   const items: CompendiumEntity[] = [];
-  for (const entityId of classDef.startingEntityIds) {
+  const startIds = [...new Set([...classDef.startingEntityIds, ...classGrantIds(classDef, 1, level)])];
+  for (const entityId of startIds) {
     const found = allPackEntities.get(entityId);
     if (!found) continue;
     const clone = structuredClone(found);

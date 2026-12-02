@@ -285,6 +285,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           isOpen={builderOpen}
           character={store.rawChar}
           canDelete={store.characterList.length > 1}
+          installedPacks={store.packs}
           onClose={() => setBuilderOpen(false)}
           onUpdateCharacter={store.persistCharacter}
           onApplySubclassGrants={store.applySubclassGrants}
@@ -300,6 +301,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           isOpen={newCharOpen}
           onClose={() => setNewCharOpen(false)}
           compendiumEntities={store.effectiveCompendium}
+          installedPacks={store.packs}
           onCreate={store.createCharacterFromPreset}
         />
       </Suspense>

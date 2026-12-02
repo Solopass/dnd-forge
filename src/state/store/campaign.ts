@@ -294,7 +294,7 @@ export function useCampaignActions(core: StoreCore) {
         wis: c.baseAbilities.wis + c.bonusAbilities.wis,
         cha: c.baseAbilities.cha + c.bonusAbilities.cha,
       };
-      const withClassPools = syncClassResourcePools(updatedClasses, c.resources, totalAbilities);
+      const withClassPools = syncClassResourcePools(updatedClasses, c.resources, totalAbilities, core.packs);
       const syncedResources = syncSpellSlotPools(updatedClasses, withClassPools);
       return {
         ...c,
@@ -316,7 +316,7 @@ export function useCampaignActions(core: StoreCore) {
     if (activeUpdated) setRawChar(activeUpdated);
     appendLog(`Milestone Level-Up granted across ${nextList.length} party character(s)!`, 'crit');
     pushToast('Party Milestone Level-Up applied!', 'crit');
-  }, [characterList, rawChar.id, appendLog, pushToast]);
+  }, [characterList, rawChar.id, appendLog, pushToast, core.packs]);
 
   const setWorldMapImage = useCallback(
     (worldMapImageDataUrl: string | undefined) => {

@@ -1,6 +1,7 @@
 import { FormEvent, useMemo, useRef, useState } from 'react';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from '../engine/backgrounds';
-import { CLASS_DEFINITIONS, getSubclassPresets, NewCharacterPresetInput } from '../engine/classes';
+import { buildClassIndex, getClassDefinition, getSubclassPresets, listClassDefinitions, NewCharacterPresetInput } from '../engine/classes';
+import { InstalledPack } from '../types/pack';
 import { choiceOptionKey, choiceSlotsUpToLevel, ChoiceSlot } from '../engine/class-choices';
 import { evaluateDiceExpression } from '../engine/dice';
 import {
@@ -19,12 +20,15 @@ interface NewCharacterModalProps {
   isOpen: boolean;
   onClose: () => void;
   compendiumEntities?: CompendiumEntity[];
+  installedPacks?: InstalledPack[];
   onCreate: (input: Omit<NewCharacterPresetInput, 'id'>) => Promise<void>;
 }
 
 const ABILITY_ORDER: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
-export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], onCreate }: NewCharacterModalProps) {
+export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], installedPacks = [], onCreate }: NewCharacterModalProps) {
+  const classIndex = useMemo(() => buildClassIndex(installedPacks), [installedPacks]);
+  const classList = useMemo(() => listClassDefinitions(classIndex), [classIndex]);
   const [step, setStep] = useState<'origin' | 'abilities' | 'gear'>('origin');
   const [name, setName] = useState('');
   const [className, setClassName] = useState('Barbarian');
@@ -55,10 +59,10 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
   const [compSearch, setCompSearch] = useState('');
   const isSubmittingRef = useRef(false);
 
-  const selectedClass = CLASS_DEFINITIONS.find((c) => c.className === className) ?? CLASS_DEFINITIONS[0]!;
+  const selectedClass = getClassDefinition(className, classIndex) ?? classList[0]!;
   const selectedSpecies = SPECIES_PRESETS.find((s) => s.name === speciesName) ?? SPECIES_PRESETS[0]!;
   const selectedBackground = BACKGROUND_PRESETS.find((b) => b.name === backgroundName) ?? BACKGROUND_PRESETS[0]!;
-  const subclasses = getSubclassPresets(className);
+  const subclasses = getSubclassPresets(className, classIndex);
 
   const activeAbilities =
     abilityMode === 'standard'
@@ -253,7 +257,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], on
                     resetChoices();
                   }}
                 >
-                  {CLASS_DEFINITIONS.map((c) => (
+                  {classList.map((c) => (
                     <option key={c.className} value={c.className}>
                       {c.className} (d{c.hitDie})
                     </option>

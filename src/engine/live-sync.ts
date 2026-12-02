@@ -3,6 +3,8 @@ import { CombatEncounterState } from '../types/combat';
 import { Activity, CompendiumEntity } from '../types/compendium';
 import { WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
+import type { RollCard } from './game-log';
+import { whisperIsForMe } from './game-log';
 import { CHUNK_THRESHOLD, ChunkReassembler, chunkSerialized, HOST_ONLY_TYPES, parseLiveTableMessage, RELAY_TYPES, SeenIds } from './live-protocol';
 import { decodeSignal, encodeSignal, fromBase64Url, toBase64Url } from './live-signal';
 import { createWebRtcTransport, type LiveLink, type LiveLinkState, type LivePathKind, type LiveTransport } from './live-transport';
@@ -45,6 +47,26 @@ export type LiveTableMessageBody =
       text: string;
       tone: 'roll' | 'crit' | 'info' | 'warn';
       timestamp: number;
+      /** Structured roll card; `text` is always sent too, for older clients. */
+      card?: RollCard;
+    }
+  | {
+      type: 'chat';
+      senderId: string;
+      senderName: string;
+      text: string;
+      timestamp: number;
+    }
+  | {
+      /** Private line. The host never relays it; the receiving session drops it unless it is addressed to this browser. */
+      type: 'whisper';
+      senderId: string;
+      senderName: string;
+      /** 'dm' or the receiving player's id. */
+      to: string;
+      text: string;
+      timestamp: number;
+      card?: RollCard;
     }
   | {
       type: 'encounter_state';
@@ -599,6 +621,9 @@ export class LiveTableSession {
         }
       }
     }
+
+    // a whisper is only ever handed to the browser it is addressed to (BroadcastChannel rooms deliver everything to every tab)
+    if (msg.type === 'whisper' && !whisperIsForMe(msg.to, { isHost: this.role === 'host', ids: [this.playerId, this.senderId] })) return;
 
     this.onMessageCb(msg);
   }

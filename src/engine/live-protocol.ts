@@ -7,6 +7,7 @@ import { isValidRawCharacter } from './live-sync';
 import type { LiveTableMessage } from './live-sync';
 import type { CombatEncounterState, CombatantNode } from '../types/combat';
 import { isHealthBand, standInHpForBand } from './live-redact';
+import type { RollCard, RollCardDamage } from './game-log';
 
 /** A serialized message longer than this is sent as chunks. */
 export const CHUNK_THRESHOLD = 16 * 1024;
@@ -118,6 +119,71 @@ function cleanPacks(v: unknown): Array<{ owner: string; repo: string; sha: strin
   return out;
 }
 
+const CARD_ROLLS_MAX = 20;
+const isMode = (v: unknown): v is RollCard['mode'] => v === 'normal' || v === 'advantage' || v === 'disadvantage';
+const intList = (v: unknown): number[] | null => {
+  if (!Array.isArray(v) || v.length > CARD_ROLLS_MAX) return null;
+  const out: number[] = [];
+  for (const n of v) {
+    const k = num(n);
+    if (k === null) return null;
+    out.push(k);
+  }
+  return out;
+};
+
+/** Cleans a received roll card field by field. `undefined` = no card; `null` = malformed card (the message is dropped). */
+export function cleanRollCard(raw: unknown): RollCard | undefined | null {
+  if (raw === undefined) return undefined;
+  if (!isObj(raw)) return null;
+  const label = str(raw['label'], 200);
+  const total = num(raw['total']);
+  if (label === null || total === null || !isMode(raw['mode'])) return null;
+  const card: RollCard = { label, mode: raw['mode'], total };
+  if (raw['d20'] !== undefined) {
+    if (!isObj(raw['d20'])) return null;
+    const kept = intList(raw['d20']['kept']);
+    const dropped = intList(raw['d20']['dropped']);
+    if (!kept || !dropped) return null;
+    card.d20 = { kept, dropped };
+  }
+  if (raw['expression'] !== undefined) {
+    const e = str(raw['expression'], 200);
+    if (e === null) return null;
+    card.expression = e;
+  }
+  if (raw['crit'] === true) card.crit = true;
+  if (raw['fumble'] === true) card.fumble = true;
+  if (raw['attack'] !== undefined) {
+    if (!isObj(raw['attack'])) return null;
+    const t = num(raw['attack']['total']);
+    const vsAc = optNum(raw['attack']['vsAc']);
+    const hit = raw['attack']['hit'];
+    if (t === null || vsAc === null || (hit !== undefined && typeof hit !== 'boolean')) return null;
+    card.attack = { total: t, ...(vsAc !== undefined ? { vsAc } : {}), ...(hit !== undefined ? { hit } : {}) };
+  }
+  if (raw['damage'] !== undefined) {
+    const list = raw['damage'];
+    if (!Array.isArray(list) || list.length > CARD_ROLLS_MAX) return null;
+    const damage: RollCardDamage[] = [];
+    for (const d of list) {
+      if (!isObj(d)) return null;
+      const formula = str(d['formula'], 200);
+      const t = num(d['total']);
+      const type = d['type'] === undefined ? undefined : str(d['type'], 60);
+      if (formula === null || t === null || type === null) return null;
+      damage.push({ formula, total: t, ...(type !== undefined ? { type } : {}), ...(d['crit'] === true ? { crit: true } : {}) });
+    }
+    card.damage = damage;
+  }
+  if (raw['notes'] !== undefined) {
+    const notes = strList(raw['notes'], CARD_ROLLS_MAX, 120);
+    if (!notes) return null;
+    card.notes = notes;
+  }
+  return card;
+}
+
 type Parsed = LiveTableMessage | null;
 
 /** Validates one raw (already JSON-parsed) message. Returns a cleaned copy, or null if it is not a well-formed Live Table message. */
@@ -145,7 +211,23 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const timestamp = num(raw['timestamp']);
       if (senderName === null || text === null || timestamp === null) return null;
       if (tone !== 'roll' && tone !== 'crit' && tone !== 'info' && tone !== 'warn') return null;
-      return { type, ...base, senderName, text, tone, timestamp };
+      const card = cleanRollCard(raw['card']);
+      if (card === null) return null;
+      return { type, ...base, senderName, text, tone, timestamp, ...(card ? { card } : {}) };
+    }
+    case 'chat': {
+      const text = str(raw['text'], TEXT_MAX);
+      const timestamp = num(raw['timestamp']);
+      if (senderName === null || text === null || timestamp === null) return null;
+      return { type, ...base, senderName, text, timestamp };
+    }
+    case 'whisper': {
+      const to = str(raw['to'], ID_MAX);
+      const text = str(raw['text'], TEXT_MAX);
+      const timestamp = num(raw['timestamp']);
+      const card = cleanRollCard(raw['card']);
+      if (senderName === null || to === null || to === '' || text === null || timestamp === null || card === null) return null;
+      return { type, ...base, senderName, to, text, timestamp, ...(card ? { card } : {}) };
     }
     case 'encounter_state': {
       if (senderName === null || !isEncounterShape(raw['encounter'])) return null;
@@ -396,8 +478,11 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'kick',
 ]);
 
-/** Player messages the host forwards to the other players, so everyone at the table sees them. */
-export const RELAY_TYPES: ReadonlySet<string> = new Set(['roll', 'ping', 'token_move', 'character_share', 'party_stash_sync']);
+/**
+ * Player messages the host forwards to the other players, so everyone at the table sees them.
+ * `whisper` is deliberately in neither set: it is private, so the host never relays it.
+ */
+export const RELAY_TYPES: ReadonlySet<string> = new Set(['roll', 'chat', 'ping', 'token_move', 'character_share', 'party_stash_sync']);
 
 /** Remembers recent message ids so a message that arrives twice (e.g. relayed and direct) is handled once. */
 export class SeenIds {

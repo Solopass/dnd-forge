@@ -52,6 +52,8 @@ export interface GameLogEvent {
   card?: RollCard;
   /** Whispers: 'dm' or the receiving player's id. */
   to?: string;
+  /** Received from another browser (not made here). */
+  remote?: boolean;
 }
 
 export const LOG_UI_LIMIT = 200;
@@ -113,15 +115,31 @@ export function matchesLogFilter(kind: GameLogKind | 'system' | undefined, filte
   return filter === 'chat' ? isPlay : !isPlay;
 }
 
-/**
- * Who sees a line. A hidden roll never leaves the DM's browser; a whisper to the DM only goes to the host.
- * `isHost`: this browser is the DM (or plays offline, alone).
- */
-export function visibilityForRoll(options: { fromMonsterOrNpc: boolean; dmHidesMonsterRolls: boolean; isHost: boolean }): LogVisibility {
-  return options.isHost && options.fromMonsterOrNpc && options.dmHidesMonsterRolls ? 'dm_hidden' : 'public';
+/** The parts of a combatant that decide who may see its rolls. */
+export interface RollActor {
+  kind?: 'pc' | 'npc' | 'monster' | 'summon';
+  hidden?: boolean;
 }
 
-/** True when a hidden combatant (by id) is the one rolling: treated as hidden even if the DM chose "public". */
+/**
+ * Who sees a combat roll. A hidden combatant (as the roller or a target) always rolls hidden, even if the DM chose
+ * "public", so its name never reaches the players. Otherwise a monster/NPC roll made by the DM is hidden unless the DM
+ * switched that off; a roll made from a PC sheet (or by a player) stays public. Only the host hides; a player's own
+ * browser never has hidden combatants.
+ */
+export function visibilityForCombatRoll(options: {
+  attacker?: RollActor;
+  targets?: readonly RollActor[];
+  dmHidesMonsterRolls: boolean;
+  isHost: boolean;
+}): LogVisibility {
+  if (!options.isHost) return 'public';
+  if (options.attacker?.hidden || (options.targets ?? []).some((t) => t.hidden)) return 'dm_hidden';
+  const fromMonsterOrNpc = options.attacker !== undefined && options.attacker.kind !== 'pc';
+  return fromMonsterOrNpc && options.dmHidesMonsterRolls ? 'dm_hidden' : 'public';
+}
+
+/** Never lets a hidden combatant's roll be public. */
 export function rollIsHidden(visibility: LogVisibility, combatant?: { hidden?: boolean }): LogVisibility {
   return combatant?.hidden ? 'dm_hidden' : visibility;
 }

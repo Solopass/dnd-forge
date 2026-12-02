@@ -14,6 +14,7 @@ import { useBackupActions } from './store/backup';
 import { useSpellListActions } from './store/spell-lists';
 import { useBuilderActions } from './store/builders';
 import { useSheetRefreshActions } from './store/sheet-refresh';
+import { useGameLogActions } from './store/game-log';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -32,6 +33,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const spellLists = useSpellListActions(core);
   const builders = useBuilderActions(core, { addCompendiumItemToSheet: contentImport.addCompendiumItemToSheet });
   const sheetRefresh = useSheetRefreshActions(core);
+  const gameLog = useGameLogActions(core);
 
   return {
     rawChar: core.rawChar,
@@ -260,5 +262,13 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     duplicateAsHomebrew: builders.duplicateAsHomebrew,
     sheetItemUpdates: sheetRefresh.sheetItemUpdates,
     refreshSheetItems: sheetRefresh.refreshSheetItems,
+    sendChat: gameLog.sendChat,
+    sendWhisperToDm: gameLog.sendWhisperToDm,
+    dmRollsHidden: gameLog.dmRollsHidden,
+    setDmRollsHidden: gameLog.setDmRollsHidden,
+    gameLogFilter: gameLog.gameLogFilter,
+    setGameLogFilter: gameLog.setGameLogFilter,
+    loadOlderLog: gameLog.loadOlderLog,
+    canLoadOlderLog: gameLog.canLoadOlderLog,
   };
 }

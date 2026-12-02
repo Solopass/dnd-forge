@@ -1,5 +1,6 @@
 import { ShieldIcon } from '../Icons';
 import { evaluateDiceExpression } from '../../engine/dice';
+import { rollCardFromResult } from '../../engine/game-log';
 import type { AppSectionProps } from './types';
 import { pickImage } from '../../lib/image-upload';
 import { BackupBanner } from './BackupBanner';
@@ -106,7 +107,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                     onClick={() => {
                       const s = ab.modifier >= 0 ? '+' : '';
                       const res = evaluateDiceExpression(`1d20${s}${ab.modifier}`, store.rollMode);
-                      store.appendLog(`${key.toUpperCase()} Check (${res.mode}): ${res.total}`, res.isCrit ? 'crit' : 'roll');
+                      store.appendLog(`${key.toUpperCase()} Check (${res.mode}): ${res.total}`, res.isCrit ? 'crit' : 'roll', { card: rollCardFromResult(`${key.toUpperCase()} Check`, res) });
                     }}
                   >
                     {modSign}{ab.modifier}
@@ -117,7 +118,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                     onClick={() => {
                       const s = ab.save.final >= 0 ? '+' : '';
                       const res = evaluateDiceExpression(`1d20${s}${ab.save.final}`, store.rollMode);
-                      store.appendLog(`${key.toUpperCase()} Save (${res.mode}): ${res.total}`, res.isCrit ? 'crit' : 'roll');
+                      store.appendLog(`${key.toUpperCase()} Save (${res.mode}): ${res.total}`, res.isCrit ? 'crit' : 'roll', { card: rollCardFromResult(`${key.toUpperCase()} Save`, res) });
                     }}
                   >
                     {isSaveProf ? '★ ' : 'Sv '}

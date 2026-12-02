@@ -217,11 +217,31 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'roll') {
-      appendLog(`[LIVE • ${msg.senderName}] ${msg.text}`, msg.tone);
+      appendLog(msg.text, msg.tone, { kind: 'roll', remote: true, senderName: msg.senderName, senderId: msg.senderId, ...(msg.card ? { card: msg.card } : {}) });
       if (msg.tone === 'roll' || msg.tone === 'crit') {
-        playTableSound(msg.text.includes('[FUMBLE]') ? 'fumble' : msg.tone === 'crit' ? 'crit' : 'roll');
+        playTableSound(msg.card?.fumble || msg.text.includes('[FUMBLE]') ? 'fumble' : msg.tone === 'crit' ? 'crit' : 'roll');
         pushToast(`[${msg.senderName}] ${msg.text}`, msg.tone);
       }
+      return;
+    }
+
+    if (msg.type === 'chat') {
+      appendLog(msg.text, 'info', { kind: 'chat', remote: true, senderName: msg.senderName, senderId: msg.senderId });
+      return;
+    }
+
+    if (msg.type === 'whisper') {
+      // the session already dropped whispers that are not for this browser; this is only shown to the DM or the named player
+      appendLog(msg.text, 'info', {
+        kind: 'whisper',
+        visibility: 'whisper_dm',
+        to: msg.to,
+        remote: true,
+        senderName: msg.senderName,
+        senderId: msg.senderId,
+        ...(msg.card ? { card: msg.card } : {}),
+      });
+      pushToast(`Whisper from ${msg.senderName}: ${msg.text}`, 'info');
       return;
     }
 

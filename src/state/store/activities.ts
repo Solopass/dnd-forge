@@ -6,6 +6,7 @@ import { AbilityKey, ActiveBuffState, RollMode, SkillKey } from '../../types/cor
 import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast } from '../../engine/dice';
 import { applyEffectWithConcentrationCheck, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
+import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
 import type { useCombatActions } from './combat';
 
@@ -36,6 +37,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     liveSessionRef,
     encounter,
     setActiveBuffs,
+    rollVisibility,
   } = core;
 
   const rollCharacterInitiative = useCallback(() => {
@@ -66,7 +68,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           ];
       return { ...prev, combatants: sortInitiativeOrder(updated) };
     });
-    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll');
+    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: rollCardFromResult(`${rawChar.name} Initiative`, roll) });
   }, [rawChar, resolvedSheet, rollMode, persistEncounter, appendLog]);
 
   const rollCheck = useCallback(
@@ -93,7 +95,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       const condTag = condReasons.length > 0 ? ` [${condReasons.join(', ')}]` : '';
       appendLog(
         `${input.label} (${res.mode}): ${res.total}${tag}${condTag} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
-        res.isCrit ? 'crit' : 'roll'
+        res.isCrit ? 'crit' : 'roll',
+        { card: rollCardFromResult(input.label, res, condReasons) }
       );
     },
     [rawChar.conditions, rawChar.exhaustion, rollMode, appendLog]
@@ -105,7 +108,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       const tag = res.isCrit ? ' [CRIT!]' : res.isFumble ? ' [FUMBLE]' : '';
       appendLog(
         `${label} (${expression}, ${res.mode}): ${res.total}${tag} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
-        res.isCrit ? 'crit' : 'roll'
+        res.isCrit ? 'crit' : 'roll',
+        { card: rollCardFromResult(label, res) }
       );
     },
     [rollMode, appendLog]
@@ -138,6 +142,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         }
       }
 
+      const vis = rollVisibility(node);
+      let pendingAttack: { text: string; tone: 'roll' | 'crit'; card: RollCard } | null = null;
       let attackIsCrit = false;
       if (act.attackBonusFormula) {
         const sign = act.attackBonusFormula.startsWith('+') || act.attackBonusFormula.startsWith('-') ? '' : '+';
@@ -145,10 +151,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         attackIsCrit = atk.isCrit;
         const tag = atk.isCrit ? ' [CRIT!]' : atk.isFumble ? ' [FUMBLE]' : '';
         const condTag = condRoll.reasons.length > 0 ? ` [${condRoll.reasons.join(', ')}]` : '';
-        appendLog(
-          `${combatantName} — ${act.name} Attack (${atk.mode}): ${atk.total}${tag}${condTag}`,
-          atk.isCrit ? 'crit' : 'roll'
-        );
+        pendingAttack = {
+          text: `${combatantName} — ${act.name} Attack (${atk.mode}): ${atk.total}${tag}${condTag}`,
+          tone: atk.isCrit ? 'crit' : 'roll',
+          card: rollCardFromResult(`${combatantName} — ${act.name}`, atk, condRoll.reasons),
+        };
       }
       if (act.damageFormula) {
         const dmgExpr = attackIsCrit
@@ -156,10 +163,22 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           : act.damageFormula;
         const dmg = evaluateDiceExpression(dmgExpr, 'normal');
         const critTag = attackIsCrit ? ' [CRIT DICE DOUBLED]' : '';
-        appendLog(
-          `${combatantName} — ${act.name} Damage: ${dmg.total} ${act.damageType ?? ''}${critTag}`,
-          attackIsCrit ? 'crit' : 'roll'
-        );
+        const dmgText = `${combatantName} — ${act.name} Damage: ${dmg.total} ${act.damageType ?? ''}${critTag}`;
+        const dmgPart: RollCardDamage = { formula: dmgExpr, total: dmg.total, ...(act.damageType ? { type: act.damageType } : {}), ...(attackIsCrit ? { crit: true } : {}) };
+        if (pendingAttack) {
+          const p: { text: string; tone: 'roll' | 'crit'; card: RollCard } = pendingAttack;
+          pendingAttack = null;
+          appendLog(`${p.text}\n${dmgText}`, attackIsCrit ? 'crit' : 'roll', { visibility: vis, card: mergeAttackDamage(p.card, dmgPart) });
+        } else {
+          appendLog(dmgText, attackIsCrit ? 'crit' : 'roll', {
+            visibility: vis,
+            card: { label: `${combatantName} — ${act.name} Damage`, mode: 'normal', total: dmg.total, expression: dmgExpr, damage: [dmgPart] },
+          });
+        }
+      }
+      if (pendingAttack) {
+        const p: { text: string; tone: 'roll' | 'crit'; card: RollCard } = pendingAttack;
+        appendLog(p.text, p.tone, { visibility: vis, card: p.card });
       }
       if (!act.attackBonusFormula && act.saveDcFormula && act.saveAbility) {
         appendLog(
@@ -180,6 +199,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       rollMode,
       houseRules.critRule,
       appendLog,
+      rollVisibility,
       deps.targetAttackCombatants,
       deps.targetSaveCombatants,
     ]
@@ -335,6 +355,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         );
       }
 
+      let pendingAttack: { text: string; tone: 'roll' | 'crit'; card: RollCard } | null = null;
       let attackIsCrit = false;
       if (!handledTargetAttack && activity.computedAttackBonus !== null) {
         const condRoll = resolveConditionRollMode(rawChar.conditions, 'attack', undefined, rollMode);
@@ -370,10 +391,16 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : '';
         const masteryTag = activity.weaponMastery ? ` [Mastery: ${activity.weaponMastery}]` : '';
         const blessTag = activeBuffs.bless ? ' [+Bless 1d4]' : '';
-        appendLog(
-          `${activity.name}${spentNote} Attack (${atk.mode}): ${atk.total}${tag}${condTag}${flankTag}${blessTag}${masteryTag} [${atk.terms.map((t) => t.kept.join(',')).join('+')}]`,
-          atk.isCrit ? 'crit' : 'roll'
-        );
+        pendingAttack = {
+          text: `${activity.name}${spentNote} Attack (${atk.mode}): ${atk.total}${tag}${condTag}${flankTag}${blessTag}${masteryTag} [${atk.terms.map((t) => t.kept.join(',')).join('+')}]`,
+          tone: atk.isCrit ? 'crit' : 'roll',
+          card: rollCardFromResult(`${activity.name} Attack`, atk, [
+            ...condRoll.reasons,
+            ...(activeBuffs.bless ? ['Bless +1d4'] : []),
+            ...(activeBuffs.flanking && houseRules.flankingRule !== 'off' ? [houseRules.flankingRule === 'advantage' ? 'Flanking (advantage)' : 'Flanking +2'] : []),
+            ...(activity.weaponMastery ? [`Mastery: ${activity.weaponMastery}`] : []),
+          ]),
+        };
       }
 
       if (!handledTargetAttack && !handledTargetSave && activity.computedDamage) {
@@ -401,10 +428,17 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         const upcastTag = extraLevels > 0 && activity.upcastDicePerLevel ? ` [UPCAST +${extraLevels}]` : '';
         const buffTag = buffNotes.length > 0 ? ` [${buffNotes.join(', ')}]` : '';
         const kindLabel = activity.type === 'heal' ? 'Healing' : 'Damage';
-        appendLog(
-          `${activity.name}${activity.computedAttackBonus === null ? spentNote : ''} ${kindLabel}: ${dmg.total} ${activity.damageType ?? ''} (${dmgExpr})${upcastTag}${buffTag}${critTag}`,
-          attackIsCrit ? 'crit' : 'roll'
-        );
+        const dmgText = `${activity.name}${activity.computedAttackBonus === null ? spentNote : ''} ${kindLabel}: ${dmg.total} ${activity.damageType ?? ''} (${dmgExpr})${upcastTag}${buffTag}${critTag}`;
+        const dmgPart: RollCardDamage = { formula: dmgExpr, total: dmg.total, ...(activity.damageType ? { type: activity.damageType } : {}), ...(attackIsCrit ? { crit: true } : {}) };
+        if (pendingAttack) {
+          const p: { text: string; tone: 'roll' | 'crit'; card: RollCard } = pendingAttack;
+          pendingAttack = null;
+          appendLog(`${p.text}\n${dmgText}`, attackIsCrit ? 'crit' : 'roll', { card: mergeAttackDamage(p.card, dmgPart) });
+        } else {
+          appendLog(dmgText, attackIsCrit ? 'crit' : 'roll', {
+            card: { label: `${activity.name} ${kindLabel}`, mode: 'normal', total: dmg.total, expression: dmgExpr, damage: [dmgPart] },
+          });
+        }
 
         if (activity.type === 'heal' && dmg.total > 0) {
           const healAmount = dmg.total;
@@ -460,6 +494,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           `${spentNote ? `Cast ${activity.name}${spentNote}` : `Used ${activity.name}`}${snippet}`,
           'info'
         );
+      }
+
+      if (pendingAttack) {
+        const p: { text: string; tone: 'roll' | 'crit'; card: RollCard } = pendingAttack;
+        appendLog(p.text, p.tone, { card: p.card });
       }
 
       if (!handledTargetSave && activity.computedSaveDc !== null && activity.saveAbility) {

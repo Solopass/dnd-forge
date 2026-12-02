@@ -8,7 +8,7 @@ import {
   rollCardFromResult,
   rollCardText,
   rollIsHidden,
-  visibilityForRoll,
+  visibilityForCombatRoll,
   whisperIsForMe,
   type GameLogEvent,
 } from '../game-log';
@@ -49,9 +49,17 @@ describe('roll cards', () => {
 
 describe('who sees a line', () => {
   it('hides monster rolls only when the DM chose so, and a hidden combatant always rolls hidden', () => {
-    expect(visibilityForRoll({ fromMonsterOrNpc: true, dmHidesMonsterRolls: true, isHost: true })).toBe('dm_hidden');
-    expect(visibilityForRoll({ fromMonsterOrNpc: false, dmHidesMonsterRolls: true, isHost: true })).toBe('public');
-    expect(visibilityForRoll({ fromMonsterOrNpc: true, dmHidesMonsterRolls: false, isHost: true })).toBe('public');
+    const goblin = { kind: 'monster' as const };
+    const pc = { kind: 'pc' as const };
+    const ambusher = { kind: 'monster' as const, hidden: true };
+    expect(visibilityForCombatRoll({ attacker: goblin, dmHidesMonsterRolls: true, isHost: true })).toBe('dm_hidden');
+    expect(visibilityForCombatRoll({ attacker: pc, dmHidesMonsterRolls: true, isHost: true })).toBe('public');
+    expect(visibilityForCombatRoll({ attacker: goblin, dmHidesMonsterRolls: false, isHost: true })).toBe('public');
+    // the switch is off but the roller is hidden: still hidden (its name must not reach the players)
+    expect(visibilityForCombatRoll({ attacker: ambusher, dmHidesMonsterRolls: false, isHost: true })).toBe('dm_hidden');
+    // a PC attacking a hidden target never reveals it either
+    expect(visibilityForCombatRoll({ attacker: pc, targets: [ambusher], dmHidesMonsterRolls: false, isHost: true })).toBe('dm_hidden');
+    expect(visibilityForCombatRoll({ attacker: goblin, dmHidesMonsterRolls: true, isHost: false })).toBe('public');
     expect(rollIsHidden('public', { hidden: true })).toBe('dm_hidden');
     expect(rollIsHidden('public', { hidden: false })).toBe('public');
   });

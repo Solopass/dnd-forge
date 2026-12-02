@@ -338,10 +338,14 @@ export async function removeFree5eIndexJunk(): Promise<number> {
 }
 
 /** Appends events to the game log (one batch write; counts as a change for backups). Rows get their `seq` from the database. */
-export async function appendGameLog(events: GameLogEvent[]): Promise<void> {
-  if (events.length === 0) return;
-  await db.gameLog.bulkAdd(events.map(({ seq: _seq, ...rest }) => rest as GameLogEvent));
+export async function appendGameLog(events: GameLogEvent[]): Promise<number[]> {
+  if (events.length === 0) return [];
+  const keys = await db.gameLog.bulkAdd(
+    events.map(({ seq: _seq, ...rest }) => rest as GameLogEvent),
+    { allKeys: true }
+  );
   noteDataChanged();
+  return keys;
 }
 
 /** Newest-first page of one campaign's log: the last `limit` rows, or the `limit` rows older than `beforeSeq`. */

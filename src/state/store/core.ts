@@ -27,6 +27,7 @@ import {
   removeFree5eIndexJunk,
   saveCampaign,
   saveCharacter,
+  appendGameLog,
   saveEncounter,
   savePack,
   upsertCompendiumEntities,
@@ -34,7 +35,22 @@ import {
 import { readStoredSourcePriority, saveSourcePriority } from '../../storage/source-priority';
 import { APP_VERSION } from '../../version';
 import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builtin-fingerprint';
-import type { ConsoleLine, ToastMessage } from './types';
+import type { ConsoleLine, LogOptions, ToastMessage } from './types';
+import { visibilityForCombatRoll, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
+
+export const DM_ROLL_VISIBILITY_KEY = 'sidereroll-dm-rolls-hidden';
+
+/** Monster/NPC rolls the DM makes are hidden from players unless the DM switched that off (saved in this browser). */
+function readDmRollsHidden(): boolean {
+  try {
+    return localStorage.getItem(DM_ROLL_VISIBILITY_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+/** Lines held in memory for the status console beyond the 200 shown at first; loading older lines raises it. */
+export const LOG_MEMORY_BASE = 200;
 
 export function useStoreCore(initialCharacter: RawCharacterState, initialEncounter: CombatEncounterState) {
   const defaultCampaign = useMemo(() => createDefaultCampaign(), []);
@@ -147,6 +163,21 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     },
   ]);
 
+  const [dmRollsHidden, setDmRollsHiddenState] = useState<boolean>(readDmRollsHidden);
+
+  const dmRollsHiddenRef = useRef(dmRollsHidden);
+
+  dmRollsHiddenRef.current = dmRollsHidden;
+
+  /** How many lines the console keeps in memory (grows when older lines are loaded). */
+  const logKeepRef = useRef(LOG_MEMORY_BASE);
+
+  const pendingLogRef = useRef<Array<{ lineId: string; event: GameLogEvent }>>([]);
+
+  const logFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const campaignIdRef = useRef('');
+
   const rawCharRef = useRef(rawChar);
 
   rawCharRef.current = rawChar;
@@ -178,39 +209,146 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setToasts((prev) => [{ id, text, tone }, ...prev.slice(0, 2)]);
   }, []);
 
+  campaignIdRef.current = campaign.id;
+
+  /** Writes the waiting game-log lines in one batch and marks the console lines with their row number. */
+  const flushGameLog = useCallback(async () => {
+    if (logFlushTimerRef.current !== null) {
+      clearTimeout(logFlushTimerRef.current);
+      logFlushTimerRef.current = null;
+    }
+    const batch = pendingLogRef.current;
+    if (batch.length === 0) return;
+    pendingLogRef.current = [];
+    try {
+      const keys = await appendGameLog(batch.map((b) => b.event));
+      const seqById = new Map(batch.map((b, i) => [b.lineId, keys[i]] as const));
+      setConsoleLines((prev) => prev.map((l) => (seqById.has(l.id) ? { ...l, seq: seqById.get(l.id) } : l)));
+    } catch {
+      // the log is a convenience: a failed write must never break a roll
+    }
+  }, []);
+
   const appendLog = useCallback(
-    (text: string, tone: ConsoleLine['tone'] = 'info') => {
+    (text: string, tone: ConsoleLine['tone'] = 'info', opts: LogOptions = {}) => {
+      const at = opts.at ?? Date.now();
+      const kind = opts.kind ?? (tone === 'roll' || tone === 'crit' ? 'roll' : 'system');
+      const visibility = opts.visibility ?? 'public';
+      const session = liveSessionRef.current;
+      const senderName = opts.senderName ?? rawCharRef.current.name;
+      const senderId = opts.senderId ?? session?.senderId ?? 'local';
+      const lineId = `c-${at}-${Math.random().toString(36).slice(2, 6)}`;
       setConsoleLines((prev) => [
         {
-          id: `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          timestamp: new Date().toLocaleTimeString(),
+          id: lineId,
+          timestamp: new Date(at).toLocaleTimeString(),
+          at,
           text,
           tone,
+          kind,
+          senderName,
+          visibility,
+          ...(opts.to ? { to: opts.to } : {}),
+          ...(opts.card ? { card: opts.card } : {}),
+          ...(opts.remote ? { remote: true } : {}),
         },
-        ...prev.slice(0, 89),
+        ...prev.slice(0, Math.max(LOG_MEMORY_BASE, logKeepRef.current) - 1),
       ]);
 
-      if (!text.startsWith('[LIVE')) {
+      if (!opts.remote) {
         if (tone === 'roll' || tone === 'crit') {
-          const snd = text.includes('[FUMBLE]') ? 'fumble' : tone === 'crit' ? 'crit' : 'roll';
+          const snd = text.includes('[FUMBLE]') || opts.card?.fumble ? 'fumble' : tone === 'crit' ? 'crit' : 'roll';
           playTableSound(snd);
           pushToast(text, tone);
         }
-        const session = liveSessionRef.current;
-        if (session && session.getState().role !== 'idle' && (tone === 'roll' || tone === 'crit')) {
-          session.broadcast({
-            type: 'roll',
-            senderId: session.senderId,
-            senderName: rawCharRef.current.name,
-            text,
+        const live = session && session.getState().role !== 'idle' ? session : null;
+        if (live) {
+          const isHost = live.getState().role === 'host';
+          if (kind === 'roll' && (tone === 'roll' || tone === 'crit') && visibility === 'public') {
+            live.broadcast({
+              type: 'roll',
+              senderId,
+              senderName,
+              text: opts.publicText ?? text,
+              tone,
+              timestamp: at,
+              ...(opts.card ? { card: opts.card } : {}),
+            });
+          } else if (kind === 'chat' && visibility === 'public') {
+            live.broadcast({ type: 'chat', senderId, senderName, text, timestamp: at });
+          } else if (kind === 'whisper' && opts.to) {
+            const whisper = { type: 'whisper' as const, senderId, senderName, to: opts.to, text, timestamp: at, ...(opts.card ? { card: opts.card } : {}) };
+            // the DM addresses one player directly; a player's whisper to the DM goes out on their own links only (the host never relays it)
+            if (isHost && opts.to !== 'dm') live.sendTo(opts.to, whisper);
+            else live.broadcast(whisper);
+          }
+        }
+      }
+
+      // the game log keeps play (rolls, chat, whispers this browser can see), not system chatter
+      if (kind !== 'system' && campaignIdRef.current) {
+        pendingLogRef.current.push({
+          lineId,
+          event: {
+            campaignId: campaignIdRef.current,
+            timestamp: at,
+            kind,
+            senderId,
+            senderName,
+            visibility,
             tone,
-            timestamp: Date.now(),
-          });
+            text,
+            ...(opts.card ? { card: opts.card } : {}),
+            ...(opts.to ? { to: opts.to } : {}),
+            ...(opts.remote ? { remote: true } : {}),
+          },
+        });
+        if (logFlushTimerRef.current === null) {
+          logFlushTimerRef.current = setTimeout(() => {
+            void flushGameLog();
+          }, 300);
         }
       }
     },
-    [pushToast]
+    [pushToast, flushGameLog]
   );
+
+  useEffect(() => {
+    const flushNow = () => {
+      void flushGameLog();
+    };
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onHidden);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onHidden);
+      flushNow();
+    };
+  }, [flushGameLog]);
+
+  /** Who sees a roll the DM makes for `attacker` against `targets` (see `visibilityForCombatRoll`). */
+  const rollVisibility = useCallback(
+    (attacker?: RollActor, targets: readonly RollActor[] = []): LogVisibility =>
+      visibilityForCombatRoll({
+        attacker,
+        targets,
+        dmHidesMonsterRolls: dmRollsHiddenRef.current,
+        isHost: (liveSessionRef.current?.getState().role ?? 'idle') !== 'player',
+      }),
+    []
+  );
+
+  const setDmRollsHidden = useCallback((hidden: boolean) => {
+    setDmRollsHiddenState(hidden);
+    try {
+      localStorage.setItem(DM_ROLL_VISIBILITY_KEY, hidden ? '1' : '0');
+    } catch {
+      // storage can be blocked; the switch still works for this session
+    }
+  }, []);
 
   const recordUndoSnapshot = useCallback(() => {
     if (isApplyingHistoryRef.current || isApplyingRemoteRef.current) return;
@@ -633,6 +771,13 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     dismissToast,
     pushToast,
     appendLog,
+    flushGameLog,
+    rollVisibility,
+    dmRollsHidden,
+    dmRollsHiddenRef,
+    setDmRollsHidden,
+    logKeepRef,
+    campaignIdRef,
     recordUndoSnapshot,
     houseRules,
     setHouseRules,

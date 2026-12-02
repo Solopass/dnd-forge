@@ -1,11 +1,42 @@
 import { ClassLevel } from '../../types/character';
 import { AbilityKey } from '../../types/core';
+import type { GameLogKind, LogVisibility, RollCard } from '../../engine/game-log';
 
 export interface ConsoleLine {
   id: string;
+  /** Local clock text, for display. */
   timestamp: string;
   text: string;
   tone: 'info' | 'roll' | 'warn' | 'crit';
+  /** Epoch ms (time of play; for a received line, when this browser got it). */
+  at?: number;
+  kind?: GameLogKind;
+  senderName?: string;
+  visibility?: LogVisibility;
+  /** Whisper target: 'dm' or a player id. */
+  to?: string;
+  card?: RollCard;
+  /** Received from another player: the line shows who it came from. */
+  remote?: boolean;
+  /** Row number in the `gameLog` table once saved (older lines are loaded by it). */
+  seq?: number;
+}
+
+/** What `appendLog` can add to a plain line. */
+export interface LogOptions {
+  card?: RollCard;
+  /** Default 'public'. 'dm_hidden' never leaves this browser; 'whisper_dm' is sent as a whisper. */
+  visibility?: LogVisibility;
+  /** Default: 'roll' for roll/crit tone, else 'system' (system lines are not saved to the game log). */
+  kind?: GameLogKind;
+  senderName?: string;
+  senderId?: string;
+  to?: string;
+  /** A line received from a peer: shown and saved, never sent again, no sound or toast from here. */
+  remote?: boolean;
+  at?: number;
+  /** Text sent to the table instead of `text` (e.g. without the DM's monster hit point numbers). */
+  publicText?: string;
 }
 
 export interface ToastMessage {

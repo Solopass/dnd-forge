@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { CombatEncounterState } from '../../types/combat';
-import { resolveTargetAttack, resolveTargetSaves } from '../../engine/target-combat';
+import { resolveTargetAttack, resolveTargetSaves, type TargetAttackOutcome } from '../../engine/target-combat';
+import type { RollCard } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
   measureGridDistanceFeet,
@@ -17,6 +18,19 @@ import { db, saveCharacter, saveEncounter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
 import type { useCharacterActions } from './character';
+
+/** One card for a targeted attack: the d20 total against the target's AC, and the damage when it hit. */
+function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string): RollCard {
+  return {
+    label: `${attackerName}: ${activityName}`,
+    mode: 'normal',
+    total: o.attackTotal,
+    ...(o.isCrit ? { crit: true } : {}),
+    ...(o.isFumble ? { fumble: true } : {}),
+    attack: { total: o.attackTotal, hit: o.hit },
+    ...(o.hit && o.appliedDamage > 0 ? { damage: [{ formula: o.targetName, total: o.appliedDamage, ...(damageType ? { type: damageType } : {}), ...(o.isCrit ? { crit: true } : {}) }] } : {}),
+  };
+}
 
 export type CombatDeps = Pick<ReturnType<typeof useCharacterActions>, 'adjustHp' | 'toggleCondition'>;
 
@@ -38,6 +52,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     liveStatus,
     liveSessionRef,
     setInitiativeAlert,
+    rollVisibility,
   } = core;
   const { adjustHp, toggleCondition } = deps;
 
@@ -583,10 +598,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }));
       appendLog(
         `${target.name} Recharge roll for ${abilityName}: ${roll} (${recharged ? 'RECHARGED!' : `need ${entry.minRoll}+`}).`,
-        recharged ? 'crit' : 'roll'
+        recharged ? 'crit' : 'roll',
+        { visibility: rollVisibility(target) }
       );
     },
-    [encounter.combatants, persistEncounter, appendLog]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility]
   );
 
   const targetAttackCombatants = useCallback(
@@ -627,6 +643,10 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const attackerNode = encounter.combatants.find(
         (c) => c.name === attackerName || c.id === rawChar.id && attackerName === rawChar.name
       );
+      const vis = rollVisibility(attackerNode, targets);
+      /** Same line without a monster's real hit point numbers: that is what the table sees. */
+      const publicOf = (text: string, targetId: string, nextHp: number) =>
+        targets.find((t) => t.id === targetId)?.kind === 'pc' ? text : text.replace(` (HP -> ${nextHp})`, '');
       const rangeSpec = parseAttackRangeFeet(activity);
       const maxRangeFeet = rangeSpec.longFeet ?? rangeSpec.normalFeet;
       const gridFeet = encounter.map?.gridFeet ?? 5;
@@ -701,12 +721,14 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             proneTargets.add(o.targetId);
             appendLog(
               `Topple: ${o.targetName} CON save ${saveRoll.total} vs DC ${toppleDc} — FAILED (knocked Prone).`,
-              'warn'
+              'warn',
+              { visibility: vis }
             );
           } else {
             appendLog(
               `Topple: ${o.targetName} CON save ${saveRoll.total} vs DC ${toppleDc} — resisted.`,
-              'info'
+              'info',
+              { visibility: vis }
             );
           }
         }
@@ -731,23 +753,28 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       for (const o of outcomes) {
         if (!o.hit) {
           if (o.appliedDamage > 0 && o.masteryNote) {
-            appendLog(
-              `${attackerName} → ${o.targetName} (${activity.name}): Rolled ${o.attackTotal} vs AC — MISS, ${o.masteryNote} (HP -> ${o.nextHp}).`,
-              'roll'
-            );
+            const missText = `${attackerName} → ${o.targetName} (${activity.name}): Rolled ${o.attackTotal} vs AC — MISS, ${o.masteryNote} (HP -> ${o.nextHp}).`;
+            appendLog(missText, 'roll', {
+              visibility: vis,
+              publicText: publicOf(missText, o.targetId, o.nextHp),
+              card: targetAttackCard(attackerName, o, activity.name),
+            });
           } else {
             appendLog(
               `${attackerName} → ${o.targetName} (${activity.name}): Rolled ${o.attackTotal} vs AC — MISS${o.isFumble ? ' [FUMBLE]' : ''}.`,
-              'info'
+              'info',
+              { visibility: vis, kind: 'roll', card: targetAttackCard(attackerName, o, activity.name) }
             );
           }
         } else {
           const noteStr = [o.modifierNote, o.masteryNote].filter(Boolean).join(' • ');
           const badge = noteStr ? ` [${noteStr}]` : '';
-          appendLog(
-            `${attackerName} → ${o.targetName} (${activity.name}): ${o.isCrit ? 'CRIT ' : 'HIT '} (${o.attackTotal}) for ${o.appliedDamage} dmg${badge} (HP -> ${o.nextHp}).`,
-            o.isCrit ? 'crit' : 'roll'
-          );
+          const hitText = `${attackerName} → ${o.targetName} (${activity.name}): ${o.isCrit ? 'CRIT ' : 'HIT '} (${o.attackTotal}) for ${o.appliedDamage} dmg${badge} (HP -> ${o.nextHp}).`;
+          appendLog(hitText, o.isCrit ? 'crit' : 'roll', {
+            visibility: vis,
+            publicText: publicOf(hitText, o.targetId, o.nextHp),
+            card: targetAttackCard(attackerName, o, activity.name, activity.damageType),
+          });
           if (o.targetId === rawChar.id) {
             adjustHp(-o.appliedDamage);
           } else {
@@ -772,7 +799,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rawChar.id, adjustHp, resolvedSheet.proficiencyBonus.final]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, adjustHp, resolvedSheet.proficiencyBonus.final]
   );
 
   const targetSaveCombatants = useCallback(
@@ -799,6 +826,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
 
+      const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
+      const vis = rollVisibility(attackerNode, targets);
       const outcomes = resolveTargetSaves(activity, targets, explicitDc);
       const hpUpdates = new Map(
         outcomes
@@ -820,10 +849,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
       for (const o of outcomes) {
         const noteStr = o.modifierNote ? ` [${o.modifierNote}]` : '';
-        appendLog(
-          `${attackerName} → ${o.targetName} (${activity.name} DC ${o.saveDc}): Save ${o.saveRoll} (${o.passed ? 'PASS ½' : 'FAIL'}) for ${o.appliedDamage} dmg${noteStr} (HP -> ${o.nextHp}).`,
-          o.passed ? 'info' : 'roll'
-        );
+        const saveText = `${attackerName} → ${o.targetName} (${activity.name} DC ${o.saveDc}): Save ${o.saveRoll} (${o.passed ? 'PASS ½' : 'FAIL'}) for ${o.appliedDamage} dmg${noteStr} (HP -> ${o.nextHp}).`;
+        appendLog(saveText, o.passed ? 'info' : 'roll', {
+          visibility: vis,
+          kind: 'roll',
+          publicText: targets.find((t) => t.id === o.targetId)?.kind === 'pc' ? saveText : saveText.replace(` (HP -> ${o.nextHp})`, ''),
+        });
         if (o.targetId === rawChar.id) {
           adjustHp(-o.appliedDamage);
         } else {
@@ -847,7 +878,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, persistEncounter, appendLog, rawChar.id, adjustHp]
+    [encounter.combatants, encounter.activeEffects, persistEncounter, appendLog, rollVisibility, rawChar.id, adjustHp]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

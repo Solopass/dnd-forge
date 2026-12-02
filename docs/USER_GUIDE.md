@@ -1,6 +1,6 @@
 # Sidereroll user guide
 
-Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.46.
+Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.46, plus Session replay (section 6), which is new since then.
 
 Contents
 
@@ -353,6 +353,17 @@ Open it from the DM Studio's **Tactical Battlemap**, the Unified rail's Tactical
 - **Player View ON/OFF** previews what players see. **Pop-Out Screen** opens a second window of the same browser (it receives updates through the browser's BroadcastChannel) to put on a second monitor or TV.
 - Players may move their own token (they claim one in the Live Table dialog).
 
+### Session replay
+
+Sidereroll can record a session and play it back later: the battlemap (tokens, HP, fog, doors, lights, turns) together with the rolls and chat, in order.
+
+- **Recording:** the top bar has **Start session**. While recording it shows a red **REC** chip with the session number and running time, and **End session**. Each session gets a number per campaign ("Session 12") and a title you can rename later. Every change to the encounter becomes a frame, at most one a second (the newest state wins). If you never press Start, the first battlemap change opens a session by itself; turn that off with **Start recording by itself at the first battlemap change** in the replay dialog. A session you forgot to end is closed where it went quiet, and the next change after a gap of more than 4 hours starts a new one. After a page reload a recent open session goes on.
+- **Everyone records:** each browser records what it saw. The DM records the real state (hidden tokens included); a player records the state the DM sent, so a hidden goblin never appears in a player's replay. When the DM presses Start or End, players' browsers open and close their own session with the same number, so everyone's "Session 12" lines up (a player who joins mid-session is added to the running one).
+- **Watching:** More ▾ > **Session Replay…** (or click the REC chip) lists the sessions of the open campaign with date, length, number of frames and "recorded on this computer". **Watch** opens the player: the battlemap as it was, the game log up to that moment, and a scrubber with marks for rolls (blue), critical hits (green) and new rounds. **Play** runs at 1x (real time), 2x, 8x, or **Fast** (8x, and jumps over quiet stretches of over 30 seconds). **Next roll** jumps to the next roll. The DM can switch between **DM view** and **Player view**; Player view shows only what the players saw (no hidden tokens, no monster numbers, only public log lines, and no line that names a hidden creature). The replay map is read-only.
+- **Older play:** game-log lines from before recording (or while it was off) show up as **Game log only** entries, split wherever the play paused for more than 4 hours. They replay as a log without a map.
+- **Rename / Delete:** **Rename** changes the title. **Delete** asks you to confirm, then removes the recorded frames and any pictures no other session uses. The game log lines stay.
+- **Storage:** frames are small changes (a full copy of the encounter only every 50 frames), and each map or token picture is stored once. Everything is kept until you delete it, and it is included in backups unless you untick **Include replays** (section 9).
+
 ---
 
 ## 7. Campaign and DM tools
@@ -441,6 +452,7 @@ Messages bigger than 16 KB (battlemap images, handouts) are split into pieces an
 - **Game log:** rolls (with their cards) and chat go to the host and on to every player; a whisper goes only to the DM. The DM's hidden monster rolls are never sent.
 - **Players to the host (and on to everyone):** your HP, AC, conditions and initiative (party vitals) go to the DM. Your rolls, map pings, token moves (own token only), shared sheet and party stash edits are passed on by the DM's browser to the other players too. Also sent to the host: your attacks, saves, heals and buffs aimed at combatants; token claims; proposed content fixes; your character when you press **Send My Sheet**.
 - **Host to players:** the encounter state (use **Push Encounter**; it also updates when things change), the Roll Initiative alert, roll prompts, handouts, map pings, the map with its ambient light and map lights (players see the lit cells; a hidden token and its light are never sent), the party stash and shared gold, and the host's campaign packs (players install them at the pinned commits). When the DM unlinks or disables a pack, players uninstall it if the table installed it for them; a pack a player installed themselves is never touched.
+- **Session replay:** **Start session** and **End session** from the DM are sent to the players (host-only message `session_marker`) so every browser records the same numbered session. The recorded frames themselves are never sent; each browser keeps its own.
 - **Dealt cards:** a card the DM deals goes to that one player only (a private line in their log). Table rolls and card draws the DM makes public appear in everyone's log like any other roll or chat line; hidden ones never leave the DM's browser.
 - **Roll prompts:** the host's **DM Roll Prompt** card sends a saving throw or skill check with a DC to every player ("Request Roll from Players"), and DM Studio has one-click prompts.
 - **Claim token:** a player selects which PC token on the battlemap they control (the card appears when you are a player and PC tokens exist).
@@ -475,6 +487,7 @@ Everything is stored in this browser, so clearing site data (or the browser free
 - **Backup folder (Chrome and Edge):** **Choose backup folder...** picks a folder (ideally one your cloud drive syncs). The app then writes one file a day there, `sidereroll-backup-YYYY-MM-DD.json`, and keeps the last 14 days. It backs up when the app starts and it has been over 24 hours, and when you switch away from or close the tab after at least 10 minutes of changes. After the browser restarts it may need one click to write again: a banner (and **Resume backups**) appears. Firefox and Safari cannot write to a folder, so there **Back up now** downloads a file instead.
 - **Back up now:** saves right away to the folder (or downloads a file) and shows when the last backup happened.
 - **Small files:** these backups leave out the built-in SRD and Free5e entries, which the app puts back by itself; homebrew, imports, pack entities, characters, encounters, campaigns, maps, fixes and duplicate decisions are all kept. **Export Full Backup (.json)** in Print & data export still saves everything.
+- **Include replays:** the checkbox under **Back up now** (on by default) puts recorded sessions (battlemap frames and their pictures) into backups. Untick it to make a backup much smaller. Restoring a backup that has no replays never removes the replays that are here.
 - **Reminder banner:** appears when there has never been a backup (after the first 30 minutes of use) or none for over a week. **Dismiss** hides it for 3 days.
 - **Restore from a backup:** **Choose backup file...**, then **Merge** (adds to what you have, through the import preview) or **Replace everything...** (asks you to confirm in the page). Before replacing, the app saves what is there now as `sidereroll-before-restore-<time>.json` (to the folder, or as a download), and it puts the built-in content back afterwards. If the backup had Free5e installed, it syncs again from GitHub.
 - **Private GitHub repo (optional):** enter `owner/repo` and each backup is also pushed to `backups/sidereroll-backup.json` there (git history keeps the versions). It uses the GitHub token from Settings and refuses any repo that is not private. By hand it pushes every time; automatically at most once a day.

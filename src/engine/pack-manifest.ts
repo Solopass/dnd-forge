@@ -1,6 +1,8 @@
 import type { CompendiumEntity, ItemCategory } from '../types/compendium';
+import type { AbilityKey, SkillKey } from '../types/core';
 import {
   PACK_FORMAT_V1,
+  type PackClassDef,
   type PackManifest,
   type PackSubclassDefinition,
   type PackSubclassResourceRule,
@@ -45,6 +47,201 @@ function checkPathList(field: string, value: unknown, errors: string[]): string[
     } else {
       out.push(normalizePackPath(p));
     }
+  });
+  return out;
+}
+
+/** Reads a list of resource-pool rules (subclass or class `resourcePools`); drops invalid rules. */
+function parseResourceRules(raw: unknown): PackSubclassResourceRule[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  return (raw as unknown[])
+    .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
+    .map((r): PackSubclassResourceRule | null => {
+      const rid = typeof r.id === 'string' ? r.id.trim() : '';
+      const rname = typeof r.name === 'string' ? r.name.trim() : '';
+      const rec = r.recovery;
+      if (
+        !rid ||
+        !rname ||
+        (rec !== 'short_rest' && rec !== 'long_rest' && rec !== 'dawn' && rec !== 'turn_start' && rec !== 'manual')
+      ) {
+        return null;
+      }
+      const maxByLevel: Record<number, number> = {};
+      if (r.maxByLevel && typeof r.maxByLevel === 'object' && !Array.isArray(r.maxByLevel)) {
+        for (const [lk, lv] of Object.entries(r.maxByLevel as Record<string, unknown>)) {
+          const lvl = Number.parseInt(lk, 10);
+          if (Number.isFinite(lvl) && typeof lv === 'number' && lv >= 0) maxByLevel[lvl] = lv;
+        }
+      }
+      return {
+        id: rid,
+        name: rname,
+        recovery: rec,
+        ...(Object.keys(maxByLevel).length > 0 ? { maxByLevel } : {}),
+        ...(typeof r.maxFlat === 'number' ? { maxFlat: r.maxFlat } : {}),
+        ...(typeof r.minLevel === 'number' ? { minLevel: r.minLevel } : {}),
+      };
+    })
+    .filter((r): r is PackSubclassResourceRule => r !== null);
+}
+
+const ABILITY_KEYS: readonly AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const SKILL_KEYS: readonly SkillKey[] = [
+  'acrobatics', 'animal_handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation',
+  'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion',
+  'sleight_of_hand', 'stealth', 'survival',
+];
+const CASTER_PROGRESSIONS = ['none', 'full', 'half', 'half_up', 'third', 'pact'] as const;
+
+const isAbilityKey = (v: unknown): v is AbilityKey => typeof v === 'string' && (ABILITY_KEYS as readonly string[]).includes(v);
+const isSkillKey = (v: unknown): v is SkillKey => typeof v === 'string' && (SKILL_KEYS as readonly string[]).includes(v);
+
+/** Reads `classes` from a pack.json. Each message names the class; a bad class is dropped, never repaired. */
+export function parsePackClasses(raw: unknown, errors: string[]): PackClassDef[] {
+  if (!Array.isArray(raw)) {
+    errors.push('"classes" must be an array.');
+    return [];
+  }
+  const out: PackClassDef[] = [];
+  const seen = new Set<string>();
+  raw.forEach((item: unknown, i) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      errors.push(`"classes[${i}]" must be an object.`);
+      return;
+    }
+    const o = item as Record<string, unknown>;
+    const name = typeof o.name === 'string' ? o.name.trim() : '';
+    if (!name) {
+      errors.push(`"classes[${i}]" requires "name".`);
+      return;
+    }
+    const where = `"classes[${i}]" ("${name}")`;
+    if (seen.has(name.toLowerCase())) {
+      errors.push(`${where}: class listed twice.`);
+      return;
+    }
+    const hitDie = o.hitDie;
+    if (hitDie !== 6 && hitDie !== 8 && hitDie !== 10 && hitDie !== 12) {
+      errors.push(`${where}: "hitDie" must be 6, 8, 10 or 12.`);
+      return;
+    }
+    let ok = true;
+    let casterProgression: PackClassDef['casterProgression'];
+    if (o.casterProgression !== undefined) {
+      const cp = o.casterProgression;
+      if (typeof cp === 'string' && (CASTER_PROGRESSIONS as readonly string[]).includes(cp)) {
+        casterProgression = cp as NonNullable<PackClassDef['casterProgression']>;
+      } else {
+        errors.push(`${where}: "casterProgression" must be one of ${CASTER_PROGRESSIONS.join(', ')}.`);
+        ok = false;
+      }
+    }
+    let primaryAbility: AbilityKey | undefined;
+    if (o.primaryAbility !== undefined) {
+      if (isAbilityKey(o.primaryAbility)) primaryAbility = o.primaryAbility;
+      else {
+        errors.push(`${where}: "primaryAbility" must be one of ${ABILITY_KEYS.join(', ')}.`);
+        ok = false;
+      }
+    }
+    let saveProficiencies: AbilityKey[] | undefined;
+    if (o.saveProficiencies !== undefined) {
+      const list = o.saveProficiencies;
+      if (Array.isArray(list) && list.every(isAbilityKey)) saveProficiencies = [...new Set(list)];
+      else {
+        errors.push(`${where}: "saveProficiencies" must be a list of ability keys (${ABILITY_KEYS.join(', ')}).`);
+        ok = false;
+      }
+    }
+    let skills: PackClassDef['skills'];
+    if (o.skills !== undefined) {
+      const sk = o.skills as { choose?: unknown; from?: unknown } | null;
+      const from = sk && typeof sk === 'object' && Array.isArray(sk.from) ? sk.from : null;
+      if (sk && from && typeof sk.choose === 'number' && Number.isInteger(sk.choose) && sk.choose >= 0 && from.every(isSkillKey)) {
+        skills = { choose: Math.min(sk.choose, from.length), from: [...new Set(from)] };
+      } else {
+        errors.push(`${where}: "skills" must be { "choose": <number>, "from": [skill keys such as animal_handling] }.`);
+        ok = false;
+      }
+    }
+    let startingEntityIds: string[] | undefined;
+    if (o.startingEntityIds !== undefined) {
+      const v = o.startingEntityIds;
+      if (Array.isArray(v) && v.every((x) => typeof x === 'string')) {
+        const list = (v as string[]).map((x) => x.trim()).filter(Boolean);
+        if (list.length > 0) startingEntityIds = list;
+      } else {
+        errors.push(`${where}: "startingEntityIds" must be a list of entity ids.`);
+        ok = false;
+      }
+    }
+    let grantsByLevel: Record<number, string[]> | undefined;
+    if (o.grantsByLevel !== undefined) {
+      const g = o.grantsByLevel;
+      if (!g || typeof g !== 'object' || Array.isArray(g)) {
+        errors.push(`${where}: "grantsByLevel" must map levels to lists of entity ids.`);
+        ok = false;
+      } else {
+        const map: Record<number, string[]> = {};
+        for (const [lk, ids] of Object.entries(g as Record<string, unknown>)) {
+          const lvl = Number.parseInt(lk, 10);
+          if (!Number.isInteger(lvl) || lvl < 1 || lvl > 20 || !Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) {
+            errors.push(`${where}: "grantsByLevel.${lk}" must be a level from 1 to 20 with a list of entity ids.`);
+            ok = false;
+            continue;
+          }
+          const list = (ids as string[]).map((x) => x.trim()).filter(Boolean);
+          if (list.length > 0) map[lvl] = list;
+        }
+        if (Object.keys(map).length > 0) grantsByLevel = map;
+      }
+    }
+    let subclasses: NonNullable<PackClassDef['subclasses']> | undefined;
+    if (o.subclasses !== undefined) {
+      if (!Array.isArray(o.subclasses)) {
+        errors.push(`${where}: "subclasses" must be a list of { "name", "summary"? }.`);
+        ok = false;
+      } else {
+        const list: NonNullable<PackClassDef['subclasses']> = [];
+        for (const sc of o.subclasses as unknown[]) {
+          const so = (sc && typeof sc === 'object' ? sc : {}) as Record<string, unknown>;
+          const scName = typeof so.name === 'string' ? so.name.trim() : '';
+          if (!scName) {
+            errors.push(`${where}: every subclass needs a "name".`);
+            ok = false;
+            continue;
+          }
+          const summary = typeof so.summary === 'string' ? so.summary.trim() : '';
+          list.push({ name: scName, ...(summary ? { summary } : {}) });
+        }
+        if (list.length > 0) subclasses = list;
+      }
+    }
+    let resourcePools: PackSubclassResourceRule[] | undefined;
+    if (o.resourcePools !== undefined) {
+      const parsed = parseResourceRules(o.resourcePools);
+      if (parsed && parsed.length === (o.resourcePools as unknown[]).length) {
+        if (parsed.length > 0) resourcePools = parsed;
+      } else {
+        errors.push(`${where}: every "resourcePools" rule needs "id", "name" and a "recovery" of short_rest, long_rest, dawn, turn_start or manual.`);
+        ok = false;
+      }
+    }
+    if (!ok) return;
+    seen.add(name.toLowerCase());
+    out.push({
+      name,
+      hitDie,
+      ...(casterProgression ? { casterProgression } : {}),
+      ...(primaryAbility ? { primaryAbility } : {}),
+      ...(saveProficiencies ? { saveProficiencies } : {}),
+      ...(skills ? { skills } : {}),
+      ...(startingEntityIds ? { startingEntityIds } : {}),
+      ...(grantsByLevel ? { grantsByLevel } : {}),
+      ...(subclasses ? { subclasses } : {}),
+      ...(resourcePools ? { resourcePools } : {}),
+    });
   });
   return out;
 }
@@ -133,38 +330,7 @@ export function parsePackManifest(raw: unknown): ManifestResult {
           }
           return Object.keys(out).length > 0 ? out : undefined;
         };
-        const resourcePools: PackSubclassResourceRule[] | undefined = Array.isArray(sObj.resourcePools)
-          ? (sObj.resourcePools as unknown[])
-              .filter((r): r is Record<string, unknown> => Boolean(r && typeof r === 'object'))
-              .map((r): PackSubclassResourceRule | null => {
-                const rid = typeof r.id === 'string' ? r.id.trim() : '';
-                const rname = typeof r.name === 'string' ? r.name.trim() : '';
-                const rec = r.recovery;
-                if (
-                  !rid ||
-                  !rname ||
-                  (rec !== 'short_rest' && rec !== 'long_rest' && rec !== 'dawn' && rec !== 'turn_start' && rec !== 'manual')
-                ) {
-                  return null;
-                }
-                const maxByLevel: Record<number, number> = {};
-                if (r.maxByLevel && typeof r.maxByLevel === 'object' && !Array.isArray(r.maxByLevel)) {
-                  for (const [lk, lv] of Object.entries(r.maxByLevel as Record<string, unknown>)) {
-                    const lvl = Number.parseInt(lk, 10);
-                    if (Number.isFinite(lvl) && typeof lv === 'number' && lv >= 0) maxByLevel[lvl] = lv;
-                  }
-                }
-                return {
-                  id: rid,
-                  name: rname,
-                  recovery: rec,
-                  ...(Object.keys(maxByLevel).length > 0 ? { maxByLevel } : {}),
-                  ...(typeof r.maxFlat === 'number' ? { maxFlat: r.maxFlat } : {}),
-                  ...(typeof r.minLevel === 'number' ? { minLevel: r.minLevel } : {}),
-                };
-              })
-              .filter((r): r is PackSubclassResourceRule => r !== null)
-          : undefined;
+        const resourcePools = parseResourceRules(sObj.resourcePools);
         subclasses.push({
           id: typeof sObj.id === 'string' && sObj.id.trim() ? sObj.id.trim() : slugifyPackText(scName),
           parentClass,
@@ -176,6 +342,12 @@ export function parsePackManifest(raw: unknown): ManifestResult {
         });
       }
     }
+  }
+
+  let classes: PackClassDef[] | undefined;
+  if (o.classes !== undefined) {
+    const parsedClasses = parsePackClasses(o.classes, errors);
+    if (parsedClasses.length > 0) classes = parsedClasses;
   }
 
   let spellLists: Record<string, string[]> | undefined;
@@ -226,6 +398,7 @@ export function parsePackManifest(raw: unknown): ManifestResult {
     ...(o.ruleset ? { ruleset: o.ruleset as PackManifest['ruleset'] } : {}),
     ...(campaign ? { campaign } : {}),
     ...(subclasses && subclasses.length > 0 ? { subclasses } : {}),
+    ...(classes ? { classes } : {}),
     ...(spellLists && Object.keys(spellLists).length > 0 ? { spellLists } : {}),
     ...(rollTables ? { rollTables } : {}),
     ...(decks ? { decks } : {}),

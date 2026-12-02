@@ -1,6 +1,6 @@
 import type { DeckDef } from '../engine/card-decks';
 import type { RollTable } from '../engine/roll-tables';
-import type { RecoveryTrigger } from './core';
+import type { AbilityKey, RecoveryTrigger, SkillKey } from './core';
 
 /** Pack format v1: the `pack.json` at the root of a pack repo. */
 export const PACK_FORMAT_V1 = 'dnd-forge-pack@1';
@@ -24,6 +24,27 @@ export interface PackSubclassDefinition {
   resourcePools?: PackSubclassResourceRule[];
 }
 
+/** A whole class defined by a pack (`classes` in pack.json); same data as a built-in `ClassDefinition`. */
+export interface PackClassDef {
+  /** Class name as shown on sheets (matched case-insensitively). */
+  name: string;
+  hitDie: 6 | 8 | 10 | 12;
+  /** Slot progression for the sheet's spell slots. Default `none`. */
+  casterProgression?: 'none' | 'full' | 'half' | 'half_up' | 'third' | 'pact';
+  primaryAbility?: AbilityKey;
+  saveProficiencies?: AbilityKey[];
+  /** Skill list the player picks from; the first `choose` are ticked on a new character. */
+  skills?: { choose: number; from: SkillKey[] };
+  /** Entity ids (pack ids as `<packId>:<slug>`) added to a new level-1 character. */
+  startingEntityIds?: string[];
+  /** Entity ids granted when the class reaches that level (`{ "3": ["<id>"] }`). */
+  grantsByLevel?: Record<number, string[]>;
+  /** Subclass names offered at the subclass prompt (full subclasses come from `subclasses`). */
+  subclasses?: { name: string; summary?: string }[];
+  /** Class resource pools, same rule shape as a subclass's `resourcePools`. */
+  resourcePools?: PackSubclassResourceRule[];
+}
+
 export interface PackManifest {
   format: typeof PACK_FORMAT_V1;
   /** Lower-case id, letters/digits/hyphens: used to namespace entity ids (`<id>:<slug>`). */
@@ -44,6 +65,8 @@ export interface PackManifest {
   campaign?: string;
   /** Optional data-driven subclass definitions merged into Level-Up and resource sync. */
   subclasses?: PackSubclassDefinition[];
+  /** Optional whole classes (hit die, slot progression, saves, skills, grants) merged into Level-Up and New Character. */
+  classes?: PackClassDef[];
   /** Optional class spell list extensions (e.g. `{ artificer: ["cure-wounds", ...] }`). */
   spellLists?: Record<string, string[]>;
   /** Optional rollable tables (`{ name, formula?, rows: [{ weight?, text }] }`). */
@@ -70,6 +93,7 @@ export interface InstalledPack {
   /** Installed for a campaign by the Live Table sync (pinned to the DM's commit); personal packs leave this unset. */
   managedByCampaign?: boolean;
   subclasses?: PackSubclassDefinition[];
+  classes?: PackClassDef[];
   spellLists?: Record<string, string[]>;
   rollTables?: RollTable[];
   decks?: DeckDef[];

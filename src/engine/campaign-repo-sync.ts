@@ -572,6 +572,7 @@ export function toInstalledPack(fetched: FetchedPack, config: ExternalRepoConfig
     ...(m.license ? { license: m.license } : {}),
     ...(m.requires.length > 0 ? { requires: m.requires } : {}),
     ...(m.subclasses ? { subclasses: m.subclasses } : {}),
+    ...(m.classes ? { classes: m.classes } : {}),
     ...(m.spellLists ? { spellLists: m.spellLists } : {}),
     ...(m.rollTables ? { rollTables: m.rollTables } : {}),
     ...(m.decks ? { decks: m.decks } : {}),

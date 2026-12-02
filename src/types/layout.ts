@@ -15,7 +15,8 @@ export type WidgetId =
   | 'mini_vtt'
   | 'dice_console'
   | 'dm_notes'
-  | 'dm_loot';
+  | 'dm_loot'
+  | 'table_tools';
 
 export type WidgetColSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12;
 export type WidgetHeightPreset = 'auto' | 'compact' | 'tall';

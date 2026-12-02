@@ -68,6 +68,7 @@ interface ModularCanvasProps {
   miniVttNode: ReactNode;
   descriptionNode?: ReactNode;
   companionsNode?: ReactNode;
+  tableToolsNode?: ReactNode;
   consoleLines: Array<{ id: string; text: string; tone: string }>;
   isPlayerRole?: boolean;
   campaign?: CampaignRecord;
@@ -122,6 +123,7 @@ export function ModularCanvas({
   miniVttNode,
   descriptionNode,
   companionsNode,
+  tableToolsNode,
   consoleLines,
   isPlayerRole = false,
   campaign,
@@ -731,6 +733,8 @@ export function ModularCanvas({
 
       case 'companions':
         return <div className="modular-canvas__div-4">{companionsNode}</div>;
+      case 'table_tools':
+        return <div className="modular-canvas__div-4">{tableToolsNode}</div>;
 
       case 'combat_tracker':
         return <div className="modular-canvas__div-4">{combatDrawerNode}</div>;

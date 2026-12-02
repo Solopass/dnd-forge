@@ -45,6 +45,8 @@ interface ActionEconomyBoardProps {
   /** Editable Description panel and Companions panel (built once in app/panels.tsx); shown as tabs in the classic layout and as sections in the unified one. */
   descriptionNode?: ReactNode;
   companionsNode?: ReactNode;
+  /** Quick-roll macro buttons (built once in app/panels.tsx); shown at the top of the actions list. */
+  macroNode?: ReactNode;
 }
 
 const ECONOMY_SECTIONS: Array<{ key: Exclude<ActionEconomy, 'special'>; label: string }> = [
@@ -122,6 +124,7 @@ export function ActionEconomyBoard({
   onLog,
   descriptionNode,
   companionsNode,
+  macroNode,
 }: ActionEconomyBoardProps) {
   const [beyondTab, setBeyondTab] = useState<'actions' | 'spells' | 'inventory' | 'features' | 'description' | 'companions'>('actions');
   const [filter, setFilter] = useState<'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration'>('all');
@@ -934,6 +937,8 @@ export function ActionEconomyBoard({
 
       {layoutVariant === 'classic' && beyondTab === 'description' && descriptionNode}
       {layoutVariant === 'classic' && beyondTab === 'companions' && companionsNode}
+
+      {(layoutVariant === 'unified' || beyondTab === 'actions') && macroNode}
 
       {(layoutVariant === 'unified' || beyondTab === 'actions') && (() => {
         const allAvailable = [

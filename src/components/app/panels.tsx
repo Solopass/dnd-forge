@@ -5,6 +5,8 @@ import { VitalsColumn } from '../VitalsColumn';
 import { ActionEconomyBoard } from '../ActionEconomyBoard';
 import { CharacterDescriptionPanel } from '../CharacterDescriptionPanel';
 import { CompanionsPanel } from '../CompanionsPanel';
+import { MacroBar } from '../MacroBar';
+import { TableToolsPanel } from '../TableToolsPanel';
 import { SummonCombatDrawer } from '../SummonCombatDrawer';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
@@ -104,8 +106,35 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     />
   );
 
+  const macroNode = (
+    <MacroBar macros={store.rawChar.macros ?? []} onRoll={store.rollInlineExpression} onAdd={store.addMacro} onRemove={store.removeMacro} />
+  );
+
+  const liveRole = store.liveStatus.role;
+  const tableToolsNode = (
+    <TableToolsPanel
+      rollTables={store.rollTables}
+      decks={store.decks}
+      deckStates={store.deckStates}
+      isHost={liveRole === 'host'}
+      canChooseVisibility={liveRole !== 'player'}
+      dmRollsHidden={store.dmRollsHidden}
+      players={liveRole === 'host' ? store.liveStatus.peers.map((p) => ({ id: p.seatId ?? p.id, name: p.name })) : []}
+      onRollTable={store.rollTable}
+      onSaveTable={store.saveRollTable}
+      onDeleteTable={store.deleteRollTable}
+      onDraw={store.drawFromDeck}
+      onShuffle={store.shuffleDeck}
+      onReshuffleDiscards={store.reshuffleDiscards}
+      onDeal={store.dealCard}
+      onSaveDeck={store.saveDeck}
+      onDeleteDeck={store.deleteDeck}
+    />
+  );
+
   const actionBoardNode = (
     <ActionEconomyBoard
+      macroNode={macroNode}
       descriptionNode={descriptionNode}
       companionsNode={companionsNode}
       sheet={store.resolvedSheet}
@@ -320,6 +349,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   };
 
   const sharedDmHubProps = {
+    tableToolsNode,
     campaignPacksApi: {
       campaignPacks: store.campaign.packs ?? [],
       installedPacks: store.packs.filter((p) => !isHiddenPseudoPack(p)),
@@ -392,6 +422,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     vitalsNode,
     descriptionNode,
     companionsNode,
+    tableToolsNode,
     actionBoardNode,
     combatDrawerNode,
     rightSlotNode,

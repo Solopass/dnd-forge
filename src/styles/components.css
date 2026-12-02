@@ -475,3 +475,10 @@
   color: var(--text-muted);
   font-size: 11px;
 }
+
+/* Table tools panel and macro bar */
+.table-tools__vis { min-width: 220px; }
+.table-tools__text { width: 100%; min-height: 8rem; font-family: inherit; resize: vertical; }
+.macro-bar__chip { display: inline-flex; align-items: center; gap: 2px; }
+.macro-bar__expr { opacity: 0.7; margin-left: 6px; }
+.macro-bar__add { width: 9rem; }

@@ -28,6 +28,7 @@ export const WIDGET_LABELS: Record<WidgetId, string> = {
   dice_console: 'Dice & Combat Log',
   dm_notes: 'DM Campaign & Clock',
   dm_loot: 'DM Party Stash & Gold',
+  table_tools: 'Table Tools: Tables & Decks',
 };
 
 function makeWidgets(
@@ -65,6 +66,7 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
       ['dice_console', 12, 'compact', false],
       ['description', 6, 'compact', false],
       ['companions', 6, 'compact', false],
+      ['table_tools', 6, 'compact', false],
     ]),
   },
   {
@@ -120,6 +122,7 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
       ['mini_vtt', 8, 'tall'],
       ['dm_notes', 6, 'compact'],
       ['dm_loot', 6, 'compact'],
+      ['table_tools', 6, 'compact'],
       ['vitals', 4],
       ['conditions', 4],
       ['features_notes', 4, 'compact'],

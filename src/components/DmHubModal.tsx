@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, ReactNode, useState } from 'react';
 import { CampaignPacksPanel, type CampaignPacksApi } from './CampaignPacksPanel';
 import {
   DM_SCREEN_SECTIONS,
@@ -43,9 +43,12 @@ export type DmHubTab =
   | 'xp'
   | 'improv'
   | 'worldmap'
-  | 'soundboard';
+  | 'soundboard'
+  | 'tools';
 
 interface DmHubModalProps {
+  /** Rollable tables and card decks (built once in app/panels.tsx). */
+  tableToolsNode?: ReactNode;
   campaignPacksApi?: CampaignPacksApi;
   activeTab?: DmHubTab;
   onTabChange?: (tab: DmHubTab) => void;
@@ -97,6 +100,7 @@ const CATEGORIES: Array<{ key: 'all' | CampaignCategory; label: string }> = [
 ];
 
 export function DmHubModal({
+  tableToolsNode,
   campaignPacksApi,
   activeTab: activeTabProp,
   onTabChange,
@@ -260,6 +264,7 @@ export function DmHubModal({
     ['improv', 'Improv'],
     ['worldmap', 'World Map'],
     ['soundboard', 'Soundboard'],
+    ['tools', 'Table Tools'],
   ] as const;
 
   // The app header already has the campaign picker, so this bar omits it.
@@ -1600,6 +1605,8 @@ export function DmHubModal({
             })()}
           </div>
         )}
+
+        {tab === 'tools' && tableToolsNode}
 
         {tab === 'soundboard' && (
           <div className="forge-grid-2 dm-hub__grid-2">

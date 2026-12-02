@@ -30,6 +30,7 @@ export function DmLayout({ store, ui, panels }: AppLayoutProps) {
             ['improv', 'Improv'],
             ['worldmap', 'World Map'],
             ['soundboard', 'Soundboard'],
+            ['tools', 'Table Tools'],
             ['battlemap', 'Tactical Battlemap'],
           ] as Array<[DmHubTab | 'battlemap', string]>
         ).map(([key, label]) => (

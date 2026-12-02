@@ -54,6 +54,8 @@ export interface GameLogEvent {
   to?: string;
   /** Received from another browser (not made here). */
   remote?: boolean;
+  /** The replay session that was recording when the row was written (older rows have none). */
+  sessionId?: string;
 }
 
 export const LOG_UI_LIMIT = 200;

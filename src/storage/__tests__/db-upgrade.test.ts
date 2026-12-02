@@ -5,9 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { DndForgeDatabase, CURRENT_SCHEMA_VERSION } from '../db';
 import { moveSourceTier, readStoredSourcePriority, saveSourcePriority } from '../source-priority';
 
-describe('Dexie v3 -> v7 (Duplicates decisions + content fixes + packs)', () => {
+describe('Dexie v3 -> v8 (Duplicates decisions + content fixes + packs)', () => {
   it('keeps every existing record and adds an empty dupDecisions table', async () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(7);
+    expect(CURRENT_SCHEMA_VERSION).toBe(8);
     const name = 'dnd-forge-local-db';
     await Dexie.delete(name);
     // an old install: schema version 3, with data
@@ -26,7 +26,7 @@ describe('Dexie v3 -> v7 (Duplicates decisions + content fixes + packs)', () => 
 
     const db = new DndForgeDatabase();
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
     expect((await db.compendium.get('e1'))?.name).toBe('Old Spell');
     expect(await db.dupDecisions.count()).toBe(0);
@@ -38,7 +38,7 @@ describe('Dexie v3 -> v7 (Duplicates decisions + content fixes + packs)', () => 
   });
 });
 
-describe('Dexie v4 -> v7 (content fixes table, then packs)', () => {
+describe('Dexie v4 -> v8 (content fixes table, then packs)', () => {
   it('keeps every existing record (including duplicate decisions) and adds an empty contentFixes table', async () => {
     const name = 'dnd-forge-local-db';
     await Dexie.delete(name);
@@ -59,7 +59,7 @@ describe('Dexie v4 -> v7 (content fixes table, then packs)', () => {
 
     const db = new DndForgeDatabase();
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
     expect(((await db.characters.get('c1')) as unknown as { items: Array<{ name: string }> }).items[0]!.name).toBe('+1 Longsword');
     expect((await db.compendium.get('e1'))?.name).toBe('Old Spell');
@@ -76,7 +76,7 @@ describe('Dexie v4 -> v7 (content fixes table, then packs)', () => {
   });
 });
 
-describe('Dexie v5 -> v7 (packs table + packId index, then game log)', () => {
+describe('Dexie v5 -> v8 (packs table + packId index, then game log)', () => {
   it('keeps every record, stamps legacy Free5e entries with the free5e pack and indexes packId', async () => {
     const name = 'dnd-forge-local-db';
     await Dexie.delete(name);
@@ -105,7 +105,7 @@ describe('Dexie v5 -> v7 (packs table + packId index, then game log)', () => {
 
     const db = new DndForgeDatabase();
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
     expect((await db.compendium.get('e1'))?.name).toBe('Old Spell');
     expect((await db.compendium.get('e1'))?.packId).toBeUndefined();
@@ -148,7 +148,7 @@ describe('backup bundle includes packs', () => {
   });
 });
 
-describe('Dexie v6 -> v7 (game log table)', () => {
+describe('Dexie v6 -> v8 (game log table)', () => {
   it('keeps every existing record and adds an empty, auto-numbered gameLog table', async () => {
     const name = 'dnd-forge-local-db';
     await Dexie.delete(name);
@@ -171,7 +171,7 @@ describe('Dexie v6 -> v7 (game log table)', () => {
 
     const db = new DndForgeDatabase();
     await db.open();
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
     expect((await db.campaigns.get('camp1'))?.name).toBe('Old Campaign');
     expect((await db.packs.get('p1'))?.name).toBe('Pack');
@@ -220,5 +220,92 @@ describe('game log storage', () => {
     const { slimBundle } = await import('../../engine/backup-policy');
     const bundle = { compendium: [], gameLog: [ev('c1', 1)] };
     expect(slimBundle(bundle).gameLog).toHaveLength(1);
+  });
+});
+
+describe('Dexie v7 -> v8 (replay tables)', () => {
+  it('keeps every record and adds empty replayFrames and replayAssets tables', async () => {
+    const name = 'dnd-forge-local-db';
+    await Dexie.delete(name);
+    const old = new Dexie(name);
+    old.version(7).stores({
+      characters: 'id, name, ruleset',
+      compendium: 'id, name, category, source, ruleset, searchTokens, packId',
+      encounters: 'id, name',
+      campaigns: 'id, name',
+      scenes: 'id, name',
+      dupDecisions: 'id',
+      contentFixes: 'id, entityId, status',
+      packs: 'id',
+      gameLog: '++seq, campaignId, [campaignId+timestamp]',
+    });
+    await old.open();
+    await old.table('characters').put({ id: 'c1', name: 'Old Hero', ruleset: '2014' });
+    await old.table('gameLog').add({ campaignId: 'camp1', timestamp: 5, kind: 'chat', senderId: 's', senderName: 'Ann', visibility: 'public', tone: 'info', text: 'old line' });
+    old.close();
+
+    const db = new DndForgeDatabase();
+    await db.open();
+    expect(db.verno).toBe(8);
+    expect((await db.characters.get('c1'))?.name).toBe('Old Hero');
+    expect((await db.gameLog.toArray())[0]?.text).toBe('old line');
+    expect(await db.replayFrames.count()).toBe(0);
+    expect(await db.replayAssets.count()).toBe(0);
+    db.close();
+    await Dexie.delete(name);
+  });
+});
+
+describe('replay storage', () => {
+  const frame = (sessionId: string, timestamp: number, data: object, kind: 'key' | 'diff' = 'diff') => ({ sessionId, campaignId: 'c1', timestamp, kind, data: data as never });
+
+  it('appends frames, stores a picture once, loads in time order, deletes a session and cleans unused pictures', async () => {
+    const { db, appendReplayFrames, loadReplayFrames, getReplayAssets, deleteReplaySession, countReplayFrames, lastReplayFrameTime, loadGameLogRange } = await import('../db');
+    await db.delete();
+    await db.open();
+    await appendReplayFrames([frame('s1', 30, { id: 'e' }, 'key'), frame('s1', 10, { a: 1 }), frame('s2', 20, { map: 'asset:aaa' }, 'key')], { aaa: 'data:image/png;base64,AAA' });
+    await appendReplayFrames([frame('s1', 40, { b: 1 })], { aaa: 'data:image/png;base64,AAA' });
+    expect(await db.replayAssets.count()).toBe(1);
+    expect((await loadReplayFrames('s1')).map((f) => f.timestamp)).toEqual([10, 30, 40]);
+    expect(await countReplayFrames('s2')).toBe(1);
+    expect(await lastReplayFrameTime('s1')).toBe(40);
+    expect(await lastReplayFrameTime('none')).toBeNull();
+    expect(Object.keys(await getReplayAssets(['aaa', 'zzz']))).toEqual(['aaa']);
+
+    // s2 still uses the picture: deleting s1 keeps it; deleting s2 removes it
+    expect(await deleteReplaySession('s1')).toEqual({ frames: 3, assets: 0 });
+    expect(await db.replayAssets.count()).toBe(1);
+    expect(await deleteReplaySession('s2')).toEqual({ frames: 1, assets: 1 });
+    expect(await db.replayAssets.count()).toBe(0);
+
+    await db.gameLog.bulkAdd([
+      { campaignId: 'c1', timestamp: 5, kind: 'chat', senderId: 's', senderName: 'A', visibility: 'public', tone: 'info', text: 'a' },
+      { campaignId: 'c1', timestamp: 15, kind: 'chat', senderId: 's', senderName: 'A', visibility: 'public', tone: 'info', text: 'b' },
+      { campaignId: 'c2', timestamp: 15, kind: 'chat', senderId: 's', senderName: 'A', visibility: 'public', tone: 'info', text: 'other' },
+    ]);
+    expect((await loadGameLogRange('c1', 10, 20)).map((r) => r.text)).toEqual(['b']);
+    await db.delete();
+  });
+
+  it('is in backups by default, can be left out, and a backup without replays does not wipe them on replace', async () => {
+    const { db, appendReplayFrames, exportFullBundle, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    await appendReplayFrames([frame('s1', 10, { id: 'e' }, 'key')], { aaa: 'data:image/png;base64,AAA' });
+    const full = JSON.parse(JSON.stringify(await exportFullBundle()));
+    expect(full.replayFrames).toHaveLength(1);
+    expect(full.replayAssets).toHaveLength(1);
+    const lean = JSON.parse(JSON.stringify(await exportFullBundle({ includeReplays: false })));
+    expect(lean.replayFrames).toBeUndefined();
+    expect(lean.replayAssets).toBeUndefined();
+
+    await importBackupBundle(lean, 'replace');
+    expect(await db.replayFrames.count()).toBe(1);
+    await importBackupBundle(full, 'merge');
+    expect(await db.replayFrames.count()).toBe(1);
+    await importBackupBundle(full, 'replace');
+    expect(await db.replayFrames.count()).toBe(1);
+    expect(await db.replayAssets.count()).toBe(1);
+    await db.delete();
   });
 });

@@ -93,5 +93,7 @@ export interface CampaignRecord {
   externalRepo?: ExternalRepoConfig;
   /** Where the cards of each deck are in this campaign (draw and discard piles), keyed by deck key (see `engine/table-tools.ts`). */
   deckStates?: Record<string, import('../engine/card-decks').DeckState>;
+  /** Replay sessions recorded in this browser for this campaign (the frames are in the `replayFrames` table). */
+  sessions?: import('../engine/replay').SessionRecord[];
   createdAt: string;
 }

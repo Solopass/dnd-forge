@@ -7,9 +7,10 @@ import { nearGroupId, type DuplicateDecision } from '../engine/compendium-dedupe
 import type { ContentFix } from '../types/content-fix';
 import type { InstalledPack } from '../types/pack';
 import type { GameLogEvent } from '../engine/game-log';
+import { assetHashesIn, type ReplayAsset, type ReplayFrame } from '../engine/replay';
 import { noteDataChanged } from './change-tracker';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 export interface IndexedCompendiumRecord extends CompendiumEntity {
   searchTokens: string;
@@ -29,6 +30,9 @@ export interface BackupBundle {
   packs?: InstalledPack[];
   /** Append-only game log (rolls, chat, whispers), kept forever for a later replay. Always in slim backups. */
   gameLog?: GameLogEvent[];
+  /** Session replay: encounter frames and the pictures they refer to (by hash). Left out when a backup is made without replays. */
+  replayFrames?: ReplayFrame[];
+  replayAssets?: ReplayAsset[];
 }
 
 export function normalizeSearchQuery(raw: string): string {
@@ -57,6 +61,8 @@ export class DndForgeDatabase extends Dexie {
   contentFixes!: Table<ContentFix, string>;
   packs!: Table<InstalledPack, string>;
   gameLog!: Table<GameLogEvent, number>;
+  replayFrames!: Table<ReplayFrame, number>;
+  replayAssets!: Table<ReplayAsset, string>;
 
   constructor() {
     super('dnd-forge-local-db');
@@ -144,6 +150,21 @@ export class DndForgeDatabase extends Dexie {
 
     // v7: the game log (`gameLog`): one append-only row per roll / chat / whisper, `seq` auto-numbered.
     // Only a new table; every existing record is kept. Rows are never edited or pruned (a replay feature reads them later).
+    this.version(7).stores({
+      characters: 'id, name, ruleset',
+      compendium: 'id, name, category, source, ruleset, searchTokens, packId',
+      encounters: 'id, name',
+      campaigns: 'id, name',
+      scenes: 'id, name',
+      dupDecisions: 'id',
+      contentFixes: 'id, entityId, status',
+      packs: 'id',
+      gameLog: '++seq, campaignId, [campaignId+timestamp]',
+    });
+
+    // v8: session replay. `replayFrames` holds the recorded encounter (keyframes and diffs, one row each, `seq` auto-numbered)
+    // and `replayAssets` the map / token pictures, stored once by hash. Only new tables; every existing record is kept.
+    // Sessions themselves live in `CampaignRecord.sessions`, and `gameLog` rows may carry a `sessionId` (no index change).
     this.version(CURRENT_SCHEMA_VERSION).stores({
       characters: 'id, name, ruleset',
       compendium: 'id, name, category, source, ruleset, searchTokens, packId',
@@ -154,6 +175,8 @@ export class DndForgeDatabase extends Dexie {
       contentFixes: 'id, entityId, status',
       packs: 'id',
       gameLog: '++seq, campaignId, [campaignId+timestamp]',
+      replayFrames: '++seq, sessionId, campaignId, [sessionId+timestamp]',
+      replayAssets: 'hash',
     });
 
     this.on('versionchange', () => {
@@ -360,8 +383,74 @@ export async function loadGameLog(campaignId: string, options: { limit: number; 
     .toArray();
 }
 
-export async function exportFullBundle(): Promise<BackupBundle> {
-  const [characters, compendiumRecords, encounters, campaigns, scenes, dupDecisions, contentFixes, packs, gameLog] = await Promise.all([
+/** Time-ordered log rows of one campaign between two moments (both included); `seq` breaks ties. Uses the `[campaignId+timestamp]` index. */
+export async function loadGameLogRange(campaignId: string, from: number, to: number): Promise<GameLogEvent[]> {
+  return db.gameLog.where('[campaignId+timestamp]').between([campaignId, from], [campaignId, to], true, true).toArray();
+}
+
+/** Every log timestamp of a campaign, oldest first (for listing log-only sessions without keeping the rows). */
+export async function loadGameLogTimes(campaignId: string): Promise<number[]> {
+  const times = await db.gameLog.where('campaignId').equals(campaignId).toArray((rows) => rows.map((r) => r.timestamp));
+  return times.sort((a, b) => a - b);
+}
+
+/** Writes replay frames (one batch) and any new pictures they refer to. Pictures already stored are not written again. */
+export async function appendReplayFrames(frames: ReplayFrame[], assets: Record<string, string> = {}): Promise<void> {
+  const hashes = Object.keys(assets);
+  if (frames.length === 0 && hashes.length === 0) return;
+  await db.transaction('rw', [db.replayFrames, db.replayAssets], async () => {
+    if (hashes.length > 0) {
+      const have = new Set((await db.replayAssets.bulkGet(hashes)).filter((a): a is ReplayAsset => a !== undefined).map((a) => a.hash));
+      const fresh = hashes.filter((h) => !have.has(h)).map((hash): ReplayAsset => ({ hash, dataUrl: assets[hash]! }));
+      if (fresh.length > 0) await db.replayAssets.bulkPut(fresh);
+    }
+    if (frames.length > 0) await db.replayFrames.bulkAdd(frames.map(({ seq: _seq, ...rest }) => rest as ReplayFrame));
+  });
+  noteDataChanged();
+}
+
+/** All frames of one session in time order. */
+export async function loadReplayFrames(sessionId: string): Promise<ReplayFrame[]> {
+  return db.replayFrames.where('[sessionId+timestamp]').between([sessionId, Dexie.minKey], [sessionId, Dexie.maxKey]).toArray();
+}
+
+export async function countReplayFrames(sessionId: string): Promise<number> {
+  return db.replayFrames.where('sessionId').equals(sessionId).count();
+}
+
+/** Time of the newest frame of a session, or null when it has none. */
+export async function lastReplayFrameTime(sessionId: string): Promise<number | null> {
+  const row = await db.replayFrames.where('[sessionId+timestamp]').between([sessionId, Dexie.minKey], [sessionId, Dexie.maxKey]).last();
+  return row ? row.timestamp : null;
+}
+
+/** The pictures (data URLs) for a list of hashes, by hash. A hash that is not stored is left out. */
+export async function getReplayAssets(hashes: string[]): Promise<Record<string, string>> {
+  const rows = await db.replayAssets.bulkGet(hashes);
+  const out: Record<string, string> = {};
+  for (const r of rows) if (r) out[r.hash] = r.dataUrl;
+  return out;
+}
+
+/**
+ * Removes one session's frames, then the pictures nothing refers to any more. The game log is not touched.
+ * Returns how many frames and pictures were removed.
+ */
+export async function deleteReplaySession(sessionId: string): Promise<{ frames: number; assets: number }> {
+  const frames = await db.replayFrames.where('sessionId').equals(sessionId).delete();
+  const stillUsed = new Set<string>();
+  await db.replayFrames.each((f) => {
+    for (const h of assetHashesIn(f.data)) stillUsed.add(h);
+  });
+  const unused = (await db.replayAssets.toCollection().primaryKeys()).filter((h) => !stillUsed.has(h));
+  if (unused.length > 0) await db.replayAssets.bulkDelete(unused);
+  noteDataChanged();
+  return { frames, assets: unused.length };
+}
+
+export async function exportFullBundle(options: { includeReplays?: boolean } = {}): Promise<BackupBundle> {
+  const includeReplays = options.includeReplays !== false;
+  const [characters, compendiumRecords, encounters, campaigns, scenes, dupDecisions, contentFixes, packs, gameLog, replayFrames, replayAssets] = await Promise.all([
     db.characters.toArray(),
     db.compendium.toArray(),
     db.encounters.toArray(),
@@ -371,6 +460,8 @@ export async function exportFullBundle(): Promise<BackupBundle> {
     db.contentFixes.toArray(),
     db.packs.toArray(),
     db.gameLog.orderBy('seq').toArray(),
+    includeReplays ? db.replayFrames.orderBy('seq').toArray() : Promise.resolve(undefined),
+    includeReplays ? db.replayAssets.toArray() : Promise.resolve(undefined),
   ]);
 
   const compendium: CompendiumEntity[] = compendiumRecords.map(({ searchTokens: _omit, ...rest }) => rest);
@@ -388,6 +479,8 @@ export async function exportFullBundle(): Promise<BackupBundle> {
     contentFixes,
     packs,
     gameLog,
+    ...(replayFrames ? { replayFrames } : {}),
+    ...(replayAssets ? { replayAssets } : {}),
   };
 }
 
@@ -473,11 +566,31 @@ export async function importBackupBundle(
       )
     : [];
 
+  const validReplayFrames = Array.isArray(candidate.replayFrames)
+    ? candidate.replayFrames.filter(
+        (f): f is ReplayFrame =>
+          typeof f === 'object' &&
+          f !== null &&
+          typeof f.sessionId === 'string' &&
+          typeof f.campaignId === 'string' &&
+          typeof f.timestamp === 'number' &&
+          (f.kind === 'key' || f.kind === 'diff') &&
+          typeof f.data === 'object' &&
+          f.data !== null
+      )
+    : [];
+
+  const validReplayAssets = Array.isArray(candidate.replayAssets)
+    ? candidate.replayAssets.filter(
+        (a): a is ReplayAsset => typeof a === 'object' && a !== null && typeof a.hash === 'string' && typeof a.dataUrl === 'string'
+      )
+    : [];
+
   if (Array.isArray(candidate.characters) && validCharacters.length < candidate.characters.length) {
     warnings.push(`Skipped ${candidate.characters.length - validCharacters.length} malformed character record(s).`);
   }
 
-  await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog], async () => {
+  await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog, db.replayFrames, db.replayAssets], async () => {
     if (mode === 'replace') {
       await db.characters.clear();
       await db.compendium.clear();
@@ -488,6 +601,9 @@ export async function importBackupBundle(
       await db.contentFixes.clear();
       await db.packs.clear();
       await db.gameLog.clear();
+      // a backup made without replays has no replay keys: it must not wipe the replays that are here
+      if (Array.isArray(candidate.replayFrames)) await db.replayFrames.clear();
+      if (Array.isArray(candidate.replayAssets)) await db.replayAssets.clear();
     }
     if (validCharacters.length > 0) {
       await db.characters.bulkPut(structuredClone(validCharacters));
@@ -522,6 +638,19 @@ export async function importBackupBundle(
         const have = new Set((await db.gameLog.toArray()).map((r) => `${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
         const fresh = validGameLog.filter((r) => !have.has(`${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
         await db.gameLog.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as GameLogEvent));
+      }
+    }
+    if (validReplayAssets.length > 0) {
+      await db.replayAssets.bulkPut(structuredClone(validReplayAssets));
+    }
+    if (validReplayFrames.length > 0) {
+      if (mode === 'replace') {
+        await db.replayFrames.bulkPut(structuredClone(validReplayFrames));
+      } else {
+        // merge: a frame already stored (same session, time and kind) is not added twice; new `seq` numbers
+        const have = new Set((await db.replayFrames.toArray()).map((f) => `${f.sessionId}|${f.timestamp}|${f.kind}`));
+        const fresh = validReplayFrames.filter((f) => !have.has(`${f.sessionId}|${f.timestamp}|${f.kind}`));
+        await db.replayFrames.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as ReplayFrame));
       }
     }
   });

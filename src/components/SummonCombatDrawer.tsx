@@ -27,6 +27,8 @@ import { GameLogCard } from './GameLogCard';
 import { matchesLogFilter, type GameLogFilter } from '../engine/game-log';
 import { DiceIcon } from './Icons';
 import { ModalDialog } from './ModalDialog';
+import { AiProposalsStrip } from './AiProposalsStrip';
+import type { AiProposalEntry } from '../engine/live-sync';
 
 interface SummonDrawerProps {
   encounter: CombatEncounterState;
@@ -66,6 +68,9 @@ interface SummonDrawerProps {
   onTargetSave: (attackerName: string, targetIds: string[], act: Activity) => void;
   onOpenEncounterBuilder: () => void;
   onStartEncounterAlert?: () => void;
+  /** Host: proposals from AI seats on Approve, waiting for the DM. */
+  aiProposals?: AiProposalEntry[];
+  onDecideAiProposal?: (proposalId: string, approved: boolean) => void;
   compendiumMonsters?: CompendiumEntity[];
   hideBattlemapButton?: boolean;
   isPlayerRole?: boolean;
@@ -127,6 +132,8 @@ export function SummonCombatDrawer({
   onTargetSave,
   onOpenEncounterBuilder,
   onStartEncounterAlert,
+  aiProposals = [],
+  onDecideAiProposal,
   compendiumMonsters,
   hideBattlemapButton = false,
   isPlayerRole = false,
@@ -201,6 +208,9 @@ export function SummonCombatDrawer({
 
   return (
     <aside className="pane" aria-label="Encounter and Linked Summons">
+      {!isPlayerRole && onDecideAiProposal && (
+        <AiProposalsStrip proposals={aiProposals} combatants={encounter.combatants} onDecide={onDecideAiProposal} />
+      )}
       <div className="card forge-stack">
         {/* encounter management is hidden for the player role; a DM previewing Player View keeps it */}
         {isPlayerRole ? (

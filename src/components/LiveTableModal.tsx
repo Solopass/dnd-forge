@@ -3,6 +3,7 @@ import {
   decodeCharacterShareCode,
   encodeCharacterShareCode,
   generateRoomCode,
+  type AiMode,
   LiveInviteInfo,
   LivePeerInfo,
   LiveTableRole,
@@ -80,6 +81,8 @@ interface LiveTableModalProps {
   onResyncEveryone?: () => void;
   /** Host: removes a player from the table. */
   onKickPlayer?: (seatId: string) => void;
+  /** Host: how an AI seat may act. */
+  onSetAiMode?: (seatId: string, mode: AiMode) => void;
   onShareCharacterToPeers: () => void;
   onImportCharacter: (char: RawCharacterState) => Promise<void>;
   onSendRollRequest?: (label: string, kind: 'check' | 'save', abilityOrSkill: string, dc?: number) => void;
@@ -118,6 +121,7 @@ export function LiveTableModal({
   onRequestResync,
   onResyncEveryone,
   onKickPlayer,
+  onSetAiMode,
   onShareCharacterToPeers,
   onImportCharacter,
   onSendRollRequest,
@@ -257,8 +261,27 @@ export function LiveTableModal({
               <ul className="forge-stack" aria-label="Players">
                 {liveStatus.peers.map((p) => (
                   <li key={p.id} className="forge-row wrap tabular">
-                    <strong>{p.name}</strong>
+                    <strong>
+                      {p.client === 'cli' && (
+                        <span role="img" aria-label="AI player" title="AI player (table CLI)">
+                          🤖{' '}
+                        </span>
+                      )}
+                      {p.name}
+                    </strong>
                     <span className="forge-muted">{peerStatusText(p, liveStatus.role)}</span>
+                    {liveStatus.role === 'host' && p.client === 'cli' && p.seatId && onSetAiMode && (
+                      <select
+                        aria-label={`AI mode for ${p.name}`}
+                        className="forge-input ai-mode-select"
+                        value={p.aiMode ?? 'approve'}
+                        onChange={(e) => onSetAiMode(p.seatId ?? '', e.target.value as AiMode)}
+                      >
+                        <option value="auto">Auto</option>
+                        <option value="approve">Approve</option>
+                        <option value="paused">Paused</option>
+                      </select>
+                    )}
                     {liveStatus.role === 'host' && p.claimedTokenId && (
                       <span className="forge-muted">
                         token: {pcTokens.find((t) => t.id === p.claimedTokenId)?.name ?? p.claimedTokenId}

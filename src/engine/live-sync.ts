@@ -50,6 +50,19 @@ export interface AiProposalAction {
   move?: { x: number; y: number };
 }
 
+/** One AI proposal waiting for the DM's answer (host only). It goes away when decided or when the turn moves on. */
+export interface AiProposalEntry {
+  proposalId: string;
+  /** The seat that proposed it (where the decision is sent). */
+  seatId: string;
+  name: string;
+  summary: string;
+  action: AiProposalAction;
+  /** The encounter round and turn the proposal was made in. */
+  round: number;
+  turnIndex: number;
+}
+
 export type LiveTableMessageBody =
   | {
       type: 'hello';

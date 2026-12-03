@@ -587,3 +587,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* AI seats (Live Table players list and the combat drawer's proposals strip) */
+:root .ai-mode-select { width: auto; min-width: 7rem; }
+:root .ai-proposals__item { gap: 8px; align-items: flex-start; }
+:root .ai-proposals__text { min-width: 0; overflow-wrap: anywhere; }

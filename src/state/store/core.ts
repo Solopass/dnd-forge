@@ -19,7 +19,7 @@ import { syncClassResourcePools } from '../../engine/classes';
 import { createDefaultCampaign } from '../../engine/dm-tools';
 import { migrateCampaignPacks, type TablePack, type TablePackSyncState } from '../../engine/campaign-packs';
 import { getStoredTurn } from '../../storage/live-turn';
-import { LiveInviteInfo, LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
+import { AiProposalEntry, LiveInviteInfo, LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { buildVariantBaseIndex, migrateCharacterVariants } from '../../engine/magic-variants';
 import {
@@ -90,6 +90,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   } | null>(null);
 
   const [claimedTokenId, setClaimedTokenId] = useState<string | null>(null);
+  /** Host: AI proposals waiting for Approve / Reject. */
+  const [aiProposals, setAiProposals] = useState<AiProposalEntry[]>([]);
 
   const [compendium, setCompendium] = useState<CompendiumEntity[]>(() => {
     const map = new Map<string, CompendiumEntity>();
@@ -731,6 +733,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setPendingRollRequest,
     claimedTokenId,
     setClaimedTokenId,
+    aiProposals,
+    setAiProposals,
     compendium,
     setCompendium,
     rollMode,

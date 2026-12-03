@@ -6,7 +6,7 @@ import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { readLiveFragment } from '../../engine/live-signal';
 import { buildIceServers, createWebRtcTransport } from '../../engine/live-transport';
 import { clearTurn, getStoredTurn, saveTurn } from '../../storage/live-turn';
-import { decodeCharacterShareCode, LiveSessionEvent, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
+import { decodeCharacterShareCode, type AiMode, LiveSessionEvent, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { tabletopSoundboard } from '../../engine/soundboard';
 import { saveContentFix, saveEncounter } from '../../storage/db';
@@ -50,6 +50,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     setEncounter,
     setEncounterList,
     setClaimedTokenId,
+    aiProposals,
+    setAiProposals,
     rawChar,
     persistEncounter,
     setActivePings,
@@ -504,6 +506,20 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
+    if (msg.type === 'ai_proposal' && role === 'host') {
+      // msg.senderId is the seat id (the session stamps it); the decision goes back there
+      const enc = encounterRef.current;
+      setAiProposals((prev) =>
+        prev.some((p) => p.seatId === msg.senderId && p.proposalId === msg.proposalId)
+          ? prev
+          : [
+              ...prev.filter((p) => p.seatId !== msg.senderId).slice(-9),
+              { proposalId: msg.proposalId, seatId: msg.senderId, name: msg.senderName, summary: msg.summary, action: msg.action, round: enc.round, turnIndex: enc.activeTurnIndex },
+            ]
+      );
+      return;
+    }
+
     if (msg.type === 'claim_token' && role === 'host') {
       appendLog(`[LIVE] ${msg.senderName} claimed token "${msg.combatantId}".`, 'info');
       return;
@@ -943,6 +959,52 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     [rawChar.name, appendLog]
   );
 
+  /** Host: Approve or Reject one AI proposal; the answer goes to that seat only. */
+  const decideAiProposal = useCallback(
+    (proposalId: string, approved: boolean, note?: string) => {
+      const session = liveSessionRef.current;
+      const entry = aiProposals.find((p) => p.proposalId === proposalId);
+      if (!session || session.getState().role !== 'host' || !entry) return;
+      session.sendTo(entry.seatId, {
+        type: 'ai_decision',
+        senderId: session.senderId,
+        to: entry.seatId,
+        proposalId,
+        approved,
+        ...(note ? { note } : {}),
+      });
+      setAiProposals((prev) => prev.filter((p) => p.proposalId !== proposalId));
+      appendLog(`[LIVE] ${approved ? 'Approved' : 'Rejected'} ${entry.name}: ${entry.summary}`, 'info');
+    },
+    [appendLog, aiProposals]
+  );
+
+  /** Host: how an AI seat may act (Auto, Approve or Paused). */
+  const setAiSeatMode = useCallback(
+    (seatId: string, mode: AiMode) => {
+      const session = liveSessionRef.current;
+      if (!session || session.getState().role !== 'host') return;
+      if (session.setAiMode(seatId, mode)) {
+        refreshLiveStatus();
+        // a paused or switched seat has nothing waiting any more
+        if (mode !== 'approve') setAiProposals((prev) => prev.filter((p) => p.seatId !== seatId));
+      }
+    },
+    [refreshLiveStatus]
+  );
+
+  // a proposal belongs to the turn it was made in; and nothing waits once the session is over
+  useEffect(() => {
+    setAiProposals((prev) => {
+      if (prev.length === 0) return prev;
+      const next =
+        liveStatus.role === 'host'
+          ? prev.filter((p) => p.round === encounter.round && p.turnIndex === encounter.activeTurnIndex)
+          : [];
+      return next.length === prev.length ? prev : next;
+    });
+  }, [liveStatus.role, encounter.round, encounter.activeTurnIndex]);
+
   const dismissRollRequest = useCallback(() => {
     setPendingRollRequest(null);
   }, []);
@@ -969,6 +1031,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     shareActiveCharacterToPeers,
     claimCombatantToken,
     sendRollRequestToPeers,
+    decideAiProposal,
+    setAiSeatMode,
     dismissRollRequest,
   };
 }

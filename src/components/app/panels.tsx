@@ -222,6 +222,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onTargetSave={store.targetSaveCombatants}
       onOpenEncounterBuilder={() => setEncounterBuilderOpen(true)}
       onStartEncounterAlert={store.startEncounterAlert}
+      aiProposals={store.aiProposals}
+      onDecideAiProposal={store.decideAiProposal}
       compendiumMonsters={store.effectiveCompendium.filter((e) => e.category === 'monster' && Boolean(e.monsterMeta))}
       hideBattlemapButton={uiMode === 'unified' && unifiedView === 'vtt'}
       onAddMonster={store.addMonsterToEncounter}

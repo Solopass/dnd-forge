@@ -443,6 +443,27 @@ If the two networks cannot reach each other the dialog says so in plain words. T
 
 **TURN server (optional).** Under **Connection settings (optional TURN relay)** enter a `turn:` or `turns:` address, user name and password, then **Save TURN server**. New invites use it. It is stored only in this browser (`localStorage`), never in backups, logs or messages to other players. Only the side behind a strict network needs it. You must run or rent a TURN server yourself; the app does not provide one.
 
+### AI players
+
+A local AI can sit at your table like any remote player and play its own character. It is a small program (the table CLI, `tools/table-cli`) that joins with a normal invite, shares its sheet and claims its token. It needs a model server on the same computer as the CLI (the llama.cpp router at `http://127.0.0.1:11440/v1`, models `sol-fast` and `sol-smart`) and Bun. Nothing is sent anywhere else.
+
+**Start a seat (DM, then the CLI).**
+1. Open **Live Table**, host, and press **Invite a player**. Copy the invite (code or link). Do this once per AI player.
+2. In a terminal in the repo run `bun run table join "<invite>" --character path/to/sheet.json`, or `bun run table seats tools/table-cli/examples/two-goblin-hunters.json` for several seats (put one invite in each seat of that file first). `--base http://127.0.0.1:5198/` makes the printed `#reply=` link point at your local dev server; `--ai sol-smart` picks another model; `--no-stun` skips the public STUN servers for a same-computer table.
+3. The CLI prints a reply code and a `#reply=` link per seat. Paste each into the Live Table dialog like a human player's reply.
+4. The seat shows a robot marker and **Connected**. The character file is a normal Sidereroll sheet (JSON, or a `DFC1:` share code). The CLI sends the sheet to you (it lands in your roster); add that character to the encounter, and the AI claims the token with the same id or name by itself. Put the AI character's **Description** (traits) on the sheet: its first line becomes the AI's personality.
+
+**Auto, Approve, Paused.** Each AI seat has a select in the Live Table players list. The choice is remembered for the seat.
+- **Approve** (the default for a new AI seat): on its turn the AI sends you a proposal (what it would do, as a plain line). It appears in **AI proposals** in the combat drawer with **Approve** and **Reject**. After Approve it acts. After Reject it gets your note (if any) and tries once more; a second rejection, or no answer within 2 minutes, makes it take the Dodge action. Nothing is done before you answer.
+- **Auto**: it acts on its own turn. Use the usual undo to take a move or an attack back.
+- **Paused**: it does nothing at all (no turn, no rolls, no chat), even on its turn. Switching to Auto or Approve lets it carry on with the turn it was on.
+
+**What it does on its turn.** One optional move and one action. It moves no farther than its speed (twice as far with Dash) and not through walls or closed doors. It can attack or cast only at a creature it can see, that is not an ally, within the range of that action; it only uses actions it has (and spell slots it still has). Anything else becomes Dodge. Attacks and saves are sent as a normal targeted attack or save, so you see the usual roll cards and apply nothing by hand. A hidden token is never sent to players, so an AI can never target it. The model only suggests; the program checks every answer.
+
+**Other behaviour.** When you send a roll prompt (a check or a save) the AI rolls it at once (not while paused). A chat line that names the character gets one short in-character reply, at most one every 30 seconds.
+
+**Limits.** Only plain actions: no bonus actions, reactions, concentration tracking, area placement (a cone or sphere targets one named creature), Extra Attack or opportunity attacks. A DM must pass the turn on (there is no end-turn message). If the model is cut off or too slow (30 s), the program retries once with a shorter question and then takes Dodge. A person or script can play a seat instead with `--manual` (JSON lines on stdin and stdout); see `tools/table-cli/README.md`.
+
 ### Large maps and handouts
 
 Messages bigger than 16 KB (battlemap images, handouts) are split into pieces and put back together on the other side (limit 8 MB; an incomplete message is dropped after 30 seconds). Everything received from another player is checked before it is used; malformed messages are ignored, and a player cannot send DM-only messages (encounter state, handouts, roll prompts, snapshots).

@@ -2,9 +2,10 @@ import { useCallback } from 'react';
 import { ResolvedActivity } from '../../types/character';
 import { resolveConditionRollMode } from '../../engine/conditions';
 import { Activity } from '../../types/compendium';
-import { AbilityKey, ActiveBuffState, RollMode, SkillKey } from '../../types/core';
+import { AbilityKey, ActiveBuffState, SkillKey } from '../../types/core';
 import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
-import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast } from '../../engine/dice';
+import { doubleDiceForCrit, evaluateDiceExpression } from '../../engine/dice';
+import { planActivityRoll, rollActivity, type ActivityRollResult } from '../../engine/activity-roll';
 import { dropConcentrationForCombatant, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
 import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
@@ -292,33 +293,21 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         }));
       }
 
-      const extraLevels = baseSpellLevel > 0 ? Math.max(0, effectiveSlotLevel - baseSpellLevel) : 0;
-      const rawBaseDamage = activity.computedDamage ?? activity.damageFormula;
-      let targetAttackDamageFormula = rawBaseDamage
-        ? scaleDiceForUpcast(rawBaseDamage, activity.upcastDicePerLevel, extraLevels)
-        : undefined;
-      const rogueLevel =
-        rawChar.classes.find((c) => c.className.toLowerCase() === 'rogue')?.level ?? 0;
-      const barbLevel =
-        rawChar.classes.find((c) => c.className.toLowerCase() === 'barbarian')?.level ?? 0;
-      const rageBonus = barbLevel >= 16 ? 4 : barbLevel >= 9 ? 3 : 2;
-      const isMeleeWeaponAttack =
-        activity.type === 'attack' &&
-        !activity.spellMeta &&
-        !/\b(longbow|shortbow|crossbow|sling|dart|blowgun)\b/i.test(activity.name);
-      const sneakDice = Math.max(
-        1,
-        Math.ceil((rogueLevel > 0 ? rogueLevel : resolvedSheet.totalLevel) / 2)
-      );
-
-      if (targetIds.length > 0 && activity.computedAttackBonus !== null && activity.type === 'attack' && targetAttackDamageFormula) {
-        if (activeBuffs.rage && isMeleeWeaponAttack) {
-          targetAttackDamageFormula = `${targetAttackDamageFormula} + ${rageBonus}`;
-        }
-        if (activeBuffs.sneakAttack) {
-          targetAttackDamageFormula = `${targetAttackDamageFormula} + ${sneakDice}d6`;
-        }
-      }
+      const hasTargets = targetIds.length > 0;
+      const plan = planActivityRoll(resolvedSheet, activity, {
+        mode: rollMode,
+        slotLevel: effectiveSlotLevel,
+        bless: activeBuffs.bless,
+        flanking: activeBuffs.flanking,
+        flankingRule: houseRules.flankingRule,
+        critRule: houseRules.critRule,
+        rage: activeBuffs.rage,
+        sneakAttack: activeBuffs.sneakAttack,
+        classes: rawChar.classes,
+        conditions: rawChar.conditions,
+        targeted: hasTargets,
+      });
+      const { handledTargetAttack, handledTargetSave } = plan;
 
       const resolvedActivityForTarget: Activity = {
         ...activity,
@@ -330,37 +319,20 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           activity.computedSaveDc !== null
             ? String(activity.computedSaveDc)
             : activity.saveDcFormula,
-        damageFormula: targetAttackDamageFormula,
+        damageFormula: plan.targetDamageFormula,
       };
-      const hasTargets = targetIds.length > 0;
-      const handledTargetAttack = hasTargets && activity.computedAttackBonus !== null;
-      const handledTargetSave =
-        hasTargets && activity.computedSaveDc !== null && Boolean(activity.saveAbility);
 
-      if (handledTargetAttack && activity.computedAttackBonus !== null) {
-        const abilityMod = activity.attackAbility
-          ? resolvedSheet.abilities[activity.attackAbility].modifier
-          : Math.max(0, activity.computedAttackBonus - resolvedSheet.proficiencyBonus.final);
-        const condRoll = resolveConditionRollMode(rawChar.conditions, 'attack', undefined, rollMode);
-        const flankAdv = activeBuffs.flanking && houseRules.flankingRule === 'advantage';
-        const flankBonus = activeBuffs.flanking && houseRules.flankingRule === 'plus2' ? '+2' : '';
-        const effectiveAtkMode: RollMode =
-          flankAdv && condRoll.mode === 'disadvantage'
-            ? 'normal'
-            : flankAdv
-              ? 'advantage'
-              : condRoll.mode;
-        const blessTerm = activeBuffs.bless ? '+1d4' : '';
+      if (handledTargetAttack && plan.targetAttack && activity.computedAttackBonus !== null) {
         deps.targetAttackCombatants(
           rawChar.name,
           targetIds,
           resolvedActivityForTarget,
           activity.computedAttackBonus,
           activity.weaponMastery,
-          abilityMod,
+          plan.targetAttack.abilityMod,
           {
-            rollModeOverride: effectiveAtkMode,
-            extraAttackBonusExpr: `${blessTerm}${flankBonus}`,
+            rollModeOverride: plan.targetAttack.rollModeOverride,
+            extraAttackBonusExpr: plan.targetAttack.extraAttackBonusExpr,
             critThreshold: resolvedSheet.critThreshold,
           }
         );
@@ -376,88 +348,17 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       }
 
       let pendingAttack: { text: string; tone: 'roll' | 'crit'; card: RollCard } | null = null;
-      let attackIsCrit = false;
-      if (!handledTargetAttack && activity.computedAttackBonus !== null) {
-        const condRoll = resolveConditionRollMode(rawChar.conditions, 'attack', undefined, rollMode);
-        const flankAdv = activeBuffs.flanking && houseRules.flankingRule === 'advantage';
-        const flankBonus = activeBuffs.flanking && houseRules.flankingRule === 'plus2' ? '+2' : '';
-        const effectiveAtkMode: RollMode =
-          flankAdv && condRoll.mode === 'disadvantage'
-            ? 'normal'
-            : flankAdv
-              ? 'advantage'
-              : condRoll.mode;
-        const sign = activity.computedAttackBonus >= 0 ? '+' : '';
-        const blessTerm = activeBuffs.bless ? '+1d4' : '';
-        const atk = evaluateDiceExpression(
-          `1d20${sign}${activity.computedAttackBonus}${blessTerm}${flankBonus}`,
-          effectiveAtkMode,
-          resolvedSheet.critThreshold
-        );
-        attackIsCrit = atk.isCrit;
-        const tag = atk.isCrit
-          ? resolvedSheet.critThreshold < 20
-            ? ` [CRIT ${resolvedSheet.critThreshold}-20!]`
-            : ' [CRIT!]'
-          : atk.isFumble
-          ? ' [FUMBLE]'
-          : '';
-        const condTag = condRoll.reasons.length > 0 ? ` [${condRoll.reasons.join(', ')}]` : '';
-        const flankTag =
-          activeBuffs.flanking && houseRules.flankingRule !== 'off'
-            ? houseRules.flankingRule === 'advantage'
-              ? ' [Flanking ADV]'
-              : ' [Flanking +2]'
-            : '';
-        const masteryTag = activity.weaponMastery ? ` [Mastery: ${activity.weaponMastery}]` : '';
-        const blessTag = activeBuffs.bless ? ' [+Bless 1d4]' : '';
-        pendingAttack = {
-          text: `${activity.name}${spentNote} Attack (${atk.mode}): ${atk.total}${tag}${condTag}${flankTag}${blessTag}${masteryTag} [${atk.terms.map((t) => t.kept.join(',')).join('+')}]`,
-          tone: atk.isCrit ? 'crit' : 'roll',
-          card: rollCardFromResult(`${activity.name} Attack`, atk, [
-            ...condRoll.reasons,
-            ...(activeBuffs.bless ? ['Bless +1d4'] : []),
-            ...(activeBuffs.flanking && houseRules.flankingRule !== 'off' ? [houseRules.flankingRule === 'advantage' ? 'Flanking (advantage)' : 'Flanking +2'] : []),
-            ...(activity.weaponMastery ? [`Mastery: ${activity.weaponMastery}`] : []),
-          ]),
-        };
+      let rolled: ActivityRollResult | null = null;
+      if ((plan.attackExpr !== undefined && !handledTargetAttack) || plan.damageParts.length > 0) {
+        rolled = rollActivity(plan, Math.random, { spentNote });
+        if (rolled.attack) pendingAttack = { text: rolled.attack.text, tone: rolled.attack.tone, card: rolled.attack.card };
       }
 
-      if (!handledTargetAttack && !handledTargetSave && activity.computedDamage) {
-        const extraLevels = baseSpellLevel > 0 ? Math.max(0, effectiveSlotLevel - baseSpellLevel) : 0;
-        let upcastFormula = scaleDiceForUpcast(
-          activity.computedDamage,
-          activity.upcastDicePerLevel,
-          extraLevels
-        );
-        const buffNotes: string[] = [];
-        if (activeBuffs.rage && isMeleeWeaponAttack) {
-          upcastFormula = `${upcastFormula} + ${rageBonus}`;
-          buffNotes.push(`Rage +${rageBonus}`);
-        }
-        if (activity.type === 'attack' && activeBuffs.sneakAttack) {
-          upcastFormula = `${upcastFormula} + ${sneakDice}d6`;
-          buffNotes.push(`Sneak +${sneakDice}d6`);
-        }
-        const dmgExpr = attackIsCrit
-          ? doubleDiceForCrit(upcastFormula, houseRules.critRule)
-          : upcastFormula;
-        const dmg = evaluateDiceExpression(dmgExpr, 'normal');
-        const critTag = attackIsCrit ? ' [CRIT DICE DOUBLED]' : '';
-        const upcastTag = extraLevels > 0 && activity.upcastDicePerLevel ? ` [UPCAST +${extraLevels}]` : '';
-        const buffTag = buffNotes.length > 0 ? ` [${buffNotes.join(', ')}]` : '';
-        const kindLabel = activity.type === 'heal' ? 'Healing' : 'Damage';
-        const dmgText = `${activity.name}${activity.computedAttackBonus === null ? spentNote : ''} ${kindLabel}: ${dmg.total} ${activity.damageType ?? ''} (${dmgExpr})${upcastTag}${buffTag}${critTag}`;
-        const dmgPart: RollCardDamage = { formula: dmgExpr, total: dmg.total, ...(activity.damageType ? { type: activity.damageType } : {}), ...(attackIsCrit ? { crit: true } : {}) };
-        if (pendingAttack) {
-          const p: { text: string; tone: 'roll' | 'crit'; card: RollCard } = pendingAttack;
-          pendingAttack = null;
-          appendLog(`${p.text}\n${dmgText}`, attackIsCrit ? 'crit' : 'roll', { card: mergeAttackDamage(p.card, dmgPart) });
-        } else {
-          appendLog(dmgText, attackIsCrit ? 'crit' : 'roll', {
-            card: { label: `${activity.name} ${kindLabel}`, mode: 'normal', total: dmg.total, expression: dmgExpr, damage: [dmgPart] },
-          });
-        }
+      const dmg = rolled?.damage;
+      if (rolled && dmg) {
+        // Attack and damage are one merged card; the attack is not logged again below.
+        pendingAttack = null;
+        appendLog(rolled.text, rolled.tone, { card: rolled.card });
 
         if (activity.type === 'heal' && dmg.total > 0) {
           const healAmount = dmg.total;
@@ -607,11 +508,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     },
     [
       rawChar,
-      resolvedSheet.spellcasting.attackBonus.final,
-      resolvedSheet.critThreshold,
-      resolvedSheet.totalLevel,
-      resolvedSheet.abilities,
-      resolvedSheet.proficiencyBonus.final,
+      resolvedSheet,
       rollMode,
       activeBuffs,
       houseRules,

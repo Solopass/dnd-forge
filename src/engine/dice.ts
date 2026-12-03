@@ -19,8 +19,11 @@ export interface DiceRollResult {
 
 const DICE_TERM_REGEX = /([+-]?\s*\d*)d(\d+)(?:k([hl])(\d+))?|([+-]?\s*\d+)/gi;
 
-function rollDie(sides: number): number {
-  return Math.floor(Math.random() * sides) + 1;
+/** Source of randomness in [0, 1); the default is Math.random. Tests and the table CLI pass their own. */
+export type Rng = () => number;
+
+function rollDie(sides: number, rng: Rng): number {
+  return Math.floor(rng() * sides) + 1;
 }
 
 export function resolveRollMode(advantageSources: number, disadvantageSources: number): RollMode {
@@ -107,7 +110,8 @@ export function scaleDiceForUpcast(
 export function evaluateDiceExpression(
   rawExpression: string,
   mode: RollMode = 'normal',
-  critThreshold = 20
+  critThreshold = 20,
+  rng: Rng = Math.random
 ): DiceRollResult {
   const cleaned = rawExpression.replace(/\s+/g, '');
   const terms: DieTermResult[] = [];
@@ -134,8 +138,8 @@ export function evaluateDiceExpression(
       const sides = Number.parseInt(sidesRaw, 10);
 
       if (count === 1 && sides === 20 && !keepType && mode !== 'normal') {
-        const r1 = rollDie(20);
-        const r2 = rollDie(20);
+        const r1 = rollDie(20, rng);
+        const r2 = rollDie(20, rng);
         const keptVal = mode === 'advantage' ? Math.max(r1, r2) : Math.min(r1, r2);
         const droppedVal = mode === 'advantage' ? Math.min(r1, r2) : Math.max(r1, r2);
         if (keptVal >= critThreshold) isCrit = true;
@@ -151,7 +155,7 @@ export function evaluateDiceExpression(
 
       const rolls: number[] = [];
       for (let i = 0; i < count; i++) {
-        rolls.push(rollDie(sides));
+        rolls.push(rollDie(sides, rng));
       }
 
       let kept = [...rolls];

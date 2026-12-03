@@ -345,6 +345,8 @@ export function decodeCharacterShareCode(rawInput: string): RawCharacterState {
 /** Things the app may want to react to (toasts, sending the new player their snapshot). */
 export type LiveSessionEvent =
   | { type: 'peer_joined'; peerId: string; seatId: string; name: string; rejoined: boolean }
+  /** Host: a player tried to claim a token another connected seat already holds (the claim was dropped). */
+  | { type: 'claim_refused'; seatId: string; name: string; combatantId: string }
   /** Host: a player asked for a fresh snapshot. */
   | { type: 'resync_requested'; peerId: string; seatId: string; name: string }
   /** Host: gave up on a player's connection (the seat stays; a rejoin invite brings them back). */
@@ -619,8 +621,18 @@ export class LiveTableSession {
       // a player can never speak with the DM's voice, and what players say is passed on to the rest of the table
       if (HOST_ONLY_TYPES.has(msg.type)) return;
       const seat = this.seatOfLink(linkId);
-      // a player may only change the light of the token they claimed (check before relaying!)
-      if (msg.type === 'token_light' && seat?.claimedTokenId !== msg.combatantId) return;
+      // a player may only act through the token they claimed (check before relaying!)
+      const claimed = seat?.claimedTokenId ?? null;
+      if ((msg.type === 'token_light' || msg.type === 'token_move') && claimed !== msg.combatantId) return;
+      if ((msg.type === 'target_attack' || msg.type === 'target_save' || msg.type === 'target_heal') && claimed === null) return;
+      if (msg.type === 'target_buff' && claimed !== msg.sourceCombatantId) return;
+      if (msg.type === 'claim_token' && seat) {
+        const holder = this.connectedHolderOf(msg.combatantId, seat.seatId);
+        if (holder) {
+          this.emitEvent({ type: 'claim_refused', seatId: seat.seatId, name: seat.name, combatantId: msg.combatantId });
+          return;
+        }
+      }
       if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
       if (seat) {
         seat.lastSeen = Date.now();
@@ -718,6 +730,15 @@ export class LiveTableSession {
     seat.lastSeen = Date.now();
     entry.seatId = seat.seatId;
     return { seat, rejoined };
+  }
+
+  /** Another seat that holds this token and is connected right now. */
+  private connectedHolderOf(combatantId: string, exceptSeatId: string): Seat | undefined {
+    for (const s of this.seats.values()) {
+      if (s.seatId === exceptSeatId || s.claimedTokenId !== combatantId) continue;
+      if (s.linkId && this.links.get(s.linkId)?.open === true) return s;
+    }
+    return undefined;
   }
 
   private seatOfLink(linkId: string): Seat | undefined {

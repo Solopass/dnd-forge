@@ -1,5 +1,5 @@
 import { redactEncounterForPlayers } from '../../engine/live-redact';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
@@ -36,6 +36,8 @@ export function getOrCreateLivePlayerId(): string {
 export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks' | 'uninstallPack'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants'>;
 
 export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
+  /** Player: the claim this browser last told the host about (session sender id + token), so it is sent once. */
+  const announcedClaimRef = useRef<{ session: string; tokenId: string } | null>(null);
   const {
     onRemoteMessageRef,
     onLiveEventRef,
@@ -123,6 +125,15 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         );
       if (matched) {
         if (matched.id !== curClaim) setClaimedTokenId(matched.id);
+        // the host only accepts moves and attacks through the token a seat claimed, so tell it about a token found by id or name
+        const live = liveSessionRef.current;
+        const told = announcedClaimRef.current;
+        if (live && live.getState().role === 'player' && (told?.session !== live.senderId || told.tokenId !== matched.id)) {
+          announcedClaimRef.current = { session: live.senderId, tokenId: matched.id };
+          if (restoredClaim !== matched.id) {
+            live.broadcast({ type: 'claim_token', senderId: live.senderId, senderName: curChar.name, combatantId: matched.id });
+          }
+        }
         core.persistCharacter((prevChar) => {
           const hpChanged =
             prevChar.hp.current !== matched.hp.current ||
@@ -186,6 +197,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       }
       sendSnapshotTo(event.peerId);
       tell(`${event.name} ${event.rejoined ? 'rejoined' : 'joined'} the table.`, 'info');
+    } else if (event.type === 'claim_refused') {
+      tell(`${event.name} tried to claim token "${event.combatantId}", but another connected player holds it.`, 'warn');
     } else if (event.type === 'resync_requested') {
       sendSnapshotTo(event.peerId);
       appendLog(`[LIVE] ${event.name} asked for a resync.`, 'info');
@@ -895,6 +908,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       setClaimedTokenId(combatantId);
       const session = liveSessionRef.current;
       if (session && liveStatus.role !== 'idle') {
+        announcedClaimRef.current = { session: session.senderId, tokenId: combatantId };
         session.broadcast({
           type: 'claim_token',
           senderId: session.senderId,

@@ -3,8 +3,8 @@
  * Everything that arrives from a peer is untrusted; `parseLiveTableMessage` is the only door in.
  * Pure engine file: no React, no storage, no network.
  */
-import { isValidRawCharacter } from './live-sync';
-import type { LiveTableMessage } from './live-sync';
+import { AI_ACTION_TYPES, AI_MODES, isValidRawCharacter } from './live-sync';
+import type { AiMode, AiProposalAction, LiveTableMessage } from './live-sync';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
 import { isHealthBand, standInHpForBand } from './live-redact';
 import type { RollCard, RollCardDamage } from './game-log';
@@ -25,6 +25,11 @@ const NAME_MAX = 80;
 const TEXT_MAX = 4000;
 const BODY_MAX = 200_000;
 const IMAGE_MAX = 6 * 1024 * 1024;
+/** AI proposal limits. */
+const AI_SUMMARY_MAX = 500;
+const AI_ID_MAX = 80;
+const AI_NOTE_MAX = 300;
+const AI_COORD_MAX = 500;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length <= max ? v : null);
@@ -220,6 +225,30 @@ export function cleanRollCard(raw: unknown): RollCard | undefined | null {
   return card;
 }
 
+/** The small action object of an `ai_proposal`: known type, optional ids, optional integer move. Unknown keys are dropped. */
+function cleanAiAction(v: unknown): AiProposalAction | null {
+  if (!isObj(v)) return null;
+  const type = AI_ACTION_TYPES.find((t) => t === v['type']);
+  if (!type) return null;
+  const out: AiProposalAction = { type };
+  for (const key of ['activityId', 'targetId'] as const) {
+    if (v[key] === undefined) continue;
+    const id = str(v[key], AI_ID_MAX);
+    if (id === null || id === '') return null;
+    out[key] = id;
+  }
+  if (v['move'] !== undefined) {
+    const m = v['move'];
+    if (!isObj(m)) return null;
+    const x = m['x'];
+    const y = m['y'];
+    if (typeof x !== 'number' || typeof y !== 'number' || !Number.isInteger(x) || !Number.isInteger(y)) return null;
+    if (x < 0 || y < 0 || x > AI_COORD_MAX || y > AI_COORD_MAX) return null;
+    out.move = { x, y };
+  }
+  return out;
+}
+
 type Parsed = LiveTableMessage | null;
 
 /** Validates one raw (already JSON-parsed) message. Returns a cleaned copy, or null if it is not a well-formed Live Table message. */
@@ -239,7 +268,29 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || (role !== 'host' && role !== 'player')) return null;
       const playerId = raw['playerId'] === undefined ? undefined : str(raw['playerId'], ID_MAX);
       if (playerId === null) return null;
-      return { type, ...base, senderName, role, ...(playerId ? { playerId } : {}) };
+      // an unknown client kind is ignored (treated as a browser), so a newer client can still say hello
+      const client = raw['client'] === 'cli' || raw['client'] === 'browser' ? raw['client'] : undefined;
+      return { type, ...base, senderName, role, ...(playerId ? { playerId } : {}), ...(client ? { client } : {}) };
+    }
+    case 'ai_control': {
+      const seatId = str(raw['seatId'], ID_MAX);
+      const mode = AI_MODES.find((m): m is AiMode => m === raw['mode']);
+      if (seatId === null || seatId === '' || !mode) return null;
+      return { type, ...base, seatId, mode };
+    }
+    case 'ai_proposal': {
+      const proposalId = str(raw['proposalId'], AI_ID_MAX);
+      const summary = str(raw['summary'], AI_SUMMARY_MAX);
+      const action = cleanAiAction(raw['action']);
+      if (senderName === null || proposalId === null || proposalId === '' || summary === null || action === null) return null;
+      return { type, ...base, senderName, proposalId, summary, action };
+    }
+    case 'ai_decision': {
+      const to = str(raw['to'], ID_MAX);
+      const proposalId = str(raw['proposalId'], AI_ID_MAX);
+      const note = raw['note'] === undefined ? undefined : str(raw['note'], AI_NOTE_MAX);
+      if (to === null || to === '' || proposalId === null || proposalId === '' || typeof raw['approved'] !== 'boolean' || note === null) return null;
+      return { type, ...base, to, proposalId, approved: raw['approved'], ...(note ? { note } : {}) };
     }
     case 'roll': {
       const text = str(raw['text'], TEXT_MAX);
@@ -536,6 +587,8 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'door_toggle',
   'session_marker',
   'card_dealt',
+  'ai_control',
+  'ai_decision',
   'snapshot',
   'kick',
 ]);

@@ -23,6 +23,10 @@ export interface LivePeerInfo {
   seatId?: string;
   /** Host only: the battlemap token this player claimed. */
   claimedTokenId?: string | null;
+  /** Host only: 'cli' for an AI seat run by the table CLI. */
+  client?: LiveClientKind;
+  /** Host only: how an AI seat may act (set by the DM, remembered for the seat). */
+  aiMode?: AiMode;
   /** Round-trip time of the last heartbeat, in ms. */
   rttMs?: number;
   /** Which route the data takes (same network / direct / relayed), once the browser can tell. */
@@ -31,12 +35,29 @@ export interface LivePeerInfo {
   note?: string;
 }
 
+/** How the DM lets an AI seat act: on its own, only with approval, or not at all. */
+export type AiMode = 'auto' | 'approve' | 'paused';
+export const AI_MODES: readonly AiMode[] = ['auto', 'approve', 'paused'];
+/** What kind of program sits at a seat. Absent means a browser. */
+export type LiveClientKind = 'browser' | 'cli';
+
+export const AI_ACTION_TYPES = ['activity', 'dash', 'dodge', 'disengage', 'help', 'none'] as const;
+/** A small, validated description of what an AI seat wants to do on its turn. */
+export interface AiProposalAction {
+  type: (typeof AI_ACTION_TYPES)[number];
+  activityId?: string;
+  targetId?: string;
+  move?: { x: number; y: number };
+}
+
 export type LiveTableMessageBody =
   | {
       type: 'hello';
       senderId: string;
       senderName: string;
       role: 'host' | 'player';
+      /** What kind of client this is (a table CLI says 'cli'); absent means a browser. */
+      client?: LiveClientKind;
       /** The player's stable id (survives reloads), so the host can give a returning player the same seat. */
       playerId?: string;
     }
@@ -78,6 +99,32 @@ export type LiveTableMessageBody =
       deckName: string;
       card: { name: string; text?: string };
       timestamp: number;
+    }
+  | {
+      /** Host-only; sent with `sendTo`. Tells an AI seat how it may act. Dropped unless `seatId` is this player (BroadcastChannel rooms reach every tab). */
+      type: 'ai_control';
+      senderId: string;
+      seatId: string;
+      mode: AiMode;
+    }
+  | {
+      /** An AI seat's proposed turn, for the DM only. Never relayed; a player's app never receives it. On the host `senderId` is the seat id. */
+      type: 'ai_proposal';
+      senderId: string;
+      senderName: string;
+      proposalId: string;
+      summary: string;
+      action: AiProposalAction;
+    }
+  | {
+      /** Host-only; sent with `sendTo`. The DM's answer to one proposal, addressed to one seat. */
+      type: 'ai_decision';
+      senderId: string;
+      /** The seat the proposal came from. */
+      to: string;
+      proposalId: string;
+      approved: boolean;
+      note?: string;
     }
   | {
       type: 'encounter_state';
@@ -396,6 +443,8 @@ export interface LiveSessionOptions {
   transport?: LiveTransport;
   /** This player's stable id (kept in localStorage by the app), sent in `hello` so the host can restore their seat. */
   playerId?: string;
+  /** What this client is; sent in `hello`. Leave out for a browser. */
+  client?: LiveClientKind;
   onEvent?: (event: LiveSessionEvent) => void;
 }
 
@@ -438,11 +487,16 @@ interface Seat {
   claimedTokenId: string | null;
   lastSeen: number;
   linkId: string | null;
+  /** From the player's hello. */
+  client: LiveClientKind;
+  /** The DM's choice for an AI seat; kept with the seat so a rejoin gets it back. */
+  aiMode: AiMode;
 }
 
 export class LiveTableSession {
   readonly senderId: string;
   readonly playerId: string;
+  private client: LiveClientKind | undefined;
   private role: LiveTableRole = 'idle';
   private roomCode = '';
   private displayName = 'Adventurer';
@@ -470,6 +524,7 @@ export class LiveTableSession {
   ) {
     this.senderId = `peer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     this.playerId = options.playerId || this.senderId;
+    this.client = options.client;
     this.onMessageCb = onMessage;
     this.onPeersChangeCb = onPeersChange;
     this.onEventCb = options.onEvent ?? (() => {});
@@ -519,6 +574,7 @@ export class LiveTableSession {
           status: entry?.open ? entry.status : 'lost',
           seatId: seat.seatId,
           claimedTokenId: seat.claimedTokenId,
+          ...(seat.client === 'cli' ? { client: seat.client, aiMode: seat.aiMode } : {}),
           ...(entry?.open && entry.rttMs !== undefined ? { rttMs: entry.rttMs } : {}),
           ...(entry?.open && entry.path ? { path: entry.path } : {}),
           ...(entry?.recovering ? { note: 'Reconnecting...' } : {}),
@@ -633,6 +689,13 @@ export class LiveTableSession {
           return;
         }
       }
+      if (msg.type === 'ai_proposal') {
+        // only an AI seat (said so in its hello) may propose, and the host stamps the seat id itself (a seat cannot speak as another)
+        if (!seat || seat.client !== 'cli') return;
+        seat.lastSeen = Date.now();
+        this.onMessageCb({ ...msg, senderId: seat.seatId });
+        return;
+      }
       if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
       if (seat) {
         seat.lastSeen = Date.now();
@@ -660,6 +723,10 @@ export class LiveTableSession {
     // a whisper is only ever handed to the browser it is addressed to (BroadcastChannel rooms deliver everything to every tab)
     if (msg.type === 'whisper' && !whisperIsForMe(msg.to, { isHost: this.role === 'host', ids: [this.playerId, this.senderId] })) return;
 
+    // AI seat control: only the addressed seat's app gets ai_control / ai_decision; a proposal only ever reaches the DM's app
+    if (msg.type === 'ai_proposal' && this.role !== 'host') return;
+    if ((msg.type === 'ai_control' || msg.type === 'ai_decision') && !this.aiMessageIsForMe(msg.type === 'ai_control' ? msg.seatId : msg.to, linkId !== undefined)) return;
+
     // a dealt card is only ever handed to the player it is addressed to (BroadcastChannel rooms deliver everything to every tab)
     if (msg.type === 'card_dealt' && (this.role === 'host' || !dealtCardIsForMe(msg.to, [this.playerId, this.senderId]))) return;
 
@@ -673,6 +740,7 @@ export class LiveTableSession {
       senderName: this.displayName,
       role: this.role === 'host' ? 'host' : 'player',
       playerId: this.playerId,
+      ...(this.client ? { client: this.client } : {}),
     };
   }
 
@@ -692,8 +760,11 @@ export class LiveTableSession {
     }
     if (this.role === 'host' && msg.role === 'player') {
       const seat = this.bindSeat(entry, msg.playerId ?? `anon:${msg.senderId}`, msg.senderName);
+      seat.seat.client = msg.client === 'cli' ? 'cli' : 'browser';
       this.emitPeers();
       this.emitEvent({ type: 'peer_joined', peerId: entry.id, seatId: seat.seat.seatId, name: msg.senderName, rejoined: seat.rejoined });
+      // an AI seat is told its mode right away (a new one starts on 'approve'; a returning one gets the DM's last choice back)
+      if (seat.seat.client === 'cli') this.sendAiControl(seat.seat);
       return;
     }
     this.emitPeers();
@@ -722,7 +793,7 @@ export class LiveTableSession {
       // a second tab or device with the same player id gets its own seat while the first is still connected
       let seatId = playerId;
       for (let n = 2; this.seats.has(seatId); n++) seatId = `${playerId}~${n}`;
-      seat = { seatId, playerId, name, claimedTokenId: null, lastSeen: Date.now(), linkId: null };
+      seat = { seatId, playerId, name, claimedTokenId: null, lastSeen: Date.now(), linkId: null, client: 'browser', aiMode: 'approve' };
       this.seats.set(seatId, seat);
     }
     seat.linkId = entry.id;
@@ -730,6 +801,26 @@ export class LiveTableSession {
     seat.lastSeen = Date.now();
     entry.seatId = seat.seatId;
     return { seat, rejoined };
+  }
+
+  private aiMessageIsForMe(to: string, overLink: boolean): boolean {
+    if (this.role !== 'player') return false;
+    // over a direct link the message can only be for this client; a shared BroadcastChannel room reaches every tab
+    return overLink || to === this.playerId || to === this.senderId;
+  }
+
+  private sendAiControl(seat: Seat): boolean {
+    return this.sendTo(seat.seatId, { type: 'ai_control', senderId: this.senderId, seatId: seat.seatId, mode: seat.aiMode });
+  }
+
+  /** Host: sets how an AI seat may act, remembers it for the seat and tells the seat. False when there is no such AI seat. */
+  setAiMode(seatId: string, mode: AiMode): boolean {
+    if (this.role !== 'host') return false;
+    const seat = this.seats.get(seatId);
+    if (!seat || seat.client !== 'cli') return false;
+    seat.aiMode = mode;
+    this.emitPeers();
+    return this.sendAiControl(seat);
   }
 
   /** Another seat that holds this token and is connected right now. */
@@ -1044,9 +1135,9 @@ export class LiveTableSession {
   }
 
   /** What the host knows about a seat (name, claimed token); used to build per-player snapshots. */
-  getSeat(peerOrSeatId: string): { seatId: string; name: string; claimedTokenId: string | null } | null {
+  getSeat(peerOrSeatId: string): { seatId: string; name: string; claimedTokenId: string | null; client: LiveClientKind; aiMode: AiMode } | null {
     const seat = this.seats.get(peerOrSeatId) ?? this.seatOfLink(peerOrSeatId);
-    return seat ? { seatId: seat.seatId, name: seat.name, claimedTokenId: seat.claimedTokenId } : null;
+    return seat ? { seatId: seat.seatId, name: seat.name, claimedTokenId: seat.claimedTokenId, client: seat.client, aiMode: seat.aiMode } : null;
   }
 
   private requireTransport() {

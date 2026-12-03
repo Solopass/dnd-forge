@@ -1,7 +1,7 @@
 import { RawCharacterState } from '../types/character';
 import { CombatEncounterState } from '../types/combat';
 import { Activity, CompendiumEntity } from '../types/compendium';
-import { WeaponMastery } from '../types/core';
+import { RollMode, WeaponMastery } from '../types/core';
 import type { ContentFix } from '../types/content-fix';
 import type { RollCard } from './game-log';
 import { dealtCardIsForMe, whisperIsForMe } from './game-log';
@@ -186,6 +186,8 @@ export type LiveTableMessageBody =
       customBonus?: number;
       weaponMastery?: WeaponMastery;
       attackerAbilityMod?: number;
+      rollModeOverride?: RollMode;
+      extraAttackBonusExpr?: string;
     }
   | {
       type: 'target_save';
@@ -616,10 +618,10 @@ export class LiveTableSession {
     if (linkId && this.role === 'host') {
       // a player can never speak with the DM's voice, and what players say is passed on to the rest of the table
       if (HOST_ONLY_TYPES.has(msg.type)) return;
-      if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
       const seat = this.seatOfLink(linkId);
-      // a player may only change the light of the token they claimed
+      // a player may only change the light of the token they claimed (check before relaying!)
       if (msg.type === 'token_light' && seat?.claimedTokenId !== msg.combatantId) return;
+      if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
       if (seat) {
         seat.lastSeen = Date.now();
         if (msg.type === 'claim_token') {
@@ -687,10 +689,20 @@ export class LiveTableSession {
 
   private bindSeat(entry: LinkEntry, playerId: string, name: string): { seat: Seat; rejoined: boolean } {
     let seat: Seat | undefined;
-    for (const s of this.seats.values()) {
-      if (s.playerId === playerId && (s.linkId === null || s.linkId === entry.id || this.links.get(s.linkId)?.open !== true)) {
-        seat = s;
-        break;
+    const forSeatId = this.invites.get(entry.id)?.forSeatId;
+    if (forSeatId) {
+      const target = this.seats.get(forSeatId);
+      if (target && (target.linkId === null || target.linkId === entry.id || this.links.get(target.linkId)?.open !== true)) {
+        seat = target;
+        seat.playerId = playerId;
+      }
+    }
+    if (!seat) {
+      for (const s of this.seats.values()) {
+        if (s.playerId === playerId && (s.linkId === null || s.linkId === entry.id || this.links.get(s.linkId)?.open !== true)) {
+          seat = s;
+          break;
+        }
       }
     }
     const rejoined = Boolean(seat);
@@ -1001,9 +1013,9 @@ export class LiveTableSession {
     if (entry) {
       this.sendOn(entry.id, { type: 'kick', senderId: this.senderId });
       entry.open = false;
-      entry.link.close();
       this.links.delete(entry.id);
       this.invites.delete(entry.id);
+      setTimeout(() => entry.link.close(), 150);
     }
     this.seats.delete(seatId);
     this.emitPeers();

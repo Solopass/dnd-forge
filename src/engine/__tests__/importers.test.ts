@@ -15,6 +15,7 @@ import { buildCharacterFromDdbFields } from '../ddb-pdf-importer';
 import { buildCampaignPackExport, fetchCampaignPackFromGitHub } from '../campaign-repo-sync';
 import { createDefaultCampaign } from '../dm-tools';
 import { planEntityImport } from '../import-preview';
+import { normalizeFormula } from '../import-normalize';
 import { db, exportFullBundle, importBackupBundle, upsertCompendiumEntities } from '../../storage/db';
 import type { CompendiumEntity } from '../../types/compendium';
 
@@ -406,6 +407,38 @@ describe('e. D&D Beyond PDF (synthetic field data; needs a real DDB PDF to confi
     expect(web?.spellLevel).toBe(2);
     expect(web?.activities[0]?.resourceCost?.poolId).toBe('spell_slot_2');
     expect(web?.activities[0]?.saveDcFormula).toBe('8+@prof+@spell');
+  });
+
+  it('parses spaced weapon damage strings and preserves cantrip spell levels across multiple cantrips', () => {
+    const res = buildCharacterFromDdbFields({
+      CharacterName: 'Spaced Damage Caster',
+      ClassLevel: 'Wizard 3',
+      'Wpn Name': 'Silvered Longsword',
+      'Wpn1 AtkBonus': '+5',
+      'Wpn1 Damage': '1d8 + 3 slashing',
+      spellHeader0: '=== CANTRIPS ===',
+      spellName0: 'Custom Spark One',
+      spellSource0: 'Wizard',
+      spellName1: 'Custom Spark Two',
+      spellSource1: 'Wizard',
+      spellHeader1: '=== 1st LEVEL ===',
+      spellName2: 'Custom Bolt One',
+      spellSource2: 'Wizard',
+    });
+    const sword = res.character.items.find((i) => i.name === 'Silvered Longsword');
+    expect(sword?.activities[0]?.damageFormula).toBe('1d8+3');
+    expect(sword?.activities[0]?.damageType).toBe('slashing');
+    const spark1 = res.character.items.find((i) => i.name === 'Custom Spark One');
+    const spark2 = res.character.items.find((i) => i.name === 'Custom Spark Two');
+    const bolt1 = res.character.items.find((i) => i.name === 'Custom Bolt One');
+    expect(spark1?.spellLevel).toBe(0);
+    expect(spark2?.spellLevel).toBe(0);
+    expect(bolt1?.spellLevel).toBe(1);
+  });
+
+  it('preserves @spell_dc and @spell_atk in normalizeFormula', () => {
+    expect(normalizeFormula('@spell_dc')).toEqual({ kind: 'ok', value: '@spell_dc' });
+    expect(normalizeFormula('1d20 + @spell_atk')).toEqual({ kind: 'ok', value: '1d20+@spell_atk' });
   });
 });
 

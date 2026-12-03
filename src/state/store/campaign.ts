@@ -431,13 +431,16 @@ export function useCampaignActions(core: StoreCore) {
     (itemId: string) => {
       const item = rawChar.items.find((it) => it.id === itemId);
       if (!item) return;
-      const qty = item.quantity ?? 1;
+      const newStashId = `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       persistCharacter((prev) => {
-        if (qty > 1) {
+        const curItem = prev.items.find((it) => it.id === itemId);
+        if (!curItem) return prev;
+        const curQty = curItem.quantity ?? 1;
+        if (curQty > 1) {
           return {
             ...prev,
             items: prev.items.map((it) =>
-              it.id === itemId ? { ...it, quantity: qty - 1 } : it
+              it.id === itemId ? { ...it, quantity: curQty - 1 } : it
             ),
           };
         }
@@ -457,7 +460,7 @@ export function useCampaignActions(core: StoreCore) {
             : [
                 {
                   ...item,
-                  id: `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                  id: newStashId,
                   equipped: false,
                   attuned: false,
                   quantity: 1,
@@ -472,7 +475,7 @@ export function useCampaignActions(core: StoreCore) {
           const existingIdx = stash.findIndex((s) => s.name === item.name && s.category === item.category);
           return existingIdx >= 0
             ? stash.map((s, idx) => (idx === existingIdx ? { ...s, quantity: (s.quantity ?? 1) + 1 } : s))
-            : [{ ...item, id: `stash-${Date.now()}`, equipped: false, attuned: false, quantity: 1 }, ...stash];
+            : [{ ...item, id: newStashId, equipped: false, attuned: false, quantity: 1 }, ...stash];
         })();
         liveSessionRef.current.broadcast({
           type: 'party_stash_sync',
@@ -504,10 +507,13 @@ export function useCampaignActions(core: StoreCore) {
       const qty = item.quantity ?? 1;
       persistCampaign((prev) => {
         const prevStash = prev.partyStash ?? [];
+        const curItem = prevStash.find((s) => s.id === stashItemId);
+        if (!curItem) return prev;
+        const curQty = curItem.quantity ?? 1;
         const nextStash =
-          qty > 1
+          curQty > 1
             ? prevStash.map((s) =>
-                s.id === stashItemId ? { ...s, quantity: qty - 1 } : s
+                s.id === stashItemId ? { ...s, quantity: curQty - 1 } : s
               )
             : prevStash.filter((s) => s.id !== stashItemId);
         return { ...prev, partyStash: nextStash };
@@ -569,38 +575,28 @@ export function useCampaignActions(core: StoreCore) {
     (name: string, category: CompendiumEntity['category'] = 'gear', quantity = 1, notes?: string) => {
       const clean = name.trim();
       if (!clean) return;
+      const newItem: CompendiumEntity = {
+        id: `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: clean,
+        source: 'Party Stash',
+        ruleset: rawChar.ruleset,
+        category,
+        quantity: Math.max(1, quantity),
+        activities: [],
+        entries: notes?.trim() ? [notes.trim()] : [],
+      };
       persistCampaign((prev) => {
         const stash = prev.partyStash ?? [];
-        const newItem: CompendiumEntity = {
-          id: `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          name: clean,
-          source: 'Party Stash',
-          ruleset: rawChar.ruleset,
-          category,
-          quantity: Math.max(1, quantity),
-          activities: [],
-          entries: notes?.trim() ? [notes.trim()] : [],
-        };
         return { ...prev, partyStash: [newItem, ...stash] };
       });
       if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
         const stash = campaign?.partyStash ?? [];
-        const previewItem: CompendiumEntity = {
-          id: `stash-${Date.now()}`,
-          name: clean,
-          source: 'Party Stash',
-          ruleset: rawChar.ruleset,
-          category,
-          quantity: Math.max(1, quantity),
-          activities: [],
-          entries: notes?.trim() ? [notes.trim()] : [],
-        };
         liveSessionRef.current.broadcast({
           type: 'party_stash_sync',
           senderId: liveSessionRef.current.senderId,
           senderName: rawChar.name,
           partyLootGp: campaign?.partyLootGp ?? 0,
-          partyStash: [previewItem, ...stash],
+          partyStash: [newItem, ...stash],
         });
       }
       appendLog(`Added "${clean}" (×${Math.max(1, quantity)}) to Party Shared Inventory.`, 'info');

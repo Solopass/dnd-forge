@@ -621,6 +621,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           encounter: structuredClone(encounterRef.current),
         },
       ];
+      rawCharRef.current = prevSnapshot.rawChar;
+      encounterRef.current = prevSnapshot.encounter;
       setRawChar(prevSnapshot.rawChar);
       setEncounter(prevSnapshot.encounter);
       void saveCharacter(prevSnapshot.rawChar);
@@ -652,6 +654,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           encounter: structuredClone(encounterRef.current),
         },
       ];
+      rawCharRef.current = nextSnapshot.rawChar;
+      encounterRef.current = nextSnapshot.encounter;
       setRawChar(nextSnapshot.rawChar);
       setEncounter(nextSnapshot.encounter);
       void saveCharacter(nextSnapshot.rawChar);

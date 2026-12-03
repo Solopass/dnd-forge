@@ -92,7 +92,16 @@ export function createBlankCharacter(id: string, name: string): RawCharacterStat
     inspiration: false,
     conditions: [],
     defenses: { resistances: [], immunities: [], vulnerabilities: [] },
-    resources: [{ id: 'second_wind', name: 'Second Wind', current: 1, max: 1, recovery: 'short_rest' }],
+    resources: [
+      {
+        id: 'auto_class_second_wind',
+        name: 'Second Wind',
+        current: 1,
+        max: 1,
+        recovery: 'short_rest',
+        isAutoClassPool: true,
+      },
+    ],
     items: [],
     overrides: {},
   };
@@ -303,12 +312,13 @@ export function resolveFormulaVariables(
   profBonus: number,
   attackAbility?: AbilityKey,
   castingMod = 0,
-  totalLevel = 1
+  totalLevel = 1,
+  spellOverrides?: { saveDc?: number; attackBonus?: number }
 ): string {
   const modVal = attackAbility ? abilityMods[attackAbility] : 0;
   const cantripDice = computeCantripDiceTier(totalLevel);
-  const spellAttackBonus = profBonus + castingMod;
-  const spellSaveDc = 8 + profBonus + castingMod;
+  const spellAttackBonus = spellOverrides?.attackBonus ?? profBonus + castingMod;
+  const spellSaveDc = spellOverrides?.saveDc ?? 8 + profBonus + castingMod;
   return formula
     .replace(/(?<!\{)@spell_dc/gi, String(spellSaveDc))
     .replace(/(?<!\{)@spell_atk/gi, String(spellAttackBonus))
@@ -333,6 +343,27 @@ function evaluateSimpleMath(expr: string): number {
   const tokens = normalized.match(/[+-]?\d+/g);
   if (!tokens) return 0;
   return tokens.reduce((sum, tok) => sum + Number.parseInt(tok, 10), 0);
+}
+
+export function appendFlatBonus(formula: string, bonus: number): string {
+  if (bonus === 0) return formula;
+  const clean = formula
+    .replace(/\s+/g, ' ')
+    .replace(/\+\s*-/g, '- ')
+    .replace(/-\s*\+/g, '- ')
+    .replace(/-\s*-/g, '+ ')
+    .trim();
+  if (/([+-])\s*(\d+)\s*$/.test(clean)) {
+    return clean
+      .replace(/([+-])\s*(\d+)\s*$/, (_m, signChar: string, numStr: string) => {
+        const current = (signChar === '-' ? -1 : 1) * Number.parseInt(numStr, 10);
+        const next = current + bonus;
+        if (next === 0) return '';
+        return next > 0 ? `+ ${next}` : `- ${Math.abs(next)}`;
+      })
+      .trim();
+  }
+  return `${clean} ${bonus > 0 ? `+ ${bonus}` : `- ${Math.abs(bonus)}`}`;
 }
 
 export function computeCharacterSheet(
@@ -575,12 +606,25 @@ export function computeCharacterSheet(
   });
 
   const primaryCastingAbility: AbilityKey | null =
-    raw.classes.some((c) => c.className.toLowerCase() === 'artificer' || c.className.toLowerCase() === 'wizard')
+    raw.classes.some(
+      (c) =>
+        c.className.toLowerCase() === 'artificer' ||
+        c.className.toLowerCase() === 'wizard' ||
+        /eldritch knight|arcane trickster/i.test(c.subclassName ?? '')
+    )
       ? 'int'
-      : raw.classes.some((c) => ['cleric', 'druid', 'ranger'].includes(c.className.toLowerCase()))
+      : raw.classes.some((c) => ['cleric', 'druid', 'ranger', 'wodewose'].includes(c.className.toLowerCase()))
       ? 'wis'
-      : raw.classes.some((c) => ['bard', 'paladin', 'sorcerer', 'warlock'].includes(c.className.toLowerCase()))
+      : raw.classes.some(
+          (c) =>
+            ['bard', 'paladin', 'sorcerer', 'warlock'].includes(c.className.toLowerCase()) ||
+            /profane soul/i.test(c.subclassName ?? '')
+        )
       ? 'cha'
+      : raw.classes.some((c) => c.casterProgression !== 'none')
+      ? (['int', 'wis', 'cha'] as const).reduce((best, k) =>
+          abilityModifiers[k] > abilityModifiers[best] ? k : best
+        )
       : null;
 
   const castingMod = primaryCastingAbility ? abilityModifiers[primaryCastingAbility] : 0;
@@ -610,21 +654,6 @@ export function computeCharacterSheet(
     return text.includes('two-handed');
   };
 
-  const appendFlatBonus = (formula: string, bonus: number): string => {
-    if (bonus === 0) return formula;
-    if (/([+-])\s*(\d+)\s*$/.test(formula)) {
-      return formula
-        .replace(/([+-])\s*(\d+)\s*$/, (_m, signChar: string, numStr: string) => {
-          const current = (signChar === '-' ? -1 : 1) * Number.parseInt(numStr, 10);
-          const next = current + bonus;
-          if (next === 0) return '';
-          return next > 0 ? `+ ${next}` : `- ${Math.abs(next)}`;
-        })
-        .trim();
-    }
-    return `${formula} ${bonus > 0 ? `+ ${bonus}` : `- ${Math.abs(bonus)}`}`;
-  };
-
   for (const item of activeItems) {
     for (const act of item.activities) {
       const isWeaponAttack = item.category === 'weapon' && act.type === 'attack';
@@ -639,7 +668,11 @@ export function computeCharacterSheet(
               profStat.final,
               act.attackAbility,
               castingMod,
-              effectiveLevel
+              effectiveLevel,
+              {
+                saveDc: raw.overrides.spellSaveDc ?? undefined,
+                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
+              }
             )
           )
         : null;
@@ -660,7 +693,11 @@ export function computeCharacterSheet(
               profStat.final,
               act.attackAbility,
               castingMod,
-              effectiveLevel
+              effectiveLevel,
+              {
+                saveDc: raw.overrides.spellSaveDc ?? undefined,
+                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
+              }
             )
           )
         : null;

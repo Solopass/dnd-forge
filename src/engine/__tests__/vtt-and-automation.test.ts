@@ -457,4 +457,50 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     expect(dashRes.overBudget).toBe(false);
     expect(dashRes.maxSpeedFeet).toBe(60);
   });
+
+  it('deals 0 on save cantrip pass, ignores empty defense strings, and avoids fraction-in-description range bugs', () => {
+    const target: CombatantNode = {
+      id: 'g-def',
+      name: 'Goblin',
+      kind: 'monster',
+      x: 3,
+      y: 2,
+      ac: 15,
+      hp: { current: 20, max: 20, temp: 0 },
+      initiative: 10,
+      dexModifier: 2,
+      conditions: [],
+      monsterMeta: { cr: '1/4', ac: 15, hp: 20, dexModifier: 2, immunities: ['  ', ''] },
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const cantrip: Activity = {
+      id: 'sacred-flame',
+      name: 'Sacred Flame',
+      type: 'save',
+      actionEconomy: 'action',
+      spellLevel: 0,
+      saveAbility: 'dex',
+      saveDcFormula: '13',
+      damageFormula: '8',
+      damageType: 'radiant',
+    };
+    const passRes = resolveTargetSaves(cantrip, [target], 13, (expr) =>
+      expr.startsWith('1d20') ? { total: 15 } : { total: 8 }
+    );
+    expect(passRes[0]?.passed).toBe(true);
+    expect(passRes[0]?.appliedDamage).toBe(0);
+
+    const failRes = resolveTargetSaves(cantrip, [target], 13, (expr) =>
+      expr.startsWith('1d20') ? { total: 5 } : { total: 8 }
+    );
+    expect(failRes[0]?.appliedDamage).toBe(8);
+
+    expect(
+      parseAttackRangeFeet({
+        name: 'Fireball',
+        range: '150 ft.',
+        description: 'Takes 1/2 damage on a successful save.',
+      })
+    ).toEqual({ normalFeet: 150 });
+  });
 });

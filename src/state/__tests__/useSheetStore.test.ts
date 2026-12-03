@@ -786,4 +786,24 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`;
     act(() => h.result.current.removeCombatant(id));
     expect(h.result.current.encounter.combatants.some((c) => c.id === id)).toBe(false);
   });
+
+  it('syncs adjustHp, toggleCondition, and addPartyToEncounter cleanly without updater side-effects', async () => {
+    const h = await setup();
+    const pcId = h.result.current.rawChar.id;
+    act(() => h.result.current.addPartyToEncounter());
+    expect(logTexts(h).some((t) => /Added \d+ party member|All saved PCs are already/.test(t))).toBe(true);
+
+    act(() => h.result.current.adjustHp(-5));
+    const tokAfterDmg = h.result.current.encounter.combatants.find((c) => c.id === pcId);
+    expect(tokAfterDmg?.hp.current).toBe(h.result.current.rawChar.hp.current);
+
+    act(() => h.result.current.toggleCondition('Stunned'));
+    expect(h.result.current.rawChar.conditions).toContain('Stunned');
+    expect(
+      h.result.current.encounter.combatants.find((c) => c.id === pcId)?.conditions
+    ).toContain('Stunned');
+
+    act(() => h.result.current.undo());
+    expect(h.result.current.rawChar.conditions).not.toContain('Stunned');
+  });
 });

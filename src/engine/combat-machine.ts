@@ -69,7 +69,9 @@ export function spawnLinkedSummon(
     },
   };
 
+  const activeId = state.combatants[state.activeTurnIndex]?.id;
   const nextCombatants = sortInitiativeOrder([...state.combatants, node]);
+  const pinnedIndex = activeId ? nextCombatants.findIndex((c) => c.id === activeId) : -1;
   const nextEffects = state.activeEffects.map((eff) =>
     eff.id === concentrationEffectId
       ? { ...eff, linkedSummonIds: [...(eff.linkedSummonIds ?? []), node.id] }
@@ -78,6 +80,7 @@ export function spawnLinkedSummon(
 
   return {
     ...state,
+    activeTurnIndex: pinnedIndex >= 0 ? pinnedIndex : state.activeTurnIndex,
     combatants: nextCombatants,
     activeEffects: nextEffects,
     log: [
@@ -105,13 +108,23 @@ export function dropConcentrationForCombatant(
     eff.linkedSummonIds?.forEach((id) => dropSummonIds.add(id));
   }
 
+  const activeId = state.combatants[state.activeTurnIndex]?.id;
+  const removedBefore = state.combatants
+    .slice(0, state.activeTurnIndex)
+    .filter((c) => dropSummonIds.has(c.id)).length;
   const nextCombatants = state.combatants.filter((c) => !dropSummonIds.has(c.id));
+  const pinnedIndex = activeId ? nextCombatants.findIndex((c) => c.id === activeId) : -1;
+  const nextActiveTurnIndex =
+    pinnedIndex >= 0
+      ? pinnedIndex
+      : Math.max(0, Math.min(nextCombatants.length - 1, state.activeTurnIndex - removedBefore));
   if (dropSummonIds.size > 0) {
     nextLog.push(makeLog(state.round, `Dismissed ${dropSummonIds.size} linked summon(s)`, 'warning'));
   }
 
   return {
     ...state,
+    activeTurnIndex: nextActiveTurnIndex,
     combatants: nextCombatants,
     activeEffects: state.activeEffects.filter(
       (e) => !(e.sourceCombatantId === combatantId && e.isConcentration)
@@ -192,7 +205,7 @@ export function advanceTurn(
     nextRound += 1;
   }
 
-  const startingCombatant = nextCombatants[nextIndex];
+  let startingCombatant = nextCombatants[nextIndex];
 
   if (startingCombatant) {
     const updatedEffects: ActiveEffect[] = [];
@@ -224,10 +237,16 @@ export function advanceTurn(
     }
     nextEffects = updatedEffects;
 
-    nextCombatants = nextCombatants
-      .filter((c) => !expiredSummons.has(c.id))
-      .map((c) => {
-        if (c.id !== startingCombatant.id) return c;
+    nextCombatants = nextCombatants.filter((c) => !expiredSummons.has(c.id));
+    if (expiredSummons.has(startingCombatant.id)) {
+      const fallbackIdx = Math.min(nextIndex, Math.max(0, nextCombatants.length - 1));
+      startingCombatant = nextCombatants[fallbackIdx];
+    }
+
+    if (startingCombatant) {
+      const starterId = startingCombatant.id;
+      nextCombatants = nextCombatants.map((c) => {
+        if (c.id !== starterId) return c;
 
         const restoredLa = c.legendaryActions
           ? { current: c.legendaryActions.max, max: c.legendaryActions.max }
@@ -269,7 +288,6 @@ export function advanceTurn(
         };
       });
 
-    if (!expiredSummons.has(startingCombatant.id)) {
       nextLog.push(makeLog(nextRound, `Turn started: ${startingCombatant.name}`));
     }
   }

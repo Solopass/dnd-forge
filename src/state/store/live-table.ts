@@ -1,8 +1,8 @@
 import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { useCallback, useEffect } from 'react';
-import { CombatEncounterState, MapPingEvent } from '../../types/combat';
+import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { applyEffectWithConcentrationCheck } from '../../engine/combat-machine';
+import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { readLiveFragment } from '../../engine/live-signal';
 import { buildIceServers, createWebRtcTransport } from '../../engine/live-transport';
 import { clearTurn, getStoredTurn, saveTurn } from '../../storage/live-turn';
@@ -104,38 +104,40 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       setEncounterList((list) =>
         list.some((e) => e.id === remote.id) ? list.map((e) => (e.id === remote.id ? remote : e)) : [...list, remote]
       );
-      setClaimedTokenId((prevClaim) => {
-        if (prevClaim && remote.combatants.some((c) => c.id === prevClaim)) {
-          return prevClaim;
-        }
-        if (restoredClaim && remote.combatants.some((c) => c.id === restoredClaim)) {
-          return restoredClaim;
-        }
-        const matched = remote.combatants.find(
+      const curChar = rawCharRef.current ?? rawChar;
+      const curClaim = core.claimedTokenId;
+      const resolvedClaim =
+        curClaim && remote.combatants.some((c) => c.id === curClaim)
+          ? curClaim
+          : restoredClaim && remote.combatants.some((c) => c.id === restoredClaim)
+            ? restoredClaim
+            : null;
+      const matched =
+        (resolvedClaim ? remote.combatants.find((c) => c.id === resolvedClaim) : undefined) ??
+        remote.combatants.find(
           (c) =>
             c.kind === 'pc' &&
-            (c.id === rawChar.id ||
-              c.characterId === rawChar.id ||
-              c.name.toLowerCase() === rawChar.name.toLowerCase())
+            (c.id === curChar.id ||
+              c.characterId === curChar.id ||
+              c.name.toLowerCase() === curChar.name.toLowerCase())
         );
-        if (matched) {
-          core.persistCharacter((prevChar) => {
-            const hpChanged =
-              prevChar.hp.current !== matched.hp.current ||
-              prevChar.hp.temp !== matched.hp.temp;
-            const condChanged =
-              prevChar.conditions.length !== matched.conditions.length ||
-              prevChar.conditions.some((cond, idx) => matched.conditions[idx] !== cond);
-            if (!hpChanged && !condChanged) return prevChar;
-            return {
-              ...prevChar,
-              hp: { ...prevChar.hp, current: matched.hp.current, temp: matched.hp.temp },
-              conditions: [...matched.conditions],
-            };
-          });
-        }
-        return matched ? matched.id : prevClaim;
-      });
+      if (matched) {
+        if (matched.id !== curClaim) setClaimedTokenId(matched.id);
+        core.persistCharacter((prevChar) => {
+          const hpChanged =
+            prevChar.hp.current !== matched.hp.current ||
+            prevChar.hp.temp !== matched.hp.temp;
+          const condChanged =
+            prevChar.conditions.length !== matched.conditions.length ||
+            prevChar.conditions.some((cond, idx) => matched.conditions[idx] !== cond);
+          if (!hpChanged && !condChanged) return prevChar;
+          return {
+            ...prevChar,
+            hp: { ...prevChar.hp, current: matched.hp.current, temp: matched.hp.temp },
+            conditions: [...matched.conditions],
+          };
+        });
+      }
       appendLog(`[LIVE] Encounter synced from DM (${fromName}).`, 'info');
     } finally {
       setTimeout(() => {
@@ -201,13 +203,14 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   };
 
   onRemoteMessageRef.current = (msg: LiveTableMessage) => {
+    const role = liveSessionRef.current?.getState().role ?? liveStatus.role;
     if (msg.type === 'hello') {
       // joining is handled by the session (seat) and onLiveEventRef (snapshot)
       return;
     }
 
     if (msg.type === 'snapshot') {
-      if (liveStatus.role !== 'player') return;
+      if (role !== 'player') return;
       applyRemoteEncounter(msg.encounter, msg.senderName, msg.yourClaim);
       applyCampaignPacks(msg.packs, msg.campaignId, msg.senderName);
       persistCampaign((prev) => ({ ...prev, partyLootGp: msg.partyLootGp, partyStash: msg.partyStash }));
@@ -222,7 +225,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'campaign_packs') {
-      if (liveStatus.role !== 'player') return;
+      if (role !== 'player') return;
       applyCampaignPacks(msg.packs, String(msg.campaignId ?? ''), msg.senderName);
       return;
     }
@@ -258,7 +261,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
 
     if (msg.type === 'card_dealt') {
       // the session already dropped cards addressed to someone else; only a player's own browser gets here
-      if (liveStatus.role !== 'player') return;
+      if (role !== 'player') return;
       const detail = msg.card.text ? ` ${msg.card.text}` : '';
       appendLog(`${msg.senderName} dealt you ${msg.card.name} from ${msg.deckName}.${detail}`, 'info', {
         kind: 'whisper',
@@ -273,12 +276,12 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'encounter_state' && liveStatus.role === 'player') {
+    if (msg.type === 'encounter_state' && role === 'player') {
       applyRemoteEncounter(msg.encounter, msg.senderName, null);
       return;
     }
 
-    if (msg.type === 'player_sync' && liveStatus.role === 'host') {
+    if (msg.type === 'player_sync' && role === 'host') {
       persistEncounter((prev) => {
         const exists = prev.combatants.some((c) => c.id === msg.characterId);
         if (!exists) return prev;
@@ -315,7 +318,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'handout_show' && liveStatus.role === 'player') {
+    if (msg.type === 'handout_show' && role === 'player') {
       setActiveSharedHandout({
         id: msg.id,
         title: msg.title,
@@ -327,12 +330,12 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'handout_hide' && liveStatus.role === 'player') {
+    if (msg.type === 'handout_hide' && role === 'player') {
       setActiveSharedHandout(null);
       return;
     }
 
-    if (msg.type === 'roll_request' && liveStatus.role === 'player') {
+    if (msg.type === 'roll_request' && role === 'player') {
       setPendingRollRequest({
         id: msg.id,
         senderName: msg.senderName,
@@ -356,7 +359,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'token_move' && liveStatus.role === 'host') {
+    if (msg.type === 'token_move' && role === 'host') {
       persistEncounter((prev) => {
         const nextCombatants = prev.combatants.map((c) =>
           c.id === msg.combatantId && c.kind === 'pc' ? { ...c, x: msg.x, y: msg.y } : c
@@ -382,7 +385,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'door_toggle' && liveStatus.role === 'player') {
+    if (msg.type === 'door_toggle' && role === 'player') {
       if (typeof msg.x !== 'number' || typeof msg.y !== 'number') return;
       persistEncounter((prev) => {
         const currentCells = prev.map?.terrainCells ?? [];
@@ -415,7 +418,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'token_light' && (liveStatus.role === 'host' || liveStatus.role === 'player')) {
+    if (msg.type === 'token_light' && (role === 'host' || role === 'player')) {
       if (
         typeof msg.combatantId !== 'string' ||
         typeof msg.brightFeet !== 'number' ||
@@ -426,7 +429,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       persistEncounter((prev) => {
         const nextCombatants = prev.combatants.map((c) => {
           if (c.id !== msg.combatantId) return c;
-          if (liveStatus.role === 'host' && c.kind !== 'pc') return c;
+          if (role === 'host' && c.kind !== 'pc') return c;
           return {
             ...c,
             lightBrightFeet: msg.brightFeet > 0 ? msg.brightFeet : undefined,
@@ -453,24 +456,27 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'target_attack' && liveStatus.role === 'host') {
+    if (msg.type === 'target_attack' && role === 'host') {
       targetAttackCombatants(
         msg.attackerName,
         msg.targetIds,
         msg.activity,
         msg.customBonus,
         msg.weaponMastery,
-        msg.attackerAbilityMod
+        msg.attackerAbilityMod,
+        msg.rollModeOverride || msg.extraAttackBonusExpr
+          ? { rollModeOverride: msg.rollModeOverride, extraAttackBonusExpr: msg.extraAttackBonusExpr }
+          : undefined
       );
       return;
     }
 
-    if (msg.type === 'target_save' && liveStatus.role === 'host') {
+    if (msg.type === 'target_save' && role === 'host') {
       targetSaveCombatants(msg.attackerName, msg.targetIds, msg.activity, msg.explicitDc);
       return;
     }
 
-    if (msg.type === 'content_fix_proposed' && liveStatus.role === 'host') {
+    if (msg.type === 'content_fix_proposed' && role === 'host') {
       if (contentFixes.some((f) => f.id === msg.fix?.id)) return;
       const { fixes } = parseFixesFile([msg.fix], new Set(contentFixes.map((f) => f.id)));
       const fix = fixes[0];
@@ -485,7 +491,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'claim_token' && liveStatus.role === 'host') {
+    if (msg.type === 'claim_token' && role === 'host') {
       appendLog(`[LIVE] ${msg.senderName} claimed token "${msg.combatantId}".`, 'info');
       return;
     }
@@ -500,15 +506,17 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'target_heal' && liveStatus.role === 'host') {
-      const healedNames: string[] = [];
+    if (msg.type === 'target_heal' && role === 'host') {
+      const healedNames = encounterRef.current.combatants
+        .filter((c) => msg.targetIds.includes(c.id))
+        .map((c) => c.name);
       persistEncounter((prev) => ({
         ...prev,
-        combatants: prev.combatants.map((c) => {
-          if (!msg.targetIds.includes(c.id)) return c;
-          healedNames.push(c.name);
-          return { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + msg.amount) } };
-        }),
+        combatants: prev.combatants.map((c) =>
+          msg.targetIds.includes(c.id)
+            ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + msg.amount) } }
+            : c
+        ),
       }));
       if (healedNames.length > 0) {
         appendLog(`[LIVE] ${msg.senderName} healed ${healedNames.join(', ')} (+${msg.amount} HP via ${msg.sourceName}).`, 'info');
@@ -516,21 +524,24 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
-    if (msg.type === 'target_buff' && liveStatus.role === 'host') {
+    if (msg.type === 'target_buff' && role === 'host') {
       persistEncounter((prev) => {
-        let updated = prev;
-        msg.targetIds.forEach((tid, idx) => {
-          updated = applyEffectWithConcentrationCheck(updated, {
-            id: `eff-live-${Date.now()}-${idx}`,
-            name: msg.effectName,
-            sourceCombatantId: msg.sourceCombatantId,
-            targetCombatantId: tid,
-            isConcentration: msg.isConcentration && idx === 0,
-            expiration: msg.isConcentration ? 'concentration' : msg.durationRounds ? 'rounds_remaining' : 'indefinite',
-            roundsRemaining: msg.durationRounds,
-          });
-        });
-        return updated;
+        const base = msg.isConcentration
+          ? dropConcentrationForCombatant(prev, msg.sourceCombatantId, 'Cast new concentration spell')
+          : prev;
+        const newEffects = msg.targetIds.map((tid, idx) => ({
+          id: `eff-live-${Date.now()}-${idx}`,
+          name: msg.effectName,
+          sourceCombatantId: msg.sourceCombatantId,
+          targetCombatantId: tid,
+          isConcentration: msg.isConcentration,
+          expiration: (msg.isConcentration ? 'concentration' : msg.durationRounds ? 'rounds_remaining' : 'indefinite') as ActiveEffect['expiration'],
+          roundsRemaining: msg.durationRounds,
+        }));
+        return {
+          ...base,
+          activeEffects: [...base.activeEffects, ...newEffects],
+        };
       });
       appendLog(`[LIVE] ${msg.senderName} applied ${msg.effectName} to ${msg.targetIds.length} target(s).`, 'info');
     }
@@ -682,6 +693,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
 
   const disconnectLiveTable = useCallback(() => {
     liveSessionRef.current?.disconnect();
+    lastBroadcastDigestRef.current = '';
     refreshLiveStatus();
     appendLog('Disconnected from Live Table session.', 'info');
   }, [refreshLiveStatus, appendLog]);

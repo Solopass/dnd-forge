@@ -284,4 +284,19 @@ describe('data-driven subclasses and spellLists in pack.json', () => {
       artificer: ['cure-wounds', 'faerie-fire'],
     });
   });
+
+  it('accepts pure subclass or spellLists packs without content/characters/campaign', () => {
+    const res = parsePackManifest({
+      format: 'dnd-forge-pack@1',
+      id: 'pure-spell-lists',
+      name: 'Pure Spell Lists',
+      version: '1.0.0',
+      spellLists: {
+        wizard: ['fireball'],
+      },
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.manifest.spellLists).toEqual({ wizard: ['fireball'] });
+  });
 });

@@ -108,17 +108,21 @@ export function parseAttackRangeFeet(act: {
   description?: string;
   range?: string;
 }): { normalFeet: number; longFeet?: number } {
-  const text = `${act.range ?? ''} ${act.description ?? ''}`;
-  if (/\bself\b/i.test(act.range ?? '')) {
+  const rangeStr = act.range ?? '';
+  const descStr = act.description ?? '';
+  if (/\bself\b/i.test(rangeStr)) {
     return { normalFeet: Number.POSITIVE_INFINITY };
   }
-  const slashMatch = text.match(/(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)?/i);
+  const slashMatch =
+    rangeStr.match(/(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)?/i) ??
+    descStr.match(/(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)\b/i);
   if (slashMatch?.[1] && slashMatch[2]) {
     return {
       normalFeet: Math.max(5, Number.parseInt(slashMatch[1], 10) || 30),
       longFeet: Math.max(5, Number.parseInt(slashMatch[2], 10) || 120),
     };
   }
+  const text = `${rangeStr} ${descStr}`;
   const reachMatch = text.match(/reach\s*(\d+)\s*(?:ft\.?|feet)?/i);
   if (reachMatch?.[1]) {
     return { normalFeet: Math.max(5, Number.parseInt(reachMatch[1], 10) || 10) };

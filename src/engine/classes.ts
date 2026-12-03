@@ -854,7 +854,14 @@ export function buildCharacterFromPreset(
   }
 
   if (input.subclassName?.trim()) {
-    const subGrants = buildSubclassGrantEntities(classDef.className, input.subclassName.trim(), input.ruleset);
+    const subGrants = buildSubclassGrantEntities(
+      classDef.className,
+      input.subclassName.trim(),
+      input.ruleset,
+      installedPacks,
+      extraPool,
+      level
+    );
     for (const g of subGrants) {
       if (!items.some((it) => it.id === g.id)) {
         items.push({ ...g, ruleset: input.ruleset });
@@ -886,7 +893,7 @@ export function buildCharacterFromPreset(
     wis: char.baseAbilities.wis + char.bonusAbilities.wis,
     cha: char.baseAbilities.cha + char.bonusAbilities.cha,
   };
-  const classPools = syncClassResourcePools(char.classes, [], totalAbilities);
+  const classPools = syncClassResourcePools(char.classes, [], totalAbilities, installedPacks);
   char.resources = syncSpellSlotPools(char.classes, classPools);
 
   return char;

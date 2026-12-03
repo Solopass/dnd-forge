@@ -61,6 +61,7 @@ export function LevelUpModal({
   const [selectedFeatId, setSelectedFeatId] = useState('');
   const [featFilter, setFeatFilter] = useState('');
   const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
+  const [selectedFeatureIds, setSelectedFeatureIds] = useState<string[]>([]);
   const [spellFilter, setSpellFilter] = useState('');
   const [showAllClassSpells, setShowAllClassSpells] = useState(false);
   const [matchCharRulesetOnly, setMatchCharRulesetOnly] = useState(false);
@@ -76,6 +77,7 @@ export function LevelUpModal({
     setSelectedFeatId('');
     setFeatFilter('');
     setSelectedSpellIds([]);
+    setSelectedFeatureIds([]);
     setSpellFilter('');
     setShowAllClassSpells(false);
     setMatchCharRulesetOnly(false);
@@ -100,17 +102,69 @@ export function LevelUpModal({
   const hitDie = existingEntry?.hitDie ?? classDef?.hitDie ?? 8;
   const casterProg = existingEntry?.casterProgression ?? classDef?.casterProgression ?? 'none';
 
+  const showAsi = isAsiLevel(selectedClass, newClassLevel);
+  const allPackEntities = useMemo(() => {
+    const map = new Map(BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).map((e) => [e.id, e]));
+    for (const e of compendiumEntities) map.set(e.id, e);
+    return dedupeCompendium(Array.from(map.values()), readStoredSourcePriority());
+  }, [compendiumEntities]);
+  const ownedIds = useMemo(() => new Set(character.items.map((i) => i.id)), [character.items]);
+  // a spell or feat owned under another source's id (SRD vs pack copy) must not be offered again
+  const ownedSpellNames = useMemo(
+    () => new Set(character.items.filter((i) => i.category === 'spell').map((i) => normalizeEntityName(i.name))),
+    [character.items]
+  );
+  const ownedFeatNames = useMemo(
+    () => new Set(character.items.filter((i) => i.category === 'feat').map((i) => normalizeEntityName(i.name))),
+    [character.items]
+  );
+
+  const featOptions = useMemo(() => {
+    const q = featFilter.trim().toLowerCase();
+    return allPackEntities
+      .filter(
+        (e) =>
+          e.category === 'feat' &&
+          !ownedIds.has(e.id) &&
+          !ownedFeatNames.has(normalizeEntityName(e.name)) &&
+          (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew')
+      )
+      .filter((e) => !q || e.name.toLowerCase().includes(q) || e.entries.join(' ').toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [allPackEntities, ownedIds, ownedFeatNames, matchCharRulesetOnly, character.ruleset, featFilter]);
+
+  const selectedFeat = useMemo(
+    () => featOptions.find((f) => f.id === selectedFeatId) ?? allPackEntities.find((e) => e.id === selectedFeatId && e.category === 'feat') ?? null,
+    [featOptions, allPackEntities, selectedFeatId]
+  );
+
   const conScore = character.baseAbilities.con + character.bonusAbilities.con;
-  const conMod = computeAbilityModifier(conScore);
+  const baseConMod = computeAbilityModifier(conScore);
+  const pendingConDelta = (() => {
+    if (!showAsi) return 0;
+    const rawDelta =
+      asiMode === 'plus2' && asiPrimary === 'con'
+        ? 2
+        : asiMode === 'plus1x2'
+          ? (asiPrimary === 'con' ? 1 : 0) + (asiSecondary === 'con' ? 1 : 0)
+          : 0;
+    return Math.max(0, Math.min(20, conScore + rawDelta) - conScore);
+  })();
+  const conMod = computeAbilityModifier(conScore + pendingConDelta);
+  const conModDelta = conMod - baseConMod;
   const effectiveSub = existingEntry?.subclassName || subclassInput;
   const isDraconic =
     selectedClass.toLowerCase() === 'sorcerer' &&
     effectiveSub.toLowerCase().includes('draconic');
   const hasTough = character.items.some((i) => i.name.toLowerCase().includes('tough'));
-  const fixedHpGain = Math.max(1, hitDie / 2 + 1 + conMod + (isDraconic ? 1 : 0) + (hasTough ? 2 : 0));
+  const gainingToughNow = !hasTough && showAsi && asiMode === 'feat' && Boolean(selectedFeat?.name.toLowerCase().includes('tough'));
+  const prevTotalLevel = character.classes.reduce((s, c) => s + c.level, 0);
+  const retroactiveHp = prevTotalLevel * conModDelta + (gainingToughNow ? prevTotalLevel * 2 : 0);
+  const effectiveTough = hasTough || gainingToughNow;
+  const fixedHpGain = Math.max(1, hitDie / 2 + 1 + conMod + (isDraconic ? 1 : 0) + (effectiveTough ? 2 : 0)) + retroactiveHp;
   const computedRolledGain =
     rolledHpDie !== null
-      ? Math.max(1, rolledHpDie + conMod + (isDraconic ? 1 : 0) + (hasTough ? 2 : 0))
+      ? Math.max(1, rolledHpDie + conMod + (isDraconic ? 1 : 0) + (effectiveTough ? 2 : 0)) + retroactiveHp
       : fixedHpGain;
   const finalHpGain = hpMode === 'rolled' ? computedRolledGain : fixedHpGain;
 
@@ -123,40 +177,9 @@ export function LevelUpModal({
     [installedPacks]
   );
   const needsSubclassPrompt = !existingEntry?.subclassName && subclasses.length > 0 && newClassLevel >= 2;
-  const showAsi = isAsiLevel(selectedClass, newClassLevel);
   const choiceSlots = useMemo(
     () => choiceSlotsForLevel(selectedClass, newClassLevel, character.ruleset),
     [selectedClass, newClassLevel, character.ruleset]
-  );
-
-  const allPackEntities = useMemo(() => {
-    const map = new Map(BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).map((e) => [e.id, e]));
-    for (const e of compendiumEntities) map.set(e.id, e);
-    return dedupeCompendium(Array.from(map.values()), readStoredSourcePriority());
-  }, [compendiumEntities]);
-  const ownedIds = useMemo(() => new Set(character.items.map((i) => i.id)), [character.items]);
-  // a spell owned under another source's id (SRD vs pack copy) must not be offered again
-  const ownedSpellNames = useMemo(
-    () => new Set(character.items.filter((i) => i.category === 'spell').map((i) => normalizeEntityName(i.name))),
-    [character.items]
-  );
-
-  const featOptions = useMemo(() => {
-    const q = featFilter.trim().toLowerCase();
-    return allPackEntities
-      .filter(
-        (e) =>
-          e.category === 'feat' &&
-          !ownedIds.has(e.id) &&
-          (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew')
-      )
-      .filter((e) => !q || e.name.toLowerCase().includes(q) || e.entries.join(' ').toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [allPackEntities, ownedIds, matchCharRulesetOnly, character.ruleset, featFilter]);
-
-  const selectedFeat = useMemo(
-    () => featOptions.find((f) => f.id === selectedFeatId) ?? allPackEntities.find((e) => e.id === selectedFeatId && e.category === 'feat') ?? null,
-    [featOptions, allPackEntities, selectedFeatId]
   );
 
   const projectedClasses = useMemo(
@@ -253,11 +276,17 @@ export function LevelUpModal({
     );
   };
 
+  const toggleFeature = (id: string) => {
+    setSelectedFeatureIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!classDef) return;
     const abilityIncreases: Partial<Record<AbilityKey, number>> = {};
-    const bonusEntityIds = [...selectedSpellIds];
+    const bonusEntityIds = [...selectedSpellIds, ...selectedFeatureIds];
     if (showAsi) {
       const capDelta = (key: AbilityKey, delta: number): number => {
         const cur = character.baseAbilities[key] + character.bonusAbilities[key];
@@ -290,6 +319,7 @@ export function LevelUpModal({
       expertiseSkills: expertiseSkills.length > 0 ? expertiseSkills : undefined,
     });
     setSelectedSpellIds([]);
+    setSelectedFeatureIds([]);
     setRolledHpDie(null);
     onClose();
   };
@@ -328,7 +358,10 @@ export function LevelUpModal({
               }}
             >
               {classOptions.map((def) => {
-                const cur = character.classes.find((c) => c.className === def.className)?.level ?? 0;
+                const cur =
+                  character.classes.find(
+                    (c) => c.className.toLowerCase() === def.className.toLowerCase()
+                  )?.level ?? 0;
                 return (
                   <option key={def.className} value={def.className}>
                     {def.className} ({cur > 0 ? `Lvl ${cur} -> ${cur + 1}` : 'Multiclass Lvl 1'})
@@ -547,14 +580,14 @@ export function LevelUpModal({
             </div>
             <div className="pill-row">
               {matchingClassFeatures.map((feat) => {
-                const picked = selectedSpellIds.includes(feat.id);
+                const picked = selectedFeatureIds.includes(feat.id);
                 return (
                   <button
                     key={feat.id}
                     type="button"
                     className={`pill ${picked ? 'active' : ''}`}
                     title={feat.entries[0] ?? feat.name}
-                    onClick={() => toggleSpell(feat.id)}
+                    onClick={() => toggleFeature(feat.id)}
                   >
                     {picked ? '✓ ' : '+ '}{feat.name}
                   </button>

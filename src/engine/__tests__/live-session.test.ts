@@ -480,4 +480,27 @@ describe('what a player receives (redacted encounter) and token_light ownership'
     await flush(10);
     expect(host.received.filter((m) => m.type === 'token_light')).toHaveLength(1);
   });
+
+  it('rebinds a disconnected seat via forSeatId even when the player rejoins with a new playerId', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const annOld = makeSeat(net, 'Ann', { playerId: 'pl-ann-old' });
+    const annNew = makeSeat(net, 'Ann', { playerId: 'pl-ann-new' });
+    sessions.push(host.session, annOld.session, annNew.session);
+    await connect(host, annOld);
+    const annSeatId = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
+    expect(annSeatId).toBe('pl-ann-old');
+
+    annOld.session.disconnect();
+    await flush(10);
+
+    const rejoinInvite = await host.session.createWebRtcInvite('DM', { forSeatId: annSeatId });
+    const { replyCode } = await annNew.session.acceptWebRtcInvite(rejoinInvite.inviteCode, 'Ann');
+    await host.session.completeWebRtcReply(replyCode);
+    await flush(10);
+
+    expect(host.peers).toHaveLength(1);
+    expect(host.peers[0]?.seatId).toBe(annSeatId);
+    expect(host.peers[0]?.status).toBe('good');
+  });
 });

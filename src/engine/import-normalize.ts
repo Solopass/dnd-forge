@@ -183,7 +183,7 @@ export type FormulaResult =
   | { kind: 'repaired'; value: string; note: string }
   | { kind: 'invalid'; note: string };
 
-const FORMULA_TERM = '(?:\\d*d\\d+(?:k[hl]\\d+)?|\\d+|@(?:str|dex|con|int|wis|cha|mod|prof|spell|lvl|cantrip(?:d\\d+)?))';
+const FORMULA_TERM = '(?:\\d*d\\d+(?:k[hl]\\d+)?|\\d+|@(?:str|dex|con|int|wis|cha|mod|prof|spell_dc|spell_atk|spell|lvl|cantrip(?:d\\d+)?))';
 const FORMULA_FULL = new RegExp(`^[+-]?${FORMULA_TERM}(?:[+-]${FORMULA_TERM})*$`);
 const FORMULA_LEADING = new RegExp(`^([+-]?${FORMULA_TERM}(?:[+-]${FORMULA_TERM})*)(?=[^\\w@+-]|[a-z]|$)`);
 
@@ -204,7 +204,7 @@ export function normalizeFormula(raw: unknown): FormulaResult {
   const compact = compactDiceExpr(unified)
     .replace(/(?<![@\w])(?:mod|modifier)(?!\w)/gi, '@mod')
     .replace(/(?<![@\w])(?:prof|proficiency)(?!\w)/gi, '@prof')
-    .replace(/@(str|dex|con|int|wis|cha|mod|prof|spell|lvl|cantrip)/gi, (_m, t: string) => `@${t.toLowerCase()}`);
+    .replace(/@(str|dex|con|int|wis|cha|mod|prof|spell_dc|spell_atk|spell|lvl|cantrip)/gi, (_m, t: string) => `@${t.toLowerCase()}`);
   if (FORMULA_FULL.test(compact)) {
     const semantic = compact !== original.replace(/\s+/g, '').replace(/(\d)D(\d)/g, '$1d$2');
     return semantic ? { kind: 'repaired', value: compact, note: `formula "${original}" read as "${compact}"` } : { kind: 'ok', value: compact };

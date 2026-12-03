@@ -45,7 +45,10 @@ export function adjustDamageForTargetDefenses(
 
   const matches = (list: string[]) =>
     cleanType.length > 0 &&
-    list.some((item) => cleanType.includes(item.toLowerCase()) || item.toLowerCase().includes(cleanType));
+    list.some((item) => {
+      const norm = item.trim().toLowerCase();
+      return norm.length > 0 && (cleanType.includes(norm) || norm.includes(cleanType));
+    });
 
   if (matches(immunities)) {
     return { appliedDamage: 0, note: `Immune (${damageType})` };
@@ -82,11 +85,12 @@ export function resolveTargetAttack(
   target: CombatantNode,
   rollMode: RollMode = 'normal',
   customAttackBonus?: number,
-  diceRoller: (expr: string, mode: RollMode) => { total: number; isCrit: boolean; isFumble: boolean } = evaluateDiceExpression,
+  diceRoller: (expr: string, mode: RollMode, critThreshold?: number) => { total: number; isCrit: boolean; isFumble: boolean } = evaluateDiceExpression,
   weaponMastery?: WeaponMastery,
   attackerAbilityMod = 3,
   critRule: 'standard' | 'crunchy' = 'standard',
-  extraAttackBonusExpr = ''
+  extraAttackBonusExpr = '',
+  critThreshold = 20
 ): TargetAttackOutcome {
   const computedAtk =
     'computedAttackBonus' in activity && typeof activity.computedAttackBonus === 'number'
@@ -98,7 +102,7 @@ export function resolveTargetAttack(
     : undefined;
   const bonus = customAttackBonus ?? computedAtk ?? parsedAtk ?? 0;
   const signStr = bonus >= 0 ? `+${bonus}` : `${bonus}`;
-  const atkRes = diceRoller(`1d20${signStr}${extraAttackBonusExpr}`, rollMode);
+  const atkRes = diceRoller(`1d20${signStr}${extraAttackBonusExpr}`, rollMode, critThreshold);
   const hit = !atkRes.isFumble && (atkRes.isCrit || atkRes.total >= target.ac);
 
   let rawDamage = 0;
@@ -190,7 +194,10 @@ export function resolveTargetSaves(
     const modStr = saveMod >= 0 ? `+${saveMod}` : `${saveMod}`;
     const saveRoll = diceRoller(`1d20${modStr}`, 'normal').total;
     const passed = saveRoll >= saveDc;
-    const rawDamage = passed ? Math.floor(baseDmg / 2) : baseDmg;
+    const noDamageOnSave =
+      activity.spellLevel === 0 ||
+      /\bno damage\b|\btakes? no\b/i.test(activity.description ?? '');
+    const rawDamage = passed ? (noDamageOnSave ? 0 : Math.floor(baseDmg / 2)) : baseDmg;
     const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target);
     const hpRes =
       adjusted.appliedDamage > 0

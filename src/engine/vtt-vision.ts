@@ -197,6 +197,7 @@ function computeVisionFieldUncached(
     const vy = (viewer.y ?? 0) + (span - 1) / 2;
     const effectiveVisionFeet = Math.max(
       viewer.visionFeet ?? 60,
+      darkvisionOf(viewer),
       (viewer.lightBrightFeet ?? 0) + (viewer.lightDimFeet ?? 0)
     );
     const radiusCells = Math.max(1, Math.ceil(effectiveVisionFeet / safeGridFeet));

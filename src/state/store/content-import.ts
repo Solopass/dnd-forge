@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { RawCharacterState } from '../../types/character';
 import { CompendiumEntity } from '../../types/compendium';
 import {
@@ -90,6 +90,10 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     tablePackChainRef,
   } = core;
   const { addMonsterToEncounter } = deps;
+  const packsLiveRef = useRef(packs);
+  packsLiveRef.current = packs;
+  const compendiumLiveRef = useRef(compendium);
+  compendiumLiveRef.current = compendium;
 
   /** Shows the "N new, M exact duplicates, K possible duplicates" preview; `commit` only runs on Import. */
   const stageImport = useCallback(
@@ -446,25 +450,27 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       const token = getStoredGithubPat();
       let installed: InstalledPack | undefined;
       try {
-        const compendiumById = new Map(compendium.map((e) => [e.id, e]));
+        const curPacks = packsLiveRef.current;
+        const curCompendium = compendiumLiveRef.current;
+        const compendiumById = new Map(curCompendium.map((e) => [e.id, e]));
         const fetched = await fetchPackFromGitHub(cfg, token || undefined, {
           fresh: true,
           resolveEntity: (id) => compendiumById.get(id),
-          installedPackIds: new Set(packs.map((p) => p.id)),
+          installedPackIds: new Set(curPacks.map((p) => p.id)),
         });
         const packId = fetched.manifest.id;
         const repoName = `${cfg.owner}/${cfg.repo}`;
-        const existing = packs.find((p) => p.id === packId);
+        const existing = curPacks.find((p) => p.id === packId);
         if (existing && existing.repo.toLowerCase() !== repoName.toLowerCase()) {
           throw new Error(`A pack with the id "${packId}" is already installed from ${existing.repo}. Uninstall it first.`);
         }
-        const missing = fetched.manifest.requires.filter((r) => !packs.some((p) => p.id === r));
+        const missing = fetched.manifest.requires.filter((r) => !curPacks.some((p) => p.id === r));
         if (missing.length > 0) {
           appendLog(`Pack "${fetched.manifest.name}" builds on ${missing.join(', ')}, which ${missing.length === 1 ? 'is' : 'are'} not installed.`, 'warn');
         }
         fetched.warnings.forEach((w) => appendLog(`  ${repoName}: ${w}`, 'warn'));
 
-        const previous = compendium.filter((e) => e.packId === packId);
+        const previous = curCompendium.filter((e) => e.packId === packId);
         const incomingIds = new Set(fetched.entities.map((e) => e.id));
         // a file that could not be read this time says nothing about its entries: they stay, marked "unreadable - kept"
         const unreadableFiles = new Set(fetched.unreadable);
@@ -522,8 +528,14 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             };
             installed = record;
             await savePack(record);
+            packsLiveRef.current = [...packsLiveRef.current.filter((p) => p.id !== record.id), record];
 
             const staleSet = new Set(toDelete);
+            const updatedCompMap = new Map(
+              compendiumLiveRef.current.filter((e) => !staleSet.has(e.id)).map((e) => [e.id, e])
+            );
+            for (const e of fetched.entities) updatedCompMap.set(e.id, e);
+            compendiumLiveRef.current = Array.from(updatedCompMap.values());
             setCompendium((prev) => {
               const map = new Map(prev.filter((e) => !staleSet.has(e.id)).map((e) => [e.id, e]));
               for (const e of fetched.entities) map.set(e.id, e);
@@ -652,7 +664,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         const token = getStoredGithubPat() || undefined;
         const results: TablePackResult[] = [];
         for (const w of wanted) {
-          const existing = packs.find((p) => p.repo.toLowerCase() === packKey(w));
+          const existing = packsLiveRef.current.find((p) => p.repo.toLowerCase() === packKey(w));
           const base = { owner: w.owner, repo: w.repo, sha: w.sha };
           if (isCurrentAt(existing, w.sha)) {
             results.push({ ...base, status: 'current', ...(existing ? { name: existing.name, version: existing.version } : {}) });
@@ -690,7 +702,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       tablePackChainRef.current = next.catch(() => undefined);
       return next;
     },
-    [packs, stagePackFromRepo, appendLog, pushToast]
+    [stagePackFromRepo, appendLog, pushToast]
   );
 
   /** Runs the last table pack list again (the Retry button after a network error or a new token). */

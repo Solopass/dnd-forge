@@ -34,6 +34,23 @@ function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activity
 
 export type CombatDeps = Pick<ReturnType<typeof useCharacterActions>, 'adjustHp' | 'toggleCondition'>;
 
+function preserveActiveTurnIndex(
+  prevCombatants: CombatEncounterState['combatants'],
+  prevIndex: number,
+  nextCombatants: CombatEncounterState['combatants']
+): number {
+  if (nextCombatants.length === 0) return 0;
+  const activeId = prevCombatants[prevIndex]?.id;
+  if (activeId) {
+    const idx = nextCombatants.findIndex((c) => c.id === activeId);
+    if (idx >= 0) return idx;
+  }
+  const removedBefore = prevCombatants
+    .slice(0, prevIndex)
+    .filter((c) => !nextCombatants.some((n) => n.id === c.id)).length;
+  return Math.max(0, Math.min(nextCombatants.length - 1, prevIndex - removedBefore));
+}
+
 export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   const {
     persistEncounter,
@@ -71,37 +88,39 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const initRoll = evaluateDiceExpression(`1d20${dexMod >= 0 ? `+${dexMod}` : dexMod}`, 'normal');
       persistEncounter((prev) => {
         const mobCount = prev.combatants.filter((c) => c.kind === 'monster').length;
+        const nextCombatants = sortInitiativeOrder([
+          ...prev.combatants,
+          {
+            id: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            name,
+            kind: 'monster',
+            cr: cr ? normalizeCr(cr) : cr,
+            size: extraMeta?.size ?? 'medium',
+            portraitUrl,
+            x: 12 + (mobCount % 6),
+            y: 2 + Math.floor(mobCount / 6) * 2,
+            tokenColor: '#f85149',
+            initiative: initRoll.total,
+            dexModifier: dexMod,
+            ac,
+            hp: { current: maxHp, max: maxHp, temp: 0 },
+            conditions: [],
+            actions,
+            legendaryActions: extraMeta?.legendaryActionsMax
+              ? { current: extraMeta.legendaryActionsMax, max: extraMeta.legendaryActionsMax }
+              : undefined,
+            rechargeStates: extraMeta?.rechargeAbility
+              ? [{ ...extraMeta.rechargeAbility, available: true }]
+              : undefined,
+            monsterMeta: extraMeta,
+            notes,
+            turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+          },
+        ]);
         return {
           ...prev,
-          combatants: sortInitiativeOrder([
-            ...prev.combatants,
-            {
-              id: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-              name,
-              kind: 'monster',
-              cr: cr ? normalizeCr(cr) : cr,
-              size: extraMeta?.size ?? 'medium',
-              portraitUrl,
-              x: 12 + (mobCount % 6),
-              y: 2 + Math.floor(mobCount / 6) * 2,
-              tokenColor: '#f85149',
-              initiative: initRoll.total,
-              dexModifier: dexMod,
-              ac,
-              hp: { current: maxHp, max: maxHp, temp: 0 },
-              conditions: [],
-              actions,
-              legendaryActions: extraMeta?.legendaryActionsMax
-                ? { current: extraMeta.legendaryActionsMax, max: extraMeta.legendaryActionsMax }
-                : undefined,
-              rechargeStates: extraMeta?.rechargeAbility
-                ? [{ ...extraMeta.rechargeAbility, available: true }]
-                : undefined,
-              monsterMeta: extraMeta,
-              notes,
-              turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
-            },
-          ]),
+          activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
+          combatants: nextCombatants,
         };
       });
       appendLog(`Added ${name} to encounter (Init ${initRoll.total}, AC ${ac}, HP ${maxHp}).`, 'info');
@@ -113,7 +132,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const current = core.encounterRef.current ?? encounter;
     const prevLogLen = current.log.length;
     const next = advanceTurn(current);
-    persistEncounter((prev) => advanceTurn(prev));
+    persistEncounter(() => next);
     const added = next.log.slice(prevLogLen);
     for (const entry of added) {
       appendLog(
@@ -199,12 +218,16 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   const setCombatantInitiative = useCallback(
     (combatantId: string, initiative: number) => {
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: sortInitiativeOrder(
+      persistEncounter((prev) => {
+        const nextCombatants = sortInitiativeOrder(
           prev.combatants.map((c) => (c.id === combatantId ? { ...c, initiative } : c))
-        ),
-      }));
+        );
+        return {
+          ...prev,
+          activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
+          combatants: nextCombatants,
+        };
+      });
     },
     [persistEncounter]
   );
@@ -292,10 +315,14 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   const removeCombatant = useCallback(
     (combatantId: string) => {
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.filter((c) => c.id !== combatantId),
-      }));
+      persistEncounter((prev) => {
+        const nextCombatants = prev.combatants.filter((c) => c.id !== combatantId);
+        return {
+          ...prev,
+          activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
+          combatants: nextCombatants,
+        };
+      });
       appendLog('Removed combatant from encounter.', 'info');
     },
     [persistEncounter, appendLog]
@@ -413,43 +440,46 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   );
 
   const addPartyToEncounter = useCallback(() => {
-    let addedCount = 0;
-    persistEncounter((prev) => {
-      const existingIds = new Set(prev.combatants.map((c) => c.id));
-      const newNodes = characterList
-        .filter((pc) => !existingIds.has(pc.id))
-        .map((pc, idx) => {
-          const sheet = computeCharacterSheet(pc);
-          const initMod = sheet.initiative.final;
-          const sign = initMod >= 0 ? '+' : '';
-          const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, rollMode);
-          addedCount += 1;
-          return {
-            id: pc.id,
-            name: pc.name,
-            kind: 'pc' as const,
-            characterId: pc.id,
-            x: 1,
-            y: 1 + idx * 2,
-            tokenColor: '#58a6ff',
-            portraitUrl: pc.avatarUrl,
-            initiative: roll.total,
-            dexModifier: sheet.abilities.dex.modifier,
-            darkvisionFeet: sheet.senses.darkvision > 0 ? sheet.senses.darkvision : undefined,
-            ac: sheet.ac.final,
-            hp: { ...pc.hp },
-            conditions: [...pc.conditions],
-            turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
-          };
-        });
-      if (newNodes.length === 0) return prev;
-      return { ...prev, combatants: sortInitiativeOrder([...prev.combatants, ...newNodes]) };
-    });
+    const current = core.encounterRef.current ?? encounter;
+    const existingIds = new Set(current.combatants.map((c) => c.id));
+    const newNodes = characterList
+      .filter((pc) => !existingIds.has(pc.id))
+      .map((pc, idx) => {
+        const sheet = computeCharacterSheet(pc);
+        const initMod = sheet.initiative.final;
+        const sign = initMod >= 0 ? '+' : '';
+        const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, rollMode);
+        return {
+          id: pc.id,
+          name: pc.name,
+          kind: 'pc' as const,
+          characterId: pc.id,
+          x: 1,
+          y: 1 + idx * 2,
+          tokenColor: '#58a6ff',
+          portraitUrl: pc.avatarUrl,
+          initiative: roll.total,
+          dexModifier: sheet.abilities.dex.modifier,
+          darkvisionFeet: sheet.senses.darkvision > 0 ? sheet.senses.darkvision : undefined,
+          ac: sheet.ac.final,
+          hp: { ...pc.hp },
+          conditions: [...pc.conditions],
+          turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+        };
+      });
+    if (newNodes.length > 0) {
+      persistEncounter((prev) => {
+        const prevIds = new Set(prev.combatants.map((c) => c.id));
+        const uniqueNew = newNodes.filter((n) => !prevIds.has(n.id));
+        if (uniqueNew.length === 0) return prev;
+        return { ...prev, combatants: sortInitiativeOrder([...prev.combatants, ...uniqueNew]) };
+      });
+    }
     appendLog(
-      addedCount > 0 ? `Added ${addedCount} party member(s) to encounter.` : 'All saved PCs are already in this encounter.',
+      newNodes.length > 0 ? `Added ${newNodes.length} party member(s) to encounter.` : 'All saved PCs are already in this encounter.',
       'info'
     );
-  }, [characterList, rollMode, persistEncounter, appendLog]);
+  }, [core.encounterRef, encounter, characterList, rollMode, persistEncounter, appendLog]);
 
   const addTimedCombatEffect = useCallback(
     (name: string, rounds: number, sourceCombatantId?: string) => {
@@ -614,7 +644,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       customBonus?: number,
       weaponMastery?: WeaponMastery,
       attackerAbilityMod = 3,
-      opts?: { rollModeOverride?: RollMode; extraAttackBonusExpr?: string }
+      opts?: { rollModeOverride?: RollMode; extraAttackBonusExpr?: string; critThreshold?: number }
     ) => {
       if (targetIds.length === 0) {
         appendLog('Select one or more targets first.', 'warn');
@@ -636,8 +666,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             customBonus,
             weaponMastery,
             attackerAbilityMod,
+            rollModeOverride: opts?.rollModeOverride,
+            extraAttackBonusExpr: opts?.extraAttackBonusExpr,
           });
         }
+        return;
       }
 
       const effectiveRollMode = opts?.rollModeOverride ?? rollMode;
@@ -696,7 +729,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           weaponMastery,
           attackerAbilityMod,
           houseRules.critRule,
-          opts?.extraAttackBonusExpr ?? ''
+          opts?.extraAttackBonusExpr ?? '',
+          opts?.critThreshold ?? 20
         );
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
@@ -709,7 +743,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
       );
       const proneTargets = new Set<string>();
-      const toppleDc = 8 + resolvedSheet.proficiencyBonus.final + attackerAbilityMod;
+      const attackerProf =
+        attackerNode && attackerNode.id !== rawChar.id
+          ? attackerNode.cr
+            ? Math.max(2, 2 + Math.floor((Number.parseFloat(attackerNode.cr) - 1) / 4))
+            : 2
+          : resolvedSheet.proficiencyBonus.final;
+      const toppleDc = 8 + attackerProf + attackerAbilityMod;
 
       for (const o of outcomes) {
         if (o.hit && weaponMastery === 'Topple') {
@@ -760,6 +800,17 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
               publicText: publicOf(missText, o.targetId, o.nextHp),
               card: targetAttackCard(attackerName, o, activity.name),
             });
+            if (o.targetId === rawChar.id) {
+              adjustHp(-o.appliedDamage);
+            } else {
+              const pcNode = inRangeTargets.find((t) => t.id === o.targetId && t.kind === 'pc');
+              if (pcNode) {
+                syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
+                  ...prevChar,
+                  hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
+                }));
+              }
+            }
           } else {
             appendLog(
               `${attackerName} → ${o.targetName} (${activity.name}): Rolled ${o.attackTotal} vs AC — MISS${o.isFumble ? ' [FUMBLE]' : ''}.`,
@@ -800,7 +851,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, adjustHp, resolvedSheet.proficiencyBonus.final]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final]
   );
 
   const targetSaveCombatants = useCallback(
@@ -825,6 +876,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             explicitDc,
           });
         }
+        return;
       }
 
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
@@ -879,7 +931,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, persistEncounter, appendLog, rollVisibility, rawChar.id, adjustHp]
+    [encounter.combatants, encounter.activeEffects, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

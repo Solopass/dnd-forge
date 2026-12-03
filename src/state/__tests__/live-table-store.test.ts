@@ -63,4 +63,34 @@ describe('Live Table store: join links and identity', () => {
     expect(h.result.current.liveTurn).toBeNull();
     expect(getStoredTurn()).toBeNull();
   });
+
+  it('player targetAttackCombatants delegates roll to host without double-rolling locally', async () => {
+    const h = await setupStore();
+    act(() => {
+      h.result.current.addMonsterToEncounter('Goblin Target', 10, 20, 0);
+      h.result.current.joinLocalTable('SIDE-SYNC');
+    });
+    const gob = h.result.current.encounter.combatants.find((c) => c.name === 'Goblin Target')!;
+    const beforeLogCount = h.result.current.consoleLines.length;
+    act(() => {
+      h.result.current.targetAttackCombatants(
+        h.result.current.rawChar.name,
+        [gob.id],
+        {
+          id: 'atk-sync',
+          name: 'Longsword',
+          type: 'attack',
+          actionEconomy: 'action',
+          attackBonusFormula: '+10',
+          damageFormula: '1d8+4',
+        },
+        10
+      );
+    });
+    // Player delegates roll to host and returns early, so monster HP is untouched locally and no local attack log is emitted
+    const gobAfter = h.result.current.encounter.combatants.find((c) => c.id === gob.id)!;
+    expect(gobAfter.hp.current).toBe(20);
+    expect(h.result.current.consoleLines.length).toBe(beforeLogCount);
+    act(() => h.result.current.disconnectLiveTable());
+  });
 });

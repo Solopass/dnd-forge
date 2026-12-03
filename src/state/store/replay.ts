@@ -121,6 +121,7 @@ export function useReplayActions(core: StoreCore) {
     try {
       await appendReplayFrames(frames, assets);
     } catch {
+      for (const hash of Object.keys(assets)) r.written.delete(hash);
       // replay is a convenience: a failed write must never break play
     }
   }, []);
@@ -376,6 +377,7 @@ export function useReplayActions(core: StoreCore) {
       if (replaySessionRef.current?.id === id) await closeActive(Date.now(), true);
       await flushFrames();
       await deleteReplaySession(id);
+      rec.current.written.clear();
       patchSession(campaignRef.current.id, id, null);
     },
     [replaySessionRef, closeActive, flushFrames, patchSession]

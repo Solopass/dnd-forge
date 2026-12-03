@@ -28,13 +28,14 @@ export function useBattlemapActions(core: StoreCore) {
     (combatantId: string, x: number, y: number) => {
       const session = liveSessionRef.current;
       const role = session?.getState().role ?? liveStatus.role;
-      if (role === 'player' && session) {
+      if (role === 'player') {
         const target = encounter.combatants.find((c) => c.id === combatantId);
         const isOwned =
           combatantId === claimedTokenId ||
           combatantId === rawChar.id ||
           (target?.kind === 'pc' && target.name.trim().toLowerCase() === rawChar.name.trim().toLowerCase());
-        if (isOwned) {
+        if (!isOwned) return;
+        if (session) {
           session.broadcast({
             type: 'token_move',
             senderId: session.senderId,
@@ -328,14 +329,18 @@ export function useBattlemapActions(core: StoreCore) {
 
   const toggleMapDoor = useCallback(
     (x: number, y: number) => {
-      let nextOpenState: boolean | null = null;
+      const currentEnc = encounterRef.current ?? encounter;
+      const currentTarget = (currentEnc.map?.terrainCells ?? []).find(
+        (t) => t.x === x && t.y === y && t.kind === 'door'
+      );
+      if (!currentTarget) return;
+      const nextOpen = !currentTarget.doorOpen;
       persistEncounter((prev) => {
         const currentCells = prev.map?.terrainCells ?? [];
         const target = currentCells.find((t) => t.x === x && t.y === y && t.kind === 'door');
         if (!target) return prev;
-        nextOpenState = !target.doorOpen;
         const nextTerrain = currentCells.map((t) =>
-          t.x === x && t.y === y && t.kind === 'door' ? { ...t, doorOpen: !t.doorOpen } : t
+          t.x === x && t.y === y && t.kind === 'door' ? { ...t, doorOpen: nextOpen } : t
         );
         const nextMap = {
           cols: 20,
@@ -359,18 +364,18 @@ export function useBattlemapActions(core: StoreCore) {
         return { ...prev, map: nextMap };
       });
       const session = liveSessionRef.current;
-      if (session && session.getState().role === 'host' && nextOpenState !== null) {
+      if (session && session.getState().role === 'host') {
         session.broadcast({
           type: 'door_toggle',
           senderId: session.senderId,
           senderName: rawChar.name,
           x,
           y,
-          doorOpen: nextOpenState,
+          doorOpen: nextOpen,
         });
       }
     },
-    [persistEncounter, liveSessionRef, rawChar.name]
+    [persistEncounter, encounterRef, encounter, liveSessionRef, rawChar.name]
   );
 
   const setCombatantLight = useCallback(

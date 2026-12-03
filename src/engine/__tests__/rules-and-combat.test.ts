@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendFlatBonus,
   applyRestRecovery,
   computeCantripDiceTier,
   computeCharacterSheet,
   computeEffectiveCasterLevel,
+  createBlankCharacter,
   resolveResourcePoolForCost,
   syncSpellSlotPools,
 } from '../rules-math';
+import { syncClassResourcePools } from '../classes';
+import { resolveTargetAttack } from '../target-combat';
 import { doubleDiceForCrit, resolveRollMode, evaluateDiceExpression } from '../dice';
 import {
   advanceTurn,
@@ -336,5 +340,70 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`;
     const next = advanceTurn(state);
     expect(state.activeEffects[0]?.roundsRemaining).toBe(3);
     expect(next.activeEffects[0]?.roundsRemaining).toBe(2);
+  });
+
+  it('forwards critThreshold to diceRoller in resolveTargetAttack', () => {
+    const seenThresholds: Array<number | undefined> = [];
+    const result = resolveTargetAttack(
+      {
+        id: 'act-crit',
+        name: 'Improved Critical Strike',
+        type: 'attack',
+        actionEconomy: 'action',
+        attackBonusFormula: '+5',
+        damageFormula: '1d8+3',
+        damageType: 'slashing',
+        description: 'Test',
+      },
+      {
+        id: 'mob-1',
+        name: 'Goblin',
+        kind: 'monster',
+        initiative: 10,
+        dexModifier: 2,
+        ac: 15,
+        hp: { current: 10, max: 10, temp: 0 },
+        conditions: [],
+        turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+      },
+      'normal',
+      5,
+      (expr: string, _mode, critThreshold?: number) => {
+        seenThresholds.push(critThreshold);
+        if (expr.startsWith('1d20')) {
+          return { total: 24, isCrit: true, isFumble: false };
+        }
+        return { total: 10, isCrit: false, isFumble: false };
+      },
+      undefined,
+      3,
+      'standard',
+      '',
+      19
+    );
+    expect(seenThresholds[0]).toBe(19);
+    expect(result.isCrit).toBe(true);
+  });
+
+  it('appendFlatBonus normalizes negative modifiers cleanly without dangling signs', () => {
+    expect(appendFlatBonus('1d8 + -1', 2)).toBe('1d8 + 1');
+    expect(appendFlatBonus('1d8 + -2', 1)).toBe('1d8 - 1');
+    expect(appendFlatBonus('1d8 - 1', 1)).toBe('1d8');
+  });
+
+  it('createBlankCharacter seeds auto_class_second_wind so syncClassResourcePools does not duplicate it', () => {
+    const blank = createBlankCharacter('blank-1', 'Blank Fighter');
+    const synced = syncClassResourcePools(blank.classes, blank.resources, {
+      str: 16,
+      dex: 10,
+      con: 14,
+      int: 10,
+      wis: 10,
+      cha: 10,
+    });
+    const secondWinds = synced.filter((r) => r.name === 'Second Wind');
+    expect(secondWinds).toHaveLength(1);
+    expect(secondWinds[0]?.id).toBe('auto_class_second_wind');
+    expect(secondWinds[0]?.isAutoClassPool).toBe(true);
   });
 });

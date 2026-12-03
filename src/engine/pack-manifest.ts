@@ -296,9 +296,6 @@ export function parsePackManifest(raw: unknown): ManifestResult {
     if (typeof o.campaign !== 'string' || !o.campaign.trim()) errors.push('"campaign" must be a file path.');
     else campaign = normalizePackPath(o.campaign);
   }
-  if (errors.length === 0 && content.length === 0 && characters.length === 0 && !campaign) {
-    errors.push('The pack lists nothing to import: add "content", "characters" or "campaign".');
-  }
 
   let subclasses: PackSubclassDefinition[] | undefined;
   if (o.subclasses !== undefined) {
@@ -380,6 +377,21 @@ export function parsePackManifest(raw: unknown): ManifestResult {
     const parsedDecks = parseDecks(o.decks);
     errors.push(...parsedDecks.errors);
     if (parsedDecks.decks.length > 0) decks = parsedDecks.decks;
+  }
+
+  const hasAnything =
+    content.length > 0 ||
+    characters.length > 0 ||
+    Boolean(campaign) ||
+    Boolean(subclasses && subclasses.length > 0) ||
+    Boolean(classes && classes.length > 0) ||
+    Boolean(spellLists && Object.keys(spellLists).length > 0) ||
+    Boolean(rollTables && rollTables.length > 0) ||
+    Boolean(decks && decks.length > 0);
+  if (errors.length === 0 && !hasAnything) {
+    errors.push(
+      'The pack lists nothing to import: add "content", "characters", "campaign", "classes", "subclasses", "spellLists", "rollTables" or "decks".'
+    );
   }
 
   if (errors.length > 0) return { ok: false, errors };

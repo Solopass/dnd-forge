@@ -31,8 +31,10 @@ export function useCharacterActions(core: StoreCore) {
     setCharacterList,
     effectiveCompendium,
     rawChar,
+    rawCharRef,
     persistCharacter,
     encounter,
+    encounterRef,
     pushToast,
     persistEncounter,
     resolvedSheet,
@@ -131,7 +133,9 @@ export function useCharacterActions(core: StoreCore) {
 
   const adjustHp = useCallback(
     (delta: number) => {
-      let resolvedNextHp: RawCharacterState['hp'] = rawChar.hp;
+      const prevChar = rawCharRef.current ?? rawChar;
+      const curEnc = encounterRef.current ?? encounter;
+      let resolvedNextHp: RawCharacterState['hp'] = prevChar.hp;
       let wildShapeOutcome: {
         kind: 'damage' | 'heal';
         beastName: string;
@@ -141,46 +145,45 @@ export function useCharacterActions(core: StoreCore) {
         reverted: boolean;
         leftover: number;
       } | null = null;
+      let nextChar: RawCharacterState;
 
-      persistCharacter((prev) => {
-        if (prev.wildShapeForm) {
-          const beast = prev.wildShapeForm;
-          if (delta < 0) {
-            const dmg = Math.abs(delta);
-            const beastAbsorb = Math.min(beast.hp.current, dmg);
-            const leftover = dmg - beastAbsorb;
-            const nextBeastHp = beast.hp.current - beastAbsorb;
-            const reverted = nextBeastHp <= 0;
+      if (prevChar.wildShapeForm) {
+        const beast = prevChar.wildShapeForm;
+        if (delta < 0) {
+          const dmg = Math.abs(delta);
+          const beastAbsorb = Math.min(beast.hp.current, dmg);
+          const leftover = dmg - beastAbsorb;
+          const nextBeastHp = beast.hp.current - beastAbsorb;
+          const reverted = nextBeastHp <= 0;
 
-            let nextHumanHp = prev.hp;
-            if (reverted && leftover > 0) {
-              const absorbedTemp = Math.min(prev.hp.temp, leftover);
-              nextHumanHp = {
-                ...prev.hp,
-                temp: prev.hp.temp - absorbedTemp,
-                current: Math.max(0, prev.hp.current - (leftover - absorbedTemp)),
-              };
-            }
-            resolvedNextHp = reverted ? nextHumanHp : prev.hp;
-            wildShapeOutcome = {
-              kind: 'damage',
-              beastName: beast.name,
-              dmgOrHeal: dmg,
-              nextBeastHp,
-              beastMaxHp: beast.hp.max,
-              reverted,
-              leftover,
-            };
-            return {
-              ...prev,
-              wildShapeForm: reverted ? null : { ...beast, hp: { ...beast.hp, current: nextBeastHp } },
-              hp: resolvedNextHp,
-              deathSaves: reverted && nextHumanHp.current > 0 ? { successes: 0, failures: 0 } : prev.deathSaves,
+          let nextHumanHp = prevChar.hp;
+          if (reverted && leftover > 0) {
+            const absorbedTemp = Math.min(prevChar.hp.temp, leftover);
+            nextHumanHp = {
+              ...prevChar.hp,
+              temp: prevChar.hp.temp - absorbedTemp,
+              current: Math.max(0, prevChar.hp.current - (leftover - absorbedTemp)),
             };
           }
-
+          resolvedNextHp = reverted ? nextHumanHp : prevChar.hp;
+          wildShapeOutcome = {
+            kind: 'damage',
+            beastName: beast.name,
+            dmgOrHeal: dmg,
+            nextBeastHp,
+            beastMaxHp: beast.hp.max,
+            reverted,
+            leftover,
+          };
+          nextChar = {
+            ...prevChar,
+            wildShapeForm: reverted ? null : { ...beast, hp: { ...beast.hp, current: nextBeastHp } },
+            hp: resolvedNextHp,
+            deathSaves: reverted && nextHumanHp.current > 0 ? { successes: 0, failures: 0 } : prevChar.deathSaves,
+          };
+        } else {
           const healedBeastHp = Math.min(beast.hp.max, beast.hp.current + delta);
-          resolvedNextHp = prev.hp;
+          resolvedNextHp = prevChar.hp;
           wildShapeOutcome = {
             kind: 'heal',
             beastName: beast.name,
@@ -190,70 +193,63 @@ export function useCharacterActions(core: StoreCore) {
             reverted: false,
             leftover: 0,
           };
-          return {
-            ...prev,
+          nextChar = {
+            ...prevChar,
             wildShapeForm: { ...beast, hp: { ...beast.hp, current: healedBeastHp } },
           };
         }
-
-        let nextTemp = prev.hp.temp;
-        let nextCurrent = prev.hp.current;
+      } else {
+        let nextTemp = prevChar.hp.temp;
+        let nextCurrent = prevChar.hp.current;
         if (delta < 0) {
           const dmg = Math.abs(delta);
           const absorbed = Math.min(nextTemp, dmg);
           nextTemp -= absorbed;
           nextCurrent = Math.max(0, nextCurrent - (dmg - absorbed));
         } else {
-          nextCurrent = Math.min(prev.hp.max, nextCurrent + delta);
+          nextCurrent = Math.min(prevChar.hp.max, nextCurrent + delta);
         }
-        const updated = { ...prev.hp, current: nextCurrent, temp: nextTemp };
+        const updated = { ...prevChar.hp, current: nextCurrent, temp: nextTemp };
         resolvedNextHp = updated;
-        return {
-          ...prev,
+        nextChar = {
+          ...prevChar,
           hp: updated,
-          deathSaves: updated.current > 0 ? { successes: 0, failures: 0 } : prev.deathSaves,
+          deathSaves: updated.current > 0 ? { successes: 0, failures: 0 } : prevChar.deathSaves,
         };
-      });
+      }
+
+      persistCharacter(() => nextChar);
 
       if (wildShapeOutcome) {
-        const ws = wildShapeOutcome as {
-          kind: 'damage' | 'heal';
-          beastName: string;
-          dmgOrHeal: number;
-          nextBeastHp: number;
-          beastMaxHp: number;
-          reverted: boolean;
-          leftover: number;
-        };
-        if (ws.kind === 'heal') {
+        if (wildShapeOutcome.kind === 'heal') {
           playTableSound('heal');
           appendLog(
-            `Wild Shape (${ws.beastName}) healed +${ws.dmgOrHeal} (${ws.nextBeastHp}/${ws.beastMaxHp} HP).`,
+            `Wild Shape (${wildShapeOutcome.beastName}) healed +${wildShapeOutcome.dmgOrHeal} (${wildShapeOutcome.nextBeastHp}/${wildShapeOutcome.beastMaxHp} HP).`,
             'info'
           );
           return;
         }
-        const dc = Math.max(10, Math.floor(ws.dmgOrHeal / 2));
+        const dc = Math.max(10, Math.floor(wildShapeOutcome.dmgOrHeal / 2));
         const hasActiveConc =
-          encounter.activeEffects.some(
-            (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
-          ) || rawChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
+          curEnc.activeEffects.some(
+            (e) => e.sourceCombatantId === prevChar.id && e.isConcentration
+          ) || prevChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
         if (hasActiveConc) {
           setPendingConcDc(dc);
           appendLog(
-            `Concentration Check required: DC ${dc} CON save! (took ${ws.dmgOrHeal} damage)`,
+            `Concentration Check required: DC ${dc} CON save! (took ${wildShapeOutcome.dmgOrHeal} damage)`,
             'warn'
           );
         }
-        if (ws.reverted) {
+        if (wildShapeOutcome.reverted) {
           appendLog(
-            `${ws.beastName} dropped to 0 HP — reverted!${ws.leftover > 0 ? ` Carry-over damage: ${ws.leftover}.` : ''}`,
+            `${wildShapeOutcome.beastName} dropped to 0 HP — reverted!${wildShapeOutcome.leftover > 0 ? ` Carry-over damage: ${wildShapeOutcome.leftover}.` : ''}`,
             'warn'
           );
-          pushToast(`Wild Shape (${ws.beastName}) ended!`, 'warn');
+          pushToast(`Wild Shape (${wildShapeOutcome.beastName}) ended!`, 'warn');
         } else {
           appendLog(
-            `Wild Shape (${ws.beastName}) took ${ws.dmgOrHeal} damage (${ws.nextBeastHp}/${ws.beastMaxHp} HP).`,
+            `Wild Shape (${wildShapeOutcome.beastName}) took ${wildShapeOutcome.dmgOrHeal} damage (${wildShapeOutcome.nextBeastHp}/${wildShapeOutcome.beastMaxHp} HP).`,
             'info'
           );
           return;
@@ -263,7 +259,7 @@ export function useCharacterActions(core: StoreCore) {
       persistEncounter((prev) => ({
         ...prev,
         combatants: prev.combatants.map((c) =>
-          c.id === rawChar.id
+          c.id === prevChar.id
             ? { ...c, hp: { ...c.hp, current: resolvedNextHp.current, temp: resolvedNextHp.temp } }
             : c
         ),
@@ -272,9 +268,9 @@ export function useCharacterActions(core: StoreCore) {
       if (delta < 0) {
         const dc = Math.max(10, Math.floor(Math.abs(delta) / 2));
         const hasActiveConc =
-          encounter.activeEffects.some(
-            (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
-          ) || rawChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
+          curEnc.activeEffects.some(
+            (e) => e.sourceCombatantId === prevChar.id && e.isConcentration
+          ) || prevChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
         if (hasActiveConc) {
           setPendingConcDc(dc);
           appendLog(
@@ -287,7 +283,7 @@ export function useCharacterActions(core: StoreCore) {
       }
       appendLog(`HP adjusted by ${delta >= 0 ? `+${delta}` : delta}.`, 'info');
     },
-    [rawChar.hp, rawChar.wildShapeForm, rawChar.id, rawChar.conditions, encounter.activeEffects, persistCharacter, persistEncounter, appendLog, pushToast]
+    [rawChar, rawCharRef, encounter, encounterRef, persistCharacter, persistEncounter, appendLog, pushToast]
   );
 
   const enterWildShape = useCallback(
@@ -447,7 +443,17 @@ export function useCharacterActions(core: StoreCore) {
 
   const applySubclassGrants = useCallback(
     (className: string, subclassName: string) => {
-      const grants = buildSubclassGrantEntities(className, subclassName, rawChar.ruleset);
+      const curChar = rawCharRef.current ?? rawChar;
+      const clsLevel =
+        curChar.classes.find((c) => c.className.toLowerCase() === className.toLowerCase())?.level ?? 20;
+      const grants = buildSubclassGrantEntities(
+        className,
+        subclassName,
+        curChar.ruleset,
+        core.packs,
+        effectiveCompendium,
+        clsLevel
+      );
       if (grants.length === 0) {
         appendLog(`No automatic SRD grants matched "${subclassName}" for ${className}.`, 'info');
         return 0;
@@ -464,7 +470,7 @@ export function useCharacterActions(core: StoreCore) {
       appendLog(`Applied ${grants.length} ${subclassName} feature/spell grant(s).`, 'info');
       return grants.length;
     },
-    [rawChar.ruleset, persistCharacter, appendLog]
+    [rawChar, rawCharRef, core.packs, effectiveCompendium, persistCharacter, appendLog]
   );
 
   const adjustResourcePool = useCallback(
@@ -506,19 +512,17 @@ export function useCharacterActions(core: StoreCore) {
 
   const toggleCondition = useCallback(
     (condition: string) => {
-      let adding = false;
-      let resolvedConditions: string[] = [];
+      const prevChar = rawCharRef.current ?? rawChar;
+      const curEnc = encounterRef.current ?? encounter;
+      const adding = !prevChar.conditions.includes(condition);
+      const resolvedConditions = adding
+        ? [...prevChar.conditions, condition]
+        : prevChar.conditions.filter((c) => c !== condition);
 
-      persistCharacter((prev) => {
-        adding = !prev.conditions.includes(condition);
-        resolvedConditions = adding
-          ? [...prev.conditions, condition]
-          : prev.conditions.filter((c) => c !== condition);
-        return {
-          ...prev,
-          conditions: resolvedConditions,
-        };
-      });
+      persistCharacter((prev) => ({
+        ...prev,
+        conditions: resolvedConditions,
+      }));
 
       const breaksConc =
         adding &&
@@ -526,24 +530,24 @@ export function useCharacterActions(core: StoreCore) {
           condition === 'Paralyzed' ||
           condition === 'Stunned' ||
           condition === 'Unconscious');
-      const hadConc = encounter.activeEffects.some(
-        (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
+      const hadConc = curEnc.activeEffects.some(
+        (e) => e.sourceCombatantId === prevChar.id && e.isConcentration
       );
 
       persistEncounter((prev) => {
         const hasConc = prev.activeEffects.some(
-          (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
+          (e) => e.sourceCombatantId === prevChar.id && e.isConcentration
         );
         let updated: CombatEncounterState = {
           ...prev,
           combatants: prev.combatants.map((c) =>
-            c.id === rawChar.id ? { ...c, conditions: resolvedConditions } : c
+            c.id === prevChar.id ? { ...c, conditions: resolvedConditions } : c
           ),
         };
         if (breaksConc && hasConc) {
           updated = dropConcentrationForCombatant(
             updated,
-            rawChar.id,
+            prevChar.id,
             `${condition} broke Concentration`
           );
         }
@@ -551,17 +555,31 @@ export function useCharacterActions(core: StoreCore) {
       });
       if (breaksConc && hadConc) {
         setPendingConcDc(null);
-        appendLog(`${condition} automatically ended ${rawChar.name}'s Concentration.`, 'warn');
+        appendLog(`${condition} automatically ended ${prevChar.name}'s Concentration.`, 'warn');
       } else {
         appendLog(`Toggled condition: ${condition}.`, 'info');
       }
     },
-    [rawChar.conditions, rawChar.id, rawChar.name, encounter.activeEffects, persistCharacter, persistEncounter, appendLog]
+    [rawChar, rawCharRef, encounter, encounterRef, persistCharacter, persistEncounter, appendLog]
   );
 
   const takeRest = useCallback(
     (restType: 'short_rest' | 'long_rest') => {
-      persistCharacter((prev) => applyRestRecovery(prev, restType));
+      const curChar = rawCharRef.current ?? rawChar;
+      const nextChar = applyRestRecovery(curChar, restType);
+      persistCharacter(() => nextChar);
+      if (
+        nextChar.hp.current !== curChar.hp.current ||
+        nextChar.hp.temp !== curChar.hp.temp ||
+        nextChar.hp.max !== curChar.hp.max
+      ) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === curChar.id ? { ...c, hp: { ...nextChar.hp } } : c
+          ),
+        }));
+      }
       appendLog(
         restType === 'long_rest'
           ? 'Completed Long Rest: restored full HP, spell slots, long-rest pools, and reduced exhaustion.'
@@ -569,20 +587,22 @@ export function useCharacterActions(core: StoreCore) {
         'info'
       );
     },
-    [persistCharacter, appendLog]
+    [rawChar, rawCharRef, persistCharacter, persistEncounter, appendLog]
   );
 
   const spendHitDie = useCallback(() => {
-    const hitDicePool = rawChar.resources.find((r) => r.id === 'hit_dice');
+    const curChar = rawCharRef.current ?? rawChar;
+    const hitDicePool = curChar.resources.find((r) => r.id === 'hit_dice');
     if (!hitDicePool || hitDicePool.current <= 0) {
       appendLog('No Hit Dice remaining.', 'warn');
       return;
     }
-    const primaryDie = rawChar.classes[0]?.hitDie ?? 8;
+    const primaryDie = curChar.classes[0]?.hitDie ?? 8;
     const conMod = resolvedSheet.abilities.con.modifier;
     const sign = conMod >= 0 ? '+' : '';
     const roll = evaluateDiceExpression(`1d${primaryDie}${sign}${conMod}`, 'normal');
     const healed = Math.max(1, roll.total);
+    const nextCurrent = Math.min(curChar.hp.max, curChar.hp.current + healed);
     persistCharacter((prev) => ({
       ...prev,
       hp: {
@@ -593,16 +613,23 @@ export function useCharacterActions(core: StoreCore) {
         r.id === 'hit_dice' ? { ...r, current: Math.max(0, r.current - 1) } : r
       ),
     }));
+    persistEncounter((prev) => ({
+      ...prev,
+      combatants: prev.combatants.map((c) =>
+        c.id === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
+      ),
+    }));
     appendLog(`Spent Hit Die (1d${primaryDie}${sign}${conMod}): healed ${healed} HP.`, 'roll');
-  }, [rawChar.resources, rawChar.classes, resolvedSheet.abilities.con.modifier, persistCharacter, appendLog]);
+  }, [rawChar, rawCharRef, resolvedSheet.abilities.con.modifier, persistCharacter, persistEncounter, appendLog]);
 
   const spendHitDiceBulk = useCallback(
     (count: number, dieSize?: 6 | 8 | 10 | 12) => {
-      const hitDicePool = rawChar.resources.find((r) => r.id === 'hit_dice');
+      const curChar = rawCharRef.current ?? rawChar;
+      const hitDicePool = curChar.resources.find((r) => r.id === 'hit_dice');
       const available = hitDicePool?.current ?? 0;
       const toSpend = Math.min(available, Math.max(0, Math.floor(count)));
       if (toSpend <= 0) return;
-      const die = dieSize ?? rawChar.classes[0]?.hitDie ?? 8;
+      const die = dieSize ?? curChar.classes[0]?.hitDie ?? 8;
       const conMod = resolvedSheet.abilities.con.modifier;
       const sign = conMod >= 0 ? '+' : '';
       let totalHealed = 0;
@@ -613,6 +640,7 @@ export function useCharacterActions(core: StoreCore) {
         rolls.push(val);
         totalHealed += val;
       }
+      const nextCurrent = Math.min(curChar.hp.max, curChar.hp.current + totalHealed);
       persistCharacter((prev) => ({
         ...prev,
         hp: {
@@ -623,12 +651,18 @@ export function useCharacterActions(core: StoreCore) {
           r.id === 'hit_dice' ? { ...r, current: Math.max(0, r.current - toSpend) } : r
         ),
       }));
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
+        ),
+      }));
       appendLog(
         `Short Rest Hit Dice (${toSpend}×d${die}${sign}${conMod} = [${rolls.join(', ')}]): healed ${totalHealed} HP.`,
         'roll'
       );
     },
-    [rawChar.resources, rawChar.classes, resolvedSheet.abilities.con.modifier, persistCharacter, appendLog]
+    [rawChar, rawCharRef, resolvedSheet.abilities.con.modifier, persistCharacter, persistEncounter, appendLog]
   );
 
   const toggleItemEquipped = useCallback(
@@ -946,24 +980,36 @@ export function useCharacterActions(core: StoreCore) {
         }
 
         const hpDelta = Math.max(1, Math.round(input.hpGain));
+        const nextHp = {
+          ...prev.hp,
+          max: prev.hp.max + hpDelta,
+          current: Math.min(prev.hp.max + hpDelta, prev.hp.current + hpDelta),
+        };
         return {
           ...prev,
           classes: nextClasses,
           bonusAbilities: nextBonusAbilities,
           skillProficiencies: nextSkills,
-          hp: {
-            ...prev.hp,
-            max: prev.hp.max + hpDelta,
-            current: Math.min(prev.hp.max + hpDelta, prev.hp.current + hpDelta),
-          },
+          hp: nextHp,
           items: [...prev.items, ...additions],
         };
       });
 
-      appendLog(`Leveled up ${input.className} (+${Math.max(1, Math.round(input.hpGain))} HP).`, 'info');
-      pushToast(`${rawChar.name}: ${input.className} level up (+${Math.max(1, Math.round(input.hpGain))} HP)!`, 'info');
+      const curChar = rawCharRef.current ?? rawChar;
+      const hpDelta = Math.max(1, Math.round(input.hpGain));
+      const nextMax = curChar.hp.max + hpDelta;
+      const nextCurrent = Math.min(nextMax, curChar.hp.current + hpDelta);
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === curChar.id ? { ...c, hp: { ...c.hp, max: nextMax, current: nextCurrent } } : c
+        ),
+      }));
+
+      appendLog(`Leveled up ${input.className} (+${hpDelta} HP).`, 'info');
+      pushToast(`${rawChar.name}: ${input.className} level up (+${hpDelta} HP)!`, 'info');
     },
-    [rawChar.name, persistCharacter, appendLog, pushToast, effectiveCompendium, core.packs]
+    [rawChar, rawCharRef, persistCharacter, persistEncounter, appendLog, pushToast, effectiveCompendium, core.packs]
   );
 
   const setCharacterAvatar = useCallback(

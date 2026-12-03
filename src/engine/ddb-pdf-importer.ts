@@ -312,7 +312,10 @@ export function buildCharacterFromDdbFields(
     const atkBonus = getField(`Wpn${i} AtkBonus`, `Wpn${i} AtkBonus `);
     const dmgRaw = getField(`Wpn${i} Damage`, `Wpn${i} Damage `);
     const wpnNotes = getField(`Wpn Notes ${i}`, `Wpn${i} Notes`, `WpnNotes${i}`);
-    const dmgParts = dmgRaw.split(/\s+/);
+    const dmgTrimmed = dmgRaw.trim();
+    const dmgTypeMatch = dmgTrimmed.match(/^(.*?)\s+([a-zA-Z]{3,})$/);
+    const parsedDmgFormula = (dmgTypeMatch ? dmgTypeMatch[1] ?? '' : dmgTrimmed).replace(/\s+/g, '');
+    const parsedDmgType = dmgTypeMatch?.[2]?.toLowerCase();
 
     const srdWpn = findSrdEntityMatch(wpnName, ['weapon', 'gear'], char.ruleset);
     if (srdWpn) {
@@ -322,8 +325,8 @@ export function buildCharacterFromDdbFields(
       clone.equipped = true;
       if (clone.activities[0]) {
         if (atkBonus) clone.activities[0].attackBonusFormula = atkBonus;
-        if (dmgParts[0]) clone.activities[0].damageFormula = dmgParts[0];
-        if (dmgParts[1]) clone.activities[0].damageType = dmgParts[1].toLowerCase();
+        if (parsedDmgFormula) clone.activities[0].damageFormula = parsedDmgFormula;
+        if (parsedDmgType) clone.activities[0].damageType = parsedDmgType;
       }
       if (wpnNotes && !clone.entries.includes(wpnNotes)) {
         clone.entries = [wpnNotes, ...clone.entries];
@@ -370,8 +373,8 @@ export function buildCharacterFromDdbFields(
           type: 'attack',
           actionEconomy: 'action',
           attackBonusFormula: atkBonus || '@str + @prof',
-          damageFormula: dmgParts[0] || '1d8',
-          damageType: dmgParts[1]?.toLowerCase() || 'slashing',
+          damageFormula: parsedDmgFormula || '1d8',
+          damageType: parsedDmgType || 'slashing',
           description: wpnNotes
             ? `${wpnNotes} (${atkBonus || 'attack'}, ${dmgRaw || 'damage'})`
             : `Imported from D&D Beyond PDF (${atkBonus || 'attack'}, ${dmgRaw || 'damage'}).`,
@@ -516,21 +519,29 @@ export function buildCharacterFromDdbFields(
   };
 
   const headerLevels = new Map<number, number>();
+  let sawSpellBeforeHeader = false;
+  let sawAnySpell = false;
   for (const [k, v] of Object.entries(fields)) {
-    const hm = k.trim().match(/^spellHeader(\d*)$/i);
-    if (!hm) continue;
-    const val = v.trim();
-    if (!val) continue;
-    const hIdx = hm[1] ? Number.parseInt(hm[1], 10) : 0;
-    if (/cantrip/i.test(val)) {
-      headerLevels.set(hIdx, 0);
-    } else {
-      const lvlMatch = val.match(/(\d+)(?:st|nd|rd|th)\s*level/i);
-      if (lvlMatch?.[1]) {
-        headerLevels.set(hIdx, Math.max(0, Number.parseInt(lvlMatch[1], 10) || 1));
+    const trimmedKey = k.trim();
+    const trimmedVal = v.trim();
+    if (!trimmedVal) continue;
+    const hm = trimmedKey.match(/^spellHeader(\d*)$/i);
+    if (hm) {
+      if (sawAnySpell) sawSpellBeforeHeader = true;
+      const hIdx = hm[1] ? Number.parseInt(hm[1], 10) : 0;
+      if (/cantrip/i.test(trimmedVal)) {
+        headerLevels.set(hIdx, 0);
+      } else {
+        const lvlMatch = trimmedVal.match(/(\d+)(?:st|nd|rd|th)\s*level/i);
+        if (lvlMatch?.[1]) {
+          headerLevels.set(hIdx, Math.max(0, Number.parseInt(lvlMatch[1], 10) || 1));
+        }
       }
+    } else if (/^spellName\d+$/i.test(trimmedKey) && trimmedVal.length > 1) {
+      sawAnySpell = true;
     }
   }
+  const headersGroupedBeforeSpells = !sawSpellBeforeHeader && headerLevels.size > 0;
   const sortedHeaderIndices = [...headerLevels.keys()].sort((a, b) => a - b);
   const resolveSpellLevelForIndex = (idxNum: number, fallbackLevel: number): number => {
     let resolved = fallbackLevel;
@@ -579,7 +590,9 @@ export function buildCharacterFromDdbFields(
         duration: getField(`spellDuration${idx}`),
         notes: getField(`spellNotes${idx}`),
         saveHit: getField(`spellSaveHit${idx}`),
-        inferredLevel: resolveSpellLevelForIndex(idxNum, currentSpellLevel),
+        inferredLevel: headersGroupedBeforeSpells
+          ? resolveSpellLevelForIndex(idxNum, currentSpellLevel)
+          : currentSpellLevel,
       });
       continue;
     }
@@ -841,7 +854,7 @@ export async function parseDndBeyondPdfBuffer(arrayBuffer: ArrayBuffer, fileName
       if (!fieldName) continue;
       if (typeof ann.fieldValue === 'string' && ann.fieldValue.trim() !== '') {
         fields[fieldName] = ann.fieldValue.trim();
-      } else if (typeof ann.buttonValue === 'string' && ann.checkBox && ann.fieldValue !== 'Off') {
+      } else if (typeof ann.buttonValue === 'string' && ann.checkBox && Boolean(ann.fieldValue) && ann.fieldValue !== 'Off') {
         fields[fieldName] = 'Yes';
       }
     }

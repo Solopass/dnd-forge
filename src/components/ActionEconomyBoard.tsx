@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { ActionEconomy, ActiveBuffState, RollMode } from '../types/core';
 import type { RollCheckInput } from '../state/store/activities';
@@ -132,6 +132,10 @@ export function ActionEconomyBoard({
   const [spellbookFilter, setSpellbookFilter] = useState<'all' | 'prepared'>('all');
   const [upcastOverrides, setUpcastOverrides] = useState<Record<string, number>>({});
   const [smiteLevel, setSmiteLevel] = useState(1);
+  useEffect(() => {
+    setUpcastOverrides({});
+    setSmiteLevel(1);
+  }, [sheet.id]);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('dnd-forge-pinned-actions');
@@ -442,14 +446,20 @@ export function ActionEconomyBoard({
                     rawChar?.classes.some((c) => c.className.toLowerCase() === 'rogue') ||
                     rawChar?.items.some((i) => i.name.toLowerCase().includes('sneak attack'));
                   if (!hasSneak) return null;
+                  const rogueLvl =
+                    rawChar?.classes.find((c) => c.className.toLowerCase() === 'rogue')?.level ?? 0;
+                  const sneakDice = Math.max(
+                    1,
+                    Math.ceil((rogueLvl > 0 ? rogueLvl : sheet.totalLevel) / 2)
+                  );
                   return (
                     <button
                       type="button"
                       className={`pill ${activeBuffs?.sneakAttack ? 'active' : ''}`}
-                      title="Add Sneak Attack dice (+ceil(Level/2)d6)"
+                      title="Add Sneak Attack dice (+ceil(Rogue Level/2)d6)"
                       onClick={() => onToggleBuff('sneakAttack')}
                     >
-                      Sneak Atk +{Math.max(1, Math.ceil(sheet.totalLevel / 2))}d6
+                      Sneak Atk +{sneakDice}d6
                     </button>
                   );
                 })()}
@@ -485,7 +495,7 @@ export function ActionEconomyBoard({
                   const chosen = availableSmiteLevels.includes(smiteLevel)
                     ? smiteLevel
                     : availableSmiteLevels[0]!;
-                  const diceCount = Math.min(6, chosen + 1);
+                  const diceCount = Math.min(5, 1 + chosen);
                   return (
                     <div className="forge-row gap-1">
                       {availableSmiteLevels.length > 1 && (
@@ -684,7 +694,7 @@ export function ActionEconomyBoard({
                 .filter(
                   (i) =>
                     spellbookFilter === 'all' ||
-                    Boolean(i.prepared) ||
+                    i.prepared !== false ||
                     Boolean(i.alwaysPrepared) ||
                     (i.spellLevel ?? 0) === 0
                 )
@@ -742,10 +752,10 @@ export function ActionEconomyBoard({
                       {(sp.spellLevel ?? 0) > 0 && !sp.alwaysPrepared && onTogglePrepared ? (
                         <button
                           type="button"
-                          className={`pill ${sp.prepared ? 'active' : ''}`}
+                          className={`pill ${sp.prepared !== false ? 'active' : ''}`}
                           onClick={() => onTogglePrepared(sp.id)}
                         >
-                          {sp.prepared ? 'Prepared ★' : 'Prepare'}
+                          {sp.prepared !== false ? 'Prepared ★' : 'Prepare'}
                         </button>
                       ) : (
                         <span className="badge text-xs">

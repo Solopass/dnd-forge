@@ -224,7 +224,7 @@ export function BattlemapModal({
 
       const idx = encounter.combatants.findIndex((c) => c.id === selectedTokenId);
       const node = idx >= 0 ? encounter.combatants[idx] : undefined;
-      if (!node) return;
+      if (!node || (playerView && node.id !== ownedCharacterId && node.characterId !== ownedCharacterId)) return;
       e.preventDefault();
       const span = sizeToGridCells(node.size);
       const curX = node.x ?? (node.kind === 'pc' ? 2 : 12 + (idx % 5));
@@ -235,7 +235,7 @@ export function BattlemapModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, embedded, selectedTokenId, mode, encounter.combatants, cols, rows, onMoveToken]);
+  }, [isOpen, embedded, selectedTokenId, mode, encounter.combatants, cols, rows, onMoveToken, playerView, ownedCharacterId]);
 
   useEffect(() => {
     setPreviewAngleDeg(0);
@@ -930,9 +930,11 @@ export function BattlemapModal({
 
         {/* Combatant Tokens */}
         {visibleCombatants.map((node, idx) => {
+          const encIdx = encounter.combatants.findIndex((c) => c.id === node.id);
+          const fallbackIdx = encIdx >= 0 ? encIdx : idx;
           const span = sizeToGridCells(node.size);
-          const baseGx = Math.max(0, Math.min(cols - span, node.x ?? (node.kind === 'pc' ? 2 : 12 + (idx % 5))));
-          const baseGy = Math.max(0, Math.min(rows - span, node.y ?? 2 + (idx % 6)));
+          const baseGx = Math.max(0, Math.min(cols - span, node.x ?? (node.kind === 'pc' ? 2 : 12 + (fallbackIdx % 5))));
+          const baseGy = Math.max(0, Math.min(rows - span, node.y ?? 2 + (fallbackIdx % 6)));
           const gx = dragPreview?.id === node.id ? dragPreview.x : groupDelta && selectedSet.has(node.id) ? baseGx + groupDelta.dx : baseGx;
           const gy = dragPreview?.id === node.id ? dragPreview.y : groupDelta && selectedSet.has(node.id) ? baseGy + groupDelta.dy : baseGy;
           const cx = (gx + span / 2) * CELL_PX;
@@ -1445,6 +1447,8 @@ export function BattlemapModal({
                       angleDeg: 0,
                       activity: act,
                     });
+                  } else {
+                    setDraftAoE(null);
                   }
                 }}
               >

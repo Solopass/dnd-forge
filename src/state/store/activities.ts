@@ -5,7 +5,8 @@ import { Activity } from '../../types/compendium';
 import { AbilityKey, ActiveBuffState, RollMode, SkillKey } from '../../types/core';
 import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast } from '../../engine/dice';
-import { applyEffectWithConcentrationCheck, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
+import { dropConcentrationForCombatant, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
+import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
 import type { useCombatActions } from './combat';
@@ -57,6 +58,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             ...prev.combatants,
             {
               id: rawChar.id,
+              characterId: rawChar.id,
               name: rawChar.name,
               kind: 'pc' as const,
               initiative: roll.total,
@@ -64,6 +66,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
               darkvisionFeet: darkvision,
               ac: resolvedSheet.ac.final,
               hp: { ...rawChar.hp },
+              x: 2,
+              y: 2 + (prev.combatants.filter((c) => c.kind === 'pc').length % 6),
               conditions: [...rawChar.conditions],
               turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
             },
@@ -293,12 +297,25 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       let targetAttackDamageFormula = rawBaseDamage
         ? scaleDiceForUpcast(rawBaseDamage, activity.upcastDicePerLevel, extraLevels)
         : undefined;
+      const rogueLevel =
+        rawChar.classes.find((c) => c.className.toLowerCase() === 'rogue')?.level ?? 0;
+      const barbLevel =
+        rawChar.classes.find((c) => c.className.toLowerCase() === 'barbarian')?.level ?? 0;
+      const rageBonus = barbLevel >= 16 ? 4 : barbLevel >= 9 ? 3 : 2;
+      const isMeleeWeaponAttack =
+        activity.type === 'attack' &&
+        !activity.spellMeta &&
+        !/\b(longbow|shortbow|crossbow|sling|dart|blowgun)\b/i.test(activity.name);
+      const sneakDice = Math.max(
+        1,
+        Math.ceil((rogueLevel > 0 ? rogueLevel : resolvedSheet.totalLevel) / 2)
+      );
+
       if (targetIds.length > 0 && activity.computedAttackBonus !== null && activity.type === 'attack' && targetAttackDamageFormula) {
-        if (activeBuffs.rage) {
-          targetAttackDamageFormula = `${targetAttackDamageFormula} + 2`;
+        if (activeBuffs.rage && isMeleeWeaponAttack) {
+          targetAttackDamageFormula = `${targetAttackDamageFormula} + ${rageBonus}`;
         }
         if (activeBuffs.sneakAttack) {
-          const sneakDice = Math.max(1, Math.ceil(resolvedSheet.totalLevel / 2));
           targetAttackDamageFormula = `${targetAttackDamageFormula} + ${sneakDice}d6`;
         }
       }
@@ -344,6 +361,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           {
             rollModeOverride: effectiveAtkMode,
             extraAttackBonusExpr: `${blessTerm}${flankBonus}`,
+            critThreshold: resolvedSheet.critThreshold,
           }
         );
       }
@@ -413,12 +431,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           extraLevels
         );
         const buffNotes: string[] = [];
-        if (activity.type === 'attack' && activeBuffs.rage) {
-          upcastFormula = `${upcastFormula} + 2`;
-          buffNotes.push('Rage +2');
+        if (activeBuffs.rage && isMeleeWeaponAttack) {
+          upcastFormula = `${upcastFormula} + ${rageBonus}`;
+          buffNotes.push(`Rage +${rageBonus}`);
         }
         if (activity.type === 'attack' && activeBuffs.sneakAttack) {
-          const sneakDice = Math.max(1, Math.ceil(resolvedSheet.totalLevel / 2));
           upcastFormula = `${upcastFormula} + ${sneakDice}d6`;
           buffNotes.push(`Sneak +${sneakDice}d6`);
         }
@@ -445,17 +462,16 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         if (activity.type === 'heal' && dmg.total > 0) {
           const healAmount = dmg.total;
           if (targetIds.length > 0) {
-            const healedNames: string[] = [];
+            const healedNames = (core.encounterRef.current ?? encounter).combatants
+              .filter((c) => targetIds.includes(c.id))
+              .map((c) => c.name);
             persistEncounter((prev) => ({
               ...prev,
-              combatants: prev.combatants.map((c) => {
-                if (!targetIds.includes(c.id)) return c;
-                healedNames.push(c.name);
-                return {
-                  ...c,
-                  hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + healAmount) },
-                };
-              }),
+              combatants: prev.combatants.map((c) =>
+                targetIds.includes(c.id)
+                  ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + healAmount) } }
+                  : c
+              ),
             }));
             if (targetIds.includes(rawChar.id)) {
               persistCharacter((prev) => ({
@@ -526,34 +542,22 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           .map((c) => c.name);
 
         persistEncounter((prev) => {
-          let updated = prev;
-          effectTargets.forEach((tid, idx) => {
-            updated = applyEffectWithConcentrationCheck(updated, {
-              id: `${concId}-${idx}`,
-              name: activity.parentItemName || activity.name,
-              sourceCombatantId: rawChar.id,
-              targetCombatantId: tid,
-              isConcentration: activity.concentration && idx === 0,
-              expiration: activity.concentration ? 'concentration' : durationRounds ? 'rounds_remaining' : 'indefinite',
-              roundsRemaining: durationRounds,
-            });
-          });
-          if (targetIds.length > 0 && activity.type !== 'summon' && targetNames.length > 0) {
-            appendLog(`Applied ${activity.parentItemName || activity.name} to: ${targetNames.join(', ')}.`, 'info');
-          }
-          if (liveStatus.role === 'player' && targetIds.length > 0 && activity.type !== 'summon' && liveSessionRef.current) {
-            liveSessionRef.current.broadcast({
-              type: 'target_buff',
-              senderId: liveSessionRef.current.senderId,
-              senderName: rawChar.name,
-              targetIds,
-              effectName: activity.parentItemName || activity.name,
-              sourceCombatantId: rawChar.id,
-              isConcentration: activity.concentration,
-              durationRounds,
-            });
-          }
-
+          let updated = activity.concentration
+            ? dropConcentrationForCombatant(prev, rawChar.id, 'Cast new concentration spell')
+            : prev;
+          const newEffects = effectTargets.map((tid, idx) => ({
+            id: `${concId}-${idx}`,
+            name: activity.parentItemName || activity.name,
+            sourceCombatantId: rawChar.id,
+            targetCombatantId: tid,
+            isConcentration: activity.concentration,
+            expiration: (activity.concentration ? 'concentration' : durationRounds ? 'rounds_remaining' : 'indefinite') as ActiveEffect['expiration'],
+            roundsRemaining: durationRounds,
+          }));
+          updated = {
+            ...updated,
+            activeEffects: [...updated.activeEffects, ...newEffects],
+          };
           if (activity.type === 'summon') {
             updated = spawnLinkedSummon(
               updated,
@@ -583,6 +587,21 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           }
           return updated;
         });
+        if (targetIds.length > 0 && activity.type !== 'summon' && targetNames.length > 0) {
+          appendLog(`Applied ${activity.parentItemName || activity.name} to: ${targetNames.join(', ')}.`, 'info');
+        }
+        if (liveStatus.role === 'player' && targetIds.length > 0 && activity.type !== 'summon' && liveSessionRef.current) {
+          liveSessionRef.current.broadcast({
+            type: 'target_buff',
+            senderId: liveSessionRef.current.senderId,
+            senderName: rawChar.name,
+            targetIds,
+            effectName: activity.parentItemName || activity.name,
+            sourceCombatantId: rawChar.id,
+            isConcentration: activity.concentration,
+            durationRounds,
+          });
+        }
         appendLog(`Active effect started: ${activity.parentItemName}${spentNote}`, 'info');
       }
     },
@@ -599,6 +618,9 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       persistCharacter,
       persistEncounter,
       appendLog,
+      liveStatus.role,
+      liveSessionRef,
+      encounter.combatants,
       deps.targetAttackCombatants,
       deps.targetSaveCombatants,
     ]

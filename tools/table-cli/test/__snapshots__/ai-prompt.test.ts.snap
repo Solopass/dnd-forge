@@ -1,0 +1,19 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`prompt is compact and matches the snapshot 1`] = `
+"You are Brenna Ashford, Human Fighter 3. Blunt veteran who protects the party first and jokes about it later.
+Round 1. HP 31/31, AC 18, speed 30 ft, conditions: none.
+You stand at 2,5 on a 20x12 grid, 1 cell = 5 ft, up to 6 cells of movement.
+Walls near you: 5,3 5,4
+Your actions (id | name | numbers):
+- act-srd14-wpn-longsword | Longsword | atk +5 | 1d8+3 slashing | range 5 ft
+- act-srd14-wpn-javelin | Javelin | atk +5 | 1d6+3 piercing | range 30/120 ft
+Creatures you see (id | name | side | position | distance | health):
+- char-cli-pip | Pip Quillfeather | ally | at 2,7 | 10 ft | healthy
+- goblin-1 | Goblin 1 | foe | at 8,5 | 30 ft | healthy
+- goblin-2 | Goblin 2 | foe | at 9,7 | 35 ft | healthy
+Recent table log:
+- Goblin 1: Scimitar attack misses Brenna.
+- Pip Quillfeather: Fire Bolt hits.
+Answer with {"move":{"x":..,"y":..},"action":{"type":"activity|dash|dodge|disengage|help|none","activityId":"..","targetId":".."},"say":".."}. move and say are optional."
+`;

@@ -1,0 +1,71 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { replyLink, seatConfigsFromFile } from '../src/cli';
+import { handleCommand, describeState } from '../src/manual';
+import { createFakeLlm } from '../src/fake-llm';
+import { BRENNA_ID, brennaSheet } from './fixtures';
+import { makeTable, seatAi, until } from './harness';
+
+const closers: Array<() => void> = [];
+afterEach(() => {
+  for (const c of closers.splice(0)) c();
+});
+
+describe('cli helpers', () => {
+  test('reply link points at the page given with --base', () => {
+    expect(replyLink('http://127.0.0.1:5198/', 'DFA2:abc')).toBe('http://127.0.0.1:5198/#reply=DFA2:abc');
+    expect(replyLink('https://solopass.github.io/dnd-forge', 'DFA2:abc')).toBe('https://solopass.github.io/dnd-forge/#reply=DFA2:abc');
+  });
+
+  test('the example table file needs real invites before it runs', () => {
+    expect(() => seatConfigsFromFile(path.resolve(import.meta.dir, '../examples/two-goblin-hunters.json'))).toThrow(/invite code or link/);
+  });
+
+  test('a table file with invites loads both characters (paths relative to the file)', () => {
+    const example = JSON.parse(fs.readFileSync(path.resolve(import.meta.dir, '../examples/two-goblin-hunters.json'), 'utf8'));
+    example.seats[0].join = 'DFO2:one';
+    example.seats[1].join = 'DFO2:two';
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'table-cli-'));
+    fs.cpSync(path.resolve(import.meta.dir, '../examples/characters'), path.join(dir, 'characters'), { recursive: true });
+    const file = path.join(dir, 'table.json');
+    fs.writeFileSync(file, JSON.stringify(example));
+    const cfg = seatConfigsFromFile(file);
+    expect(cfg.seats.map((s) => s.character.name)).toEqual(['Brenna Ashford', 'Pip Quillfeather']);
+    expect(cfg.seats.map((s) => s.invite)).toEqual(['DFO2:one', 'DFO2:two']);
+    expect(cfg.llmUrl).toBe('http://127.0.0.1:11440/v1');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('manual / agent mode commands', () => {
+  test('state, move, act, check, say, end against a table', async () => {
+    const t = makeTable();
+    closers.push(() => t.host.session.disconnect());
+    const s = await seatAi(t, brennaSheet(), { model: 'fake', llm: createFakeLlm() });
+    closers.push(() => s.seat.close());
+    await until(() => t.host.session.getSeat(s.seatId)?.claimedTokenId === BRENNA_ID, 'claim');
+
+    const state = describeState(s.seat) as { character: { tokenId: string; x: number }; combatants: Array<{ id: string }>; actions: Array<{ id: string }> };
+    expect(state.character.tokenId).toBe(BRENNA_ID);
+    expect(state.combatants.map((c) => c.id)).toEqual(['char-cli-pip', 'goblin-1', 'goblin-2']);
+    expect(state.actions.map((a) => a.id)).toContain('act-srd14-wpn-longsword');
+
+    expect(await handleCommand(s.seat, { cmd: 'move', x: 20, y: 5 })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'move', x: 4, y: 5 })).toMatchObject({ ok: true, to: { x: 4, y: 5 } });
+    await until(() => t.of('token_move').length === 1, 'the move');
+
+    expect(await handleCommand(s.seat, { cmd: 'act', activityId: 'act-srd14-wpn-longsword', target: 'goblin-1' })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'act', activityId: 'act-srd14-wpn-javelin', target: 'goblin-1' })).toMatchObject({ ok: true });
+    await until(() => t.of('target_attack').length === 1, 'the throw');
+
+    expect(await handleCommand(s.seat, { cmd: 'check', what: 'athletics' })).toMatchObject({ ok: true, total: 11 + 3 + 2 });
+    expect(await handleCommand(s.seat, { cmd: 'check', what: 'karaoke' })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'say', text: 'Shields up!' })).toMatchObject({ ok: true });
+    expect(await handleCommand(s.seat, { cmd: 'end' })).toMatchObject({ ok: true });
+    await until(() => t.of('chat').length === 2, 'chat lines');
+    expect(t.of('chat').map((c) => c.text)).toEqual(['Shields up!', '*Brenna Ashford ends their turn.*']);
+    expect(await handleCommand(s.seat, { cmd: 'dance' })).toMatchObject({ ok: false });
+  });
+});

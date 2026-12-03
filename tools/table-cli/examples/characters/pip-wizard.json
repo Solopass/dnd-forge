@@ -1,0 +1,200 @@
+{
+  "id": "char-cli-pip",
+  "name": "Pip Quillfeather",
+  "ruleset": "2014",
+  "species": "Gnome",
+  "background": "Sage",
+  "classes": [
+    {
+      "className": "Wizard",
+      "subclassName": "Evocation",
+      "level": 3,
+      "hitDie": 6,
+      "casterProgression": "full"
+    }
+  ],
+  "baseAbilities": {
+    "str": 8,
+    "dex": 14,
+    "con": 14,
+    "int": 15,
+    "wis": 12,
+    "cha": 10
+  },
+  "bonusAbilities": {
+    "str": 0,
+    "dex": 0,
+    "con": 0,
+    "int": 1,
+    "wis": 0,
+    "cha": 0
+  },
+  "saveProficiencies": [
+    "int",
+    "wis"
+  ],
+  "skillProficiencies": {
+    "acrobatics": 0,
+    "animal_handling": 0,
+    "arcana": 1,
+    "athletics": 0,
+    "deception": 0,
+    "history": 1,
+    "insight": 0,
+    "intimidation": 0,
+    "investigation": 1,
+    "medicine": 0,
+    "nature": 0,
+    "perception": 0,
+    "performance": 0,
+    "persuasion": 0,
+    "religion": 0,
+    "sleight_of_hand": 0,
+    "stealth": 0,
+    "survival": 0
+  },
+  "hp": {
+    "current": 20,
+    "max": 20,
+    "temp": 0
+  },
+  "deathSaves": {
+    "successes": 0,
+    "failures": 0
+  },
+  "exhaustion": 0,
+  "inspiration": false,
+  "conditions": [],
+  "defenses": {
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": []
+  },
+  "resources": [
+    {
+      "id": "spell_slot_1",
+      "name": "1st-Level Slots",
+      "current": 4,
+      "max": 4,
+      "recovery": "long_rest",
+      "isAutoSpellSlot": true
+    },
+    {
+      "id": "spell_slot_2",
+      "name": "2nd-Level Slots",
+      "current": 2,
+      "max": 2,
+      "recovery": "long_rest",
+      "isAutoSpellSlot": true
+    }
+  ],
+  "items": [
+    {
+      "id": "srd14-spl-fire-bolt",
+      "name": "Fire Bolt",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "spell",
+      "entries": [
+        "You hurl a mote of fire at a creature or object within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 fire damage. A flammable object hit by this spell ignites if it isn't being worn or carried.",
+        "This spell's damage increases by 1d10 when you reach 5th level (2d10), 11th level (3d10), and 17th level (4d10)."
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-spl-fire-bolt",
+          "name": "Fire Bolt",
+          "type": "attack",
+          "actionEconomy": "action",
+          "attackBonusFormula": "@prof+@spell",
+          "damageFormula": "1d10",
+          "description": "You hurl a mote of fire at a creature or object within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 fire damage. A flammable object hit by this spell ignites if it isn't being worn or carried."
+        }
+      ],
+      "spellLevel": 0,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "castingTime": "1 action",
+      "range": "120 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "equipped": true,
+      "prepared": true
+    },
+    {
+      "id": "srd14-spl-burning-hands",
+      "name": "Burning Hands",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "spell",
+      "entries": [
+        "As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a dexterity saving throw. A creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one.",
+        "The fire ignites any flammable objects in the area that aren't being worn or carried.",
+        "At Higher Levels: When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d6 for each slot level above 1st."
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-spl-burning-hands",
+          "name": "Burning Hands",
+          "type": "save",
+          "actionEconomy": "action",
+          "saveAbility": "dex",
+          "saveDcFormula": "8+@prof+@spell",
+          "damageFormula": "3d6",
+          "resourceCost": {
+            "poolId": "spell_slot_1",
+            "amount": 1
+          },
+          "description": "As you hold your hands with thumbs touching and fingers spread, a thin sheet of flames shoots forth from your outstretched fingertips. Each creature in a 15-foot cone must make a dexterity saving throw. A creature takes 3d6 fire damage on a failed save, or half as much damage on a successful one."
+        }
+      ],
+      "spellLevel": 1,
+      "classes": [
+        "Sorcerer",
+        "Wizard"
+      ],
+      "castingTime": "1 action",
+      "range": "Self",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "equipped": true,
+      "prepared": true
+    },
+    {
+      "id": "srd14-wpn-dagger",
+      "name": "Dagger",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "weapon",
+      "entries": [
+        "Dagger"
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-wpn-dagger",
+          "name": "Dagger",
+          "type": "attack",
+          "actionEconomy": "action",
+          "attackAbility": "dex",
+          "attackBonusFormula": "@mod+@prof",
+          "damageFormula": "1d4+@mod",
+          "damageType": "piercing",
+          "description": "Finesse melee attack, or thrown with range 20/60 ft."
+        }
+      ],
+      "weight": 1,
+      "equipped": true
+    }
+  ],
+  "overrides": {},
+  "details": {
+    "alignment": "Chaotic good",
+    "traits": "Excitable gnome who narrates her own spells and fears getting hit.",
+    "appearance": "Tiny gnome in an ink-stained robe."
+  }
+}

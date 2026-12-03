@@ -1,0 +1,8 @@
+{
+  "base": "https://solopass.github.io/dnd-forge/",
+  "llm": { "url": "http://127.0.0.1:11440/v1" },
+  "seats": [
+    { "name": "Brenna (AI)", "join": "PASTE the DM's first invite code or link here", "character": "characters/brenna-fighter.json", "model": "sol-fast" },
+    { "name": "Pip (AI)", "join": "PASTE the DM's second invite code or link here", "character": "characters/pip-wizard.json", "model": "sol-fast" }
+  ]
+}

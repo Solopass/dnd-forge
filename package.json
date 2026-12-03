@@ -12,7 +12,8 @@
     "content:gaps": "bun run scripts/content-tool.ts gaps",
     "content:patch": "bun run scripts/content-tool.ts patch",
     "content:apply-fixes": "bun run scripts/content-tool.ts apply-fixes",
-    "version:bump": "bun run scripts/bump-version.ts"
+    "version:bump": "bun run scripts/bump-version.ts",
+    "table": "bun run tools/table-cli/src/cli.ts"
   },
   "dependencies": {
     "dexie": "^4.0.10",

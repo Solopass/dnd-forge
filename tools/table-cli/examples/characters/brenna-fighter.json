@@ -1,0 +1,162 @@
+{
+  "id": "char-cli-brenna",
+  "name": "Brenna Ashford",
+  "ruleset": "2014",
+  "species": "Human",
+  "background": "Soldier",
+  "classes": [
+    {
+      "className": "Fighter",
+      "subclassName": "Champion",
+      "level": 3,
+      "hitDie": 10,
+      "casterProgression": "none"
+    }
+  ],
+  "baseAbilities": {
+    "str": 15,
+    "dex": 13,
+    "con": 14,
+    "int": 10,
+    "wis": 12,
+    "cha": 8
+  },
+  "bonusAbilities": {
+    "str": 1,
+    "dex": 0,
+    "con": 1,
+    "int": 0,
+    "wis": 0,
+    "cha": 0
+  },
+  "saveProficiencies": [
+    "str",
+    "con"
+  ],
+  "skillProficiencies": {
+    "acrobatics": 0,
+    "animal_handling": 0,
+    "arcana": 0,
+    "athletics": 1,
+    "deception": 0,
+    "history": 0,
+    "insight": 0,
+    "intimidation": 1,
+    "investigation": 0,
+    "medicine": 0,
+    "nature": 0,
+    "perception": 1,
+    "performance": 0,
+    "persuasion": 0,
+    "religion": 0,
+    "sleight_of_hand": 0,
+    "stealth": 0,
+    "survival": 0
+  },
+  "hp": {
+    "current": 31,
+    "max": 31,
+    "temp": 0
+  },
+  "deathSaves": {
+    "successes": 0,
+    "failures": 0
+  },
+  "exhaustion": 0,
+  "inspiration": false,
+  "conditions": [],
+  "defenses": {
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": []
+  },
+  "resources": [],
+  "items": [
+    {
+      "id": "srd14-wpn-longsword",
+      "name": "Longsword",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "weapon",
+      "entries": [
+        "Longsword"
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-wpn-longsword",
+          "name": "Longsword",
+          "type": "attack",
+          "actionEconomy": "action",
+          "attackAbility": "str",
+          "attackBonusFormula": "@mod+@prof",
+          "damageFormula": "1d8+@mod",
+          "damageType": "slashing"
+        }
+      ],
+      "weight": 3,
+      "equipped": true
+    },
+    {
+      "id": "srd14-wpn-javelin",
+      "name": "Javelin",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "weapon",
+      "entries": [
+        "Javelin"
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-wpn-javelin",
+          "name": "Javelin",
+          "type": "attack",
+          "actionEconomy": "action",
+          "attackAbility": "str",
+          "attackBonusFormula": "@mod+@prof",
+          "damageFormula": "1d6+@mod",
+          "damageType": "piercing",
+          "description": "Thrown weapon attack, range 30/120 ft."
+        }
+      ],
+      "weight": 2,
+      "equipped": true
+    },
+    {
+      "id": "srd14-arm-chain-mail",
+      "name": "Chain Mail",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "armor",
+      "entries": [
+        "Chain Mail"
+      ],
+      "activities": [],
+      "weight": 55,
+      "acFormula": {
+        "base": 16,
+        "dexCap": 0
+      },
+      "equipped": true
+    },
+    {
+      "id": "srd14-arm-shield",
+      "name": "Shield",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "shield",
+      "entries": [
+        "Shield"
+      ],
+      "activities": [],
+      "weight": 6,
+      "acFlatBonus": 2,
+      "equipped": true
+    }
+  ],
+  "overrides": {},
+  "details": {
+    "alignment": "Lawful good",
+    "traits": "Blunt veteran who protects the party first and jokes about it later.",
+    "appearance": "Scarred human woman in battered chain mail."
+  }
+}

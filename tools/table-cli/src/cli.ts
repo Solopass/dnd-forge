@@ -1,0 +1,221 @@
+#!/usr/bin/env bun
+/**
+ * Sidereroll table CLI: joins a Live Table as a player seat (an AI player, or a JSON-lines seat for a person or script).
+ *   table join "<invite link or DFO2 code>" --character <sheet.json | DFC1 code> [--name N] [--ai MODEL | --manual]
+ *   table seats <table.json>
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+import { AiPlayer } from './ai-player';
+import { loadCharacter } from './character';
+import { createFakeLlm } from './fake-llm';
+import { DEFAULT_LLM_URL, createHttpLlm, type LlmClient } from './llm';
+import { runManual, type Json } from './manual';
+import { TableSeat } from './seat';
+import { createCliTransport } from './transport';
+import type { RawCharacterState } from '../../../src/types/character';
+
+export const DEFAULT_BASE = 'https://solopass.github.io/dnd-forge/';
+export const DEFAULT_MODEL = 'sol-fast';
+const CONNECT_TIMEOUT_MS = 15 * 60 * 1000;
+
+export interface SeatConfig {
+  invite: string;
+  character: RawCharacterState;
+  name?: string;
+  model?: string;
+  manual?: boolean;
+}
+
+export interface RunOptions {
+  base: string;
+  llmUrl: string;
+  fakeLlm: boolean;
+  noStun: boolean;
+  think: boolean;
+}
+
+export function replyLink(base: string, code: string): string {
+  const b = base.endsWith('/') || base.includes('#') ? base : `${base}/`;
+  return `${b}#reply=${code}`;
+}
+
+export const USAGE = `Sidereroll table CLI
+
+  bun run table join "<invite link or DFO2 code>" --character <sheet.json | DFC1 code> [options]
+  bun run table seats <table.json> [options]
+
+join options
+  --character X   a character JSON file (a Sidereroll sheet) or a DFC1 share code (required)
+  --name N        the name shown in the DM's player list (default: the character's name)
+  --ai MODEL      play with this model (default ${DEFAULT_MODEL}; for example sol-smart)
+  --manual        no AI: JSON lines on stdin/stdout (state, log, move, act, check, say, end)
+
+options for both
+  --base URL      page the #reply= link points to (default ${DEFAULT_BASE}; local dev: http://127.0.0.1:5198/)
+  --llm-url URL   model server, OpenAI style (default ${DEFAULT_LLM_URL})
+  --fake-llm      no model: a simple built-in player (for testing the table, no GPU)
+  --no-stun       skip the public STUN servers (same-computer or same-network tables)
+  --think         let the model think out loud first (default off: sol-fast then needs ~2 s a turn instead of ~15 s)
+
+table.json: { "base": "...", "llm": { "url": "..." }, "seats": [ { "name": "...", "join": "<invite>", "character": "path/or/DFC1", "model": "sol-fast", "manual": false } ] }
+The command prints one reply code (and a #reply= link) per seat: paste it into the DM's Live Table dialog.`;
+
+function parseFlags(argv: string[]): { positional: string[]; flags: Map<string, string | true> } {
+  const flags = new Map<string, string | true>();
+  const positional: string[] = [];
+  const boolFlags = new Set(['manual', 'fake-llm', 'no-stun', 'think', 'help']);
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const name = (eq > 0 ? a.slice(2, eq) : a.slice(2)).toLowerCase();
+      if (eq > 0) flags.set(name, a.slice(eq + 1));
+      else if (boolFlags.has(name)) flags.set(name, true);
+      else {
+        const next = argv[i + 1];
+        if (next === undefined || next.startsWith('--')) throw new Error(`--${name} needs a value`);
+        flags.set(name, next);
+        i++;
+      }
+    } else positional.push(a);
+  }
+  return { positional, flags };
+}
+
+const flagStr = (f: Map<string, string | true>, k: string): string | undefined => {
+  const v = f.get(k);
+  return typeof v === 'string' ? v : undefined;
+};
+
+export function seatConfigsFromFile(file: string): { seats: SeatConfig[]; base?: string; llmUrl?: string } {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw new Error(`Cannot read ${file}: ${(e as Error).message}`);
+  }
+  const obj = raw as { base?: unknown; llm?: { url?: unknown }; seats?: unknown };
+  if (typeof raw !== 'object' || raw === null || !Array.isArray(obj.seats) || obj.seats.length === 0) throw new Error(`${file} needs a non-empty "seats" list.`);
+  const dir = path.dirname(path.resolve(file));
+  const seats = (obj.seats as Array<Record<string, unknown>>).map((s, i): SeatConfig => {
+    const join = typeof s['join'] === 'string' ? s['join'].trim() : '';
+    if (!join || /^paste/i.test(join)) throw new Error(`Seat ${i + 1} in ${file}: put the DM's invite code or link in "join".`);
+    if (typeof s['character'] !== 'string') throw new Error(`Seat ${i + 1} in ${file}: "character" must be a file path or a DFC1 code.`);
+    return {
+      invite: join,
+      character: loadCharacter(s['character'], dir),
+      ...(typeof s['name'] === 'string' ? { name: s['name'] } : {}),
+      ...(typeof s['model'] === 'string' ? { model: s['model'] } : {}),
+      ...(s['manual'] === true ? { manual: true } : {}),
+    };
+  });
+  return {
+    seats,
+    ...(typeof obj.base === 'string' ? { base: obj.base } : {}),
+    ...(typeof obj.llm?.url === 'string' ? { llmUrl: obj.llm.url } : {}),
+  };
+}
+
+/** Joins every configured seat and keeps running until all are lost or the process is stopped. */
+export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise<void> {
+  const manualOnly = configs.length === 1 && configs[0]?.manual === true;
+  const stdoutJson = (obj: Json) => process.stdout.write(`${JSON.stringify(obj)}\n`);
+  const human = (line: string) => (manualOnly ? process.stderr.write(`${line}\n`) : process.stdout.write(`${line}\n`));
+  const transport = await createCliTransport(opts.noStun ? [] : undefined);
+  const llm: LlmClient = opts.fakeLlm ? createFakeLlm() : createHttpLlm(opts.llmUrl);
+  const seats: TableSeat[] = [];
+  const alive = new Set<TableSeat>();
+  let finish: () => void = () => {};
+  const allGone = new Promise<void>((r) => (finish = r));
+
+  for (const cfg of configs) {
+    const label = cfg.name ?? cfg.character.name;
+    const seat = new TableSeat({ character: cfg.character, transport, name: label, out: (l) => human(l) });
+    seats.push(seat);
+    alive.add(seat);
+    seat.on('lost', () => {
+      alive.delete(seat);
+      if (alive.size === 0) finish();
+    });
+    let code: string;
+    try {
+      code = await seat.accept(cfg.invite);
+    } catch (e) {
+      throw new Error(`${label}: cannot use that invite (${(e as Error).message})`);
+    }
+    human(`\n[${label}] reply code (paste it into the DM's Live Table dialog):\n${code}\n[${label}] or open / paste this link:\n${replyLink(opts.base, code)}`);
+    if (cfg.manual) {
+      const rl = readline.createInterface({ input: process.stdin });
+      stdoutJson({ event: 'reply', seat: label, code, link: replyLink(opts.base, code) });
+      void runManual(seat, rl, stdoutJson).then(() => seat.emit('lost', 'input ended'));
+    } else {
+      const model = cfg.model ?? DEFAULT_MODEL;
+      new AiPlayer(seat, { model, llm, thinking: opts.think, out: human });
+      human(`[${label}] AI player on ${opts.fakeLlm ? 'the built-in fake model' : `${model} at ${opts.llmUrl}`}; the DM sets Auto / Approve / Paused.`);
+    }
+  }
+
+  const timer = setTimeout(() => {
+    if (seats.some((s) => !s.connected)) {
+      human('Nobody finished the connection within 15 minutes: stopping. Invites last 10 minutes; make a new one.');
+      for (const s of seats) s.close();
+      finish();
+    }
+  }, CONNECT_TIMEOUT_MS);
+  const stop = () => {
+    for (const s of seats) s.close();
+    finish();
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+  await allGone;
+  clearTimeout(timer);
+  for (const s of seats) s.close();
+}
+
+export async function main(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv;
+  if (!command || command === 'help' || command === '--help') {
+    console.log(USAGE);
+    return command ? 0 : 1;
+  }
+  try {
+    const { positional, flags } = parseFlags(rest);
+    const base: string = flagStr(flags, 'base') ?? DEFAULT_BASE;
+    const llmUrl = flagStr(flags, 'llm-url') ?? DEFAULT_LLM_URL;
+    const common = { fakeLlm: flags.has('fake-llm'), noStun: flags.has('no-stun'), think: flags.has('think') };
+    if (command === 'join') {
+      const invite = positional[0];
+      const charSrc = flagStr(flags, 'character');
+      if (!invite || !charSrc) throw new Error('join needs an invite and --character (see: bun run table help).');
+      const character = loadCharacter(charSrc);
+      const ai = flagStr(flags, 'ai');
+      const manual = flags.has('manual');
+      if (manual && ai) throw new Error('Use --manual or --ai, not both.');
+      await runSeats(
+        [{ invite, character, ...(flagStr(flags, 'name') ? { name: flagStr(flags, 'name') as string } : {}), ...(ai ? { model: ai } : {}), ...(manual ? { manual: true } : {}) }],
+        { base, llmUrl, ...common }
+      );
+      return 0;
+    }
+    if (command === 'seats') {
+      const file = positional[0];
+      if (!file) throw new Error('seats needs a table.json file (see tools/table-cli/examples/two-goblin-hunters.json).');
+      const cfg = seatConfigsFromFile(file);
+      await runSeats(cfg.seats, { base: flagStr(flags, 'base') ?? cfg.base ?? DEFAULT_BASE, llmUrl: flagStr(flags, 'llm-url') ?? cfg.llmUrl ?? DEFAULT_LLM_URL, ...common });
+      return 0;
+    }
+    throw new Error(`Unknown command "${command}". Try: bun run table help`);
+  } catch (e) {
+    console.error(`table: ${(e as Error).message}`);
+    return 1;
+  }
+}
+
+if (import.meta.main) {
+  const code = await main(process.argv.slice(2));
+  // node-datachannel keeps native threads alive; exit explicitly
+  process.exit(code);
+}

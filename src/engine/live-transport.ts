@@ -115,9 +115,10 @@ class WebRtcLink implements LiveLink {
 
   constructor(
     private handlers: LiveLinkHandlers,
-    iceServers: RTCIceServer[]
+    iceServers: RTCIceServer[],
+    PeerConnection: typeof RTCPeerConnection
   ) {
-    this.pc = new RTCPeerConnection({ iceServers });
+    this.pc = new PeerConnection({ iceServers });
     this.pc.onconnectionstatechange = () => this.handlers.onState(mapConnectionState(this.pc.connectionState));
     this.pc.ondatachannel = (ev: RTCDataChannelEvent) => this.attach(ev.channel);
   }
@@ -224,9 +225,29 @@ export function classifyCandidateTypes(local: string, remote: string): LivePathK
   return 'unknown';
 }
 
-export function createWebRtcTransport(getIceServers: () => RTCIceServer[] = () => buildIceServers()): LiveTransport {
+export interface WebRtcTransportOptions {
+  /** A WebRTC implementation to use instead of the browser's (the table CLI passes node-datachannel's polyfill). */
+  RTCPeerConnection?: typeof RTCPeerConnection;
+  /** ICE servers, or a function read each time a link is made (the TURN field can change). */
+  iceServers?: RTCIceServer[] | (() => RTCIceServer[]);
+}
+
+/** `createWebRtcTransport()` uses the browser's RTCPeerConnection; a function argument is the old form of `{ iceServers }`. */
+export function createWebRtcTransport(opts: WebRtcTransportOptions | (() => RTCIceServer[]) = {}): LiveTransport {
+  const o: WebRtcTransportOptions = typeof opts === 'function' ? { iceServers: opts } : opts;
+  const resolveCtor = (): typeof RTCPeerConnection | undefined =>
+    o.RTCPeerConnection ?? (typeof RTCPeerConnection !== 'undefined' ? RTCPeerConnection : undefined);
+  const getIceServers = (): RTCIceServer[] => {
+    const given = o.iceServers;
+    if (typeof given === 'function') return given();
+    return given ?? buildIceServers();
+  };
   return {
-    isSupported: () => typeof RTCPeerConnection !== 'undefined',
-    createLink: (handlers) => new WebRtcLink(handlers, getIceServers()),
+    isSupported: () => resolveCtor() !== undefined,
+    createLink: (handlers) => {
+      const Ctor = resolveCtor();
+      if (!Ctor) throw new Error('WebRTC is not available here.');
+      return new WebRtcLink(handlers, getIceServers(), Ctor);
+    },
   };
 }

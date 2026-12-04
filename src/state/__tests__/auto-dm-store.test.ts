@@ -31,7 +31,7 @@ function latestEncounter(s: Seat): CombatEncounterState | null {
 }
 
 /** A pretend AI seat: claims its token, hits the nearest living monster on its turn, ends the turn. */
-function pump(sim: SimSeat, index: number) {
+function pump(sim: SimSeat, index: number, initiativeRolled: boolean) {
   const enc = latestEncounter(sim.seat);
   if (!enc) return;
   const token = enc.combatants.find((c) => c.kind === 'pc' && c.name === sim.name);
@@ -42,6 +42,9 @@ function pump(sim: SimSeat, index: number) {
     s.broadcast({ type: 'claim_token', senderId: s.senderId, senderName: sim.name, combatantId: token.id });
     return;
   }
+  // Like a real seat, wait until the DM has rolled initiative. Before that the order is provisional: a seat that acts on
+  // "round 1, slot 2" and later lands in slot 2 again would already count that turn as done (and the table would wait for it).
+  if (!initiativeRolled) return;
   const active = enc.combatants[enc.activeTurnIndex];
   if (!active || active.id !== token.id || token.hp.current <= 0) return;
   const key = `${enc.round}:${enc.activeTurnIndex}`;
@@ -103,7 +106,8 @@ describe('Auto-DM in the store (skirmish with simulated seats)', () => {
       });
     }
 
-    const pumpTimer = setInterval(() => sims.forEach((s, i) => pump(s, i)), 10);
+    const rolled = () => h.result.current.consoleLines.some((l) => l.text.startsWith('Rolled Initiative for all combatants'));
+    const pumpTimer = setInterval(() => sims.forEach((s, i) => pump(s, i, rolled())), 10);
     try {
       await waitFor(() => expect(['finished', 'stopped']).toContain(h.result.current.autoDm?.status), { timeout: 80_000, interval: 200 });
     } finally {

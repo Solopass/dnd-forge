@@ -618,6 +618,8 @@ describe('useSheetStore characterization', () => {
 
   it('stepCombatTurn advances the active turn and wraps into a new round', async () => {
     const h = await setup();
+    // the goblin's initiative is a d20; a roll above the PC's 16 sorts it first and keeps the PC active at index 1
+    vi.spyOn(Math, 'random').mockReturnValue(0); // d20 = 1
     act(() => h.result.current.addMonsterToEncounter('Goblin', 15, 7, 0));
     expect(h.result.current.encounter.round).toBe(1);
     expect(h.result.current.encounter.activeTurnIndex).toBe(0);

@@ -93,7 +93,6 @@ interface Run {
   errors: string[];
   timer: ReturnType<typeof setInterval> | null;
   busy: boolean;
-  baselineCharIds: Set<string>;
   baselineRawCharId: string;
   monsterIds: Map<string, string[]>;
   spawnTries: number;
@@ -297,7 +296,8 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
             break;
           }
           case 'party': {
-            const ids = live.current.core.characterList.map((c) => c.id).filter((id) => !run.baselineCharIds.has(id));
+            const sharedIds = live.current.core.sharedCharIdsRef.current;
+            const ids = live.current.core.characterList.map((c) => c.id).filter((id) => sharedIds.has(id));
             d.addPartyToEncounter(ids);
             // the first shared sheet became the active one; put the DM's own back so no seat's sheet is a special case
             if (run.baselineRawCharId && live.current.core.rawChar.id !== run.baselineRawCharId) await d.switchCharacter(run.baselineRawCharId);
@@ -430,7 +430,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       const enc = encounterRef.current;
       const now = Date.now();
       const peers = aiPeers();
-      const shared = c.characterList.filter((ch) => !run.baselineCharIds.has(ch.id)).length;
+      const shared = c.characterList.filter((ch) => c.sharedCharIdsRef.current.has(ch.id)).length;
       run.state = reduceAutoDm(run.state, {
         type: 'sync',
         encounter: enc,
@@ -487,6 +487,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         return;
       }
       const c = live.current.core;
+      c.sharedCharIdsRef.current.clear(); // the party is the sheets the seats share from now on
       const opts = { tickMs: options.tickMs ?? 250, pcTimeoutMs: options.pcTimeoutMs ?? 90_000, autoApproveMs: options.autoApproveMs ?? scenario.autoApproveMs };
       const campaignName = `Auto-DM ${scenario.id} ${new Date().toISOString().slice(0, 10)}`;
       const run: Run = {
@@ -499,7 +500,6 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         errors: [],
         timer: null,
         busy: true,
-        baselineCharIds: new Set(c.characterList.map((x) => x.id)),
         baselineRawCharId: c.rawChar.id,
         monsterIds: new Map(),
         spawnTries: 0,

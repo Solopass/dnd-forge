@@ -417,9 +417,14 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   );
 
   const importSingleCharacter = useCallback(
-    async (incoming: RawCharacterState) => {
+    /**
+     * `replaceSameId`: a sheet shared over Live Table replaces the earlier copy with the same id (a player
+     * re-sharing their sheet), so its token keeps matching the player's character. File imports keep both.
+     */
+    async (incoming: RawCharacterState, opts: { replaceSameId?: boolean } = {}) => {
       const idCollision = characterList.some((c) => c.id === incoming.id);
-      const targetChar: RawCharacterState = idCollision
+      const replace = idCollision && opts.replaceSameId === true;
+      const targetChar: RawCharacterState = idCollision && !replace
         ? {
             ...structuredClone(incoming),
             id: `char-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
@@ -427,11 +432,11 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
           }
         : structuredClone(incoming);
       await saveCharacter(targetChar);
-      setCharacterList((prev) => [...prev, targetChar]);
+      setCharacterList((prev) => (replace ? prev.map((c) => (c.id === targetChar.id ? targetChar : c)) : [...prev, targetChar]));
       setRawChar(targetChar);
       setPendingConcDc(null);
-      appendLog(`Imported character "${targetChar.name}".`, 'info');
-      pushToast(`Imported character: ${targetChar.name}`, 'info');
+      appendLog(`${replace ? 'Updated' : 'Imported'} character "${targetChar.name}".`, 'info');
+      pushToast(`${replace ? 'Updated' : 'Imported'} character: ${targetChar.name}`, 'info');
     },
     [characterList, appendLog, pushToast]
   );

@@ -329,7 +329,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'character_share') {
-      void importSingleCharacter(msg.character);
+      core.sharedCharIdsRef.current.add(msg.character.id);
+      void importSingleCharacter(msg.character, { replaceSameId: true });
       return;
     }
 

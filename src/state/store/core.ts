@@ -194,6 +194,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   /** Set by the Auto-DM slice (test-only): the `#autodm=<scenario>` fragment asks it to start. */
   const autoDmStartRef = useRef<(scenarioId: string) => void>(() => {});
 
+  /** Ids of characters received through Live Table `character_share` since the page loaded (the Auto-DM builds its party from these). */
+  const sharedCharIdsRef = useRef<Set<string>>(new Set());
+
   const rawCharRef = useRef(rawChar);
 
   rawCharRef.current = rawChar;
@@ -805,6 +808,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     sessionMarkerRef,
     turnDoneRef,
     autoDmStartRef,
+    sharedCharIdsRef,
     recordUndoSnapshot,
     houseRules,
     setHouseRules,

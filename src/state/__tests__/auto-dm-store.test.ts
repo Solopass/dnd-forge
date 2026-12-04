@@ -113,7 +113,7 @@ describe('Auto-DM in the store (skirmish with simulated seats)', () => {
     expect(run?.status).toBe('finished');
     const report = run?.report;
     expect(report?.scenario).toBe('skirmish');
-    expect(report?.invariantFailures).toEqual([]);
+    expect((report?.invariantFailures ?? []).map((f) => `step ${f.step} ${f.invariant}: ${f.message}`)).toEqual([]);
     expect(report?.errors).toEqual([]);
     expect(report?.timeouts).toBe(0);
     expect(report?.replaySessionId).toBeTruthy();

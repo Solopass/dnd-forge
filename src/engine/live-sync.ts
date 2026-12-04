@@ -41,6 +41,10 @@ export const AI_MODES: readonly AiMode[] = ['auto', 'approve', 'paused'];
 /** What kind of program sits at a seat. Absent means a browser. */
 export type LiveClientKind = 'browser' | 'cli';
 
+/** Why the host told a seat something (`seat_notice`). */
+export const SEAT_NOTICE_CODES = ['move_refused', 'action_refused', 'claim_refused', 'claim_ok'] as const;
+export type SeatNoticeCode = (typeof SEAT_NOTICE_CODES)[number];
+
 export const AI_ACTION_TYPES = ['activity', 'dash', 'dodge', 'disengage', 'help', 'none'] as const;
 /** A small, validated description of what an AI seat wants to do on its turn. */
 export interface AiProposalAction {
@@ -119,6 +123,21 @@ export type LiveTableMessageBody =
       senderId: string;
       seatId: string;
       mode: AiMode;
+    }
+  | {
+      /** Host-only; sent with `sendTo`. Tells one seat why the host dropped something it sent (or that a claim worked). Dropped unless `to` is this player. */
+      type: 'seat_notice';
+      senderId: string;
+      to: string;
+      code: SeatNoticeCode;
+      message: string;
+    }
+  | {
+      /** A player says their turn is over. For the DM only: never relayed. The host accepts it only from the seat whose claimed token is the active combatant (it then stamps `senderId` with the seat id). */
+      type: 'turn_done';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
     }
   | {
       /** An AI seat's proposed turn, for the DM only. Never relayed; a player's app never receives it. On the host `senderId` is the seat id. */
@@ -459,6 +478,8 @@ export interface LiveSessionOptions {
   /** What this client is; sent in `hello`. Leave out for a browser. */
   client?: LiveClientKind;
   onEvent?: (event: LiveSessionEvent) => void;
+  /** Host: the id of the combatant whose turn it is now (the app reads it from the encounter). Used to check `turn_done`. */
+  activeCombatantId?: () => string | null;
 }
 
 interface InviteRecord {
@@ -510,6 +531,7 @@ export class LiveTableSession {
   readonly senderId: string;
   readonly playerId: string;
   private client: LiveClientKind | undefined;
+  private activeCombatantId: (() => string | null) | undefined;
   private role: LiveTableRole = 'idle';
   private roomCode = '';
   private displayName = 'Adventurer';
@@ -538,6 +560,7 @@ export class LiveTableSession {
     this.senderId = `peer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     this.playerId = options.playerId || this.senderId;
     this.client = options.client;
+    this.activeCombatantId = options.activeCombatantId;
     this.onMessageCb = onMessage;
     this.onPeersChangeCb = onPeersChange;
     this.onEventCb = options.onEvent ?? (() => {});
@@ -692,15 +715,37 @@ export class LiveTableSession {
       const seat = this.seatOfLink(linkId);
       // a player may only act through the token they claimed (check before relaying!)
       const claimed = seat?.claimedTokenId ?? null;
-      if ((msg.type === 'token_light' || msg.type === 'token_move') && claimed !== msg.combatantId) return;
-      if ((msg.type === 'target_attack' || msg.type === 'target_save' || msg.type === 'target_heal') && claimed === null) return;
-      if (msg.type === 'target_buff' && claimed !== msg.sourceCombatantId) return;
+      if ((msg.type === 'token_light' || msg.type === 'token_move') && claimed !== msg.combatantId) {
+        this.notifySeat(seat, 'move_refused', claimed === null ? 'The move was ignored: you have not claimed a token yet.' : `The move was ignored: your claimed token is "${claimed}", not "${msg.combatantId}".`);
+        return;
+      }
+      if ((msg.type === 'target_attack' || msg.type === 'target_save' || msg.type === 'target_heal') && claimed === null) {
+        this.notifySeat(seat, 'action_refused', 'The action was ignored: you have not claimed a token yet.');
+        return;
+      }
+      if (msg.type === 'target_buff' && claimed !== msg.sourceCombatantId) {
+        this.notifySeat(seat, 'action_refused', `The effect was ignored: it must come from your claimed token${claimed ? ` "${claimed}"` : ''}.`);
+        return;
+      }
       if (msg.type === 'claim_token' && seat) {
         const holder = this.connectedHolderOf(msg.combatantId, seat.seatId);
         if (holder) {
           this.emitEvent({ type: 'claim_refused', seatId: seat.seatId, name: seat.name, combatantId: msg.combatantId });
+          this.notifySeat(seat, 'claim_refused', `The claim was refused: "${msg.combatantId}" is held by ${holder.name}.`);
           return;
         }
+      }
+      if (msg.type === 'turn_done') {
+        // only the player whose token is the active combatant may end the turn; the DM gets it stamped with the seat id
+        if (!seat) return;
+        const active = this.activeCombatantId?.() ?? null;
+        if (claimed === null || claimed !== msg.combatantId || active !== msg.combatantId) {
+          this.notifySeat(seat, 'action_refused', 'End turn ignored: it is not your turn.');
+          return;
+        }
+        seat.lastSeen = Date.now();
+        this.onMessageCb({ ...msg, senderId: seat.seatId });
+        return;
       }
       if (msg.type === 'ai_proposal') {
         // only an AI seat (said so in its hello) may propose, and the host stamps the seat id itself (a seat cannot speak as another)
@@ -715,6 +760,7 @@ export class LiveTableSession {
         if (msg.type === 'claim_token') {
           seat.claimedTokenId = msg.combatantId;
           this.emitPeers();
+          this.notifySeat(seat, 'claim_ok', `Token "${msg.combatantId}" is yours.`);
         }
       }
     }
@@ -738,6 +784,9 @@ export class LiveTableSession {
 
     // AI seat control: only the addressed seat's app gets ai_control / ai_decision; a proposal only ever reaches the DM's app
     if (msg.type === 'ai_proposal' && this.role !== 'host') return;
+    // a notice is for one seat; a turn end only ever reaches the DM's app
+    if (msg.type === 'seat_notice' && !this.aiMessageIsForMe(msg.to, linkId !== undefined)) return;
+    if (msg.type === 'turn_done' && this.role !== 'host') return;
     if ((msg.type === 'ai_control' || msg.type === 'ai_decision') && !this.aiMessageIsForMe(msg.type === 'ai_control' ? msg.seatId : msg.to, linkId !== undefined)) return;
 
     // a dealt card is only ever handed to the player it is addressed to (BroadcastChannel rooms deliver everything to every tab)
@@ -820,6 +869,12 @@ export class LiveTableSession {
     if (this.role !== 'player') return false;
     // over a direct link the message can only be for this client; a shared BroadcastChannel room reaches every tab
     return overLink || to === this.playerId || to === this.senderId;
+  }
+
+  /** Host: tells one seat why something it sent was dropped (or that its claim worked). Sent to that seat only. */
+  private notifySeat(seat: Seat | undefined, code: SeatNoticeCode, message: string): void {
+    if (!seat || this.role !== 'host') return;
+    this.sendTo(seat.seatId, { type: 'seat_notice', senderId: this.senderId, to: seat.seatId, code, message });
   }
 
   private sendAiControl(seat: Seat): boolean {

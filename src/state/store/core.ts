@@ -185,6 +185,12 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   /** Set by the replay slice: a player opens or closes their own session when the DM's `session_marker` arrives. */
   const sessionMarkerRef = useRef<(msg: Extract<LiveTableMessage, { type: 'session_marker' }>) => void>(() => {});
 
+  /**
+   * Host: called when the seat holding the active token sends `turn_done` (the engine already checked the seat).
+   * Normal play only logs it and the DM passes the turn; a later Auto-DM replaces this handler to advance the turn.
+   */
+  const turnDoneRef = useRef<(info: { seatId: string; name: string; combatantId: string }) => void>(() => {});
+
   const rawCharRef = useRef(rawChar);
 
   rawCharRef.current = rawChar;
@@ -794,6 +800,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     campaignIdRef,
     replaySessionRef,
     sessionMarkerRef,
+    turnDoneRef,
     recordUndoSnapshot,
     houseRules,
     setHouseRules,

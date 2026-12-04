@@ -234,6 +234,21 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
+    if (msg.type === 'seat_notice') {
+      // the host answers a refused move/action/claim; claim_ok is only for CLI seats, so a browser stays quiet
+      if (msg.code !== 'claim_ok') tell(msg.message, 'warn');
+      return;
+    }
+
+    if (msg.type === 'turn_done') {
+      if (role !== 'host') return;
+      // senderId is the seat id (the session stamps it); the session already checked that it is the active token's seat
+      const name = encounterRef.current.combatants.find((c) => c.id === msg.combatantId)?.name ?? msg.senderName;
+      appendLog(`${name} ended their turn.`, 'info');
+      core.turnDoneRef.current({ seatId: msg.senderId, name, combatantId: msg.combatantId });
+      return;
+    }
+
     if (msg.type === 'session_marker') {
       core.sessionMarkerRef.current(msg);
       return;
@@ -593,6 +608,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         {
           playerId: getOrCreateLivePlayerId(),
           onEvent: (event) => onLiveEventRef.current(event),
+          activeCombatantId: () => encounterRef.current.combatants[encounterRef.current.activeTurnIndex]?.id ?? null,
           // read at link-creation time, so a TURN server saved in the dialog applies to the next invite
           transport: createWebRtcTransport(() => buildIceServers(getStoredTurn())),
         }
@@ -937,6 +953,16 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     [liveStatus.role, rawChar.name, appendLog]
   );
 
+  /** Player: tells the DM this turn is over (the host only accepts it from the seat whose token is the active one). */
+  const endMyTurn = useCallback(() => {
+    const session = liveSessionRef.current;
+    const enc = encounterRef.current;
+    const active = enc.combatants[enc.activeTurnIndex];
+    if (!session || session.getState().role !== 'player' || !active || active.id !== core.claimedTokenId) return;
+    session.broadcast({ type: 'turn_done', senderId: session.senderId, senderName: rawChar.name, combatantId: active.id });
+    appendLog(`You ended ${active.name}'s turn.`, 'info');
+  }, [rawChar.name, appendLog]);
+
   const sendRollRequestToPeers = useCallback(
     (label: string, kind: 'check' | 'save', abilityOrSkill: string, dc?: number) => {
       const session = liveSessionRef.current;
@@ -1030,6 +1056,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     kickPlayer,
     shareActiveCharacterToPeers,
     claimCombatantToken,
+    endMyTurn,
     sendRollRequestToPeers,
     decideAiProposal,
     setAiSeatMode,

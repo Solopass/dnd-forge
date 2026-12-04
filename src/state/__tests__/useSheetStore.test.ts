@@ -160,6 +160,7 @@ describe('useSheetStore characterization', () => {
         "effectiveCompendium",
         "encounter",
         "encounterList",
+        "endMyTurn",
         "endSession",
         "enterWildShape",
         "exportContentFixes",

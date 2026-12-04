@@ -151,6 +151,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     liveStatus: core.liveStatus,
     claimedTokenId: core.claimedTokenId,
     claimCombatantToken: liveTable.claimCombatantToken,
+    endMyTurn: liveTable.endMyTurn,
     aiProposals: core.aiProposals,
     decideAiProposal: liveTable.decideAiProposal,
     setAiSeatMode: liveTable.setAiSeatMode,

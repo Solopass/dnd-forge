@@ -3,7 +3,7 @@
  * Everything that arrives from a peer is untrusted; `parseLiveTableMessage` is the only door in.
  * Pure engine file: no React, no storage, no network.
  */
-import { AI_ACTION_TYPES, AI_MODES, isValidRawCharacter } from './live-sync';
+import { AI_ACTION_TYPES, AI_MODES, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
 import type { AiMode, AiProposalAction, LiveTableMessage } from './live-sync';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
 import { isHealthBand, standInHpForBand } from './live-redact';
@@ -30,6 +30,7 @@ const AI_SUMMARY_MAX = 500;
 const AI_ID_MAX = 80;
 const AI_NOTE_MAX = 300;
 const AI_COORD_MAX = 500;
+const NOTICE_MAX = 300;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.length <= max ? v : null);
@@ -277,6 +278,18 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const mode = AI_MODES.find((m): m is AiMode => m === raw['mode']);
       if (seatId === null || seatId === '' || !mode) return null;
       return { type, ...base, seatId, mode };
+    }
+    case 'seat_notice': {
+      const to = str(raw['to'], ID_MAX);
+      const message = str(raw['message'], NOTICE_MAX);
+      const code = SEAT_NOTICE_CODES.find((c) => c === raw['code']);
+      if (to === null || to === '' || message === null || message === '' || !code) return null;
+      return { type, ...base, to, code, message };
+    }
+    case 'turn_done': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      if (senderName === null || combatantId === null || combatantId === '') return null;
+      return { type, ...base, senderName, combatantId };
     }
     case 'ai_proposal': {
       const proposalId = str(raw['proposalId'], AI_ID_MAX);
@@ -589,6 +602,7 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'card_dealt',
   'ai_control',
   'ai_decision',
+  'seat_notice',
   'snapshot',
   'kick',
 ]);

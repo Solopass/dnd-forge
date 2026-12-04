@@ -528,6 +528,18 @@ export function checkDecision(view: TurnView, d: TurnDecision): CheckResult {
       }
       targets.push(t);
     }
+    if (extraIds.length === 0) {
+      // The model named only the main target (it often ignores targetIds even when the prompt spells it out). An area
+      // hits everything inside it, so the rules fill in every visible standing foe the area catches; allies are left out.
+      const caught = enc.combatants
+        .filter((c) => c.id !== me.id && c.id !== target.id && isFoe(c) && !c.hidden && !isDown(c) && canSee(me, at, c, enc) && (inside(c) ?? Infinity) <= area.sizeFeet)
+        .sort((a, b) => (inside(a) ?? 0) - (inside(b) ?? 0))
+        .slice(0, MAX_AREA_TARGETS - 1);
+      if (caught.length > 0) {
+        targets.push(...caught);
+        notes.push(`${activity.name} also catches ${caught.map((c) => c.name).join(', ')} (added by the rules)`);
+      }
+    }
   }
   out.action.targetId = target.id;
   if (targets.length > 1) out.action.targetIds = targets.map((t) => t.id);

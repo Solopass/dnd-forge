@@ -309,6 +309,15 @@ describe('area actions (several targets)', () => {
     expect(summarizeDecision(view, r.decision)).toBe('Pip Quillfeather: Burning Hands on Goblin 1, Goblin 2');
   });
 
+  test('an area action that names only its main target gets every other foe inside the area added by the rules', () => {
+    // seen in a real run: the model wrote only targetId for Burning Hands although the prompt listed the full answer
+    const view = viewOf(pipSheet(), packEncounter([{ id: 'wolf-9', x: 9, y: 7 }]));
+    const r = checkDecision(view, { action: { type: 'activity', activityId: 'act-srd14-spl-burning-hands', targetId: 'goblin-1' } });
+    if (!r.ok) throw new Error(`rejected: ${r.error.code} ${r.error.message}`);
+    expect(r.decision.action.targetIds).toEqual(['goblin-1', 'goblin-2']); // wolf 9 is outside the cone
+    expect(r.decision.notes?.join(' ')).toContain('also catches Goblin 2 (added by the rules)');
+  });
+
   test('outside_area: an extra target beyond the cone, with the real numbers and who is inside', () => {
     const view = viewOf(pipSheet(), packEncounter([{ id: 'wolf-9', x: 9, y: 7 }]));
     const r = rejected(checkDecision(view, burn(['goblin-1', 'wolf-9', 'goblin-2'])));

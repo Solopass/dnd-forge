@@ -12,6 +12,8 @@ From the repo root (not from this folder):
 bun install --cwd tools/table-cli                                  # once
 bun run table join "<invite link or DFO2 code>" --character tools/table-cli/examples/characters/brenna-fighter.json
 bun run table seats tools/table-cli/examples/two-goblin-hunters.json
+bun run table playtest --scenario skirmish --seats 2 --base http://127.0.0.1:5198/   # Auto-DM runs, see "Playtest"
+bun run table review tools/table-cli/runs/<run>                                      # report.md from a recorded run
 ```
 
 The DM makes an invite in **Live Table** (host, "Invite a player"). The command prints a **reply code** and a `#reply=` link; paste either into the DM's Live Table dialog. Options:
@@ -40,6 +42,31 @@ The DM makes an invite in **Live Table** (host, "Invite a player"). The command 
 
 The process runs until you press Ctrl+C, the DM removes the seat, or the DM's connection is lost for good. It gives up if no connection is made within 15 minutes (invites last 10).
 
+## Playtest
+
+`playtest` is the seat side of an **Auto-DM** run (`#autodm=<scenario>` in the app, a test tool: see "AI playtesting" in `docs/USER_GUIDE.md`). A driver (a person, or Claude in the browser pane) does this:
+
+1. Start the app (`bun run dev`, 127.0.0.1:5198) and run `bun run table playtest --scenario skirmish --seats 2 --base http://127.0.0.1:5198/ [--run NAME] [--fake-llm] [--inject-errors]`. It checks the scenario id, picks the example characters (Brenna the fighter, then Pip the wizard: `--seats` is 1 or 2) and prints the address to open, `<base>#autodm=<scenario>`.
+2. Open that address. The Auto-DM banner shows one invite per seat (the inputs `[data-autodm-invite="N"]`).
+3. Give the invites to the command on **stdin, all at once**: one per line, or the whole copied banner text. Every `DFO1:` / `DFO2:` code found is used, in order: seat N gets invite N, repeats are ignored. Or put them in a file and pass `--invites-file <path>` (no stdin). It stops reading as soon as it has `--seats` codes followed by a line break (or at end of input).
+4. It prints one line per seat, `REPLY N: DFA2:...` (and `REPLY_LINK N: <base>#reply=...`). Paste reply N into `[data-autodm-reply="N"]` and press `[data-autodm-reply-submit="N"]`.
+5. The seats play (the Auto-DM sets each seat's Auto / Approve mode) until the Auto-DM ends the session (a `session_marker` end) or every link is lost; then the command waits a moment, writes `tools/table-cli/runs/<run>/report.md` (the `review` below) and prints it. `--dm <file>` merges an Auto-DM JSON report into it if the file exists at that time; or run `review --dm <file>` afterwards with the report downloaded from the banner (banner `[data-autodm-report]`).
+
+| Option | Meaning |
+|---|---|
+| `--scenario ID` | `skirmish`, `spells-and-saves`, `dark-dungeon`, `table-tools` or `last-stand` (required). |
+| `--seats N` | 1 or 2 (default 2). |
+| `--model M` | Model for every seat (default `sol-fast`). |
+| `--run NAME` | Trace folder name (default: a timestamp). |
+| `--base URL` | The app address (default the GitHub Pages site; local: `http://127.0.0.1:5198/`). |
+| `--fake-llm` | The built-in heuristic player instead of a model. |
+| `--inject-errors` | Each seat's first model answer is replaced by a bad action: an attack on a foe out of reach (no move) so the rules check says `out_of_range`, or on an unknown id (`unknown_target`) when every foe is in reach. The trace then shows the rejection, the retry with the reason, and a valid action. Works with `--fake-llm` and a real model. |
+| `--invites-file F` | Read the invites from a file instead of stdin. |
+| `--dm F` | Merge this Auto-DM report JSON into `report.md` if the file exists when the run ends. |
+| `--llm-url`, `--think`, `--no-stun` | As for `join`. |
+
+If not every seat connects within 15 minutes it stops (invites last 10 minutes). Ctrl+C also stops it and still writes the report.
+
 ## Run traces and review
 
 Every AI seat writes a JSON-lines trace to `tools/table-cli/runs/<run>/<seat>.jsonl` (git-ignored). A `turn` line holds the round and turn key, the compact turn view, each model call (prompt, model, seed, settings, raw reply, time), every rejection (code, message, who: rules, model, host or DM), the retry count, the final action, the messages sent, host notices and roll results. Other lines: `session_start`, `connection`, `roll_request`, `chat_reply`, `log` (public roll/chat lines), `error` and `anomaly`. Handshake codes and anything named like a credential are scrubbed; the TURN credential never reaches a trace.
@@ -60,7 +87,33 @@ writes `<run>/report.md`: per seat (turns, valid first try, retries, fallbacks b
 - **Doing it:** `token_move`, then `target_attack` / `target_save` exactly as the browser sends them (so the DM's table rolls and applies damage), or a `roll` card for self-targeted actions. A spoken line becomes a `chat`.
 - **Roll requests** from the DM are rolled at once (a skill, ability check or save), without the model, unless paused.
 - **Chat:** a line that names the character gets one short in-character reply, at most one per 30 s (not while paused).
-- The DM has to pass the turn on: the protocol has no end-turn message.
+- **Ending the turn:** after its play (and a short wait for the host to refuse it) the seat sends `turn_done` for its token. The host accepts it only from the seat whose token is the active combatant and shows "<name> ended their turn"; it does not advance the turn by itself (the Auto-DM does, a human DM passes it on).
+- **Host notices:** the host answers a dropped move, action or claim with a `seat_notice` (`move_refused`, `action_refused`, `claim_refused`, `claim_ok`). A refused move or action goes back to the model once with the reason (the trace marks it `host`); every notice is a `notice` line in the trace and the anomaly monitor reports it as `host_notice`.
+- **Death saves:** a seat at 0 HP on its turn makes no model call: it rolls a death save (10 or more succeeds, 1 counts as two failures, 20 brings it back to 1 HP), sends it as a roll card, then ends the turn. Stable or dead characters just end the turn.
+
+### Error codes
+
+One list for the program's own check, manual mode and the trace. The text carries the real numbers; the model gets the message, a hint and the valid options in the next prompt.
+
+| Code | Meaning |
+|---|---|
+| `unknown_activity` | The action id is not on the sheet. |
+| `needs_target` | The action needs a `targetId` and none was given. |
+| `unknown_target` | No creature with that id that can be targeted. |
+| `hidden_target` | The creature is hidden or not one the seat can see. |
+| `self_target` | The action cannot target the caster. |
+| `ally_target` | The target is an ally. |
+| `target_down` | The target is already down. |
+| `not_visible` | The target is not visible from where the token would stand. |
+| `out_of_range` | The target is farther than the action reaches from where the token ends up (message: "Goblin 1 is 30 ft away; Longsword reaches 5 ft."). |
+| `no_slot` | The action's spell slot or charge is used up. |
+| `bad_json` | The reply was not the expected JSON. |
+| `cut_off` | The reply ran out of tokens (`length`). |
+| `timeout` | The model did not answer in 30 s, or the DM did not answer a proposal in 2 minutes. |
+| `model_error` | The model server failed, or the DM rejected the plan twice. |
+| `not_your_turn` | Manual mode: the token is not the active combatant. |
+
+A rejected answer gets one retry with the reason; a second failure becomes Dodge, and the trace keeps the first reason (`fallbackCode`).
 
 Not done: bonus actions, reactions, concentration, placing areas, Extra Attack, opportunity attacks.
 
@@ -82,7 +135,7 @@ Every command answers with `{"event":"result","ok":true|false,...}`.
 
 ## Tests
 
-`cd tools/table-cli && bun test`. Covers the prompt (snapshot), the schema and rules check (hidden or unknown target, ally, range, speed, walls, Dash), the model client (seed, schema, `length`, timeout), a host `LiveTableSession` with two CLI seats on the engine's `FakeNetwork` (join, claim, auto turns, approve and wait, rejection to Dodge, timeout to Dodge, paused, roll requests, chat, model failure and retry), the manual commands, and a real node-datachannel loopback that skips itself if the native module cannot load.
+`cd tools/table-cli && bun test`. Covers the prompt (snapshot), the schema and rules check (hidden or unknown target, ally, range, speed, walls, Dash), the model client (seed, schema, `length`, timeout), a host `LiveTableSession` with two CLI seats on the engine's `FakeNetwork` (join, claim, auto turns, approve and wait, rejection to Dodge, timeout to Dodge, paused, roll requests, chat, model failure and retry), the manual commands, and traces, the anomaly monitor and `review`, host notices and `turn_done`, the playtest invite extraction and stdin reading, `--inject-errors` (rejection, retry, valid action) and a whole `playtest` run on the fake network ending on the `session_marker`, and a real node-datachannel loopback that skips itself if the native module cannot load. Playtest needs a running app and cannot be tested end to end without one; the tests stand in a host session for the Auto-DM.
 
 ## Notes and results
 

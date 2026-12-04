@@ -462,7 +462,19 @@ A local AI can sit at your table like any remote player and play its own charact
 
 **Other behaviour.** When you send a roll prompt (a check or a save) the AI rolls it at once (not while paused). A chat line that names the character gets one short in-character reply, at most one every 30 seconds.
 
-**Limits.** Only plain actions: no bonus actions, reactions, concentration tracking, area placement (a cone or sphere targets one named creature), Extra Attack or opportunity attacks. A DM must pass the turn on (there is no end-turn message). If the model is cut off or too slow (30 s), the program retries once with a shorter question and then takes Dodge. A person or script can play a seat instead with `--manual` (JSON lines on stdin and stdout); see `tools/table-cli/README.md`.
+**Limits.** Only plain actions: no bonus actions, reactions, concentration tracking, area placement (a cone or sphere targets one named creature), Extra Attack or opportunity attacks. A seat tells the table when its turn is over (the host logs "<name> ended their turn"); a human DM still passes the turn on. If the model is cut off or too slow (30 s), the program retries once with a shorter question and then takes Dodge. A person or script can play a seat instead with `--manual` (JSON lines on stdin and stdout); see `tools/table-cli/README.md`.
+
+### AI playtesting
+
+A test tool, not a game mode: the **Auto-DM** plays the DM for AI seats so a whole fight can run with nobody at the controls, to find bugs. It exists only when the app is opened with `#autodm=<scenario>` in the address (for example `http://127.0.0.1:5198/#autodm=skirmish`); there is no button or setting for it, and the fragment is removed from the address once read. It always starts its own fresh campaign, so your own campaigns and encounters are never touched. It uses the normal DM actions (spawning monsters, moving tokens, rolling), not shortcuts.
+
+Scenarios: `skirmish` (2 AI players vs 3 goblins; one seat on Auto, one on Approve), `spells-and-saves` (casters vs a wolf pack), `dark-dungeon` (torches, a closed door, a hidden ambusher revealed in round 2), `table-tools` (roll requests, a dealt card, a whisper, a chat line naming an AI player) and `last-stand` (a strong foe, death saving throws).
+
+**Run one.** In a terminal in the repo: `bun run table playtest --scenario skirmish --seats 2 --base http://127.0.0.1:5198/`. It prints the address to open. The banner at the top of the app shows one invite per seat; give them to the command (paste them on its input, or `--invites-file`), paste each printed reply code into the banner's reply field for that seat, and the fight runs to its end. The banner has **Pause**, **Resume** and **Stop**. At the end it shows rounds, invariant failures, timeouts and errors, with **Copy report** and **Download report** (JSON). The command writes `tools/table-cli/runs/<run>/report.md` from the seats' traces; details in `tools/table-cli/README.md`.
+
+**What players see during it (and in any game).**
+- A player whose token is the active combatant gets an **End turn** button in the combat drawer; the DM sees "<name> ended their turn". It is ignored when it is not that player's turn.
+- When the host drops something a player sent (a move out of reach, an action it refused, a refused token claim), that player gets a toast with the reason instead of silence.
 
 ### Large maps and handouts
 

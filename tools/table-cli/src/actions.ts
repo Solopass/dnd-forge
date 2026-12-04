@@ -63,6 +63,44 @@ export function runActivity(seat: TableSeat, view: TurnView, activityId: string,
   }
 }
 
+/**
+ * A death save for a player character at 0 HP, with no model call. Same rules as the app's `rollDeathSave`:
+ * 10 or more is a success, 1 is two failures, 20 brings the character back to 1 HP (sent as a self-heal so the DM's token follows).
+ * Returns what happened, or null when the character is already stable or dead.
+ */
+export function rollDeathSave(seat: TableSeat): { d20: number; outcome: 'success' | 'failure' | 'revived'; successes: number; failures: number } | null {
+  const ch = seat.state.character;
+  const saves = ch.deathSaves;
+  if (saves.successes >= 3 || saves.failures >= 3) return null;
+  const result = evaluateDiceExpression('1d20', 'normal', 20, seat.rng);
+  const d20 = result.total;
+  let { successes, failures } = saves;
+  let outcome: 'success' | 'failure' | 'revived';
+  if (d20 === 20) {
+    outcome = 'revived';
+    successes = 0;
+    failures = 0;
+  } else if (d20 === 1) {
+    outcome = 'failure';
+    failures = Math.min(3, failures + 2);
+  } else if (d20 >= 10) {
+    outcome = 'success';
+    successes = Math.min(3, successes + 1);
+  } else {
+    outcome = 'failure';
+    failures = Math.min(3, failures + 1);
+  }
+  seat.state.character = { ...ch, deathSaves: { successes, failures } };
+  const card = rollCardFromResult('Death Save', result);
+  const text = outcome === 'revived' ? `${rollCardText(card)}
+Natural 20: back on 1 HP.` : `${rollCardText(card)}
+${outcome === 'success' ? `Success (${successes}/3)` : `Failure (${failures}/3)`}`;
+  seat.roll(text, outcome === 'revived' ? 'crit' : outcome === 'success' ? 'info' : 'warn', card);
+  const me = seat.state.me();
+  if (outcome === 'revived' && me) seat.targetHeal([me.id], 1, 'Death Save');
+  return { d20, outcome, successes, failures };
+}
+
 /** The modifier for a skill, ability check or saving throw; null when the name is not a skill or ability. */
 export function checkModifier(seat: TableSeat, kind: 'check' | 'save', what: string): number | null {
   const sheet = seat.state.sheet();

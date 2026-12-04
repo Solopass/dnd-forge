@@ -5,7 +5,7 @@ import path from 'node:path';
 import { replyLink, seatConfigsFromFile } from '../src/cli';
 import { handleCommand, describeState } from '../src/manual';
 import { createFakeLlm } from '../src/fake-llm';
-import { BRENNA_ID, brennaSheet } from './fixtures';
+import { BRENNA_ID, brennaSheet, playerEncounter } from './fixtures';
 import { makeTable, seatAi, until } from './harness';
 
 const closers: Array<() => void> = [];
@@ -56,7 +56,13 @@ describe('manual / agent mode commands', () => {
     expect(await handleCommand(s.seat, { cmd: 'move', x: 4, y: 5 })).toMatchObject({ ok: true, to: { x: 4, y: 5 } });
     await until(() => t.of('token_move').length === 1, 'the move');
 
-    expect(await handleCommand(s.seat, { cmd: 'act', activityId: 'act-srd14-wpn-longsword', target: 'goblin-1' })).toMatchObject({ ok: false });
+    // the typed rejection: the message keeps the numbers, with a code, a hint and the valid options beside it
+    const refused = (await handleCommand(s.seat, { cmd: 'act', activityId: 'act-srd14-wpn-longsword', target: 'goblin-1' })) as { ok: boolean; code: string; error: string; hint: string; options: { targets: Array<{ id: string; distanceFeet: number }> } };
+    expect(refused).toMatchObject({ ok: false, code: 'out_of_range' });
+    expect(refused.error).toContain('Goblin 1 is 30 ft away; Longsword reaches 5 ft.');
+    expect(refused.hint).toContain('Move closer');
+    expect(refused.options.targets[0]).toMatchObject({ id: 'goblin-1', distanceFeet: 30 });
+    expect(await handleCommand(s.seat, { cmd: 'act', activityId: 'act-nope' })).toMatchObject({ ok: false, code: 'unknown_activity' });
     expect(await handleCommand(s.seat, { cmd: 'act', activityId: 'act-srd14-wpn-javelin', target: 'goblin-1' })).toMatchObject({ ok: true });
     await until(() => t.of('target_attack').length === 1, 'the throw');
 
@@ -66,6 +72,14 @@ describe('manual / agent mode commands', () => {
     expect(await handleCommand(s.seat, { cmd: 'end' })).toMatchObject({ ok: true });
     await until(() => t.of('chat').length === 2, 'chat lines');
     expect(t.of('chat').map((c) => c.text)).toEqual(['Shields up!', '*Brenna Ashford ends their turn.*']);
+    await until(() => t.of('turn_done').length === 1, 'turn_done');
+    expect(t.of('turn_done')[0]).toMatchObject({ combatantId: BRENNA_ID, senderId: s.seatId });
+    // out of turn: act is refused with not_your_turn
+    const enc = playerEncounter();
+    t.setEncounter({ ...enc, activeTurnIndex: 1 });
+    t.push();
+    await until(() => s.seat.state.myTurnKey() === null, 'the turn moved on');
+    expect(await handleCommand(s.seat, { cmd: 'act', activityId: 'act-srd14-wpn-javelin', target: 'goblin-1' })).toMatchObject({ ok: false, code: 'not_your_turn' });
     expect(await handleCommand(s.seat, { cmd: 'dance' })).toMatchObject({ ok: false });
   });
 });

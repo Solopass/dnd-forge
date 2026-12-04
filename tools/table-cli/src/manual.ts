@@ -4,7 +4,7 @@
  * Every command answers with a `{"event":"result",...}` line; table events stream as their own lines.
  */
 import { executeDecision, rollCheck } from './actions';
-import { buildTurnView, checkDecision, visibleOthers, type TurnDecision } from './ai-prompt';
+import { buildTurnView, checkDecision, describeOptions, makeError, visibleOthers, type DecisionError, type TurnDecision } from './ai-prompt';
 import { clampMove, hasPosition } from './movement';
 import type { LiveTableMessage } from '../../../src/engine/live-sync';
 import type { TableSeat } from './seat';
@@ -52,6 +52,8 @@ export async function handleCommand(seat: TableSeat, raw: Json): Promise<Json> {
   const cmd = String(raw['cmd'] ?? '');
   const ok = (extra: Json = {}): Json => ({ event: 'result', cmd, ok: true, ...extra });
   const fail = (error: string): Json => ({ event: 'result', cmd, ok: false, error });
+  /** The typed rejection: `error` stays the message, with `code`, `hint` and `options` beside it. */
+  const reject = (e: DecisionError): Json => ({ event: 'result', cmd, ok: false, error: e.message, code: e.code, hint: e.hint, options: e.options });
   const view = buildTurnView(seat.state);
   switch (cmd) {
     case 'state':
@@ -73,10 +75,16 @@ export async function handleCommand(seat: TableSeat, raw: Json): Promise<Json> {
       if (!view) return fail('no token on the map yet');
       const target = typeof raw['target'] === 'string' ? raw['target'] : undefined;
       const decision: TurnDecision = { action: { type: 'activity', activityId: String(raw['activityId'] ?? ''), ...(target ? { targetId: target } : {}) } };
+      const enc = view.enc;
+      const active = enc.combatants[enc.activeTurnIndex];
+      if (active && active.id !== view.me.id) {
+        const at = { x: view.me.x ?? 0, y: view.me.y ?? 0 };
+        return reject(makeError('not_your_turn', `It is ${active.name}'s turn, not yours.`, 'Wait for your_turn.', describeOptions(view, at)));
+      }
       const checked = checkDecision(view, decision);
-      if (checked.fellBackBecause) return fail(checked.fellBackBecause);
-      await executeDecision(seat, view, checked);
-      return ok();
+      if (!checked.ok) return reject(checked.error);
+      await executeDecision(seat, view, checked.decision);
+      return ok(checked.decision.warnings.length > 0 ? { warnings: checked.decision.warnings } : {});
     }
     case 'check': {
       const what = String(raw['what'] ?? '');
@@ -90,10 +98,13 @@ export async function handleCommand(seat: TableSeat, raw: Json): Promise<Json> {
       seat.chat(text);
       return ok();
     }
-    case 'end':
-      // there is no end-turn message in the protocol: the DM moves the turn on, so this just tells the table
+    case 'end': {
+      // tells the table, and the DM with turn_done (the host only takes it from the seat whose token is the active one)
       seat.chat(`*${seat.name} ends their turn.*`);
+      const me = seat.state.me();
+      if (me) seat.turnDone(me.id);
       return ok();
+    }
     default:
       return fail(`unknown command "${cmd}" (state, log, move, act, check, say, end)`);
   }
@@ -112,6 +123,7 @@ export async function runManual(seat: TableSeat, lines: AsyncIterable<string>, w
   );
   seat.on('chat', (m: Extract<LiveTableMessage, { type: 'chat' }>) => write({ event: 'chat', from: m.senderName, text: m.text }));
   seat.on('decision', (d: Json) => write({ event: 'decision', ...d }));
+  seat.on('notice', (n: Json) => write({ event: 'notice', ...n }));
   seat.on('mode', (mode: string) => write({ event: 'mode', mode }));
   seat.on('connected', () => write({ event: 'connected', seat: seat.label }));
   const lost = new Promise<void>((resolve) => seat.on('lost', (reason: string) => {

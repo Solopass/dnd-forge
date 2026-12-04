@@ -233,6 +233,119 @@ describe('AI seats at a table (host session + CLI seats on the fake network)', (
     }
   });
 
+  const farAttack = { action: { type: 'activity', activityId: 'act-srd14-wpn-longsword', targetId: 'goblin-1' } } as const;
+
+  test('a rejected action goes back into the same chat with the reason and the options; the second answer is acted on', async () => {
+    const t = await table();
+    const llm = createFakeLlm((_req, call) =>
+      call === 1 ? (farAttack as never) : { move: { x: 7, y: 5 }, action: { type: 'activity', activityId: 'act-srd14-wpn-longsword', targetId: 'goblin-1' } }
+    );
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm });
+    keep(brenna);
+    t.host.session.setAiMode(brenna.seatId, 'auto');
+    await until(() => brenna.seat.mode === 'auto' && t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'auto');
+    turnTo(t, BRENNA_ID);
+    await until(() => t.of('target_attack').length === 1, 'the corrected attack');
+    expect(llm.calls).toHaveLength(2);
+    const second = llm.calls[1]?.messages ?? [];
+    expect(second.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(second[2]?.content).toContain('goblin-1');
+    expect(second[3]?.content).toContain('That action was rejected: Goblin 1 is 30 ft away; Longsword reaches 5 ft.');
+    expect(second[3]?.content).toContain('Valid options: Actions: act-srd14-wpn-longsword');
+    expect(second[3]?.content).toEndWith('Answer again.');
+    expect(t.of('chat').filter((c) => c.text.includes('Dodge'))).toHaveLength(0);
+    expect(t.of('whisper')).toHaveLength(0);
+  });
+
+  test('two rejections end in Dodge that keeps the reason, and the DM is told by whisper', async () => {
+    const t = await table();
+    const llm = createFakeLlm(() => farAttack as never);
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm });
+    keep(brenna);
+    t.host.session.setAiMode(brenna.seatId, 'auto');
+    await until(() => brenna.seat.mode === 'auto' && t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'auto');
+    turnTo(t, BRENNA_ID);
+    await until(() => t.of('whisper').length === 1, 'the whisper to the DM');
+    expect(llm.calls).toHaveLength(2);
+    expect(t.of('whisper')[0]?.to).toBe('dm');
+    expect(t.of('whisper')[0]?.text).toContain('out_of_range: Goblin 1 is 30 ft away');
+    expect(t.of('chat').some((c) => c.text.includes('Dodge'))).toBe(true);
+    expect(t.of('target_attack')).toHaveLength(0);
+  });
+
+  test('approve: a fallback proposal shows its reason in the summary', async () => {
+    const t = await table();
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm: createFakeLlm(() => farAttack as never), decisionTimeoutMs: 5000 });
+    keep(brenna);
+    await until(() => t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'claim');
+    turnTo(t, BRENNA_ID);
+    await until(() => t.of('ai_proposal').length === 1, 'a proposal');
+    expect(t.of('ai_proposal')[0]?.summary).toContain('[fallback: out_of_range: Goblin 1 is 30 ft away');
+    expect(t.of('ai_proposal')[0]?.action.type).toBe('dodge');
+  });
+
+  test('a bad-JSON reply is still retried once with a shorter prompt (not with the rejection message)', async () => {
+    const t = await table();
+    const llm = createFakeLlm((req, call) => (call === 1 ? 'attack!' : heuristicDecision(req)));
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm });
+    keep(brenna);
+    t.host.session.setAiMode(brenna.seatId, 'auto');
+    await until(() => brenna.seat.mode === 'auto' && t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'auto');
+    turnTo(t, BRENNA_ID);
+    await until(() => t.of('target_attack').length === 1, 'the attack');
+    expect(llm.calls[1]?.messages).toHaveLength(2);
+  });
+
+  test('a refusal from the host during the turn goes back to the model once', async () => {
+    const t = await table();
+    const llm = createFakeLlm();
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm, noticeWaitMs: 300 });
+    keep(brenna);
+    t.host.session.setAiMode(brenna.seatId, 'auto');
+    await until(() => brenna.seat.mode === 'auto' && t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'auto');
+    expect(brenna.seat.claimConfirmed).toBe(true);
+    turnTo(t, BRENNA_ID);
+    await until(() => t.of('target_attack').length === 1, 'the first attack');
+    t.host.session.sendTo(brenna.seatId, { type: 'seat_notice', senderId: t.host.session.senderId, to: brenna.seatId, code: 'action_refused', message: 'the attack was not accepted' });
+    await until(() => llm.calls.length === 2, 'a second model call');
+    expect(llm.calls[1]?.messages[1]?.content).toContain('The host refused it: the attack was not accepted');
+    await until(() => t.of('turn_done').length === 1, 'the turn ends');
+    expect(t.of('target_attack').length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('turn_done is sent after acting, once, by the seat of the active token', async () => {
+    const t = await table();
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm: createFakeLlm() });
+    keep(brenna);
+    t.host.session.setAiMode(brenna.seatId, 'auto');
+    await until(() => brenna.seat.mode === 'auto' && t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'auto');
+    turnTo(t, BRENNA_ID);
+    await until(() => t.of('turn_done').length === 1, 'turn_done');
+    expect(t.of('turn_done')[0]).toMatchObject({ senderId: brenna.seatId, combatantId: BRENNA_ID });
+    expect(t.of('target_attack')).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 60));
+    expect(t.of('turn_done')).toHaveLength(1);
+  });
+
+  test('a PC at 0 HP rolls a death save with no model call, then ends the turn', async () => {
+    const t = await table();
+    const llm = createFakeLlm();
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm });
+    keep(brenna);
+    t.host.session.setAiMode(brenna.seatId, 'auto');
+    await until(() => brenna.seat.mode === 'auto' && t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'auto');
+    const enc = playerEncounter();
+    t.setEncounter({ ...enc, activeTurnIndex: 0, combatants: enc.combatants.map((c) => (c.id === BRENNA_ID ? { ...c, hp: { current: 0, max: 31, temp: 0 } } : c)) });
+    t.push();
+    await until(() => t.of('turn_done').length === 1, 'turn_done');
+    const roll = t.of('roll').find((r) => r.card?.label === 'Death Save');
+    expect(roll).toBeDefined();
+    expect(roll?.text).toContain('Success (1/3)'); // rng 0.5 -> d20 = 11
+    expect(llm.calls).toHaveLength(0);
+    expect(t.of('target_attack')).toHaveLength(0);
+    expect(brenna.seat.state.character.deathSaves).toEqual({ successes: 1, failures: 0 });
+  });
+
   test('the DM who sees the hidden goblin still never gets an attack on it (the player copy has no such token)', () => {
     const dm = dmEncounter();
     const player = redactEncounterForPlayers(dm);

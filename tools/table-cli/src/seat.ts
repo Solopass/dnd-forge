@@ -5,7 +5,7 @@
 import { EventEmitter } from 'node:events';
 import type { Rng } from '../../../src/engine/dice';
 import type { RollCard } from '../../../src/engine/game-log';
-import { LiveTableSession, type AiMode, type AiProposalAction, type LiveTableMessage } from '../../../src/engine/live-sync';
+import { LiveTableSession, type AiMode, type AiProposalAction, type LiveTableMessage, type SeatNoticeCode } from '../../../src/engine/live-sync';
 import type { LiveTransport } from '../../../src/engine/live-transport';
 import type { Activity } from '../../../src/types/compendium';
 import type { RawCharacterState } from '../../../src/types/character';
@@ -32,7 +32,13 @@ export interface DecisionNote {
   note?: string;
 }
 
-/** Events: `change` (table state updated), `mode` (AiMode), `decision` (DecisionNote), `chat`, `roll_request`, `connected`, `lost` (reason). */
+/** What the host told this seat when it dropped something (or accepted a claim). */
+export interface SeatNotice {
+  code: SeatNoticeCode;
+  message: string;
+}
+
+/** Events: `change` (table state updated), `mode` (AiMode), `decision` (DecisionNote), `notice` (SeatNotice), `chat`, `roll_request`, `connected`, `lost` (reason). */
 export class TableSeat extends EventEmitter {
   readonly state: TableState;
   readonly rng: Rng;
@@ -43,6 +49,8 @@ export class TableSeat extends EventEmitter {
   mode: AiMode = 'approve';
   connected = false;
   closed = false;
+  /** True once the host said `claim_ok` (or the snapshot named this token); false after a refusal or a new claim. */
+  claimConfirmed = false;
   private announcedClaim: string | null = null;
   private out: (line: string) => void;
 
@@ -103,7 +111,14 @@ export class TableSeat extends EventEmitter {
 
   private onMessage(msg: LiveTableMessage) {
     switch (msg.type) {
+      case 'seat_notice':
+        if (msg.code === 'claim_ok') this.claimConfirmed = true;
+        else if (msg.code === 'claim_refused') this.claimConfirmed = false;
+        this.out(`${this.label}: the DM says (${msg.code}): ${msg.message}`);
+        this.emit('notice', { code: msg.code, message: msg.message } satisfies SeatNotice);
+        return;
       case 'snapshot':
+        if (msg.yourClaim && this.state.findToken()?.id === msg.yourClaim) this.claimConfirmed = true;
         this.state.setEncounter(msg.encounter, msg.yourClaim);
         this.claimIfNeeded(msg.yourClaim);
         this.emit('change');
@@ -149,6 +164,7 @@ export class TableSeat extends EventEmitter {
       return;
     }
     this.announcedClaim = token.id;
+    this.claimConfirmed = false;
     this.send({ type: 'claim_token', senderId: this.session.senderId, senderName: this.name, combatantId: token.id });
     this.out(`${this.label}: claimed token ${token.id}.`);
   }
@@ -166,6 +182,16 @@ export class TableSeat extends EventEmitter {
 
   roll(text: string, tone: 'roll' | 'crit' | 'info' | 'warn', card?: RollCard) {
     this.send({ type: 'roll', senderId: this.session.senderId, senderName: this.name, text, tone, timestamp: Date.now(), ...(card ? { card } : {}) });
+  }
+
+  /** A private line to the DM (never relayed to the other players). */
+  whisperDm(text: string) {
+    this.send({ type: 'whisper', senderId: this.session.senderId, senderName: this.name, to: 'dm', text: text.slice(0, 500), timestamp: Date.now() });
+  }
+
+  /** Tells the DM this turn is over. The host only takes it from the seat whose token is the active one. */
+  turnDone(combatantId: string) {
+    this.send({ type: 'turn_done', senderId: this.session.senderId, senderName: this.name, combatantId });
   }
 
   moveToken(x: number, y: number) {

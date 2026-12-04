@@ -39,6 +39,7 @@ export function makeTable(initial: CombatEncounterState = playerEncounter()): Ta
     push: () => table.host.session.broadcast({ type: 'encounter_state', senderId: table.host.session.senderId, senderName: 'DM', encounter: enc }),
   };
   table.host = makeSeat(net, 'DM', {
+    activeCombatantId: () => enc.combatants[enc.activeTurnIndex]?.id ?? null,
     onEvent: (ev) => {
       if (ev.type !== 'peer_joined') return;
       const seat = table.host.session.getSeat(ev.seatId);
@@ -70,7 +71,7 @@ export interface SeatedAi {
 export async function seatAi(table: Table, character: RawCharacterState, ai: Omit<AiPlayerOptions, 'out'>): Promise<SeatedAi> {
   const logs: string[] = [];
   const seat = new TableSeat({ character, transport: table.net.transport(), stepDelayMs: 0, rng: () => 0.5, out: (l) => logs.push(l) });
-  const brain = new AiPlayer(seat, { decisionTimeoutMs: 400, chatCooldownMs: 60, out: (l) => logs.push(l), ...ai });
+  const brain = new AiPlayer(seat, { decisionTimeoutMs: 400, chatCooldownMs: 60, noticeWaitMs: 40, out: (l) => logs.push(l), ...ai });
   const { peerId, inviteCode } = await table.host.session.createWebRtcInvite('DM');
   const replyCode = await seat.accept(inviteCode);
   await table.host.session.completeWebRtcLink(peerId, replyCode);

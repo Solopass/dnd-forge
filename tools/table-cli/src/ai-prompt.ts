@@ -17,12 +17,70 @@ export interface TurnDecision {
   say?: string;
 }
 
+/** Why an answer (or an action) was refused. Same codes for the AI brain, manual mode and the host's notices. */
+export const REJECTION_CODES = [
+  'unknown_activity',
+  'needs_target',
+  'unknown_target',
+  'hidden_target',
+  'self_target',
+  'ally_target',
+  'target_down',
+  'not_visible',
+  'out_of_range',
+  'no_slot',
+  'bad_json',
+  'cut_off',
+  'timeout',
+  'model_error',
+  'not_your_turn',
+] as const;
+export type RejectionCode = (typeof REJECTION_CODES)[number];
+
+/** What would have been valid, so the next answer can be right. `text` is the same list as one readable line. */
+export interface DecisionOptions {
+  activities: Array<{ id: string; name: string; rangeFeet: number }>;
+  targets: Array<{ id: string; name: string; distanceFeet: number | null; inReach: boolean }>;
+  text: string;
+}
+
+/** A typed rejection. `message` carries the real numbers; `hint` says what to do about it. */
+export interface DecisionError {
+  code: RejectionCode;
+  message: string;
+  hint: string;
+  options: DecisionOptions;
+}
+
+export const NO_OPTIONS: DecisionOptions = { activities: [], targets: [], text: '' };
+
+export function makeError(code: RejectionCode, message: string, hint = '', options: DecisionOptions = NO_OPTIONS): DecisionError {
+  return { code, message, hint, options };
+}
+
+/** `code: message` on one line, for logs and fallback reasons. */
+export function errorLine(e: DecisionError): string {
+  return `${e.code}: ${e.message}`;
+}
+
+/** A move that was changed on the way (speed, walls). Not a rejection: the changed move is used. */
+export interface DecisionWarning {
+  code: 'move_clamped';
+  message: string;
+}
+
 /** A decision that passed the rules check (the move is reachable, the target visible and in range). */
 export interface CheckedDecision extends TurnDecision {
-  /** Why the model's action was replaced by Dodge, if it was. */
+  /** Why the model's action was replaced by Dodge, if it was (`code: message`). */
   fellBackBecause?: string;
+  /** The typed reason behind `fellBackBecause`, when there is one. */
+  fallbackError?: DecisionError;
   notes: string[];
+  warnings: DecisionWarning[];
 }
+
+/** The rules check: a usable decision, or the typed rejection plus the Dodge to fall back on (its move and spoken line are kept). */
+export type CheckResult = { ok: true; decision: CheckedDecision } | { ok: false; error: DecisionError; fallback: CheckedDecision };
 
 export interface TurnView {
   character: RawCharacterState;
@@ -99,8 +157,9 @@ export function buildTurnView(state: TableState): TurnView | null {
   };
 }
 
-export function dodgeDecision(reason: string): CheckedDecision {
-  return { action: { type: 'dodge' }, fellBackBecause: reason, notes: [] };
+export function dodgeDecision(reason: string | DecisionError): CheckedDecision {
+  const error = typeof reason === 'string' ? undefined : reason;
+  return { action: { type: 'dodge' }, fellBackBecause: error ? errorLine(error) : reason as string, ...(error ? { fallbackError: error } : {}), notes: [], warnings: [] };
 }
 
 function clip(text: string, max: number): string {
@@ -148,7 +207,7 @@ export interface PromptOptions {
 }
 
 export interface ChatMessage {
-  role: 'system' | 'user';
+  role: 'system' | 'user' | 'assistant';
   content: string;
 }
 
@@ -258,53 +317,108 @@ export function parseSay(text: string): string | null {
   return null;
 }
 
+/** The valid actions and targets from where the token would stand, as data and as one line. */
+export function describeOptions(view: TurnView, at: { x: number; y: number }, focus?: ResolvedActivity): DecisionOptions {
+  const { me, enc } = view;
+  const moved: CombatantNode = { ...me, x: at.x, y: at.y };
+  const activities = view.activities.map((a) => ({ id: a.id, name: a.name, rangeFeet: activityRangeFeet(a) }));
+  const reach = focus ? activityRangeFeet(focus) : null;
+  const targets: DecisionOptions['targets'] = [];
+  for (const c of enc.combatants) {
+    if (c.id === me.id || c.hidden || !isFoe(c) || healthWord(c) === 'down') continue;
+    if (!canSee(me, at, c, enc)) continue;
+    const feet = distanceFeet(moved, c, enc);
+    targets.push({ id: c.id, name: c.name, distanceFeet: feet, inReach: reach === null || feet === null || feet <= reach });
+  }
+  targets.sort((a, b) => (a.distanceFeet ?? 9999) - (b.distanceFeet ?? 9999));
+  const acts = activities.length > 0 ? activities.map((a) => `${a.id} (${a.name}, reach ${a.rangeFeet} ft)`).join('; ') : 'none (use dash, dodge, disengage, help or none)';
+  const tgts = targets.length > 0 ? targets.slice(0, 8).map((t) => `${t.id} (${t.name}, ${t.distanceFeet === null ? '?' : `${t.distanceFeet} ft`}${reach !== null && !t.inReach ? ', out of reach' : ''})`).join('; ') : 'none visible';
+  return { activities, targets, text: `Actions: ${acts}. Targets you see: ${tgts}.` };
+}
+
+/** The follow-up message for a rejected answer: the reason, what is valid, and a request to answer again. */
+export function rejectionFeedback(e: DecisionError): string {
+  return `That action was rejected: ${e.message}${e.hint ? ` ${e.hint}` : ''} Valid options: ${e.options.text || 'see the lists above'} Answer again.`;
+}
+
 /**
- * The rules check. The move is clamped to speed and walls (never an error). An activity must exist on the sheet and
- * its target must be a visible, standing foe within range from where the token ends up; anything else becomes Dodge.
+ * The rules check. The move is clamped to speed and walls (a warning, never an error). An activity must exist on the sheet
+ * and its target must be a visible, standing foe within range from where the token ends up; anything else is a typed
+ * rejection (with the valid options), and `fallback` is the Dodge to use if the answer is not corrected.
  */
-export function checkDecision(view: TurnView, d: TurnDecision): CheckedDecision {
+export function checkDecision(view: TurnView, d: TurnDecision): CheckResult {
   const { me, enc } = view;
   const notes: string[] = [];
+  const warnings: DecisionWarning[] = [];
   const speed = view.speedFeet * (d.action.type === 'dash' ? 2 : 1);
   let at = { x: me.x ?? 0, y: me.y ?? 0 };
-  const out: CheckedDecision = { action: { type: d.action.type }, notes };
+  const out: CheckedDecision = { action: { type: d.action.type }, notes, warnings };
   if (d.move && hasPosition(me) && gridOf(enc)) {
     const r = clampMove(me, d.move, enc, speed);
     if (r.to) {
       out.move = r.to;
       at = r.to;
     }
-    if (r.clamped) notes.push(`move changed to ${r.to ? `${r.to.x},${r.to.y}` : 'staying put'} (speed and walls)`);
+    if (r.clamped) {
+      const message = `move changed to ${r.to ? `${r.to.x},${r.to.y}` : 'staying put'} (speed and walls)`;
+      notes.push(message);
+      warnings.push({ code: 'move_clamped', message });
+    }
   }
   if (d.say) out.say = d.say;
 
-  const fallBack = (why: string): CheckedDecision => {
+  const reject = (error: DecisionError): CheckResult => {
     const { say, move } = out;
-    return { action: { type: 'dodge' }, ...(move ? { move } : {}), ...(say ? { say } : {}), fellBackBecause: why, notes };
+    return {
+      ok: false,
+      error,
+      fallback: { action: { type: 'dodge' }, ...(move ? { move } : {}), ...(say ? { say } : {}), fellBackBecause: errorLine(error), fallbackError: error, notes, warnings },
+    };
   };
 
-  if (d.action.type !== 'activity') return out;
+  if (d.action.type !== 'activity') return { ok: true, decision: out };
   const activity = view.activities.find((a) => a.id === d.action.activityId);
-  if (!activity) return fallBack(`no such action "${d.action.activityId ?? ''}" on the sheet`);
+  if (!activity) {
+    const spent = view.sheet.actionsByEconomy.action.find((a) => a.id === d.action.activityId && a.resourceCost);
+    if (spent) {
+      return reject(makeError('no_slot', `${spent.name} cannot be used: its slot or charge is used up.`, 'Pick an action that is still available.', describeOptions(view, at)));
+    }
+    return reject(makeError('unknown_activity', `There is no action "${d.action.activityId ?? ''}" on your sheet.`, 'Use one of the listed action ids.', describeOptions(view, at)));
+  }
   out.action.activityId = activity.id;
   const needsTarget = activity.type === 'attack' || activity.type === 'save';
   const targetId = d.action.targetId;
+  const options = describeOptions(view, at, activity);
   if (!targetId) {
-    if (needsTarget) return fallBack(`${activity.name} needs a target`);
-    return out; // a heal with no target heals the caster
+    if (needsTarget) return reject(makeError('needs_target', `${activity.name} needs a target.`, 'Name a targetId from the list.', options));
+    return { ok: true, decision: out }; // a heal with no target heals the caster
   }
   const target = enc.combatants.find((c) => c.id === targetId);
-  if (!target || target.hidden) return fallBack(`unknown target "${targetId}"`);
-  if (needsTarget && target.id === me.id) return fallBack('cannot target yourself');
-  if (needsTarget && !isFoe(target)) return fallBack(`${target.name} is an ally`);
-  if (needsTarget && (target.healthBand === 'down' || (!target.healthBand && target.hp.current <= 0))) return fallBack(`${target.name} is already down`);
-  if (!canSee(me, at, target, enc)) return fallBack(`${target.name} is not visible`);
+  if (!target) return reject(makeError('unknown_target', `There is no creature "${targetId}" you can target.`, 'Use a targetId from the list.', options));
+  if (target.hidden) return reject(makeError('hidden_target', `"${targetId}" is not a creature you can see.`, 'Use a targetId from the list.', options));
+  if (needsTarget && target.id === me.id) return reject(makeError('self_target', `${activity.name} cannot target yourself.`, 'Pick a foe from the list.', options));
+  if (needsTarget && !isFoe(target)) return reject(makeError('ally_target', `${target.name} is an ally.`, 'Pick a foe from the list.', options));
+  if (needsTarget && (target.healthBand === 'down' || (!target.healthBand && target.hp.current <= 0))) {
+    return reject(makeError('target_down', `${target.name} is already down.`, 'Pick a foe that is still standing.', options));
+  }
+  if (!canSee(me, at, target, enc)) return reject(makeError('not_visible', `${target.name} is not visible from where you would stand.`, 'Pick a creature you can see.', options));
   const moved: CombatantNode = { ...me, x: at.x, y: at.y };
   const dist = distanceFeet(moved, target, enc);
   const range = activityRangeFeet(activity);
-  if (dist !== null && dist > range) return fallBack(`${target.name} is ${dist} ft away, ${activity.name} reaches ${range} ft`);
+  if (dist !== null && dist > range) {
+    const inReach = options.targets.filter((t) => t.inReach);
+    const reachText = inReach.length > 0 ? ` Targets in reach: ${inReach.slice(0, 5).map((t) => `${t.name} (${t.id}, ${t.distanceFeet === null ? '?' : `${t.distanceFeet} ft`})`).join(', ')}.` : ' No visible foe is in reach from there.';
+    return reject(
+      makeError(
+        'out_of_range',
+        `${target.name} is ${dist} ft away; ${activity.name} reaches ${range} ft.${reachText}`,
+        `Move closer (up to ${speed} ft) or pick another target or action.`,
+        options
+      )
+    );
+  }
   out.action.targetId = target.id;
-  return out;
+  return { ok: true, decision: out };
 }
 
 /** One line for the DM (at most 500 characters). */
@@ -319,7 +433,7 @@ export function summarizeDecision(view: TurnView, d: CheckedDecision): string {
   } else {
     parts.push(a.type);
   }
-  const head = `${view.character.name}: ${parts.join(', ')}`;
+  const head = `${view.character.name}: ${parts.join(', ')}${d.fellBackBecause ? ` [fallback: ${clip(d.fellBackBecause, 300)}]` : ''}`;
   return clip(d.say ? `${head}. "${d.say}"` : head, 500);
 }
 

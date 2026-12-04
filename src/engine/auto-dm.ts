@@ -341,13 +341,37 @@ const turnKey = (enc: CombatEncounterState): string => {
   return `${enc.round}:${enc.activeTurnIndex}:${c?.id ?? '-'}`;
 };
 
-/** A PC counts as down at 0 hp (dead or not); a monster at 0 hp. */
-export function sideDown(enc: CombatEncounterState): 'party' | 'monsters' | null {
+/**
+ * A PC is out of play at 0 hp once they are dead (3 death-save failures) or stable (3 successes). A PC at 0 hp who has
+ * not rolled yet, or is still rolling, is still in play: the next death save can bring them back. A monster is out at 0 hp.
+ */
+export function isOutOfPlay(c: CombatantNode, deathSaves?: Record<string, DeathSaves>): boolean {
+  if (!isDown(c)) return false;
+  if (c.kind !== 'pc') return true;
+  const saves = deathSaves?.[c.id];
+  return Boolean(saves && (saves.dead || saves.stable));
+}
+
+/**
+ * Which side is finished. The party is down when no PC is left in play (see `isOutOfPlay`); without `deathSaves` every PC
+ * at 0 hp counts as out. A run cannot go on forever on this rule: death saves end in dead or stable, and `maxRounds` still applies.
+ */
+export function sideDown(enc: CombatEncounterState, deathSaves?: Record<string, DeathSaves>): 'party' | 'monsters' | null {
   const pcs = enc.combatants.filter((c) => c.kind === 'pc');
   const mobs = enc.combatants.filter((c) => c.kind !== 'pc');
-  if (pcs.length > 0 && pcs.every(isDown)) return 'party';
+  if (pcs.length > 0 && pcs.every((c) => (deathSaves ? isOutOfPlay(c, deathSaves) : isDown(c)))) return 'party';
   if (mobs.length > 0 && mobs.every(isDown)) return 'monsters';
   return null;
+}
+
+/**
+ * Adds one record for a PC's turn, unless that PC already has one this round (a turn has exactly one outcome:
+ * `turn_done`, `timeout` or `skipped_down`). Returns whether it was added.
+ */
+export function recordAiTurn(turns: AiTurnRecord[], record: AiTurnRecord): boolean {
+  if (turns.some((t) => t.round === record.round && t.combatantId === record.combatantId)) return false;
+  turns.push(record);
+  return true;
 }
 
 /** What to do next. Pure: the same state gives the same step. */
@@ -369,7 +393,7 @@ export function nextAutoDmStep(state: AutoDmState): AutoDmStep {
   if (!setup.modes) return { type: 'setup', what: 'modes' };
 
   // the end
-  const down = sideDown(enc);
+  const down = sideDown(enc, state.deathSaves);
   if (enc.round > sc.end.maxRounds) return { type: 'finish', reason: 'max_rounds' };
   if (down && enc.round > sc.end.minRounds) return { type: 'finish', reason: down === 'party' ? 'party_down' : 'monsters_down' };
 

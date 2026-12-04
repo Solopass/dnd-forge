@@ -12,6 +12,7 @@ import {
   initialAutoDmState,
   nextAutoDmStep,
   reduceAutoDm,
+  recordAiTurn,
   rollDeathSave,
   type AiTurnRecord,
   type AutoDmOutcome,
@@ -389,8 +390,9 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         return { type: 'pc_started' };
       case 'pc_timeout': {
         const c = enc.combatants.find((x) => x.id === step.combatantId);
-        run.aiTurns.push({ step: run.state.step, round: enc.round, combatantId: step.combatantId, name: c?.name ?? step.combatantId, outcome: 'timeout', ms: step.elapsedMs });
-        addFailures(run, enc, enc, { type: 'pc_turn_end', combatantId: step.combatantId, outcome: 'timeout', elapsedMs: step.elapsedMs, limitMs: run.state.pcTimeoutMs });
+        if (recordAiTurn(run.aiTurns, { step: run.state.step, round: enc.round, combatantId: step.combatantId, name: c?.name ?? step.combatantId, outcome: 'timeout', ms: step.elapsedMs })) {
+          addFailures(run, enc, enc, { type: 'pc_turn_end', combatantId: step.combatantId, outcome: 'timeout', elapsedMs: step.elapsedMs, limitMs: run.state.pcTimeoutMs });
+        }
         appendLog(`[Auto-DM] ${c?.name ?? 'A player'} did not end their turn in time; moving on.`, 'warn');
         return { type: 'turn_done', combatantId: step.combatantId };
       }
@@ -404,7 +406,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       case 'advance': {
         const active = enc.combatants[enc.activeTurnIndex];
         if (step.reason === 'down' && active?.kind === 'pc') {
-          run.aiTurns.push({ step: run.state.step, round: enc.round, combatantId: active.id, name: active.name, outcome: 'skipped_down', ms: 0 });
+          recordAiTurn(run.aiTurns, { step: run.state.step, round: enc.round, combatantId: active.id, name: active.name, outcome: 'skipped_down', ms: 0 });
         }
         run.pendingAdvance = { before: enc };
         d.stepCombatTurn();
@@ -539,11 +541,13 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         // a seat can answer before the next tick: bring the state up to date first so the right turn is matched
         r.state = reduceAutoDm(r.state, { type: 'sync', encounter: enc, now: Date.now() });
         const active = enc.combatants[enc.activeTurnIndex];
-        if (active?.id === combatantId) {
+        // a fallen PC's turn is recorded as `skipped_down` by the advance step, so a late "done" from the seat adds nothing
+        if (active?.id === combatantId && active.hp.current > 0) {
           const started = r.state.turn?.startedAt ?? Date.now();
           const ms = Math.max(0, Date.now() - started);
-          r.aiTurns.push({ step: r.state.step, round: enc.round, combatantId, name: active.name, outcome: 'turn_done', ms });
-          addFailures(r, enc, enc, { type: 'pc_turn_end', combatantId, outcome: 'turn_done', elapsedMs: ms, limitMs: r.state.pcTimeoutMs });
+          if (recordAiTurn(r.aiTurns, { step: r.state.step, round: enc.round, combatantId, name: active.name, outcome: 'turn_done', ms })) {
+            addFailures(r, enc, enc, { type: 'pc_turn_end', combatantId, outcome: 'turn_done', elapsedMs: ms, limitMs: r.state.pcTimeoutMs });
+          }
         }
         r.state = reduceAutoDm(r.state, { type: 'turn_done', combatantId });
       };

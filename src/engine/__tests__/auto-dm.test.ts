@@ -5,10 +5,14 @@ import {
   decideMonsterTurn,
   fillSeatNames,
   initialAutoDmState,
+  isOutOfPlay,
   nextAutoDmStep,
   readAutoDmFragment,
+  recordAiTurn,
   reduceAutoDm,
   rollDeathSave,
+  sideDown,
+  type AiTurnRecord,
   type AutoDmState,
   type InvariantFailure,
   type Scenario,
@@ -110,6 +114,54 @@ describe('death saves', () => {
     expect(dead.saves.dead).toBe(true);
     const stable = rollDeathSave({ successes: 2, failures: 0, stable: false, dead: false }, () => 0.6);
     expect(stable.saves.stable).toBe(true);
+  });
+});
+
+describe('party down (last stand)', () => {
+  const at0 = { hp: { current: 0, max: 10, temp: 0 } };
+  const world = enc([node('a', 'pc', 1, 1, at0), node('b', 'pc', 1, 3, at0), node('m', 'monster', 8, 3)]);
+  const saves = (over: Partial<{ successes: number; failures: number; stable: boolean; dead: boolean }>) => ({ successes: 0, failures: 0, stable: false, dead: false, ...over });
+
+  it('a PC at 0 hp who is still rolling death saves keeps the party in play', () => {
+    expect(sideDown(world, { a: saves({ dead: true, failures: 3 }), b: saves({ successes: 2 }) })).toBeNull();
+    expect(sideDown(world, { a: saves({ dead: true, failures: 3 }) })).toBeNull(); // b has not rolled yet
+    expect(isOutOfPlay(world.combatants[1] as CombatantNode, {})).toBe(false);
+  });
+  it('the party is down once every PC is dead or stable', () => {
+    expect(sideDown(world, { a: saves({ dead: true, failures: 3 }), b: saves({ stable: true, successes: 3 }) })).toBe('party');
+    expect(sideDown(world, { a: saves({ dead: true }), b: saves({ dead: true }) })).toBe('party');
+  });
+  it('without death-save data every PC at 0 hp counts as out (old behaviour)', () => {
+    expect(sideDown(world)).toBe('party');
+  });
+  it('a standing PC keeps the party in play and monsters at 0 hp end the other side', () => {
+    const w = enc([node('a', 'pc', 1, 1, at0), node('b', 'pc', 1, 3)]);
+    expect(sideDown(w, { a: saves({ dead: true }) })).toBeNull();
+    expect(sideDown(enc([node('a', 'pc', 1, 1), node('m', 'monster', 8, 3, at0)]), {})).toBe('monsters');
+  });
+  it('the step machine keeps going while a PC rolls death saves, then ends party_down; maxRounds still stops it', () => {
+    const sc = findScenario('last-stand') as Scenario;
+    const done = { map: true, monsters: true, party: true, lights: true, initiative: true, session: true, modes: true };
+    const mk = (extra: Partial<AutoDmState>): AutoDmState => ({ ...initialAutoDmState(sc, world, 0), seats: { connected: 2, shared: 2, claimed: 2 }, setup: done, ...extra });
+    // round 3, past minRounds: both PCs at 0 hp, one still rolling -> not finished
+    const rolling = mk({ encounter: { ...world, round: 3 }, deathSaves: { a: saves({ dead: true }), b: saves({ successes: 2 }) } });
+    expect(nextAutoDmStep(rolling).type).not.toBe('finish');
+    const over = mk({ encounter: { ...world, round: 3 }, deathSaves: { a: saves({ dead: true }), b: saves({ stable: true }) } });
+    expect(nextAutoDmStep(over)).toEqual({ type: 'finish', reason: 'party_down' });
+    const endless = mk({ encounter: { ...world, round: sc.end.maxRounds + 1 }, deathSaves: { a: saves({ dead: true }), b: saves({ successes: 2 }) } });
+    expect(nextAutoDmStep(endless)).toEqual({ type: 'finish', reason: 'max_rounds' });
+  });
+});
+
+describe('one outcome per AI turn', () => {
+  const rec = (outcome: AiTurnRecord['outcome'], round = 1, id = 'a'): AiTurnRecord => ({ step: 1, round, combatantId: id, name: id, outcome, ms: 0 });
+  it('records only the first outcome of a PC turn, but one per round and per PC', () => {
+    const turns: AiTurnRecord[] = [];
+    expect(recordAiTurn(turns, rec('skipped_down'))).toBe(true);
+    expect(recordAiTurn(turns, rec('turn_done'))).toBe(false);
+    expect(recordAiTurn(turns, rec('turn_done', 2))).toBe(true);
+    expect(recordAiTurn(turns, rec('turn_done', 1, 'b'))).toBe(true);
+    expect(turns.map((t) => t.outcome)).toEqual(['skipped_down', 'turn_done', 'turn_done']);
   });
 });
 

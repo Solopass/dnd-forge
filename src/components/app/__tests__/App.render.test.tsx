@@ -300,7 +300,12 @@ describe('Player view hides DM detail', () => {
     const header = screen.getByRole('banner');
     fireEvent.click(within(header).getByRole('button', { name: /More/ }));
     fireEvent.click(within(header).getByRole('button', { name: 'Settings' }));
-    const dialog = await screen.findByRole('dialog');
+    // a role query over the whole app tree is very slow in jsdom (it took ~46 s); wait for the open <dialog> directly
+    const dialog = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('dialog[open]');
+      if (!el) throw new Error('settings dialog not open yet');
+      return el;
+    });
     expect(within(dialog).getByText(/Applies to Player view/)).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: /Unified Command Studio/ }).hasAttribute('disabled')).toBe(false);
   });

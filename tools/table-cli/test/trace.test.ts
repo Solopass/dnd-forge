@@ -228,3 +228,61 @@ describe('review', () => {
     }
   });
 });
+
+describe('token_missing grace period', () => {
+  const withoutBrenna = () => {
+    const enc = playerEncounter(1);
+    return { ...enc, combatants: enc.combatants.filter((c) => c.id !== BRENNA_ID) };
+  };
+  async function seated(opts: ConstructorParameters<typeof AnomalyMonitor>[2]) {
+    const t = makeTable(withoutBrenna());
+    closers.push(() => t.host.session.disconnect());
+    const sink = createMemorySink();
+    const brenna: SeatedAi = await seatAi(t, brennaSheet(), { model: 'fake', llm: createFakeLlm() });
+    closers.push(() => brenna.seat.close());
+    const monitor = new AnomalyMonitor(brenna.seat, new Tracer(sink, 'Brenna'), opts);
+    closers.push(() => monitor.dispose());
+    t.push(); // a state with combatants (monsters and Pip) but no token for Brenna yet
+    return { t, sink, brenna, monitor };
+  }
+
+  test('a token that shows up within the grace period is no anomaly', async () => {
+    const { t, sink, monitor } = await seated({ tokenGraceMs: 80 });
+    await until(() => monitor.waitingForToken, 'the grace timer');
+    expect(anomalies(sink)).toHaveLength(0);
+    t.setEncounter(playerEncounter(1)); // the DM adds the party
+    t.push();
+    await until(() => !monitor.waitingForToken, 'timer cleared');
+    await new Promise((r) => setTimeout(r, 120));
+    expect(anomalies(sink)).toHaveLength(0);
+  });
+
+  test('a token that stays missing is reported once, after the grace period', async () => {
+    const { t, sink } = await seated({ tokenGraceMs: 40 });
+    await new Promise((r) => setTimeout(r, 15));
+    expect(anomalies(sink)).toHaveLength(0);
+    await until(() => anomalies(sink).length === 1, 'token_missing after the grace');
+    t.push();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(anomalies(sink)).toHaveLength(1);
+    expect(anomalies(sink)[0]).toMatchObject({ code: 'token_missing' });
+  });
+
+  test('dispose clears the grace timer, so nothing is reported later', async () => {
+    const { sink, monitor } = await seated({ tokenGraceMs: 40 });
+    await until(() => monitor.waitingForToken, 'the grace timer');
+    monitor.dispose();
+    expect(monitor.waitingForToken).toBe(false);
+    await new Promise((r) => setTimeout(r, 90));
+    expect(anomalies(sink)).toHaveLength(0);
+  });
+
+  test('a seat that is lost clears the timer too', async () => {
+    const { brenna, sink, monitor } = await seated({ tokenGraceMs: 40 });
+    await until(() => monitor.waitingForToken, 'the grace timer');
+    brenna.seat.emit('lost', 'test');
+    expect(monitor.waitingForToken).toBe(false);
+    await new Promise((r) => setTimeout(r, 90));
+    expect(anomalies(sink)).toHaveLength(0);
+  });
+});

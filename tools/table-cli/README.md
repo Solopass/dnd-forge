@@ -71,7 +71,7 @@ If not every seat connects within 15 minutes it stops (invites last 10 minutes).
 
 Every AI seat writes a JSON-lines trace to `tools/table-cli/runs/<run>/<seat>.jsonl` (git-ignored). A `turn` line holds the round and turn key, the compact turn view, each model call (prompt, model, seed, settings, raw reply, time), every rejection (code, message, who: rules, model, host or DM), the retry count, the final action, the messages sent, host notices and roll results. Other lines: `session_start`, `connection`, `roll_request`, `chat_reply`, `log` (public roll/chat lines), `error` and `anomaly`. Handshake codes and anything named like a credential are scrubbed; the TURN credential never reaches a trace.
 
-Anomaly lines (`{"type":"anomaly","code":...,"detail":...,"round":...}`): `turn_missed` (no turn for 3 rounds), `token_missing`, `move_not_reflected` (a sent move not in the state after 5 s), `hit_no_effect` (soft: a hit left the target's health word unchanged for 2 rounds), `host_notice`, `claim_mismatch`.
+Anomaly lines (`{"type":"anomaly","code":...,"detail":...,"round":...}`): `turn_missed` (no turn for 3 rounds), `token_missing` (the claimed token left the state, or no token showed up within 10 s of the first state with combatants), `move_not_reflected` (a sent move not in the state after 5 s), `hit_no_effect` (soft: a hit left the target's health word unchanged for 2 rounds), `host_notice`, `claim_mismatch`.
 
 ```
 bun run table review tools/table-cli/runs/<run> [--dm <auto-dm-report.json>]

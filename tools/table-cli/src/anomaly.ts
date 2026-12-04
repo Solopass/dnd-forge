@@ -14,6 +14,8 @@ export interface AnomalyOptions {
   missedRounds?: number;
   /** How long a sent move may take to show in the state (default 5000 ms). */
   moveWaitMs?: number;
+  /** How long a seat may be without its token in a state that has combatants before it is reported (default 10000 ms): the DM may still be adding the party. */
+  tokenGraceMs?: number;
   /** Rounds after a hit in which the target's health word must change (default 2). */
   hitRounds?: number;
 }
@@ -28,6 +30,7 @@ export class AnomalyMonitor {
   private lastTurnRound: number | null = null;
   private lastTurnKey: string | null = null;
   private moveTimer: ReturnType<typeof setTimeout> | null = null;
+  private tokenTimer: ReturnType<typeof setTimeout> | null = null;
   private lastAttackTarget: string | null = null;
   private pendingHit: { targetId: string; word: string; round: number } | null = null;
   private wasConfirmed = false;
@@ -39,7 +42,7 @@ export class AnomalyMonitor {
     private trace: Tracer,
     opts: AnomalyOptions = {}
   ) {
-    this.opts = { missedRounds: 3, moveWaitMs: 5000, hitRounds: 2, ...opts };
+    this.opts = { missedRounds: 3, moveWaitMs: 5000, hitRounds: 2, tokenGraceMs: 10_000, ...opts };
     const on = <A extends unknown[]>(ev: string, fn: (...a: A) => void) => {
       const h = (...a: unknown[]) => fn(...(a as A));
       seat.on(ev, h);
@@ -59,6 +62,7 @@ export class AnomalyMonitor {
     this.disposed = true;
     if (this.moveTimer) clearTimeout(this.moveTimer);
     this.moveTimer = null;
+    this.clearTokenTimer();
     for (const f of this.off.splice(0)) f();
   }
 
@@ -100,8 +104,12 @@ export class AnomalyMonitor {
     if (state.claim && !enc.combatants.some((c) => c.id === state.claim)) {
       this.flag('token_missing', `claimed token ${state.claim} is not in the encounter`, {}, 'token_missing');
     } else if (!me && this.seat.connected && enc.combatants.length > 0) {
-      this.flag('token_missing', 'no token for this character in the encounter', {}, 'token_missing');
-    } else this.reset('token_missing');
+      // the DM may still be adding the party: only a token that stays missing for the grace period is a finding
+      this.waitForToken();
+    } else {
+      this.clearTokenTimer();
+      this.reset('token_missing');
+    }
 
     // its turn never comes
     const key = state.myTurnKey();
@@ -127,6 +135,26 @@ export class AnomalyMonitor {
         this.pendingHit = null;
       }
     }
+  }
+
+  private waitForToken(): void {
+    if (this.tokenTimer || this.reported.has('token_missing')) return;
+    this.tokenTimer = setTimeout(() => {
+      this.tokenTimer = null;
+      if (this.disposed || this.seat.state.me()) return;
+      this.flag('token_missing', `no token for this character in the encounter (${Math.round(this.opts.tokenGraceMs / 1000)} s after the first state with combatants)`, {}, 'token_missing');
+    }, this.opts.tokenGraceMs);
+    this.tokenTimer.unref?.();
+  }
+
+  private clearTokenTimer(): void {
+    if (this.tokenTimer) clearTimeout(this.tokenTimer);
+    this.tokenTimer = null;
+  }
+
+  /** True while the "no token yet" grace timer runs (tests check that dispose clears it). */
+  get waitingForToken(): boolean {
+    return this.tokenTimer !== null;
   }
 
   private pendingMove: { x: number; y: number } | null = null;

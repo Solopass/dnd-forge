@@ -21,6 +21,7 @@ import {
   parseSay,
   summarizeDecision,
   toProposalAction,
+  visibleOthers,
   type CheckedDecision,
   type ChatMessage,
   type DecisionError,
@@ -28,6 +29,8 @@ import {
 } from './ai-prompt';
 import { LLM_TIMEOUT_MS, type LlmClient } from './llm';
 import type { SeatNotice, TableSeat } from './seat';
+import { healthWord } from './table-state';
+import { NULL_TRACER, type Tracer } from './trace';
 
 export interface AiPlayerOptions {
   model: string;
@@ -43,11 +46,82 @@ export interface AiPlayerOptions {
   chatCooldownMs?: number;
   /** How long to wait after acting for the host to refuse it (a `seat_notice`) before ending the turn (default 300 ms; tests use 0). */
   noticeWaitMs?: number;
+  /** Where the run trace goes (default: nowhere). */
+  trace?: Tracer;
   out?: (line: string) => void;
 }
 
 type Msg = Extract<LiveTableMessage, { type: 'chat' }>;
 type RollReq = Extract<LiveTableMessage, { type: 'roll_request' }>;
+
+type RejectionSource = 'rules' | 'model' | 'host' | 'dm';
+
+/** One model call as the trace shows it. */
+interface ModelCallTrace {
+  kind: 'first' | 'short' | 'feedback';
+  model: string;
+  seed: number;
+  maxTokens: number;
+  thinking: boolean;
+  messages: ChatMessage[];
+  reply: string | null;
+  truncated: boolean;
+  ms: number;
+  error?: { code: string; message: string };
+}
+
+/** Everything noted while one turn runs; written as one `turn` line when it ends. */
+interface TurnTrace {
+  round: number;
+  key: string;
+  startedAt: number;
+  view: unknown;
+  calls: ModelCallTrace[];
+  rejections: Array<{ source: RejectionSource; code: string; message: string }>;
+  plays: Array<{ summary: string; move?: { x: number; y: number }; action: unknown; fellBackBecause?: string; fallbackCode?: string }>;
+  sent: unknown[];
+  notices: unknown[];
+  rolls: unknown[];
+  error?: string;
+}
+
+/** The compact state the model was shown, for the trace. */
+function compactView(view: TurnView): unknown {
+  return {
+    name: view.character.name,
+    round: view.enc.round,
+    hp: view.me.hp,
+    ac: view.me.ac,
+    pos: { x: view.me.x, y: view.me.y },
+    speedFeet: view.speedFeet,
+    conditions: view.me.conditions,
+    activities: view.activities.map((a) => a.id),
+    others: visibleOthers(view, 12).map((o) => ({ id: o.node.id, name: o.node.name, feet: o.feet, health: healthWord(o.node) })),
+    log: view.log.slice(-3),
+  };
+}
+
+function summarizeSent(m: LiveTableMessage): unknown {
+  switch (m.type) {
+    case 'token_move':
+      return { type: m.type, x: m.x, y: m.y };
+    case 'target_attack':
+    case 'target_save':
+      return { type: m.type, targetIds: m.targetIds, activity: m.activity.name };
+    case 'chat':
+    case 'whisper':
+      return { type: m.type, text: m.text.slice(0, 200) };
+    case 'roll':
+      return { type: m.type, text: m.text.split('\n')[0]?.slice(0, 200), label: m.card?.label, total: m.card?.total };
+    case 'turn_done':
+    case 'claim_token':
+      return { type: m.type, combatantId: m.combatantId };
+    case 'ai_proposal':
+      return { type: m.type, proposalId: m.proposalId, summary: m.summary };
+    default:
+      return { type: m.type };
+  }
+}
 
 function hashSeed(text: string): number {
   let h = 2166136261;
@@ -63,6 +137,8 @@ export class AiPlayer {
   /** Refusals from the host (move/action) since the turn began; claim notices are the seat's business. */
   private refusals: SeatNotice[] = [];
   private proposalCounter = 0;
+  private cur: TurnTrace | null = null;
+  private trace: Tracer;
   private opts: Required<Pick<AiPlayerOptions, 'decisionTimeoutMs' | 'llmTimeoutMs' | 'chatCooldownMs' | 'noticeWaitMs'>> & AiPlayerOptions;
   private seedBase: number;
   private out: (line: string) => void;
@@ -74,11 +150,29 @@ export class AiPlayer {
     this.opts = { decisionTimeoutMs: 120_000, llmTimeoutMs: LLM_TIMEOUT_MS, chatCooldownMs: 30_000, noticeWaitMs: 300, ...opts };
     this.seedBase = opts.seedBase ?? hashSeed(`${seat.state.character.id}:${seat.label}`);
     this.out = opts.out ?? (() => {});
+    this.trace = opts.trace ?? NULL_TRACER;
+    this.trace.emit('session_start', {
+      character: seat.state.character.name,
+      model: opts.model,
+      seedBase: this.seedBase,
+      thinking: opts.thinking === true,
+      llmTimeoutMs: this.opts.llmTimeoutMs,
+      decisionTimeoutMs: this.opts.decisionTimeoutMs,
+      noticeWaitMs: this.opts.noticeWaitMs,
+      mode: seat.mode,
+    });
+    seat.on('connected', () => this.trace.emit('connection', { event: 'connected' }));
+    seat.on('lost', (reason: string) => this.trace.emit('connection', { event: 'lost', reason }));
+    seat.on('mode', (mode: string) => this.trace.emit('connection', { event: 'mode', mode }));
+    seat.on('sent', (m: LiveTableMessage) => this.cur?.sent.push(summarizeSent(m)));
+    seat.on('received', (m: LiveTableMessage) => this.onReceivedForTrace(m));
     seat.on('change', () => void this.maybeTakeTurn());
     seat.on('mode', () => void this.maybeTakeTurn());
     seat.on('roll_request', (req: RollReq) => this.onRollRequest(req));
     seat.on('chat', (msg: Msg) => void this.onChat(msg));
     seat.on('notice', (n: SeatNotice) => {
+      this.trace.emit('notice', { code: n.code, message: n.message, round: this.seat.state.encounter?.round ?? null });
+      this.cur?.notices.push({ code: n.code, message: n.message });
       if (n.code === 'move_refused' || n.code === 'action_refused') this.refusals.push(n);
     });
   }
@@ -109,6 +203,7 @@ export class AiPlayer {
       this.acting = true;
       try {
         const r = rollDeathSave(this.seat);
+        this.trace.emit('death_save', { round: this.seat.state.encounter?.round ?? null, turnKey: key, result: r ?? null });
         this.out(`${this.seat.label}: down at 0 HP, ${r ? `death save ${r.d20} (${r.outcome}, ${r.successes} successes, ${r.failures} failures)` : 'no death save needed'}.`);
         this.doneTurnKey = key;
         this.seat.turnDone(me.id);
@@ -122,6 +217,7 @@ export class AiPlayer {
       await this.takeTurn(key);
     } catch (e) {
       this.out(`${this.seat.label}: turn failed (${(e as Error).message}).`);
+      this.trace.emit('error', { where: 'turn', turnKey: key, message: (e as Error).message });
       this.doneTurnKey = key;
     } finally {
       this.acting = false;
@@ -140,18 +236,75 @@ export class AiPlayer {
     if (!view) return;
     this.out(`${this.seat.label}: its turn (round ${view.enc.round}).`);
     this.refusals = [];
-    const first = await this.playOnce(view, key);
-    if (first === 'gone') return;
-    if (first) {
-      // the host refused the move or the action: tell the model why, one more try
-      this.out(`${this.seat.label}: the DM refused it (${first.code}): ${first.message}`);
-      this.refusals = [];
-      const fresh = buildTurnView(this.seat.state) ?? view;
-      const second = await this.playOnce(fresh, key, `The host refused it: ${first.message}`);
-      if (second === 'gone') return;
+    const tt: TurnTrace = { round: view.enc.round, key, startedAt: Date.now(), view: compactView(view), calls: [], rejections: [], plays: [], sent: [], notices: [], rolls: [] };
+    this.cur = tt;
+    let outcome = 'gone';
+    try {
+      const first = await this.playOnce(view, key);
+      if (first === 'gone') return;
+      if (first) {
+        // the host refused the move or the action: tell the model why, one more try
+        this.out(`${this.seat.label}: the DM refused it (${first.code}): ${first.message}`);
+        tt.rejections.push({ source: 'host', code: first.code, message: first.message });
+        this.refusals = [];
+        const fresh = buildTurnView(this.seat.state) ?? view;
+        const second = await this.playOnce(fresh, key, `The host refused it: ${first.message}`);
+        if (second === 'gone') return;
+      }
+      this.doneTurnKey = key;
+      this.seat.turnDone(view.me.id);
+      outcome = 'done';
+    } catch (e) {
+      tt.error = (e as Error).message;
+      outcome = 'error';
+      throw e;
+    } finally {
+      this.endTurn(tt, outcome);
     }
-    this.doneTurnKey = key;
-    this.seat.turnDone(view.me.id);
+  }
+
+  private endTurn(tt: TurnTrace, outcome: string): void {
+    if (this.cur === tt) this.cur = null;
+    const last = tt.plays[tt.plays.length - 1];
+    const retries = Math.max(0, tt.calls.length - 1);
+    const firstTry = tt.calls.length === 1 && tt.rejections.length === 0 && tt.plays.length === 1 && !last?.fellBackBecause;
+    this.trace.emit('turn', {
+      round: tt.round,
+      turnKey: tt.key,
+      outcome,
+      ms: Date.now() - tt.startedAt,
+      mode: this.seat.mode,
+      model: this.opts.model,
+      view: tt.view,
+      calls: tt.calls,
+      rejections: tt.rejections,
+      retries,
+      firstTry,
+      final: last ?? null,
+      plays: tt.plays.length,
+      sent: tt.sent,
+      notices: tt.notices,
+      rolls: tt.rolls,
+      ...(tt.error ? { error: tt.error } : {}),
+    });
+  }
+
+  private reject(source: RejectionSource, e: { code: string; message: string }): void {
+    this.cur?.rejections.push({ source, code: e.code, message: e.message });
+  }
+
+  /** Public roll and chat lines go into the trace as they arrive; rolls also join the running turn. */
+  private onReceivedForTrace(m: LiveTableMessage): void {
+    if (m.type !== 'roll' && m.type !== 'chat') return;
+    const round = this.seat.state.encounter?.round ?? null;
+    const text = m.text.split('\n')[0]?.slice(0, 300) ?? '';
+    if (m.type === 'roll') {
+      const card = m.card
+        ? { label: m.card.label, total: m.card.total, hit: m.card.attack?.hit, vsAc: m.card.attack?.vsAc, damage: m.card.damage?.map((d) => d.total) }
+        : undefined;
+      this.cur?.rolls.push({ from: m.senderName, text, ...(card ? { card } : {}) });
+      this.trace.emit('log', { kind: 'roll', round, from: m.senderName, text, ...(card ? { card } : {}) });
+    } else this.trace.emit('log', { kind: 'chat', round, from: m.senderName, text });
   }
 
   /**
@@ -174,11 +327,13 @@ export class AiPlayer {
         if (answer.kind === 'auto') break;
         if (answer.kind === 'paused' || answer.kind === 'closed') return 'gone';
         if (answer.kind === 'timeout') {
+          this.reject('dm', { code: 'timeout', message: 'no answer from the DM in time' });
           decision = dodgeDecision(makeError('timeout', 'no answer from the DM in time'));
           break;
         }
         // rejected: one more try with the DM's note, then Dodge
         this.out(`${this.seat.label}: rejected${answer.kind === 'decided' && answer.note ? ` (${answer.note})` : ''}.`);
+        this.reject('dm', { code: 'dm_rejected', message: answer.kind === 'decided' ? (answer.note ?? '') : '' });
         if (attempt >= 1) {
           decision = dodgeDecision(makeError('model_error', 'the DM rejected the plan twice'));
           break;
@@ -190,6 +345,12 @@ export class AiPlayer {
       }
     }
     if (!this.stillOurs(key)) return 'gone';
+    this.cur?.plays.push({
+      summary: summarizeDecision(view, decision),
+      ...(decision.move ? { move: decision.move } : {}),
+      action: decision.action,
+      ...(decision.fellBackBecause ? { fellBackBecause: decision.fellBackBecause, fallbackCode: decision.fallbackError?.code ?? /^(\w+):/.exec(decision.fellBackBecause)?.[1] ?? 'unknown' } : {}),
+    });
     await executeDecision(this.seat, view, decision);
     if (decision.fellBackBecause) this.seat.whisperDm(`${this.seat.label} took Dodge instead (${decision.fellBackBecause}).`);
     // give the host a moment to refuse what was just sent
@@ -214,7 +375,10 @@ export class AiPlayer {
     let lastError: DecisionError = makeError('model_error', 'no reply');
     let rejected: { error: DecisionError; fallback: CheckedDecision; text: string; messages: ChatMessage[] } | null = null;
 
-    const ask = async (messages: ChatMessage[], maxTokens: number, seedAdd: number): Promise<{ text: string } | DecisionError> => {
+    const ask = async (kind: ModelCallTrace['kind'], messages: ChatMessage[], maxTokens: number, seedAdd: number): Promise<{ text: string } | DecisionError> => {
+      const started = Date.now();
+      const call: ModelCallTrace = { kind, model: this.opts.model, seed: (seed + seedAdd) >>> 0, maxTokens, thinking: think, messages, reply: null, truncated: false, ms: 0 };
+      this.cur?.calls.push(call);
       try {
         const r = await this.opts.llm.chat({
           model: this.opts.model,
@@ -227,17 +391,29 @@ export class AiPlayer {
           thinking: think,
           view,
         });
-        if (r.truncated) return makeError('cut_off', 'the reply was cut off (length)', 'Answer with shorter JSON.');
+        call.ms = Date.now() - started;
+        call.reply = r.text;
+        call.truncated = r.truncated;
+        if (r.truncated) {
+          const err = makeError('cut_off', 'the reply was cut off (length)', 'Answer with shorter JSON.');
+          call.error = { code: err.code, message: err.message };
+          this.reject('model', err);
+          return err;
+        }
         return { text: r.text };
       } catch (e) {
         const msg = (e as Error).message;
-        return makeError(/time|abort/i.test(msg) ? 'timeout' : 'model_error', msg);
+        call.ms = Date.now() - started;
+        const err = makeError(/time|abort/i.test(msg) ? 'timeout' : 'model_error', msg);
+        call.error = { code: err.code, message: err.message };
+        this.reject('model', err);
+        return err;
       }
     };
 
     for (const a of attempts) {
       const messages = buildPrompt(view, { short: a.short, ...(rejection !== undefined ? { rejection } : {}) });
-      const r = await ask(messages, a.maxTokens, a.seedAdd);
+      const r = await ask(a.short ? 'short' : 'first', messages, a.maxTokens, a.seedAdd);
       if ('code' in r) {
         lastError = r;
         continue;
@@ -245,11 +421,13 @@ export class AiPlayer {
       const parsed = parseDecision(r.text);
       if (!parsed.ok) {
         lastError = makeError('bad_json', parsed.error, 'Reply with the JSON shape from the prompt only.');
+        this.reject('model', lastError);
         continue;
       }
       const checked = checkDecision(view, parsed.decision);
       if (checked.ok) return { decision: this.accept(checked.decision), emergency: false };
       rejected = { error: checked.error, fallback: checked.fallback, text: r.text, messages };
+      this.reject('rules', checked.error);
       break;
     }
 
@@ -257,11 +435,13 @@ export class AiPlayer {
       // the same chat continues with the reason and the valid options; one retry
       this.out(`${this.seat.label}: ${errorLine(rejected.error)}; asking again.`);
       const messages: ChatMessage[] = [...rejected.messages, { role: 'assistant', content: rejected.text }, { role: 'user', content: rejectionFeedback(rejected.error) }];
-      const r = await ask(messages, think ? 3000 : 1500, 2);
+      const r = await ask('feedback', messages, think ? 3000 : 1500, 2);
       const parsed = 'code' in r ? null : parseDecision(r.text);
+      if (parsed && !parsed.ok) this.reject('model', makeError('bad_json', parsed.error));
       if (parsed?.ok) {
         const checked = checkDecision(view, parsed.decision);
         if (checked.ok) return { decision: this.accept(checked.decision), emergency: false };
+        this.reject('rules', checked.error);
         this.out(`${this.seat.label}: ${errorLine(checked.error)}; taking Dodge.`);
         return { decision: checked.fallback, emergency: false };
       }
@@ -285,6 +465,7 @@ export class AiPlayer {
     if (this.seat.mode === 'paused' || this.seat.closed) return;
     const label = `${req.label}${req.dc ? ` (DC ${req.dc})` : ''}`;
     const total = rollCheck(this.seat, req.kind, req.abilityOrSkill, label);
+    this.trace.emit('roll_request', { round: this.seat.state.encounter?.round ?? null, label: req.label, kind: req.kind, ability: req.abilityOrSkill, dc: req.dc ?? null, total });
     this.out(total === null ? `${this.seat.label}: cannot roll "${req.abilityOrSkill}".` : `${this.seat.label}: rolled ${label}: ${total}.`);
   }
 
@@ -308,6 +489,7 @@ export class AiPlayer {
         { role: 'system', content: `You play ${character.name} at a D&D table.${persona ? ` ${persona}` : ''} Answer in character in one short sentence (under 25 words). Reply with JSON only.` },
         { role: 'user', content: `${this.seat.state.log.slice(-5).join('\n')}\n${msg.senderName} said: ${msg.text}\nReply as ${character.name}: {"say":".."}` },
       ];
+      const started = Date.now();
       const reply = await this.opts.llm.chat({
         model: this.opts.model,
         messages,
@@ -319,9 +501,11 @@ export class AiPlayer {
         thinking: this.opts.thinking === true,
       });
       const say = reply.truncated ? null : parseSay(reply.text);
+      this.trace.emit('chat_reply', { round: this.seat.state.encounter?.round ?? null, from: msg.senderName, heard: msg.text.slice(0, 200), say, ms: Date.now() - started, truncated: reply.truncated, raw: reply.text.slice(0, 300), sent: Boolean(say && !this.isPaused()) });
       if (say && !this.isPaused()) this.seat.chat(say);
     } catch (e) {
       this.out(`${this.seat.label}: chat reply failed (${(e as Error).message}).`);
+      this.trace.emit('error', { where: 'chat_reply', message: (e as Error).message });
     } finally {
       this.replying = false;
     }

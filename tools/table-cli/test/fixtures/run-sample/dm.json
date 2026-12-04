@@ -1,0 +1,1 @@
+{"scenario":"goblin-ambush","seed":123,"rounds":3,"invariantFailures":["round 2: hp went up without healing"],"aiTurns":[{"seat":"Brenna"},{"seat":"Pip"},{"seat":"Brenna"}],"timeouts":1,"errors":[],"replaySessionId":"sess-abc","extra":"ignored"}

@@ -8,3 +8,6 @@ HANDOFF.md
 # Local source material (published books, personal packs): never commit, public repo
 /DnD content/
 /local-content/
+
+# Table CLI run traces
+/tools/table-cli/runs/

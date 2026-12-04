@@ -26,6 +26,7 @@ The DM makes an invite in **Live Table** (host, "Invite a player"). The command 
 | `--llm-url URL` | Model server, OpenAI style. Default `http://127.0.0.1:11440/v1` (the llama.cpp router). |
 | `--fake-llm` | No model: a built-in player that walks at the nearest foe and uses its first attack. For testing the table without a GPU. |
 | `--no-stun` | Do not use the public STUN servers (same-computer tables). |
+| `--run NAME` | Trace folder `tools/table-cli/runs/NAME` (default: a timestamp). See "Run traces and review". |
 | `--think` | Let the model think out loud before answering. Off by default: `sol-fast` (a thinking model) needs about 1400 tokens and 15 s for a choice that takes 80 tokens and 2 s without it, and a long think can run into the token limit and the 30 s timeout. The request carries `chat_template_kwargs.enable_thinking=false`; servers that do not know it ignore it. |
 
 `table seats <table.json>` runs several seats in one process:
@@ -38,6 +39,18 @@ The DM makes an invite in **Live Table** (host, "Invite a player"). The command 
 `character` paths are relative to the table file. The example file has placeholders for the invites and refuses to start until you replace them. The two example characters are synthetic level 3 SRD characters (a fighter and a wizard).
 
 The process runs until you press Ctrl+C, the DM removes the seat, or the DM's connection is lost for good. It gives up if no connection is made within 15 minutes (invites last 10).
+
+## Run traces and review
+
+Every AI seat writes a JSON-lines trace to `tools/table-cli/runs/<run>/<seat>.jsonl` (git-ignored). A `turn` line holds the round and turn key, the compact turn view, each model call (prompt, model, seed, settings, raw reply, time), every rejection (code, message, who: rules, model, host or DM), the retry count, the final action, the messages sent, host notices and roll results. Other lines: `session_start`, `connection`, `roll_request`, `chat_reply`, `log` (public roll/chat lines), `error` and `anomaly`. Handshake codes and anything named like a credential are scrubbed; the TURN credential never reaches a trace.
+
+Anomaly lines (`{"type":"anomaly","code":...,"detail":...,"round":...}`): `turn_missed` (no turn for 3 rounds), `token_missing`, `move_not_reflected` (a sent move not in the state after 5 s), `hit_no_effect` (soft: a hit left the target's health word unchanged for 2 rounds), `host_notice`, `claim_mismatch`.
+
+```
+bun run table review tools/table-cli/runs/<run> [--dm <auto-dm-report.json>]
+```
+
+writes `<run>/report.md`: per seat (turns, valid first try, retries, fallbacks by code, timeouts, cut-offs, average and slowest model time), one line per error or anomaly, the 5 worst turns in full, and the Auto-DM report merged when `--dm` is given (a JSON object; the optional fields `scenario`, `seed`, `rounds`, `invariantFailures`, `aiTurns`, `timeouts`, `errors`, `replaySessionId` are printed when present).
 
 ## What the AI does
 

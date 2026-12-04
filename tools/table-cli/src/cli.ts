@@ -8,12 +8,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { AiPlayer } from './ai-player';
+import { AnomalyMonitor } from './anomaly';
 import { loadCharacter } from './character';
 import { createFakeLlm } from './fake-llm';
 import { DEFAULT_LLM_URL, createHttpLlm, type LlmClient } from './llm';
 import { runManual, type Json } from './manual';
+import { reviewRun } from './review';
 import { TableSeat } from './seat';
 import { createCliTransport } from './transport';
+import { Tracer, createFileSink, defaultRunId, runDirFor, safeName } from './trace';
 import type { RawCharacterState } from '../../../src/types/character';
 
 export const DEFAULT_BASE = 'https://solopass.github.io/dnd-forge/';
@@ -34,7 +37,13 @@ export interface RunOptions {
   fakeLlm: boolean;
   noStun: boolean;
   think: boolean;
+  /** Run folder name under `runs/` (default: a timestamp). */
+  run?: string;
+  /** Where `runs/` lives (default: next to `src/`). */
+  runsRoot?: string;
 }
+
+export const RUNS_ROOT = path.resolve(import.meta.dir, '../runs');
 
 export function replyLink(base: string, code: string): string {
   const b = base.endsWith('/') || base.includes('#') ? base : `${base}/`;
@@ -45,6 +54,7 @@ export const USAGE = `Sidereroll table CLI
 
   bun run table join "<invite link or DFO2 code>" --character <sheet.json | DFC1 code> [options]
   bun run table seats <table.json> [options]
+  bun run table review <runDir> [--dm <auto-dm-report.json>]
 
 join options
   --character X   a character JSON file (a Sidereroll sheet) or a DFC1 share code (required)
@@ -58,6 +68,9 @@ options for both
   --fake-llm      no model: a simple built-in player (for testing the table, no GPU)
   --no-stun       skip the public STUN servers (same-computer or same-network tables)
   --think         let the model think out loud first (default off: sol-fast then needs ~2 s a turn instead of ~15 s)
+  --run NAME      trace folder tools/table-cli/runs/NAME (default: a timestamp); every seat writes <seat>.jsonl there
+
+review: reads <runDir>/*.jsonl and writes <runDir>/report.md (per-seat numbers, errors and anomalies, the 5 worst turns; --dm merges an Auto-DM JSON report)
 
 table.json: { "base": "...", "llm": { "url": "..." }, "seats": [ { "name": "...", "join": "<invite>", "character": "path/or/DFC1", "model": "sol-fast", "manual": false } ] }
 The command prints one reply code (and a #reply= link) per seat: paste it into the DM's Live Table dialog.`;
@@ -123,8 +136,13 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
   const manualOnly = configs.length === 1 && configs[0]?.manual === true;
   const stdoutJson = (obj: Json) => process.stdout.write(`${JSON.stringify(obj)}\n`);
   const human = (line: string) => (manualOnly ? process.stderr.write(`${line}\n`) : process.stdout.write(`${line}\n`));
+  const runId = opts.run ?? defaultRunId();
+  const runDir = runDirFor(opts.runsRoot ?? RUNS_ROOT, runId);
+  const usedNames = new Set<string>();
+  const monitors: AnomalyMonitor[] = [];
   const transport = await createCliTransport(opts.noStun ? [] : undefined);
   const llm: LlmClient = opts.fakeLlm ? createFakeLlm() : createHttpLlm(opts.llmUrl);
+  human(`Run traces: ${runDir}`);
   const seats: TableSeat[] = [];
   const alive = new Set<TableSeat>();
   let finish: () => void = () => {};
@@ -152,7 +170,13 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
       void runManual(seat, rl, stdoutJson).then(() => seat.emit('lost', 'input ended'));
     } else {
       const model = cfg.model ?? DEFAULT_MODEL;
-      new AiPlayer(seat, { model, llm, thinking: opts.think, out: human });
+      let fileName = safeName(label);
+      for (let n = 2; usedNames.has(fileName); n++) fileName = `${safeName(label)}-${n}`;
+      usedNames.add(fileName);
+      const trace = new Tracer(createFileSink(runDir, fileName), label);
+      trace.emit('run_start', { runId, fakeLlm: opts.fakeLlm, llmUrl: opts.fakeLlm ? null : opts.llmUrl, model, thinking: opts.think, noStun: opts.noStun });
+      monitors.push(new AnomalyMonitor(seat, trace));
+      new AiPlayer(seat, { model, llm, thinking: opts.think, trace, out: human });
       human(`[${label}] AI player on ${opts.fakeLlm ? 'the built-in fake model' : `${model} at ${opts.llmUrl}`}; the DM sets Auto / Approve / Paused.`);
     }
   }
@@ -165,6 +189,7 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
     }
   }, CONNECT_TIMEOUT_MS);
   const stop = () => {
+    for (const m of monitors) m.dispose();
     for (const s of seats) s.close();
     finish();
   };
@@ -172,6 +197,7 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
   process.once('SIGTERM', stop);
   await allGone;
   clearTimeout(timer);
+  for (const m of monitors) m.dispose();
   for (const s of seats) s.close();
 }
 
@@ -185,7 +211,8 @@ export async function main(argv: string[]): Promise<number> {
     const { positional, flags } = parseFlags(rest);
     const base: string = flagStr(flags, 'base') ?? DEFAULT_BASE;
     const llmUrl = flagStr(flags, 'llm-url') ?? DEFAULT_LLM_URL;
-    const common = { fakeLlm: flags.has('fake-llm'), noStun: flags.has('no-stun'), think: flags.has('think') };
+    const run = flagStr(flags, 'run');
+    const common = { fakeLlm: flags.has('fake-llm'), noStun: flags.has('no-stun'), think: flags.has('think'), ...(run ? { run } : {}) };
     if (command === 'join') {
       const invite = positional[0];
       const charSrc = flagStr(flags, 'character');
@@ -205,6 +232,14 @@ export async function main(argv: string[]): Promise<number> {
       if (!file) throw new Error('seats needs a table.json file (see tools/table-cli/examples/two-goblin-hunters.json).');
       const cfg = seatConfigsFromFile(file);
       await runSeats(cfg.seats, { base: flagStr(flags, 'base') ?? cfg.base ?? DEFAULT_BASE, llmUrl: flagStr(flags, 'llm-url') ?? cfg.llmUrl ?? DEFAULT_LLM_URL, ...common });
+      return 0;
+    }
+    if (command === 'review') {
+      const dir = positional[0];
+      if (!dir) throw new Error('review needs a run folder (for example tools/table-cli/runs/<name>).');
+      const { reportPath, report } = reviewRun(path.resolve(dir), flagStr(flags, 'dm'));
+      console.log(report);
+      console.log(`Wrote ${reportPath}`);
       return 0;
     }
     throw new Error(`Unknown command "${command}". Try: bun run table help`);

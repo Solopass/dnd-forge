@@ -38,7 +38,8 @@ export interface SeatNotice {
   message: string;
 }
 
-/** Events: `change` (table state updated), `mode` (AiMode), `decision` (DecisionNote), `notice` (SeatNotice), `chat`, `roll_request`, `connected`, `lost` (reason). */
+/** Events: `change` (table state updated), `mode` (AiMode), `decision` (DecisionNote), `notice` (SeatNotice), `chat`, `roll_request`, `connected`, `lost` (reason),
+ * and for tracing: `sent` / `received` (every LiveTableMessage), `snapshot` ({ yourClaim }), `closed`. */
 export class TableSeat extends EventEmitter {
   readonly state: TableState;
   readonly rng: Rng;
@@ -85,9 +86,15 @@ export class TableSeat extends EventEmitter {
     return replyCode;
   }
 
+  /** The token id this seat told the host it claimed (null before the first claim). */
+  get claimedTokenId(): string | null {
+    return this.announcedClaim;
+  }
+
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.emit('closed');
     this.session.disconnect();
     this.removeAllListeners();
   }
@@ -110,6 +117,7 @@ export class TableSeat extends EventEmitter {
   }
 
   private onMessage(msg: LiveTableMessage) {
+    this.emit('received', msg);
     switch (msg.type) {
       case 'seat_notice':
         if (msg.code === 'claim_ok') this.claimConfirmed = true;
@@ -121,6 +129,7 @@ export class TableSeat extends EventEmitter {
         if (msg.yourClaim && this.state.findToken()?.id === msg.yourClaim) this.claimConfirmed = true;
         this.state.setEncounter(msg.encounter, msg.yourClaim);
         this.claimIfNeeded(msg.yourClaim);
+        this.emit('snapshot', { yourClaim: msg.yourClaim ?? null });
         this.emit('change');
         return;
       case 'encounter_state':
@@ -172,6 +181,7 @@ export class TableSeat extends EventEmitter {
   private send(msg: LiveTableMessage) {
     if (this.closed) return;
     this.session.broadcast(msg);
+    this.emit('sent', msg);
   }
 
   // ---- what a player may say ----

@@ -144,6 +144,11 @@ export interface CombatEncounterState {
   name: string;
   round: number;
   activeTurnIndex: number;
+  /**
+   * True once the fight has begun: the DM rolled initiative (or stepped to the next turn). Before that the order is
+   * provisional and no token is really "active". Optional: older saves and hosts do not have it.
+   */
+  initiativeRolled?: boolean;
   combatants: CombatantNode[];
   activeEffects: ActiveEffect[];
   log: CombatLogEntry[];

@@ -222,3 +222,29 @@ describe('checkDecision (the rules have the last word)', () => {
     expect(BRENNA_ID).toBe('char-cli-brenna');
   });
 });
+
+describe('combatStarted', () => {
+  const stateWith = (patch: Partial<ReturnType<typeof playerEncounter>>) => {
+    const st = new TableState(brennaSheet());
+    st.setEncounter({ ...playerEncounter(0), ...patch });
+    return st;
+  };
+  test('the host flag decides when it is there', () => {
+    expect(stateWith({ initiativeRolled: false, round: 3 }).combatStarted()).toBe(false);
+    expect(stateWith({ initiativeRolled: true }).combatStarted()).toBe(true);
+    expect(stateWith({ initiativeRolled: false }).myTurnKey()).toBeNull();
+    expect(stateWith({ initiativeRolled: true }).myTurnKey()).toContain(BRENNA_ID);
+  });
+  test('without the flag (an older host) a later round or a "Turn started" line shows the fight began', () => {
+    const { initiativeRolled: _drop, ...bare } = playerEncounter(0);
+    void _drop;
+    const st = (patch: object) => {
+      const s = new TableState(brennaSheet());
+      s.setEncounter({ ...bare, ...patch } as ReturnType<typeof playerEncounter>);
+      return s;
+    };
+    expect(st({}).combatStarted()).toBe(false);
+    expect(st({ round: 2 }).combatStarted()).toBe(true);
+    expect(st({ log: [{ id: 'l1', round: 1, timestamp: 0, message: 'Turn started: Brenna Ashford', severity: 'info' }] }).combatStarted()).toBe(true);
+  });
+});

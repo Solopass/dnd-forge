@@ -298,6 +298,7 @@ export function advanceTurn(
 
   return {
     ...state,
+    initiativeRolled: true,
     round: nextRound,
     activeTurnIndex:
       pinnedIndex >= 0

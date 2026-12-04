@@ -20,6 +20,7 @@ export function dmEncounter(activeTurnIndex = 0): CombatEncounterState {
     name: 'Goblin ambush',
     round: 1,
     activeTurnIndex,
+    initiativeRolled: true,
     combatants: [
       node({ id: 'char-cli-brenna', name: 'Brenna Ashford', kind: 'pc', x: 2, y: 5, initiative: 18, ac: 18, hp: { current: 31, max: 31, temp: 0 } }),
       node({ id: 'goblin-1', name: 'Goblin 1', kind: 'monster', x: 8, y: 5, initiative: 15, size: 'small' }),

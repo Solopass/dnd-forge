@@ -61,11 +61,24 @@ export class TableState {
     return sheet;
   }
 
+  /**
+   * Has the fight begun? Before initiative is rolled the order is provisional and its first token only looks active.
+   * The host says so with `initiativeRolled`; a host that does not send it is read from what only a started fight has:
+   * a round above 1, or a "Turn started" line in the encounter log.
+   */
+  combatStarted(): boolean {
+    const enc = this.encounter;
+    if (!enc) return false;
+    if (enc.initiativeRolled === true) return true;
+    if (enc.initiativeRolled === false) return false;
+    return enc.round > 1 || enc.log.some((l) => l.message.startsWith('Turn started'));
+  }
+
   /** Names this seat's turn (encounter, round, token) when it is its turn, else null. The index is not used: a hidden token earlier in the order shifts it. */
   myTurnKey(): string | null {
     const enc = this.encounter;
     const me = this.me();
-    if (!enc || !me) return null;
+    if (!enc || !me || !this.combatStarted()) return null;
     const active = enc.combatants[enc.activeTurnIndex];
     return active && active.id === me.id ? `${enc.id}:${enc.round}:${me.id}` : null;
   }

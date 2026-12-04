@@ -65,6 +65,16 @@ describe('parseLiveTableMessage', () => {
     expect((odd as { encounter: { map: { ambientLight?: string } } }).encounter.map.ambientLight).toBeUndefined();
   });
 
+  it('keeps initiativeRolled only when it is a real boolean', () => {
+    const encounter = { id: 'e', name: 'Fight', round: 1, activeTurnIndex: 0, combatants: [{ id: 'c', name: 'Orc' }], activeEffects: [], log: [] };
+    const read = (v: unknown) => (parseLiveTableMessage({ type: 'encounter_state', ...base, encounter: { ...encounter, initiativeRolled: v } }) as { encounter: { initiativeRolled?: unknown } }).encounter.initiativeRolled;
+    expect(read(true)).toBe(true);
+    expect(read(false)).toBe(false);
+    expect(read('yes')).toBeUndefined();
+    expect(read(1)).toBeUndefined();
+    expect((parseLiveTableMessage({ type: 'encounter_state', ...base, encounter }) as { encounter: object }).encounter).not.toHaveProperty('initiativeRolled');
+  });
+
   it('checks the shape of nested payloads', () => {
     const encounter = { id: 'e', name: 'Fight', round: 1, activeTurnIndex: 0, combatants: [{ id: 'c', name: 'Orc' }], activeEffects: [], log: [] };
     expect(parseLiveTableMessage({ type: 'encounter_state', ...base, encounter })).not.toBeNull();

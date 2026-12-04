@@ -353,3 +353,25 @@ describe('AI seats at a table (host session + CLI seats on the fake network)', (
     expect(player.combatants.map((c) => c.id)).not.toContain('goblin-3');
   });
 });
+
+describe('before initiative is rolled', () => {
+  test('no token counts as active until the fight has begun, then the first token takes its turn', async () => {
+    const llm = createFakeLlm();
+    const t = makeTable({ ...playerEncounter(0), initiativeRolled: false }); // index 0 = Brenna, but nobody rolled yet
+    closers.push(() => t.host.session.disconnect());
+    const brenna = await seatAi(t, brennaSheet(), { model: 'fake', llm });
+    keep(brenna);
+    t.host.session.setAiMode(brenna.seatId, 'auto');
+    await until(() => brenna.seat.mode === 'auto' && t.host.session.getSeat(brenna.seatId)?.claimedTokenId === BRENNA_ID, 'auto and claim');
+    t.push();
+    await new Promise((r) => setTimeout(r, 120));
+    expect(brenna.seat.state.myTurnKey()).toBeNull();
+    expect(llm.calls).toHaveLength(0);
+    expect(t.of('turn_done')).toHaveLength(0);
+    // the DM rolls initiative: the same state, now started
+    t.setEncounter({ ...playerEncounter(0), initiativeRolled: true });
+    t.push();
+    await until(() => t.of('turn_done').length === 1, 'Brenna plays her turn');
+    expect(llm.calls.length).toBeGreaterThan(0);
+  });
+});

@@ -340,6 +340,9 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`;
     const next = advanceTurn(state);
     expect(state.activeEffects[0]?.roundsRemaining).toBe(3);
     expect(next.activeEffects[0]?.roundsRemaining).toBe(2);
+    // stepping to the next turn means the fight has begun (seats do not act before this)
+    expect(state.initiativeRolled).toBeUndefined();
+    expect(next.initiativeRolled).toBe(true);
   });
 
   it('forwards critThreshold to diceRoller in resolveTargetAttack', () => {

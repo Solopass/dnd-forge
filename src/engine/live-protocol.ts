@@ -117,7 +117,9 @@ function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
     return { ...c, ...(hasHp ? {} : { hp: standInHpForBand(band) }), ...(num(c['ac']) === null ? { ac: 0 } : {}) };
   });
   const map = isObj(enc.map) ? (cleanReceivedMapLighting(enc.map as unknown as Record<string, unknown>) as unknown as CombatEncounterState['map']) : enc.map;
-  return { ...enc, combatants: combatants as unknown as CombatantNode[], ...(map !== undefined ? { map } : {}) };
+  // only a real boolean survives: it tells a seat whether the fight has begun
+  const { initiativeRolled: started, ...rest } = enc;
+  return { ...rest, ...(typeof started === 'boolean' ? { initiativeRolled: started } : {}), combatants: combatants as unknown as CombatantNode[], ...(map !== undefined ? { map } : {}) };
 }
 
 function isActivityShape(v: unknown): boolean {

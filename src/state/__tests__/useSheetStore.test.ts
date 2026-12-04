@@ -668,6 +668,16 @@ describe('useSheetStore characterization', () => {
     expect(enc.combatants.find((c) => c.id === 'char-armorer-01')?.initiative).toBe(13);
   });
 
+  it('initiativeRolled marks the start of the fight: set by rollAllInitiative, cleared by resetEncounter', async () => {
+    const h = await setup();
+    act(() => h.result.current.addMonsterToEncounter('Goblin', 15, 7, 1));
+    expect(h.result.current.encounter.initiativeRolled).toBeUndefined();
+    act(() => h.result.current.rollAllInitiative());
+    expect(h.result.current.encounter.initiativeRolled).toBe(true);
+    act(() => h.result.current.resetEncounter());
+    expect(h.result.current.encounter.initiativeRolled).toBeUndefined();
+  });
+
   it('rollConcentrationSave clears the pending DC and logs maintained or failed', async () => {
     const h = await setup();
     act(() => h.result.current.toggleCondition('Concentrating'));

@@ -410,14 +410,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   );
 
   const resetEncounter = useCallback(() => {
-    persistEncounter((prev) => ({
-      ...prev,
-      round: 1,
-      activeTurnIndex: 0,
-      activeEffects: [],
-      combatants: prev.combatants.filter((c) => c.kind === 'pc'),
-      log: [],
-    }));
+    persistEncounter((prev) => {
+      const { initiativeRolled: _started, ...rest } = prev;
+      void _started;
+      return {
+        ...rest,
+        round: 1,
+        activeTurnIndex: 0,
+        activeEffects: [],
+        combatants: prev.combatants.filter((c) => c.kind === 'pc'),
+        log: [],
+      };
+    });
     setPendingConcDc(null);
     appendLog('Reset encounter to Round 1 (kept PCs).', 'info');
   }, [persistEncounter, appendLog]);
@@ -569,6 +573,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       ...prev,
       round: 1,
       activeTurnIndex: 0,
+      initiativeRolled: true,
       combatants: rollAllInitiativeOrder(prev.combatants, undefined, houseRules.surpriseRule),
     }));
     const surpriseNote =

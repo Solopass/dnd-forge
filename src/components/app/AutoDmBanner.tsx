@@ -53,6 +53,16 @@ export function AutoDmBanner({ store }: Pick<AppSectionProps, 'store'>) {
       </div>
       {active && run.invites.some((i) => !i.linked) && (
         <div className="autodm-banner__invites">
+          <div className="forge-row wrap gap-2">
+            <button type="button" className="btn" data-autodm-new-invites="" onClick={() => void store.renewAutoDmInvites()}>
+              New invites
+            </button>
+            <span className="forge-muted text-sm">
+              {run.invites.some((i) => !i.linked && i.stale)
+                ? 'An invite older than a minute may not link: make new ones and answer them quickly.'
+                : 'Makes fresh invites for the seats that are not linked yet.'}
+            </span>
+          </div>
           {run.invites.map((inv) => (
             <div key={inv.peerId} className="forge-row wrap gap-2">
               <strong>Seat {inv.index + 1}</strong>
@@ -89,7 +99,12 @@ export function AutoDmBanner({ store }: Pick<AppSectionProps, 'store'>) {
                   >
                     Link seat
                   </button>
-                  {inv.error && <span className="badge badge--danger">{inv.error}</span>}
+                  {inv.stale && !inv.error && <span className="badge badge--warn">old invite</span>}
+                  {inv.error && (
+                    <span className="badge badge--danger" role="alert" data-autodm-seat-error={String(inv.index)}>
+                      {inv.error}
+                    </span>
+                  )}
                 </>
               )}
             </div>

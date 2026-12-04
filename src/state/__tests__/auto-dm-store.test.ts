@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setupStore, useFreshDatabase } from './storeHarness';
 import { SEED_CHARACTER } from '../seed';
 import { FakeNetwork, makeSeat, type Seat } from '../../engine/__tests__/live-harness';
@@ -127,6 +127,68 @@ describe('Auto-DM in the store (skirmish with simulated seats)', () => {
     // the DM's own sheet is the active one again, and the first campaign was left alone
     expect(h.result.current.rawChar.id).toBe(SEED_CHARACTER.id);
   }, 120_000);
+
+  describe('invites', () => {
+    async function startRun() {
+      const net = new FakeNetwork();
+      setWebRtcTransportForTests(() => net.transport());
+      const h = await setupStore();
+      act(() => h.result.current.startAutoDm('skirmish', { tickMs: 15, pcTimeoutMs: 60_000 }));
+      await waitFor(() => expect(h.result.current.autoDm?.invites.length).toBe(2), { timeout: 20_000 });
+      return { net, h };
+    }
+
+    it('New invites replaces the invites of unlinked seats and leaves a linked seat alone', async () => {
+      const { net, h } = await startRun();
+      const before = h.result.current.autoDm?.invites.map((i) => ({ code: i.code, peerId: i.peerId })) ?? [];
+      const seat = makeSeat(net, 'Ann', { client: 'cli', playerId: 'pl-renew-0' });
+      sessions.push(seat.session);
+      const { replyCode } = await seat.session.acceptWebRtcInvite(before[0]?.code ?? '', 'Ann');
+      await act(async () => {
+        expect(await h.result.current.submitAutoDmReply(0, replyCode)).toBe(true);
+      });
+      let made = 0;
+      await act(async () => {
+        made = await h.result.current.renewAutoDmInvites();
+      });
+      expect(made).toBe(1);
+      const after = h.result.current.autoDm?.invites ?? [];
+      expect(after[0]?.linked).toBe(true);
+      expect(after[0]?.code).toBe(before[0]?.code);
+      expect(after[1]?.linked).toBe(false);
+      expect(after[1]?.code).not.toBe(before[1]?.code);
+      expect(after[1]?.peerId).not.toBe(before[1]?.peerId);
+      // the old invite is gone from the session, the new one is waiting
+      const live = h.result.current.liveStatus.invites;
+      expect(live.some((i) => i.peerId === before[1]?.peerId)).toBe(false);
+      expect(live.find((i) => i.peerId === after[1]?.peerId)?.status).toBe('waiting');
+      act(() => h.result.current.stopAutoDm());
+    });
+
+    it('shows a per-seat error: "too old" for an old invite, the network text for a fresh one; New invites clears it', async () => {
+      const { net, h } = await startRun();
+      const links = net.all();
+      // a fresh invite whose link fails: the networks could not reach each other
+      act(() => links[1]?.setState('failed'));
+      await waitFor(() => expect(h.result.current.autoDm?.invites[1]?.error).toMatch(/could not reach each other/));
+      expect(h.result.current.autoDm?.invites[0]?.error).toBeUndefined();
+      // five minutes later the other invite fails: the message blames its age
+      const real = Date.now.bind(Date);
+      const spy = vi.spyOn(Date, 'now').mockImplementation(() => real() + 5 * 60_000);
+      try {
+        act(() => links[0]?.setState('failed'));
+        await waitFor(() => expect(h.result.current.autoDm?.invites[0]?.error).toMatch(/too old/));
+        expect(h.result.current.autoDm?.invites[0]?.stale).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+      await act(async () => {
+        await h.result.current.renewAutoDmInvites();
+      });
+      expect(h.result.current.autoDm?.invites.every((i) => i.error === undefined && !i.stale)).toBe(true);
+      act(() => h.result.current.stopAutoDm());
+    });
+  });
 
   it('does nothing without a request and rejects unknown scenarios', async () => {
     const h = await setupStore();

@@ -27,8 +27,10 @@ import {
 import { findScenario } from '../../engine/auto-dm-scenarios';
 import { createSeededRng } from '../../engine/encounter-math';
 import { extractLiveCode } from '../../engine/live-signal';
+import { inviteIsStale, inviteProblem } from '../../engine/live-transport';
 import type { AiMode } from '../../engine/live-sync';
 import { loadReplayFrames } from '../../storage/db';
+import { getStoredTurn } from '../../storage/live-turn';
 import type { CombatEncounterState } from '../../types/combat';
 import type { Activity } from '../../types/compendium';
 import type { StoreCore } from './core';
@@ -46,7 +48,7 @@ export type AutoDmDeps = Pick<ReturnType<typeof useCombatActions>, 'createEncoun
   Pick<ReturnType<typeof useBattlemapActions>, 'updateEncounterMapSettings' | 'setTerrainCell' | 'toggleMapLightAt' | 'toggleMapDoor' | 'setCombatantLight' | 'moveCombatantToken'> &
   Pick<ReturnType<typeof useCampaignActions>, 'createCampaign'> &
   Pick<ReturnType<typeof useCharacterActions>, 'switchCharacter'> &
-  Pick<ReturnType<typeof useLiveTableActions>, 'createWebRtcInvite' | 'completeWebRtcReply' | 'setAiSeatMode' | 'decideAiProposal' | 'sendRollRequestToPeers'> &
+  Pick<ReturnType<typeof useLiveTableActions>, 'createWebRtcInvite' | 'dismissInvite' | 'completeWebRtcReply' | 'setAiSeatMode' | 'decideAiProposal' | 'sendRollRequestToPeers'> &
   Pick<ReturnType<typeof useReplayActions>, 'startSession' | 'endSession'> &
   Pick<ReturnType<typeof useTableToolsActions>, 'shuffleDeck' | 'dealCard'>;
 
@@ -58,6 +60,11 @@ export interface AutoDmInviteView {
   label: string;
   code: string;
   linked: boolean;
+  /** When the invite was made (epoch ms). */
+  createdAt: number;
+  /** Older than the window in which an invite reliably links (see `INVITE_FRESH_MS`): make a new one before answering. */
+  stale: boolean;
+  /** Why this seat is not linked (a bad reply code, a failed or expired link, an invite that is too old). */
   error?: string;
 }
 
@@ -142,7 +149,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       step: run.state.step,
       message: run.message,
       campaignName: run.campaignName,
-      invites: run.invites,
+      invites: run.invites.map((i) => ({ ...i, stale: !i.linked && inviteIsStale(Date.now() - i.createdAt) })),
       report,
       reportJson: report ? JSON.stringify(report, null, 2) : '',
     };
@@ -289,6 +296,29 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       const actor = enc.combatants.find((c) => c.kind === 'pc' && c.name === m[1]);
       const was = prev?.combatants.find((c) => c.id === actor?.id);
       if (actor && was && was.hp.current <= 0) addFailures(run, enc, enc, { type: 'actor_acted', actorId: actor.id });
+    }
+  };
+
+  /** A seat whose link failed or whose invite expired says why (an old invite gets "too old", not "networks cannot reach"). */
+  const refreshInviteHealth = (run: Run, now: number) => {
+    const known = liveSessionRef.current?.getState().invites ?? [];
+    for (const inv of run.invites) {
+      const status = known.find((k) => k.peerId === inv.peerId)?.status;
+      if (inv.linked) {
+        // the reply was accepted, but the link never opened: the seat is not linked after all
+        if (status === 'failed') {
+          inv.linked = false;
+          run.viewKey = '';
+        } else continue;
+      }
+      const problem = inviteProblem(status, now - inv.createdAt, Boolean(getStoredTurn()));
+      if (problem && inv.error !== problem) {
+        inv.error = problem;
+        run.viewKey = '';
+      } else if (!problem && inv.error && inv.error.startsWith('This invite')) {
+        delete inv.error;
+        run.viewKey = '';
+      }
     }
   };
 
@@ -495,6 +525,8 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         }
       }
 
+      refreshInviteHealth(run, now);
+
       const step = nextAutoDmStep(run.state);
       const outcome = await perform(run, step, enc);
       if (outcome) run.state = reduceAutoDm(run.state, outcome);
@@ -595,7 +627,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         await live.current.deps.createEncounter(`Auto-DM ${scenario.id}`);
         for (let i = 0; i < scenario.seats; i++) {
           const inv = await live.current.deps.createWebRtcInvite();
-          run.invites.push({ index: i, peerId: inv.peerId, label: inv.label, code: inv.inviteCode, linked: false });
+          run.invites.push({ index: i, peerId: inv.peerId, label: inv.label, code: inv.inviteCode, linked: false, createdAt: Date.now(), stale: false });
         }
         run.status = 'waiting_seats';
         run.message = `waiting for ${scenario.seats} AI seat(s): give each invite to a seat, paste its reply back`;
@@ -649,6 +681,32 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
     void finalize('stopped', 'stopped');
   }, [finalize]);
 
+  /** Makes fresh invites for the seats that are not linked yet (linked seats are left alone). Returns how many were made. */
+  const renewAutoDmInvites = useCallback(async (): Promise<number> => {
+    const run = runRef.current;
+    if (!run || run.finishing || run.status === 'finished' || run.status === 'stopped') return 0;
+    let made = 0;
+    for (const inv of run.invites) {
+      if (inv.linked) continue;
+      try {
+        live.current.deps.dismissInvite(inv.peerId);
+        const next = await live.current.deps.createWebRtcInvite();
+        inv.peerId = next.peerId;
+        inv.label = next.label;
+        inv.code = next.inviteCode;
+        inv.createdAt = Date.now();
+        delete inv.error;
+        made += 1;
+      } catch (e) {
+        inv.error = `Could not make a new invite: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    }
+    if (made > 0) appendLog(`[Auto-DM] Made ${made} new invite(s) for the seats that were not linked.`, 'info');
+    run.viewKey = '';
+    publish(run);
+    return made;
+  }, [appendLog, publish]);
+
   /** Pastes the reply code of one seat's invite (the same link step the Live Table dialog does). */
   const submitAutoDmReply = useCallback(
     async (index: number, replyText: string): Promise<boolean> => {
@@ -684,5 +742,5 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
     []
   );
 
-  return { autoDm: view, startAutoDm, pauseAutoDm, resumeAutoDm, stopAutoDm, submitAutoDmReply };
+  return { autoDm: view, startAutoDm, pauseAutoDm, resumeAutoDm, stopAutoDm, submitAutoDmReply, renewAutoDmInvites };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createWebRtcTransport } from '../live-transport';
+import { createWebRtcTransport, describeLiveFailure, formatInviteAge, INVITE_FRESH_MS, inviteIsStale, inviteProblem } from '../live-transport';
 import type { LiveLinkHandlers } from '../live-transport';
 
 const handlers = (): LiveLinkHandlers => ({ onOpen: vi.fn(), onClose: vi.fn(), onMessage: vi.fn(), onState: vi.fn() });
@@ -57,5 +57,30 @@ describe('createWebRtcTransport with an injected RTCPeerConnection', () => {
     const t = createWebRtcTransport();
     expect(t.isSupported()).toBe(false);
     expect(() => t.createLink(handlers())).toThrow();
+  });
+});
+
+describe('stale invites', () => {
+  it('an invite is stale after the fresh window', () => {
+    expect(inviteIsStale(INVITE_FRESH_MS)).toBe(false);
+    expect(inviteIsStale(INVITE_FRESH_MS + 1)).toBe(true);
+  });
+  it('formats the age in seconds, then minutes', () => {
+    expect(formatInviteAge(45_000)).toBe('45 s');
+    expect(formatInviteAge(120_000)).toBe('2 min');
+  });
+  it('a failed old invite says it is too old; a fresh one keeps the network text', () => {
+    expect(describeLiveFailure(false, 150_000)).toMatch(/too old/);
+    expect(describeLiveFailure(false, 5_000)).toMatch(/could not reach each other/);
+    expect(describeLiveFailure(true)).toMatch(/TURN server/);
+    expect(describeLiveFailure(true, 150_000)).toMatch(/too old/);
+  });
+  it('inviteProblem: failed, expired and missing invites are problems, waiting and connected are not', () => {
+    expect(inviteProblem('failed', 150_000, false)).toMatch(/too old/);
+    expect(inviteProblem('failed', 1000, false)).toMatch(/could not reach/);
+    expect(inviteProblem('expired', 700_000, false)).toMatch(/Make a new invite/);
+    expect(inviteProblem(undefined, 1000, false)).toMatch(/gone/);
+    expect(inviteProblem('waiting', 150_000, false)).toBeUndefined();
+    expect(inviteProblem('connected', 150_000, false)).toBeUndefined();
   });
 });

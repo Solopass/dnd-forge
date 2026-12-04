@@ -53,10 +53,40 @@ export const LIVE_PATH_LABEL: Record<LivePathKind, string> = {
 };
 
 /** Plain-words explanation shown when a link could not be made. */
-export function describeLiveFailure(hasTurn: boolean): string {
+export function describeLiveFailure(hasTurn: boolean, inviteAgeMs?: number): string {
+  if (inviteAgeMs !== undefined && inviteIsStale(inviteAgeMs)) {
+    return `This invite is too old (made ${formatInviteAge(inviteAgeMs)} ago), so the link could not open. Make a new invite and answer it within a minute.`;
+  }
   return hasTurn
     ? 'The connection failed, even through your TURN server. Check its address, user name and password, or try the same Wi-Fi or a phone hotspot.'
     : 'The two networks could not reach each other directly. Try the same Wi-Fi, a phone hotspot, or add a TURN server under Connection settings.';
+}
+
+/**
+ * A manual WebRTC invite holds the addresses its browser found when it was made (including the router's temporary port
+ * mapping from the STUN server). Those go out of date: an invite answered after about a minute may fail even when the
+ * networks are fine. The session keeps an invite for `INVITE_TTL_MS`, but the link is only reliable inside this window.
+ */
+export const INVITE_FRESH_MS = 60_000;
+
+export function inviteIsStale(ageMs: number): boolean {
+  return ageMs > INVITE_FRESH_MS;
+}
+
+/** "45 s", "2 min". */
+export function formatInviteAge(ageMs: number): string {
+  const s = Math.max(0, Math.round(ageMs / 1000));
+  return s < 90 ? `${s} s` : `${Math.round(s / 60)} min`;
+}
+
+/**
+ * What to tell the person about one invite that is not linked yet, or undefined when nothing is wrong (yet).
+ * `status` is the session's invite status; `ageMs` is how long ago the invite was made.
+ */
+export function inviteProblem(status: 'waiting' | 'connected' | 'expired' | 'failed' | undefined, ageMs: number, hasTurn: boolean): string | undefined {
+  if (status === 'failed') return describeLiveFailure(hasTurn, ageMs);
+  if (status === 'expired' || status === undefined) return `This invite is gone (made ${formatInviteAge(ageMs)} ago). Make a new invite.`;
+  return undefined;
 }
 
 /** Optional relay server the owner may configure; kept in localStorage by the UI, never serialized anywhere else. */

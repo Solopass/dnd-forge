@@ -264,6 +264,7 @@
 .app-banner-strip--conc { padding: 8px 14px; margin: 6px 14px 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0; border-color: color-mix(in oklab, var(--accent-red) 65%, var(--border-subtle)); background: color-mix(in oklab, var(--accent-red) 12%, var(--bg-surface)); }
 .initiative-alert-title { color: var(--accent-red); letter-spacing: 0.06em; }
 .badge--danger { color: var(--accent-red); border-color: var(--accent-red); }
+.badge--warn { color: var(--accent-amber); border-color: var(--accent-amber-border); }
 
 .badge--success { color: var(--accent-green); border-color: var(--accent-green); }
 .app-banner-strip--backup { padding: 8px 14px; margin: 6px 14px 0; flex-wrap: wrap; gap: 8px; flex-shrink: 0; border-color: color-mix(in oklab, var(--accent-gold, var(--accent-red)) 55%, var(--border-subtle)); }

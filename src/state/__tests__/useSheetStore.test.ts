@@ -215,6 +215,7 @@ describe('useSheetStore characterization', () => {
         "removeMacro",
         "removeSheetItem",
         "renameSession",
+        "renewAutoDmInvites",
         "requestPersist",
         "requestResync",
         "resetEncounter",

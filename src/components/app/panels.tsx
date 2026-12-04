@@ -232,6 +232,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       compendiumMonsters={store.effectiveCompendium.filter((e) => e.category === 'monster' && Boolean(e.monsterMeta))}
       hideBattlemapButton={uiMode === 'unified' && unifiedView === 'vtt'}
       onAddMonster={store.addMonsterToEncounter}
+      onSpawnMonster={store.spawnMonsterFromCompendium}
     />
   );
 

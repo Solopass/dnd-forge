@@ -191,6 +191,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
    */
   const turnDoneRef = useRef<(info: { seatId: string; name: string; combatantId: string }) => void>(() => {});
 
+  /** Set by the Auto-DM slice (test-only): the `#autodm=<scenario>` fragment asks it to start. */
+  const autoDmStartRef = useRef<(scenarioId: string) => void>(() => {});
+
   const rawCharRef = useRef(rawChar);
 
   rawCharRef.current = rawChar;
@@ -801,6 +804,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     replaySessionRef,
     sessionMarkerRef,
     turnDoneRef,
+    autoDmStartRef,
     recordUndoSnapshot,
     houseRules,
     setHouseRules,

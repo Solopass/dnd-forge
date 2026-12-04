@@ -1,0 +1,134 @@
+// @vitest-environment jsdom
+import { act, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setupStore, useFreshDatabase } from './storeHarness';
+import { SEED_CHARACTER } from '../seed';
+import { FakeNetwork, makeSeat, type Seat } from '../../engine/__tests__/live-harness';
+import type { CombatEncounterState } from '../../types/combat';
+import type { LiveTableMessage } from '../../engine/live-sync';
+import { setWebRtcTransportForTests } from '../../engine/live-transport';
+
+useFreshDatabase();
+
+const SWORD = { id: 'sim-sword', name: 'Sword', type: 'attack' as const, actionEconomy: 'action' as const, attackBonusFormula: '+20', damageFormula: '1d8+5', damageType: 'slashing', description: 'Melee, reach 5 ft.' };
+
+interface SimSeat {
+  seat: Seat;
+  name: string;
+  charId: string;
+  claimed: string | null;
+  doneKey: string;
+  proposed: boolean;
+  movedKey: string;
+}
+
+function latestEncounter(s: Seat): CombatEncounterState | null {
+  for (let i = s.received.length - 1; i >= 0; i--) {
+    const m = s.received[i] as LiveTableMessage;
+    if (m.type === 'encounter_state' || m.type === 'snapshot') return m.encounter;
+  }
+  return null;
+}
+
+/** A pretend AI seat: claims its token, hits the nearest living monster on its turn, ends the turn. */
+function pump(sim: SimSeat, index: number) {
+  const enc = latestEncounter(sim.seat);
+  if (!enc) return;
+  const token = enc.combatants.find((c) => c.kind === 'pc' && c.name === sim.name);
+  if (!token) return;
+  const s = sim.seat.session;
+  if (sim.claimed !== token.id) {
+    sim.claimed = token.id;
+    s.broadcast({ type: 'claim_token', senderId: s.senderId, senderName: sim.name, combatantId: token.id });
+    return;
+  }
+  const active = enc.combatants[enc.activeTurnIndex];
+  if (!active || active.id !== token.id || token.hp.current <= 0) return;
+  const key = `${enc.round}:${enc.activeTurnIndex}`;
+  if (sim.doneKey === key) return;
+  if (index === 1 && !sim.proposed) {
+    sim.proposed = true;
+    s.broadcast({ type: 'ai_proposal', senderId: s.senderId, senderName: sim.name, proposalId: `p-${Date.now()}`, summary: 'Attack the nearest goblin', action: { type: 'activity', activityId: 'sim-sword' } });
+  }
+  const target = enc.combatants.find((c) => c.kind !== 'pc' && c.healthBand !== 'down' && !c.hidden);
+  if (target && sim.movedKey !== key) {
+    // walk next to it first and attack on the next pass, once the host has drawn the move
+    sim.movedKey = key;
+    s.broadcast({ type: 'token_move', senderId: s.senderId, senderName: sim.name, combatantId: token.id, x: Math.max(0, (target.x ?? 1) - 1), y: target.y ?? 1 });
+    return;
+  }
+  sim.doneKey = key;
+  if (target) s.broadcast({ type: 'target_attack', senderId: s.senderId, senderName: sim.name, attackerName: sim.name, targetIds: [target.id], activity: SWORD });
+  s.broadcast({ type: 'turn_done', senderId: s.senderId, senderName: sim.name, combatantId: token.id });
+}
+
+describe('Auto-DM in the store (skirmish with simulated seats)', () => {
+  const sessions: Array<{ disconnect(): void }> = [];
+  afterEach(() => {
+    sessions.splice(0).forEach((x) => x.disconnect());
+    setWebRtcTransportForTests(null);
+  });
+
+  it('runs a skirmish to the end with no invariant failures and a saved replay', async () => {
+    const net = new FakeNetwork();
+    setWebRtcTransportForTests(() => net.transport());
+    const h = await setupStore();
+    const campaignsBefore = h.result.current.campaignList.length;
+    const originalCampaign = h.result.current.campaign.id;
+
+    act(() => h.result.current.startAutoDm('skirmish', { tickMs: 15, autoApproveMs: 40, pcTimeoutMs: 60_000 }));
+    await waitFor(() => expect(h.result.current.autoDm?.invites.length).toBe(2), { timeout: 20_000 });
+    expect(h.result.current.autoDm?.campaignName).toMatch(/^Auto-DM skirmish \d{4}-\d{2}-\d{2}$/);
+    expect(h.result.current.campaign.id).not.toBe(originalCampaign);
+    expect(h.result.current.campaignList.length).toBe(campaignsBefore + 1);
+
+    const sims: SimSeat[] = [];
+    for (const [i, name] of ['Ann', 'Bob'].entries()) {
+      const seat = makeSeat(net, name, { client: 'cli', playerId: `pl-sim-${i}` });
+      sessions.push(seat.session);
+      const sim: SimSeat = { seat, name, charId: `sim-char-${i}`, claimed: null, doneKey: '', proposed: false, movedKey: '' };
+      sims.push(sim);
+      const inv = h.result.current.autoDm?.invites[i];
+      const { replyCode } = await seat.session.acceptWebRtcInvite(inv?.code ?? '', name);
+      let ok = false;
+      await act(async () => {
+        ok = await h.result.current.submitAutoDmReply(i, replyCode);
+      });
+      expect(ok).toBe(true);
+      seat.session.broadcast({
+        type: 'character_share',
+        senderId: seat.session.senderId,
+        senderName: name,
+        character: { ...structuredClone(SEED_CHARACTER), id: sim.charId, name },
+      });
+    }
+
+    const pumpTimer = setInterval(() => sims.forEach((s, i) => pump(s, i)), 10);
+    try {
+      await waitFor(() => expect(['finished', 'stopped']).toContain(h.result.current.autoDm?.status), { timeout: 80_000, interval: 200 });
+    } finally {
+      clearInterval(pumpTimer);
+    }
+    const run = h.result.current.autoDm;
+    expect(run?.status).toBe('finished');
+    const report = run?.report;
+    expect(report?.scenario).toBe('skirmish');
+    expect(report?.invariantFailures).toEqual([]);
+    expect(report?.errors).toEqual([]);
+    expect(report?.timeouts).toBe(0);
+    expect(report?.replaySessionId).toBeTruthy();
+    expect(report?.aiTurns.length).toBeGreaterThan(0);
+    expect(JSON.parse(run?.reportJson ?? '{}').scenario).toBe('skirmish');
+    expect(report?.endReason).toMatch(/monsters_down|party_down|max_rounds/);
+    // the DM's own sheet is the active one again, and the first campaign was left alone
+    expect(h.result.current.rawChar.id).toBe(SEED_CHARACTER.id);
+  }, 120_000);
+
+  it('does nothing without a request and rejects unknown scenarios', async () => {
+    const h = await setupStore();
+    expect(h.result.current.autoDm).toBeNull();
+    act(() => h.result.current.startAutoDm('no-such-scenario'));
+    await waitFor(() => expect(h.result.current.consoleLines.some((l) => l.text.includes('Unknown scenario'))).toBe(true));
+    expect(h.result.current.autoDm).toBeNull();
+  });
+});

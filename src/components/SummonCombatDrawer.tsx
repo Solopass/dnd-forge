@@ -86,6 +86,7 @@ interface SummonDrawerProps {
     extraMeta?: MonsterStatMeta,
     notes?: string
   ) => void;
+  onSpawnMonster: (name: string, count: number) => void;
 }
 
 function getCombatHpClass(current: number, max: number): string {
@@ -141,6 +142,7 @@ export function SummonCombatDrawer({
   isPlayerRole = false,
   onEndMyTurn,
   onAddMonster,
+  onSpawnMonster,
 }: SummonDrawerProps) {
   const [showAddCreature, setShowAddCreature] = useState(false);
   const [showEffectForm, setShowEffectForm] = useState(false);
@@ -498,22 +500,7 @@ export function SummonCombatDrawer({
             <button
               type="button"
               className="btn"
-              onClick={() => {
-                const goblin = srdMonsters.find((m) => m.name === 'Goblin');
-                if (!goblin?.monsterMeta) return;
-                for (let i = 0; i < 2; i++) {
-                  onAddMonster(
-                    goblin.name,
-                    goblin.monsterMeta.ac,
-                    goblin.monsterMeta.hp,
-                    goblin.monsterMeta.dexModifier,
-                    goblin.activities,
-                    goblin.monsterMeta.cr,
-                    goblin.monsterMeta,
-                    goblin.entries.join(' ')
-                  );
-                }
-              }}
+              onClick={() => onSpawnMonster('Goblin', 2)}
             >
               Quick Demo: Spawn 2× Goblin
             </button>

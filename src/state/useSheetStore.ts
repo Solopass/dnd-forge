@@ -18,6 +18,7 @@ import { useGameLogActions } from './store/game-log';
 import { useCompanionActions } from './store/companions';
 import { useTableToolsActions } from './store/table-tools';
 import { useReplayActions } from './store/replay';
+import { useAutoDmActions } from './store/auto-dm';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -40,6 +41,33 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const companions = useCompanionActions(core);
   const tableTools = useTableToolsActions(core);
   const replay = useReplayActions(core);
+  const autoDm = useAutoDmActions(core, {
+    createEncounter: combat.createEncounter,
+    spawnMonsterFromCompendium: combat.spawnMonsterFromCompendium,
+    toggleCombatantHidden: combat.toggleCombatantHidden,
+    addPartyToEncounter: combat.addPartyToEncounter,
+    rollAllInitiative: combat.rollAllInitiative,
+    stepCombatTurn: combat.stepCombatTurn,
+    adjustCombatantHp: combat.adjustCombatantHp,
+    triggerCombatantActivity: activities.triggerCombatantActivity,
+    updateEncounterMapSettings: battlemap.updateEncounterMapSettings,
+    setTerrainCell: battlemap.setTerrainCell,
+    toggleMapLightAt: battlemap.toggleMapLightAt,
+    toggleMapDoor: battlemap.toggleMapDoor,
+    setCombatantLight: battlemap.setCombatantLight,
+    moveCombatantToken: battlemap.moveCombatantToken,
+    createCampaign: campaign.createCampaign,
+    switchCharacter: character.switchCharacter,
+    createWebRtcInvite: liveTable.createWebRtcInvite,
+    completeWebRtcReply: liveTable.completeWebRtcReply,
+    setAiSeatMode: liveTable.setAiSeatMode,
+    decideAiProposal: liveTable.decideAiProposal,
+    sendRollRequestToPeers: liveTable.sendRollRequestToPeers,
+    startSession: replay.startSession,
+    endSession: replay.endSession,
+    shuffleDeck: tableTools.shuffleDeck,
+    dealCard: tableTools.dealCard,
+  });
 
   return {
     rawChar: core.rawChar,
@@ -255,6 +283,13 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     rollConcentrationSave: combat.rollConcentrationSave,
     resetEncounter: combat.resetEncounter,
     addMonsterToEncounter: combat.addMonsterToEncounter,
+    spawnMonsterFromCompendium: combat.spawnMonsterFromCompendium,
+    autoDm: autoDm.autoDm,
+    startAutoDm: autoDm.startAutoDm,
+    pauseAutoDm: autoDm.pauseAutoDm,
+    resumeAutoDm: autoDm.resumeAutoDm,
+    stopAutoDm: autoDm.stopAutoDm,
+    submitAutoDmReply: autoDm.submitAutoDmReply,
     importMarkdownHomebrew: contentImport.importMarkdownHomebrew,
     importJsonFilePayload: contentImport.importJsonFilePayload,
     confirmPendingImport: contentImport.confirmPendingImport,

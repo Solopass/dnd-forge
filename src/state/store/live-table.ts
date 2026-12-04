@@ -4,6 +4,7 @@ import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/co
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { readLiveFragment } from '../../engine/live-signal';
+import { readAutoDmFragment } from '../../engine/auto-dm';
 import { buildIceServers, createWebRtcTransport } from '../../engine/live-transport';
 import { clearTurn, getStoredTurn, saveTurn } from '../../storage/live-turn';
 import { decodeCharacterShareCode, type AiMode, LiveSessionEvent, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
@@ -821,6 +822,17 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     } catch {
       appendLog('Could not decode shared character URL hash.', 'warn');
     }
+    // run once after mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Test-only: `#autodm=<scenario>` starts the Auto-DM (see store/auto-dm.ts). Never runs without the fragment; the fragment is removed at once.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const scenarioId = readAutoDmFragment(window.location.hash);
+    if (!scenarioId) return;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    core.autoDmStartRef.current(scenarioId);
     // run once after mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

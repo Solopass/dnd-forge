@@ -232,8 +232,15 @@ export interface WebRtcTransportOptions {
   iceServers?: RTCIceServer[] | (() => RTCIceServer[]);
 }
 
+let testTransport: (() => LiveTransport) | null = null;
+/** Tests only (store tests have no WebRTC): while set, `createWebRtcTransport` returns this transport instead. Pass null to undo. */
+export function setWebRtcTransportForTests(make: (() => LiveTransport) | null): void {
+  testTransport = make;
+}
+
 /** `createWebRtcTransport()` uses the browser's RTCPeerConnection; a function argument is the old form of `{ iceServers }`. */
 export function createWebRtcTransport(opts: WebRtcTransportOptions | (() => RTCIceServer[]) = {}): LiveTransport {
+  if (testTransport) return testTransport();
   const o: WebRtcTransportOptions = typeof opts === 'function' ? { iceServers: opts } : opts;
   const resolveCtor = (): typeof RTCPeerConnection | undefined =>
     o.RTCPeerConnection ?? (typeof RTCPeerConnection !== 'undefined' ? RTCPeerConnection : undefined);

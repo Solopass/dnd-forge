@@ -16,6 +16,9 @@ import { advanceTurn, dropConcentrationForCombatant, rollAllInitiativeOrder, sor
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
 import { db, saveCharacter, saveEncounter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
+import { readStoredSourcePriority } from '../../storage/source-priority';
+import { dedupeCompendium } from '../../engine/compendium-dedupe';
+import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import type { StoreCore } from './core';
 import type { useCharacterActions } from './character';
 
@@ -83,22 +86,24 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       cr?: string,
       extraMeta?: MonsterStatMeta,
       notes?: string,
-      portraitUrl?: string
-    ) => {
+      portraitUrl?: string,
+      at?: { x: number; y: number }
+    ): string => {
+      const newId = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
       const initRoll = evaluateDiceExpression(`1d20${dexMod >= 0 ? `+${dexMod}` : dexMod}`, 'normal');
       persistEncounter((prev) => {
         const mobCount = prev.combatants.filter((c) => c.kind === 'monster').length;
         const nextCombatants = sortInitiativeOrder([
           ...prev.combatants,
           {
-            id: `mob-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            id: newId,
             name,
             kind: 'monster',
             cr: cr ? normalizeCr(cr) : cr,
             size: extraMeta?.size ?? 'medium',
             portraitUrl,
-            x: 12 + (mobCount % 6),
-            y: 2 + Math.floor(mobCount / 6) * 2,
+            x: at?.x ?? 12 + (mobCount % 6),
+            y: at?.y ?? 2 + Math.floor(mobCount / 6) * 2,
             tokenColor: '#f85149',
             initiative: initRoll.total,
             dexModifier: dexMod,
@@ -124,8 +129,52 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         };
       });
       appendLog(`Added ${name} to encounter (Init ${initRoll.total}, AC ${ac}, HP ${maxHp}).`, 'info');
+      return newId;
     },
     [persistEncounter, appendLog]
+  );
+
+  /**
+   * Adds `count` copies of a compendium monster (statblock, actions and meta from the entry; the Quick Demo button and the Auto-DM use it).
+   * With more than one of a name in the encounter the copies are numbered ("Goblin 1", "Goblin 2") so attacks can tell them apart.
+   * `at` is the first cell; further copies go on the next cells to the right. Returns the new combatant ids (empty when the monster is not found).
+   */
+  const spawnMonsterFromCompendium = useCallback(
+    (name: string, count: number, at?: { x: number; y: number }): string[] => {
+      const pool = core.effectiveCompendium.filter((e) => e.category === 'monster' && Boolean(e.monsterMeta));
+      const monsters = dedupeCompendium(
+        pool.length > 0 ? pool : BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) => e.category === 'monster' && e.monsterMeta),
+        readStoredSourcePriority()
+      );
+      const chosen = monsters.find((m) => m.name === name);
+      if (!chosen?.monsterMeta) {
+        appendLog(`Monster "${name}" is not in the compendium.`, 'warn');
+        return [];
+      }
+      const n = Math.max(0, Math.min(20, Math.floor(count)));
+      const current = core.encounterRef.current ?? encounter;
+      const already = current.combatants.filter((c) => c.name === name || c.name.startsWith(`${name} `)).length;
+      const numbered = n > 1 || already > 0;
+      const ids: string[] = [];
+      for (let i = 0; i < n; i++) {
+        ids.push(
+          addMonsterToEncounter(
+            numbered ? `${name} ${already + i + 1}` : name,
+            chosen.monsterMeta.ac,
+            chosen.monsterMeta.hp,
+            chosen.monsterMeta.dexModifier,
+            chosen.activities,
+            chosen.monsterMeta.cr,
+            chosen.monsterMeta,
+            chosen.entries.join(' '),
+            undefined,
+            at ? { x: at.x + i, y: at.y } : undefined
+          )
+        );
+      }
+      return ids;
+    },
+    [core.effectiveCompendium, core.encounterRef, encounter, addMonsterToEncounter, appendLog]
   );
 
   const stepCombatTurn = useCallback(() => {
@@ -439,11 +488,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounterList, encounter.id, appendLog]
   );
 
-  const addPartyToEncounter = useCallback(() => {
+  const addPartyToEncounter = useCallback((onlyIds?: string[]) => {
     const current = core.encounterRef.current ?? encounter;
     const existingIds = new Set(current.combatants.map((c) => c.id));
+    // an event object from a click handler is not a list: add everyone
+    const only = Array.isArray(onlyIds) ? new Set(onlyIds) : null;
     const newNodes = characterList
-      .filter((pc) => !existingIds.has(pc.id))
+      .filter((pc) => !existingIds.has(pc.id) && (!only || only.has(pc.id)))
       .map((pc, idx) => {
         const sheet = computeCharacterSheet(pc);
         const initMod = sheet.initiative.final;
@@ -963,6 +1014,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   return {
     addMonsterToEncounter,
+    spawnMonsterFromCompendium,
     stepCombatTurn,
     adjustCombatantHp,
     setCombatantInitiative,

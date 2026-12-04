@@ -290,6 +290,14 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
     }
     run.seenLineId = lines[0]?.id ?? run.seenLineId;
     const prev = run.prevEnc;
+    // a seat rolls its own death saves: its card (label "Death Save", sent by the seat that holds the token) updates the tally
+    const peers = aiPeers();
+    for (const l of [...fresh].reverse()) {
+      if (l.kind !== 'roll' || !l.remote || l.card?.label !== 'Death Save' || !l.senderId) continue;
+      const tokenId = peers.find((p) => p.seatId === l.senderId)?.claimedTokenId;
+      const d20 = l.card.d20?.kept[0] ?? l.card.total;
+      if (tokenId && Number.isInteger(d20) && d20 >= 1 && d20 <= 20) run.state = reduceAutoDm(run.state, { type: 'seat_death_save', combatantId: tokenId, d20 });
+    }
     for (const l of fresh) {
       const m = /^(.+?) → /.exec(l.text);
       if (!m) continue;
@@ -468,8 +476,19 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       }
       case 'advance': {
         const active = enc.combatants[enc.activeTurnIndex];
-        if (step.reason === 'down' && active?.kind === 'pc') {
-          recordAiTurn(run.aiTurns, { step: run.state.step, round: enc.round, combatantId: active.id, name: active.name, outcome: 'skipped_down', ms: 0 });
+        if (active?.kind === 'pc') {
+          const turn = run.state.turn && run.state.turn.combatantId === active.id ? run.state.turn : null;
+          const ms = turn ? Math.max(0, run.state.now - turn.startedAt) : 0;
+          if (turn?.seatDeathSave) {
+            // the seat rolled its own death save this turn: one record with the result
+            if (recordAiTurn(run.aiTurns, { step: run.state.step, round: enc.round, combatantId: active.id, name: active.name, outcome: 'death_save', ms, detail: turn.seatDeathSave.summary })) {
+              addFailures(run, enc, enc, { type: 'pc_turn_end', combatantId: active.id, outcome: 'turn_done', elapsedMs: ms, limitMs: run.state.pcTimeoutMs });
+            }
+          } else if (step.reason === 'down' || active.hp.current <= 0) {
+            recordAiTurn(run.aiTurns, { step: run.state.step, round: enc.round, combatantId: active.id, name: active.name, outcome: 'skipped_down', ms });
+          } else {
+            recordAiTurn(run.aiTurns, { step: run.state.step, round: enc.round, combatantId: active.id, name: active.name, outcome: 'turn_done', ms });
+          }
         }
         run.pendingAdvance = { before: enc };
         d.stepCombatTurn();
@@ -501,6 +520,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         encounter: enc,
         now,
         seats: { connected: peers.length, shared, claimed: peers.filter((p) => p.claimedTokenId).length },
+        seatTokenIds: peers.flatMap((p) => (p.claimedTokenId ? [p.claimedTokenId] : [])),
       });
       settleChecks(run, enc);
       scanActors(run, enc);
@@ -607,8 +627,9 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         // a seat can answer before the next tick: bring the state up to date first so the right turn is matched
         r.state = reduceAutoDm(r.state, { type: 'sync', encounter: enc, now: Date.now() });
         const active = enc.combatants[enc.activeTurnIndex];
-        // a fallen PC's turn is recorded as `skipped_down` by the advance step, so a late "done" from the seat adds nothing
-        if (active?.id === combatantId && active.hp.current > 0) {
+        // a fallen PC's turn (or one that was down when the last tick ran: a natural 20 brings it back) is recorded by the advance step
+        const wasDown = (r.prevEnc?.combatants.find((x) => x.id === combatantId)?.hp.current ?? 1) <= 0;
+        if (active?.id === combatantId && active.hp.current > 0 && !wasDown) {
           const started = r.state.turn?.startedAt ?? Date.now();
           const ms = Math.max(0, Date.now() - started);
           if (recordAiTurn(r.aiTurns, { step: r.state.step, round: enc.round, combatantId, name: active.name, outcome: 'turn_done', ms })) {

@@ -18,6 +18,8 @@ export interface ConsoleLine {
   card?: RollCard;
   /** Received from another player: the line shows who it came from. */
   remote?: boolean;
+  /** Received line: the seat that sent it (stamped by the host session). */
+  senderId?: string;
   /** Row number in the `gameLog` table once saved (older lines are loaded by it). */
   seq?: number;
 }

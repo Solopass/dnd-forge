@@ -792,6 +792,15 @@ export class LiveTableSession {
     // a dealt card is only ever handed to the player it is addressed to (BroadcastChannel rooms deliver everything to every tab)
     if (msg.type === 'card_dealt' && (this.role === 'host' || !dealtCardIsForMe(msg.to, [this.playerId, this.senderId]))) return;
 
+    // a roll that came over a seat's link is handed to the DM's app with the seat id (the host knows the seat; a roll's own senderId is
+    // whatever the sender wrote), so the Auto-DM can tell whose death-save card it is. The copy relayed to the other players is untouched.
+    if (msg.type === 'roll' && linkId && this.role === 'host') {
+      const seat = this.seatOfLink(linkId);
+      if (seat) {
+        this.onMessageCb({ ...msg, senderId: seat.seatId });
+        return;
+      }
+    }
     this.onMessageCb(msg);
   }
 

@@ -89,7 +89,7 @@ writes `<run>/report.md`: per seat (turns, valid first try, retries, fallbacks b
 - **Chat:** a line that names the character gets one short in-character reply, at most one per 30 s (not while paused).
 - **Ending the turn:** after its play (and a short wait for the host to refuse it) the seat sends `turn_done` for its token. The host accepts it only from the seat whose token is the active combatant and shows "<name> ended their turn"; it does not advance the turn by itself (the Auto-DM does, a human DM passes it on).
 - **Host notices:** the host answers a dropped move, action or claim with a `seat_notice` (`move_refused`, `action_refused`, `claim_refused`, `claim_ok`). A refused move or action goes back to the model once with the reason (the trace marks it `host`); every notice is a `notice` line in the trace and the anomaly monitor reports it as `host_notice`.
-- **Death saves:** a seat at 0 HP on its turn makes no model call: it rolls a death save (10 or more succeeds, 1 counts as two failures, 20 brings it back to 1 HP), sends it as a roll card, then ends the turn. Stable or dead characters just end the turn.
+- **Death saves:** a seat at 0 HP on its turn makes no model call: it rolls a death save (10 or more succeeds, 1 counts as two failures, 20 brings it back to 1 HP), sends it as a roll card, then ends the turn. Stable or dead characters just end the turn. The seat is the only roller: the Auto-DM does not roll for a PC whose seat is connected, it waits for `turn_done` and copies the result from the seat's card into its own tally (the run's `aiTurns` then has a `death_save` outcome with the roll for that turn).
 
 ### Error codes
 

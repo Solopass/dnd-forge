@@ -198,3 +198,85 @@ describe('Auto-DM in the store (skirmish with simulated seats)', () => {
     expect(h.result.current.autoDm).toBeNull();
   });
 });
+
+describe('Auto-DM in the store: a seat that goes down rolls its own death saves', () => {
+  const sessions: Array<{ disconnect(): void }> = [];
+  afterEach(() => {
+    sessions.splice(0).forEach((x) => x.disconnect());
+    setWebRtcTransportForTests(null);
+  });
+
+  const card = (d20: number) => ({ label: 'Death Save', mode: 'normal' as const, d20: { kept: [d20], dropped: [] as number[] }, total: d20 });
+
+  it('the DM does not roll, the tally follows the seat card and the turn gets one death_save record', async () => {
+    const net = new FakeNetwork();
+    setWebRtcTransportForTests(() => net.transport());
+    const h = await setupStore();
+    act(() => h.result.current.startAutoDm('skirmish', { tickMs: 15, autoApproveMs: 40, pcTimeoutMs: 60_000 }));
+    await waitFor(() => expect(h.result.current.autoDm?.invites.length).toBe(2), { timeout: 20_000 });
+
+    const sims: SimSeat[] = [];
+    for (const [i, name] of ['Ann', 'Bob'].entries()) {
+      const seat = makeSeat(net, name, { client: 'cli', playerId: `pl-sim-${i}` });
+      sessions.push(seat.session);
+      sims.push({ seat, name, charId: `sim-char-${i}`, claimed: null, doneKey: '', proposed: true, movedKey: '' });
+      const inv = h.result.current.autoDm?.invites[i];
+      const { replyCode } = await seat.session.acceptWebRtcInvite(inv?.code ?? '', name);
+      await act(async () => {
+        await h.result.current.submitAutoDmReply(i, replyCode);
+      });
+      seat.session.broadcast({ type: 'character_share', senderId: seat.session.senderId, senderName: name, character: { ...structuredClone(SEED_CHARACTER), id: `sim-char-${i}`, name } });
+    }
+    const [ann, bob] = sims as [SimSeat, SimSeat];
+
+    const rolled = () => h.result.current.consoleLines.some((l) => l.text.startsWith('Rolled Initiative for all combatants'));
+    const seatRolls = [12, 4];
+    const sent: number[] = [];
+    let downed = false;
+    const timer = setInterval(() => {
+      // Ann is knocked out once she has a token and initiative is rolled; from then on she only rolls death saves
+      const annEnc = latestEncounter(ann.seat);
+      const annToken = annEnc?.combatants.find((c) => c.kind === 'pc' && c.name === 'Ann');
+      if (!downed && rolled() && annToken && ann.claimed === annToken.id) {
+        downed = true;
+        h.result.current.adjustCombatantHp(annToken.id, -9999);
+      }
+      pump(bob, 1, rolled());
+      if (!annEnc || !annToken) return pump(ann, 0, rolled());
+      if (!downed) return pump(ann, 0, rolled());
+      if (annToken.hp.current > 0) return;
+      const s = ann.seat.session;
+      const active = annEnc.combatants[annEnc.activeTurnIndex];
+      const key = `${annEnc.round}:${annEnc.activeTurnIndex}`;
+      if (!active || active.id !== annToken.id || ann.doneKey === key) return;
+      const d20 = seatRolls[sent.length];
+      if (d20 === undefined) return;
+      ann.doneKey = key;
+      sent.push(d20);
+      s.broadcast({ type: 'roll', senderId: s.senderId, senderName: 'Ann', text: `Death Save: ${d20}`, tone: d20 >= 10 ? 'info' : 'warn', timestamp: Date.now(), card: card(d20) });
+      s.broadcast({ type: 'turn_done', senderId: s.senderId, senderName: 'Ann', combatantId: annToken.id });
+    }, 10);
+    try {
+      await waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(2), { timeout: 60_000, interval: 100 });
+    } finally {
+      // let the Auto-DM read the last card and advance, then stop and read the report
+      await new Promise((r) => setTimeout(r, 2_500));
+      clearInterval(timer);
+    }
+    act(() => h.result.current.stopAutoDm());
+    await waitFor(() => expect(h.result.current.autoDm?.report).toBeTruthy());
+    const report = h.result.current.autoDm?.report;
+    const annTurns = (report?.aiTurns ?? []).filter((t) => t.name === 'Ann');
+    const downTurns = annTurns.filter((t) => t.outcome === 'death_save');
+    expect(downTurns.length).toBeGreaterThanOrEqual(2);
+    expect(downTurns[0]?.detail).toContain('12: success (1 successes, 0 failures)');
+    expect(downTurns[1]?.detail).toContain('4: failure (1 successes, 1 failures)');
+    // exactly one record per round for her
+    const rounds = annTurns.map((t) => t.round);
+    expect(new Set(rounds).size).toBe(rounds.length);
+    expect(annTurns.some((t) => t.outcome === 'skipped_down')).toBe(false);
+    // the Auto-DM never rolled for Ann
+    expect(h.result.current.consoleLines.some((l) => l.text.startsWith('[Auto-DM] Ann death save'))).toBe(false);
+    expect(report?.errors).toEqual([]);
+  }, 120_000);
+});

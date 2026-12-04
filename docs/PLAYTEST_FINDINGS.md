@@ -42,3 +42,9 @@ What worked as planned:
 - Concentration: neither example character has a concentration spell prepared.
 - A browser player and AI seats at the same table. The End turn button is still not clicked by hand.
 - Longer runs, or more than 2 seats (only two example characters exist).
+
+## Round 1 rerun (2026-12-03, after the first fixes)
+
+A rerun with the fixes above (recording in `tools/table-cli/runs/spells-fix/`) found two more problems.
+
+1. **(Fixed) Double death saves.** *Cause:* when an AI seat's PC was at 0 HP, both the seat (`rollDeathSave` in the table CLI, a roll card, a self-heal on a natural 20) and the Auto-DM (its own `death_save` step) rolled a death save every turn. The two tallies disagreed (seat 1 success and 1 failure, DM 1 success and 0 failures), and either side's natural 20 revived the PC. The downed PC's round-1 turn also had no `aiTurns` record when the seat's `turn_done` came while the PC was still at 0 HP, or after a revive. *Fixed:* the seat is the only roller. For a downed PC whose token is claimed by a connected AI seat the Auto-DM starts the turn like any PC turn (waits for `turn_done`, the same timeout) and updates its `deathSaves` from the seat's "Death Save" roll card (`seat_death_save`: 20 clears the tally, 1 is two failures, 10 or more a success, 3 successes stable, 3 failures dead). Rolls arriving over a seat's link now reach the DM's app with the seat id as `senderId` (`live-sync.ts`; before, it was whatever the sender wrote), which is how the card is matched to the seat's claimed token. A PC without a seat is still rolled for by the Auto-DM. Every PC turn gets exactly one `aiTurns` record from the advance step (`death_save` with the roll in `detail`, `skipped_down`, or `turn_done`).

@@ -7,6 +7,7 @@ import {
   initialAutoDmState,
   isOutOfPlay,
   nextAutoDmStep,
+  applyDeathSave,
   readAutoDmFragment,
   recordAiTurn,
   reduceAutoDm,
@@ -150,6 +151,84 @@ describe('party down (last stand)', () => {
     expect(nextAutoDmStep(over)).toEqual({ type: 'finish', reason: 'party_down' });
     const endless = mk({ encounter: { ...world, round: sc.end.maxRounds + 1 }, deathSaves: { a: saves({ dead: true }), b: saves({ successes: 2 }) } });
     expect(nextAutoDmStep(endless)).toEqual({ type: 'finish', reason: 'max_rounds' });
+  });
+});
+
+describe('death saves rolled by the seat', () => {
+  const at0 = { hp: { current: 0, max: 10, temp: 0 } };
+  const world = enc([node('a', 'pc', 1, 1, at0), node('b', 'pc', 1, 3), node('m', 'monster', 8, 3)]);
+  const sc = findScenario('last-stand') as Scenario;
+  const done = { map: true, monsters: true, party: true, lights: true, initiative: true, session: true, modes: true };
+  const mk = (extra: Partial<AutoDmState> = {}): AutoDmState => ({
+    ...initialAutoDmState(sc, { ...world, round: 1 }, 1000),
+    seats: { connected: 2, shared: 2, claimed: 2 },
+    seatTokenIds: ['a', 'b'],
+    setup: done,
+    ...extra,
+  });
+
+  it('applyDeathSave is the one tally rule: nat 1 is two failures, nat 20 resets, 3 successes stabilise, 3 failures kill', () => {
+    expect(applyDeathSave(undefined, 1).saves).toMatchObject({ failures: 2, successes: 0 });
+    expect(applyDeathSave({ successes: 2, failures: 2, stable: false, dead: false }, 20)).toMatchObject({ revived: true, saves: { successes: 0, failures: 0 } });
+    expect(applyDeathSave({ successes: 2, failures: 0, stable: false, dead: false }, 10).saves.stable).toBe(true);
+    expect(applyDeathSave({ successes: 0, failures: 1, stable: false, dead: false }, 1).saves.dead).toBe(true);
+    expect(applyDeathSave({ successes: 0, failures: 0, stable: false, dead: false }, 9).saves).toMatchObject({ failures: 1, successes: 0 });
+  });
+
+  it('the Auto-DM does not roll for a downed PC whose seat is connected: it starts the turn and waits for turn_done', () => {
+    let st = mk();
+    expect(nextAutoDmStep(st)).toEqual({ type: 'pc_begin', combatantId: 'a' });
+    st = reduceAutoDm(st, { type: 'pc_started' });
+    expect(nextAutoDmStep(st).type).toBe('wait');
+    // past 90 s the same timeout as any PC turn applies
+    const late = { ...st, now: st.now + st.pcTimeoutMs };
+    expect(nextAutoDmStep(late)).toMatchObject({ type: 'pc_timeout', combatantId: 'a' });
+  });
+
+  it('the tally follows the seat card: success, then done advances with the card on record', () => {
+    let st = reduceAutoDm(mk(), { type: 'pc_started' });
+    st = reduceAutoDm(st, { type: 'seat_death_save', combatantId: 'a', d20: 14 });
+    expect(st.deathSaves.a).toEqual({ successes: 1, failures: 0, stable: false, dead: false });
+    expect(st.turn?.seatDeathSave?.d20).toBe(14);
+    expect(nextAutoDmStep(st).type).toBe('wait');
+    st = reduceAutoDm(st, { type: 'turn_done', combatantId: 'a' });
+    expect(nextAutoDmStep(st)).toEqual({ type: 'advance', reason: 'turn_done' });
+  });
+
+  it('a done without a card waits a moment for it, then advances', () => {
+    let st = reduceAutoDm(mk(), { type: 'pc_started' });
+    st = reduceAutoDm(st, { type: 'turn_done', combatantId: 'a' });
+    expect(nextAutoDmStep(st)).toMatchObject({ type: 'wait' });
+    expect(nextAutoDmStep({ ...st, now: st.now + 2000 })).toEqual({ type: 'advance', reason: 'turn_done' });
+  });
+
+  it('a natural 1 is two failures and a natural 20 clears the tally', () => {
+    let st = reduceAutoDm(mk({ deathSaves: { a: { successes: 1, failures: 1, stable: false, dead: false } } }), { type: 'pc_started' });
+    st = reduceAutoDm(st, { type: 'seat_death_save', combatantId: 'a', d20: 1 });
+    expect(st.deathSaves.a).toMatchObject({ successes: 1, failures: 3, dead: true });
+    // dead: the turn moves on at once, and later cards change nothing
+    expect(nextAutoDmStep(st)).toEqual({ type: 'advance', reason: 'down' });
+    expect(reduceAutoDm(st, { type: 'seat_death_save', combatantId: 'a', d20: 20 }).deathSaves.a).toMatchObject({ dead: true });
+    let rev = reduceAutoDm(mk({ deathSaves: { a: { successes: 0, failures: 2, stable: false, dead: false } } }), { type: 'pc_started' });
+    rev = reduceAutoDm(rev, { type: 'seat_death_save', combatantId: 'a', d20: 20 });
+    expect(rev.deathSaves.a).toEqual({ successes: 0, failures: 0, stable: false, dead: false });
+  });
+
+  it('3 successes from seat cards end the PC as stable and the party can be down', () => {
+    let st = mk({ encounter: { ...world, round: 3, combatants: [node('a', 'pc', 1, 1, at0), node('b', 'pc', 1, 3, at0), node('m', 'monster', 8, 3)] }, deathSaves: { b: { successes: 0, failures: 3, stable: false, dead: true } } });
+    for (const d20 of [10, 12, 18]) st = reduceAutoDm(st, { type: 'seat_death_save', combatantId: 'a', d20 });
+    expect(st.deathSaves.a).toMatchObject({ successes: 3, stable: true });
+    expect(nextAutoDmStep(st)).toEqual({ type: 'finish', reason: 'party_down' });
+  });
+
+  it('a PC with no connected seat is still rolled for by the Auto-DM', () => {
+    expect(nextAutoDmStep(mk({ seatTokenIds: ['b'] }))).toEqual({ type: 'death_save', combatantId: 'a' });
+  });
+
+  it('a card for a monster or an unknown id is ignored', () => {
+    const st = mk();
+    expect(reduceAutoDm(st, { type: 'seat_death_save', combatantId: 'm', d20: 3 })).toBe(st);
+    expect(reduceAutoDm(st, { type: 'seat_death_save', combatantId: 'zzz', d20: 3 })).toBe(st);
   });
 });
 

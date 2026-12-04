@@ -275,7 +275,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           visibility,
           ...(opts.to ? { to: opts.to } : {}),
           ...(opts.card ? { card: opts.card } : {}),
-          ...(opts.remote ? { remote: true } : {}),
+          ...(opts.remote ? { remote: true, ...(opts.senderId ? { senderId: opts.senderId } : {}) } : {}),
         },
         ...prev.slice(0, Math.max(LOG_MEMORY_BASE, logKeepRef.current) - 1),
       ]);

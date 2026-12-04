@@ -252,7 +252,11 @@ export interface TurnProgress {
   acted?: boolean;
   /** PC turn: the seat said it was done. */
   done?: boolean;
+  /** When the seat said it was done (lets a death-save card that is still on its way be waited for). */
+  doneAt?: number;
   savedDeath?: boolean;
+  /** A downed PC whose seat rolls its own death saves: the roll the DM saw on the seat's card this turn. */
+  seatDeathSave?: { d20: number; summary: string };
 }
 
 export interface AutoDmSetupFlags {
@@ -270,6 +274,8 @@ export interface AutoDmState {
   now: number;
   paused: boolean;
   seats: { connected: number; shared: number; claimed: number };
+  /** Tokens claimed by a connected AI seat. Their players roll their own death saves; the Auto-DM only records them. */
+  seatTokenIds: string[];
   setup: AutoDmSetupFlags;
   encounter: CombatEncounterState;
   beatsDone: string[];
@@ -288,8 +294,10 @@ export interface AiTurnRecord {
   round: number;
   combatantId: string;
   name: string;
-  outcome: 'turn_done' | 'timeout' | 'skipped_down';
+  outcome: 'turn_done' | 'timeout' | 'skipped_down' | 'death_save';
   ms: number;
+  /** `death_save`: what the seat rolled, e.g. "14: success (2 successes, 0 failures)". */
+  detail?: string;
 }
 
 export function initialAutoDmState(scenario: Scenario, encounter: CombatEncounterState, now: number, pcTimeoutMs = 90_000): AutoDmState {
@@ -298,6 +306,7 @@ export function initialAutoDmState(scenario: Scenario, encounter: CombatEncounte
     now,
     paused: false,
     seats: { connected: 0, shared: 0, claimed: 0 },
+    seatTokenIds: [],
     setup: { map: false, monsters: false, party: false, lights: false, initiative: false, session: false, modes: false },
     encounter,
     beatsDone: [],
@@ -323,7 +332,9 @@ export type AutoDmStep =
   | { type: 'finish'; reason: string };
 
 export type AutoDmOutcome =
-  | { type: 'sync'; encounter: CombatEncounterState; now: number; seats?: AutoDmState['seats'] }
+  | { type: 'sync'; encounter: CombatEncounterState; now: number; seats?: AutoDmState['seats']; seatTokenIds?: string[] }
+  /** A seat's own death-save card for its downed PC (d20 read from the card the host received). */
+  | { type: 'seat_death_save'; combatantId: string; d20: number }
   | { type: 'setup_done'; what: keyof AutoDmSetupFlags }
   | { type: 'beat_done'; id: string }
   | { type: 'decided'; decision: MonsterDecision }
@@ -335,6 +346,9 @@ export type AutoDmOutcome =
   | { type: 'advanced' }
   | { type: 'finished'; reason: string }
   | { type: 'pause'; paused: boolean };
+
+/** How long a downed seat's "done" waits for its death-save card to show up. */
+const SEAT_CARD_GRACE_MS = 1500;
 
 const turnKey = (enc: CombatEncounterState): string => {
   const c = enc.combatants[enc.activeTurnIndex];
@@ -416,6 +430,17 @@ export function nextAutoDmStep(state: AutoDmState): AutoDmStep {
     if (isDown(active)) {
       const saves = state.deathSaves[active.id];
       if (saves && (saves.dead || saves.stable)) return { type: 'advance', reason: 'down' };
+      if (state.seatTokenIds.includes(active.id)) {
+        // the player rolls its own death saves: this turn runs like any PC turn and the DM only reads the card
+        if (!turn) return { type: 'pc_begin', combatantId: active.id };
+        if (turn.done) {
+          if (!turn.seatDeathSave && state.now - (turn.doneAt ?? state.now) < SEAT_CARD_GRACE_MS) return { type: 'wait', reason: `waiting for ${active.name}'s death save card` };
+          return { type: 'advance', reason: 'turn_done' };
+        }
+        const waited = state.now - turn.startedAt;
+        if (waited >= state.pcTimeoutMs) return { type: 'pc_timeout', combatantId: active.id, elapsedMs: waited };
+        return { type: 'wait', reason: `waiting for ${active.name} to roll a death save and end their turn` };
+      }
       if (!turn?.savedDeath) return { type: 'death_save', combatantId: active.id };
       return { type: 'advance', reason: 'down' };
     }
@@ -440,7 +465,7 @@ export function nextAutoDmStep(state: AutoDmState): AutoDmStep {
 export function reduceAutoDm(state: AutoDmState, outcome: AutoDmOutcome): AutoDmState {
   switch (outcome.type) {
     case 'sync':
-      return { ...state, encounter: outcome.encounter, now: outcome.now, ...(outcome.seats ? { seats: outcome.seats } : {}) };
+      return { ...state, encounter: outcome.encounter, now: outcome.now, ...(outcome.seats ? { seats: outcome.seats } : {}), ...(outcome.seatTokenIds ? { seatTokenIds: outcome.seatTokenIds } : {}) };
     case 'pause':
       return { ...state, paused: outcome.paused };
     case 'setup_done':
@@ -467,24 +492,38 @@ export function reduceAutoDm(state: AutoDmState, outcome: AutoDmOutcome): AutoDm
       const active = state.encounter.combatants[state.encounter.activeTurnIndex];
       if (!active || active.id !== outcome.combatantId) return state;
       // a seat can be quicker than the next tick: the turn starts as already done
-      if (!t || t.key !== turnKey(state.encounter)) return { ...state, turn: { key: turnKey(state.encounter), combatantId: active.id, startedAt: state.now, done: true } };
-      return { ...state, turn: { ...t, done: true } };
+      if (!t || t.key !== turnKey(state.encounter)) return { ...state, turn: { key: turnKey(state.encounter), combatantId: active.id, startedAt: state.now, done: true, doneAt: state.now } };
+      return { ...state, turn: { ...t, done: true, doneAt: state.now } };
     }
     case 'death_saved': {
       const k = turnKey(state.encounter);
       const base: TurnProgress = state.turn && state.turn.key === k ? state.turn : { key: k, combatantId: outcome.combatantId, startedAt: state.now };
       return { ...state, deathSaves: { ...state.deathSaves, [outcome.combatantId]: outcome.saves }, turn: { ...base, savedDeath: true }, step: state.step + 1 };
     }
+    case 'seat_death_save': {
+      const c = state.encounter.combatants.find((x) => x.id === outcome.combatantId);
+      if (!c || c.kind !== 'pc') return state;
+      const prev = state.deathSaves[c.id];
+      if (prev && (prev.dead || prev.stable)) return state;
+      const r = applyDeathSave(prev, outcome.d20);
+      const k = turnKey(state.encounter);
+      const active = state.encounter.combatants[state.encounter.activeTurnIndex];
+      // the card belongs to this turn only when the PC is the active one; otherwise the tally still counts it
+      const turn =
+        active?.id === c.id
+          ? { ...(state.turn && state.turn.key === k ? state.turn : { key: k, combatantId: c.id, startedAt: state.now }), seatDeathSave: { d20: outcome.d20, summary: r.text } }
+          : state.turn;
+      return { ...state, deathSaves: { ...state.deathSaves, [c.id]: r.saves }, turn };
+    }
     case 'advanced':
       return { ...state, turn: null, step: state.step + 1 };
   }
 }
 
-/** One death saving throw (d20: 10+ success, 1 = two failures, 20 = back up at 1 hp). Pure. */
-export function rollDeathSave(prev: DeathSaves | undefined, rng: Rng): { saves: DeathSaves; d20: number; revived: boolean; text: string } {
+/** Applies one death-save d20 to a tally (10+ success, 1 = two failures, 20 = back up at 1 hp). Pure. */
+export function applyDeathSave(prev: DeathSaves | undefined, d20: number): { saves: DeathSaves; revived: boolean; text: string } {
   const cur: DeathSaves = prev ?? { successes: 0, failures: 0, stable: false, dead: false };
-  const d20 = Math.min(20, Math.floor(rng() * 20) + 1);
-  if (d20 === 20) return { saves: { successes: 0, failures: 0, stable: false, dead: false }, d20, revived: true, text: 'natural 20, back on their feet with 1 hp' };
+  if (d20 === 20) return { saves: { successes: 0, failures: 0, stable: false, dead: false }, revived: true, text: 'natural 20, back on their feet with 1 hp' };
   let { successes, failures } = cur;
   if (d20 === 1) failures += 2;
   else if (d20 >= 10) successes += 1;
@@ -492,7 +531,13 @@ export function rollDeathSave(prev: DeathSaves | undefined, rng: Rng): { saves: 
   const dead = failures >= 3;
   const stable = !dead && successes >= 3;
   const text = `${d20}: ${dead ? 'dies' : stable ? 'stabilises' : d20 >= 10 ? 'success' : 'failure'} (${successes} successes, ${failures} failures)`;
-  return { saves: { successes, failures, stable, dead }, d20, revived: false, text };
+  return { saves: { successes, failures, stable, dead }, revived: false, text };
+}
+
+/** One death saving throw rolled by the Auto-DM itself (only for a PC with no connected seat). Pure. */
+export function rollDeathSave(prev: DeathSaves | undefined, rng: Rng): { saves: DeathSaves; d20: number; revived: boolean; text: string } {
+  const d20 = Math.min(20, Math.floor(rng() * 20) + 1);
+  return { ...applyDeathSave(prev, d20), d20 };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

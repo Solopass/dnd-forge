@@ -21,7 +21,7 @@ export async function executeDecision(seat: TableSeat, view: TurnView, d: Checke
   const a = d.action;
   const name = view.character.name;
   if (a.type === 'activity' && a.activityId && view.activities.some((x) => x.id === a.activityId)) {
-    runActivity(seat, view, a.activityId, a.targetId);
+    runActivity(seat, view, a.activityId, a.targetIds ?? a.targetId);
     if (d.say) seat.chat(d.say);
     return;
   }
@@ -31,14 +31,17 @@ export async function executeDecision(seat: TableSeat, view: TurnView, d: Checke
 }
 
 /** An attack or save goes to the DM as `target_attack` / `target_save` (the DM's table resolves it); anything else is rolled here and sent as a roll card. */
-export function runActivity(seat: TableSeat, view: TurnView, activityId: string, targetId: string | undefined): void {
+export function runActivity(seat: TableSeat, view: TurnView, activityId: string, target: string | string[] | undefined): void {
   const activity = view.activities.find((x) => x.id === activityId);
   if (!activity) return;
+  // an area activity names several creatures; they go to the host in one message
+  const targetIds = Array.isArray(target) ? target : target !== undefined ? [target] : [];
+  const targetId = targetIds[0];
   const targeted = targetId !== undefined && (activity.type === 'attack' || activity.type === 'save');
   const plan = planActivityRoll(view.sheet, activity, { targeted, classes: view.character.classes, conditions: view.sheet.conditions });
   if (plan.handledTargetAttack && plan.targetAttack && targetId && activity.computedAttackBonus !== null) {
     seat.targetAttack({
-      targetIds: [targetId],
+      targetIds,
       activity: activityForTarget(activity, plan.targetDamageFormula),
       customBonus: activity.computedAttackBonus,
       ...(activity.weaponMastery ? { weaponMastery: activity.weaponMastery } : {}),
@@ -47,12 +50,12 @@ export function runActivity(seat: TableSeat, view: TurnView, activityId: string,
       extraAttackBonusExpr: plan.targetAttack.extraAttackBonusExpr,
     });
   } else if (plan.handledTargetSave && targetId && activity.computedSaveDc !== null) {
-    seat.targetSave({ targetIds: [targetId], activity: activityForTarget(activity, plan.targetDamageFormula), explicitDc: activity.computedSaveDc });
+    seat.targetSave({ targetIds, activity: activityForTarget(activity, plan.targetDamageFormula), explicitDc: activity.computedSaveDc });
   } else {
     const rolled = rollActivity(plan, seat.rng);
     seat.roll(rolled.text, rolled.tone, rolled.card);
     if (activity.type === 'heal' && rolled.damage && rolled.damage.total > 0) {
-      seat.targetHeal([targetId ?? view.me.id], rolled.damage.total, activity.name);
+      seat.targetHeal(targetIds.length > 0 ? targetIds : [view.me.id], rolled.damage.total, activity.name);
     }
   }
   // spend the slot or charge so the next turn does not offer what is used up

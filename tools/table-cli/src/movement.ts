@@ -147,3 +147,32 @@ export function activityRangeText(a: ResolvedActivity): string {
   if (spec.longFeet !== undefined && Number.isFinite(spec.normalFeet)) return `${spec.normalFeet}/${spec.longFeet}`;
   return String(activityRangeFeet(a));
 }
+
+export interface ActivityArea {
+  kind: 'sphere' | 'cone' | 'line' | 'cube';
+  /** Radius (sphere), length (cone, line) or side (cube), in feet. */
+  sizeFeet: number;
+  /** `self`: the area starts at the caster (cones, lines, "Self" spells). `point`: the caster picks a spot within range. */
+  origin: 'self' | 'point';
+}
+
+const EXPLICIT_SPHERE = /(\d+)[\s-]*(?:foot|ft\.?)[\s-]*(?:radius\s+)?(?:sphere|cylinder|emanation)|radius\s+of\s+\d+/i;
+
+/**
+ * The area an activity covers, read from its text the way the battlemap does (`parseAoeFromActivity`), or null for a
+ * one-target activity. A bare "within 30 feet" is a range, not a sphere, so a sphere needs its own words ("20-foot-radius sphere").
+ */
+export function activityArea(a: ResolvedActivity): ActivityArea | null {
+  const range = a.spellMeta?.range;
+  const spec = { name: a.name, description: a.description, ...(range ? { range } : {}) };
+  const aoe = parseAoeFromActivity(spec);
+  if (!aoe) return null;
+  if (aoe.kind === 'sphere' && !EXPLICIT_SPHERE.test(`${a.description ?? ''} ${range ?? ''}`)) return null;
+  const self = /\bself\b/i.test(range ?? '') || aoe.kind === 'cone' || aoe.kind === 'line';
+  return { kind: aoe.kind, sizeFeet: aoe.radiusFeet, origin: self ? 'self' : 'point' };
+}
+
+/** "15 ft cone from you" / "20 ft sphere" as the prompt and the rejection messages say it. */
+export function areaText(area: ActivityArea): string {
+  return `${area.sizeFeet} ft ${area.kind}${area.origin === 'self' ? ' from you' : ''}`;
+}

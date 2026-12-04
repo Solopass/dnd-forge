@@ -106,6 +106,7 @@ One list for the program's own check, manual mode and the trace. The text carrie
 | `target_down` | The target is already down. |
 | `not_visible` | The target is not visible from where the token would stand. |
 | `out_of_range` | The target is farther than the action reaches from where the token ends up (message: "Goblin 1 is 30 ft away; Longsword reaches 5 ft."). |
+| `outside_area` | An area action names a creature outside the area (message: "Wolf 9 is 35 ft from you; Burning Hands covers a 15 ft cone from you."; the hint lists who is inside). Only the extra ids in `targetIds` are checked this way: a main target that is too far is `out_of_range`. |
 | `no_slot` | The action's spell slot or charge is used up. |
 | `bad_json` | The reply was not the expected JSON. |
 | `cut_off` | The reply ran out of tokens (`length`). |
@@ -115,7 +116,9 @@ One list for the program's own check, manual mode and the trace. The text carrie
 
 A rejected answer gets one retry with the reason; a second failure becomes Dodge, and the trace keeps the first reason (`fallbackCode`).
 
-Not done: bonus actions, reactions, concentration, placing areas, Extra Attack, opportunity attacks.
+**Area actions.** The prompt marks an area activity (`AREA 15 ft cone from you`) and the decision may add `"targetIds": [...]` next to `targetId` (main target first, at most 10; `targetId` alone still works). Each id gets the normal target checks; the whole list goes to the host in one `target_attack` / `target_save`. The area is read from the activity text (`activityArea` in `movement.ts`, same parser as the battlemap templates) and checked as a **distance, not as its exact shape** (an approximation): for a cone, line or "Self" spell every target must be within the area's size of where the caster ends up; for a sphere or cube cast at a point, within the area's size of the main target (the caster aims at it, and it must be in range). A bare "within 30 feet" is a range, not an area. A one-target activity keeps only its main target (a note in the trace). Manual mode: `{"cmd":"act","activityId":"..","targets":["a","b"]}`.
+
+Not done: bonus actions, reactions, concentration, placing areas with a chosen angle, Extra Attack, opportunity attacks.
 
 ## Manual / agent mode
 

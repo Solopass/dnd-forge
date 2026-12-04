@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { TURN_SCHEMA, buildPrompt, buildTurnView, checkDecision, parseDecision, rejectionFeedback, summarizeDecision } from '../src/ai-prompt';
+import { MAX_AREA_TARGETS, TURN_SCHEMA, buildPrompt, buildTurnView, checkDecision, parseDecision, rejectionFeedback, summarizeDecision } from '../src/ai-prompt';
+import { activityArea, areaText } from '../src/movement';
 import { TableState } from '../src/table-state';
 import { BRENNA_ID, PIP_ID, brennaSheet, dmEncounter, pipSheet, playerEncounter } from './fixtures';
 
@@ -246,5 +247,108 @@ describe('combatStarted', () => {
     expect(st({}).combatStarted()).toBe(false);
     expect(st({ round: 2 }).combatStarted()).toBe(true);
     expect(st({ log: [{ id: 'l1', round: 1, timestamp: 0, message: 'Turn started: Brenna Ashford', severity: 'info' }] }).combatStarted()).toBe(true);
+  });
+});
+
+describe('area actions (several targets)', () => {
+  /** Pip at 2,7 with goblin-1 at 4,7 (10 ft), goblin-2 at 4,8 (10 ft), plus extra foes placed by the test. */
+  function packEncounter(extra: Array<{ id: string; x: number; y: number }> = []) {
+    const enc = playerEncounter();
+    const goblin = enc.combatants.find((c) => c.id === 'goblin-1')!;
+    enc.combatants = enc.combatants.map((c) => (c.id === 'goblin-1' ? { ...c, x: 4, y: 7 } : c.id === 'goblin-2' ? { ...c, x: 4, y: 8 } : c));
+    for (const e of extra) enc.combatants.push({ ...goblin, id: e.id, name: e.id.replace('-', ' '), x: e.x, y: e.y });
+    return enc;
+  }
+  const burn = (targetIds: string[], targetId = targetIds[0]) => ({ action: { type: 'activity' as const, activityId: 'act-srd14-spl-burning-hands', ...(targetId ? { targetId } : {}), targetIds } });
+  const rejected = (r: ReturnType<typeof checkDecision>) => {
+    if (r.ok) throw new Error('expected a rejection');
+    return r;
+  };
+
+  test('the prompt marks area actions with their size and tells the model to list every target', () => {
+    const pip = buildPrompt(viewOf(pipSheet(), packEncounter()))[1]?.content ?? '';
+    expect(pip).toMatch(/Burning Hands \| .*AREA 15 ft cone from you/);
+    expect(pip).not.toMatch(/Fire Bolt \| .*AREA/);
+    expect(pip).toContain('targetIds');
+    const brenna = buildPrompt(viewOf(brennaSheet()))[1]?.content ?? '';
+    expect(brenna).not.toContain('AREA');
+    expect(brenna).not.toContain('targetIds');
+  });
+
+  test('the area is read from the text: a cone from you, a sphere that needs its own words, never a plain range', () => {
+    const acts = (sheet: ReturnType<typeof pipSheet>) => viewOf(sheet, packEncounter()).activities;
+    const by = (id: string) => acts(pipSheet()).find((a) => a.id === id)!;
+    expect(activityArea(by('act-srd14-spl-burning-hands'))).toEqual({ kind: 'cone', sizeFeet: 15, origin: 'self' });
+    expect(activityArea(by('act-srd14-spl-fire-bolt'))).toBeNull();
+    const base = by('act-srd14-spl-fire-bolt');
+    const fireball = { ...base, description: 'Each creature in a 20-foot-radius sphere centered on that point makes a save.', spellMeta: { ...base.spellMeta!, range: '150 feet' } };
+    expect(activityArea(fireball)).toEqual({ kind: 'sphere', sizeFeet: 20, origin: 'point' });
+    const ranged = { ...base, description: 'A creature within 30 feet of you takes damage.', spellMeta: { ...base.spellMeta!, range: '30 feet' } };
+    expect(activityArea(ranged)).toBeNull();
+    expect(areaText({ kind: 'sphere', sizeFeet: 20, origin: 'point' })).toBe('20 ft sphere');
+  });
+
+  test('parseDecision keeps targetId working and reads targetIds (first is the main target, no duplicates, capped)', () => {
+    const one = parseDecision('{"action":{"type":"activity","activityId":"a","targetId":"g1"}}');
+    expect(one).toEqual({ ok: true, decision: { action: { type: 'activity', activityId: 'a', targetId: 'g1' } } });
+    const many = parseDecision('{"action":{"type":"activity","activityId":"a","targetId":"g2","targetIds":["g1","g2","g3",7,""]}}');
+    expect(many).toEqual({ ok: true, decision: { action: { type: 'activity', activityId: 'a', targetId: 'g2', targetIds: ['g2', 'g1', 'g3'] } } });
+    const onlyList = parseDecision('{"action":{"type":"activity","activityId":"a","targetIds":["g1","g2"]}}');
+    expect(onlyList).toEqual({ ok: true, decision: { action: { type: 'activity', activityId: 'a', targetId: 'g1', targetIds: ['g1', 'g2'] } } });
+    const flood = parseDecision(`{"action":{"type":"activity","targetIds":[${Array.from({ length: 30 }, (_, i) => `"t${i}"`).join(',')}]}}`);
+    expect(flood.ok && flood.decision.action.targetIds?.length).toBe(MAX_AREA_TARGETS);
+    expect(TURN_SCHEMA.properties.action.properties.targetIds.maxItems).toBe(MAX_AREA_TARGETS);
+  });
+
+  test('every foe inside a cone from the caster passes, and all of them are kept', () => {
+    const view = viewOf(pipSheet(), packEncounter());
+    const r = checkDecision(view, burn(['goblin-1', 'goblin-2']));
+    if (!r.ok) throw new Error(`rejected: ${r.error.code} ${r.error.message}`);
+    expect(r.decision.action.targetId).toBe('goblin-1');
+    expect(r.decision.action.targetIds).toEqual(['goblin-1', 'goblin-2']);
+    expect(summarizeDecision(view, r.decision)).toBe('Pip Quillfeather: Burning Hands on Goblin 1, Goblin 2');
+  });
+
+  test('outside_area: an extra target beyond the cone, with the real numbers and who is inside', () => {
+    const view = viewOf(pipSheet(), packEncounter([{ id: 'wolf-9', x: 9, y: 7 }]));
+    const r = rejected(checkDecision(view, burn(['goblin-1', 'wolf-9', 'goblin-2'])));
+    expect(r.error.code).toBe('outside_area');
+    expect(r.error.message).toBe('wolf 9 is 35 ft from you; Burning Hands covers a 15 ft cone from you.');
+    expect(r.error.hint).toContain('Leave wolf 9 out of targetIds');
+    expect(r.error.hint).toContain('Goblin 2 (goblin-2, 10 ft)');
+    expect(r.fallback.fallbackError?.code).toBe('outside_area');
+    expect(rejectionFeedback(r.error)).toContain('35 ft from you');
+  });
+
+  test('a main target that is out of reach is still out_of_range', () => {
+    const view = viewOf(pipSheet(), packEncounter([{ id: 'wolf-9', x: 9, y: 7 }]));
+    expect(rejected(checkDecision(view, burn(['wolf-9', 'goblin-1']))).error.code).toBe('out_of_range');
+  });
+
+  test('a sphere around a chosen point is measured from the main target', () => {
+    const view = viewOf(pipSheet(), packEncounter([{ id: 'wolf-9', x: 9, y: 7 }, { id: 'wolf-8', x: 6, y: 7 }]));
+    const base = view.activities.find((a) => a.id === 'act-srd14-spl-burning-hands')!;
+    const fireball = { ...base, description: 'Each creature in a 20-foot-radius sphere centered on that point makes a save.', spellMeta: { ...base.spellMeta!, range: '150 feet' } };
+    const v = { ...view, activities: [fireball] };
+    const ok = checkDecision(v, burn(['wolf-8', 'goblin-1', 'goblin-2']));
+    expect(ok.ok).toBe(true);
+    const far = rejected(checkDecision({ ...v, activities: [{ ...fireball, description: fireball.description!.replace('20-foot', '10-foot') }] }, burn(['goblin-1', 'wolf-9'])));
+    expect(far.error.code).toBe('outside_area');
+    expect(far.error.message).toBe('wolf 9 is 25 ft from Goblin 1; Burning Hands covers a 10 ft sphere around Goblin 1.');
+  });
+
+  test('every extra target gets the normal checks (ally, hidden, unknown)', () => {
+    const view = viewOf(pipSheet(), packEncounter());
+    expect(rejected(checkDecision(view, burn(['goblin-1', 'char-cli-brenna']))).error.code).toBe('ally_target');
+    expect(rejected(checkDecision(view, burn(['goblin-1', 'goblin-3']))).error.code).toBe('unknown_target');
+    expect(rejected(checkDecision(view, burn(['goblin-1', 'nobody']))).error.code).toBe('unknown_target');
+  });
+
+  test('a one-target action keeps only its main target and says so', () => {
+    const view = viewOf(pipSheet(), packEncounter());
+    const r = checkDecision(view, { action: { type: 'activity', activityId: 'act-srd14-spl-fire-bolt', targetId: 'goblin-1', targetIds: ['goblin-1', 'goblin-2'] } });
+    if (!r.ok) throw new Error(r.error.message);
+    expect(r.decision.action.targetIds).toBeUndefined();
+    expect(r.decision.notes.join(' ')).toContain('Fire Bolt hits one target; only Goblin 1 is kept');
   });
 });

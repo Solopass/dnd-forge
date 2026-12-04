@@ -375,3 +375,31 @@ describe('before initiative is rolled', () => {
     expect(llm.calls.length).toBeGreaterThan(0);
   });
 });
+
+describe('area spells', () => {
+  test('Burning Hands names two goblins: one target_save carries both ids; a goblin outside the cone is refused first', async () => {
+    const enc = playerEncounter();
+    enc.combatants = enc.combatants.map((c) => (c.id === 'goblin-1' ? { ...c, x: 4, y: 7 } : c.id === 'goblin-2' ? { ...c, x: 4, y: 8 } : c));
+    const far = { ...(enc.combatants.find((c) => c.id === 'goblin-1') as CombatantNode), id: 'wolf-9', name: 'Wolf 9', x: 11, y: 7 };
+    const t = makeTable({ ...enc, combatants: [...enc.combatants, far], activeTurnIndex: 0 });
+    closers.push(() => t.host.session.disconnect());
+    const llm = createFakeLlm((_req, call) => ({
+      action: { type: 'activity', activityId: 'act-srd14-spl-burning-hands', targetId: 'goblin-1', targetIds: call === 1 ? ['goblin-1', 'goblin-2', 'wolf-9'] : ['goblin-1', 'goblin-2'] },
+    }));
+    const pip = await seatAi(t, pipSheet(), { model: 'fake', llm });
+    keep(pip);
+    t.host.session.setAiMode(pip.seatId, 'auto');
+    await until(() => pip.seat.mode === 'auto' && t.host.session.getSeat(pip.seatId)?.claimedTokenId === PIP_ID, 'auto and claim');
+    const e2 = { ...t.encounter(), activeTurnIndex: t.encounter().combatants.findIndex((c) => c.id === PIP_ID) };
+    t.setEncounter(e2);
+    t.push();
+    await until(() => t.of('target_save').length === 1, 'the save');
+    expect(t.of('target_save')[0]?.targetIds).toEqual(['goblin-1', 'goblin-2']);
+    expect(t.of('target_save')[0]?.activity.id).toBe('act-srd14-spl-burning-hands');
+    expect(t.of('target_save')[0]?.explicitDc).toBeGreaterThan(0);
+    // the first answer was refused by the rules (outside_area), the retry carried the real numbers
+    expect(llm.calls).toHaveLength(2);
+    const feedback = llm.calls[1]?.messages.at(-1)?.content ?? '';
+    expect(feedback).toContain('Wolf 9 is 45 ft from you');
+  });
+});

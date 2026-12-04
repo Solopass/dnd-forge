@@ -74,7 +74,10 @@ export async function handleCommand(seat: TableSeat, raw: Json): Promise<Json> {
     case 'act': {
       if (!view) return fail('no token on the map yet');
       const target = typeof raw['target'] === 'string' ? raw['target'] : undefined;
-      const decision: TurnDecision = { action: { type: 'activity', activityId: String(raw['activityId'] ?? ''), ...(target ? { targetId: target } : {}) } };
+      // an area spell may name several: {"cmd":"act","activityId":"..","targets":["a","b"]}
+      const list = Array.isArray(raw['targets']) ? raw['targets'].filter((t): t is string => typeof t === 'string') : [];
+      const ids = [...new Set([...(target ? [target] : []), ...list])];
+      const decision: TurnDecision = { action: { type: 'activity', activityId: String(raw['activityId'] ?? ''), ...(ids[0] ? { targetId: ids[0] } : {}), ...(ids.length > 1 ? { targetIds: ids } : {}) } };
       const enc = view.enc;
       const active = enc.combatants[enc.activeTurnIndex];
       if (active && active.id !== view.me.id) {

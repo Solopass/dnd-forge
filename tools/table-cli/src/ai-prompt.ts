@@ -6,16 +6,20 @@ import type { Activity } from '../../../src/types/compendium';
 import type { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../../../src/types/character';
 import type { CombatEncounterState, CombatantNode } from '../../../src/types/combat';
 import { AI_ACTION_TYPES, type AiProposalAction } from '../../../src/engine/live-sync';
-import { activityRangeFeet, activityRangeText, canSee, clampMove, distanceFeet, gridOf, hasPosition } from './movement';
+import { activityArea, activityRangeFeet, activityRangeText, areaText, canSee, clampMove, distanceFeet, gridOf, hasPosition } from './movement';
 import { healthWord, type TableState } from './table-state';
 
 export type AiActionType = (typeof AI_ACTION_TYPES)[number];
 
 export interface TurnDecision {
   move?: { x: number; y: number };
-  action: { type: AiActionType; activityId?: string; targetId?: string };
+  /** `targetId` is the main target; `targetIds` (area activities only) lists every creature the area should catch, main target first. */
+  action: { type: AiActionType; activityId?: string; targetId?: string; targetIds?: string[] };
   say?: string;
 }
+
+/** Most creatures one area action may name. */
+export const MAX_AREA_TARGETS = 10;
 
 /** Why an answer (or an action) was refused. Same codes for the AI brain, manual mode and the host's notices. */
 export const REJECTION_CODES = [
@@ -28,6 +32,7 @@ export const REJECTION_CODES = [
   'target_down',
   'not_visible',
   'out_of_range',
+  'outside_area',
   'no_slot',
   'bad_json',
   'cut_off',
@@ -108,6 +113,7 @@ export const TURN_SCHEMA = {
         type: { type: 'string', enum: [...AI_ACTION_TYPES] },
         activityId: { type: 'string' },
         targetId: { type: 'string' },
+        targetIds: { type: 'array', items: { type: 'string' }, maxItems: MAX_AREA_TARGETS },
       },
       required: ['type'],
       additionalProperties: false,
@@ -182,6 +188,8 @@ function describeActivity(a: ResolvedActivity): string {
   if (a.computedAttackBonus !== null) bits.push(`atk ${a.computedAttackBonus >= 0 ? '+' : ''}${a.computedAttackBonus}`);
   if (a.computedSaveDc !== null && a.saveAbility) bits.push(`DC ${a.computedSaveDc} ${a.saveAbility} save`);
   if (a.computedDamage) bits.push(`${a.computedDamage.replace(/\s+/g, '')}${a.damageType ? ` ${a.damageType}` : ''}`);
+  const area = activityArea(a);
+  if (area) bits.push(`AREA ${areaText(area)}`);
   bits.push(`${a.type === 'heal' ? 'heals, ' : ''}range ${activityRangeText(a)} ft`);
   return `${a.id} | ${a.name} | ${bits.join(' | ')}`;
 }
@@ -216,6 +224,8 @@ const SYSTEM_PROMPT =
   'move is where you want to end up; you stop as close as your speed allows and walls block the way. ' +
   'Attack or cast only at a listed creature that is a foe and within the stated range. Do not attack allies. ' +
   'Reply with JSON only, no other text. "say" is one short in-character line, optional.';
+
+const AREA_HINT = 'An AREA action hits everything inside its shape: put every foe inside it in targetIds (the main one first), and no ally.';
 
 /** The compact turn prompt (about 2 KB). Only what the player at the table could see. */
 export function buildPrompt(view: TurnView, opts: PromptOptions = {}): ChatMessage[] {
@@ -252,6 +262,7 @@ export function buildPrompt(view: TurnView, opts: PromptOptions = {}): ChatMessa
     for (const l of view.log.slice(-8)) lines.push(`- ${clip(l, 110)}`);
   }
   if (opts.rejection !== undefined) lines.push(`The DM rejected your last plan${opts.rejection ? `: ${clip(opts.rejection, 200)}` : '.'} Pick a different plan.`);
+  if (view.activities.some((a) => activityArea(a))) lines.push(AREA_HINT);
   lines.push('Answer with {"move":{"x":..,"y":..},"action":{"type":"activity|dash|dodge|disengage|help|none","activityId":"..","targetId":".."},"say":".."}. move and say are optional.');
   return [
     { role: 'system', content: SYSTEM_PROMPT },
@@ -299,6 +310,12 @@ export function parseDecision(text: string): { ok: true; decision: TurnDecision 
   const targetId = idOf(action['targetId']);
   if (activityId) decision.action.activityId = activityId;
   if (targetId) decision.action.targetId = targetId;
+  const list = action['targetIds'];
+  if (Array.isArray(list)) {
+    const ids = [...new Set([...(targetId ? [targetId] : []), ...list.flatMap((v) => idOf(v) ?? [])])].slice(0, MAX_AREA_TARGETS);
+    if (ids.length > 0 && !targetId) decision.action.targetId = ids[0] as string;
+    if (ids.length > 1) decision.action.targetIds = ids;
+  }
   const move = raw['move'];
   if (isObj(move) && typeof move['x'] === 'number' && typeof move['y'] === 'number' && Number.isFinite(move['x']) && Number.isFinite(move['y'])) {
     decision.move = { x: Math.round(move['x']), y: Math.round(move['y']) };
@@ -393,15 +410,21 @@ export function checkDecision(view: TurnView, d: TurnDecision): CheckResult {
     if (needsTarget) return reject(makeError('needs_target', `${activity.name} needs a target.`, 'Name a targetId from the list.', options));
     return { ok: true, decision: out }; // a heal with no target heals the caster
   }
-  const target = enc.combatants.find((c) => c.id === targetId);
-  if (!target) return reject(makeError('unknown_target', `There is no creature "${targetId}" you can target.`, 'Use a targetId from the list.', options));
-  if (target.hidden) return reject(makeError('hidden_target', `"${targetId}" is not a creature you can see.`, 'Use a targetId from the list.', options));
-  if (needsTarget && target.id === me.id) return reject(makeError('self_target', `${activity.name} cannot target yourself.`, 'Pick a foe from the list.', options));
-  if (needsTarget && !isFoe(target)) return reject(makeError('ally_target', `${target.name} is an ally.`, 'Pick a foe from the list.', options));
-  if (needsTarget && (target.healthBand === 'down' || (!target.healthBand && target.hp.current <= 0))) {
-    return reject(makeError('target_down', `${target.name} is already down.`, 'Pick a foe that is still standing.', options));
-  }
-  if (!canSee(me, at, target, enc)) return reject(makeError('not_visible', `${target.name} is not visible from where you would stand.`, 'Pick a creature you can see.', options));
+  // the same checks for the main target and for every extra one of an area action (range and area are checked below)
+  const isDown = (c: CombatantNode) => c.healthBand === 'down' || (!c.healthBand && c.hp.current <= 0);
+  const checkTarget = (id: string): CombatantNode | DecisionError => {
+    const t = enc.combatants.find((c) => c.id === id);
+    if (!t) return makeError('unknown_target', `There is no creature "${id}" you can target.`, 'Use a targetId from the list.', options);
+    if (t.hidden) return makeError('hidden_target', `"${id}" is not a creature you can see.`, 'Use a targetId from the list.', options);
+    if (needsTarget && t.id === me.id) return makeError('self_target', `${activity.name} cannot target yourself.`, 'Pick a foe from the list.', options);
+    if (needsTarget && !isFoe(t)) return makeError('ally_target', `${t.name} is an ally.`, 'Pick a foe from the list.', options);
+    if (needsTarget && isDown(t)) return makeError('target_down', `${t.name} is already down.`, 'Pick a foe that is still standing.', options);
+    if (!canSee(me, at, t, enc)) return makeError('not_visible', `${t.name} is not visible from where you would stand.`, 'Pick a creature you can see.', options);
+    return t;
+  };
+  const first = checkTarget(targetId);
+  if ('code' in first) return reject(first);
+  const target = first;
   const moved: CombatantNode = { ...me, x: at.x, y: at.y };
   const dist = distanceFeet(moved, target, enc);
   const range = activityRangeFeet(activity);
@@ -417,7 +440,42 @@ export function checkDecision(view: TurnView, d: TurnDecision): CheckResult {
       )
     );
   }
+  const extraIds = [...new Set((d.action.targetIds ?? []).filter((id) => id !== target.id))];
+  const area = activityArea(activity);
+  const targets: CombatantNode[] = [target];
+  if (extraIds.length > 0 && !area) {
+    notes.push(`${activity.name} hits one target; only ${target.name} is kept`);
+  } else if (area) {
+    // Approximation: the area is measured as a distance, not as its exact shape. From the caster for a cone, line or "Self"
+    // spell (everyone within the area's size of where the caster ends up); around the main target for a sphere or cube
+    // the caster aims at a point in range (everyone within the area's size of that target).
+    const centre: CombatantNode = area.origin === 'self' ? moved : target;
+    const where = area.origin === 'self' ? 'you' : target.name;
+    const inside = (t: CombatantNode): number | null => distanceFeet(centre, t, enc);
+    const insideList = () =>
+      enc.combatants
+        .filter((c) => c.id !== me.id && c.id !== target.id && isFoe(c) && !c.hidden && !isDown(c) && canSee(me, at, c, enc) && (inside(c) ?? Infinity) <= area.sizeFeet)
+        .map((c) => `${c.name} (${c.id}, ${inside(c)} ft)`);
+    for (const id of extraIds.slice(0, MAX_AREA_TARGETS - 1)) {
+      const t = checkTarget(id);
+      if ('code' in t) return reject(t);
+      const far = inside(t);
+      if (far !== null && far > area.sizeFeet) {
+        const list = insideList();
+        return reject(
+          makeError(
+            'outside_area',
+            `${t.name} is ${far} ft from ${where}; ${activity.name} covers a ${areaText(area)}${area.origin === 'self' ? '' : ` around ${target.name}`}.`,
+            `Leave ${t.name} out of targetIds${list.length > 0 ? ` (also inside the area: ${list.slice(0, 6).join(', ')})` : ''} or pick a different main target.`,
+            options
+          )
+        );
+      }
+      targets.push(t);
+    }
+  }
   out.action.targetId = target.id;
+  if (targets.length > 1) out.action.targetIds = targets.map((t) => t.id);
   return { ok: true, decision: out };
 }
 
@@ -428,8 +486,9 @@ export function summarizeDecision(view: TurnView, d: CheckedDecision): string {
   const a = d.action;
   if (a.type === 'activity') {
     const act = view.activities.find((x) => x.id === a.activityId);
-    const target = a.targetId ? view.enc.combatants.find((c) => c.id === a.targetId) : undefined;
-    parts.push(`${act?.name ?? a.activityId}${target ? ` on ${target.name}` : ''}`);
+    const ids = a.targetIds ?? (a.targetId ? [a.targetId] : []);
+    const names = ids.map((id) => view.enc.combatants.find((c) => c.id === id)?.name).filter((n): n is string => n !== undefined);
+    parts.push(`${act?.name ?? a.activityId}${names.length > 0 ? ` on ${names.join(', ')}` : ''}`);
   } else {
     parts.push(a.type);
   }

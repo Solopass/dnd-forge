@@ -74,6 +74,8 @@ interface SummonDrawerProps {
   compendiumMonsters?: CompendiumEntity[];
   hideBattlemapButton?: boolean;
   isPlayerRole?: boolean;
+  /** Player: set only while it is this player's own turn; shows the End turn button. */
+  onEndMyTurn?: () => void;
   onAddMonster: (
     name: string,
     ac: number,
@@ -137,6 +139,7 @@ export function SummonCombatDrawer({
   compendiumMonsters,
   hideBattlemapButton = false,
   isPlayerRole = false,
+  onEndMyTurn,
   onAddMonster,
 }: SummonDrawerProps) {
   const [showAddCreature, setShowAddCreature] = useState(false);
@@ -325,6 +328,11 @@ export function SummonCombatDrawer({
                   Next Turn
                 </button>
               </>
+            )}
+            {isPlayerRole && onEndMyTurn && (
+              <button type="button" className="btn btn-primary" onClick={onEndMyTurn} title="Tell the DM your turn is over">
+                End turn
+              </button>
             )}
           </div>
         </div>

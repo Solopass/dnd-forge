@@ -200,6 +200,11 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onRemoveCombatant={store.removeCombatant}
       playerView={effectivePlayerView}
       isPlayerRole={isPlayerRole}
+      onEndMyTurn={
+        isPlayerRole && store.liveStatus.role === 'player' && store.claimedTokenId && store.encounter.combatants[store.encounter.activeTurnIndex]?.id === store.claimedTokenId
+          ? store.endMyTurn
+          : undefined
+      }
       onTogglePlayerView={() => setPlayerView((v) => !v)}
       onRollAllInitiative={store.rollAllInitiative}
       onInspectCombatant={setInspectedCombatantId}

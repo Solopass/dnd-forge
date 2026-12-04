@@ -69,7 +69,7 @@ If not every seat connects within 15 minutes it stops (invites last 10 minutes).
 
 ## Run traces and review
 
-Every AI seat writes a JSON-lines trace to `tools/table-cli/runs/<run>/<seat>.jsonl` (git-ignored). A `turn` line holds the round and turn key, the compact turn view, each model call (prompt, model, seed, settings, raw reply, time), every rejection (code, message, who: rules, model, host or DM), the retry count, the final action, the messages sent, host notices and roll results. Other lines: `session_start`, `connection`, `roll_request`, `chat_reply`, `log` (public roll/chat lines), `error` and `anomaly`. Handshake codes and anything named like a credential are scrubbed; the TURN credential never reaches a trace.
+Every AI seat writes a JSON-lines trace to `tools/table-cli/runs/<run>/<seat>.jsonl` (git-ignored). A `turn` line holds the round and turn key, the compact turn view, each model call (prompt, model, seed, settings, raw reply, time), every rejection (code, message, who: rules, model, host or DM), the retry count, the final action, the messages sent, host notices and roll results. Other lines: `session_start`, `connection`, `roll_request`, `chat_reply`, `log` (public roll/chat lines), `card` (a card the DM dealt to this seat: round, from, deck, card name, text) and `whisper_received` (a whisper to this seat: round, from, text), `error` and `anomaly`. Handshake codes and anything named like a credential are scrubbed; the TURN credential never reaches a trace.
 
 Anomaly lines (`{"type":"anomaly","code":...,"detail":...,"round":...}`): `turn_missed` (no turn for 3 rounds), `token_missing` (the claimed token left the state, or no token showed up within 10 s of the first state with combatants), `move_not_reflected` (a sent move not in the state after 5 s), `hit_no_effect` (soft: a hit left the target's health word unchanged for 2 rounds), `host_notice`, `claim_mismatch`.
 
@@ -77,7 +77,7 @@ Anomaly lines (`{"type":"anomaly","code":...,"detail":...,"round":...}`): `turn_
 bun run table review tools/table-cli/runs/<run> [--dm <auto-dm-report.json>]
 ```
 
-writes `<run>/report.md`: per seat (turns, valid first try, retries, fallbacks by code, timeouts, cut-offs, average and slowest model time), one line per error or anomaly, the 5 worst turns in full, and the Auto-DM report merged when `--dm` is given (a JSON object; the optional fields `scenario`, `seed`, `rounds`, `invariantFailures`, `aiTurns`, `timeouts`, `errors`, `replaySessionId` are printed when present).
+writes `<run>/report.md`: per seat (turns, valid first try, retries, fallbacks by code, timeouts, cut-offs, average and slowest model time, and a "Table messages received" list of dealt cards and whispers), one line per error or anomaly, the 5 worst turns in full, and the Auto-DM report merged when `--dm` is given (a JSON object; the optional fields `scenario`, `seed`, `rounds`, `invariantFailures`, `aiTurns`, `timeouts`, `errors`, `replaySessionId` are printed when present).
 
 ## What the AI does
 

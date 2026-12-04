@@ -80,7 +80,7 @@ function readTurn(seat: string, rec: Obj): TurnInfo {
 
 const ms = (n: number): string => `${(n / 1000).toFixed(1)} s`;
 
-function seatSection(seat: string, turns: TurnInfo[], other: { anomalies: number; errors: number }): string[] {
+function seatSection(seat: string, turns: TurnInfo[], other: { anomalies: number; errors: number }, received: string[]): string[] {
   const all = turns.flatMap((t) => t.callMs);
   const fb = new Map<string, number>();
   for (const t of turns) if (t.fallbackCode) fb.set(t.fallbackCode, (fb.get(t.fallbackCode) ?? 0) + 1);
@@ -93,6 +93,9 @@ function seatSection(seat: string, turns: TurnInfo[], other: { anomalies: number
     `- timeouts: ${rej.filter((r) => r.code === 'timeout').length}, cut-offs: ${rej.filter((r) => r.code === 'cut_off').length}`,
     `- model time: ${all.length ? `avg ${ms(all.reduce((a, b) => a + b, 0) / all.length)}, slowest ${ms(Math.max(...all))} (${all.length} calls)` : 'no model calls'}`,
     `- anomalies: ${other.anomalies}, errors: ${other.errors}`,
+    '',
+    '#### Table messages received',
+    ...(received.length ? received : ['- none']),
     '',
   ];
 }
@@ -151,6 +154,7 @@ export function buildReport(input: ReviewInput): string {
     const turns: TurnInfo[] = [];
     let anomalies = 0;
     let errors = 0;
+    const received: string[] = [];
     for (const r of s.records) {
       if (!isObj(r)) continue;
       const type = str(r['type']);
@@ -165,13 +169,17 @@ export function buildReport(input: ReviewInput): string {
       } else if (type === 'anomaly') {
         anomalies++;
         problems.push(`- [${s.seat}] round ${str(r['round'], '?')}, ${str(r['turnKey'], '-')}: ANOMALY ${str(r['code'], '?')}${r['soft'] === true ? ' (soft)' : ''}: ${clip(str(r['detail']), 200)}`);
+      } else if (type === 'card') {
+        received.push(`- round ${str(r['round'], '?')}: card dealt by ${str(r['from'], '?')}: ${clip(str(r['card'], '?'), 80)} (${clip(str(r['deck'], '?'), 60)})${r['text'] !== undefined ? ` - ${clip(str(r['text']), 100)}` : ''}`);
+      } else if (type === 'whisper_received') {
+        received.push(`- round ${str(r['round'], '?')}: whisper from ${str(r['from'], '?')}: ${clip(str(r['text']), 200)}`);
       } else if (type === 'error') {
         errors++;
         problems.push(`- [${s.seat}] round ?, ${str(r['turnKey'], '-')}: error in ${str(r['where'], '?')}: ${clip(str(r['message']), 200)}`);
       }
     }
     allTurns.push(...turns);
-    sections.push(...seatSection(s.seat, turns, { anomalies, errors }));
+    sections.push(...seatSection(s.seat, turns, { anomalies, errors }, received));
   }
 
   out.push('## Seats', '', ...(sections.length ? sections : ['_No seat traces found._', '']));

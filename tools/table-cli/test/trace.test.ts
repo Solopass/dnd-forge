@@ -6,7 +6,7 @@ import { AnomalyMonitor } from '../src/anomaly';
 import { createFakeLlm, heuristicDecision } from '../src/fake-llm';
 import { buildReport, reviewRun } from '../src/review';
 import { Tracer, createFileSink, createMemorySink, defaultRunId, runDirFor, scrub } from '../src/trace';
-import { BRENNA_ID, brennaSheet, playerEncounter } from './fixtures';
+import { BRENNA_ID, brennaSheet, pipSheet, playerEncounter } from './fixtures';
 import { makeTable, seatAi, until, type SeatedAi, type Table } from './harness';
 
 const closers: Array<() => void> = [];
@@ -115,6 +115,28 @@ describe('run traces', () => {
   });
 });
 
+describe('private messages in the seat trace', () => {
+  test('a dealt card and a whisper are recorded for the seat that got them, and for no other', async () => {
+    const { t, sink, brenna } = await setup();
+    const other = createMemorySink();
+    const pip = await seatAi(t, pipSheet(), { model: 'fake', llm: createFakeLlm(), trace: new Tracer(other, 'Pip') });
+    closers.push(() => pip.seat.close());
+    const dm = t.host.session.senderId;
+    t.host.session.sendTo(brenna.seatId, { type: 'card_dealt', senderId: dm, senderName: 'DM', to: brenna.seatId, deckName: 'Playing cards', card: { name: 'Ace of Clubs', text: 'Lucky.' }, timestamp: 1 });
+    t.host.session.sendTo(pip.seatId, { type: 'whisper', senderId: dm, senderName: 'DM', to: pip.seatId, text: 'You notice one rat limping.', timestamp: 2 });
+    const kinds = (s: ReturnType<typeof createMemorySink>) => s.records.filter((r) => r['type'] === 'card' || r['type'] === 'whisper_received');
+    await until(() => kinds(sink).length === 1 && kinds(other).length === 1, 'both private messages');
+    expect(kinds(sink)[0]).toMatchObject({ type: 'card', seat: 'Brenna', round: 1, from: 'DM', deck: 'Playing cards', card: 'Ace of Clubs', text: 'Lucky.' });
+    expect(kinds(other)[0]).toMatchObject({ type: 'whisper_received', seat: 'Pip', round: 1, from: 'DM', text: 'You notice one rat limping.' });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(kinds(sink)).toHaveLength(1);
+    expect(kinds(other)).toHaveLength(1);
+    const report = buildReport({ runId: 'r', seats: [{ seat: 'Brenna', records: sink.records }, { seat: 'Pip', records: other.records }] });
+    expect(report).toContain('card dealt by DM: Ace of Clubs (Playing cards) - Lucky.');
+    expect(report).toContain('whisper from DM: You notice one rat limping.');
+  });
+});
+
 describe('anomaly checks', () => {
   async function watched(opts: ConstructorParameters<typeof AnomalyMonitor>[2] = {}) {
     const t = makeTable(playerEncounter(1));
@@ -197,6 +219,11 @@ describe('review', () => {
       expect(report).toContain('- fallbacks to Dodge by code: out_of_range x1');
       expect(report).toContain('- model time: avg 3.5 s, slowest 6.2 s (3 calls)');
       expect(report).toContain('### Pip');
+      expect(report).toContain('#### Table messages received');
+      expect(report).toContain('- round 1: card dealt by DM: Ace of Clubs (Playing cards)');
+      expect(report).toContain('- round 2: whisper from DM: You notice one rat limping.');
+      // Brenna received nothing
+      expect(report.slice(report.indexOf('### Brenna'), report.indexOf('### Pip'))).toContain('- none');
       expect(report).toContain('- timeouts: 1, cut-offs: 1');
       expect(report).toContain('[Brenna] round 2, enc:2:brenna: ANOMALY host_notice: move_refused: the move was not accepted');
       expect(report).toContain('[Pip] round 3, -: ANOMALY token_missing');

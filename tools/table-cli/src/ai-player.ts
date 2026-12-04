@@ -295,8 +295,17 @@ export class AiPlayer {
 
   /** Public roll and chat lines go into the trace as they arrive; rolls also join the running turn. */
   private onReceivedForTrace(m: LiveTableMessage): void {
-    if (m.type !== 'roll' && m.type !== 'chat') return;
     const round = this.seat.state.encounter?.round ?? null;
+    // private messages the session handed to this seat: a dealt card, a whisper (the review shows that the right seat got them)
+    if (m.type === 'card_dealt') {
+      this.trace.emit('card', { round, from: m.senderName, deck: m.deckName, card: m.card.name, ...(m.card.text ? { text: m.card.text.slice(0, 200) } : {}) });
+      return;
+    }
+    if (m.type === 'whisper') {
+      this.trace.emit('whisper_received', { round, from: m.senderName, text: m.text.slice(0, 300), ...(m.card ? { card: m.card.label } : {}) });
+      return;
+    }
+    if (m.type !== 'roll' && m.type !== 'chat') return;
     const text = m.text.split('\n')[0]?.slice(0, 300) ?? '';
     if (m.type === 'roll') {
       const card = m.card

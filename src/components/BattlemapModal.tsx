@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
 import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
-import { computeVisionField, visionOptionsOf } from '../engine/vtt-vision';
+import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
 import { computeDragMovementAndOa, computeRangeAndCover, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
@@ -45,6 +45,8 @@ interface BattlemapModalProps {
   onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | null) => void;
   onToggleDoor?: (x: number, y: number) => void;
   onSetCombatantLight?: (combatantId: string, brightFeet: number, dimFeet: number) => void;
+  /** DM only: sets how far a token sees in the dark (0 removes it). */
+  onSetCombatantDarkvision?: (combatantId: string, feet: number) => void;
   onClearTerrain: () => void;
   onUpdateMapSettings: (patch: Partial<NonNullable<CombatEncounterState['map']>>) => void;
   onNextTurn: () => void;
@@ -149,6 +151,7 @@ export function BattlemapModal({
   onSetTerrainCell,
   onToggleDoor,
   onSetCombatantLight,
+  onSetCombatantDarkvision,
   onClearTerrain,
   onUpdateMapSettings,
   onNextTurn,
@@ -1537,6 +1540,27 @@ export function BattlemapModal({
                     </option>
                   )}
                 </select>
+              )}
+              {onSetCombatantDarkvision && selectedToken && !playerView && (
+                <label className="forge-label battlemap__input">
+                  Darkvision (ft){' '}
+                  <input
+                    key={`${selectedToken.id}-${darkvisionOf(selectedToken)}`}
+                    type="number"
+                    min={0}
+                    max={300}
+                    step={5}
+                    className="forge-input tabular"
+                    defaultValue={darkvisionOf(selectedToken)}
+                    onBlur={(e) => {
+                      const feet = Number(e.target.value);
+                      if (Number.isFinite(feet) && feet !== darkvisionOf(selectedToken)) onSetCombatantDarkvision(selectedToken.id, feet);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
+                  />
+                </label>
               )}
             </div>
           )}

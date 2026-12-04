@@ -97,5 +97,17 @@ export function useGameLogActions(core: StoreCore) {
     [appendLog, liveStatus.role]
   );
 
-  return { sendChat, sendWhisperToDm, dmRollsHidden, setDmRollsHidden, gameLogFilter, setGameLogFilter, loadOlderLog, canLoadOlderLog };
+  /** The DM whispers to one connected player (host only). Returns false for empty text, a non-host, or an unknown seat. */
+  const sendWhisperToPlayer = useCallback(
+    (seatId: string, text: string): boolean => {
+      const clean = text.trim();
+      if (!clean || liveStatus.role !== 'host') return false;
+      if (!liveStatus.peers.some((p) => (p.seatId ?? p.id) === seatId)) return false;
+      appendLog(clean, 'info', { kind: 'whisper', visibility: 'whisper_dm', to: seatId, senderName: 'DM' });
+      return true;
+    },
+    [appendLog, liveStatus.role, liveStatus.peers]
+  );
+
+  return { sendChat, sendWhisperToDm, sendWhisperToPlayer, dmRollsHidden, setDmRollsHidden, gameLogFilter, setGameLogFilter, loadOlderLog, canLoadOlderLog };
 }

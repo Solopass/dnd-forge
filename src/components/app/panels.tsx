@@ -319,6 +319,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onSetTerrainCell: store.setTerrainCell,
     onToggleDoor: store.toggleMapDoor,
     onSetCombatantLight: store.setCombatantLight,
+    onSetCombatantDarkvision: store.setCombatantDarkvision,
     onClearTerrain: store.clearTerrain,
     onUpdateMapSettings: store.updateEncounterMapSettings,
     onNextTurn: store.stepCombatTurn,

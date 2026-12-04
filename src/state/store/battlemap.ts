@@ -424,6 +424,38 @@ export function useBattlemapActions(core: StoreCore) {
     [persistEncounter, liveSessionRef, rawChar.name]
   );
 
+  /** Darkvision of one token (hand-placed NPCs have no sheet): 0..300 ft in steps of 5; 0 removes the field. One persist, one undo step. */
+  const setCombatantDarkvision = useCallback(
+    (combatantId: string, feet: number) => {
+      const clean = Number.isFinite(feet) ? Math.min(300, Math.max(0, Math.round(feet / 5) * 5)) : 0;
+      persistEncounter((prev) => {
+        const nextCombatants = prev.combatants.map((c) => {
+          if (c.id !== combatantId) return c;
+          const { darkvisionFeet: _old, ...rest } = c;
+          void _old;
+          return clean > 0 ? { ...rest, darkvisionFeet: clean } : rest;
+        });
+        if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
+          const visible = computeVisibleCells(
+            nextCombatants,
+            prev.map.cols,
+            prev.map.rows,
+            prev.map.gridFeet,
+            prev.map.terrainCells ?? [],
+            visionOptionsOf(prev.map)
+          );
+          return {
+            ...prev,
+            combatants: nextCombatants,
+            map: { ...prev.map, fogCells: prev.map.fogCells.filter((cell) => !visible.has(cell)) },
+          };
+        }
+        return { ...prev, combatants: nextCombatants };
+      });
+    },
+    [persistEncounter]
+  );
+
   const clearTerrain = useCallback(() => {
     persistEncounter((prev) => ({
       ...prev,
@@ -639,6 +671,7 @@ export function useBattlemapActions(core: StoreCore) {
     setTerrainCell,
     toggleMapDoor,
     setCombatantLight,
+    setCombatantDarkvision,
     clearTerrain,
     saveCurrentMapAsScene,
     loadSceneToEncounter,

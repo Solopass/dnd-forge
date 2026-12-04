@@ -103,9 +103,19 @@ export function cleanReceivedMapLighting(map: Record<string, unknown>): Record<s
   return out;
 }
 
+/** `darkvisionFeet` must be a finite number: it is capped to 0..300 and rounded to 5, anything else is dropped. */
+function cleanReceivedDarkvision(c: Record<string, unknown>): Record<string, unknown> {
+  if (!('darkvisionFeet' in c)) return c;
+  const { darkvisionFeet, ...rest } = c;
+  const feet = num(darkvisionFeet);
+  if (feet === null || feet <= 0) return rest;
+  return { ...rest, darkvisionFeet: Math.min(MAP_LIGHT_FEET_MAX, Math.round(feet / 5) * 5) };
+}
+
 function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
   const enc = raw as CombatEncounterState;
-  const combatants = (enc.combatants as unknown as Array<Record<string, unknown>>).map((c) => {
+  const combatants = (enc.combatants as unknown as Array<Record<string, unknown>>).map((c0) => {
+    const c = cleanReceivedDarkvision(c0);
     const band = c['healthBand'];
     if (band === undefined) return c;
     if (!isHealthBand(band)) {

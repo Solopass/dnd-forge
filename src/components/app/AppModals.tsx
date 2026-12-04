@@ -161,6 +161,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         onFilterChange={store.setGameLogFilter}
         onSendChat={store.sendChat}
         onSendWhisper={store.sendWhisperToDm}
+        players={store.liveStatus.peers.map((p) => ({ seatId: p.seatId ?? p.id, name: p.name }))}
+        onSendWhisperToPlayer={store.sendWhisperToPlayer}
         dmRollsHidden={store.dmRollsHidden}
         onToggleDmRolls={() => store.setDmRollsHidden(!store.dmRollsHidden)}
         canLoadOlder={store.canLoadOlderLog}

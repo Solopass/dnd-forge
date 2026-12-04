@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { CombatEncounterState } from '../../types/combat';
 import { resolveTargetAttack, resolveTargetSaves, type TargetAttackOutcome } from '../../engine/target-combat';
-import type { RollCard } from '../../engine/game-log';
+import { rollCardFromResult, type RollCard } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
   measureGridDistanceFeet,
@@ -397,7 +397,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const passed = res.total >= targetDc;
       appendLog(
         `Concentration Save vs DC ${targetDc} (${saveRollMode}): ${res.total} -> ${passed ? 'MAINTAINED' : 'FAILED'}`,
-        passed ? 'crit' : 'warn'
+        passed ? 'crit' : 'warn',
+        { kind: 'roll', card: rollCardFromResult('Concentration Save', res, [`DC ${targetDc}`, passed ? 'Maintained' : 'Failed']) }
       );
       if (!passed) {
         persistEncounter((prev) =>

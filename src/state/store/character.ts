@@ -5,6 +5,7 @@ import { CompendiumEntity } from '../../types/compendium';
 import { AbilityKey, RecoveryTrigger } from '../../types/core';
 import { applyRestRecovery, createBlankCharacter } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
+import { rollCardFromResult } from '../../engine/game-log';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import {
@@ -367,10 +368,10 @@ export function useCharacterActions(core: StoreCore) {
           c.id === rawChar.id ? { ...c, hp: { ...c.hp, current: 1 } } : c
         ),
       }));
-      appendLog(
-        `Death Save: Natural 20! ${rawChar.name} regains 1 HP and resets Death Saves.`,
-        'crit'
-      );
+      appendLog(`Death Save: Natural 20! ${rawChar.name} regains 1 HP and resets Death Saves.`, 'crit', {
+        kind: 'roll',
+        card: rollCardFromResult('Death Save', roll, ['Natural 20: regains 1 HP']),
+      });
       return;
     }
     if (d20 === 1) {
@@ -379,7 +380,10 @@ export function useCharacterActions(core: StoreCore) {
         ...prev,
         deathSaves: { ...prev.deathSaves, failures: Math.min(3, prev.deathSaves.failures + 2) },
       }));
-      appendLog(`Death Save: Natural 1! +2 Failures (${nextFail}/3).`, 'warn');
+      appendLog(`Death Save: Natural 1! +2 Failures (${nextFail}/3).`, 'warn', {
+        kind: 'roll',
+        card: rollCardFromResult('Death Save', roll, [`2 failures (${nextFail}/3)`]),
+      });
       return;
     }
     if (d20 >= 10) {
@@ -388,10 +392,10 @@ export function useCharacterActions(core: StoreCore) {
         ...prev,
         deathSaves: { ...prev.deathSaves, successes: Math.min(3, prev.deathSaves.successes + 1) },
       }));
-      appendLog(
-        `Death Save: ${d20} — Success (${nextSucc}/3)${nextSucc >= 3 ? ' (Stabilized)' : '.'}`,
-        'info'
-      );
+      appendLog(`Death Save: ${d20} — Success (${nextSucc}/3)${nextSucc >= 3 ? ' (Stabilized)' : '.'}`, 'info', {
+        kind: 'roll',
+        card: rollCardFromResult('Death Save', roll, [`Success ${nextSucc}/3`, ...(nextSucc >= 3 ? ['Stabilized'] : [])]),
+      });
       return;
     }
     const nextFail = Math.min(3, rawChar.deathSaves.failures + 1);
@@ -399,7 +403,10 @@ export function useCharacterActions(core: StoreCore) {
       ...prev,
       deathSaves: { ...prev.deathSaves, failures: Math.min(3, prev.deathSaves.failures + 1) },
     }));
-    appendLog(`Death Save: ${d20} — Failure (${nextFail}/3).`, 'warn');
+    appendLog(`Death Save: ${d20} — Failure (${nextFail}/3).`, 'warn', {
+      kind: 'roll',
+      card: rollCardFromResult('Death Save', roll, [`Failure ${nextFail}/3`]),
+    });
   }, [
     rawChar.id,
     rawChar.name,
@@ -619,7 +626,10 @@ export function useCharacterActions(core: StoreCore) {
         c.id === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
       ),
     }));
-    appendLog(`Spent Hit Die (1d${primaryDie}${sign}${conMod}): healed ${healed} HP.`, 'roll');
+    appendLog(`Spent Hit Die (1d${primaryDie}${sign}${conMod}): healed ${healed} HP.`, 'roll', {
+      kind: 'roll',
+      card: rollCardFromResult('Hit Die', roll, [`healed ${healed} HP`]),
+    });
   }, [rawChar, rawCharRef, resolvedSheet.abilities.con.modifier, persistCharacter, persistEncounter, appendLog]);
 
   const spendHitDiceBulk = useCallback(
@@ -657,10 +667,16 @@ export function useCharacterActions(core: StoreCore) {
           c.id === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
         ),
       }));
-      appendLog(
-        `Short Rest Hit Dice (${toSpend}×d${die}${sign}${conMod} = [${rolls.join(', ')}]): healed ${totalHealed} HP.`,
-        'roll'
-      );
+      appendLog(`Short Rest Hit Dice (${toSpend}×d${die}${sign}${conMod} = [${rolls.join(', ')}]): healed ${totalHealed} HP.`, 'roll', {
+        kind: 'roll',
+        card: {
+          label: 'Hit Dice',
+          mode: 'normal',
+          total: totalHealed,
+          expression: `${toSpend}d${die}${sign}${conMod}`,
+          notes: [`rolls ${rolls.join(', ')}`, `healed ${totalHealed} HP`],
+        },
+      });
     },
     [rawChar, rawCharRef, resolvedSheet.abilities.con.modifier, persistCharacter, persistEncounter, appendLog]
   );

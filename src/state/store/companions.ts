@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { Companion, CompanionKind } from '../../types/character';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { sortInitiativeOrder } from '../../engine/combat-machine';
@@ -59,6 +59,39 @@ export function useCompanionActions(core: StoreCore) {
     },
     [persistCharacter]
   );
+
+  // Encounter copy -> sheet: when a companion's encounter copy (`<companionId>-enc-...`) changes HP, the sheet follows.
+  // Only a change of the copy counts (the first sighting just records it), so a sheet-side HP edit is never overwritten.
+  const companionsRef = useRef(rawChar.companions);
+  companionsRef.current = rawChar.companions;
+  const seenCopyHp = useRef(new Map<string, string>());
+  useEffect(() => {
+    const seen = seenCopyHp.current;
+    const live = new Set<string>();
+    const changes = new Map<string, { current: number; temp: number }>();
+    for (const c of encounter.combatants) {
+      const at = c.id.indexOf('-enc-');
+      if (at <= 0 || c.healthBand) continue;
+      live.add(c.id);
+      const key = `${c.hp.current}/${c.hp.temp}`;
+      const before = seen.get(c.id);
+      seen.set(c.id, key);
+      if (before !== undefined && before !== key) changes.set(c.id.slice(0, at), { current: c.hp.current, temp: c.hp.temp });
+    }
+    for (const id of [...seen.keys()]) if (!live.has(id)) seen.delete(id);
+    const pending = [...changes].filter(([id, hp]) => {
+      const comp = companionsRef.current?.find((x) => x.id === id);
+      return comp && (comp.node.hp.current !== hp.current || comp.node.hp.temp !== hp.temp);
+    });
+    if (pending.length === 0) return;
+    persistCharacter((prev) => ({
+      ...prev,
+      companions: (prev.companions ?? []).map((comp) => {
+        const hp = changes.get(comp.id);
+        return hp ? { ...comp, node: { ...comp.node, hp: { ...comp.node.hp, current: Math.min(comp.node.hp.max, hp.current), temp: hp.temp } } } : comp;
+      }),
+    }));
+  }, [encounter.combatants, persistCharacter]);
 
   const addCompanionToEncounter = useCallback(
     (id: string) => {

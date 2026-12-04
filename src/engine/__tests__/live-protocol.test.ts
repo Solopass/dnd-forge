@@ -150,3 +150,19 @@ describe('chunking', () => {
     expect(host.received.length).toBe(before);
   });
 });
+
+describe('received darkvision', () => {
+  const enc = (c: Record<string, unknown>) => ({
+    id: 'e', name: 'E', round: 1, activeTurnIndex: 0, activeEffects: [], log: [], combatants: [{ id: 'a', name: 'A', hp: { current: 1, max: 1, temp: 0 }, ...c }],
+  });
+  const read = (v: unknown) => {
+    const msg = parseLiveTableMessage({ type: 'encounter_state', ...base, timestamp: 1, encounter: enc({ darkvisionFeet: v }) }) as unknown as { encounter: { combatants: Array<Record<string, unknown>> } };
+    return msg.encounter.combatants[0];
+  };
+  it('keeps a valid number (capped to 300, steps of 5) and drops anything else', () => {
+    expect(read(60)?.['darkvisionFeet']).toBe(60);
+    expect(read(9999)?.['darkvisionFeet']).toBe(300);
+    expect(read(62)?.['darkvisionFeet']).toBe(60);
+    for (const bad of ['60', -5, 0, null, NaN, {}]) expect(read(bad)).not.toHaveProperty('darkvisionFeet');
+  });
+});

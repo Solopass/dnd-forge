@@ -1502,6 +1502,9 @@ interface StatusConsoleProps {
   onFilterChange: (f: GameLogFilter) => void;
   onSendChat: (text: string) => boolean;
   onSendWhisper: (text: string) => boolean;
+  /** Host only: connected players the DM can whisper to. */
+  players?: Array<{ seatId: string; name: string }>;
+  onSendWhisperToPlayer?: (seatId: string, text: string) => boolean;
   dmRollsHidden: boolean;
   onToggleDmRolls: () => void;
   canLoadOlder: boolean;
@@ -1521,6 +1524,8 @@ export function StatusConsole({
   onFilterChange,
   onSendChat,
   onSendWhisper,
+  players = [],
+  onSendWhisperToPlayer,
   dmRollsHidden,
   onToggleDmRolls,
   canLoadOlder,
@@ -1529,6 +1534,7 @@ export function StatusConsole({
   const [diceInput, setDiceInput] = useState('');
   const [chatInput, setChatInput] = useState('');
   const [toDm, setToDm] = useState(false);
+  const [toSeat, setToSeat] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
 
   const loadOlder = async () => {
@@ -1541,9 +1547,17 @@ export function StatusConsole({
     }
   };
 
+  // a seat that left the table falls back to Everyone
+  const whisperTarget = role === 'host' ? players.find((p) => p.seatId === toSeat) : undefined;
+
   const handleChatSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const sent = toDm && role === 'player' ? onSendWhisper(chatInput) : onSendChat(chatInput);
+    const sent =
+      whisperTarget && onSendWhisperToPlayer
+        ? onSendWhisperToPlayer(whisperTarget.seatId, chatInput)
+        : toDm && role === 'player'
+          ? onSendWhisper(chatInput)
+          : onSendChat(chatInput);
     if (sent) setChatInput('');
   };
 
@@ -1642,13 +1656,30 @@ export function StatusConsole({
         <form className="forge-row status-console-chat__form" onSubmit={handleChatSubmit}>
           <input
             type="text"
-            aria-label={toDm && role === 'player' ? 'Whisper to the DM' : 'Chat message'}
+            aria-label={whisperTarget ? `Whisper to ${whisperTarget.name}` : toDm && role === 'player' ? 'Whisper to the DM' : 'Chat message'}
             value={chatInput}
             onChange={(e) => setChatInput(e.target.value)}
             maxLength={500}
-            placeholder={toDm && role === 'player' ? 'Whisper to the DM...' : 'Say something to the table...'}
+            placeholder={
+              whisperTarget ? `Whisper to ${whisperTarget.name}...` : toDm && role === 'player' ? 'Whisper to the DM...' : 'Say something to the table...'
+            }
             className="forge-input"
           />
+          {role === 'host' && (
+            <select
+              aria-label="Send to"
+              className="forge-input"
+              value={whisperTarget ? whisperTarget.seatId : ''}
+              onChange={(e) => setToSeat(e.target.value)}
+            >
+              <option value="">Everyone</option>
+              {players.map((p) => (
+                <option key={p.seatId} value={p.seatId}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
           {role === 'player' && (
             <label className="forge-label">
               <input type="checkbox" checked={toDm} onChange={(e) => setToDm(e.target.checked)} /> to DM

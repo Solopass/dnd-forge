@@ -575,7 +575,17 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       }));
       const diceCount = Math.min(5, 1 + slotLevel);
       const dmg = evaluateDiceExpression(`${diceCount}d8`, 'normal');
-      appendLog(`Divine Smite (L${slotLevel} slot): ${dmg.total} radiant damage (${diceCount}d8)!`, 'crit');
+      appendLog(`Divine Smite (L${slotLevel} slot): ${dmg.total} radiant damage (${diceCount}d8)!`, 'crit', {
+        kind: 'roll',
+        card: {
+          label: 'Divine Smite',
+          mode: 'normal',
+          total: dmg.total,
+          expression: `${diceCount}d8`,
+          damage: [{ formula: `${diceCount}d8`, total: dmg.total, type: 'radiant' }],
+          notes: [`L${slotLevel} slot`],
+        },
+      });
     },
     [rawChar.resources, rawChar.classes, persistCharacter, appendLog]
   );

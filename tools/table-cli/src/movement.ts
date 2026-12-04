@@ -177,6 +177,42 @@ export function areaText(area: ActivityArea): string {
   return `${area.sizeFeet} ft ${area.kind}${area.origin === 'self' ? ' from you' : ''}`;
 }
 
+/** What an area activity would catch if it were aimed now: the creature to name first, where the area starts, and every foe inside it. */
+export interface AreaCatch {
+  main: CombatantNode;
+  centre: CombatantNode;
+  caught: CombatantNode[];
+}
+
+/**
+ * Which of these (visible, standing) foes an area activity would catch if cast from where `me` stands, using the same distance
+ * approximation as the rules check: a cone, line or "Self" area covers every foe within its size of the caster (the nearest is the
+ * main target); a sphere or cube is aimed at a foe in range and covers every foe within its size of that one (the aim that catches
+ * most, then the nearest). Null when no foe would be caught.
+ */
+export function areaCatch(me: CombatantNode, activity: ResolvedActivity, foes: CombatantNode[], enc: CombatEncounterState): AreaCatch | null {
+  const area = activityArea(activity);
+  if (!area || !hasPosition(me)) return null;
+  const within = (from: CombatantNode, c: CombatantNode, feet: number) => {
+    const d = distanceFeet(from, c, enc);
+    return d !== null && d <= feet;
+  };
+  const byDistance = (a: CombatantNode, b: CombatantNode) => (distanceFeet(me, a, enc) ?? 9999) - (distanceFeet(me, b, enc) ?? 9999);
+  if (area.origin === 'self') {
+    const caught = foes.filter((c) => within(me, c, area.sizeFeet)).sort(byDistance);
+    const main = caught[0];
+    return main ? { main, centre: me, caught } : null;
+  }
+  const range = activityRangeFeet(activity);
+  let best: AreaCatch | null = null;
+  for (const aim of [...foes].sort(byDistance)) {
+    if (!within(me, aim, range)) continue;
+    const caught = [aim, ...foes.filter((c) => c.id !== aim.id && within(aim, c, area.sizeFeet)).sort(byDistance)];
+    if (!best || caught.length > best.caught.length) best = { main: aim, centre: aim, caught };
+  }
+  return best;
+}
+
 /** How a foe can be reached with a short-range attack this turn. */
 export type Approach = { kind: 'now' } | { kind: 'move'; to: { x: number; y: number }; feet: number; dash: boolean } | { kind: 'none' };
 

@@ -6,7 +6,7 @@ import type { Activity } from '../../../src/types/compendium';
 import type { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../../../src/types/character';
 import type { CombatEncounterState, CombatantNode } from '../../../src/types/combat';
 import { AI_ACTION_TYPES, type AiProposalAction } from '../../../src/engine/live-sync';
-import { activityArea, activityRangeFeet, approachesToFoes, type Approach, activityRangeText, areaText, canSee, clampMove, distanceFeet, gridOf, hasPosition } from './movement';
+import { activityArea, activityRangeFeet, approachesToFoes, areaCatch, type Approach, activityRangeText, areaText, canSee, clampMove, distanceFeet, gridOf, hasPosition } from './movement';
 import { healthWord, type TableState } from './table-state';
 
 export type AiActionType = (typeof AI_ACTION_TYPES)[number];
@@ -239,6 +239,39 @@ const SYSTEM_PROMPT =
 
 const AREA_HINT = 'An AREA action hits everything inside its shape: put every foe inside it in targetIds (the main one first), and no ally.';
 
+/** Visible, standing foes as seen from where the token stands (or would stand). */
+function standingFoes(view: TurnView, at: { x: number; y: number }): CombatantNode[] {
+  const { me, enc } = view;
+  return enc.combatants.filter((c) => c.id !== me.id && isFoe(c) && !c.hidden && healthWord(c) !== 'down' && canSee(me, at, c, enc));
+}
+
+/** The JSON for an area action aimed at these creatures, as the model should write it. */
+function areaAnswer(caught: CombatantNode[]): string {
+  const ids = caught.slice(0, MAX_AREA_TARGETS).map((c) => c.id);
+  return `{"targetId":"${ids[0]}","targetIds":[${ids.map((id) => `"${id}"`).join(',')}]}`;
+}
+
+/** One line per area action: which foes it would catch if aimed from where the token stands now, and the answer that names them. */
+function areaLines(view: TurnView): string[] {
+  const { me, enc } = view;
+  const foes = standingFoes(view, { x: me.x ?? 0, y: me.y ?? 0 });
+  const allies = enc.combatants.filter((c) => c.id !== me.id && !isFoe(c) && !c.hidden && c.hp.current > 0);
+  const out: string[] = [];
+  for (const a of view.activities) {
+    const area = activityArea(a);
+    if (!area) continue;
+    const hit = areaCatch(me, a, foes, enc);
+    if (!hit) {
+      out.push(`- ${a.name} (${areaText(area)}) would catch no foe from here.`);
+      continue;
+    }
+    const size = area.sizeFeet;
+    const hurt = allies.filter((c) => (distanceFeet(hit.centre, c, enc) ?? Infinity) <= size).map((c) => c.name);
+    out.push(`- ${a.name} (${areaText(area)}) would catch ${hit.caught.map((c) => c.name).join(', ')}${hurt.length > 0 ? `; also ally ${hurt.join(', ')}` : ''}: ${areaAnswer(hit.caught)}`);
+  }
+  return out;
+}
+
 /** The compact turn prompt (about 2 KB). Only what the player at the table could see. */
 export function buildPrompt(view: TurnView, opts: PromptOptions = {}): ChatMessage[] {
   const { character, sheet, me, enc } = view;
@@ -279,7 +312,7 @@ export function buildPrompt(view: TurnView, opts: PromptOptions = {}): ChatMessa
     for (const l of view.log.slice(-8)) lines.push(`- ${clip(l, 110)}`);
   }
   if (opts.rejection !== undefined) lines.push(`The DM rejected your last plan${opts.rejection ? `: ${clip(opts.rejection, 200)}` : '.'} Pick a different plan.`);
-  if (view.activities.some((a) => activityArea(a))) lines.push(AREA_HINT);
+  if (view.activities.some((a) => activityArea(a))) lines.push(AREA_HINT, ...areaLines(view));
   lines.push('Answer with {"move":{"x":..,"y":..},"action":{"type":"activity|dash|dodge|disengage|help|none","activityId":"..","targetId":".."},"say":".."}. move and say are optional.');
   return [
     { role: 'system', content: SYSTEM_PROMPT },
@@ -324,15 +357,15 @@ export function parseDecision(text: string): { ok: true; decision: TurnDecision 
   if (!type) return { ok: false, error: `unknown action type ${JSON.stringify(action['type'])}` };
   const decision: TurnDecision = { action: { type } };
   const activityId = idOf(action['activityId']);
-  const targetId = idOf(action['targetId']);
-  if (activityId) decision.action.activityId = activityId;
-  if (targetId) decision.action.targetId = targetId;
+  // a model sometimes puts several ids in targetId ("a,b,c"): ids never contain separators, so read them as a list
+  const rawTarget = action['targetId'];
+  const named = typeof rawTarget === 'string' ? rawTarget.split(/[\s,;]+/).flatMap((v) => idOf(v) ?? []) : [];
   const list = action['targetIds'];
-  if (Array.isArray(list)) {
-    const ids = [...new Set([...(targetId ? [targetId] : []), ...list.flatMap((v) => idOf(v) ?? [])])].slice(0, MAX_AREA_TARGETS);
-    if (ids.length > 0 && !targetId) decision.action.targetId = ids[0] as string;
-    if (ids.length > 1) decision.action.targetIds = ids;
-  }
+  const listed = Array.isArray(list) ? list.flatMap((v) => idOf(v) ?? []) : [];
+  const ids = [...new Set([...named, ...listed])].slice(0, MAX_AREA_TARGETS);
+  if (activityId) decision.action.activityId = activityId;
+  if (ids[0]) decision.action.targetId = ids[0];
+  if (ids.length > 1) decision.action.targetIds = ids;
   const move = raw['move'];
   if (isObj(move) && typeof move['x'] === 'number' && typeof move['y'] === 'number' && Number.isFinite(move['x']) && Number.isFinite(move['y'])) {
     decision.move = { x: Math.round(move['x']), y: Math.round(move['y']) };
@@ -424,7 +457,12 @@ export function checkDecision(view: TurnView, d: TurnDecision): CheckResult {
   const targetId = d.action.targetId;
   const options = describeOptions(view, at, activity);
   if (!targetId) {
-    if (needsTarget) return reject(makeError('needs_target', `${activity.name} needs a target.`, 'Name a targetId from the list.', options));
+    if (needsTarget) {
+      // an area action: show the answer that names every foe it would catch from where the token would stand
+      const hit = activityArea(activity) ? areaCatch({ ...me, x: at.x, y: at.y }, activity, standingFoes(view, at), enc) : null;
+      const hint = hit ? `Name the main target in targetId and every foe the area catches in targetIds: ${areaAnswer(hit.caught)}` : 'Name a targetId from the list.';
+      return reject(makeError('needs_target', `${activity.name} needs a target.`, hint, options));
+    }
     return { ok: true, decision: out }; // a heal with no target heals the caster
   }
   // the same checks for the main target and for every extra one of an area action (range and area are checked below)

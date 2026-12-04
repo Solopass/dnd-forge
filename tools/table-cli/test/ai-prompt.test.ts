@@ -404,3 +404,68 @@ describe('reach column (melee without moving first)', () => {
     expect(buildPrompt(view)[1]?.content.length).toBeLessThan(2600);
   });
 });
+
+describe('area actions: what each would catch', () => {
+  function pack(extra: Array<{ id: string; x: number; y: number }> = []) {
+    const enc = playerEncounter();
+    const goblin = enc.combatants.find((c) => c.id === 'goblin-1')!;
+    enc.combatants = enc.combatants.map((c) => (c.id === 'goblin-1' ? { ...c, x: 4, y: 7 } : c.id === 'goblin-2' ? { ...c, x: 4, y: 8 } : c));
+    for (const e of extra) enc.combatants.push({ ...goblin, id: e.id, name: e.id.replace('-', ' '), x: e.x, y: e.y });
+    return enc;
+  }
+
+  test('the prompt lists the foes a cone would catch from here, with the answer that names them', () => {
+    const text = buildPrompt(viewOf(pipSheet(), pack([{ id: 'wolf-9', x: 9, y: 7 }])))[1]?.content ?? '';
+    const line = text.split('\n').find((l) => l.startsWith('- Burning Hands (15 ft cone from you) would catch')) ?? '';
+    expect(line).toContain('would catch Goblin 1, Goblin 2');
+    expect(line).not.toContain('wolf 9'); // 35 ft away: outside the cone
+    expect(line).toContain('{"targetId":"goblin-1","targetIds":["goblin-1","goblin-2"]}');
+  });
+
+  test('says so when nothing would be caught, and when an ally is in the cone', () => {
+    const far = pack();
+    far.combatants = far.combatants.map((c) => (c.id === 'goblin-1' ? { ...c, x: 12, y: 7 } : c.id === 'goblin-2' ? { ...c, x: 12, y: 8 } : c));
+    expect(buildPrompt(viewOf(pipSheet(), far))[1]?.content).toContain('- Burning Hands (15 ft cone from you) would catch no foe from here.');
+    const mixed = pack();
+    mixed.combatants = mixed.combatants.map((c) => (c.id === 'char-cli-brenna' ? { ...c, x: 3, y: 7 } : c));
+    expect(buildPrompt(viewOf(pipSheet(), mixed))[1]?.content).toMatch(/would catch Goblin 1, Goblin 2; also ally Brenna Ashford: /);
+  });
+
+  test('a prompt without an area action has no catch lines', () => {
+    expect(buildPrompt(viewOf(brennaSheet()))[1]?.content).not.toContain('would catch');
+  });
+
+  test('a sphere is aimed where it catches most foes', () => {
+    const view = viewOf(pipSheet(), pack([{ id: 'wolf-9', x: 9, y: 7 }, { id: 'wolf-8', x: 8, y: 7 }, { id: 'wolf-7', x: 9, y: 8 }]));
+    const base = view.activities.find((a) => a.id === 'act-srd14-spl-burning-hands')!;
+    const fireball = { ...base, name: 'Fireball', description: 'Each creature in a 10-foot-radius sphere centered on that point makes a save.', spellMeta: { ...base.spellMeta!, range: '150 feet' } };
+    const text = buildPrompt({ ...view, activities: [fireball] })[1]?.content ?? '';
+    // three wolves are within 10 ft of wolf 8, the goblins only two of each other: aim at wolf 8
+    expect(text).toMatch(/Fireball \(10 ft sphere\) would catch wolf 8, wolf 9, wolf 7/);
+  });
+
+  test('a comma-joined targetId is read as a list of ids', () => {
+    const r = parseDecision('{"action":{"type":"activity","activityId":"a","targetId":"goblin-1, goblin-2;goblin-3"}}');
+    expect(r).toEqual({ ok: true, decision: { action: { type: 'activity', activityId: 'a', targetId: 'goblin-1', targetIds: ['goblin-1', 'goblin-2', 'goblin-3'] } } });
+  });
+
+  test('needs_target on an area action suggests the full targetIds list; a single-target action keeps the plain hint', () => {
+    const view = viewOf(pipSheet(), pack());
+    const r = checkDecision(view, { action: { type: 'activity', activityId: 'act-srd14-spl-burning-hands' } });
+    if (r.ok) throw new Error('expected a rejection');
+    expect(r.error.code).toBe('needs_target');
+    expect(r.error.hint).toContain('{"targetId":"goblin-1","targetIds":["goblin-1","goblin-2"]}');
+    const bolt = checkDecision(view, { action: { type: 'activity', activityId: 'act-srd14-spl-fire-bolt' } });
+    if (bolt.ok) throw new Error('expected a rejection');
+    expect(bolt.error.hint).toBe('Name a targetId from the list.');
+  });
+
+  test('the prompt with four foes caught stays small', () => {
+    const view = viewOf(pipSheet(), pack([{ id: 'wolf-3', x: 3, y: 8 }, { id: 'wolf-4', x: 3, y: 6 }]));
+    view.log.push(...Array.from({ length: 8 }, (_, i) => `Wolf ${i}: Bite misses Pip with a long line of text to fill the log.`));
+    const text = buildPrompt(view)[1]?.content ?? '';
+    expect(text).toContain('Goblin 1, Goblin 2');
+    expect(text.length).toBeLessThan(2600);
+    expect(buildPrompt(view, { short: true })[1]?.content.length).toBeLessThan(text.length);
+  });
+});

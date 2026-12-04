@@ -352,3 +352,55 @@ describe('area actions (several targets)', () => {
     expect(r.decision.notes.join(' ')).toContain('Fire Bolt hits one target; only Goblin 1 is kept');
   });
 });
+
+describe('reach column (melee without moving first)', () => {
+  const place = (positions: Record<string, { x: number; y: number }>) => {
+    const enc = playerEncounter();
+    enc.combatants = enc.combatants.map((c) => (positions[c.id] ? { ...c, ...positions[c.id] } : c));
+    return enc;
+  };
+  const lineOf = (text: string, id: string) => text.split('\n').find((l) => l.startsWith(`- ${id} `)) ?? '';
+
+  test('each foe says whether the sword reaches it now, after a walk, only with Dash, or not this turn', () => {
+    const enc = place({ 'goblin-1': { x: 3, y: 5 }, 'goblin-2': { x: 12, y: 5 } });
+    const text = buildPrompt(viewOf(brennaSheet(), enc))[1]?.content ?? '';
+    expect(text).toContain('health | Longsword (5 ft) reach):');
+    expect(lineOf(text, 'goblin-1')).toEndWith('| in reach');
+    expect(lineOf(text, 'goblin-2')).toEndWith('| only with Dash: move to 11,5 (45 ft)');
+    const walk = buildPrompt(viewOf(brennaSheet(), place({ 'goblin-2': { x: 8, y: 5 } })))[1]?.content ?? '';
+    expect(lineOf(walk, 'goblin-2')).toEndWith('| move to 7,5 (25 ft)');
+    const far = buildPrompt(viewOf(brennaSheet(), place({ 'goblin-2': { x: 19, y: 11 } })))[1]?.content ?? '';
+    expect(lineOf(far, 'goblin-2')).toEndWith('| too far this turn');
+  });
+
+  test('allies get no reach text, and a wizard with no melee attack gets no column', () => {
+    const text = buildPrompt(viewOf(brennaSheet()))[1]?.content ?? '';
+    expect(lineOf(text, 'char-cli-pip')).toEndWith('| healthy');
+    const pip = buildPrompt(viewOf(pipSheet()))[1]?.content ?? '';
+    expect(pip).not.toContain('reach):');
+    expect(pip).toContain('distance | health):');
+  });
+
+  test('the cell it names is a move the rules accept, and a melee attack from there passes the check', () => {
+    const view = viewOf(brennaSheet(), place({ 'goblin-2': { x: 8, y: 5 } }));
+    const r = checkDecision(view, { move: { x: 7, y: 5 }, action: { type: 'activity', activityId: 'act-srd14-wpn-longsword', targetId: 'goblin-2' } });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.decision.warnings).toEqual([]);
+  });
+
+  test('a wall in the way: no cell within reach can be walked to', () => {
+    const enc = place({ 'goblin-2': { x: 8, y: 5 } });
+    enc.map!.terrainCells = Array.from({ length: 12 }, (_, y) => ({ x: 4, y, kind: 'wall' as const }));
+    const text = buildPrompt(viewOf(brennaSheet(), enc))[1]?.content ?? '';
+    expect(lineOf(text, 'goblin-2')).toEndWith('| too far this turn');
+  });
+
+  test('the prompt stays small with a full table', () => {
+    const enc = playerEncounter();
+    const g = enc.combatants.find((c) => c.id === 'goblin-1')!;
+    for (let i = 0; i < 8; i++) enc.combatants.push({ ...g, id: `wolf-${i}`, name: `Wolf ${i}`, x: 6 + i, y: 8 });
+    const view = viewOf(brennaSheet(), enc);
+    view.log.push(...Array.from({ length: 8 }, (_, i) => `Wolf ${i}: Bite misses Brenna with a long line of text to fill the log.`));
+    expect(buildPrompt(view)[1]?.content.length).toBeLessThan(2600);
+  });
+});

@@ -6,7 +6,7 @@ import type { Activity } from '../../../src/types/compendium';
 import type { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../../../src/types/character';
 import type { CombatEncounterState, CombatantNode } from '../../../src/types/combat';
 import { AI_ACTION_TYPES, type AiProposalAction } from '../../../src/engine/live-sync';
-import { activityArea, activityRangeFeet, activityRangeText, areaText, canSee, clampMove, distanceFeet, gridOf, hasPosition } from './movement';
+import { activityArea, activityRangeFeet, approachesToFoes, type Approach, activityRangeText, areaText, canSee, clampMove, distanceFeet, gridOf, hasPosition } from './movement';
 import { healthWord, type TableState } from './table-state';
 
 export type AiActionType = (typeof AI_ACTION_TYPES)[number];
@@ -194,6 +194,18 @@ function describeActivity(a: ResolvedActivity): string {
   return `${a.id} | ${a.name} | ${bits.join(' | ')}`;
 }
 
+/** The attack the "reach" column is about: the first weapon attack that only reaches 10 ft or less. */
+export function meleeActivity(view: TurnView): ResolvedActivity | undefined {
+  return view.activities.find((a) => a.type === 'attack' && activityRangeFeet(a) <= 10);
+}
+
+function approachText(a: Approach | undefined): string {
+  if (!a) return '';
+  if (a.kind === 'now') return 'in reach';
+  if (a.kind === 'move') return `${a.dash ? 'only with Dash: ' : ''}move to ${a.to.x},${a.to.y} (${a.feet} ft)`;
+  return 'too far this turn';
+}
+
 /** Visible other tokens, nearest first, as `id | name | ally/foe | at x,y | N ft | health`. */
 export function visibleOthers(view: TurnView, limit: number): Array<{ node: CombatantNode; feet: number | null }> {
   const { me, enc } = view;
@@ -250,12 +262,17 @@ export function buildPrompt(view: TurnView, opts: PromptOptions = {}): ChatMessa
   lines.push('Your actions (id | name | numbers):');
   if (view.activities.length === 0) lines.push('(none: use dash, dodge, disengage, help or none)');
   for (const a of view.activities) lines.push(`- ${describeActivity(a)}`);
-  lines.push('Creatures you see (id | name | side | position | distance | health):');
+  const melee = meleeActivity(view);
+  lines.push(`Creatures you see (id | name | side | position | distance | health${melee ? ` | ${melee.name} (${activityRangeFeet(melee)} ft) reach` : ''}):`);
   // a foe that is already down is not a target; a fallen friend still matters (healing), so it stays
   const others = visibleOthers(view, 14).filter(({ node }) => !(isFoe(node) && healthWord(node) === 'down'));
-  for (const { node, feet } of others.slice(0, opts.short ? 6 : 10)) {
+  const shown = others.slice(0, opts.short ? 6 : 10);
+  // which foes a melee attack can reach now, after a walk, or only after a Dash
+  const approach = melee ? approachesToFoes(me, shown.map((o) => o.node).filter(isFoe), enc, view.speedFeet, activityRangeFeet(melee)) : new Map<string, Approach>();
+  for (const { node, feet } of shown) {
     const where = hasPosition(node) ? `at ${node.x},${node.y}` : 'no position';
-    lines.push(`- ${node.id} | ${node.name} | ${isFoe(node) ? 'foe' : 'ally'} | ${where} | ${feet === null ? '?' : `${feet} ft`} | ${healthWord(node)}`);
+    const reach = approachText(approach.get(node.id));
+    lines.push(`- ${node.id} | ${node.name} | ${isFoe(node) ? 'foe' : 'ally'} | ${where} | ${feet === null ? '?' : `${feet} ft`} | ${healthWord(node)}${reach ? ` | ${reach}` : ''}`);
   }
   if (!opts.short && view.log.length > 0) {
     lines.push('Recent table log:');

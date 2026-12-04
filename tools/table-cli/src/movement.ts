@@ -176,3 +176,48 @@ export function activityArea(a: ResolvedActivity): ActivityArea | null {
 export function areaText(area: ActivityArea): string {
   return `${area.sizeFeet} ft ${area.kind}${area.origin === 'self' ? ' from you' : ''}`;
 }
+
+/** How a foe can be reached with a short-range attack this turn. */
+export type Approach = { kind: 'now' } | { kind: 'move'; to: { x: number; y: number }; feet: number; dash: boolean } | { kind: 'none' };
+
+/**
+ * For each foe: is it in reach of an attack with this reach from where the token stands, or after the cheapest walk
+ * (the walk that costs the fewest feet to a free cell within reach of it), or only after a Dash (double speed), or not this turn.
+ */
+export function approachesToFoes(me: CombatantNode, foes: CombatantNode[], enc: CombatEncounterState, speedFeet: number, reachFeet: number): Map<string, Approach> {
+  const out = new Map<string, Approach>();
+  const grid = gridOf(enc);
+  if (!grid || !hasPosition(me)) return out;
+  const taken = occupiedCells(me, enc);
+  const plans = [
+    { cells: reachableCells(me, enc, speedFeet), dash: false },
+    { cells: reachableCells(me, enc, speedFeet * 2), dash: true },
+  ];
+  for (const foe of foes) {
+    const now = distanceFeet(me, foe, enc);
+    if (now !== null && now <= reachFeet) {
+      out.set(foe.id, { kind: 'now' });
+      continue;
+    }
+    let found: Approach = { kind: 'none' };
+    for (const plan of plans) {
+      let best: { x: number; y: number; cost: number; d: number; e: number } | null = null;
+      for (const [k, cost] of plan.cells) {
+        if (taken.has(k) || cost === 0) continue;
+        const [x, y] = k.split(',').map(Number) as [number, number];
+        const d = distanceFeet({ ...me, x, y }, foe, enc);
+        if (d === null || d > reachFeet) continue;
+        // fewest feet walked, then closest to the foe, then the straightest line from where the token stands, then the lowest cell
+        const e = (x - (me.x ?? 0)) ** 2 + (y - (me.y ?? 0)) ** 2;
+        const better = !best || cost !== best.cost ? !best || cost < best.cost : d !== best.d ? d < best.d : e !== best.e ? e < best.e : x !== best.x ? x < best.x : y < best.y;
+        if (better) best = { x, y, cost, d, e };
+      }
+      if (best) {
+        found = { kind: 'move', to: { x: best.x, y: best.y }, feet: best.cost * grid.gridFeet, dash: plan.dash };
+        break;
+      }
+    }
+    out.set(foe.id, found);
+  }
+  return out;
+}

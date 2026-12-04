@@ -165,6 +165,23 @@ describe('one outcome per AI turn', () => {
   });
 });
 
+describe('attack_has_card invariant', () => {
+  const a = enc([]);
+  const ev = (over: Partial<{ cards: number; publicCards: number; hiddenInvolved: boolean; rejected: boolean }>) =>
+    ({ type: 'attack_resolved' as const, attackerName: 'Pip', cards: 1, publicCards: 1, hiddenInvolved: false, rejected: false, ...over });
+  it('passes when an accepted attack made a card players receive', () => {
+    expect(checkInvariants(a, a, ev({}))).toEqual([]);
+  });
+  it('fails when an accepted attack made no card, or only one players do not receive', () => {
+    expect(checkInvariants(a, a, ev({ cards: 0, publicCards: 0 }))[0]?.invariant).toBe('attack_has_card');
+    expect(checkInvariants(a, a, ev({ publicCards: 0 }))[0]?.invariant).toBe('attack_has_card');
+  });
+  it('allows a DM-only card when a hidden combatant is involved, and ignores attacks the host refused', () => {
+    expect(checkInvariants(a, a, ev({ publicCards: 0, hiddenInvolved: true }))).toEqual([]);
+    expect(checkInvariants(a, a, ev({ cards: 0, publicCards: 0, rejected: true }))).toEqual([]);
+  });
+});
+
 describe('fragment and helpers', () => {
   it('reads only #autodm=<id>', () => {
     expect(readAutoDmFragment('#autodm=skirmish')).toBe('skirmish');

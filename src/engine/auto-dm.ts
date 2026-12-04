@@ -504,7 +504,8 @@ export type InvariantName =
   | 'hidden_leak'
   | 'ai_turn_ended_in_time'
   | 'session_frames_recorded'
-  | 'pc_acted_while_down';
+  | 'pc_acted_while_down'
+  | 'attack_has_card';
 
 export interface InvariantFailure {
   invariant: InvariantName;
@@ -519,7 +520,13 @@ export type InvariantEvent =
   | { type: 'tick' }
   | { type: 'pc_turn_end'; combatantId: string; outcome: 'turn_done' | 'timeout'; elapsedMs: number; limitMs: number }
   | { type: 'session_end'; frames: number }
-  | { type: 'actor_acted'; actorId: string };
+  | { type: 'actor_acted'; actorId: string }
+  /**
+   * A `target_attack` from a seat was handled. `cards` = roll cards the table's log got for it, `publicCards` = those players
+   * receive; `hiddenInvolved` = the attacker or a target is hidden (then the card stays with the DM); `rejected` = the host
+   * refused it on purpose (out of range, target gone) and said so.
+   */
+  | { type: 'attack_resolved'; attackerName: string; cards: number; publicCards: number; hiddenInvolved: boolean; rejected: boolean };
 
 const totalHp = (c: CombatantNode | undefined): number => (c ? c.hp.current + c.hp.temp : 0);
 
@@ -580,6 +587,12 @@ export function checkInvariants(before: CombatEncounterState, after: CombatEncou
     case 'actor_acted': {
       const a = after.combatants.find((c) => c.id === event.actorId);
       if (a && a.kind === 'pc' && a.hp.current <= 0) out.push({ invariant: 'pc_acted_while_down', message: `${a.name} acted while at 0 hp` });
+      break;
+    }
+    case 'attack_resolved': {
+      if (event.rejected) break;
+      if (event.cards === 0) out.push({ invariant: 'attack_has_card', message: `${event.attackerName}'s attack was accepted but produced no roll card` });
+      else if (!event.hiddenInvolved && event.publicCards === 0) out.push({ invariant: 'attack_has_card', message: `${event.attackerName}'s attack produced a roll card, but none that players receive` });
       break;
     }
   }

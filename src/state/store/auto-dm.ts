@@ -104,6 +104,8 @@ interface Run {
   dealStarted: Set<string>;
   pendingDamage: { before: CombatEncounterState; targetId: string; actorName: string; lastLineId: string | undefined } | null;
   pendingAdvance: { before: CombatEncounterState } | null;
+  /** Seat attacks received by the host, checked for a roll card once their lines have been rendered. */
+  pendingAttacks: Array<{ attackerName: string; targetIds: string[]; lastLineId: string | undefined; render: number; at: number }>;
   gate: { render: number; skips: number } | null;
   prevEnc: CombatEncounterState | null;
   seenLineId: string | undefined;
@@ -165,6 +167,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       window.removeEventListener('unhandledrejection', run.onRejection);
     }
     core.turnDoneRef.current = () => {};
+    core.targetAttackRef.current = () => {};
   };
 
   const finalize = useCallback(
@@ -232,6 +235,36 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         if (dmg !== undefined) card = (card ?? 0) + dmg;
       }
       addFailures(run, p.before, enc, { type: 'damage', targetId: p.targetId, reportedByCard: card, reportedByText: text });
+    }
+    if (run.pendingAttacks.length > 0) {
+      const now = Date.now();
+      const waiting: Run['pendingAttacks'] = [];
+      for (const p of run.pendingAttacks) {
+        // the attack's lines appear on the render after the message; if nothing was rendered, wait a little, then judge
+        if (renderRef.current <= p.render && now - p.at < 600) {
+          waiting.push(p);
+          continue;
+        }
+        const fresh: Array<(typeof c.consoleLines)[number]> = [];
+        for (const l of c.consoleLines) {
+          if (l.id === p.lastLineId) break;
+          fresh.push(l);
+        }
+        const mine = fresh.filter((l) => l.text.startsWith(`${p.attackerName} → `));
+        const cards = mine.filter((l) => l.kind === 'roll' && l.card);
+        const refused = mine.some((l) => l.tone === 'warn') || fresh.some((l) => l.tone === 'warn' && l.text.startsWith(`${p.attackerName} (`));
+        const attacker = enc.combatants.find((x) => x.name === p.attackerName);
+        const hiddenInvolved = Boolean(attacker?.hidden) || p.targetIds.some((id) => enc.combatants.find((x) => x.id === id)?.hidden);
+        addFailures(run, enc, enc, {
+          type: 'attack_resolved',
+          attackerName: p.attackerName,
+          cards: cards.length,
+          publicCards: cards.filter((l) => (l.visibility ?? 'public') === 'public').length,
+          hiddenInvolved,
+          rejected: cards.length === 0 && refused,
+        });
+      }
+      run.pendingAttacks = waiting;
     }
     if (run.pendingAdvance) {
       const p = run.pendingAdvance;
@@ -512,6 +545,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         dealStarted: new Set(),
         pendingDamage: null,
         pendingAdvance: null,
+        pendingAttacks: [],
         gate: null,
         prevEnc: null,
         seenLineId: c.consoleLines[0]?.id,
@@ -551,6 +585,11 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
         }
         r.state = reduceAutoDm(r.state, { type: 'turn_done', combatantId });
       };
+      core.targetAttackRef.current = ({ attackerName, targetIds }) => {
+        const r = runRef.current;
+        if (!r || r.finishing) return;
+        r.pendingAttacks = [...r.pendingAttacks.slice(-19), { attackerName, targetIds, lastLineId: live.current.core.consoleLines[0]?.id, render: renderRef.current, at: Date.now() }];
+      };
       try {
         await live.current.deps.createCampaign(campaignName, 'Auto-DM test');
         await live.current.deps.createEncounter(`Auto-DM ${scenario.id}`);
@@ -572,7 +611,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       publish(run);
       run.timer = setInterval(() => void tick(), opts.tickMs);
     },
-    [appendLog, pushToast, publish, tick, finalize, encounterRef, core.turnDoneRef]
+    [appendLog, pushToast, publish, tick, finalize, encounterRef, core.turnDoneRef, core.targetAttackRef]
   );
 
   /** The fragment (or a test) asks for a run; it starts once the startup load is done. */

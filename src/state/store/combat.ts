@@ -702,7 +702,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         return;
       }
       const targets = encounter.combatants.filter((c) => targetIds.includes(c.id));
-      if (targets.length === 0) return;
+      if (targets.length === 0) {
+        // never drop an attack without a word (a seat's target may have left the encounter)
+        if (liveStatus.role !== 'player') appendLog(`${attackerName} (${activity.name}): the target is no longer in the encounter.`, 'warn');
+        return;
+      }
 
       if (liveStatus.role === 'player') {
         const session = liveSessionRef.current;

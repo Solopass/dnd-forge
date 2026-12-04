@@ -191,6 +191,12 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
    */
   const turnDoneRef = useRef<(info: { seatId: string; name: string; combatantId: string }) => void>(() => {});
 
+  /**
+   * Host: called when a seat's `target_attack` arrives, just before the host resolves it. Normal play ignores it;
+   * the Auto-DM sets a handler that checks the attack produced a roll card.
+   */
+  const targetAttackRef = useRef<(info: { attackerName: string; targetIds: string[]; activityName: string }) => void>(() => {});
+
   /** Set by the Auto-DM slice (test-only): the `#autodm=<scenario>` fragment asks it to start. */
   const autoDmStartRef = useRef<(scenarioId: string) => void>(() => {});
 
@@ -283,7 +289,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         const live = session && !opts.localOnly && session.getState().role !== 'idle' ? session : null;
         if (live) {
           const isHost = live.getState().role === 'host';
-          if (kind === 'roll' && (tone === 'roll' || tone === 'crit') && visibility === 'public') {
+          // every public roll line goes out, whatever its tone: a MISS or a passed save is 'info' but players still need to see it
+          if (kind === 'roll' && visibility === 'public') {
             live.broadcast({
               type: 'roll',
               senderId,
@@ -807,6 +814,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     replaySessionRef,
     sessionMarkerRef,
     turnDoneRef,
+    targetAttackRef,
     autoDmStartRef,
     sharedCharIdsRef,
     recordUndoSnapshot,

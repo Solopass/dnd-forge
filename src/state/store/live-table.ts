@@ -489,6 +489,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'target_attack' && role === 'host') {
+      core.targetAttackRef.current({ attackerName: msg.attackerName, targetIds: msg.targetIds, activityName: msg.activity.name });
       targetAttackCombatants(
         msg.attackerName,
         msg.targetIds,

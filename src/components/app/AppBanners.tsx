@@ -4,6 +4,7 @@ import { rollCardFromResult } from '../../engine/game-log';
 import type { AppSectionProps } from './types';
 import { pickImage } from '../../lib/image-upload';
 import { BackupBanner } from './BackupBanner';
+import { AutoDmBanner } from './AutoDmBanner';
 
 export function AppBanners({ store, ui }: AppSectionProps) {
   const {
@@ -21,6 +22,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
   return (
     <>
       <BackupBanner store={store} />
+      <AutoDmBanner store={store} />
 
       {isPlayerRole && !modularMode && uiMode === 'classic' && (
         <div className="beyond-hero-banner">

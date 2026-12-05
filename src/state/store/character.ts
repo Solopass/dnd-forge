@@ -15,6 +15,7 @@ import {
   classGrantIds,
   getClassDefinition,
   NewCharacterPresetInput,
+  planSrdClassFeatures,
 } from '../../engine/classes';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
 import { playTableSound } from '../../engine/sound';
@@ -942,6 +943,7 @@ export function useCharacterActions(core: StoreCore) {
         const existingIds = new Set(prev.items.map((i) => i.id));
         const existingNames = new Set(prev.items.map((i) => i.name.toLowerCase()));
         const additions: CompendiumEntity[] = [];
+        const removedFeatureIds = new Set<string>();
 
         for (const eid of [...(input.bonusEntityIds ?? []), ...(input.choiceEntityIds ?? [])]) {
           const found = allPackEntities.get(eid);
@@ -965,6 +967,23 @@ export function useCharacterActions(core: StoreCore) {
           clone.ruleset = prev.ruleset;
           if (clone.category === 'spell') clone.prepared = true;
           else clone.equipped = true;
+          additions.push(clone);
+          existingIds.add(clone.id);
+          existingNames.add(clone.name.toLowerCase());
+        }
+
+        // SRD base class features of the level just reached (a growing feature replaces its earlier row)
+        const srdPlan = planSrdClassFeatures(
+          input.className,
+          prev.ruleset,
+          reachedLevel,
+          reachedLevel,
+          [...prev.items.filter((i) => !removedFeatureIds.has(i.id)), ...additions],
+          allPackEntities
+        );
+        for (const rid of srdPlan.removeIds) removedFeatureIds.add(rid);
+        for (const f of srdPlan.add) {
+          const clone = { ...f, ruleset: prev.ruleset, equipped: true };
           additions.push(clone);
           existingIds.add(clone.id);
           existingNames.add(clone.name.toLowerCase());
@@ -1007,7 +1026,7 @@ export function useCharacterActions(core: StoreCore) {
           bonusAbilities: nextBonusAbilities,
           skillProficiencies: nextSkills,
           hp: nextHp,
-          items: [...prev.items, ...additions],
+          items: [...prev.items.filter((i) => !removedFeatureIds.has(i.id)), ...additions],
         };
       });
 

@@ -6,6 +6,15 @@ import { BACKGROUND_PRESETS, SPECIES_PRESETS } from './backgrounds';
 import { computeAbilityModifier, createBlankCharacter, syncSpellSlotPools } from './rules-math';
 import { FREE5E_CLASS_DEFS } from './free5e-classes';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
+import {
+  featureKey,
+  featureStacks,
+  featurePerClass,
+  isSrdClassFeatureId,
+  srdClassFeatureIds,
+  srdFeatureClass,
+} from './srd-class-features';
+import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 
 export interface SubclassPreset {
   name: string;
@@ -24,7 +33,7 @@ export interface ClassDefinition {
   unarmoredDefense?: { extraAbility: AbilityKey; label: string };
   startingEntityIds: string[];
   subclassPresets: SubclassPreset[];
-  /** Entity ids granted when the class reaches a level (pack classes only). */
+  /** Entity ids granted when the class reaches a level (pack classes, and the hand-made feats with activities for SRD classes). */
   grantsByLevel?: Record<number, string[]>;
   resourcePoolsForLevel: (level: number, abilities?: Record<AbilityKey, number>) => ResourcePool[];
 }
@@ -146,7 +155,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     recommendedArray: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
     defaultSkills: ['athletics', 'perception'],
     unarmoredDefense: { extraAbility: 'con', label: 'Unarmored Defense (CON)' },
-    startingEntityIds: ['srd-wpn-greataxe', 'srd-wpn-handaxe', 'srd-wpn-javelin', 'srd-feat-rage'],
+    startingEntityIds: [],
+    grantsByLevel: { 1: ['srd-feat-rage'] },
     subclassPresets: [
       { name: 'Path of the Berserker', summary: 'Frenzy bonus-action attacks & Mindless Rage.' },
       { name: 'Path of the Totem Warrior', summary: 'Bear/Eagle/Wolf totem resistances and aura.', bonusEntityIds: ['srd-sub-totem-spirit'] },
@@ -164,7 +174,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['dex', 'cha'],
     recommendedArray: { str: 8, dex: 14, con: 13, int: 10, wis: 12, cha: 15 },
     defaultSkills: ['performance', 'persuasion', 'deception'],
-    startingEntityIds: ['srd-arm-leather', 'srd-wpn-rapier', 'srd-wpn-dagger', 'srd-spell-vicious-mockery', 'srd-spell-healing-word', 'srd-spell-faerie-fire', 'srd-feat-bardic-inspiration'],
+    startingEntityIds: ['srd-spell-vicious-mockery', 'srd-spell-healing-word', 'srd-spell-faerie-fire'],
+    grantsByLevel: { 1: ['srd-feat-bardic-inspiration'] },
     subclassPresets: [
       { name: 'College of Lore', summary: 'Cutting Words & extra Magical Secrets.', bonusEntityIds: ['srd-sub-cutting-words'] },
       { name: 'College of Valor', summary: 'Medium armor, shields, martial weapons & Extra Attack.' },
@@ -206,7 +217,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['wis', 'cha'],
     recommendedArray: { str: 13, dex: 10, con: 14, int: 8, wis: 15, cha: 12 },
     defaultSkills: ['insight', 'religion'],
-    startingEntityIds: ['srd-arm-scale-mail', 'srd-arm-shield', 'srd-wpn-mace', 'srd-spell-sacred-flame', 'srd-spell-guidance', 'srd-spell-bless', 'srd-spell-guiding-bolt', 'srd-spell-healing-word', 'srd-feat-channel-divinity'],
+    startingEntityIds: ['srd-spell-sacred-flame', 'srd-spell-guidance', 'srd-spell-bless', 'srd-spell-guiding-bolt', 'srd-spell-healing-word'],
+    grantsByLevel: { 2: ['srd-feat-channel-divinity'] },
     subclassPresets: [
       { name: 'Life Domain', summary: 'Heavy armor, Disciple of Life (+2+lvl healing) & Preserve Life.', bonusEntityIds: ['srd-sub-disciple-of-life', 'srd-spell-bless', 'srd-spell-cure-wounds'] },
       { name: 'Light Domain', summary: 'Warding Flare & Radiance of the Dawn.', bonusEntityIds: ['srd-sub-radiance-of-dawn', 'srd-spell-burning-hands', 'srd-spell-faerie-fire', 'srd-spell-scorching-ray', 'srd-spell-fireball'] },
@@ -225,7 +237,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['int', 'wis'],
     recommendedArray: { str: 8, dex: 13, con: 14, int: 12, wis: 15, cha: 10 },
     defaultSkills: ['nature', 'perception'],
-    startingEntityIds: ['srd-arm-leather', 'srd-arm-shield', 'srd-wpn-quarterstaff', 'srd-spell-guidance', 'srd-spell-cure-wounds', 'srd-spell-faerie-fire', 'srd-feat-wild-shape'],
+    startingEntityIds: ['srd-spell-guidance', 'srd-spell-cure-wounds', 'srd-spell-faerie-fire'],
+    grantsByLevel: { 2: ['srd-feat-wild-shape'] },
     subclassPresets: [
       { name: 'Circle of the Land', summary: 'Natural Recovery & Circle Spells.' },
       { name: 'Circle of the Moon', summary: 'Combat Wild Shape (bonus action, higher CR beasts).' },
@@ -243,7 +256,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['str', 'con'],
     recommendedArray: { str: 15, dex: 13, con: 14, int: 8, wis: 12, cha: 10 },
     defaultSkills: ['athletics', 'intimidation'],
-    startingEntityIds: ['srd-arm-chain-mail', 'srd-arm-shield', 'srd-wpn-longsword', 'srd-wpn-javelin', 'srd-feat-second-wind', 'srd-feat-action-surge'],
+    startingEntityIds: [],
+    grantsByLevel: { 1: ['srd-feat-second-wind'], 2: ['srd-feat-action-surge'] },
     subclassPresets: [
       { name: 'Champion', summary: 'Improved Critical (19–20) & Remarkable Athlete.', bonusEntityIds: ['srd-sub-improved-critical'] },
     ],
@@ -267,7 +281,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     recommendedArray: { str: 8, dex: 15, con: 13, int: 10, wis: 14, cha: 12 },
     defaultSkills: ['acrobatics', 'stealth'],
     unarmoredDefense: { extraAbility: 'wis', label: 'Unarmored Defense (WIS)' },
-    startingEntityIds: ['srd-wpn-shortsword', 'srd-wpn-dagger', 'srd-feat-flurry-of-blows'],
+    startingEntityIds: [],
+    grantsByLevel: { 2: ['srd-feat-flurry-of-blows'] },
     subclassPresets: [
       { name: 'Way of the Open Hand', summary: 'Open Hand Technique (knock prone / push on Flurry).' },
       { name: 'Way of Shadow', summary: 'Shadow Arts spells & Shadow Step teleport.', bonusEntityIds: ['srd-sub-shadow-step'] },
@@ -285,7 +300,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['wis', 'cha'],
     recommendedArray: { str: 15, dex: 10, con: 13, int: 8, wis: 12, cha: 14 },
     defaultSkills: ['athletics', 'persuasion'],
-    startingEntityIds: ['srd-arm-chain-mail', 'srd-arm-shield', 'srd-wpn-longsword', 'srd-wpn-javelin', 'srd-spell-bless', 'srd-spell-cure-wounds', 'srd-feat-lay-on-hands', 'srd-feat-divine-smite'],
+    startingEntityIds: ['srd-spell-bless', 'srd-spell-cure-wounds'],
+    grantsByLevel: { 1: ['srd-feat-lay-on-hands'], 2: ['srd-feat-divine-smite'], 3: ['srd-feat-channel-divinity'] },
     subclassPresets: [
       { name: 'Oath of Devotion', summary: 'Sacred Weapon (+CHA to hit) & Turn the Unholy.', bonusEntityIds: ['srd-sub-sacred-weapon'] },
       { name: 'Oath of Vengeance', summary: 'Vow of Enmity (advantage) & Misty Step.', bonusEntityIds: ['srd-sub-vow-of-enmity', 'srd-spell-hunters-mark', 'srd-spell-misty-step', 'srd-spell-hold-person', 'srd-spell-haste'] },
@@ -308,7 +324,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['str', 'dex'],
     recommendedArray: { str: 10, dex: 15, con: 13, int: 8, wis: 14, cha: 12 },
     defaultSkills: ['perception', 'stealth', 'survival'],
-    startingEntityIds: ['srd-arm-scale-mail', 'srd-wpn-longbow', 'srd-wpn-shortsword', 'srd-spell-hunters-mark', 'srd-spell-cure-wounds'],
+    startingEntityIds: ['srd-spell-hunters-mark', 'srd-spell-cure-wounds'],
     subclassPresets: [
       { name: 'Hunter', summary: 'Colossus Slayer (+1d8) or Horde Breaker.' },
       { name: 'Gloom Stalker', summary: 'Dread Ambusher (+WIS to Init, extra opening attack) & Umbral Sight.', bonusEntityIds: ['srd-sub-dread-ambusher'] },
@@ -323,7 +339,8 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['dex', 'int'],
     recommendedArray: { str: 8, dex: 15, con: 13, int: 14, wis: 12, cha: 10 },
     defaultSkills: ['acrobatics', 'sleight_of_hand', 'stealth', 'perception'],
-    startingEntityIds: ['srd-arm-leather', 'srd-wpn-rapier', 'srd-wpn-shortbow', 'srd-wpn-dagger', 'srd-feat-sneak-attack', 'srd-feat-cunning-action'],
+    startingEntityIds: [],
+    grantsByLevel: { 1: ['srd-feat-sneak-attack'], 2: ['srd-feat-cunning-action'] },
     subclassPresets: [
       { name: 'Thief', summary: 'Fast Hands bonus-action Sleight of Hand / Use Object.' },
       { name: 'Assassin', summary: 'Assassinate (advantage & auto-crit vs surprised foes).' },
@@ -338,7 +355,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['con', 'cha'],
     recommendedArray: { str: 8, dex: 13, con: 14, int: 10, wis: 12, cha: 15 },
     defaultSkills: ['arcana', 'persuasion'],
-    startingEntityIds: ['srd-wpn-dagger', 'srd-wpn-light-crossbow', 'srd-spell-fire-bolt', 'srd-spell-mage-hand', 'srd-spell-magic-missile', 'srd-spell-shield', 'srd-spell-mage-armor'],
+    startingEntityIds: ['srd-spell-fire-bolt', 'srd-spell-mage-hand', 'srd-spell-magic-missile', 'srd-spell-shield', 'srd-spell-mage-armor'],
     subclassPresets: [
       { name: 'Draconic Bloodline', summary: 'Draconic Resilience (13 + DEX AC) & +1 HP/level.', bonusEntityIds: ['srd-sub-draconic-resilience'] },
       { name: 'Wild Magic', summary: 'Tides of Chaos advantage & Wild Magic Surge.' },
@@ -356,7 +373,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['wis', 'cha'],
     recommendedArray: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 15 },
     defaultSkills: ['arcana', 'deception'],
-    startingEntityIds: ['srd-arm-leather', 'srd-wpn-dagger', 'srd-wpn-light-crossbow', 'srd-spell-eldritch-blast', 'srd-spell-mage-hand', 'srd-spell-hex'],
+    startingEntityIds: ['srd-spell-eldritch-blast', 'srd-spell-mage-hand', 'srd-spell-hex'],
     subclassPresets: [
       { name: 'The Fiend', summary: 'Dark One’s Blessing (temp HP on kill) & Fireball access.', bonusEntityIds: ['srd-sub-dark-ones-blessing', 'srd-spell-burning-hands', 'srd-spell-scorching-ray', 'srd-spell-fireball'] },
       { name: 'The Hexblade', summary: 'Hexblade’s Curse & CHA-based martial weapons + shield.', bonusEntityIds: ['srd-sub-hexblades-curse', 'srd-spell-shield'] },
@@ -371,7 +388,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['int', 'wis'],
     recommendedArray: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
     defaultSkills: ['arcana', 'investigation'],
-    startingEntityIds: ['srd-wpn-quarterstaff', 'srd-spell-fire-bolt', 'srd-spell-mage-hand', 'srd-spell-ray-of-frost', 'srd-spell-magic-missile', 'srd-spell-shield', 'srd-spell-mage-armor'],
+    startingEntityIds: ['srd-spell-fire-bolt', 'srd-spell-mage-hand', 'srd-spell-ray-of-frost', 'srd-spell-magic-missile', 'srd-spell-shield', 'srd-spell-mage-armor'],
     subclassPresets: [
       { name: 'School of Evocation', summary: 'Sculpt Spells (protect allies from AoE) & Empowered Evocation.', bonusEntityIds: ['srd-sub-sculpt-spells'] },
       { name: 'School of Abjuration', summary: 'Arcane Ward barrier & improved Counterspell/Dispel.', bonusEntityIds: ['srd-sub-arcane-ward', 'srd-spell-counterspell', 'srd-spell-dispel-magic'] },
@@ -693,6 +710,175 @@ export function classGrantIds(def: ClassDefinition | undefined, from: number, to
   return ids;
 }
 
+
+export interface SrdFeaturePlan {
+  add: CompendiumEntity[];
+  /** Ids of earlier SRD rows of the same class that the new rows replace ("Brutal Critical (1 die)" -> "(2 dice)"). */
+  removeIds: string[];
+}
+
+/**
+ * Which SRD base class features to put on a sheet for the class levels `from`..`to`, given the items it
+ * already has. Rows of one feature that grow with level ("Extra Attack", "Brutal Critical") keep only the
+ * newest. A feature the sheet already has under the same name (the hand-made Rage, Unarmored Defense) is
+ * not added again. Pure: nothing is changed.
+ */
+export function planSrdClassFeatures(
+  className: string,
+  ruleset: Ruleset,
+  from: number,
+  to: number,
+  existing: CompendiumEntity[],
+  pool: ReadonlyMap<string, CompendiumEntity>
+): SrdFeaturePlan {
+  const rows: CompendiumEntity[] = [];
+  for (const id of srdClassFeatureIds(className, ruleset, from, to)) {
+    const found = pool.get(id);
+    if (found && !rows.some((r) => r.id === id)) rows.push(found);
+  }
+  // keep the newest row of a growing feature
+  const newest = new Map<string, string>();
+  for (const r of rows) {
+    if (!featureStacks(r.name)) newest.set(featureKey(r.name), r.id);
+  }
+  const add: CompendiumEntity[] = [];
+  const removeIds: string[] = [];
+  for (const row of rows) {
+    const key = featureKey(row.name);
+    if (!featureStacks(row.name) && newest.get(key) !== row.id) continue;
+    if (existing.some((it) => it.id === row.id) || add.some((it) => it.id === row.id)) continue;
+    const same = [...existing, ...add].find(
+      (it) => (it.category === 'feature' || it.category === 'feat') && featureKey(it.name) === key
+    );
+    if (same) {
+      if (featureStacks(row.name)) {
+        // stacking rows (Mystic Arcanum 6th..9th) all stay
+      } else if (isSrdClassFeatureId(same.id) && srdFeatureClass(same.id) === className) {
+        removeIds.push(same.id);
+      } else if (featurePerClass(row.name) && srdFeatureClass(same.id) !== className) {
+        // another class's Spellcasting / Fighting Style / Expertise: this class still gets its own
+      } else {
+        continue;
+      }
+    }
+    add.push(structuredClone(row));
+  }
+  return { add, removeIds };
+}
+
+export interface ClassKit {
+  /** SRD base class features for levels 1..level. */
+  features: CompendiumEntity[];
+  /** Starting gear (class, then background), quantities set, armor / weapons marked equipped. */
+  equipment: CompendiumEntity[];
+  gold: number;
+  armor: string[];
+  weapons: string[];
+  tools: string[];
+}
+
+function addKitItems(
+  out: CompendiumEntity[],
+  list: KitItem[],
+  ruleset: Ruleset,
+  pool: ReadonlyMap<string, CompendiumEntity>,
+  equip: boolean
+): void {
+  for (const k of list) {
+    const found = pool.get(k.id);
+    if (!found) continue;
+    const have = out.find((e) => e.id === found.id);
+    if (have) {
+      have.quantity = (have.quantity ?? 1) + (k.quantity ?? 1);
+      continue;
+    }
+    const clone = structuredClone(found);
+    clone.ruleset = ruleset;
+    if ((k.quantity ?? 1) > 1) clone.quantity = k.quantity;
+    if (equip) {
+      const hasArmor = out.some((e) => e.category === 'armor' && e.equipped);
+      const hasShield = out.some((e) => e.category === 'shield' && e.equipped);
+      if (clone.category === 'weapon') clone.equipped = true;
+      else if (clone.category === 'armor') clone.equipped = !hasArmor;
+      else if (clone.category === 'shield') clone.equipped = !hasShield;
+    }
+    out.push(clone);
+  }
+}
+
+/**
+ * What a new SRD character gets from its class (and background): features by level, starting equipment,
+ * gold and armor / weapon / tool proficiencies. Classes with no SRD data (Artificer, Blood Hunter, pack
+ * and Free5e classes) return empty lists. `taken` lists items already on the sheet (for the feature dedupe).
+ */
+export function collectClassKit(
+  className: string,
+  ruleset: Ruleset,
+  level: number,
+  backgroundName: string,
+  pool: ReadonlyMap<string, CompendiumEntity>,
+  taken: CompendiumEntity[] = []
+): ClassKit {
+  const features = planSrdClassFeatures(className, ruleset, 1, level, taken, pool).add;
+  const equipment: CompendiumEntity[] = [];
+  const kit = classKitFor(className, ruleset);
+  const bg = backgroundKitFor(backgroundName, ruleset);
+  if (kit) addKitItems(equipment, kit.equipment, ruleset, pool, true);
+  if (kit && bg) addKitItems(equipment, bg.equipment, ruleset, pool, false);
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  return {
+    features,
+    equipment,
+    gold: (kit?.gold ?? 0) + (kit && bg ? bg.gold : 0),
+    armor: uniq(kit?.armor ?? []),
+    weapons: uniq(kit?.weapons ?? []),
+    tools: uniq([...(kit?.tools ?? []), ...(kit && bg ? bg.tools : [])]),
+  };
+}
+
+function presetPool(extraPool: CompendiumEntity[]): Map<string, CompendiumEntity> {
+  return new Map<string, CompendiumEntity>(
+    [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...extraPool].map((e) => [e.id, e])
+  );
+}
+
+export interface StartingKitPreview {
+  /** Feature names, level order (hand-made features with activities first at their level). */
+  features: string[];
+  /** Gear as "Handaxe ×2" display parts. */
+  equipment: { name: string; quantity: number }[];
+  gold: number;
+  armor: string[];
+  weapons: string[];
+  tools: string[];
+}
+
+/** Read-only summary of what `buildCharacterFromPreset` will add for the class kit, for the New Character dialog. */
+export function previewStartingKit(
+  input: Pick<NewCharacterPresetInput, 'className' | 'level' | 'ruleset' | 'backgroundName'>,
+  extraPool: CompendiumEntity[] = [],
+  installedPacks: InstalledPack[] = []
+): StartingKitPreview {
+  const classDef = getClassDefinition(input.className, buildClassIndex(installedPacks));
+  const level = Math.max(1, Math.min(20, input.level));
+  const pool = presetPool(extraPool);
+  const handMade = classGrantIds(classDef, 1, level)
+    .map((id) => pool.get(id))
+    .filter((e): e is CompendiumEntity => !!e && (e.category === 'feat' || e.category === 'feature'));
+  const reserved: CompendiumEntity[] = classDef?.unarmoredDefense
+    ? [{ id: 'reserved', name: classDef.unarmoredDefense.label, source: '', ruleset: input.ruleset, category: 'feat', activities: [], entries: [] }]
+    : [];
+  const kit = collectClassKit(input.className, input.ruleset, level, input.backgroundName, pool, [...handMade, ...reserved]);
+  return {
+    features: [...(classDef?.unarmoredDefense ? [classDef.unarmoredDefense.label] : []), ...handMade.map((e) => e.name), ...kit.features.map((e) => e.name)],
+    equipment: kit.equipment.map((e) => ({ name: e.name, quantity: e.quantity ?? 1 })),
+    gold: kit.gold,
+    armor: kit.armor,
+    weapons: kit.weapons,
+    tools: kit.tools,
+  };
+}
+
 export interface NewCharacterPresetInput {
   id: string;
   name: string;
@@ -750,10 +936,12 @@ export function buildCharacterFromPreset(
   if (hasDarkvision) {
     char.senses = { darkvision: 60 };
   }
+  const allPackEntities = presetPool(extraPool);
+  const kitPlan = collectClassKit(classDef.className, input.ruleset, level, background.name, allPackEntities);
   char.structuredProficiencies = {
-    armor: [],
-    weapons: [],
-    tools: [],
+    armor: [...kitPlan.armor],
+    weapons: [...kitPlan.weapons],
+    tools: [...kitPlan.tools],
     languages: SPECIES_LANGUAGES[species.name] ?? ['Common'],
   };
   char.details = {
@@ -795,9 +983,6 @@ export function buildCharacterFromPreset(
   const maxHp = computeFixedMaxHp(char.classes, totalCon);
   char.hp = { current: maxHp, max: maxHp, temp: 0 };
 
-  const allPackEntities = new Map<string, CompendiumEntity>(
-    [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...extraPool].map((e) => [e.id, e])
-  );
   const items: CompendiumEntity[] = [];
   const startIds = [...new Set([...classDef.startingEntityIds, ...classGrantIds(classDef, 1, level)])];
   for (const entityId of startIds) {
@@ -839,6 +1024,21 @@ export function buildCharacterFromPreset(
       activities: [],
       entries: [`While wearing no armor, your AC equals 10 + DEX + ${classDef.unarmoredDefense.extraAbility.toUpperCase()}.`],
     });
+  }
+
+  // SRD base class features for levels 1..level (skips what the sheet already has by name: Rage, Unarmored Defense)
+  const srdFeatures = planSrdClassFeatures(classDef.className, input.ruleset, 1, level, items, allPackEntities);
+  for (const f of srdFeatures.add) {
+    f.ruleset = input.ruleset;
+    items.push(f);
+  }
+
+  for (const gear of kitPlan.equipment) {
+    if (!items.some((it) => it.id === gear.id)) items.push(gear);
+  }
+  if (kitPlan.gold > 0) {
+    const cur = char.currency ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+    char.currency = { ...cur, gp: cur.gp + kitPlan.gold };
   }
 
   for (const trait of species.traits) {

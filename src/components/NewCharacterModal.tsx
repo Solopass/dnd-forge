@@ -1,6 +1,13 @@
 import { FormEvent, useMemo, useRef, useState } from 'react';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from '../engine/backgrounds';
-import { buildClassIndex, getClassDefinition, getSubclassPresets, listClassDefinitions, NewCharacterPresetInput } from '../engine/classes';
+import {
+  buildClassIndex,
+  getClassDefinition,
+  getSubclassPresets,
+  listClassDefinitions,
+  NewCharacterPresetInput,
+  previewStartingKit,
+} from '../engine/classes';
 import { InstalledPack } from '../types/pack';
 import { choiceOptionKey, choiceSlotsUpToLevel, ChoiceSlot } from '../engine/class-choices';
 import { evaluateDiceExpression } from '../engine/dice';
@@ -106,6 +113,11 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
     for (const sk of [...selectedClass.defaultSkills, ...selectedBackground.skills]) prof[sk] = 1;
     return prof;
   }, [selectedClass, selectedBackground]);
+  const kitPreview = useMemo(
+    () => previewStartingKit({ className, level, ruleset, backgroundName }, allCompEntities, installedPacks),
+    [className, level, ruleset, backgroundName, allCompEntities, installedPacks]
+  );
+  const kitHasContent = kitPreview.features.length > 0 || kitPreview.equipment.length > 0;
   const choicePreviewSheet = useMemo(() => ({ items: [], ruleset }), [ruleset]);
 
   const resetChoices = () => {
@@ -489,10 +501,44 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
           />
         )}
 
+        {step === 'gear' && kitHasContent && (
+          <div className="card forge-stack" data-testid="class-kit-preview">
+            <div className="forge-row-between wrap gap-2">
+              <span className="forge-section-label">
+                INCLUDED WITH {className.toUpperCase()} (LEVEL {level})
+              </span>
+              <span className="badge tabular">added automatically</span>
+            </div>
+            {kitPreview.features.length > 0 && (
+              <div>
+                <strong className="text-sm">Features</strong>
+                <p className="forge-muted text-sm">{kitPreview.features.join(', ')}</p>
+              </div>
+            )}
+            {kitPreview.equipment.length > 0 && (
+              <div>
+                <strong className="text-sm">Equipment</strong>
+                <p className="forge-muted text-sm">
+                  {kitPreview.equipment.map((e) => (e.quantity > 1 ? `${e.name} ×${e.quantity}` : e.name)).join(', ')}
+                  {kitPreview.gold > 0 ? `, ${kitPreview.gold} gp` : ''}
+                </p>
+              </div>
+            )}
+            {(kitPreview.armor.length > 0 || kitPreview.weapons.length > 0 || kitPreview.tools.length > 0) && (
+              <div>
+                <strong className="text-sm">Proficiencies</strong>
+                <p className="forge-muted text-sm">
+                  {[...kitPreview.armor, ...kitPreview.weapons, ...kitPreview.tools].join(', ')}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         {step === 'gear' && (
           <div className="card forge-stack">
             <div className="forge-row-between wrap gap-2">
-              <span className="forge-section-label">ADD STARTING SPELLS, GEAR &amp; FEATS ({ruleset})</span>
+              <span className="forge-section-label">ADD EXTRA SPELLS, GEAR &amp; FEATS ({ruleset})</span>
               <span className="badge tabular">{extraEntityIds.length} added</span>
             </div>
 

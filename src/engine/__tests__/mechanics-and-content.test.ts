@@ -69,14 +69,16 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     const dueling = findPackEntity('srd-style-dueling');
     const longbow = findPackEntity('srd-wpn-longbow');
     longbow.equipped = true;
+    const longsword = findPackEntity('srd-wpn-longsword');
+    longsword.equipped = true;
     const greatsword = findPackEntity('srd-wpn-greatsword');
     greatsword.equipped = true;
 
-    fighter.items.push(defense, archery, dueling, longbow, greatsword);
+    fighter.items.push(defense, archery, dueling, longbow, longsword, greatsword);
 
-    // Fighter preset starts with Chain Mail (16) + Shield (+2) + Defense (+1 while armored) = 19
+    // The 2024 Fighter kit (option A) is Chain Mail (16) with no shield; + Defense (+1 while armored) = 17
     const armoredSheet = computeCharacterSheet(fighter);
-    expect(armoredSheet.ac.final).toBe(19);
+    expect(armoredSheet.ac.final).toBe(17);
 
     const actions = armoredSheet.actionsByEconomy.action;
     const bowAct = actions.find((a) => a.name === 'Longbow')!;

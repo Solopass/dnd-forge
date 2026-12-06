@@ -166,3 +166,45 @@ describe('activity-roll matches the old inline logic for a fixed rng', () => {
     expect(plan.damageParts[0]?.formula).toBe('1d8+3 + 3 + 3d6');
   });
 });
+
+describe('rider-like buffs (frozen numbers before the riders refactor)', () => {
+  const sword = act({ computedAttackBonus: 5, computedDamage: '1d8+3', damageType: 'slashing' });
+  const bow = act({ id: 'sb', name: 'Shortbow', computedAttackBonus: 5, computedDamage: '1d6+3', damageType: 'piercing' });
+  const flaggedRanged = act({ id: 'jv', name: 'Javelin', computedAttackBonus: 5, computedDamage: '1d6+3', damageType: 'piercing', weaponRanged: true });
+  const classes = [{ className: 'Rogue', level: 5 }, { className: 'Barbarian', level: 9 }];
+
+  it('rage adds to a melee weapon attack by barbarian level, not to a ranged one', () => {
+    const lvl = (n: number) => [{ className: 'Barbarian', level: n }];
+    expect(planActivityRoll(sheet, sword, { rage: true, classes: lvl(1) }).damageParts[0]?.formula).toBe('1d8+3 + 2');
+    expect(planActivityRoll(sheet, sword, { rage: true, classes: lvl(9) }).damageParts[0]?.formula).toBe('1d8+3 + 3');
+    expect(planActivityRoll(sheet, sword, { rage: true, classes: lvl(16) }).damageParts[0]?.formula).toBe('1d8+3 + 4');
+    expect(planActivityRoll(sheet, sword, { rage: true, classes: lvl(9) }).damageParts[0]?.buffNotes).toEqual(['Rage +3']);
+    expect(planActivityRoll(sheet, bow, { rage: true, classes: lvl(9) }).damageParts[0]?.formula).toBe('1d6+3');
+    expect(planActivityRoll(sheet, flaggedRanged, { rage: true, classes: lvl(9) }).damageParts[0]?.formula).toBe('1d6+3');
+  });
+
+  it('sneak attack (self-roll) adds dice and a card note', () => {
+    const plan = planActivityRoll(sheet, sword, { sneakAttack: true, classes: [{ className: 'Rogue', level: 5 }] });
+    expect(plan.damageParts[0]?.formula).toBe('1d8+3 + 3d6');
+    expect(plan.damageParts[0]?.buffNotes).toEqual(['Sneak +3d6']);
+  });
+
+  it('sneak attack without rogue levels uses the total level', () => {
+    const plan = planActivityRoll(sheet, sword, { sneakAttack: true });
+    expect(plan.damageParts[0]?.formula).toBe(`1d8+3 + ${Math.max(1, Math.ceil(sheet.totalLevel / 2))}d6`);
+  });
+
+  it('rage and sneak (targeted) go into the target damage formula', () => {
+    const plan = planActivityRoll(sheet, sword, { targeted: true, rage: true, sneakAttack: true, classes });
+    expect(plan.targetDamageFormula).toBe('1d8+3 + 3 + 3d6');
+    expect(planActivityRoll(sheet, bow, { targeted: true, rage: true, classes }).targetDamageFormula).toBe('1d6+3');
+  });
+
+  it('bless on the targeted path goes into the extra attack bonus, with the note and tag', () => {
+    const plan = planActivityRoll(sheet, sword, { targeted: true, bless: true });
+    expect(plan.targetAttack?.extraAttackBonusExpr).toBe('+1d4');
+    expect(plan.attackNotes).toContain('Bless +1d4');
+    expect(plan.attackTags.bless).toBe(' [+Bless 1d4]');
+    expect(plan.attackExpr).toBe('1d20+5+1d4');
+  });
+});

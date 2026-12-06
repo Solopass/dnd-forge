@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { classButtonsFor } from '../../engine/class-buttons';
 import { makePrintRequest } from '../../engine/print-model';
 import { isHiddenPseudoPack } from '../../engine/table-tools';
 import { VitalsColumn } from '../VitalsColumn';
@@ -55,7 +56,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     <VitalsColumn
       sheet={store.resolvedSheet}
       layoutVariant={uiMode}
-      isDruid={store.rawChar.classes.some((c) => c.className.toLowerCase() === 'druid')}
+      canWildShape={classButtonsFor(store.rawChar).wildShape}
       onAdjustHp={store.adjustHp}
       onSetTempHp={store.setTempHp}
       onSetExhaustion={store.setExhaustion}
@@ -151,6 +152,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onOpenGearDrawer={() => setGearOpen(true)}
       onOpenBuilderDrawer={() => setBuilderOpen(true)}
       activeBuffs={store.activeBuffs}
+      activeEffects={store.encounter.activeEffects}
       flankingRule={store.houseRules.flankingRule}
       onLog={store.appendLog}
       onToggleBuff={store.toggleBuff}

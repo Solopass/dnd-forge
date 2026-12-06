@@ -6,6 +6,8 @@ import { UiMode } from '../engine/ui-mode';
 import { resolveConditionRollMode } from '../engine/conditions';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
+import { classButtonsFor } from '../engine/class-buttons';
+import type { ActiveEffect } from '../types/combat';
 import { BackpackIcon, BookIcon, HeartIcon, ScrollIcon, SparklesIcon, SwordsIcon } from './Icons';
 import { InventoryHub } from './InventoryHub';
 import { CampaignRecord } from '../types/campaign';
@@ -26,6 +28,8 @@ interface ActionEconomyBoardProps {
   onOpenGearDrawer?: () => void;
   onOpenBuilderDrawer?: () => void;
   activeBuffs?: ActiveBuffState;
+  /** Encounter effects, so a character blessed by someone else still gets the Bless toggle. */
+  activeEffects?: readonly ActiveEffect[];
   flankingRule?: 'off' | 'advantage' | 'plus2';
   onToggleBuff?: (key: keyof ActiveBuffState) => void;
   onDash?: () => void;
@@ -106,6 +110,7 @@ export function ActionEconomyBoard({
   onOpenGearDrawer,
   onOpenBuilderDrawer,
   activeBuffs,
+  activeEffects,
   flankingRule = 'off',
   onToggleBuff,
   onDash,
@@ -132,6 +137,9 @@ export function ActionEconomyBoard({
   const [spellbookFilter, setSpellbookFilter] = useState<'all' | 'prepared'>('all');
   const [upcastOverrides, setUpcastOverrides] = useState<Record<string, number>>({});
   const [smiteLevel, setSmiteLevel] = useState(1);
+  const buttons = rawChar
+    ? classButtonsFor(rawChar, { activeEffects, blessActive: activeBuffs?.bless, rageActive: activeBuffs?.rage, sneakActive: activeBuffs?.sneakAttack })
+    : { bless: !!activeBuffs?.bless, rage: !!activeBuffs?.rage, sneakDice: null, smite: false, wildShape: false };
   useEffect(() => {
     setUpcastOverrides({});
     setSmiteLevel(1);
@@ -417,52 +425,36 @@ export function ActionEconomyBoard({
             )}
             {onToggleBuff && (
               <div className="pill-row" aria-label="Combat buff toggles">
-                <button
-                  type="button"
-                  className={`pill ${activeBuffs?.bless ? 'active' : ''}`}
-                  title="Add +1d4 to attack rolls"
-                  onClick={() => onToggleBuff('bless')}
-                >
-                  Bless +1d4
-                </button>
-                {(() => {
-                  const hasRage =
-                    rawChar?.classes.some((c) => c.className.toLowerCase() === 'barbarian') ||
-                    rawChar?.items.some((i) => i.name.toLowerCase().includes('rage'));
-                  if (!hasRage) return null;
-                  return (
-                    <button
-                      type="button"
-                      className={`pill ${activeBuffs?.rage ? 'active' : ''}`}
-                      title="Add +2 damage to weapon attacks"
-                      onClick={() => onToggleBuff('rage')}
-                    >
-                      Rage +2
-                    </button>
-                  );
-                })()}
-                {(() => {
-                  const hasSneak =
-                    rawChar?.classes.some((c) => c.className.toLowerCase() === 'rogue') ||
-                    rawChar?.items.some((i) => i.name.toLowerCase().includes('sneak attack'));
-                  if (!hasSneak) return null;
-                  const rogueLvl =
-                    rawChar?.classes.find((c) => c.className.toLowerCase() === 'rogue')?.level ?? 0;
-                  const sneakDice = Math.max(
-                    1,
-                    Math.ceil((rogueLvl > 0 ? rogueLvl : sheet.totalLevel) / 2)
-                  );
-                  return (
-                    <button
-                      type="button"
-                      className={`pill ${activeBuffs?.sneakAttack ? 'active' : ''}`}
-                      title="Add Sneak Attack dice (+ceil(Rogue Level/2)d6)"
-                      onClick={() => onToggleBuff('sneakAttack')}
-                    >
-                      Sneak Atk +{sneakDice}d6
-                    </button>
-                  );
-                })()}
+                {buttons.bless && (
+                  <button
+                    type="button"
+                    className={`pill ${activeBuffs?.bless ? 'active' : ''}`}
+                    title="Blessed: add +1d4 to attack rolls"
+                    onClick={() => onToggleBuff('bless')}
+                  >
+                    Bless +1d4
+                  </button>
+                )}
+                {buttons.rage && (
+                  <button
+                    type="button"
+                    className={`pill ${activeBuffs?.rage ? 'active' : ''}`}
+                    title="Add +2 damage to weapon attacks"
+                    onClick={() => onToggleBuff('rage')}
+                  >
+                    Rage +2
+                  </button>
+                )}
+                {buttons.sneakDice !== null && (
+                  <button
+                    type="button"
+                    className={`pill ${activeBuffs?.sneakAttack ? 'active' : ''}`}
+                    title="Add Sneak Attack dice (+ceil(Rogue Level/2)d6)"
+                    onClick={() => onToggleBuff('sneakAttack')}
+                  >
+                    Sneak Atk +{buttons.sneakDice}d6
+                  </button>
+                )}
                 {flankingRule !== 'off' && (
                   <button
                     type="button"
@@ -484,10 +476,7 @@ export function ActionEconomyBoard({
                   </button>
                 )}
                 {onDivineSmite && (() => {
-                  const hasSmite =
-                    rawChar?.classes.some((c) => c.className.toLowerCase() === 'paladin') ||
-                    rawChar?.items.some((i) => i.name.toLowerCase().includes('divine smite'));
-                  if (!hasSmite) return null;
+                  if (!buttons.smite) return null;
                   const availableSmiteLevels = [1, 2, 3, 4, 5].filter(
                     (lvl) => (sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0) > 0
                   );

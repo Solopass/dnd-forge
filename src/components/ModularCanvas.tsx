@@ -27,6 +27,7 @@ const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 import { resolveConditionRollMode } from '../engine/conditions';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
+import { classButtonsFor } from '../engine/class-buttons';
 import { InventoryHub } from './InventoryHub';
 import { ItemCategory } from '../types/compendium';
 
@@ -147,6 +148,12 @@ export function ModularCanvas({
   const [condSelect, setCondSelect] = useState('');
   const [skillView, setSkillView] = useState<'wheel' | 'list'>('wheel');
   const [smiteLevel, setSmiteLevel] = useState(1);
+  const buttons = classButtonsFor(rawChar, {
+    activeEffects: encounter.activeEffects,
+    blessActive: activeBuffs.bless,
+    rageActive: activeBuffs.rage,
+    sneakActive: activeBuffs.sneakAttack,
+  });
   const [savedPresets, setSavedPresets] = useState<WorkspaceLayoutConfig[]>(() => readStoredSavedLayouts());
   const [presetNameInput, setPresetNameInput] = useState('');
   const [lootTargetId, setLootTargetId] = useState('');
@@ -521,15 +528,16 @@ export function ModularCanvas({
                   {m === 'disadvantage' ? 'DIS' : m === 'advantage' ? 'ADV' : 'FLAT'}
                 </button>
               ))}
-              <button
-                type="button"
-                className={`pill ${activeBuffs.bless ? 'active' : ''}`}
-                onClick={() => onToggleBuff('bless')}
-              >
-                Bless +1d4
-              </button>
-              {(rawChar.classes.some((c) => c.className.toLowerCase() === 'barbarian') ||
-                rawChar.items.some((i) => i.name.toLowerCase().includes('rage'))) && (
+              {buttons.bless && (
+                <button
+                  type="button"
+                  className={`pill ${activeBuffs.bless ? 'active' : ''}`}
+                  onClick={() => onToggleBuff('bless')}
+                >
+                  Bless +1d4
+                </button>
+              )}
+              {buttons.rage && (
                 <button
                   type="button"
                   className={`pill ${activeBuffs.rage ? 'active' : ''}`}
@@ -538,14 +546,13 @@ export function ModularCanvas({
                   Rage +2
                 </button>
               )}
-              {(rawChar.classes.some((c) => c.className.toLowerCase() === 'rogue') ||
-                rawChar.items.some((i) => i.name.toLowerCase().includes('sneak attack'))) && (
+              {buttons.sneakDice !== null && (
                 <button
                   type="button"
                   className={`pill ${activeBuffs.sneakAttack ? 'active' : ''}`}
                   onClick={() => onToggleBuff('sneakAttack')}
                 >
-                  Sneak +{Math.max(1, Math.ceil(sheet.totalLevel / 2))}d6
+                  Sneak +{buttons.sneakDice}d6
                 </button>
               )}
               {flankingRule !== 'off' && (
@@ -558,16 +565,13 @@ export function ModularCanvas({
                 </button>
               )}
               {(() => {
-                const hasSmite =
-                  rawChar.classes.some((c) => c.className.toLowerCase() === 'paladin') ||
-                  rawChar.items.some((i) => i.name.toLowerCase().includes('divine smite'));
-                if (!hasSmite) return null;
+                if (!buttons.smite) return null;
                 const available = [1, 2, 3, 4, 5].filter(
                   (lvl) => (sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0) > 0
                 );
                 if (available.length === 0) return null;
                 const chosen = available.includes(smiteLevel) ? smiteLevel : available[0]!;
-                const diceCount = Math.min(6, chosen + 1);
+                const diceCount = Math.min(5, chosen + 1);
                 return (
                   <div className="forge-row gap-1">
                     {available.length > 1 && (

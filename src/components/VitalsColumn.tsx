@@ -14,7 +14,8 @@ const SkillWheel = lazy(() =>
 interface VitalsColumnProps {
   sheet: ResolvedCharacterSheet;
   layoutVariant?: UiMode;
-  isDruid?: boolean;
+  /** Druids, Wild Shape, or a shape-changing spell (Polymorph, True Polymorph, Shapechange). */
+  canWildShape?: boolean;
   onAdjustHp: (delta: number) => void;
   onSetTempHp: (temp: number) => void;
   onSetExhaustion: (level: number) => void;
@@ -58,7 +59,7 @@ function getHpBarClass(current: number, max: number): string {
 export function VitalsColumn({
   sheet,
   layoutVariant = 'classic',
-  isDruid,
+  canWildShape,
   onAdjustHp,
   onSetTempHp,
   onSetExhaustion,
@@ -539,14 +540,16 @@ export function VitalsColumn({
           >
             Defenses
           </button>
-          <button
-            type="button"
-            className={`btn ${sheet.wildShapeForm || showWildShapePicker ? 'btn-primary' : ''}`}
-            onClick={() => setShowWildShapePicker((v) => !v)}
-            title="Shift into Wild Shape / Polymorph beast form"
-          >
-            Wild Shape
-          </button>
+          {(canWildShape || sheet.wildShapeForm) && (
+            <button
+              type="button"
+              className={`btn ${sheet.wildShapeForm || showWildShapePicker ? 'btn-primary' : ''}`}
+              onClick={() => setShowWildShapePicker((v) => !v)}
+              title="Shift into Wild Shape / Polymorph beast form"
+            >
+              Wild Shape
+            </button>
+          )}
         </div>
 
         {sheet.wildShapeForm && (
@@ -565,7 +568,7 @@ export function VitalsColumn({
           </div>
         )}
 
-        {(showWildShapePicker || (isDruid && !sheet.wildShapeForm && showWildShapePicker)) && (
+        {showWildShapePicker && (
           <div className="forge-row mt-2 wrap">
             <select
               aria-label="Wild Shape beast form"

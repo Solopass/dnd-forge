@@ -1,4 +1,4 @@
-import { DAMAGE_TYPES, ITEM_RARITIES, type FieldErrors, type ItemDraft } from '../../engine/entity-builder';
+import { DAMAGE_TYPES, ITEM_RARITIES, WEAPON_PROPERTIES, type FieldErrors, type ItemDraft } from '../../engine/entity-builder';
 import { AreaField, CheckField, Field, SelectField, TextField, opts } from './fields';
 
 interface Props {
@@ -49,6 +49,31 @@ export function ItemForm({ draft, errors, onChange }: Props) {
               onChange={(weaponAbility) => set({ weaponAbility })}
             />
             <TextField label="Magic bonus (0 to 3)" value={draft.magicBonus} onChange={(magicBonus) => set({ magicBonus })} error={errors.magicBonus} tabular />
+          </div>
+          <div className="forge-grid-3">
+            <SelectField
+              label="Weapon type"
+              value={draft.weaponKind}
+              options={[{ value: 'simple', label: 'Simple' }, { value: 'martial', label: 'Martial' }]}
+              onChange={(weaponKind) => set({ weaponKind })}
+            />
+            <CheckField label="Ranged weapon" checked={draft.weaponRanged} onChange={(weaponRanged) => set({ weaponRanged })} />
+            <TextField label="Versatile damage (two hands)" value={draft.versatileDamage} onChange={(versatileDamage) => set({ versatileDamage })} error={errors.versatileDamage} placeholder="1d10" tabular />
+            <TextField label="Normal range (ft)" value={draft.rangeNormal} onChange={(rangeNormal) => set({ rangeNormal })} error={errors.rangeNormal} tabular />
+            <TextField label="Long range (ft)" value={draft.rangeLong} onChange={(rangeLong) => set({ rangeLong })} tabular />
+          </div>
+          <div className="forge-section-label">PROPERTIES</div>
+          <div className="forge-grid-3">
+            {WEAPON_PROPERTIES.map((prop) => (
+              <CheckField
+                key={prop}
+                label={prop}
+                checked={draft.weaponProperties.includes(prop)}
+                onChange={(on) =>
+                  set({ weaponProperties: on ? [...draft.weaponProperties, prop] : draft.weaponProperties.filter((x) => x !== prop) })
+                }
+              />
+            ))}
           </div>
           <datalist id="builder-item-damage-types">
             {DAMAGE_TYPES.map((t) => (

@@ -1,4 +1,5 @@
-import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta } from '../types/compendium';
+import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta, WeaponData } from '../types/compendium';
+import { WEAPON_KINDS, WEAPON_PROPERTIES, isWeaponProperty, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
 import { pickImageRef, sanitizeArtCredit } from './image-ref';
@@ -396,6 +397,82 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
 
 type SizeValue = CreatureSize;
 
+const WEAPON_PROPERTY_ALIASES: Record<string, WeaponProperty> = {
+  'two handed': 'two-handed',
+  twohanded: 'two-handed',
+  two_handed: 'two-handed',
+  'light weapon': 'light',
+  ammo: 'ammunition',
+};
+
+/** Reads `weapon` (kind, ranged, properties, range, versatile damage); every repair is listed in `notes`. */
+function sanitizeWeapon(raw: unknown, notes: string[]): WeaponData | undefined {
+  if (!isObj(raw)) {
+    notes.push('weapon is not an object: removed');
+    return undefined;
+  }
+  let kind: WeaponKind = 'simple';
+  const rawKind = typeof raw.kind === 'string' ? raw.kind.trim().toLowerCase() : '';
+  if ((WEAPON_KINDS as readonly string[]).includes(rawKind)) kind = rawKind as WeaponKind;
+  else notes.push(`weapon.kind ${raw.kind === undefined ? 'missing' : `"${String(raw.kind).slice(0, 20)}" unknown`}: set to simple (use ${WEAPON_KINDS.join(' or ')})`);
+
+  const rawProps: unknown[] = Array.isArray(raw.properties)
+    ? raw.properties
+    : typeof raw.properties === 'string'
+    ? raw.properties.split(',')
+    : [];
+  if (raw.properties !== undefined && !Array.isArray(raw.properties) && typeof raw.properties !== 'string') {
+    notes.push('weapon.properties is not a list: removed');
+  }
+  const properties: WeaponProperty[] = [];
+  for (const p of rawProps) {
+    const t = typeof p === 'string' ? p.trim().toLowerCase() : '';
+    const prop = isWeaponProperty(t) ? t : WEAPON_PROPERTY_ALIASES[t];
+    if (!prop) {
+      notes.push(`weapon property "${String(p).slice(0, 30)}" unknown: removed (allowed: ${WEAPON_PROPERTIES.join(', ')})`);
+      continue;
+    }
+    if (!properties.includes(prop)) properties.push(prop);
+  }
+
+  let ranged: boolean;
+  const rangedGiven = bool(raw.ranged, 'weapon.ranged', notes);
+  if (rangedGiven !== undefined) ranged = rangedGiven;
+  else {
+    ranged = properties.includes('ammunition');
+    if (raw.ranged === undefined) notes.push(`weapon.ranged missing: set to ${ranged}`);
+  }
+
+  const weapon: WeaponData = { kind, ranged, properties };
+
+  if (raw.range !== undefined && raw.range !== null) {
+    let normal: number | undefined;
+    let long: number | undefined;
+    if (isObj(raw.range)) {
+      normal = toNumber(raw.range.normal)?.n;
+      long = toNumber(raw.range.long)?.n;
+    } else if (typeof raw.range === 'string') {
+      const m = raw.range.match(/^\s*(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)?\s*$/i);
+      if (m) {
+        normal = Number(m[1]);
+        long = Number(m[2]);
+      }
+    }
+    if (normal !== undefined && long !== undefined && normal > 0 && long >= normal && long <= 10000) {
+      weapon.range = { normal: Math.round(normal), long: Math.round(long) };
+    } else {
+      notes.push('weapon.range is not { normal, long } in feet: removed');
+    }
+  }
+
+  if (raw.versatileDamage !== undefined && raw.versatileDamage !== null) {
+    const v = typeof raw.versatileDamage === 'string' ? raw.versatileDamage.replace(/\s+/g, '') : '';
+    if (/^\d+d\d+([+-]\d+)?$/i.test(v)) weapon.versatileDamage = v.toLowerCase();
+    else notes.push(`weapon.versatileDamage "${String(raw.versatileDamage).slice(0, 20)}" is not a dice formula like 1d10: removed`);
+  }
+  return weapon;
+}
+
 function sanitizeMonsterMeta(raw: unknown, notes: string[]): { meta: MonsterStatMeta } | { reason: string } {
   if (!isObj(raw)) return { reason: 'monster without monsterMeta (ac, hp, dexModifier)' };
   const ac = toNumber(raw.ac);
@@ -560,6 +637,14 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
     const m = MASTERIES.find((x) => x.toLowerCase() === (raw.weaponMastery as string).trim().toLowerCase());
     if (m) entity.weaponMastery = m;
     else notes.push(`weapon mastery "${(raw.weaponMastery as string).slice(0, 20)}" unknown: removed`);
+  }
+  if (raw.weapon !== undefined && raw.weapon !== null) {
+    if (category === 'weapon') {
+      const weapon = sanitizeWeapon(raw.weapon, notes);
+      if (weapon) entity.weapon = weapon;
+    } else {
+      notes.push('weapon data only applies to weapons: removed');
+    }
   }
   for (const key of ['packId', 'packVersion', 'packRef', 'packFile'] as const) {
     const t = str(raw[key], 300);

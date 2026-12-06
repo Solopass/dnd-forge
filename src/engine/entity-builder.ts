@@ -1,6 +1,7 @@
 // Homebrew builders: form-state drafts <-> compendium entities (pure: no React, no DOM, no storage).
 // Every result goes through sanitizeEntity, so builder output is exactly what an import would produce.
-import type { Activity, CompendiumEntity, CreatureSize, ItemCategory } from '../types/compendium';
+import type { Activity, CompendiumEntity, CreatureSize, ItemCategory, WeaponData } from '../types/compendium';
+import { DAMAGE_TYPES, WEAPON_PROPERTIES, isWeaponProperty, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy } from '../types/core';
 import { normalizeCr, normalizeFormula, sanitizeEntity, slugifyText } from './import-normalize';
 import { CR_XP_TABLE } from './encounter-math';
@@ -12,9 +13,7 @@ export const ABILITY_NAMES: Record<AbilityKey, string> = {
 export const CREATURE_SIZES: readonly CreatureSize[] = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
 export const SPELL_SCHOOLS = ['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation'] as const;
 export const ITEM_RARITIES = ['none', 'common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact'] as const;
-export const DAMAGE_TYPES = [
-  'acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder',
-] as const;
+export { DAMAGE_TYPES, WEAPON_PROPERTIES };
 export const BUILDER_SPELL_CLASSES = ['Artificer', 'Bard', 'Cleric', 'Druid', 'Paladin', 'Ranger', 'Sorcerer', 'Warlock', 'Wizard'] as const;
 
 export type FieldErrors = Record<string, string>;
@@ -265,6 +264,14 @@ export interface ItemDraft {
   attunement: boolean;
   /** Weapon */
   weaponAbility: 'str' | 'dex';
+  weaponKind: WeaponKind;
+  weaponRanged: boolean;
+  weaponProperties: WeaponProperty[];
+  /** Ranged / thrown range in feet, as typed. */
+  rangeNormal: string;
+  rangeLong: string;
+  /** Two-handed damage for a versatile weapon, e.g. 1d10. */
+  versatileDamage: string;
   damage: string;
   damageType: string;
   /** +0..+3 on attack and damage rolls. */
@@ -360,6 +367,12 @@ export function blankItemDraft(): ItemDraft {
     rarity: 'none',
     attunement: false,
     weaponAbility: 'str',
+    weaponKind: 'simple',
+    weaponRanged: false,
+    weaponProperties: [],
+    rangeNormal: '',
+    rangeLong: '',
+    versatileDamage: '',
     damage: '1d8',
     damageType: 'slashing',
     magicBonus: '0',
@@ -649,8 +662,20 @@ function itemToEntity(d: ItemDraft, opts: DraftOptions): DraftResult {
   const charges = trim(d.charges) ? intOf(d.charges) : null;
   if (trim(d.charges) && (charges === null || charges < 1)) errors.charges = 'Charges must be a whole number of 1 or more.';
   let damage: string | undefined;
+  let versatile: string | undefined;
   let armorBase: number | null = null;
-  if (d.category === 'weapon') damage = checkFormula(d.damage, 'damage', errors, true);
+  let range: WeaponData['range'];
+  if (d.category === 'weapon') {
+    damage = checkFormula(d.damage, 'damage', errors, true);
+    versatile = checkFormula(d.versatileDamage, 'versatileDamage', errors, false);
+    if (trim(d.rangeNormal) || trim(d.rangeLong)) {
+      const normal = intOf(d.rangeNormal);
+      const long = intOf(d.rangeLong);
+      if (normal === null || long === null || normal < 1 || long < normal) {
+        errors.rangeNormal = 'Range is two whole numbers of feet, the long range at least the normal one.';
+      } else range = { normal, long };
+    }
+  }
   if (d.category === 'armor') {
     armorBase = intOf(d.armorBase);
     if (armorBase === null || armorBase < 1 || armorBase > 30) errors.armorBase = 'Base AC must be a whole number from 1 to 30.';
@@ -689,6 +714,17 @@ function itemToEntity(d: ItemDraft, opts: DraftOptions): DraftResult {
     ...(trim(d.imageUrl) ? { imageUrl: trim(d.imageUrl) } : {}),
     ...(trim(d.weight) ? { weight: Number(d.weight) } : {}),
     ...(d.attunement ? { requiresAttunement: true } : {}),
+    ...(d.category === 'weapon'
+      ? {
+          weapon: {
+            kind: d.weaponKind,
+            ranged: d.weaponRanged,
+            properties: [...new Set<WeaponProperty>([...d.weaponProperties, ...(versatile ? (['versatile'] as const) : [])])],
+            ...(range ? { range } : {}),
+            ...(versatile ? { versatileDamage: versatile } : {}),
+          },
+        }
+      : {}),
     ...(d.category === 'armor' && armorBase !== null
       ? { acFormula: { base: armorBase, dexCap: d.armorKind === 'light' ? null : d.armorKind === 'medium' ? 2 : 0 } }
       : {}),
@@ -849,6 +885,12 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     rarity,
     attunement,
     weaponAbility: act?.attackAbility === 'dex' ? 'dex' : 'str',
+    weaponKind: entity.weapon?.kind ?? d.weaponKind,
+    weaponRanged: entity.weapon?.ranged ?? d.weaponRanged,
+    weaponProperties: (entity.weapon?.properties ?? []).filter(isWeaponProperty),
+    rangeNormal: entity.weapon?.range ? String(entity.weapon.range.normal) : '',
+    rangeLong: entity.weapon?.range ? String(entity.weapon.range.long) : '',
+    versatileDamage: entity.weapon?.versatileDamage ?? '',
     damage: dmgMatch?.[1] ?? act?.damageFormula ?? d.damage,
     damageType: act?.damageType ?? '',
     magicBonus: bonusMatch?.[1] ?? '0',

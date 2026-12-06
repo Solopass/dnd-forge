@@ -60,6 +60,19 @@ const PDF_SKILL_MAP: Array<{ pattern: RegExp; key: SkillKey }> = [
   { pattern: /^survival$/i, key: 'survival' },
 ];
 
+/** Same abilities as the built-in class definitions (this file does not import classes.ts: import cycle). */
+const DDB_CASTING_ABILITY: Record<string, AbilityKey> = {
+  artificer: 'int',
+  wizard: 'int',
+  cleric: 'wis',
+  druid: 'wis',
+  ranger: 'wis',
+  bard: 'cha',
+  paladin: 'cha',
+  sorcerer: 'cha',
+  warlock: 'cha',
+};
+
 function parseClassString(rawClassLevel: string): ClassLevel[] {
   const parts = rawClassLevel.split('/').map((p) => p.trim()).filter(Boolean);
   const classes: ClassLevel[] = [];
@@ -91,7 +104,8 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
         ? 6
         : 8;
 
-    classes.push({ className, level, hitDie, casterProgression });
+    const spellcastingAbility = DDB_CASTING_ABILITY[lower];
+    classes.push({ className, level, hitDie, casterProgression, ...(spellcastingAbility ? { spellcastingAbility } : {}) });
   }
 
   return classes.length > 0

@@ -103,6 +103,7 @@ export function CharacterBuilderDrawer({
               level: 1,
               hitDie: preset.hitDie,
               casterProgression: preset.casterProgression,
+              ...(preset.spellcastingAbility ? { spellcastingAbility: preset.spellcastingAbility } : {}),
             },
           ];
       const conScore = prev.baseAbilities.con + prev.bonusAbilities.con;

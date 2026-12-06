@@ -42,6 +42,7 @@ export const FREE5E_CLASS_DEFS: PackClassDef[] = [
     name: 'Wodewose',
     hitDie: 8,
     casterProgression: 'full',
+    spellcastingAbility: 'wis',
     saveProficiencies: ['int', 'wis'],
     skills: {
       choose: 2,

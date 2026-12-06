@@ -223,6 +223,7 @@ Markdown, CSV and text files are never edited; the command lists those with pend
 | `name` | yes | Class name on the sheet. Matched without regard to case. A built-in class (Fighter, Wizard, ...) cannot be replaced by a pack; a pack class wins over the built-in Free5e extras (Vanguard, Wodewose). The first pack that names a class wins. |
 | `hitDie` | yes | 6, 8, 10 or 12. Drives HP gain at Level-Up (average, or the rolled die). |
 | `casterProgression` | no | `none` (default), `full`, `half` (slots from level 2), `half_up` (slots from level 1), `third`, `pact`. Spell slots on the sheet follow it, also when multiclassing. |
+| `spellcastingAbility` | no | `str`, `dex`, `con`, `int`, `wis` or `cha`: the ability this class casts with (spell save DC and spell attack). Without it the sheet guesses from the class name. |
 | `primaryAbility` | no | Used for the suggested ability array of New Character (default: the first saving throw). |
 | `saveProficiencies` | no | Ability keys `str dex con int wis cha`. |
 | `skills` | no | `choose` and the `from` list (keys such as `animal_handling`, `sleight_of_hand`). The first `choose` skills are ticked on a new character. |

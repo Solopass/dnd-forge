@@ -1,0 +1,137 @@
+/**
+ * The one list of values content may use: modifier targets and conditions, formula `@tokens`, damage
+ * types, weapon properties and built-in resource pool ids. The resolver (`rules-math.ts`), the quality
+ * checks (`content-quality.ts`) and the docs read from here, so a value the resolver understands is a
+ * value the checks accept. Pure data and helpers; no React, DOM or storage.
+ */
+
+/** Fixed modifier targets the resolver reads (`PassiveModifierRule.target`). */
+export const MODIFIER_TARGETS = [
+  'ac.bonus',
+  'save.all',
+  'speed.walk',
+  'initiative',
+  'attack.all',
+  'attack.ranged',
+  'damage.melee',
+  'spell.attack',
+  'spell.dc',
+  'check.all',
+  'crit.threshold',
+] as const;
+export type ModifierTarget = (typeof MODIFIER_TARGETS)[number];
+
+/** Pattern target: "your score is N while you wear this" (`ability.str.min`, ...). */
+export const ABILITY_MIN_TARGET_PATTERN = /^ability\.(str|dex|con|int|wis|cha)\.min$/;
+
+export const MODIFIER_CONDITIONS = ['wearing_armor', 'unarmored_no_shield'] as const;
+export type ModifierCondition = (typeof MODIFIER_CONDITIONS)[number];
+
+export function isKnownModifierTarget(target: string): boolean {
+  return (MODIFIER_TARGETS as readonly string[]).includes(target) || ABILITY_MIN_TARGET_PATTERN.test(target);
+}
+
+export function isKnownModifierCondition(condition: string): boolean {
+  return (MODIFIER_CONDITIONS as readonly string[]).includes(condition);
+}
+
+/**
+ * Formula tokens, in the order the resolver replaces them. Replacement is by prefix, so
+ * `@cantripd10` is `@cantrip` followed by `d10`; longer tokens (`@spell_dc`, `@spell_atk`) must come
+ * before `@spell`.
+ */
+export const FORMULA_TOKENS = [
+  '@spell_dc',
+  '@spell_atk',
+  '@prof',
+  '@mod',
+  '@spell',
+  '@lvl',
+  '@cantrip',
+  '@str',
+  '@dex',
+  '@con',
+  '@int',
+  '@wis',
+  '@cha',
+] as const;
+export type FormulaToken = (typeof FORMULA_TOKENS)[number];
+
+/**
+ * `@tokens` in a formula that the resolver would not replace. Uses the resolver's own rule: a token
+ * matches when it starts with a known token (case-insensitive), and `{@...` (a roll-tag brace) is skipped.
+ */
+export function unknownFormulaTokens(formula: string): string[] {
+  const out: string[] = [];
+  const re = /(?<!\{)@[a-z_]+/gi;
+  for (const m of formula.matchAll(re)) {
+    const word = m[0].toLowerCase();
+    if (!FORMULA_TOKENS.some((t) => word.startsWith(t))) out.push(m[0]);
+  }
+  return out;
+}
+
+export const DAMAGE_TYPES = [
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
+] as const;
+/** Damage types plus `healing` (heal activities). */
+export const ACTIVITY_DAMAGE_TYPES: readonly string[] = [...DAMAGE_TYPES, 'healing'];
+
+export function isKnownDamageType(type: string): boolean {
+  return ACTIVITY_DAMAGE_TYPES.includes(type.trim().toLowerCase());
+}
+
+export const WEAPON_PROPERTIES = [
+  'ammunition',
+  'finesse',
+  'heavy',
+  'light',
+  'loading',
+  'reach',
+  'special',
+  'thrown',
+  'two-handed',
+  'versatile',
+] as const;
+export type WeaponProperty = (typeof WEAPON_PROPERTIES)[number];
+
+export function isWeaponProperty(value: string): value is WeaponProperty {
+  return (WEAPON_PROPERTIES as readonly string[]).includes(value);
+}
+
+export const WEAPON_KINDS = ['simple', 'martial'] as const;
+export type WeaponKind = (typeof WEAPON_KINDS)[number];
+
+/** Resource pool ids the app creates itself (class pools); packs may also declare their own. */
+export const BUILTIN_POOL_IDS = [
+  'auto_class_action_surge',
+  'auto_class_arcane_recovery',
+  'auto_class_bardic_insp',
+  'auto_class_blood_maledict',
+  'auto_class_channel_divinity',
+  'auto_class_defensive_field',
+  'auto_class_ki',
+  'auto_class_lay_on_hands',
+  'auto_class_pact_magic',
+  'auto_class_rage',
+  'auto_class_second_wind',
+  'auto_class_sorcery_points',
+  'auto_class_wild_shape',
+] as const;
+export const BUILTIN_POOL_PATTERNS: readonly RegExp[] = [/^spell_slot_[1-9]$/, /^pact_slot$/];
+
+export function isBuiltinPoolId(id: string): boolean {
+  return (BUILTIN_POOL_IDS as readonly string[]).includes(id) || BUILTIN_POOL_PATTERNS.some((p) => p.test(id));
+}

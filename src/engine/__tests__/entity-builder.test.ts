@@ -179,6 +179,26 @@ describe('entityToDraft round trip', () => {
     expect(build(entityToDraft(item)!)).toEqual(item);
   });
 
+  it('weapon fields are carried and round trip', () => {
+    const bow = build({
+      ...blankItemDraft(), name: 'Ash Bow', category: 'weapon', weaponKind: 'martial', weaponRanged: true,
+      weaponProperties: ['ammunition', 'two-handed'], rangeNormal: '80', rangeLong: '320', weaponAbility: 'dex', damageType: 'piercing',
+    });
+    expect(bow.weapon).toEqual({ kind: 'martial', ranged: true, properties: ['ammunition', 'two-handed'], range: { normal: 80, long: 320 } });
+    expect(build(entityToDraft(bow)!)).toEqual(bow);
+    const sword = build({ ...blankItemDraft(), name: 'Oak Sword', category: 'weapon', weaponProperties: ['finesse'], versatileDamage: '1d10' });
+    expect(sword.weapon).toEqual({ kind: 'simple', ranged: false, properties: ['finesse', 'versatile'], versatileDamage: '1d10' });
+    expect(build(entityToDraft(sword)!)).toEqual(sword);
+    const armor = build({ ...blankItemDraft(), name: 'Hide Coat', category: 'armor' });
+    expect(armor.weapon).toBeUndefined();
+  });
+
+  it('rejects a bad weapon range or versatile damage', () => {
+    const bad = draftToEntity({ ...blankItemDraft(), name: 'X', rangeNormal: '80', rangeLong: '40', versatileDamage: 'lots' });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(Object.keys(bad.errors)).toEqual(expect.arrayContaining(['rangeNormal', 'versatileDamage']));
+  });
+
   it('opens a plain SRD-like monster (no builder lines) as a draft', () => {
     const srd: CompendiumEntity = {
       id: 'srd-x', name: 'Wolf', source: 'SRD 5.1', ruleset: '2014', category: 'monster', entries: ['Wolf'],

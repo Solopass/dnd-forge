@@ -6,6 +6,7 @@ import {
   StatModifier,
 } from '../types/core';
 import { displayItemName } from './magic-variants';
+import { FORMULA_TOKENS, type FormulaToken } from './content-vocabulary';
 import type { HouseRulesConfig } from './ruleset-config';
 import { computeSpellLimits } from './spell-limits';
 import { carryLevelLabel, computeCarryLoad } from './encumbrance';
@@ -319,20 +320,26 @@ export function resolveFormulaVariables(
   const cantripDice = computeCantripDiceTier(totalLevel);
   const spellAttackBonus = spellOverrides?.attackBonus ?? profBonus + castingMod;
   const spellSaveDc = spellOverrides?.saveDc ?? 8 + profBonus + castingMod;
-  return formula
-    .replace(/(?<!\{)@spell_dc/gi, String(spellSaveDc))
-    .replace(/(?<!\{)@spell_atk/gi, String(spellAttackBonus))
-    .replace(/(?<!\{)@prof/gi, String(profBonus))
-    .replace(/(?<!\{)@mod/gi, String(modVal))
-    .replace(/(?<!\{)@spell/gi, String(castingMod))
-    .replace(/(?<!\{)@lvl/gi, String(totalLevel))
-    .replace(/(?<!\{)@cantrip/gi, String(cantripDice))
-    .replace(/(?<!\{)@str/gi, String(abilityMods.str))
-    .replace(/(?<!\{)@dex/gi, String(abilityMods.dex))
-    .replace(/(?<!\{)@con/gi, String(abilityMods.con))
-    .replace(/(?<!\{)@int/gi, String(abilityMods.int))
-    .replace(/(?<!\{)@wis/gi, String(abilityMods.wis))
-    .replace(/(?<!\{)@cha/gi, String(abilityMods.cha));
+  const values: Record<FormulaToken, number> = {
+    '@spell_dc': spellSaveDc,
+    '@spell_atk': spellAttackBonus,
+    '@prof': profBonus,
+    '@mod': modVal,
+    '@spell': castingMod,
+    '@lvl': totalLevel,
+    '@cantrip': cantripDice,
+    '@str': abilityMods.str,
+    '@dex': abilityMods.dex,
+    '@con': abilityMods.con,
+    '@int': abilityMods.int,
+    '@wis': abilityMods.wis,
+    '@cha': abilityMods.cha,
+  };
+  // FORMULA_TOKENS keeps longer tokens before the ones they start with (@spell_dc before @spell).
+  return FORMULA_TOKENS.reduce(
+    (text, token) => text.replace(new RegExp(`(?<!\\{)${token}`, 'gi'), String(values[token])),
+    formula
+  );
 }
 
 function evaluateSimpleMath(expr: string): number {
@@ -605,8 +612,11 @@ export function computeCharacterSheet(
     );
   });
 
-  const primaryCastingAbility: AbilityKey | null =
-    raw.classes.some(
+  // The first class that declares its casting ability wins; older sheets fall back to the class name.
+  const declaredCastingAbility = raw.classes.find((c) => c.spellcastingAbility)?.spellcastingAbility;
+  const primaryCastingAbility: AbilityKey | null = declaredCastingAbility
+    ? declaredCastingAbility
+    : raw.classes.some(
       (c) =>
         c.className.toLowerCase() === 'artificer' ||
         c.className.toLowerCase() === 'wizard' ||
@@ -639,6 +649,7 @@ export function computeCharacterSheet(
   };
 
   const isRangedWeaponItem = (item: CompendiumEntity, act: Activity): boolean => {
+    if (item.weapon) return item.weapon.ranged;
     const text = `${item.name} ${act.description ?? ''} ${item.entries.join(' ')}`.toLowerCase();
     return (
       text.includes('ammunition') ||
@@ -650,6 +661,7 @@ export function computeCharacterSheet(
   };
 
   const isTwoHandedWeapon = (item: CompendiumEntity, act: Activity): boolean => {
+    if (item.weapon) return item.weapon.properties.includes('two-handed');
     const text = `${act.description ?? ''} ${item.entries.join(' ')}`.toLowerCase();
     return text.includes('two-handed');
   };
@@ -659,6 +671,17 @@ export function computeCharacterSheet(
       const isWeaponAttack = item.category === 'weapon' && act.type === 'attack';
       const isRanged = isRangedWeaponItem(item, act);
       const isMeleeOneHanded = isWeaponAttack && !isRanged && !isTwoHandedWeapon(item, act);
+      // Finesse: the better of STR and DEX, and the activity records which one it used.
+      const usesFinesse = isWeaponAttack && Boolean(item.weapon?.properties.includes('finesse'));
+      const attackAbility: AbilityKey | undefined = usesFinesse
+        ? abilityModifiers.dex > abilityModifiers.str
+          ? 'dex'
+          : abilityModifiers.str > abilityModifiers.dex
+          ? 'str'
+          : act.attackAbility === 'str' || act.attackAbility === 'dex'
+          ? act.attackAbility
+          : 'str'
+        : act.attackAbility;
 
       const baseAttack = act.attackBonusFormula
         ? evaluateSimpleMath(
@@ -666,7 +689,7 @@ export function computeCharacterSheet(
               act.attackBonusFormula,
               abilityModifiers,
               profStat.final,
-              act.attackAbility,
+              attackAbility,
               castingMod,
               effectiveLevel,
               {
@@ -691,7 +714,7 @@ export function computeCharacterSheet(
               act.saveDcFormula,
               abilityModifiers,
               profStat.final,
-              act.attackAbility,
+              attackAbility,
               castingMod,
               effectiveLevel,
               {
@@ -711,7 +734,7 @@ export function computeCharacterSheet(
             act.damageFormula,
             abilityModifiers,
             profStat.final,
-            act.attackAbility,
+            attackAbility,
             castingMod,
             effectiveLevel
           )
@@ -728,11 +751,18 @@ export function computeCharacterSheet(
             act.description,
             abilityModifiers,
             profStat.final,
-            act.attackAbility,
+            attackAbility,
             castingMod,
             effectiveLevel
           )
         : undefined;
+      const versatileNote =
+        isWeaponAttack && item.weapon?.versatileDamage
+          ? `Versatile (two hands): ${item.weapon.versatileDamage}`
+          : undefined;
+      const resolvedDescriptionWithVersatile = versatileNote
+        ? [resolvedDescription, versatileNote].filter(Boolean).join(' ')
+        : resolvedDescription;
 
       const spellMeta =
         item.category === 'spell' &&
@@ -760,6 +790,9 @@ export function computeCharacterSheet(
 
       actionsByEconomy[targetEconomy].push({
         ...act,
+        ...(attackAbility ? { attackAbility } : {}),
+        ...(item.weapon && isWeaponAttack ? { weaponRanged: item.weapon.ranged } : {}),
+        ...(item.weapon?.versatileDamage && isWeaponAttack ? { versatileDamage: item.weapon.versatileDamage } : {}),
         actionEconomy: targetEconomy,
         parentItemId: item.id,
         parentItemName: displayItemName(item),
@@ -771,7 +804,7 @@ export function computeCharacterSheet(
         computedAttackBonus: resolvedAttack,
         computedSaveDc: resolvedDc,
         computedDamage: resolvedDamage,
-        resolvedDescription,
+        resolvedDescription: resolvedDescriptionWithVersatile,
       });
     }
   }

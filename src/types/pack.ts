@@ -31,6 +31,8 @@ export interface PackClassDef {
   hitDie: 6 | 8 | 10 | 12;
   /** Slot progression for the sheet's spell slots. Default `none`. */
   casterProgression?: 'none' | 'full' | 'half' | 'half_up' | 'third' | 'pact';
+  /** Ability the class casts with (spell DC and attack). */
+  spellcastingAbility?: AbilityKey;
   primaryAbility?: AbilityKey;
   saveProficiencies?: AbilityKey[];
   /** Skill list the player picks from; the first `choose` are ticked on a new character. */

@@ -53,6 +53,8 @@ export interface LevelUpPlanInput {
   className: string;
   hitDie: 6 | 8 | 10 | 12;
   casterProgression: ClassLevel['casterProgression'];
+  /** Ability the class casts with; stamped on the sheet (older saves get it on their next level-up). */
+  spellcastingAbility?: AbilityKey;
   hpGain: number;
   subclassName?: string;
   applySubclassGrants?: boolean;

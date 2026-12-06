@@ -915,6 +915,9 @@ export function useCharacterActions(core: StoreCore) {
                     ...c,
                     level: Math.min(20, c.level + 1),
                     subclassName: input.subclassName?.trim() || c.subclassName,
+                    ...(!c.spellcastingAbility && input.spellcastingAbility
+                      ? { spellcastingAbility: input.spellcastingAbility }
+                      : {}),
                   }
                 : c
             )
@@ -926,6 +929,7 @@ export function useCharacterActions(core: StoreCore) {
                 level: 1,
                 hitDie: input.hitDie,
                 casterProgression: input.casterProgression,
+                ...(input.spellcastingAbility ? { spellcastingAbility: input.spellcastingAbility } : {}),
               },
             ];
 

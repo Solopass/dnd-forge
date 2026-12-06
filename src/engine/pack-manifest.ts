@@ -137,6 +137,14 @@ export function parsePackClasses(raw: unknown, errors: string[]): PackClassDef[]
         ok = false;
       }
     }
+    let spellcastingAbility: AbilityKey | undefined;
+    if (o.spellcastingAbility !== undefined) {
+      if (isAbilityKey(o.spellcastingAbility)) spellcastingAbility = o.spellcastingAbility;
+      else {
+        errors.push(`${where}: "spellcastingAbility" must be one of ${ABILITY_KEYS.join(', ')}.`);
+        ok = false;
+      }
+    }
     let primaryAbility: AbilityKey | undefined;
     if (o.primaryAbility !== undefined) {
       if (isAbilityKey(o.primaryAbility)) primaryAbility = o.primaryAbility;
@@ -234,6 +242,7 @@ export function parsePackClasses(raw: unknown, errors: string[]): PackClassDef[]
       name,
       hitDie,
       ...(casterProgression ? { casterProgression } : {}),
+      ...(spellcastingAbility ? { spellcastingAbility } : {}),
       ...(primaryAbility ? { primaryAbility } : {}),
       ...(saveProficiencies ? { saveProficiencies } : {}),
       ...(skills ? { skills } : {}),

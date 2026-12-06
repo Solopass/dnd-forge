@@ -26,6 +26,8 @@ export interface ClassDefinition {
   className: string;
   hitDie: 6 | 8 | 10 | 12;
   casterProgression: ClassLevel['casterProgression'];
+  /** Ability the class casts with; stamped on the sheet's `ClassLevel`. */
+  spellcastingAbility?: AbilityKey;
   primaryAbility: AbilityKey;
   saveProficiencies: AbilityKey[];
   recommendedArray: Record<AbilityKey, number>;
@@ -132,6 +134,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Artificer',
     hitDie: 8,
     casterProgression: 'half_up',
+    spellcastingAbility: 'int',
     primaryAbility: 'int',
     saveProficiencies: ['con', 'int'],
     recommendedArray: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
@@ -170,6 +173,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Bard',
     hitDie: 8,
     casterProgression: 'full',
+    spellcastingAbility: 'cha',
     primaryAbility: 'cha',
     saveProficiencies: ['dex', 'cha'],
     recommendedArray: { str: 8, dex: 14, con: 13, int: 10, wis: 12, cha: 15 },
@@ -213,6 +217,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Cleric',
     hitDie: 8,
     casterProgression: 'full',
+    spellcastingAbility: 'wis',
     primaryAbility: 'wis',
     saveProficiencies: ['wis', 'cha'],
     recommendedArray: { str: 13, dex: 10, con: 14, int: 8, wis: 15, cha: 12 },
@@ -233,6 +238,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Druid',
     hitDie: 8,
     casterProgression: 'full',
+    spellcastingAbility: 'wis',
     primaryAbility: 'wis',
     saveProficiencies: ['int', 'wis'],
     recommendedArray: { str: 8, dex: 13, con: 14, int: 12, wis: 15, cha: 10 },
@@ -296,6 +302,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Paladin',
     hitDie: 10,
     casterProgression: 'half',
+    spellcastingAbility: 'cha',
     primaryAbility: 'str',
     saveProficiencies: ['wis', 'cha'],
     recommendedArray: { str: 15, dex: 10, con: 13, int: 8, wis: 12, cha: 14 },
@@ -320,6 +327,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Ranger',
     hitDie: 10,
     casterProgression: 'half',
+    spellcastingAbility: 'wis',
     primaryAbility: 'dex',
     saveProficiencies: ['str', 'dex'],
     recommendedArray: { str: 10, dex: 15, con: 13, int: 8, wis: 14, cha: 12 },
@@ -351,6 +359,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Sorcerer',
     hitDie: 6,
     casterProgression: 'full',
+    spellcastingAbility: 'cha',
     primaryAbility: 'cha',
     saveProficiencies: ['con', 'cha'],
     recommendedArray: { str: 8, dex: 13, con: 14, int: 10, wis: 12, cha: 15 },
@@ -369,6 +378,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Warlock',
     hitDie: 8,
     casterProgression: 'pact',
+    spellcastingAbility: 'cha',
     primaryAbility: 'cha',
     saveProficiencies: ['wis', 'cha'],
     recommendedArray: { str: 8, dex: 13, con: 14, int: 12, wis: 10, cha: 15 },
@@ -384,6 +394,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     className: 'Wizard',
     hitDie: 6,
     casterProgression: 'full',
+    spellcastingAbility: 'int',
     primaryAbility: 'int',
     saveProficiencies: ['int', 'wis'],
     recommendedArray: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
@@ -435,6 +446,7 @@ export function packClassToDefinition(def: PackClassDef): ClassDefinition {
     className: def.name,
     hitDie: def.hitDie,
     casterProgression: def.casterProgression ?? 'none',
+    ...(def.spellcastingAbility ? { spellcastingAbility: def.spellcastingAbility } : {}),
     primaryAbility: primary,
     saveProficiencies: [...(def.saveProficiencies ?? [])],
     recommendedArray: defaultArrayFor(primary),
@@ -955,6 +967,7 @@ export function buildCharacterFromPreset(
       level,
       hitDie: classDef.hitDie,
       casterProgression: classDef.casterProgression,
+      ...(classDef.spellcastingAbility ? { spellcastingAbility: classDef.spellcastingAbility } : {}),
     },
   ];
   char.baseAbilities = input.baseAbilities ? { ...input.baseAbilities } : { ...classDef.recommendedArray };

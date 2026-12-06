@@ -1,4 +1,5 @@
 import { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from './core';
+import type { WeaponKind, WeaponProperty } from '../engine/content-vocabulary';
 
 export type ActivityType = 'attack' | 'save' | 'heal' | 'summon' | 'utility';
 
@@ -71,6 +72,17 @@ export interface MonsterStatMeta {
   traits?: string[];
 }
 
+/** Weapon rules as data (weapon items): the resolver reads these instead of guessing from the name or text. */
+export interface WeaponData {
+  kind: WeaponKind;
+  ranged: boolean;
+  properties: WeaponProperty[];
+  /** Ranged or thrown range in feet. */
+  range?: { normal: number; long: number };
+  /** Damage when wielded with two hands (versatile), e.g. "1d10". */
+  versatileDamage?: string;
+}
+
 export interface CompendiumEntity {
   id: string;
   name: string;
@@ -103,6 +115,7 @@ export interface CompendiumEntity {
   weight?: number;
   container?: string;
   weaponMastery?: WeaponMastery;
+  weapon?: WeaponData;
   monsterMeta?: MonsterStatMeta;
   modifiers?: PassiveModifierRule[];
   activities: Activity[];

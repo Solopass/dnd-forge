@@ -78,6 +78,16 @@ describe('dedupeCompendium (audit C3)', () => {
     expect(out2[0]!.alsoIn).toEqual(['Free5e', 'SRD 5.1']);
   });
 
+  it('the folded winner picks up weapon data from a twin', () => {
+    const data = { kind: 'martial' as const, ranged: false, properties: ['finesse' as const] };
+    const hand = ent('custom-rapier', 'Rapier', 'My Book', { category: 'weapon' });
+    const srd = ent('srd14-wpn-rapier', 'Rapier', 'SRD 5.1', { category: 'weapon', weapon: data });
+    const out = dedupeCompendium([hand, srd]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.id).toBe('custom-rapier');
+    expect(out[0]!.weapon).toEqual(data);
+  });
+
   it('normalizes diacritics and punctuation, and repairs a bad priority list', () => {
     expect(normalizeEntityName('Drägon’s  Breath!')).toBe('dragonsbreath');
     expect(sanitizeSourcePriority(['srd2014', 'junk', 'srd2014'])).toEqual(['srd2014', 'mine', 'srd2024', 'free5e']);

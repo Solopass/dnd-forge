@@ -108,7 +108,9 @@ export function planActivityRoll(
   const barbLevel = classes.find((c) => c.className.toLowerCase() === 'barbarian')?.level ?? 0;
   const rageBonus = barbLevel >= 16 ? 4 : barbLevel >= 9 ? 3 : 2;
   const isMeleeWeaponAttack =
-    activity.type === 'attack' && !activity.spellMeta && !RANGED_WEAPON.test(activity.name);
+    activity.type === 'attack' &&
+    !activity.spellMeta &&
+    (activity.weaponRanged !== undefined ? !activity.weaponRanged : !RANGED_WEAPON.test(activity.name));
   const sneakDice = Math.max(1, Math.ceil((rogueLevel > 0 ? rogueLevel : sheet.totalLevel) / 2));
   const rage = opts.rage === true;
   const sneak = opts.sneakAttack === true;

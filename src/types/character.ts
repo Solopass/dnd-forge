@@ -17,6 +17,8 @@ export interface ClassLevel {
   level: number;
   hitDie: 6 | 8 | 10 | 12;
   casterProgression: 'full' | 'half' | 'half_up' | 'third' | 'pact' | 'none';
+  /** Ability this class casts with. Absent on older saves: the resolver then falls back to the class name. */
+  spellcastingAbility?: AbilityKey;
 }
 
 export interface ResourcePool {
@@ -154,6 +156,10 @@ export interface ResolvedActivity extends Activity {
   parentItemId: string;
   parentItemName: string;
   weaponMastery?: WeaponMastery;
+  /** True when the parent item is a ranged weapon (from `item.weapon`, else a name/text guess). */
+  weaponRanged?: boolean;
+  /** Versatile weapons: damage when used with two hands. */
+  versatileDamage?: string;
   concentration: boolean;
   ritual?: boolean;
   spellMeta?: {

@@ -12,7 +12,11 @@ const SKILLS: SkillKey[] = [
 ];
 
 /** Optional class lookup (pass `getClassDefinition`); kept as a parameter so this file never imports classes.ts (import cycle through srd-packs). */
-export type ClassLookup = (className: string) => { hitDie: 6 | 8 | 10 | 12; casterProgression: RawCharacterState['classes'][number]['casterProgression'] } | undefined;
+export type ClassLookup = (className: string) => {
+  hitDie: 6 | 8 | 10 | 12;
+  casterProgression: RawCharacterState['classes'][number]['casterProgression'];
+  spellcastingAbility?: AbilityKey;
+} | undefined;
 
 export interface IncomingCharacterResult {
   character: RawCharacterState | null;
@@ -88,6 +92,7 @@ export function normalizeIncomingCharacter(
       const hitDie = parseHitDie(c.hitDie) ?? def?.hitDie ?? null;
       if (!hitDie) problems.push(`class ${className || i + 1} needs a hit die (d6, d8, d10 or d12)`);
       const sub = c.subclassName ?? c.subclass;
+      const spellAbility = ABILITIES.find((k) => k === c.spellcastingAbility) ?? def?.spellcastingAbility;
       if (className && Number.isInteger(level) && hitDie) {
         classes.push({
           className,
@@ -95,6 +100,7 @@ export function normalizeIncomingCharacter(
           level,
           hitDie,
           casterProgression: (c.casterProgression as RawCharacterState['classes'][number]['casterProgression']) ?? def?.casterProgression ?? 'none',
+          ...(spellAbility ? { spellcastingAbility: spellAbility } : {}),
         });
       }
     });

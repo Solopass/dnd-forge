@@ -101,6 +101,7 @@ export function LevelUpModal({
   const newClassLevel = (existingEntry?.level ?? 0) + 1;
   const hitDie = existingEntry?.hitDie ?? classDef?.hitDie ?? 8;
   const casterProg = existingEntry?.casterProgression ?? classDef?.casterProgression ?? 'none';
+  const spellAbility = existingEntry?.spellcastingAbility ?? classDef?.spellcastingAbility;
 
   const showAsi = isAsiLevel(selectedClass, newClassLevel);
   const allPackEntities = useMemo(() => {
@@ -188,8 +189,17 @@ export function LevelUpModal({
         ? character.classes.map((c) =>
             c.className.toLowerCase() === selectedClass.toLowerCase() ? { ...c, level: c.level + 1 } : c
           )
-        : [...character.classes, { className: selectedClass, level: 1, hitDie, casterProgression: casterProg }],
-    [existingEntry, character.classes, selectedClass, hitDie, casterProg]
+        : [
+            ...character.classes,
+            {
+              className: selectedClass,
+              level: 1,
+              hitDie,
+              casterProgression: casterProg,
+              ...(spellAbility ? { spellcastingAbility: spellAbility } : {}),
+            },
+          ],
+    [existingEntry, character.classes, selectedClass, hitDie, casterProg, spellAbility]
   );
 
   const maxNewSpellLevel = useMemo(() => {
@@ -310,6 +320,7 @@ export function LevelUpModal({
       className: classDef?.className ?? selectedClass,
       hitDie,
       casterProgression: casterProg,
+      spellcastingAbility: spellAbility,
       hpGain: finalHpGain,
       subclassName: effectiveSub || undefined,
       applySubclassGrants: needsSubclassPrompt && Boolean(effectiveSub) && applyGrants,

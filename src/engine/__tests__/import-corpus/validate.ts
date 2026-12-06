@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import type { CompendiumEntity } from '../../../types/compendium';
+import { isWeaponProperty } from '../../content-vocabulary';
 
 const FORMULA = /^[+-]?(?:\d*d\d+(?:k[hl]\d+)?|\d+|@\w+)(?:[+-](?:\d*d\d+(?:k[hl]\d+)?|\d+|@\w+))*$/;
 const CATEGORIES = ['weapon', 'armor', 'shield', 'gear', 'spell', 'feature', 'feat', 'infusion', 'monster', 'background', 'species'];
@@ -25,6 +26,14 @@ export function expectValidEntity(e: CompendiumEntity): void {
     expect(Number.isFinite(e.monsterMeta?.ac)).toBe(true);
     expect(Number.isFinite(e.monsterMeta?.hp)).toBe(true);
     expect(Number.isFinite(e.monsterMeta?.dexModifier)).toBe(true);
+  }
+  if (e.weapon) {
+    expect(e.category).toBe('weapon');
+    expect(['simple', 'martial']).toContain(e.weapon.kind);
+    expect(typeof e.weapon.ranged).toBe('boolean');
+    for (const p of e.weapon.properties) expect(isWeaponProperty(p)).toBe(true);
+    if (e.weapon.range) expect(e.weapon.range.long).toBeGreaterThanOrEqual(e.weapon.range.normal);
+    if (e.weapon.versatileDamage !== undefined) expect(e.weapon.versatileDamage).toMatch(/^\d+d\d+(?:[+-]\d+)?$/);
   }
   if (e.monsterMeta?.cr !== undefined) expect(e.monsterMeta.cr).toMatch(/^(?:1\/8|1\/4|1\/2|\d+)$/);
   const ids = new Set<string>();

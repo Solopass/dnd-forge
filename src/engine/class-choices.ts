@@ -39,7 +39,7 @@ const GAINS: Record<ChoiceKind, Record<string, RulesetGains>> = {
   },
   invocation: {
     // Invocations Known column. 2014: 2,2,3,3,4,4,5,5,6,6,6,7,7,7,8... gains at 2,5,7,9,12,15,18.
-    // 2024: 1 at level 1 (SRD 5.2 text), then the Warlock table: 3,3,3,5,5,6,6,7,7,7,8... (needs a check against SRD text).
+    // 2024: 1 at level 1 (SRD 5.2 text), then the Warlock table: 3,3,3,5,5,6,6,7,7,7,8,8,8,9,9,9,10 (checked against the SRD 5.2 table).
     warlock: {
       '2014': { 2: 2, 5: 1, 7: 1, 9: 1, 12: 1, 15: 1, 18: 1 },
       '2024': { 1: 1, 2: 2, 5: 2, 7: 1, 9: 1, 12: 1, 15: 1, 18: 1 },
@@ -48,7 +48,8 @@ const GAINS: Record<ChoiceKind, Record<string, RulesetGains>> = {
   expertise: {
     rogue: SAME({ 1: 2, 6: 2 }),
     bard: { '2014': { 3: 2, 10: 2 }, '2024': { 2: 2, 9: 2 } },
-    ranger: { '2014': {}, '2024': { 9: 2 } },
+    // 2024: Deft Explorer gives one Expertise at level 2, then two more at level 9 (SRD 5.2 text).
+    ranger: { '2014': {}, '2024': { 2: 1, 9: 2 } },
   },
 };
 

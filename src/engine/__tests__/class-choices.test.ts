@@ -44,13 +44,15 @@ describe('class choice slots', () => {
     expect([1, 2, 5, 7, 9, 12, 15, 18].map((l) => total(l, '2024'))).toEqual([1, 3, 5, 6, 7, 8, 9, 10]);
   });
 
-  it('expertise: rogue 1/6, bard 3/10 (2014) or 2/9 (2024), ranger 9 (2024 only)', () => {
+  it('expertise: rogue 1/6, bard 3/10 (2014) or 2/9 (2024), ranger 2 and 9 (2024 only)', () => {
     expect(countAt('Rogue', 1, '2014', 'expertise')).toBe(2);
     expect(countAt('Rogue', 6, '2024', 'expertise')).toBe(2);
     expect(countAt('Bard', 3, '2014', 'expertise')).toBe(2);
     expect(countAt('Bard', 2, '2014', 'expertise')).toBe(0);
     expect(countAt('Bard', 2, '2024', 'expertise')).toBe(2);
     expect(countAt('Ranger', 9, '2024', 'expertise')).toBe(2);
+    expect(countAt('Ranger', 2, '2024', 'expertise')).toBe(1);
+    expect(countAt('Ranger', 2, '2014', 'expertise')).toBe(0);
     expect(countAt('Ranger', 9, '2014', 'expertise')).toBe(0);
   });
 

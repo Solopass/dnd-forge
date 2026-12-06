@@ -6,11 +6,8 @@
   "ruleset": "2014",
   "modifiers": [
     {
-      "id": "mod-ar-hp",
-      "target": "maxHp",
-      "operation": "add",
-      "value": 10,
-      "sourceLabel": "Arcane Resilience"
+      "target": "ac.bonus",
+      "value": 1
     }
   ],
   "activities": [
@@ -24,5 +21,5 @@
       "description": "Channel reserve magic to regain 1d8 + PB HP."
     }
   ],
-  "entries": ["Increases maximum HP by 10 and grants a bonus action self-heal."]
+  "entries": ["Increases AC by 1 and grants a bonus action self-heal."]
 }

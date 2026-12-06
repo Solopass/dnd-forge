@@ -1,5 +1,5 @@
 import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta, WeaponData } from '../types/compendium';
-import { WEAPON_KINDS, WEAPON_PROPERTIES, isWeaponProperty, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import { MODIFIER_CONDITIONS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isWeaponProperty, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
 import { pickImageRef, sanitizeArtCredit } from './image-ref';
@@ -325,7 +325,7 @@ function abilityOf(v: unknown): AbilityKey | undefined {
   return (ABILITIES as readonly string[]).includes(t) && /^(str|dex|con|int|wis|cha)/.test(v.trim().toLowerCase()) ? (t as AbilityKey) : undefined;
 }
 
-function sanitizeActivity(raw: unknown, index: number, entityId: string, entityName: string, used: Set<string>, notes: string[]): Activity | null {
+function sanitizeActivity(raw: unknown, index: number, entityId: string, entityName: string, used: Set<string>, notes: string[], checkDamageType = true): Activity | null {
   if (!isObj(raw)) {
     notes.push(`activity #${index + 1} is not an object: removed`);
     return null;
@@ -356,6 +356,8 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
     const value = raw[key];
     if (value === undefined || value === null || value === '') continue;
     const res = normalizeFormula(value);
+    const unknown = unknownFormulaTokens(String(value));
+    if (unknown.length > 0) notes.push(`activity "${name}": ${key} has unknown token ${[...new Set(unknown)].join(', ')} (the sheet does not replace it)`);
     if (res.kind === 'invalid') {
       notes.push(`activity "${name}": ${key} removed (${res.note})`);
     } else {
@@ -371,7 +373,11 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
     else notes.push(`activity "${name}": ${key} "${String(value).slice(0, 20)}" is not an ability: removed`);
   }
   const dmgType = str(raw.damageType, 60);
-  if (dmgType) act.damageType = dmgType;
+  if (dmgType) {
+    act.damageType = dmgType;
+    // monster actions may name an effect ("restrained"), so only items and spells are checked
+    if (checkDamageType && !isKnownDamageType(dmgType)) notes.push(`activity "${name}": damage type "${dmgType.slice(0, 30)}" is not a known damage type`);
+  }
   const summon = str(raw.summonTemplateId, MAX_ID_LENGTH);
   if (summon) act.summonTemplateId = summon;
   if (typeof raw.description === 'string' && raw.description.trim()) act.description = cleanText(raw.description).slice(0, MAX_ENTRY_LENGTH);
@@ -699,6 +705,14 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
       const value = isObj(m) ? toNumber(m.value) : undefined;
       if (isObj(m) && target && value) {
         const condition = str(m.condition, 200);
+        if (!isKnownModifierTarget(target)) {
+          notes.push(`modifier target "${target.slice(0, 40)}" is unknown: modifier removed`);
+          continue;
+        }
+        if (condition && !isKnownModifierCondition(condition)) {
+          notes.push(`modifier condition "${condition.slice(0, 40)}" is unknown: modifier removed (allowed: ${MODIFIER_CONDITIONS.join(', ')})`);
+          continue;
+        }
         mods.push({ target, value: value.n, ...(condition ? { condition } : {}) });
       } else notes.push('a modifier without target and number was removed');
     }
@@ -719,7 +733,7 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
       if (raw.activities.length > MAX_ACTIVITIES) notes.push(`more than ${MAX_ACTIVITIES} activities: the rest was dropped`);
       const used = new Set<string>();
       raw.activities.slice(0, MAX_ACTIVITIES).forEach((a, i) => {
-        const act = sanitizeActivity(a, i, id, name, used, notes);
+        const act = sanitizeActivity(a, i, id, name, used, notes, category !== 'monster');
         if (act) entity.activities.push(act);
       });
     } else {

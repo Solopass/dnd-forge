@@ -271,6 +271,139 @@ An unknown class on a sheet (a pack that is not installed) no longer turns into 
 - **The pack doctor** (`bun run content:validate --pack <dir>`) reports a table with no rows, a bad formula, a deck with no cards or a duplicate id as a `pack.json` problem (the pack would not install), and warns when a table's weights do not fill its formula.
 - Homebrew tables and decks made in the app are not in a pack: they are kept in the app's local records `my-roll-tables` and `my-decks`, which the Packs list hides, and they are part of backups.
 
+## Fields and allowed values
+
+The app reads a fixed set of values. A value outside the set is not an error (the entry is kept), but it does nothing, so the import preview and `content:validate` report it. The lists below are the same ones the app uses (`src/engine/content-vocabulary.ts`); a test keeps this section in step with them.
+
+### Formula tokens
+
+Formulas (`attackBonusFormula`, `saveDcFormula`, `damageFormula`, `upcastDicePerLevel`) are dice math with `@tokens`. The sheet replaces each token with a number before rolling. A token is matched by its start, so `@cantripd10` is `@cantrip` followed by `d10`.
+
+| Token | Meaning |
+|---|---|
+| `@spell_dc` | The character's spell save DC. |
+| `@spell_atk` | The character's spell attack bonus. |
+| `@prof` | Proficiency bonus. |
+| `@mod` | The ability modifier the activity uses (`attackAbility`; for a finesse weapon the better of STR and DEX). |
+| `@spell` | The spellcasting ability modifier. |
+| `@lvl` | Total character level. |
+| `@cantrip` | Cantrip dice tier: 1, 2, 3 or 4 at levels 1, 5, 11 and 17. |
+| `@str` `@dex` `@con` `@int` `@wis` `@cha` | One ability modifier. |
+
+Examples: weapon attack `@mod+@prof`; weapon damage `1d8+@mod`; save DC `8+@prof+@spell`; cantrip damage `@cantripd10`; healing `1d8 + @spell`; spell attack `@spell_atk`. `upcastDicePerLevel` is plain dice added per slot level above the spell's level: `1d6`.
+
+### Modifier targets and conditions
+
+`modifiers` is a list of `{ "target", "value", "condition"? }`. An unknown target or condition is dropped on import, with a note.
+
+| Target | Effect |
+|---|---|
+| `ac.bonus` | Adds to AC. |
+| `save.all` | Adds to every saving throw. |
+| `speed.walk` | Adds to walking speed (feet). |
+| `initiative` | Adds to initiative. |
+| `attack.all` | Adds to every attack roll. |
+| `attack.ranged` | Adds to ranged weapon attack rolls. |
+| `damage.melee` | Adds to melee weapon damage. |
+| `spell.attack` | Adds to spell attack rolls. |
+| `spell.dc` | Adds to spell save DCs. |
+| `check.all` | Adds to every ability check. |
+| `crit.threshold` | The natural roll a weapon attack crits on: `value` 19 means 19-20 (the lowest value wins). |
+| `ability.<key>.min` | Your score is at least `value` (for example `ability.str.min` with 19). `<key>` is `str`, `dex`, `con`, `int`, `wis` or `cha`. |
+
+Conditions: `wearing_armor` (applies only while armor is worn) and `unarmored_no_shield` (only with no armor and no shield). A modifier with an unknown condition is removed, because it would otherwise apply all the time.
+
+```json
+{ "id": "my-pack:ring-of-guard", "name": "Ring of Guard", "category": "gear", "modifiers": [{ "target": "ac.bonus", "value": 1 }, { "target": "save.all", "value": 1, "condition": "wearing_armor" }], "activities": [], "entries": ["A plain silver ring."] }
+```
+
+### Damage types
+
+`damageType` is one of: `acid`, `bludgeoning`, `cold`, `fire`, `force`, `lightning`, `necrotic`, `piercing`, `poison`, `psychic`, `radiant`, `slashing`, `thunder`, and `healing` (for heal activities). Two types may be joined with `+`, `,` or `and` (`piercing + acid`, used by monster bites). Monster actions are not checked.
+
+### Weapons (`weapon`)
+
+A weapon entry (`category: "weapon"`) carries its rules in `weapon`. Without it the sheet guesses ranged and two-handed from the name and text.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `simple` or `martial`. |
+| `ranged` | `true` for a ranged weapon (uses DEX). |
+| `properties` | Any of `ammunition`, `finesse`, `heavy`, `light`, `loading`, `reach`, `special`, `thrown`, `two-handed`, `versatile`. A `finesse` weapon uses the better of STR and DEX. |
+| `range` | Optional `{ "normal": 80, "long": 320 }` in feet (ranged or thrown). |
+| `versatileDamage` | Optional dice used when held in two hands, such as `1d10`. |
+
+```json
+{
+  "id": "my-pack:warden-spear",
+  "name": "Warden Spear",
+  "category": "weapon",
+  "weapon": { "kind": "simple", "ranged": false, "properties": ["thrown", "versatile"], "range": { "normal": 20, "long": 60 }, "versatileDamage": "1d8" },
+  "activities": [{ "id": "act-warden-spear", "name": "Warden Spear", "type": "attack", "actionEconomy": "action", "attackAbility": "str", "attackBonusFormula": "@mod+@prof", "damageFormula": "1d6+@mod", "damageType": "piercing" }],
+  "entries": ["A balanced spear."]
+}
+```
+
+### Armor and shields
+
+Armor (`category: "armor"`) has `acFormula`: `{ "base": 14, "dexCap": 2 }` is 14 + DEX modifier up to 2. `dexCap` is `null` for no cap (light armor) and `0` for none (heavy armor). A shield (`category: "shield"`) has `acFlatBonus`, for example `2`, and no `acFormula`.
+
+```json
+{ "id": "my-pack:reef-mail", "name": "Reef Mail", "category": "armor", "acFormula": { "base": 14, "dexCap": 2 }, "activities": [], "entries": ["Medium armor."] }
+```
+
+```json
+{ "id": "my-pack:reef-shield", "name": "Reef Shield", "category": "shield", "acFlatBonus": 2, "activities": [], "entries": ["A shield."] }
+```
+
+### Activity types
+
+| Type | Use it when | Needs |
+|---|---|---|
+| `attack` | The player rolls to hit (weapon or spell attack). | `attackBonusFormula`; usually `damageFormula` and `damageType`. |
+| `save` | A target rolls a saving throw. | `saveAbility` and `saveDcFormula`. |
+| `heal` | The text says a creature regains hit points. | `damageFormula` (with `@spell` when the text adds the spellcasting modifier), `damageType: "healing"`. |
+| `summon` | The effect creates a creature. | |
+| `utility` | Anything else (no roll, or a roll with no damage). | |
+
+A spell that deals damage and names a saving throw or a spell attack should not be `utility`. A `heal` whose text never says a creature regains hit points is reported as `activity-type-mismatch`.
+
+### Resource pool ids (`resourceCost.poolId`)
+
+- `spell_slot_1` to `spell_slot_9`: a spell slot of that level.
+- `pact_slot`: a Pact Magic slot.
+- Class pools the app creates: `auto_class_action_surge`, `auto_class_arcane_recovery`, `auto_class_bardic_insp`, `auto_class_blood_maledict`, `auto_class_channel_divinity`, `auto_class_defensive_field`, `auto_class_ki`, `auto_class_lay_on_hands`, `auto_class_pact_magic`, `auto_class_rage`, `auto_class_second_wind`, `auto_class_sorcery_points`, `auto_class_wild_shape`.
+- Pools a pack's own `classes` or `subclasses` declare in `resourcePools` (their `id`).
+
+### Class `spellcastingAbility`
+
+A class in `pack.json` may set `spellcastingAbility` to `str`, `dex`, `con`, `int`, `wis` or `cha` (see Classes above). It sets the ability behind `@spell`, the spell save DC and the spell attack bonus.
+
+### Quality codes
+
+`content:validate`, `content:report` and the Gaps tab use these codes. They are warnings, not errors.
+
+| Code | Meaning |
+|---|---|
+| `unknown-modifier-target` | A modifier target or condition the sheet does not read. |
+| `unknown-formula-token` | An `@token` in a formula that the sheet does not replace. |
+| `damage-no-type` | An activity has damage but no `damageType`. |
+| `cantrip-no-scaling` | The cantrip text scales damage by level, but the formula is fixed (use `@cantripd10`). |
+| `heal-no-mod` | The healing text adds the spellcasting modifier, but the formula has no `@spell` or `@mod`. |
+| `activity-type-mismatch` | A heal that never says hit points are regained, or a damaging save/attack spell typed `utility`. |
+| `spell-no-upcast` | The text adds dice at higher spell levels, but no activity has `upcastDicePerLevel`. |
+| `weapon-no-properties` | A weapon has no `weapon` data. |
+| `weapon-no-damage` | A weapon has no damage formula. |
+| `armor-no-ac` | Armor has neither `acFormula` nor `acFlatBonus`. |
+| `spell-no-level`, `spell-no-classes`, `spell-no-components`, `spell-no-range`, `spell-no-duration`, `spell-no-casting-time`, `spell-no-activity` | A spell field is missing (`spell-no-activity`: no cast button). |
+| `monster-no-stats`, `monster-no-ac`, `monster-no-hp`, `monster-no-cr`, `monster-no-size`, `monster-no-speed`, `monster-no-senses`, `monster-no-saves`, `monster-no-actions` | A monster field is missing. |
+| `item-no-weight` | Weight is missing. |
+| `no-description` | The description is empty. |
+| `no-image` | No image. |
+| `bad-dice` | A dice expression that is not clean. |
+| `leftover-tags` | Leftover `{@...}` formatting tags in the text. |
+| `name-ocr` | The name looks OCR-damaged. |
+
 ## Finding and filling gaps
 
 ```
@@ -279,7 +412,7 @@ bun run content:patch --pack path/to/pack patches.json [--dry-run]
 bun run content:apply-fixes --pack path/to/pack fixes.json [--dry-run]
 ```
 
-`content:gaps` prints one short line per gap (`id | category | name | code | the few fields that help`), 60 lines by default with a "N more" count. Codes: `spell-no-classes`, `spell-no-activity`, `item-no-weight`, `no-image`.
+`content:gaps` prints one short line per gap (`id | category | name | code | the few fields that help`), 60 lines by default with a "N more" count. Codes: `spell-no-classes`, `spell-no-activity`, `item-no-weight`, `no-image`, plus the ones listed under Quality codes in "Fields and allowed values".
 
 `content:patch` takes a patch map `{ "<entity id>": { "weight": 1 } }` (field names or `monsterMeta.<k>` / `activities.<id>.<k>` paths; `null` removes a field; `"spellLists"` merges into `pack.json`). Each entry is checked the way an import would check it: bad paths, unknown ids, values the import would drop and entries that would be rejected are refused with a reason, and nothing is changed for them. Files keep their formatting (indent, line endings, final newline); files holding one entity or an array both work. It prints at most 10 lines: applied, rejected, and the average quality score before and after. `--dry-run` writes nothing.
 

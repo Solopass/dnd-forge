@@ -89,8 +89,14 @@ export const DAMAGE_TYPES = [
 /** Damage types plus `healing` (heal activities). */
 export const ACTIVITY_DAMAGE_TYPES: readonly string[] = [...DAMAGE_TYPES, 'healing'];
 
+/** A damage type may name two types joined by "+", "," or "and" ("piercing + acid", for monster bites). */
+function splitDamageTypes(type: string): string[] {
+  return type.split(/\s*(?:\+|,|\band\b)\s*/i);
+}
+
 export function isKnownDamageType(type: string): boolean {
-  return ACTIVITY_DAMAGE_TYPES.includes(type.trim().toLowerCase());
+  const parts = splitDamageTypes(type).map((p) => p.trim().toLowerCase());
+  return parts.length > 0 && parts.every((p) => ACTIVITY_DAMAGE_TYPES.includes(p));
 }
 
 export const WEAPON_PROPERTIES = [

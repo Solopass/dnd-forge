@@ -75,8 +75,12 @@ Rules:
 - ITEM / WEAPON / ARMOR (save to src/custom-content/items/<slug>.json):
   category must be one of: "weapon" | "armor" | "shield" | "gear"
   For weapons include activities[0] with type "attack", attackBonusFormula "@mod+@prof", attackAbility "str"|"dex", damageFormula "1d8+@mod", damageType "...". Optional "weaponMastery": "Cleave"|"Graze"|"Nick"|"Push"|"Sap"|"Slow"|"Topple"|"Vex".
+  Also include "weapon": { "kind": "simple"|"martial", "ranged": false, "properties": [...], "range": { "normal": 20, "long": 60 } (thrown or ranged only), "versatileDamage": "1d10" (versatile only) }. properties: ammunition, finesse, heavy, light, loading, reach, special, thrown, two-handed, versatile. A finesse weapon uses the better of STR and DEX.
+  damageType: acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder (healing for heals).
+  Formula tokens: @spell_dc @spell_atk @prof @mod @spell @lvl @cantrip @str @dex @con @int @wis @cha. Nothing else is replaced.
+  Modifier targets: ac.bonus, save.all, speed.walk, initiative, attack.all, attack.ranged, damage.melee, spell.attack, spell.dc, check.all, crit.threshold, ability.<str|dex|con|int|wis|cha>.min. Conditions: wearing_armor, unarmored_no_shield.
   For armor include "acFormula": { "base": 14, "dexCap": 2 } (dexCap: null for light, 2 for medium, 0 for heavy).
-  For shields or +AC items include "acFlatBonus": 2.
+  For shields use "category": "shield" and "acFlatBonus": 2 (no acFormula). Armor example: "acFormula": { "base": 14, "dexCap": 2 }.
 
 - SPELL (save to src/custom-content/spells/<slug>.json):
   {

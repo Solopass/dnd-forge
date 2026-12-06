@@ -9,6 +9,7 @@
   "requiresAttunement": true,
   "rarity": "Rare",
   "weaponMastery": "Sap",
+  "weapon": { "kind": "martial", "ranged": false, "properties": ["versatile"], "versatileDamage": "1d10" },
   "modifiers": [],
   "activities": [
     {

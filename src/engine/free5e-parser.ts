@@ -1,5 +1,6 @@
 import { Activity, CompendiumEntity, ItemCategory } from '../types/compendium';
 import { AbilityKey } from '../types/core';
+import { buildWeaponData, propertiesFromText, rangeFromText, versatileDamageFromText } from './weapon-data';
 import { parseHomebrewMarkdownBlock } from './statblock-parser';
 
 function slugify(value: string): string {
@@ -197,11 +198,13 @@ export function parseFree5eWeaponsTable(
 ): CompendiumEntity[] {
   const out: CompendiumEntity[] = [];
   let inRanged = false;
+  let kind: 'simple' | 'martial' = 'simple';
   for (const cells of parseMarkdownTableRows(md)) {
     const rawName = cells[0] ?? '';
     if (!rawName || rawName.toLowerCase() === 'name') continue;
     if (rawName.startsWith('**') && rawName.endsWith('**')) {
       inRanged = rawName.toLowerCase().includes('ranged');
+      kind = rawName.toLowerCase().includes('martial') ? 'martial' : 'simple';
       continue;
     }
     const cost = cells[1] ?? '';
@@ -220,6 +223,13 @@ export function parseFree5eWeaponsTable(
       source: sourceLabel,
       ruleset: '2014',
       category: 'weapon',
+      weapon: buildWeaponData({
+        kind,
+        ranged: isRanged,
+        properties: propertiesFromText(props),
+        range: rangeFromText(props),
+        versatileDamage: versatileDamageFromText(props),
+      }),
       activities: [
         {
           id: `act-f5e-${slugify(rawName)}`,

@@ -30,6 +30,9 @@ import monsterTemplate from '../../custom-content/_templates/monster.json';
 import itemTemplate from '../../custom-content/_templates/item.json';
 import spellTemplate from '../../custom-content/_templates/spell.json';
 import featureTemplate from '../../custom-content/_templates/feature.json';
+import armorTemplate from '../../custom-content/_templates/armor.json';
+import shieldTemplate from '../../custom-content/_templates/shield.json';
+import { sanitizeEntity } from '../import-normalize';
 import characterTemplate from '../../custom-content/_templates/character.json';
 
 describe('Expanded D&D 5e SRD Packs', () => {
@@ -48,6 +51,16 @@ describe('Expanded D&D 5e SRD Packs', () => {
 });
 
 describe('Custom Content Templates & JSON Loader', () => {
+  it('every entity template passes sanitizeEntity with no notes and no quality warnings about values', () => {
+    const templates: Record<string, unknown>[] = [monsterTemplate, itemTemplate, spellTemplate, featureTemplate, armorTemplate, shieldTemplate];
+    for (const t of templates) {
+      const res = sanitizeEntity(t, {});
+      expect(res.ok, String(t.id)).toBe(true);
+      if (res.ok) expect(res.notes, String(t.id)).toEqual([]);
+    }
+    expect(sanitizeEntity(itemTemplate, {}).ok && (sanitizeEntity(itemTemplate, {}) as { entity: { weapon?: unknown } }).entity.weapon).toBeTruthy();
+  });
+
   it('normalizes all _templates files cleanly', () => {
     const mob = normalizeCustomEntity(monsterTemplate as Record<string, unknown>, 'monster');
     const item = normalizeCustomEntity(itemTemplate as Record<string, unknown>, 'gear');
@@ -350,6 +363,16 @@ A stinking bubble of acid deals 1d6 acid damage.`;
     expect(weapons).toHaveLength(1);
     expect(weapons[0]?.activities[0]?.attackAbility).toBe('dex');
     expect(weapons[0]?.activities[0]?.damageFormula).toBe('1d6 + @dex');
+    expect(weapons[0]?.weapon).toEqual({ kind: 'simple', ranged: true, properties: ['ammunition'], range: { normal: 80, long: 320 } });
+
+    const meleeMd = `| Name | Cost | Damage | Weight | Properties |
+|:---|---:|:---|---:|:---|
+| **Martial Melee Weapons** | | | | |
+| Longsword | 15 gp | 1d8 slashing | 3 lb. | Versatile (1d10) |
+| Rapier | 25 gp | 1d8 piercing | 2 lb. | Finesse |`;
+    const melee = parseFree5eWeaponsTable(meleeMd);
+    expect(melee[0]?.weapon).toEqual({ kind: 'martial', ranged: false, properties: ['versatile'], versatileDamage: '1d10' });
+    expect(melee[1]?.weapon?.properties).toEqual(['finesse']);
 
     const armorMd = `| Armor | Cost | Armor Class (AC) | Strength | Stealth | Weight |
 |:---|---:|:---|:---|:---|:---|
@@ -360,5 +383,22 @@ A stinking bubble of acid deals 1d6 acid damage.`;
     expect(armors[0]?.acFormula).toEqual({ base: 14, dexCap: 2 });
     expect(armors[1]?.category).toBe('shield');
     expect(armors[1]?.acFlatBonus).toBe(2);
+  });
+
+  it('fills weapon data from 5e.tools and SRD API weapons', () => {
+    const tools = convertRawEntityToSidereroll(
+      { name: 'Corpus Longbow', type: 'R', weaponCategory: 'martial', dmg1: '1d8', dmgType: 'piercing', range: '150/600', property: ['A', 'H', '2H'], entries: ['A bow.'] },
+      'weapon'
+    );
+    expect(tools?.weapon).toEqual({ kind: 'martial', ranged: true, properties: ['ammunition', 'heavy', 'two-handed'], range: { normal: 150, long: 600 } });
+    const finesse = convertRawEntityToSidereroll({ name: 'Corpus Sword', weaponCategory: 'martial', dmg1: '1d8', dmg2: '1d10', property: ['F', 'V|XPHB'], entries: ['x'] }, 'weapon');
+    expect(finesse?.weapon).toEqual({ kind: 'martial', ranged: false, properties: ['finesse', 'versatile'], versatileDamage: '1d10' });
+    const srd = convertRawEntityToSidereroll(
+      { name: 'Corpus Dart', weapon_category: 'Simple', weapon_range: 'Ranged', properties: [{ index: 'finesse' }, { index: 'thrown' }], range: { normal: 20, long: 60 }, damage: { damage_dice: '1d4', damage_type: { name: 'Piercing' } } },
+      'weapon'
+    );
+    expect(srd?.weapon).toEqual({ kind: 'simple', ranged: true, properties: ['finesse', 'thrown'], range: { normal: 20, long: 60 } });
+    const bare = convertRawEntityToSidereroll({ name: 'Corpus Club', dmg1: '1d4', entries: ['x'] }, 'weapon');
+    expect(bare?.weapon).toBeUndefined();
   });
 });

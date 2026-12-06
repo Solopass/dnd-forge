@@ -1,0 +1,13 @@
+{
+  "id": "custom-shd-reef-shield",
+  "name": "Reef Shield",
+  "category": "shield",
+  "source": "Homebrew",
+  "ruleset": "2024",
+  "weight": 6,
+  "equipped": false,
+  "acFlatBonus": 2,
+  "modifiers": [],
+  "activities": [],
+  "entries": ["A shield adds its acFlatBonus to AC. No acFormula."]
+}

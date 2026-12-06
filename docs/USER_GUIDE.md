@@ -283,6 +283,7 @@ Open Packs (Ctrl+K) > **SRD & DLC Packs** tab > *Installed packs*.
 - Each installed pack shows its name, version, short commit id, number of items, repo and license. **Check for update** compares with the repo (Up to date / Update available / Could not check); **Update** (when available) shows the preview again.
 - **Uninstall** asks for confirmation ("Remove its N entries") and removes exactly the entries that came from that pack. Characters you created stay.
 - The tab also lists the built-in SRD packs and the Free5e pack with **Sync Free5e** / **Re-sync Free5e** and **Re-sync All**.
+- Free5e weapons saved in this browser before the weapon-data update (finesse, ranged, range, versatile damage) get that data after a manual **Re-sync Free5e**; the automatic sync only runs once.
 
 ### Campaign packs (DM)
 

@@ -1,0 +1,13 @@
+{
+  "id": "custom-arm-reef-mail",
+  "name": "Reef Mail",
+  "category": "armor",
+  "source": "Homebrew",
+  "ruleset": "2024",
+  "weight": 20,
+  "equipped": false,
+  "acFormula": { "base": 14, "dexCap": 2 },
+  "modifiers": [],
+  "activities": [],
+  "entries": ["Medium armor: AC 14 + DEX modifier (max 2). Use dexCap null for no limit (light armor) and 0 for none (heavy armor)."]
+}

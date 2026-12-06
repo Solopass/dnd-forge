@@ -2,7 +2,9 @@ import { normalizeEntries } from './entries';
 import { pickImageRef } from './image-ref';
 import { parseHomebrewMarkdownBlock } from './statblock-parser';
 import { Activity, CompendiumEntity, CreatureSize, ItemCategory } from '../types/compendium';
+import type { WeaponProperty } from './content-vocabulary';
 import { AbilityKey, Ruleset } from '../types/core';
+import { buildWeaponData, propertiesFromFiveEToolsCodes, propertiesFromText, rangeFromText, versatileDamageFromText } from './weapon-data';
 
 function slugify(value: string): string {
   return value
@@ -245,6 +247,32 @@ function inferActivitiesFromRaw(
   return [];
 }
 
+/** `weapon` data from a 5e.tools or SRD API weapon; undefined when the source says nothing about it. */
+function weaponDataFromRaw(raw: Record<string, unknown>): CompendiumEntity['weapon'] {
+  const props = new Set<WeaponProperty>();
+  if (Array.isArray(raw.property)) propertiesFromFiveEToolsCodes(raw.property).forEach((p) => props.add(p));
+  if (Array.isArray(raw.properties)) {
+    const words = raw.properties.map((p) => String((p as Record<string, unknown>)?.index ?? (p as Record<string, unknown>)?.name ?? p)).join(', ');
+    propertiesFromText(words).forEach((p) => props.add(p));
+  }
+  const catText = String(raw.weaponCategory ?? raw.weapon_category ?? '').toLowerCase();
+  const rangeText = String(raw.weapon_range ?? raw.category_range ?? '');
+  const hasKind = catText.includes('simple') || catText.includes('martial');
+  if (props.size === 0 && !hasKind) return undefined;
+  const ranged = raw.type === 'R' || /ranged/i.test(rangeText);
+  const rangeObj = raw.range as Record<string, unknown> | undefined;
+  const range =
+    typeof raw.range === 'string'
+      ? rangeFromText(raw.range)
+      : typeof rangeObj?.normal === 'number' && typeof rangeObj.long === 'number' && rangeObj.long >= rangeObj.normal
+        ? { normal: rangeObj.normal, long: rangeObj.long }
+        : undefined;
+  const twoHanded = raw.two_handed_damage as Record<string, unknown> | undefined;
+  const versatileSource = typeof raw.dmg2 === 'string' ? raw.dmg2 : typeof twoHanded?.damage_dice === 'string' ? twoHanded.damage_dice : '';
+  const versatileDamage = props.has('versatile') ? versatileDamageFromText(`versatile(${versatileSource})`) : undefined;
+  return buildWeaponData({ kind: catText.includes('martial') ? 'martial' : 'simple', ranged, properties: [...props], range, versatileDamage });
+}
+
 export function convertRawEntityToSidereroll(
   raw: Record<string, unknown>,
   defaultCategory: ItemCategory,
@@ -314,6 +342,11 @@ export function convertRawEntityToSidereroll(
 
   if (typeof raw.weight === 'number') {
     entity.weight = raw.weight;
+  }
+
+  if (category === 'weapon') {
+    const weapon = weaponDataFromRaw(raw);
+    if (weapon) entity.weapon = weapon;
   }
 
   if (category === 'armor' && raw.armor_class && typeof raw.armor_class === 'object') {

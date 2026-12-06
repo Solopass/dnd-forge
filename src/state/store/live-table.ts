@@ -808,7 +808,11 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   }, [liveStatus.role, appendLog]);
 
   useEffect(() => {
+    // a same-computer room has no heartbeat, so a closed or reloaded tab says goodbye or it would stay "Connected" for the others
+    const onPageHide = () => liveSessionRef.current?.announceLeave();
+    window.addEventListener('pagehide', onPageHide);
     return () => {
+      window.removeEventListener('pagehide', onPageHide);
       liveSessionRef.current?.disconnect();
     };
   }, []);

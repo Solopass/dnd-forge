@@ -26,6 +26,11 @@ interface BattlemapModalProps {
   embeddedFull?: boolean;
   encounter: CombatEncounterState;
   playerView: boolean;
+  /**
+   * DM map tools (fog and terrain brushes, Fog All, vision and lighting, Player View toggle, scenes and grid, Next Turn).
+   * False in the player role: a player's map edits stay on their own screen and never reach the DM. Default true.
+   */
+  dmTools?: boolean;
   onTogglePlayerView: () => void;
   onClose: () => void;
   onMoveToken: (combatantId: string, x: number, y: number) => void;
@@ -134,6 +139,7 @@ export function BattlemapModal({
   embeddedFull = false,
   encounter,
   playerView,
+  dmTools = true,
   ownedCharacterId,
   onTogglePlayerView,
   onClose,
@@ -1669,6 +1675,8 @@ export function BattlemapModal({
             <option value="line">Line 30ft</option>
             <option value="cube">Cube 20ft</option>
           </select>
+          {dmTools && (
+          <>
           <select
             aria-label="Fog and terrain brush"
             className="forge-input battlemap__input"
@@ -1706,6 +1714,8 @@ export function BattlemapModal({
               Clear Terrain ({terrainCells.length})
             </button>
           )}
+          </>
+          )}
           {templates.length > 0 && (
             <button type="button" className="btn" onClick={onClearTemplates}>
               Clear AoE ({templates.length})
@@ -1718,12 +1728,15 @@ export function BattlemapModal({
           )}
         </div>
 
-        <button type="button" className="btn btn-primary" onClick={onNextTurn}>
-          Next Turn (Rnd {encounter.round})
-        </button>
+        {dmTools && (
+          <button type="button" className="btn btn-primary" onClick={onNextTurn}>
+            Next Turn (Rnd {encounter.round})
+          </button>
+        )}
       </div>
 
       <div className="forge-row-between wrap gap-2">
+        {dmTools && (
         <div className="toolbar-group">
           <button
             type="button"
@@ -1800,6 +1813,7 @@ export function BattlemapModal({
             </>
           )}
         </div>
+        )}
 
         <div className="toolbar-group">
           <button
@@ -1817,13 +1831,15 @@ export function BattlemapModal({
           >
             Zoom +
           </button>
-          <button
-            type="button"
-            className={`btn ${showCalibrate ? 'btn-primary' : ''}`}
-            onClick={() => setShowCalibrate((s) => !s)}
-          >
-            Map, Scenes &amp; Grid
-          </button>
+          {dmTools && (
+            <button
+              type="button"
+              className={`btn ${showCalibrate ? 'btn-primary' : ''}`}
+              onClick={() => setShowCalibrate((s) => !s)}
+            >
+              Map, Scenes &amp; Grid
+            </button>
+          )}
         </div>
 
         {mode === 'sketch' && (

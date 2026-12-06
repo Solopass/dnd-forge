@@ -510,6 +510,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       return { type, ...base, senderName, encounter: cleanReceivedEncounter(raw['encounter']), campaignId, packs, partyLootGp, partyStash: raw['partyStash'] as never, handout, yourClaim };
     }
     case 'kick':
+    case 'leave':
       return { type, ...base };
     case 'resync_request':
       if (senderName === null) return null;

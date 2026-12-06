@@ -76,6 +76,11 @@ interface SummonDrawerProps {
   isPlayerRole?: boolean;
   /** Player: set only while it is this player's own turn; shows the End turn button. */
   onEndMyTurn?: () => void;
+  /**
+   * Live Table player: the one combatant (their own token) whose HP, conditions, initiative and turn economy can be
+   * changed here. Other rows are read-only, because a player's edits to them never reach the DM. Undefined = no limit.
+   */
+  editableCombatantId?: string | null;
   onAddMonster: (
     name: string,
     ac: number,
@@ -137,6 +142,7 @@ export function SummonCombatDrawer({
   onStartEncounterAlert,
   aiProposals = [],
   onDecideAiProposal,
+  editableCombatantId,
   compendiumMonsters,
   hideBattlemapButton = false,
   isPlayerRole = false,
@@ -611,6 +617,7 @@ export function SummonCombatDrawer({
         const isExpanded = expandedIds[node.id] ?? isActive;
         const hpPct = node.hp.max > 0 ? Math.max(0, Math.min(100, (node.hp.current / node.hp.max) * 100)) : 0;
         const hideHp = playerView && node.kind !== 'pc';
+        const readOnly = hideHp || (editableCombatantId !== undefined && node.id !== editableCombatantId && node.characterId !== editableCombatantId);
         return (
           <div
             key={node.id}
@@ -628,7 +635,7 @@ export function SummonCombatDrawer({
                   aria-label={`${node.name} initiative`}
                   type="number"
                   value={node.initiative}
-                  disabled={playerView && node.kind !== 'pc'}
+                  disabled={readOnly}
                   title="Initiative"
                   onClick={(e) => e.stopPropagation()}
                   onChange={(e) => {
@@ -690,6 +697,7 @@ export function SummonCombatDrawer({
                     HP <strong>{node.hp.current}</strong> / {node.hp.max}
                     {node.hp.temp > 0 ? ` (+${node.hp.temp})` : ''}
                   </span>
+                  {!readOnly && (
                   <div className="forge-row gap-1" onClick={(e) => e.stopPropagation()}>
                     <div className="econ-pill-row" role="group" aria-label={`${node.name} turn economy`}>
                       {([
@@ -716,6 +724,7 @@ export function SummonCombatDrawer({
                     <button type="button" className="btn" onClick={() => onAdjustCombatantHp(node.id, -1)}>-1</button>
                     <button type="button" className="btn" onClick={() => onAdjustCombatantHp(node.id, 5)}>+5</button>
                   </div>
+                  )}
                 </>
               )}
             </div>
@@ -737,9 +746,9 @@ export function SummonCombatDrawer({
                     type="button"
                     className="pill active"
                     title={CONDITION_RULES[c] ?? 'Click to toggle condition'}
-                    onClick={() => !hideHp && onToggleCombatantCondition(node.id, c)}
+                    onClick={() => !readOnly && onToggleCombatantCondition(node.id, c)}
                   >
-                    {c} {!hideHp ? '×' : ''}
+                    {c} {!readOnly ? '×' : ''}
                   </button>
                 ))}
               </div>
@@ -847,7 +856,7 @@ export function SummonCombatDrawer({
                   </div>
                 )}
 
-                {!hideHp && (
+                {!readOnly && (
                   <div className="forge-row gap-1" onClick={(e) => e.stopPropagation()}>
                     <input
                       aria-label={`${node.name} HP delta`}

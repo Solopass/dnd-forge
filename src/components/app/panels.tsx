@@ -202,6 +202,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onRemoveCombatant={store.removeCombatant}
       playerView={effectivePlayerView}
       isPlayerRole={isPlayerRole}
+      editableCombatantId={store.liveStatus.role === 'player' ? (store.claimedTokenId ?? store.rawChar.id) : undefined}
       onEndMyTurn={
         isPlayerRole && store.liveStatus.role === 'player' && store.claimedTokenId && store.encounter.combatants[store.encounter.activeTurnIndex]?.id === store.claimedTokenId
           ? store.endMyTurn
@@ -325,6 +326,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onClearTerrain: store.clearTerrain,
     onUpdateMapSettings: store.updateEncounterMapSettings,
     onNextTurn: store.stepCombatTurn,
+    dmTools: !isPlayerRole,
     scenes: store.scenes,
     onSaveScene: store.saveCurrentMapAsScene,
     onLoadScene: store.loadSceneToEncounter,

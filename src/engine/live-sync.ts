@@ -343,6 +343,11 @@ export type LiveTableMessageBody =
       senderId: string;
     }
   | {
+      /** A tab in a same-computer (BroadcastChannel) room is leaving (disconnect or page closed); the others drop it from their peer list. Handled inside the session. */
+      type: 'leave';
+      senderId: string;
+    }
+  | {
       /** Player asks the host for a fresh snapshot. Handled by the host's session, never delivered to the app. */
       type: 'resync_request';
       senderId: string;
@@ -687,6 +692,11 @@ export class LiveTableSession {
 
     if (linkId && msg.type === 'heartbeat') {
       this.onHeartbeat(linkId, msg);
+      return;
+    }
+    if (msg.type === 'leave') {
+      // only BroadcastChannel peers say goodbye this way; direct links have heartbeats and their own close
+      if (!linkId && this.localPeers.delete(msg.senderId)) this.emitPeers();
       return;
     }
     if (msg.type === 'resync_request') {
@@ -1335,8 +1345,19 @@ export class LiveTableSession {
     for (const entry of this.links.values()) this.writeTo(entry, serialized);
   }
 
+  /** Same-computer rooms: tell the other tabs this one is leaving (the app calls it when the page is closed or reloaded). */
+  announceLeave() {
+    if (!this.bc) return;
+    try {
+      this.bc.postMessage({ type: 'leave', senderId: this.senderId });
+    } catch {
+      // the channel is already closed
+    }
+  }
+
   disconnect() {
     if (this.bc) {
+      this.announceLeave();
       this.bc.close();
       this.bc = null;
     }

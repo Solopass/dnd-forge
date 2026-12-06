@@ -70,6 +70,7 @@ export function PlayerDisplayApp() {
               embedded
               encounter={encounter}
               playerView
+              dmTools={false}
               activePings={pings}
               onTogglePlayerView={() => {}}
               onClose={() => {}}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planActivityRoll, rollActivity } from '../activity-roll';
+import type { ResolvedRider } from '../class-riders';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast, type Rng } from '../dice';
 import { mergeAttackDamage, rollCardFromResult, type RollCard } from '../game-log';
 import { resolveConditionRollMode } from '../conditions';
@@ -206,5 +207,54 @@ describe('rider-like buffs (frozen numbers before the riders refactor)', () => {
     expect(plan.attackNotes).toContain('Bless +1d4');
     expect(plan.attackTags.bless).toBe(' [+Bless 1d4]');
     expect(plan.attackExpr).toBe('1d20+5+1d4');
+  });
+});
+
+describe('riders in a roll plan', () => {
+  const sword = act({ computedAttackBonus: 5, computedDamage: '1d8+3', damageType: 'slashing' });
+  const club = act({ id: 'cl', name: 'Club', computedAttackBonus: 5, computedDamage: '1d4+3', damageType: 'bludgeoning', weaponRanged: false, weaponProperties: ['light'] });
+  const rapier = act({ id: 'rp', name: 'Rapier', computedAttackBonus: 5, computedDamage: '1d8+3', damageType: 'piercing', weaponRanged: false, weaponProperties: ['finesse'] });
+  const fireBolt = act({ id: 'fb', name: 'Fire Bolt', computedAttackBonus: 5, computedDamage: '1d10', damageType: 'fire', spellMeta: {} });
+  const fireball = act({ id: 'fball', name: 'Fireball', type: 'save', computedAttackBonus: null, computedSaveDc: 14, saveAbility: 'dex', computedDamage: '8d6', damageType: 'fire' });
+  const rider = (extra: Partial<ResolvedRider>): ResolvedRider => ({ id: 'x', label: 'X', mode: 'toggle', appliesTo: ['any_attack'], valueText: '', sourceName: 'X', ...extra });
+
+  it('Sneak Attack skips a non-finesse melee weapon (the one intended change) but not a rapier or a bow', () => {
+    const classes = [{ className: 'Rogue', level: 5 }];
+    expect(planActivityRoll(sheet, club, { sneakAttack: true, classes }).damageParts[0]?.formula).toBe('1d4+3');
+    expect(planActivityRoll(sheet, rapier, { sneakAttack: true, classes }).damageParts[0]?.formula).toBe('1d8+3 + 3d6');
+    expect(planActivityRoll(sheet, { ...rapier, name: 'Shortbow', weaponRanged: true, weaponProperties: ['ammunition'] }, { sneakAttack: true, classes }).damageParts[0]?.formula).toBe('1d8+3 + 3d6');
+    expect(planActivityRoll(sheet, club, { sneakAttack: true, classes }).usedOncePerTurnIds).toEqual([]);
+    expect(planActivityRoll(sheet, rapier, { sneakAttack: true, classes }).usedOncePerTurnIds).toEqual(['sneak-attack']);
+  });
+
+  it('a generic damage rider adds to attacks only, with its damage type as a card note', () => {
+    const hex = rider({ id: 'hex', label: 'Hex', damageBonus: '1d6', damageType: 'necrotic' });
+    const p = planActivityRoll(sheet, sword, { riders: [hex] });
+    expect(p.damageParts[0]).toMatchObject({ formula: '1d8+3 + 1d6', type: 'slashing', buffNotes: ['Hex +1d6 necrotic'] });
+    expect(planActivityRoll(sheet, fireball, { riders: [hex] }).damageParts[0]?.formula).toBe('8d6');
+    expect(planActivityRoll(sheet, fireBolt, { riders: [hex] }).damageParts[0]?.formula).toBe('1d10 + 1d6');
+    expect(planActivityRoll(sheet, sword, { targeted: true, riders: [hex] }).targetDamageFormula).toBe('1d8+3 + 1d6');
+  });
+
+  it('a rider limited to melee weapon attacks skips spells and bows', () => {
+    const storm = rider({ id: 'storm', label: 'Storm', appliesTo: ['melee_weapon_attack'], damageBonus: '1d6' });
+    expect(planActivityRoll(sheet, sword, { riders: [storm] }).damageParts[0]?.formula).toBe('1d8+3 + 1d6');
+    expect(planActivityRoll(sheet, fireBolt, { riders: [storm] }).damageParts[0]?.formula).toBe('1d10');
+    expect(planActivityRoll(sheet, act({ name: 'Shortbow', computedAttackBonus: 5, computedDamage: '1d6' }), { riders: [storm] }).damageParts[0]?.formula).toBe('1d6');
+  });
+
+  it('an attack-bonus rider adds to the roll with a note and a tag, and nothing to a save spell', () => {
+    const bless = rider({ id: 'bless', label: 'Bless', attackBonus: '1d4' });
+    const p = planActivityRoll(sheet, sword, { riders: [bless] });
+    expect(p.attackExpr).toBe('1d20+5+1d4');
+    expect(p.attackNotes).toContain('Bless +1d4');
+    expect(p.attackTags.bless).toBe(' [+Bless 1d4]');
+    expect(p.usedRiderIds).toEqual(['bless']);
+    expect(planActivityRoll(sheet, fireball, { riders: [bless] }).usedRiderIds).toEqual([]);
+  });
+
+  it('a spend rider is not a toggle: the plan ignores it', () => {
+    const smite = rider({ id: 'divine-smite', mode: 'spend', appliesTo: [], damageBonus: '2d8' });
+    expect(planActivityRoll(sheet, sword, { riders: [smite] }).damageParts[0]?.formula).toBe('1d8+3');
   });
 });

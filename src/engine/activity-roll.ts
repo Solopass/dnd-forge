@@ -5,6 +5,12 @@
  */
 import { resolveConditionRollMode } from './conditions';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast, type DiceRollResult, type Rng } from './dice';
+import {
+  builtinResolvedById,
+  riderApplies,
+  isRangedWeaponActivity,
+  type ResolvedRider,
+} from './class-riders';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from './game-log';
 import type { ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import type { AbilityKey, RollMode } from '../types/core';
@@ -20,7 +26,12 @@ export interface ActivityRollOpts {
   critRule?: 'standard' | 'crunchy';
   rage?: boolean;
   sneakAttack?: boolean;
-  /** Class levels, for rage and sneak attack dice. */
+  /**
+   * Riders that are switched on (see `ridersFor`). `bless`, `rage` and `sneakAttack` stay as shorthands for the
+   * built-in riders of the same name, so the table CLI and older callers keep working.
+   */
+  riders?: readonly ResolvedRider[];
+  /** Class levels, for rider scales (rage and sneak attack numbers). */
   classes?: ReadonlyArray<{ className: string; level: number }>;
   /** Conditions to apply to the attack roll (default: the sheet's). */
   conditions?: string[];
@@ -50,6 +61,7 @@ export interface ActivityRollPlan {
   attackMode: RollMode;
   conditionReasons: string[];
   attackNotes: string[];
+  /** `bless` holds the tags of every attack-bonus rider (" [+Bless 1d4]"). */
   attackTags: { cond: string; flank: string; mastery: string; bless: string };
   critThreshold: number;
   critRule: 'standard' | 'crunchy';
@@ -62,6 +74,10 @@ export interface ActivityRollPlan {
   damageParts: PlannedDamage[];
   healExpr?: string;
   isMeleeWeaponAttack: boolean;
+  /** Ids of the riders that added something to this attack. */
+  usedRiderIds: string[];
+  /** The used riders that are once per turn: the caller switches them off after the attack roll. */
+  usedOncePerTurnIds: string[];
 }
 
 export interface ActivityRollResult {
@@ -73,8 +89,6 @@ export interface ActivityRollResult {
   attack?: { text: string; tone: 'roll' | 'crit'; card: RollCard; roll: DiceRollResult };
   damage?: { text: string; total: number; part: RollCardDamage; kind: 'Damage' | 'Healing'; roll: DiceRollResult };
 }
-
-const RANGED_WEAPON = /\b(longbow|shortbow|crossbow|sling|dart|blowgun)\b/i;
 
 function findActivity(sheet: ResolvedCharacterSheet, activityId: string): ResolvedActivity | undefined {
   for (const list of Object.values(sheet.actionsByEconomy)) {
@@ -104,16 +118,21 @@ export function planActivityRoll(
   const extraLevels = baseSpellLevel > 0 ? Math.max(0, effectiveSlotLevel - baseSpellLevel) : 0;
 
   const classes = opts.classes ?? [];
-  const rogueLevel = classes.find((c) => c.className.toLowerCase() === 'rogue')?.level ?? 0;
-  const barbLevel = classes.find((c) => c.className.toLowerCase() === 'barbarian')?.level ?? 0;
-  const rageBonus = barbLevel >= 16 ? 4 : barbLevel >= 9 ? 3 : 2;
   const isMeleeWeaponAttack =
-    activity.type === 'attack' &&
-    !activity.spellMeta &&
-    (activity.weaponRanged !== undefined ? !activity.weaponRanged : !RANGED_WEAPON.test(activity.name));
-  const sneakDice = Math.max(1, Math.ceil((rogueLevel > 0 ? rogueLevel : sheet.totalLevel) / 2));
-  const rage = opts.rage === true;
-  const sneak = opts.sneakAttack === true;
+    activity.type === 'attack' && !activity.spellMeta && !isRangedWeaponActivity(activity);
+
+  // Active riders: the shorthands first (Bless, Rage, Sneak: the order the card text always had), then the rest.
+  const activeRiders: ResolvedRider[] = [];
+  const addRider = (r: ResolvedRider | undefined) => {
+    if (r && r.mode === 'toggle' && !activeRiders.some((x) => x.id === r.id)) activeRiders.push(r);
+  };
+  if (opts.bless) addRider(builtinResolvedById('bless', classes, sheet.totalLevel));
+  if (opts.rage) addRider(builtinResolvedById('rage', classes, sheet.totalLevel));
+  if (opts.sneakAttack) addRider(builtinResolvedById('sneak-attack', classes, sheet.totalLevel));
+  for (const r of opts.riders ?? []) addRider(r);
+  const attackRiders = activeRiders.filter((r) => r.attackBonus && riderApplies(r, activity));
+  const damageRiders = activeRiders.filter((r) => r.damageBonus && activity.type === 'attack' && riderApplies(r, activity));
+  const used = new Set<string>();
 
   const hasAttack = activity.computedAttackBonus !== null;
   const handledTargetAttack = targeted && hasAttack;
@@ -125,7 +144,10 @@ export function planActivityRoll(
   const flankBonus = opts.flanking === true && flankingRule === 'plus2' ? '+2' : '';
   const attackMode: RollMode =
     flankAdv && condRoll.mode === 'disadvantage' ? 'normal' : flankAdv ? 'advantage' : condRoll.mode;
-  const blessTerm = opts.bless ? '+1d4' : '';
+  const hasAttackRoll = activity.computedAttackBonus !== null;
+  const attackBonusRiders = hasAttackRoll ? attackRiders : [];
+  for (const r of attackBonusRiders) used.add(r.id);
+  const blessTerm = attackBonusRiders.map((r) => `+${r.attackBonus}`).join('');
 
   const plan: ActivityRollPlan = {
     activity,
@@ -138,7 +160,7 @@ export function planActivityRoll(
     conditionReasons: condRoll.reasons,
     attackNotes: [
       ...condRoll.reasons,
-      ...(opts.bless ? ['Bless +1d4'] : []),
+      ...attackBonusRiders.map((r) => `${r.label} +${r.attackBonus}`),
       ...(opts.flanking && flankingRule !== 'off'
         ? [flankingRule === 'advantage' ? 'Flanking (advantage)' : 'Flanking +2']
         : []),
@@ -153,12 +175,14 @@ export function planActivityRoll(
             : ' [Flanking +2]'
           : '',
       mastery: activity.weaponMastery ? ` [Mastery: ${activity.weaponMastery}]` : '',
-      bless: opts.bless ? ' [+Bless 1d4]' : '',
+      bless: attackBonusRiders.map((r) => ` [+${r.label} ${r.attackBonus}]`).join(''),
     },
     critThreshold: sheet.critThreshold,
     critRule,
     damageParts: [],
     isMeleeWeaponAttack,
+    usedRiderIds: [],
+    usedOncePerTurnIds: [],
   };
 
   if (activity.computedAttackBonus !== null) {
@@ -173,8 +197,10 @@ export function planActivityRoll(
     ? scaleDiceForUpcast(rawBaseDamage, activity.upcastDicePerLevel, extraLevels)
     : undefined;
   if (targeted && hasAttack && activity.type === 'attack' && targetDamage) {
-    if (rage && isMeleeWeaponAttack) targetDamage = `${targetDamage} + ${rageBonus}`;
-    if (sneak) targetDamage = `${targetDamage} + ${sneakDice}d6`;
+    for (const r of damageRiders) {
+      targetDamage = `${targetDamage} + ${r.damageBonus}`;
+      used.add(r.id);
+    }
   }
   if (targetDamage !== undefined) plan.targetDamageFormula = targetDamage;
   if (handledTargetAttack && activity.computedAttackBonus !== null) {
@@ -192,13 +218,10 @@ export function planActivityRoll(
   if (!handledTargetAttack && !handledTargetSave && activity.computedDamage) {
     let formula = scaleDiceForUpcast(activity.computedDamage, activity.upcastDicePerLevel, extraLevels);
     const buffNotes: string[] = [];
-    if (rage && isMeleeWeaponAttack) {
-      formula = `${formula} + ${rageBonus}`;
-      buffNotes.push(`Rage +${rageBonus}`);
-    }
-    if (activity.type === 'attack' && sneak) {
-      formula = `${formula} + ${sneakDice}d6`;
-      buffNotes.push(`Sneak +${sneakDice}d6`);
+    for (const r of damageRiders) {
+      formula = `${formula} + ${r.damageBonus}`;
+      buffNotes.push(`${r.label} +${r.damageBonus}${r.damageType ? ` ${r.damageType}` : ''}`);
+      used.add(r.id);
     }
     plan.damageParts.push({
       formula,
@@ -209,6 +232,8 @@ export function planActivityRoll(
     });
     if (activity.type === 'heal') plan.healExpr = formula;
   }
+  plan.usedRiderIds = [...used];
+  plan.usedOncePerTurnIds = activeRiders.filter((r) => used.has(r.id) && r.oncePerTurn).map((r) => r.id);
   return plan;
 }
 

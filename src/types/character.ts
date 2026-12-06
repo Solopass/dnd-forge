@@ -10,6 +10,7 @@ import {
 import { Activity, CompendiumEntity } from './compendium';
 import type { CombatantNode } from './combat';
 import type { CarryLoad } from '../engine/encumbrance';
+import type { WeaponProperty } from '../engine/content-vocabulary';
 
 export interface ClassLevel {
   className: string;
@@ -158,6 +159,8 @@ export interface ResolvedActivity extends Activity {
   weaponMastery?: WeaponMastery;
   /** True when the parent item is a ranged weapon (from `item.weapon`, else a name/text guess). */
   weaponRanged?: boolean;
+  /** Properties of the parent weapon (absent when the item has no `weapon` data). */
+  weaponProperties?: WeaponProperty[];
   /** Versatile weapons: damage when used with two hands. */
   versatileDamage?: string;
   concentration: boolean;

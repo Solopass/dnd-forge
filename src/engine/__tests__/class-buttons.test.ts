@@ -14,7 +14,7 @@ function char(classes: Array<[string, number]>, itemNames: string[] = []): RawCh
 describe('classButtonsFor', () => {
   it('a plain fighter gets none of the class buttons', () => {
     expect(classButtonsFor(char([['Fighter', 5]], ['Second Wind', 'Longsword']))).toEqual({
-      bless: false, rage: false, sneakDice: null, smite: false, wildShape: false,
+      riders: [], bless: false, rage: false, sneakDice: null, smite: false, wildShape: false,
     });
   });
 
@@ -47,5 +47,20 @@ describe('classButtonsFor', () => {
   it('Wild Shape also shows for shape-changing spells', () => {
     expect(classButtonsFor(char([['Wizard', 7]], ['Polymorph'])).wildShape).toBe(true);
     expect(classButtonsFor(char([['Wizard', 7]], ['Fireball'])).wildShape).toBe(false);
+  });
+
+  it('exposes the riders: Rage shows its scaled value, Sneak its dice, Smite is a spend rider', () => {
+    const b = classButtonsFor(char([['Barbarian', 9], ['Rogue', 1], ['Paladin', 2]]));
+    expect(b.riders.map((r) => [r.id, r.mode, r.valueText])).toEqual([
+      ['rage', 'toggle', '+3'],
+      ['sneak-attack', 'toggle', '+1d6'],
+      ['divine-smite', 'spend', ''],
+    ]);
+    expect(b.smite).toBe(true);
+  });
+
+  it('a toggle that is on stays visible, and a 2024 Divine Smite spell does not make a smite button', () => {
+    expect(classButtonsFor(char([['Fighter', 3]]), { activeRiderIds: ['hex'] }).riders.map((r) => r.id)).toEqual(['hex']);
+    expect(classButtonsFor(char([['Fighter', 3]], ["Paladin's Smite"])).smite).toBe(false);
   });
 });

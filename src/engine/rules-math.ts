@@ -784,7 +784,7 @@ export function computeCharacterSheet(
       actionsByEconomy[targetEconomy].push({
         ...act,
         ...(attackAbility ? { attackAbility } : {}),
-        ...(item.weapon && isWeaponAttack ? { weaponRanged: item.weapon.ranged } : {}),
+        ...(item.weapon && isWeaponAttack ? { weaponRanged: item.weapon.ranged, weaponProperties: [...item.weapon.properties] } : {}),
         ...(item.weapon?.versatileDamage && isWeaponAttack ? { versatileDamage: item.weapon.versatileDamage } : {}),
         actionEconomy: targetEconomy,
         parentItemId: item.id,

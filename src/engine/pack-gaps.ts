@@ -8,7 +8,19 @@ import { normalizeGearName, SRD_WEAPON_ARMOR_WEIGHTS } from './srd-weights';
  * whole entry. Used by the Gaps tab and by `bun run content:gaps`. Pure.
  */
 
-export const GAP_CODES = ['spell-no-classes', 'spell-no-activity', 'item-no-weight', 'no-image'] as const;
+export const GAP_CODES = [
+  'spell-no-classes',
+  'spell-no-activity',
+  'item-no-weight',
+  'no-image',
+  'unknown-modifier-target',
+  'unknown-formula-token',
+  'damage-no-type',
+  'cantrip-no-scaling',
+  'heal-no-mod',
+  'spell-no-upcast',
+  'weapon-no-properties',
+] as const;
 export type GapCode = (typeof GAP_CODES)[number];
 
 export interface GapRow {

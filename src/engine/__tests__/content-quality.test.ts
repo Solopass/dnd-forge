@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CompendiumEntity } from '../../types/compendium';
 import { buildQualityReport, findCrossPackClashes, looksOcrDamaged, REPORT_ROW_CAP, scoreEntity } from '../content-quality';
+import { GAP_CODES, findGapRows } from '../pack-gaps';
+import { sanitizeEntity } from '../import-normalize';
 
 function ent(over: Partial<CompendiumEntity> & { name: string; category: CompendiumEntity['category'] }): CompendiumEntity {
   return { id: over.id ?? `t-${over.name}`, source: 'Test', ruleset: '2014', activities: [], entries: ['Some text.'], imageUrl: 'https://example.com/a.png', ...over };
@@ -16,7 +18,7 @@ const goodSpell = ent({
   range: '60 feet',
   duration: 'Instantaneous',
   castingTime: '1 action',
-  activities: [{ id: 'a', name: 'Cast', type: 'attack', actionEconomy: 'action', damageFormula: '2d6' }],
+  activities: [{ id: 'a', name: 'Cast', type: 'attack', actionEconomy: 'action', damageFormula: '2d6', damageType: 'force' }],
 });
 
 describe('scoreEntity', () => {
@@ -100,5 +102,73 @@ describe('buildQualityReport', () => {
     const md = buildQualityReport({ packName: 'Big', entities: many });
     expect(md.split('\n').filter((l) => /^\| \d+ \|/.test(l))).toHaveLength(REPORT_ROW_CAP);
     expect(md).toContain('...and 5 more');
+  });
+});
+
+describe('content contract codes', () => {
+  const withActivity = (over: Partial<CompendiumEntity>, act: Partial<CompendiumEntity['activities'][number]> = {}) =>
+    ent({ ...goodSpell, name: 'Probe', id: 'probe', ...over, activities: [{ id: 'a', name: 'Cast', type: 'attack', actionEconomy: 'action', damageFormula: '2d6', damageType: 'fire', ...act }] });
+
+  it('flags a modifier target or condition the sheet does not read', () => {
+    const ring = ent({ name: 'Ring', category: 'gear', modifiers: [{ target: 'ac.bonuss', value: 1 }] });
+    expect(codes(ring)).toContain('unknown-modifier-target');
+    const cond = ent({ name: 'Ring', category: 'gear', modifiers: [{ target: 'ac.bonus', value: 1, condition: 'at_night' }] });
+    expect(codes(cond)).toContain('unknown-modifier-target');
+    const ok = ent({ name: 'Ring', category: 'gear', weight: 1, modifiers: [{ target: 'ac.bonus', value: 1, condition: 'wearing_armor' }, { target: 'ability.str.min', value: 19 }] });
+    expect(codes(ok)).not.toContain('unknown-modifier-target');
+  });
+
+  it('flags an @token the resolver would not replace, but not @cantripd10', () => {
+    expect(codes(withActivity({}, { damageFormula: '1d8+@bonus' }))).toContain('unknown-formula-token');
+    expect(codes(withActivity({ spellLevel: 0 }, { damageFormula: '@cantripd10' }))).not.toContain('unknown-formula-token');
+    expect(codes(withActivity({}, { damageFormula: '2d6+@mod' }))).not.toContain('unknown-formula-token');
+  });
+
+  it('flags damage with no damage type on spells and weapons, but not heals', () => {
+    expect(codes(withActivity({}, { damageType: undefined }))).toContain('damage-no-type');
+    expect(codes(withActivity({}, { type: 'heal', damageType: undefined }))).not.toContain('damage-no-type');
+    expect(codes(ent({ name: 'Axe', category: 'weapon', weight: 1, activities: [{ id: 'a', name: 'Hit', type: 'attack', actionEconomy: 'action', damageFormula: '1d8' }] }))).toContain('damage-no-type');
+  });
+
+  it('flags a cantrip whose text scales but whose formula does not', () => {
+    const text = ['The damage increases by 1d10 when you reach 5th level (2d10), 11th level (3d10) and 17th level (4d10).'];
+    expect(codes(withActivity({ spellLevel: 0, entries: text }, { damageFormula: '1d10' }))).toContain('cantrip-no-scaling');
+    expect(codes(withActivity({ spellLevel: 0, entries: text }, { damageFormula: '@cantripd10' }))).not.toContain('cantrip-no-scaling');
+    expect(codes(withActivity({ spellLevel: 0, entries: ['A spark.'] }, { damageFormula: '1d10' }))).not.toContain('cantrip-no-scaling');
+  });
+
+  it('flags a heal that leaves out the spellcasting modifier mentioned in the text', () => {
+    const text = ['A creature regains 1d8 + your spellcasting ability modifier hit points.'];
+    expect(codes(withActivity({ entries: text }, { type: 'heal', damageType: 'healing', damageFormula: '1d8' }))).toContain('heal-no-mod');
+    expect(codes(withActivity({ entries: text }, { type: 'heal', damageType: 'healing', damageFormula: '1d8+@spell' }))).not.toContain('heal-no-mod');
+    expect(codes(withActivity({ entries: ['Regains 70 hit points.'] }, { type: 'heal', damageType: 'healing', damageFormula: '70' }))).not.toContain('heal-no-mod');
+  });
+
+  it('flags a spell whose higher-level text adds dice but has no upcast rule', () => {
+    const text = ['A bolt.', 'At Higher Levels. When you cast this spell using a spell slot of 2nd level or higher, the damage increases by 1d6 for each slot level above 1st.'];
+    expect(codes(withActivity({ entries: text }))).toContain('spell-no-upcast');
+    expect(codes(withActivity({ entries: text }, { upcastDicePerLevel: '1d6' }))).not.toContain('spell-no-upcast');
+    expect(codes(withActivity({ entries: ['At Higher Levels. The duration grows to 1 hour.'] }))).not.toContain('spell-no-upcast');
+  });
+
+  it('flags a weapon without weapon data, and accepts one with it', () => {
+    const axe = { name: 'Axe', category: 'weapon' as const, weight: 1, activities: [{ id: 'a', name: 'Hit', type: 'attack' as const, actionEconomy: 'action' as const, damageFormula: '1d8', damageType: 'slashing' }] };
+    expect(codes(ent(axe))).toContain('weapon-no-properties');
+    expect(codes(ent({ ...axe, weapon: { kind: 'simple', ranged: false, properties: [] } }))).not.toContain('weapon-no-properties');
+    expect(scoreEntity(ent(axe)).issues.find((i) => i.code === 'weapon-no-properties')?.severity).toBe('low');
+  });
+
+  it('the new codes are gap codes, so they reach content:gaps and the Gaps tab', () => {
+    for (const code of ['unknown-modifier-target', 'unknown-formula-token', 'damage-no-type', 'cantrip-no-scaling', 'heal-no-mod', 'spell-no-upcast', 'weapon-no-properties']) {
+      expect(GAP_CODES).toContain(code);
+    }
+    const rows = findGapRows([ent({ name: 'Ring', category: 'gear', modifiers: [{ target: 'ac.bonuss', value: 1 }] })]);
+    expect(rows.map((r) => r.code)).toContain('unknown-modifier-target');
+  });
+
+  it('never fails content:validate: the codes are quality issues, not import rejections', () => {
+    const ring = { name: 'Ring', category: 'gear', modifiers: [{ target: 'ac.bonuss', value: 1 }] };
+    const res = sanitizeEntity(ring);
+    expect(res.ok).toBe(true);
   });
 });

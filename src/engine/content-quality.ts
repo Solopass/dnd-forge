@@ -1,6 +1,7 @@
 import type { Activity, CompendiumEntity } from '../types/compendium';
 import { areNearDuplicates, normalizeEntityName, stripPossessiveAndNotes } from './compendium-dedupe';
 import { normalizeFormula, normalizeTags } from './import-normalize';
+import { isKnownModifierCondition, isKnownModifierTarget, unknownFormulaTokens } from './content-vocabulary';
 
 /**
  * Content quality scoring and the Markdown quality report (pure: no DOM, no storage, no clock).
@@ -39,6 +40,66 @@ export function looksOcrDamaged(name: string): boolean {
 
 function activityFormulas(a: Activity): string[] {
   return [a.attackBonusFormula, a.saveDcFormula, a.damageFormula, a.upcastDicePerLevel].filter((f): f is string => typeof f === 'string' && f !== '');
+}
+
+/** Where a spell's text starts describing what a higher-level slot adds. */
+const HIGHER_LEVEL_START = /at higher levels|using a higher[- ]level (?:spell )?slot|using a spell slot of \d+(?:st|nd|rd|th) level or higher/i;
+const SCALES_AT_TIERS = /\b(?:5th|11th|17th)\s+level\b|\b(?:level|levels)\s+(?:5|11|17)\b/i;
+const SPELL_MOD_IN_TEXT = /spellcasting (?:ability )?modifier/i;
+const ANY_MODIFIER_TOKEN = /@(?:spell|mod|str|dex|con|int|wis|cha)/i;
+
+/** Checks that need the vocabulary and the spell text; one issue per code per entry. */
+function contentContractIssues(e: CompendiumEntity, activities: readonly Activity[], text: string): QualityIssue[] {
+  const out: QualityIssue[] = [];
+  const add = (code: string, severity: QualitySeverity, message: string) => {
+    if (!out.some((i) => i.code === code)) out.push({ code, severity, message });
+  };
+
+  for (const m of e.modifiers ?? []) {
+    if (!isKnownModifierTarget(m.target)) add('unknown-modifier-target', 'medium', `Modifier target "${m.target}" is not one the sheet reads: it does nothing.`);
+    else if (m.condition !== undefined && !isKnownModifierCondition(m.condition)) {
+      add('unknown-modifier-target', 'medium', `Modifier condition "${m.condition}" is unknown: the sheet would ignore the condition.`);
+    }
+  }
+
+  for (const a of activities) {
+    const unknown = activityFormulas(a).flatMap((f) => unknownFormulaTokens(f));
+    if (unknown.length > 0) {
+      add('unknown-formula-token', 'medium', `Activity "${a.name}": formula token ${[...new Set(unknown)].join(', ')} is not replaced by the sheet.`);
+      break;
+    }
+  }
+
+  if (e.category === 'spell' || e.category === 'weapon') {
+    const untyped = activities.find((a) => a.damageFormula && a.type !== 'heal' && blank(a.damageType));
+    if (untyped) add('damage-no-type', 'medium', `Activity "${untyped.name}" has damage but no damage type.`);
+  }
+
+  if (e.category === 'spell') {
+    const allText = [text, ...activities.map((a) => a.description ?? '')].join('\n');
+    const damaging = activities.filter((a) => a.damageFormula && a.type !== 'heal');
+    if ((e.spellLevel ?? 0) === 0 && SCALES_AT_TIERS.test(allText)) {
+      const flat = damaging.find((a) => !/@cantrip/i.test(a.damageFormula ?? ''));
+      if (flat && damaging.length > 0) add('cantrip-no-scaling', 'medium', `Cantrip text scales its damage by level, but "${flat.name}" uses a fixed formula (use @cantripd10 style).`);
+    }
+    const heal = activities.find((a) => (a.type === 'heal' || a.damageType === 'healing') && a.damageFormula);
+    if (heal && SPELL_MOD_IN_TEXT.test(allText) && !ANY_MODIFIER_TOKEN.test(heal.damageFormula ?? '')) {
+      add('heal-no-mod', 'medium', `Healing text adds the spellcasting modifier, but "${heal.name}" has no @spell or @mod in its formula.`);
+    }
+    if ((e.spellLevel ?? 0) >= 1) {
+      const at = allText.search(HIGHER_LEVEL_START);
+      const higher = at >= 0 ? allText.slice(at) : '';
+      const hasDamage = activities.some((a) => a.damageFormula);
+      if (hasDamage && /\d+d\d+/.test(higher) && !activities.some((a) => !blank(a.upcastDicePerLevel))) {
+        add('spell-no-upcast', 'medium', 'The text adds dice at higher spell levels, but no activity has upcastDicePerLevel.');
+      }
+    }
+  }
+
+  if (e.category === 'weapon' && !e.weapon) {
+    add('weapon-no-properties', 'low', 'No weapon data (ranged, properties, range): the sheet falls back to guessing from the name and text.');
+  }
+  return out;
 }
 
 export function scoreEntity(e: CompendiumEntity): QualityScore {
@@ -106,6 +167,7 @@ export function scoreEntity(e: CompendiumEntity): QualityScore {
       break;
     }
   }
+  issues.push(...contentContractIssues(e, activities, text));
   const allText = [text, ...activities.map((a) => a.description ?? '')].join('\n');
   if (allText.includes('{@') && normalizeTags(allText) !== allText) add('leftover-tags', 'medium', 'Leftover {@...} formatting tags in the text.');
   if (blank(e.imageUrl)) add('no-image', 'low', 'No image.');

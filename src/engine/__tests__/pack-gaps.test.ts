@@ -19,7 +19,7 @@ describe('pack gaps', () => {
 
   it('finds one row per gap and keeps details short', () => {
     const rows = findGapRows([spell, sword]);
-    expect(countGaps(rows)).toEqual({ 'spell-no-classes': 1, 'spell-no-activity': 1, 'item-no-weight': 1 });
+    expect(countGaps(rows)).toEqual({ 'spell-no-classes': 1, 'spell-no-activity': 1, 'item-no-weight': 1, 'damage-no-type': 1, 'weapon-no-properties': 1 });
     const line = formatGapLine(rows.find((r) => r.code === 'spell-no-classes')!);
     expect(line.length).toBeLessThan(330);
     expect(line.startsWith('t:Spark | spell | Spark | spell-no-classes | L2 1 action range 30 ft / ')).toBe(true);

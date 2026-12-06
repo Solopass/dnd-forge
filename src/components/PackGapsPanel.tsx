@@ -9,6 +9,13 @@ const CODE_LABEL: Record<string, string> = {
   'spell-no-activity': 'No cast button',
   'item-no-weight': 'No weight',
   'no-image': 'No image',
+  'unknown-modifier-target': 'Unknown modifier',
+  'unknown-formula-token': 'Unknown formula token',
+  'damage-no-type': 'No damage type',
+  'cantrip-no-scaling': 'Cantrip not scaling',
+  'heal-no-mod': 'Heal without modifier',
+  'spell-no-upcast': 'No upcast rule',
+  'weapon-no-properties': 'No weapon data',
 };
 
 const MAX_ROWS = 100;

@@ -71,6 +71,31 @@ export function unknownFormulaTokens(formula: string): string[] {
   return out;
 }
 
+/**
+ * Formula tokens only a rider (`CompendiumEntity.rider`) may use. They are not in FORMULA_TOKENS because the
+ * sheet resolver does not replace them: `@scale` is filled in from the rider's own class-level table.
+ */
+export const RIDER_FORMULA_TOKENS = ['@scale'] as const;
+
+/** What a rider adds to: the attack kinds it applies to (`RiderDef.appliesTo`). */
+export const RIDER_TARGETS = [
+  'weapon_attack',
+  'melee_weapon_attack',
+  'ranged_weapon_attack',
+  'finesse_or_ranged_weapon_attack',
+  'spell_attack',
+  'any_attack',
+] as const;
+export type RiderTarget = (typeof RIDER_TARGETS)[number];
+
+export function isRiderTarget(value: string): value is RiderTarget {
+  return (RIDER_TARGETS as readonly string[]).includes(value);
+}
+
+/** toggle = stays on until switched off; spend = a one-off button that spends a resource (Divine Smite). */
+export const RIDER_MODES = ['toggle', 'spend'] as const;
+export type RiderMode = (typeof RIDER_MODES)[number];
+
 export const DAMAGE_TYPES = [
   'acid',
   'bludgeoning',

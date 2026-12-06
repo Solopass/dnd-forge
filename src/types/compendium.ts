@@ -1,5 +1,5 @@
 import { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from './core';
-import type { WeaponKind, WeaponProperty } from '../engine/content-vocabulary';
+import type { RiderMode, RiderTarget, WeaponKind, WeaponProperty } from '../engine/content-vocabulary';
 
 export type ActivityType = 'attack' | 'save' | 'heal' | 'summon' | 'utility';
 
@@ -85,6 +85,32 @@ export interface WeaponData {
   versatileDamage?: string;
 }
 
+/**
+ * A "rider": a short data block on a feature, feat or spell that adds a bonus to attacks while its sheet button is
+ * on (or, for a spend rider, once when the button is pressed). The sheet shows one button per rider.
+ */
+export interface RiderDef {
+  /** Stable key, e.g. "rage" or "my-pack:storm-fury". */
+  id: string;
+  /** Button text. */
+  label: string;
+  mode: RiderMode;
+  /** Which attacks the bonus applies to (empty for a spend rider). */
+  appliesTo: RiderTarget[];
+  /** Dice or number added to the attack roll, e.g. "1d4" (Bless). */
+  attackBonus?: string;
+  /** Dice or number added to the damage, e.g. "1d6"; may use "@scale". */
+  damageBonus?: string;
+  /** Note on the roll card only (the damage keeps the attack's own type in this version). */
+  damageType?: string;
+  /** Class level -> value of "@scale", e.g. rogue { "1": "1d6", "3": "2d6" }. The highest level at or below the class level wins. */
+  scale?: { className: string; table: Record<string, string> };
+  /** Note on the card; the toggle switches itself off after an attack roll that used it. */
+  oncePerTurn?: boolean;
+  /** Spend riders: damage dice by spell slot level, e.g. Divine Smite 2d8 + 1d8 per level above 1st, at most 5d8. */
+  spend?: { poolPattern: 'spell_slot'; baseDice: string; perLevelAbove1: string; maxDice?: string; damageType: string };
+}
+
 export interface CompendiumEntity {
   id: string;
   name: string;
@@ -120,6 +146,8 @@ export interface CompendiumEntity {
   weapon?: WeaponData;
   monsterMeta?: MonsterStatMeta;
   modifiers?: PassiveModifierRule[];
+  /** Features, feats and spells: a sheet button that adds to attacks (see RiderDef). */
+  rider?: RiderDef;
   activities: Activity[];
   entries: string[];
   /** Provenance: the installed pack this entry came from (absent for built-in SRD / hand-made content). */

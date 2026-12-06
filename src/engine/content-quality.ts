@@ -2,7 +2,7 @@ import type { Activity, CompendiumEntity } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { areNearDuplicates, normalizeEntityName, stripPossessiveAndNotes } from './compendium-dedupe';
 import { normalizeFormula, normalizeTags } from './import-normalize';
-import { DAMAGE_TYPES, isKnownModifierCondition, isKnownModifierTarget, unknownFormulaTokens } from './content-vocabulary';
+import { DAMAGE_TYPES, isKnownModifierCondition, isKnownModifierTarget, isRiderTarget, unknownFormulaTokens } from './content-vocabulary';
 
 /**
  * Content quality scoring and the Markdown quality report (pure: no DOM, no storage, no clock).
@@ -118,6 +118,12 @@ function contentContractIssues(e: CompendiumEntity, activities: readonly Activit
     else if (m.condition !== undefined && !isKnownModifierCondition(m.condition)) {
       add('unknown-modifier-target', 'medium', `Modifier condition "${m.condition}" is unknown: the sheet would ignore the condition.`);
     }
+  }
+
+  if (e.rider) {
+    const bad = e.rider.appliesTo.find((t) => !isRiderTarget(t));
+    if (bad !== undefined) add('rider-unknown-target', 'medium', `Rider "${e.rider.label}": target "${bad}" is not one the sheet knows: the button never applies.`);
+    else if (e.rider.mode === 'toggle' && e.rider.appliesTo.length === 0) add('rider-unknown-target', 'medium', `Rider "${e.rider.label}" applies to no attack.`);
   }
 
   for (const a of activities) {

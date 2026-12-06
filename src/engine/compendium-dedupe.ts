@@ -78,7 +78,7 @@ function outranks(a: CompendiumEntity, b: CompendiumEntity, priority: readonly S
 export function mergeEntities(winner: CompendiumEntity, others: readonly CompendiumEntity[]): CompendiumEntity {
   const out: CompendiumEntity = { ...winner };
   const donors = others.filter((o) => o !== winner);
-  const fillable = ['imageUrl', 'castingTime', 'range', 'components', 'duration', 'spellLevel', 'monsterMeta', 'weight', 'weaponMastery', 'weapon', 'acFormula'] as const;
+  const fillable = ['imageUrl', 'castingTime', 'range', 'components', 'duration', 'spellLevel', 'monsterMeta', 'weight', 'weaponMastery', 'weapon', 'acFormula', 'rider'] as const;
   for (const d of donors) {
     if (!out.classes?.length && d.classes?.length) out.classes = d.classes;
     if (!out.entries.length && d.entries.length) out.entries = d.entries;

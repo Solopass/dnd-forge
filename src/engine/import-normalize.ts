@@ -1,5 +1,5 @@
-import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta, WeaponData } from '../types/compendium';
-import { MODIFIER_CONDITIONS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isWeaponProperty, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
+import { MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isRiderTarget, isWeaponProperty, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -480,6 +480,115 @@ function sanitizeWeapon(raw: unknown, notes: string[], guessRanged: () => boolea
   return weapon;
 }
 
+const RIDER_DICE = /^(?:\d*d\d+|\d+)$/;
+const RIDER_FORMULA = /^(?:\d*d\d+|\d+|@scale)(?:[+-](?:\d*d\d+|\d+|@scale))*$/;
+
+/** A rider formula: dice, numbers and "@scale" only. Returns the compact lower-case text, or undefined. */
+function riderFormula(v: unknown, allowScale: boolean): string | undefined {
+  if (typeof v !== 'string' && typeof v !== 'number') return undefined;
+  const t = String(v).replace(/\s+/g, '').toLowerCase();
+  if (!t || t.length > 60 || !RIDER_FORMULA.test(t)) return undefined;
+  if (!allowScale && t.includes('@')) return undefined;
+  return t;
+}
+
+/** Reads `rider` (see RiderDef); every repair or removal is listed in `notes`. Returns undefined when nothing usable is left. */
+function sanitizeRider(raw: unknown, entityId: string, notes: string[]): RiderDef | undefined {
+  if (!isObj(raw)) {
+    notes.push('rider is not an object: removed');
+    return undefined;
+  }
+  const label = str(raw.label, 60);
+  if (!label) {
+    notes.push('rider has no label: removed');
+    return undefined;
+  }
+  const givenId = typeof raw.id === 'string' ? raw.id : '';
+  const slug = (givenId || label).toLowerCase().replace(/[^a-z0-9:_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const id = slug || `${entityId}-rider`;
+  if (!givenId) notes.push(`rider id missing: set to "${id}"`);
+  const mode = typeof raw.mode === 'string' ? (RIDER_MODES as readonly string[]).find((m) => m === (raw.mode as string).trim().toLowerCase()) : undefined;
+  if (!mode) {
+    notes.push(`rider "${label}": mode ${raw.mode === undefined ? 'missing' : `"${String(raw.mode).slice(0, 20)}" unknown`}: rider removed (use ${RIDER_MODES.join(' or ')})`);
+    return undefined;
+  }
+  const rider: RiderDef = { id, label, mode: mode as RiderDef['mode'], appliesTo: [] };
+
+  if (mode === 'spend') {
+    const sp = raw.spend;
+    const base = isObj(sp) ? riderFormula(sp.baseDice, false) : undefined;
+    const per = isObj(sp) ? riderFormula(sp.perLevelAbove1, false) : undefined;
+    const type = isObj(sp) && typeof sp.damageType === 'string' ? sp.damageType.trim().toLowerCase() : '';
+    if (!isObj(sp) || sp.poolPattern !== 'spell_slot' || !base || !RIDER_DICE.test(base) || !per || !RIDER_DICE.test(per) || !isKnownDamageType(type)) {
+      notes.push(`rider "${label}": spend needs poolPattern "spell_slot", baseDice, perLevelAbove1 and a known damageType: rider removed`);
+      return undefined;
+    }
+    rider.spend = { poolPattern: 'spell_slot', baseDice: base, perLevelAbove1: per, damageType: type };
+    if (sp.maxDice !== undefined) {
+      const max = riderFormula(sp.maxDice, false);
+      if (max && RIDER_DICE.test(max)) rider.spend.maxDice = max;
+      else notes.push(`rider "${label}": spend.maxDice "${String(sp.maxDice).slice(0, 20)}" is not dice: removed`);
+    }
+    return rider;
+  }
+
+  if (raw.spend !== undefined) notes.push(`rider "${label}": spend only works with mode "spend": removed`);
+  const applies = Array.isArray(raw.appliesTo) ? raw.appliesTo : typeof raw.appliesTo === 'string' ? [raw.appliesTo] : [];
+  const kept: RiderDef['appliesTo'] = [];
+  for (const a of applies) {
+    const v = typeof a === 'string' ? a.trim().toLowerCase() : '';
+    if (isRiderTarget(v)) {
+      if (!kept.includes(v)) kept.push(v);
+    } else {
+      notes.push(`rider "${label}": appliesTo "${String(a).slice(0, 30)}" unknown: removed (allowed: ${RIDER_TARGETS.join(', ')})`);
+    }
+  }
+  if (kept.length === 0) {
+    notes.push(`rider "${label}": no valid appliesTo: rider removed`);
+    return undefined;
+  }
+  rider.appliesTo = kept;
+
+  if (isObj(raw.scale)) {
+    const className = str(raw.scale.className, 40);
+    const table: Record<string, string> = {};
+    if (isObj(raw.scale.table)) {
+      for (const [k, v] of Object.entries(raw.scale.table)) {
+        const lvl = Number(k);
+        const f = riderFormula(v, false);
+        if (Number.isInteger(lvl) && lvl >= 1 && lvl <= 20 && f) table[String(lvl)] = f;
+        else notes.push(`rider "${label}": scale entry "${k.slice(0, 10)}" is not a level 1-20 with dice or a number: removed`);
+      }
+    }
+    if (className && Object.keys(table).length > 0) rider.scale = { className, table };
+    else notes.push(`rider "${label}": scale needs className and a level table: removed`);
+  } else if (raw.scale !== undefined) {
+    notes.push(`rider "${label}": scale is not an object: removed`);
+  }
+
+  for (const key of ['attackBonus', 'damageBonus'] as const) {
+    if (raw[key] === undefined) continue;
+    const f = riderFormula(raw[key], true);
+    if (!f) notes.push(`rider "${label}": ${key} "${String(raw[key]).slice(0, 30)}" is not dice, a number or @scale: removed`);
+    else if (f.includes('@scale') && !rider.scale) notes.push(`rider "${label}": ${key} uses @scale but there is no scale table: removed`);
+    else rider[key] = f;
+  }
+  if (!rider.attackBonus && !rider.damageBonus) {
+    notes.push(`rider "${label}": adds nothing (no attackBonus or damageBonus): rider removed`);
+    return undefined;
+  }
+  if (typeof raw.damageType === 'string') {
+    const t = raw.damageType.trim().toLowerCase();
+    if (isKnownDamageType(t)) rider.damageType = t;
+    else notes.push(`rider "${label}": damage type "${raw.damageType.slice(0, 30)}" is not a known damage type: removed`);
+  }
+  if (raw.oncePerTurn !== undefined) {
+    const b = bool(raw.oncePerTurn, 'rider.oncePerTurn', notes);
+    if (b) rider.oncePerTurn = true;
+  }
+  return rider;
+}
+
 function sanitizeMonsterMeta(raw: unknown, notes: string[]): { meta: MonsterStatMeta } | { reason: string } {
   if (!isObj(raw)) return { reason: 'monster without monsterMeta (ac, hp, dexModifier)' };
   const ac = toNumber(raw.ac);
@@ -721,6 +830,15 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
       } else notes.push('a modifier without target and number was removed');
     }
     if (mods.length > 0) entity.modifiers = mods;
+  }
+
+  if (raw.rider !== undefined && raw.rider !== null) {
+    if (category === 'feature' || category === 'feat' || category === 'spell') {
+      const rider = sanitizeRider(raw.rider, id, notes);
+      if (rider) entity.rider = rider;
+    } else {
+      notes.push('rider only applies to features, feats and spells: removed');
+    }
   }
 
   if (category === 'monster') {

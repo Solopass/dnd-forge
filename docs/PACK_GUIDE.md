@@ -379,6 +379,48 @@ A spell that deals damage and names a saving throw or a spell attack should not 
 
 A class in `pack.json` may set `spellcastingAbility` to `str`, `dex`, `con`, `int`, `wis` or `cha` (see Classes above). It sets the ability behind `@spell`, the spell save DC and the spell attack bonus.
 
+### Riders (class buttons)
+
+A feature, feat or spell entry may carry a `rider`: a short data block that gives the sheet a button which adds to attack rolls or damage. The built-in Rage, Sneak Attack, Bless, Hex and Hunter's Mark work this way, and so can anything in a pack, with no code change.
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable key, for example `my-pack:storm-fury`. Two entries with the same id give one button. |
+| `label` | Button text (up to 60 characters). |
+| `mode` | `toggle` (on until switched off) or `spend` (a one-off button that spends a spell slot; only the Divine Smite feature uses it). |
+| `appliesTo` | Which attacks it adds to. Any of `weapon_attack`, `melee_weapon_attack`, `ranged_weapon_attack`, `finesse_or_ranged_weapon_attack`, `spell_attack`, `any_attack`. |
+| `attackBonus` | Dice or a number added to the attack roll, for example `1d4`. |
+| `damageBonus` | Dice or a number added to the damage, for example `1d6`, or `@scale`. |
+| `damageType` | A note on the roll card (for example `lightning`). The damage keeps the attack's own type. |
+| `scale` | `{ "className": "Rogue", "table": { "1": "1d6", "3": "2d6" } }`: the value of `@scale` by class level (1-20). The highest level at or below the character's class level wins. |
+| `oncePerTurn` | Adds a note to the card and switches the toggle off after an attack roll that used it. |
+| `spend` | Only with `mode: "spend"`: `{ "poolPattern": "spell_slot", "baseDice": "2d8", "perLevelAbove1": "1d8", "maxDice": "5d8", "damageType": "radiant" }`. |
+
+`@scale` is the one formula token that only riders may use (the sheet resolver does not replace it anywhere else).
+
+Example: +1d6 lightning on melee weapon attacks while the toggle is on.
+
+```json
+{
+  "id": "my-pack:storm-fury",
+  "name": "Storm Fury",
+  "category": "feature",
+  "source": "My Pack",
+  "ruleset": "2014",
+  "entries": ["While your fury is up, your melee weapon attacks crackle with lightning."],
+  "rider": {
+    "id": "my-pack:storm-fury",
+    "label": "Storm Fury",
+    "mode": "toggle",
+    "appliesTo": ["melee_weapon_attack"],
+    "damageBonus": "1d6",
+    "damageType": "lightning"
+  }
+}
+```
+
+Known limits: a thrown weapon (a Javelin) counts as a melee attack, because the sheet has no thrown mode. `damageType` on a rider is a note only; a second damage type is not rolled separately. Existing sheet copies do not get a new rider until the player uses "Update from compendium".
+
 ### Quality codes
 
 `content:validate`, `content:report` and the Gaps tab use these codes. They are warnings, not errors.
@@ -387,6 +429,7 @@ A class in `pack.json` may set `spellcastingAbility` to `str`, `dex`, `con`, `in
 |---|---|
 | `unknown-modifier-target` | A modifier target or condition the sheet does not read. |
 | `unknown-formula-token` | An `@token` in a formula that the sheet does not replace. |
+| `rider-unknown-target` | A `rider` whose `appliesTo` has a value the sheet does not know (or none), so its button never applies. |
 | `damage-no-type` | An activity has damage but no `damageType`. |
 | `cantrip-no-scaling` | The cantrip text scales damage by level, but the formula is fixed (use `@cantripd10`). |
 | `heal-no-mod` | The healing text adds the spellcasting modifier, but the formula has no `@spell` or `@mod`. |

@@ -9,6 +9,10 @@ import {
   isKnownDamageType,
   isKnownModifierCondition,
   isKnownModifierTarget,
+  RIDER_FORMULA_TOKENS,
+  RIDER_MODES,
+  RIDER_TARGETS,
+  isRiderTarget,
   unknownFormulaTokens,
 } from '../content-vocabulary';
 import { computeCharacterSheet, createBlankCharacter, resolveFormulaVariables } from '../rules-math';
@@ -46,6 +50,16 @@ describe('formula tokens', () => {
     expect(unknownFormulaTokens('1d8+@modd')).toEqual([]); // starts with @mod, so the resolver replaces it
     expect(unknownFormulaTokens('1d8+@strength+@fooo')).toEqual(['@fooo']);
     expect(unknownFormulaTokens('@bonus')).toEqual(['@bonus']);
+  });
+});
+
+describe('rider vocabulary', () => {
+  it('knows the rider targets, modes and the @scale token (which the sheet resolver does not replace)', () => {
+    for (const t of RIDER_TARGETS) expect(isRiderTarget(t)).toBe(true);
+    expect(isRiderTarget('save')).toBe(false);
+    expect([...RIDER_MODES]).toEqual(['toggle', 'spend']);
+    expect([...RIDER_FORMULA_TOKENS]).toEqual(['@scale']);
+    expect(FORMULA_TOKENS as readonly string[]).not.toContain('@scale');
   });
 });
 

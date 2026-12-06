@@ -1,6 +1,6 @@
 /**
  * Fixes the built-in SRD JSON (`src/custom-content/items/srd-*-equipment.json`, `spells/srd-*-spells.json`):
- * weapon and armor data from the SRD tables, shields as shields, and the spell fields the text states
+ * weapon and armor data from the SRD tables, shields (also magic shields) as shields, spell activity types from the text, and the spell fields the text states
  * (damage type, cantrip scaling, heal modifier, upcast dice). Idempotent: a second run changes nothing.
  * Keeps each file's indent, line ending and final newline. Run: `bun run srd:fix`.
  */
@@ -8,14 +8,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CompendiumEntity } from '../src/types/compendium';
 import { detectFormat, serializeJson } from '../src/engine/pack-patch';
-import { fixEquipment, fixMagicWeapons, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
+import { fixEquipment, fixMagicItems, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
 
 const root = resolve(import.meta.dir, '..');
 const FILES: Array<{ path: string; fix: (e: CompendiumEntity[]) => { entities: CompendiumEntity[]; report: SrdFixReport } }> = [
   { path: 'src/custom-content/items/srd-2014-equipment.json', fix: fixEquipment },
   { path: 'src/custom-content/items/srd-2024-equipment.json', fix: fixEquipment },
-  { path: 'src/custom-content/items/srd-2014-magic-items.json', fix: fixMagicWeapons },
-  { path: 'src/custom-content/items/srd-2024-magic-items.json', fix: fixMagicWeapons },
+  { path: 'src/custom-content/items/srd-2014-magic-items.json', fix: fixMagicItems },
+  { path: 'src/custom-content/items/srd-2024-magic-items.json', fix: fixMagicItems },
   { path: 'src/custom-content/spells/srd-2014-spells.json', fix: fixSpells },
   { path: 'src/custom-content/spells/srd-2024-spells.json', fix: fixSpells },
 ];

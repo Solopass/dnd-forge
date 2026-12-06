@@ -20,6 +20,7 @@ export const GAP_CODES = [
   'heal-no-mod',
   'spell-no-upcast',
   'weapon-no-properties',
+  'activity-type-mismatch',
 ] as const;
 export type GapCode = (typeof GAP_CODES)[number];
 

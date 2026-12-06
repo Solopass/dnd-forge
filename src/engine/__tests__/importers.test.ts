@@ -12,6 +12,7 @@ import {
   parseFree5eMarkdownBatch,
 } from '../free5e-parser';
 import { buildCharacterFromDdbFields } from '../ddb-pdf-importer';
+import { runImportPipeline } from '../import-pipeline';
 import { buildCampaignPackExport, fetchCampaignPackFromGitHub } from '../campaign-repo-sync';
 import { createDefaultCampaign } from '../dm-tools';
 import { planEntityImport } from '../import-preview';
@@ -107,6 +108,25 @@ Each creature in a 10-foot sphere must make a Dexterity saving throw. A target t
     expect(a.category).toBe('armor');
     expect(a.monsterMeta).toBeUndefined();
     expect(a.acFormula).toEqual({ base: 14, dexCap: 2 });
+  });
+
+  it('a statblock under a spell or feat folder hint is still read as a monster, not by the Free5e reader', () => {
+    const md = `**Test Wraith**
+*Medium undead, neutral evil*
+**Armor Class** 13
+**Hit Points** 45 (6d8 + 18)
+**Speed** 0 ft., fly 60 ft.
+STR DEX CON INT WIS CHA
+6 (-2) 16 (+3) 16 (+3) 12 (+1) 14 (+2) 15 (+2)
+**Challenge** 5 (1,800 XP)
+***Life Drain.*** *Melee Weapon Attack:* +6 to hit, reach 5 ft., one creature. *Hit:* 21 (4d8 + 3) necrotic damage.`;
+    for (const categoryHint of ['spell', 'feat'] as const) {
+      const res = runImportPipeline(md, { name: 'wraith.md', categoryHint });
+      expect(res.format).toBe('homebrew-markdown');
+      expect(res.rejected).toEqual([]);
+      expect(res.accepted.map((e) => e.category)).toEqual(['monster']);
+      expect(res.accepted[0]?.monsterMeta).toMatchObject({ ac: 13, hp: 45 });
+    }
   });
 });
 

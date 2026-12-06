@@ -14,7 +14,7 @@ import spells24 from '../../custom-content/spells/srd-2024-spells.json';
  * for built-in data: the content-contract quality codes must report nothing, except for the reviewed
  * leftovers below that `scripts/srd-data-fix.ts` cannot read from the text.
  */
-const CODES = ['unknown-modifier-target', 'unknown-formula-token', 'damage-no-type', 'cantrip-no-scaling', 'heal-no-mod', 'spell-no-upcast', 'weapon-no-properties'];
+const CODES = ['unknown-modifier-target', 'unknown-formula-token', 'damage-no-type', 'cantrip-no-scaling', 'heal-no-mod', 'spell-no-upcast', 'weapon-no-properties', 'activity-type-mismatch'];
 
 /** id -> codes that are allowed, with the reason (one line each). */
 const ALLOWED: ReadonlyArray<{ ids: string[]; code: string; reason: string }> = [
@@ -34,9 +34,17 @@ const ALLOWED: ReadonlyArray<{ ids: string[]; code: string; reason: string }> = 
     reason: 'The damage type is the caster\'s choice, one of several, or the wielded weapon\'s type, so no single type fits the activity.',
   },
   {
-    code: 'heal-no-mod',
-    ids: ['srd24-spl-animate-objects'],
-    reason: 'A damage spell typed "heal" in the JSON; the modifier in its text belongs to the creature\'s attack, not to a heal.',
+    code: 'damage-no-type',
+    ids: ['srd14-spl-animate-objects', 'srd14-spl-hunter-s-mark', 'srd24-spl-giant-insect', 'srd24-spl-summon-dragon'],
+    reason: 'The extra damage is the weapon\'s type (Hunter\'s Mark) or the animated or summoned creature\'s own attacks, not one type the spell names.',
+  },
+  {
+    code: 'activity-type-mismatch',
+    ids: [
+      'srd14-spl-prismatic-wall', 'srd14-spl-wall-of-ice', 'srd24-spl-conjure-animals', 'srd24-spl-enlarge-reduce', 'srd24-spl-prismatic-spray',
+      'srd24-spl-prismatic-wall', 'srd24-spl-storm-of-vengeance', 'srd24-spl-symbol', 'srd24-spl-wall-of-ice',
+    ],
+    reason: 'The text names several different saving throws (or a side-effect save), so one save type and ability would be a guess; srd-data-fix reports them and leaves them alone.',
   },
   {
     code: 'spell-no-upcast',

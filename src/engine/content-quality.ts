@@ -1,4 +1,5 @@
 import type { Activity, CompendiumEntity } from '../types/compendium';
+import type { AbilityKey } from '../types/core';
 import { areNearDuplicates, normalizeEntityName, stripPossessiveAndNotes } from './compendium-dedupe';
 import { normalizeFormula, normalizeTags } from './import-normalize';
 import { DAMAGE_TYPES, isKnownModifierCondition, isKnownModifierTarget, unknownFormulaTokens } from './content-vocabulary';
@@ -67,6 +68,44 @@ function diceDescribedAsTypedDamage(text: string, formula: string): boolean {
   return !!dice && new RegExp(`(?<![\\d@])${dice}(?![\\d])\\s+(?:${DAMAGE_TYPES.join('|')})\\s+damage`, 'i').test(text);
 }
 
+const SAVE_ABILITY_WORDS: Record<string, AbilityKey> = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
+
+/** The distinct abilities the text names as a saving throw ("a Dexterity saving throw"), in order of first mention. */
+export function savingThrowAbilities(text: string): AbilityKey[] {
+  const out: AbilityKey[] = [];
+  for (const m of text.matchAll(/\b(strength|dexterity|constitution|intelligence|wisdom|charisma) saving throws?\b/gi)) {
+    const key = SAVE_ABILITY_WORDS[m[1]!.toLowerCase()];
+    if (key && !out.includes(key)) out.push(key);
+  }
+  return out;
+}
+
+/** True when the text makes a melee or ranged spell attack. */
+export function hasSpellAttackText(text: string): boolean {
+  return /\b(?:melee|ranged) spell attacks?\b/i.test(text);
+}
+
+/** True when the text says a creature regains hit points (or they are restored): what a "heal" activity does. */
+export function saysRegainsHitPoints(text: string): boolean {
+  return /\bregains?\b[^.]{0,80}\bhit points\b|\brestores?\b[^.]{0,60}\bhit points\b|\bhit points\b[^.]{0,30}\b(?:are|is) restored\b/i.test(text);
+}
+
+/**
+ * True when the text itself calls the formula's dice damage: "takes 8d6 fire damage", "Fire damage equal to 3d6".
+ * A formula that is a `@cantripdN` placeholder counts the "1dN" the text gives. Dice the text never mentions,
+ * or mentions as something else ("roll 6d10 ... hit points"), are not described as damage.
+ */
+export function diceDescribedAsDamage(text: string, formula: string): boolean {
+  const dice = /\d+d\d+/.exec(formula)?.[0] ?? (/@cantripd(\d+)/i.exec(formula) ? `1d${/@cantripd(\d+)/i.exec(formula)![1]}` : undefined);
+  if (!dice) return false;
+  for (const m of text.matchAll(new RegExp(`(?<![\\d@])${dice}(?![\\d])`, 'gi'))) {
+    const after = text.slice(m.index + dice.length, m.index + dice.length + 60).split(/[.;]/)[0] ?? '';
+    const before = text.slice(Math.max(0, m.index - 40), m.index).split(/[.;]/).pop() ?? '';
+    if (/\bdamage\b(?!\s+rolls?)/i.test(after) || /\bdamage\b[^.]*$/i.test(before)) return true;
+  }
+  return false;
+}
+
 /** Checks that need the vocabulary and the spell text; one issue per code per entry. */
 function contentContractIssues(e: CompendiumEntity, activities: readonly Activity[], text: string): QualityIssue[] {
   const out: QualityIssue[] = [];
@@ -105,6 +144,14 @@ function contentContractIssues(e: CompendiumEntity, activities: readonly Activit
     if (heal && SPELL_MOD_IN_TEXT.test(allText) && !ANY_MODIFIER_TOKEN.test(heal.damageFormula ?? '') && !diceDescribedAsTypedDamage(text, heal.damageFormula ?? '')) {
       add('heal-no-mod', 'medium', `Healing text adds the spellcasting modifier, but "${heal.name}" has no @spell or @mod in its formula.`);
     }
+    // An activity type that contradicts the text: a "heal" that never restores hit points, or a damaging
+    // "utility" whose text makes a saving throw or a spell attack (the cast button would never roll it).
+    const healNotHealing = activities.find((a) => a.type === 'heal' && !saysRegainsHitPoints(allText));
+    const utilityDamage = activities.find(
+      (a) => a.type === 'utility' && a.damageFormula && (savingThrowAbilities(text).length > 0 || hasSpellAttackText(text)) && diceDescribedAsDamage(text, a.damageFormula)
+    );
+    if (healNotHealing) add('activity-type-mismatch', 'medium', `Activity "${healNotHealing.name}" is a heal, but the text never says a creature regains hit points.`);
+    else if (utilityDamage) add('activity-type-mismatch', 'medium', `Activity "${utilityDamage.name}" deals damage and the text names a saving throw or spell attack, but its type is utility.`);
     if ((e.spellLevel ?? 0) >= 1) {
       // The spell's own text only: the activity descriptions are appended to allText and carry the base dice.
       const at = text.search(HIGHER_LEVEL_START);

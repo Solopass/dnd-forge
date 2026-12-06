@@ -86,7 +86,7 @@
       {
         "id": "act-srd14-spl-aid",
         "name": "Aid",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "resourceCost": {
           "poolId": "spell_slot_2",
@@ -352,7 +352,7 @@
       {
         "id": "act-srd14-spl-animate-objects",
         "name": "Animate Objects",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "1d4+4",
         "resourceCost": {
@@ -548,9 +548,11 @@
       {
         "id": "act-srd14-spl-arcane-hand",
         "name": "Arcane Hand",
-        "type": "heal",
+        "type": "attack",
         "actionEconomy": "action",
+        "attackBonusFormula": "@prof+@spell",
         "damageFormula": "4d8",
+        "damageType": "force",
         "upcastDicePerLevel": "2d6",
         "resourceCost": {
           "poolId": "spell_slot_5",
@@ -1341,8 +1343,10 @@
       {
         "id": "act-srd14-spl-call-lightning",
         "name": "Call Lightning",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d10",
         "damageType": "lightning",
         "upcastDicePerLevel": "1d10",
@@ -1496,10 +1500,11 @@
       {
         "id": "act-srd14-spl-chill-touch",
         "name": "Chill Touch",
-        "type": "heal",
+        "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
-        "damageFormula": "1d8",
+        "damageFormula": "@cantripd8",
+        "damageType": "necrotic",
         "description": "You create a ghostly, skeletal hand in the space of a creature within range. Make a ranged spell attack against the creature to assail it with the chill of the grave. On a hit, the target takes 1d8 necrotic damage, and it can't regain hit points until the start of your next turn. Until then, the hand clings to the target."
       }
     ],
@@ -1686,7 +1691,7 @@
       {
         "id": "act-srd14-spl-color-spray",
         "name": "Color Spray",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "6d10",
         "upcastDicePerLevel": "2d10",
@@ -3222,11 +3227,12 @@
       {
         "id": "act-srd14-spl-disintegrate",
         "name": "Disintegrate",
-        "type": "heal",
+        "type": "save",
         "actionEconomy": "action",
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d6+40",
+        "damageType": "force",
         "upcastDicePerLevel": "3d6",
         "resourceCost": {
           "poolId": "spell_slot_6",
@@ -3653,7 +3659,7 @@
       {
         "id": "act-srd14-spl-earthquake",
         "name": "Earthquake",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "1d6",
         "resourceCost": {
@@ -3728,7 +3734,7 @@
       {
         "id": "act-srd14-spl-enhance-ability",
         "name": "Enhance Ability",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d6",
         "resourceCost": {
@@ -4106,7 +4112,7 @@
       {
         "id": "act-srd14-spl-false-life",
         "name": "False Life",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "1d4+4",
         "resourceCost": {
@@ -4218,11 +4224,12 @@
       {
         "id": "act-srd14-spl-feeblemind",
         "name": "Feeblemind",
-        "type": "heal",
+        "type": "save",
         "actionEconomy": "action",
         "saveAbility": "int",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d6",
+        "damageType": "psychic",
         "resourceCost": {
           "poolId": "spell_slot_8",
           "amount": 1
@@ -4599,8 +4606,9 @@
       {
         "id": "act-srd14-spl-flame-blade",
         "name": "Flame Blade",
-        "type": "utility",
+        "type": "attack",
         "actionEconomy": "bonus_action",
+        "attackBonusFormula": "@prof+@spell",
         "damageFormula": "3d6",
         "damageType": "fire",
         "resourceCost": {
@@ -4676,8 +4684,10 @@
       {
         "id": "act-srd14-spl-flaming-sphere",
         "name": "Flaming Sphere",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d6",
         "damageType": "fire",
         "upcastDicePerLevel": "1d6",
@@ -5319,8 +5329,10 @@
       {
         "id": "act-srd14-spl-glyph-of-warding",
         "name": "Glyph of Warding",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d8",
         "upcastDicePerLevel": "1d8",
         "resourceCost": {
@@ -5776,11 +5788,12 @@
       {
         "id": "act-srd14-spl-harm",
         "name": "Harm",
-        "type": "heal",
+        "type": "save",
         "actionEconomy": "action",
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "14d6",
+        "damageType": "necrotic",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -6001,7 +6014,7 @@
       {
         "id": "act-srd14-spl-heroes-feast",
         "name": "Heroes' Feast",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d10",
         "resourceCost": {
@@ -6221,7 +6234,7 @@
       {
         "id": "act-srd14-spl-hunter-s-mark",
         "name": "Hunter's Mark",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "bonus_action",
         "damageFormula": "1d6",
         "resourceCost": {
@@ -9568,8 +9581,9 @@
       {
         "id": "act-srd14-spl-scorching-ray",
         "name": "Scorching Ray",
-        "type": "utility",
+        "type": "attack",
         "actionEconomy": "action",
+        "attackBonusFormula": "@prof+@spell",
         "damageFormula": "2d6",
         "damageType": "fire",
         "upcastDicePerLevel": "2d6",
@@ -10161,7 +10175,7 @@
       {
         "id": "act-srd14-spl-sleep",
         "name": "Sleep",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "5d8",
         "upcastDicePerLevel": "2d8",
@@ -10486,8 +10500,10 @@
       {
         "id": "act-srd14-spl-spirit-guardians",
         "name": "Spirit Guardians",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d8",
         "damageType": "radiant",
         "upcastDicePerLevel": "1d8",
@@ -11492,10 +11508,11 @@
       {
         "id": "act-srd14-spl-vampiric-touch",
         "name": "Vampiric Touch",
-        "type": "heal",
+        "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "3d6",
+        "damageType": "necrotic",
         "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_3",
@@ -11873,8 +11890,10 @@
       {
         "id": "act-srd14-spl-web",
         "name": "Web",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d4",
         "damageType": "fire",
         "resourceCost": {
@@ -12029,9 +12048,10 @@
       {
         "id": "act-srd14-spl-wish",
         "name": "Wish",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "1d10",
+        "damageType": "necrotic",
         "resourceCost": {
           "poolId": "spell_slot_9",
           "amount": 1

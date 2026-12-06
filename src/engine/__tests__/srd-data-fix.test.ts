@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CompendiumEntity } from '../../types/compendium';
-import { fixEquipment, fixMagicWeapons, fixSpells, parseDamageType } from '../srd-data-fix';
+import { fixEquipment, fixMagicItems, fixSpells, parseDamageType } from '../srd-data-fix';
 import equipment14 from '../../custom-content/items/srd-2014-equipment.json';
 import equipment24 from '../../custom-content/items/srd-2024-equipment.json';
 import magic14 from '../../custom-content/items/srd-2014-magic-items.json';
@@ -30,8 +30,8 @@ describe('srd-data-fix is idempotent on the built-in data', () => {
   const cases: Array<[string, unknown, (e: CompendiumEntity[]) => ReturnType<typeof fixEquipment>]> = [
     ['2014 equipment', equipment14, fixEquipment],
     ['2024 equipment', equipment24, fixEquipment],
-    ['2014 magic items', magic14, fixMagicWeapons],
-    ['2024 magic items', magic24, fixMagicWeapons],
+    ['2014 magic items', magic14, fixMagicItems],
+    ['2024 magic items', magic24, fixMagicItems],
     ['2014 spells', spells14, fixSpells],
     ['2024 spells', spells24, fixSpells],
   ];
@@ -107,5 +107,65 @@ describe('srd-data-fix spells', () => {
     const { entities, report } = fixSpells([orb]);
     expect(entities[0]).toBe(orb);
     expect(report.unparsed.map((u) => u.code)).toEqual(['damage-no-type']);
+  });
+
+  it('types a damaging utility spell as a save from its one named saving throw', () => {
+    const ball = spell(['Each creature in the area makes a Dexterity saving throw, taking 8d6 Fire damage on a failed save.'], { type: 'utility', damageFormula: '8d6', damageType: 'fire' });
+    const { entities, report } = fixSpells([ball]);
+    expect(entities[0]?.activities[0]).toMatchObject({ type: 'save', saveAbility: 'dex', saveDcFormula: '8+@prof+@spell', damageFormula: '8d6', damageType: 'fire' });
+    expect(report.changed).toEqual({ 'utility made save': 1 });
+    expect(fixSpells(entities).report.changed).toEqual({});
+  });
+
+  it('types a spell attack as an attack, and a heal that deals damage by its text', () => {
+    const ray = spell(['Make a ranged spell attack. On a hit, the target takes 2d6 Fire damage.'], { type: 'utility', damageFormula: '2d6', damageType: 'fire' });
+    const touch = spell(['Make a melee spell attack. On a hit, the target takes 3d6 necrotic damage and you regain hit points equal to half the damage.'], { type: 'heal', damageFormula: '3d6' });
+    const kill = spell(['The target makes a Constitution saving throw, taking 14d6 Necrotic damage on a failed save.'], { type: 'heal', damageFormula: '14d6' });
+    const { entities } = fixSpells([ray, touch, kill]);
+    expect(entities[0]?.activities[0]).toMatchObject({ type: 'attack', attackBonusFormula: '@prof+@spell' });
+    expect(entities[1]?.activities[0]).toMatchObject({ type: 'attack', attackBonusFormula: '@prof+@spell', damageType: 'necrotic' });
+    expect(entities[2]?.activities[0]).toMatchObject({ type: 'save', saveAbility: 'con', damageType: 'necrotic' });
+  });
+
+  it('leaves real heals, hit point pools and temporary hit points alone or makes them utility', () => {
+    const cure = spell(['A creature regains hit points equal to 2d8 plus your spellcasting ability modifier.'], { type: 'heal', damageFormula: '2d8 + @spell', damageType: 'healing' });
+    const pool = spell(['Roll 5d8; the total is how many hit points of creatures this spell can affect.'], { type: 'heal', damageFormula: '5d8' });
+    const temp = spell(['The target gains 2d4 + 4 temporary hit points. The target makes a Wisdom saving throw against something else.'], { type: 'utility', damageFormula: '2d4 + 4' });
+    const { entities, report } = fixSpells([cure, pool, temp]);
+    expect(entities[0]).toBe(cure);
+    expect(entities[1]?.activities[0]?.type).toBe('utility');
+    expect(entities[2]).toBe(temp);
+    expect(report.changed).toEqual({ 'heal made utility': 1 });
+  });
+
+  it('reports a spell with several saving throws, or a save and a spell attack, and leaves it alone', () => {
+    const wall = spell(['Make a Dexterity saving throw, taking 10d6 Cold damage. Later a Constitution saving throw applies.'], { type: 'utility', damageFormula: '10d6', damageType: 'cold' });
+    const hand = spell(['Make a melee spell attack: 4d8 Force damage. The target must succeed on a Strength saving throw.'], { type: 'heal', damageFormula: '4d8' });
+    const { entities, report } = fixSpells([wall, hand]);
+    expect(entities[0]).toBe(wall);
+    expect(entities[1]).toBe(hand);
+    expect(report.unparsed.filter((u) => u.code === 'activity-type-ambiguous')).toHaveLength(2);
+  });
+});
+
+describe('srd-data-fix magic shields', () => {
+  const shield = (name: string): CompendiumEntity => ent({ id: `m-${name}`, name, category: 'armor', entries: ['Armor (Shield)', 'Text.'] });
+  it('makes magic shields shields with 2 + N AC and leaves other magic armor alone', () => {
+    const mail = ent({ id: 'm-mail', name: 'Armor +1', category: 'armor', entries: ['Armor (Any Light, Medium, or Heavy)'] });
+    const { entities, report } = fixMagicItems([shield('Shield'), shield('Shield +2'), shield('Sentinel Shield'), mail]);
+    expect(entities.map((e) => [e.category, e.acFlatBonus])).toEqual([['shield', 2], ['shield', 4], ['shield', 2], ['armor', undefined]]);
+    expect(entities.every((e) => e.magicBonus === undefined && e.modifiers === undefined)).toBe(true);
+    expect(report.changed).toEqual({ 'magic shield made a shield': 3 });
+    expect(fixMagicItems(entities).report.changed).toEqual({});
+  });
+
+  it('the built-in magic shields carry an AC and no second bonus', () => {
+    const all = [...(magic14 as unknown as CompendiumEntity[]), ...(magic24 as unknown as CompendiumEntity[])].filter((e) => /^Armor \(shield\)/i.test(e.entries[0] ?? ''));
+    expect(all.length).toBeGreaterThan(10);
+    for (const e of all) {
+      expect([e.id, e.category]).toEqual([e.id, 'shield']);
+      expect(e.acFlatBonus).toBe(2 + Number(/\+(\d)$/.exec(e.name)?.[1] ?? 0));
+      expect(e.magicBonus).toBeUndefined();
+    }
   });
 });

@@ -158,8 +158,23 @@ describe('content contract codes', () => {
     expect(scoreEntity(ent(axe)).issues.find((i) => i.code === 'weapon-no-properties')?.severity).toBe('low');
   });
 
+  it('flags an activity type that contradicts the spell text', () => {
+    const spellWith = (entries: string[], activity: Partial<NonNullable<CompendiumEntity['activities']>[number]>) =>
+      ent({ ...goodSpell, entries, activities: [{ id: 'a', name: 'Cast', type: 'utility', actionEconomy: 'action', ...activity }] });
+    const ball = spellWith(['Each creature makes a Dexterity saving throw, taking 8d6 fire damage on a failure.'], { damageFormula: '8d6', damageType: 'fire' });
+    const ray = spellWith(['Make a ranged spell attack. On a hit the target takes 2d6 fire damage.'], { damageFormula: '2d6', damageType: 'fire' });
+    const fakeHeal = spellWith(['The target takes 4d8 force damage.'], { type: 'heal', damageFormula: '4d8' });
+    expect(codes(ball)).toContain('activity-type-mismatch');
+    expect(codes(ray)).toContain('activity-type-mismatch');
+    expect(codes(fakeHeal)).toContain('activity-type-mismatch');
+    expect(codes(spellWith([ball.entries[0]!], { type: 'save', saveAbility: 'dex', damageFormula: '8d6', damageType: 'fire' }))).not.toContain('activity-type-mismatch');
+    // dice that are not damage, and a real heal, are fine
+    expect(codes(spellWith(['You gain advantage. Subtract 1d4 from the roll. A target makes a Wisdom saving throw.'], { damageFormula: '1d4' }))).not.toContain('activity-type-mismatch');
+    expect(codes(spellWith(['A creature regains hit points equal to 2d8.'], { type: 'heal', damageFormula: '2d8', damageType: 'healing' }))).not.toContain('activity-type-mismatch');
+  });
+
   it('the new codes are gap codes, so they reach content:gaps and the Gaps tab', () => {
-    for (const code of ['unknown-modifier-target', 'unknown-formula-token', 'damage-no-type', 'cantrip-no-scaling', 'heal-no-mod', 'spell-no-upcast', 'weapon-no-properties']) {
+    for (const code of ['unknown-modifier-target', 'unknown-formula-token', 'damage-no-type', 'cantrip-no-scaling', 'heal-no-mod', 'spell-no-upcast', 'weapon-no-properties', 'activity-type-mismatch']) {
       expect(GAP_CODES).toContain(code);
     }
     const rows = findGapRows([ent({ name: 'Ring', category: 'gear', modifiers: [{ target: 'ac.bonuss', value: 1 }] })]);

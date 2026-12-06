@@ -31,6 +31,8 @@ const typeOf = (a: Activity | undefined): string | undefined => (a?.type === 'he
 const KNOWN_SPELL_DIFFERENCES: Record<string, string> = {
   // One damage type per activity: the hand-made copy adds both 20d6 halves, the JSON copy lists the fire half.
   'srd-spell-meteor-swarm': 'fire and bludgeoning halves cannot share one damage type',
+  'srd-spell-hunters-mark': 'the extra damage takes the weapon\'s type; the hand-made copy guesses piercing, the JSON copy names none',
+  'srd-spl-sleep': 'the dice are a hit point pool, not damage; the hand-made copy marks that with the type "sleephp"',
 };
 
 describe('hand-made SRD entries and their JSON twins agree', () => {

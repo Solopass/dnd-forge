@@ -50,8 +50,10 @@
       {
         "id": "act-srd24-spl-acid-splash",
         "name": "Acid Splash",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "@cantripd6",
         "damageType": "acid",
         "description": "You create an acidic bubble at a point within range, where it explodes in a 5-foot-radius Sphere. Each creature in that Sphere must succeed on a Dexterity saving throw or take 1d6 Acid damage.\n  Cantrip Upgrade. The damage increases by 1d6 when you reach levels 5 (2d6), 11 (3d6), and 17 (4d6)."
@@ -330,9 +332,10 @@
       {
         "id": "act-srd24-spl-animate-objects",
         "name": "Animate Objects",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "1d4",
+        "damageType": "force",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -923,8 +926,10 @@
       {
         "id": "act-srd24-spl-befuddlement",
         "name": "Befuddlement",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "int",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d12",
         "damageType": "psychic",
         "resourceCost": {
@@ -962,8 +967,10 @@
       {
         "id": "act-srd24-spl-bestow-curse",
         "name": "Bestow Curse",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "1d8",
         "damageType": "necrotic",
         "resourceCost": {
@@ -999,8 +1006,10 @@
       {
         "id": "act-srd24-spl-black-tentacles",
         "name": "Black Tentacles",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "str",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
         "damageType": "bludgeoning",
         "resourceCost": {
@@ -1034,8 +1043,10 @@
       {
         "id": "act-srd24-spl-blade-barrier",
         "name": "Blade Barrier",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d10",
         "damageType": "force",
         "resourceCost": {
@@ -1106,8 +1117,10 @@
       {
         "id": "act-srd24-spl-blight",
         "name": "Blight",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d8",
         "damageType": "necrotic",
         "upcastDicePerLevel": "1d8",
@@ -1252,8 +1265,10 @@
       {
         "id": "act-srd24-spl-burning-hands",
         "name": "Burning Hands",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
         "damageType": "fire",
         "upcastDicePerLevel": "1d6",
@@ -1290,8 +1305,10 @@
       {
         "id": "act-srd24-spl-call-lightning",
         "name": "Call Lightning",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d10",
         "damageType": "lightning",
         "upcastDicePerLevel": "1d10",
@@ -1361,8 +1378,10 @@
       {
         "id": "act-srd24-spl-chain-lightning",
         "name": "Chain Lightning",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d8",
         "damageType": "lightning",
         "resourceCost": {
@@ -1546,8 +1565,10 @@
       {
         "id": "act-srd24-spl-circle-of-death",
         "name": "Circle of Death",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d8",
         "damageType": "necrotic",
         "upcastDicePerLevel": "2d8",
@@ -1654,8 +1675,10 @@
       {
         "id": "act-srd24-spl-cloudkill",
         "name": "Cloudkill",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d8",
         "damageType": "poison",
         "upcastDicePerLevel": "1d8",
@@ -1899,8 +1922,10 @@
       {
         "id": "act-srd24-spl-cone-of-cold",
         "name": "Cone of Cold",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d8",
         "damageType": "cold",
         "upcastDicePerLevel": "1d8",
@@ -2014,8 +2039,10 @@
       {
         "id": "act-srd24-spl-conjure-celestial",
         "name": "Conjure Celestial",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d12",
         "damageType": "radiant",
         "upcastDicePerLevel": "1d12",
@@ -2051,8 +2078,10 @@
       {
         "id": "act-srd24-spl-conjure-elemental",
         "name": "Conjure Elemental",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d8",
         "upcastDicePerLevel": "1d8",
         "resourceCost": {
@@ -2163,8 +2192,10 @@
       {
         "id": "act-srd24-spl-conjure-woodland-beings",
         "name": "Conjure Woodland Beings",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d8",
         "damageType": "force",
         "upcastDicePerLevel": "1d8",
@@ -2200,8 +2231,10 @@
       {
         "id": "act-srd24-spl-contact-other-plane",
         "name": "Contact Other Plane",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "int",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d6",
         "damageType": "psychic",
         "resourceCost": {
@@ -2236,8 +2269,10 @@
       {
         "id": "act-srd24-spl-contagion",
         "name": "Contagion",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "11d8",
         "damageType": "necrotic",
         "resourceCost": {
@@ -2339,8 +2374,10 @@
       {
         "id": "act-srd24-spl-control-water",
         "name": "Control Water",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "str",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
         "damageType": "bludgeoning",
         "resourceCost": {
@@ -2800,8 +2837,10 @@
       {
         "id": "act-srd24-spl-delayed-blast-fireball",
         "name": "Delayed Blast Fireball",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "12d6",
         "upcastDicePerLevel": "1d6",
         "resourceCost": {
@@ -3090,9 +3129,12 @@
       {
         "id": "act-srd24-spl-disintegrate",
         "name": "Disintegrate",
-        "type": "heal",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d6+40",
+        "damageType": "force",
         "upcastDicePerLevel": "3d6",
         "resourceCost": {
           "poolId": "spell_slot_6",
@@ -3202,8 +3244,10 @@
       {
         "id": "act-srd24-spl-dissonant-whispers",
         "name": "Dissonant Whispers",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
         "damageType": "psychic",
         "upcastDicePerLevel": "1d6",
@@ -3486,8 +3530,10 @@
       {
         "id": "act-srd24-spl-dragon-s-breath",
         "name": "Dragon's Breath",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "bonus_action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
         "upcastDicePerLevel": "1d6",
         "resourceCost": {
@@ -3522,8 +3568,10 @@
       {
         "id": "act-srd24-spl-dream",
         "name": "Dream",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
         "damageType": "psychic",
         "resourceCost": {
@@ -3588,8 +3636,10 @@
       {
         "id": "act-srd24-spl-earthquake",
         "name": "Earthquake",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "12d6",
         "damageType": "bludgeoning",
         "resourceCost": {
@@ -3765,8 +3815,10 @@
       {
         "id": "act-srd24-spl-ensnaring-strike",
         "name": "Ensnaring Strike",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "bonus_action",
+        "saveAbility": "str",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "1d6",
         "damageType": "piercing",
         "upcastDicePerLevel": "1d6",
@@ -4045,8 +4097,10 @@
       {
         "id": "act-srd24-spl-faithful-hound",
         "name": "Faithful Hound",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d8",
         "damageType": "force",
         "resourceCost": {
@@ -4081,7 +4135,7 @@
       {
         "id": "act-srd24-spl-false-life",
         "name": "False Life",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d4+4",
         "resourceCost": {
@@ -4324,8 +4378,10 @@
       {
         "id": "act-srd24-spl-finger-of-death",
         "name": "Finger of Death",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "7d8+30",
         "damageType": "necrotic",
         "resourceCost": {
@@ -4362,8 +4418,10 @@
       {
         "id": "act-srd24-spl-fireball",
         "name": "Fireball",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d6",
         "damageType": "fire",
         "upcastDicePerLevel": "1d6",
@@ -4469,8 +4527,10 @@
       {
         "id": "act-srd24-spl-fire-storm",
         "name": "Fire Storm",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "7d10",
         "damageType": "fire",
         "resourceCost": {
@@ -4546,8 +4606,10 @@
       {
         "id": "act-srd24-spl-flame-strike",
         "name": "Flame Strike",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d6",
         "damageType": "fire",
         "upcastDicePerLevel": "1d6",
@@ -4583,8 +4645,10 @@
       {
         "id": "act-srd24-spl-flaming-sphere",
         "name": "Flaming Sphere",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d6",
         "damageType": "fire",
         "upcastDicePerLevel": "1d6",
@@ -4905,8 +4969,10 @@
       {
         "id": "act-srd24-spl-freezing-sphere",
         "name": "Freezing Sphere",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d6",
         "damageType": "cold",
         "upcastDicePerLevel": "1d6",
@@ -5015,8 +5081,10 @@
       {
         "id": "act-srd24-spl-geas",
         "name": "Geas",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d10",
         "damageType": "psychic",
         "resourceCost": {
@@ -5090,8 +5158,10 @@
       {
         "id": "act-srd24-spl-giant-insect",
         "name": "Giant Insect",
-        "type": "heal",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "1d6+3",
         "resourceCost": {
           "poolId": "spell_slot_4",
@@ -5194,8 +5264,10 @@
       {
         "id": "act-srd24-spl-glyph-of-warding",
         "name": "Glyph of Warding",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d8",
         "upcastDicePerLevel": "1d8",
         "resourceCost": {
@@ -5611,8 +5683,10 @@
       {
         "id": "act-srd24-spl-harm",
         "name": "Harm",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "14d6",
         "damageType": "necrotic",
         "resourceCost": {
@@ -5754,8 +5828,10 @@
       {
         "id": "act-srd24-spl-heat-metal",
         "name": "Heat Metal",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
         "damageType": "fire",
         "upcastDicePerLevel": "1d8",
@@ -5792,8 +5868,10 @@
       {
         "id": "act-srd24-spl-hellish-rebuke",
         "name": "Hellish Rebuke",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "reaction",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d10",
         "damageType": "fire",
         "upcastDicePerLevel": "1d10",
@@ -5828,7 +5906,7 @@
       {
         "id": "act-srd24-spl-heroes-feast",
         "name": "Heroes' Feast",
-        "type": "heal",
+        "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d10",
         "resourceCost": {
@@ -6193,8 +6271,10 @@
       {
         "id": "act-srd24-spl-ice-storm",
         "name": "Ice Storm",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d10",
         "damageType": "bludgeoning",
         "upcastDicePerLevel": "1d10",
@@ -6334,8 +6414,10 @@
       {
         "id": "act-srd24-spl-incendiary-cloud",
         "name": "Incendiary Cloud",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d8",
         "damageType": "fire",
         "resourceCost": {
@@ -6372,8 +6454,10 @@
       {
         "id": "act-srd24-spl-inflict-wounds",
         "name": "Inflict Wounds",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d10",
         "damageType": "necrotic",
         "upcastDicePerLevel": "1d10",
@@ -6409,8 +6493,10 @@
       {
         "id": "act-srd24-spl-insect-plague",
         "name": "Insect Plague",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d10",
         "damageType": "piercing",
         "upcastDicePerLevel": "1d10",
@@ -6762,8 +6848,10 @@
       {
         "id": "act-srd24-spl-lightning-bolt",
         "name": "Lightning Bolt",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d6",
         "damageType": "lightning",
         "upcastDicePerLevel": "1d6",
@@ -7542,8 +7630,10 @@
       {
         "id": "act-srd24-spl-meteor-swarm",
         "name": "Meteor Swarm",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "20d6",
         "damageType": "fire",
         "resourceCost": {
@@ -7613,8 +7703,10 @@
       {
         "id": "act-srd24-spl-mind-spike",
         "name": "Mind Spike",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d8",
         "damageType": "psychic",
         "upcastDicePerLevel": "1d8",
@@ -7860,8 +7952,10 @@
       {
         "id": "act-srd24-spl-moonbeam",
         "name": "Moonbeam",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d10",
         "damageType": "radiant",
         "upcastDicePerLevel": "1d10",
@@ -8033,8 +8127,10 @@
       {
         "id": "act-srd24-spl-phantasmal-force",
         "name": "Phantasmal Force",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "int",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
         "damageType": "psychic",
         "resourceCost": {
@@ -8071,8 +8167,10 @@
       {
         "id": "act-srd24-spl-phantasmal-killer",
         "name": "Phantasmal Killer",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d10",
         "damageType": "psychic",
         "upcastDicePerLevel": "1d10",
@@ -9329,8 +9427,10 @@
       {
         "id": "act-srd24-spl-sacred-flame",
         "name": "Sacred Flame",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "@cantripd8",
         "damageType": "radiant",
         "description": "Flame-like radiance descends on a creature that you can see within range. The target must succeed on a Dexterity saving throw or take 1d8 Radiant damage. The target gains no benefit from Half Cover or Three-Quarters Cover for this save.\n  Cantrip Upgrade. The damage increases by 1d8 when you reach levels 5 (2d8), 11 (3d8), and 17 (4d8)."
@@ -9470,8 +9570,10 @@
       {
         "id": "act-srd24-spl-searing-smite",
         "name": "Searing Smite",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "bonus_action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "1d6",
         "damageType": "fire",
         "upcastDicePerLevel": "1d6",
@@ -9710,8 +9812,10 @@
       {
         "id": "act-srd24-spl-shatter",
         "name": "Shatter",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d8",
         "damageType": "thunder",
         "upcastDicePerLevel": "1d8",
@@ -10363,8 +10467,10 @@
       {
         "id": "act-srd24-spl-spirit-guardians",
         "name": "Spirit Guardians",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d8",
         "damageType": "radiant",
         "upcastDicePerLevel": "1d8",
@@ -10648,8 +10754,10 @@
       {
         "id": "act-srd24-spl-summon-dragon",
         "name": "Summon Dragon",
-        "type": "heal",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "1d6+4",
         "resourceCost": {
           "poolId": "spell_slot_5",
@@ -10682,8 +10790,10 @@
       {
         "id": "act-srd24-spl-sunbeam",
         "name": "Sunbeam",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d8",
         "damageType": "radiant",
         "resourceCost": {
@@ -10720,8 +10830,10 @@
       {
         "id": "act-srd24-spl-sunburst",
         "name": "Sunburst",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "12d6",
         "damageType": "radiant",
         "resourceCost": {
@@ -10966,8 +11078,10 @@
       {
         "id": "act-srd24-spl-thunderwave",
         "name": "Thunderwave",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
         "damageType": "thunder",
         "upcastDicePerLevel": "1d8",
@@ -11317,8 +11431,10 @@
       {
         "id": "act-srd24-spl-tsunami",
         "name": "Tsunami",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "str",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d10",
         "damageType": "bludgeoning",
         "resourceCost": {
@@ -11427,8 +11543,10 @@
       {
         "id": "act-srd24-spl-vicious-mockery",
         "name": "Vicious Mockery",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "@cantripd6",
         "damageType": "psychic",
         "description": "You unleash a string of insults laced with subtle enchantments at one creature you can see or hear within range. The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn.\n  Cantrip Upgrade. The damage increases by 1d6 when you reach levels 5 (2d6), 11 (3d6), and 17 (4d6)."
@@ -11459,8 +11577,10 @@
       {
         "id": "act-srd24-spl-vitriolic-sphere",
         "name": "Vitriolic Sphere",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d4",
         "damageType": "acid",
         "upcastDicePerLevel": "2d4",
@@ -11497,8 +11617,10 @@
       {
         "id": "act-srd24-spl-wall-of-fire",
         "name": "Wall of Fire",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d8",
         "damageType": "fire",
         "upcastDicePerLevel": "1d8",
@@ -11641,8 +11763,10 @@
       {
         "id": "act-srd24-spl-wall-of-thorns",
         "name": "Wall of Thorns",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "7d8",
         "damageType": "piercing",
         "upcastDicePerLevel": "1d8",
@@ -11783,8 +11907,10 @@
       {
         "id": "act-srd24-spl-web",
         "name": "Web",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d4",
         "damageType": "fire",
         "resourceCost": {
@@ -11819,8 +11945,10 @@
       {
         "id": "act-srd24-spl-weird",
         "name": "Weird",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d10",
         "damageType": "psychic",
         "resourceCost": {
@@ -11888,8 +12016,10 @@
       {
         "id": "act-srd24-spl-wind-wall",
         "name": "Wind Wall",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "str",
+        "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d8",
         "damageType": "bludgeoning",
         "resourceCost": {

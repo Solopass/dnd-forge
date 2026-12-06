@@ -9,6 +9,7 @@
 import type { Activity, CompendiumEntity } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { DAMAGE_TYPES } from './content-vocabulary';
+import { diceDescribedAsDamage, hasSpellAttackText, savingThrowAbilities, saysRegainsHitPoints } from './content-quality';
 import { SRD_SHIELD_AC_BONUS, isSrdShieldName, srdArmorRow } from './srd-armor-table';
 import { srdWeaponData, srdWeaponValues } from './srd-weapon-table';
 
@@ -172,6 +173,41 @@ export function fixMagicWeapons(entities: readonly CompendiumEntity[]): { entiti
   return { entities: out, report };
 }
 
+/**
+ * Magic shields ("Armor (shield), rare"): category `shield` with `acFlatBonus` = the shield's 2 plus the +N of the name
+ * ("Shield +2" = 4). No `magicBonus` and no SRD_ITEM_EFFECTS row, so the bonus counts once. Other magic armor is left alone.
+ */
+export function fixMagicShields(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e): CompendiumEntity => {
+    if (e.category !== 'armor' && e.category !== 'shield') return e;
+    if (!/^Armor \(shield\)/i.test(e.entries[0] ?? '')) return e;
+    const plus = /\+\s*(\d)\s*$/.exec(e.name)?.[1];
+    const want = SRD_SHIELD_AC_BONUS + (plus ? Number(plus) : 0);
+    if (e.category === 'shield' && e.acFlatBonus === want && !e.acFormula) return e;
+    const next: Obj = {};
+    for (const [k, val] of Object.entries(e as unknown as Obj)) {
+      if (k === 'acFormula') continue;
+      next[k] = val;
+      if (k === 'weight') next.acFlatBonus = want;
+    }
+    next.category = 'shield';
+    next.acFlatBonus = want;
+    bump(report, 'magic shield made a shield');
+    return next as unknown as CompendiumEntity;
+  });
+  return { entities: out, report };
+}
+
+/** All fixes of one magic item file: weapons, then shields. */
+export function fixMagicItems(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const w = fixMagicWeapons(entities);
+  const sh = fixMagicShields(w.entities);
+  const changed: Record<string, number> = { ...w.report.changed };
+  for (const [k, n] of Object.entries(sh.report.changed)) changed[k] = (changed[k] ?? 0) + n;
+  return { entities: sh.entities, report: { changed, unparsed: [...w.report.unparsed, ...sh.report.unparsed] } };
+}
+
 // ---------------------------------------------------------------------------------------------------
 // Spells
 
@@ -249,6 +285,45 @@ function parseHigherLevelDice(e: CompendiumEntity): { dice?: string; hasDice: bo
   return { dice: [...found.keys()][0], hasDice: true };
 }
 
+/**
+ * The type the spell's own text gives a "utility" or "heal" activity that carries dice:
+ * a save (one named saving throw), an attack (a spell attack), or a utility (the dice are not damage and no hit points
+ * come back, or damage with neither a save nor an attack). A heal stays a heal when its dice are hit points regained.
+ * Several saves, or a save and a spell attack, are ambiguous: reported and left alone.
+ */
+function retypedActivity(e: CompendiumEntity, a: Activity, text: string, report: SrdFixReport): Activity | undefined {
+  if (a.type !== 'utility' && a.type !== 'heal') return undefined;
+  const isHeal = a.type === 'heal';
+  const own = `${text}\n${a.description ?? ''}`;
+  const dealsDamage = !!a.damageFormula && diceDescribedAsDamage(text, a.damageFormula);
+  if (isHeal && saysRegainsHitPoints(own) && !dealsDamage) return undefined;
+  if (!isHeal && (!dealsDamage || (savingThrowAbilities(text).length === 0 && !hasSpellAttackText(text)))) return undefined;
+  const saves = savingThrowAbilities(text);
+  const attack = hasSpellAttackText(text);
+  let out: Activity;
+  if (!dealsDamage || (saves.length === 0 && !attack)) {
+    out = { ...a, type: 'utility' };
+  } else if (saves.length > 0 && attack) {
+    report.unparsed.push({ id: e.id, code: 'activity-type-ambiguous', reason: `activity "${a.name}" is ${a.type} but the text has both a spell attack and a saving throw` });
+    return undefined;
+  } else if (saves.length > 1) {
+    report.unparsed.push({ id: e.id, code: 'activity-type-ambiguous', reason: `activity "${a.name}" is ${a.type} but the text names several saving throws (${saves.join(', ')})` });
+    return undefined;
+  } else if (attack) {
+    out = { ...a, type: 'attack' };
+    if (isBlank(out.attackBonusFormula)) out = withKey(out, 'attackBonusFormula', '@prof+@spell', 'actionEconomy');
+  } else {
+    out = withKey({ ...a, type: 'save' } as Activity, 'saveAbility', saves[0]!, 'actionEconomy');
+    if (isBlank(out.saveDcFormula)) out = withKey(out, 'saveDcFormula', '8+@prof+@spell', 'saveAbility');
+  }
+  if (isHeal && dealsDamage && isBlank(out.damageType)) {
+    const t = parseDamageType(own, stripSpellModifier(a.damageFormula!));
+    if (t && (DAMAGE_TYPES as readonly string[]).includes(t)) out = withKey(out, 'damageType', t, 'damageFormula');
+  }
+  bump(report, `${a.type} made ${out.type}`);
+  return out;
+}
+
 function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
   const text = spellText(e);
   let activities = e.activities;
@@ -257,6 +332,12 @@ function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
     activities = activities.map((a, j) => (j === i ? next : a));
     changed = true;
   };
+
+  // 0. activity type from the spell's own text (save, attack, heal, utility)
+  activities.forEach((a, i) => {
+    const next = retypedActivity(e, a, text, report);
+    if (next) replaceActivity(i, next);
+  });
 
   // 1. damage type from "takes NdX <type> damage"
   activities.forEach((a, i) => {

@@ -234,7 +234,7 @@ const CATALOG_ITEMS: Array<ShopItem & { minTier: 'village' | 'town' | 'city' }> 
   { id: 'shop-shortbow', entityId: 'srd-wpn-shortbow', name: 'Shortbow', category: 'Weapon', rarity: 'Common', priceGp: 25, notes: 'Ammunition (80/320)', minTier: 'village' },
   { id: 'shop-longsword', entityId: 'srd-wpn-longsword', name: 'Longsword', category: 'Weapon', rarity: 'Common', priceGp: 15, notes: 'Versatile (1d10)', minTier: 'village' },
   { id: 'shop-leather', entityId: 'srd-arm-leather', name: 'Leather Armor', category: 'Armor', rarity: 'Common', priceGp: 10, notes: 'AC 11 + DEX', minTier: 'village' },
-  { id: 'shop-shield', entityId: 'srd-arm-shield', name: 'Shield (+2 AC)', category: 'Shield', rarity: 'Common', priceGp: 10, notes: '+2 AC while wielded', minTier: 'village' },
+  { id: 'shop-shield', entityId: 'srd-arm-shield', name: 'Shield', category: 'Shield', rarity: 'Common', priceGp: 10, notes: '+2 AC while wielded', minTier: 'village' },
   { id: 'shop-healing', entityId: 'srd-item-potion-healing', name: 'Potion of Healing', category: 'Potion', rarity: 'Common', priceGp: 50, notes: 'Restore 2d4 + 2 HP', minTier: 'village' },
   { id: 'shop-studded', entityId: 'srd-arm-studded-leather', name: 'Studded Leather Armor', category: 'Armor', rarity: 'Common', priceGp: 45, notes: 'AC 12 + DEX', minTier: 'town' },
   { id: 'shop-chainmail', entityId: 'srd-arm-chain-mail', name: 'Chain Mail', category: 'Armor', rarity: 'Common', priceGp: 75, notes: 'Heavy AC 16', minTier: 'town' },

@@ -16,6 +16,7 @@ const CODE_LABEL: Record<string, string> = {
   'heal-no-mod': 'Heal without modifier',
   'spell-no-upcast': 'No upcast rule',
   'weapon-no-properties': 'No weapon data',
+  'activity-type-mismatch': 'Activity type does not fit the text',
 };
 
 const MAX_ROWS = 100;

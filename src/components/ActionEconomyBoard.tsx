@@ -7,6 +7,7 @@ import { resolveConditionRollMode } from '../engine/conditions';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { classButtonsFor } from '../engine/class-buttons';
+import { RiderSpendButtons, RiderToggleButtons } from './RiderButtons';
 import type { ActiveEffect } from '../types/combat';
 import { BackpackIcon, BookIcon, HeartIcon, ScrollIcon, SparklesIcon, SwordsIcon } from './Icons';
 import { InventoryHub } from './InventoryHub';
@@ -32,8 +33,11 @@ interface ActionEconomyBoardProps {
   activeEffects?: readonly ActiveEffect[];
   flankingRule?: 'off' | 'advantage' | 'plus2';
   onToggleBuff?: (key: keyof ActiveBuffState) => void;
+  /** Rider toggles other than Bless / Rage / Sneak, and the handlers for the rider buttons. */
+  activeRiders?: Record<string, boolean>;
+  onToggleRider?: (id: string) => void;
+  onSpendRider?: (riderId: string, slotLevel: number) => void;
   onDash?: () => void;
-  onDivineSmite?: (slotLevel: number) => void;
   onRollCheck?: (input: RollCheckInput) => void;
   campaign?: CampaignRecord | null;
   onUpdateQuantity?: (itemId: string, delta: number) => void;
@@ -113,8 +117,10 @@ export function ActionEconomyBoard({
   activeEffects,
   flankingRule = 'off',
   onToggleBuff,
+  activeRiders,
+  onToggleRider,
+  onSpendRider,
   onDash,
-  onDivineSmite,
   onRollCheck,
   campaign,
   onUpdateQuantity,
@@ -136,13 +142,17 @@ export function ActionEconomyBoard({
   const [search, setSearch] = useState('');
   const [spellbookFilter, setSpellbookFilter] = useState<'all' | 'prepared'>('all');
   const [upcastOverrides, setUpcastOverrides] = useState<Record<string, number>>({});
-  const [smiteLevel, setSmiteLevel] = useState(1);
   const buttons = rawChar
-    ? classButtonsFor(rawChar, { activeEffects, blessActive: activeBuffs?.bless, rageActive: activeBuffs?.rage, sneakActive: activeBuffs?.sneakAttack })
-    : { bless: !!activeBuffs?.bless, rage: !!activeBuffs?.rage, sneakDice: null, smite: false, wildShape: false };
+    ? classButtonsFor(rawChar, {
+        activeEffects,
+        blessActive: activeBuffs?.bless,
+        rageActive: activeBuffs?.rage,
+        sneakActive: activeBuffs?.sneakAttack,
+        activeRiderIds: Object.keys(activeRiders ?? {}).filter((id) => activeRiders?.[id]),
+      })
+    : { riders: [], bless: !!activeBuffs?.bless, rage: !!activeBuffs?.rage, sneakDice: null, smite: false, wildShape: false };
   useEffect(() => {
     setUpcastOverrides({});
-    setSmiteLevel(1);
   }, [sheet.id]);
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     try {
@@ -425,35 +435,8 @@ export function ActionEconomyBoard({
             )}
             {onToggleBuff && (
               <div className="pill-row" aria-label="Combat buff toggles">
-                {buttons.bless && (
-                  <button
-                    type="button"
-                    className={`pill ${activeBuffs?.bless ? 'active' : ''}`}
-                    title="Blessed: add +1d4 to attack rolls"
-                    onClick={() => onToggleBuff('bless')}
-                  >
-                    Bless +1d4
-                  </button>
-                )}
-                {buttons.rage && (
-                  <button
-                    type="button"
-                    className={`pill ${activeBuffs?.rage ? 'active' : ''}`}
-                    title="Add +2 damage to weapon attacks"
-                    onClick={() => onToggleBuff('rage')}
-                  >
-                    Rage +2
-                  </button>
-                )}
-                {buttons.sneakDice !== null && (
-                  <button
-                    type="button"
-                    className={`pill ${activeBuffs?.sneakAttack ? 'active' : ''}`}
-                    title="Add Sneak Attack dice (+ceil(Rogue Level/2)d6)"
-                    onClick={() => onToggleBuff('sneakAttack')}
-                  >
-                    Sneak Atk +{buttons.sneakDice}d6
-                  </button>
+                {onToggleRider && (
+                  <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
                 )}
                 {flankingRule !== 'off' && (
                   <button
@@ -475,43 +458,16 @@ export function ActionEconomyBoard({
                     Dash (2× Move)
                   </button>
                 )}
-                {onDivineSmite && (() => {
-                  if (!buttons.smite) return null;
-                  const availableSmiteLevels = [1, 2, 3, 4, 5].filter(
-                    (lvl) => (sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0) > 0
-                  );
-                  if (availableSmiteLevels.length === 0) return null;
-                  const chosen = availableSmiteLevels.includes(smiteLevel)
-                    ? smiteLevel
-                    : availableSmiteLevels[0]!;
-                  const diceCount = Math.min(5, 1 + chosen);
-                  return (
-                    <div className="forge-row gap-1">
-                      {availableSmiteLevels.length > 1 && (
-                        <select
-                          aria-label="Divine Smite slot level"
-                          className="forge-input tabular action-economy__input-2"
-                          value={chosen}
-                          onChange={(e) => setSmiteLevel(Number.parseInt(e.target.value, 10))}
-                        >
-                          {availableSmiteLevels.map((lvl) => (
-                            <option key={lvl} value={lvl}>
-                              L{lvl}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      <button
-                        type="button"
-                        className="pill action-economy__pill"
-                        title={`Spend a Level ${chosen} slot to roll ${diceCount}d8 Radiant Divine Smite`}
-                        onClick={() => onDivineSmite(chosen)}
-                      >
-                        Smite L{chosen} ({diceCount}d8)
-                      </button>
-                    </div>
-                  );
-                })()}
+                {onSpendRider && (
+                  <RiderSpendButtons
+                    key={sheet.id}
+                    riders={buttons.riders}
+                    slotsLeft={(lvl) => sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0}
+                    onSpend={onSpendRider}
+                    selectClassName="forge-input tabular action-economy__input-2"
+                    buttonClassName="pill action-economy__pill"
+                  />
+                )}
               </div>
             )}
 

@@ -80,6 +80,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     sneakAttack: false,
   });
 
+  /** Rider toggles other than the built-in Bless / Rage / Sneak (those live in `activeBuffs`). Not saved. */
+  const [activeRiders, setActiveRiders] = useState<Record<string, boolean>>({});
+
   const [pendingRollRequest, setPendingRollRequest] = useState<{
     id: string;
     senderName: string;
@@ -748,6 +751,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setActiveSharedHandout,
     activeBuffs,
     setActiveBuffs,
+    activeRiders,
+    setActiveRiders,
     pendingRollRequest,
     setPendingRollRequest,
     claimedTokenId,

@@ -157,7 +157,9 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onLog={store.appendLog}
       onToggleBuff={store.toggleBuff}
       onDash={() => store.dashCombatant()}
-      onDivineSmite={store.divineSmite}
+      activeRiders={store.activeRiders}
+      onToggleRider={store.toggleRider}
+      onSpendRider={store.spendRider}
       onRollCheck={store.rollCheck}
       campaign={store.campaign}
       onUpdateQuantity={store.updateItemQuantity}

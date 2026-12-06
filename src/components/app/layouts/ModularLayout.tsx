@@ -39,7 +39,9 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         activeBuffs={store.activeBuffs}
         flankingRule={store.houseRules.flankingRule}
         onToggleBuff={store.toggleBuff}
-        onDivineSmite={store.divineSmite}
+        activeRiders={store.activeRiders}
+        onToggleRider={store.toggleRider}
+        onSpendRider={store.spendRider}
         onTriggerActivity={triggerActivity}
         onRollInlineExpression={store.rollInlineExpression}
         onAdjustHp={store.adjustHp}

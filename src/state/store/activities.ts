@@ -6,6 +6,7 @@ import { AbilityKey, ActiveBuffState, SkillKey } from '../../types/core';
 import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
 import { doubleDiceForCrit, evaluateDiceExpression } from '../../engine/dice';
 import { planActivityRoll, rollActivity, type ActivityRollResult } from '../../engine/activity-roll';
+import { LEGACY_RIDER_BUFFS, activeRiderIds, builtinResolvedById, ridersFor, spendDice } from '../../engine/class-riders';
 import { dropConcentrationForCombatant, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
 import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
@@ -39,6 +40,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     liveSessionRef,
     encounter,
     setActiveBuffs,
+    activeRiders,
+    setActiveRiders,
     rollVisibility,
   } = core;
 
@@ -294,20 +297,39 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       }
 
       const hasTargets = targetIds.length > 0;
+      const onIds = activeRiderIds(activeBuffs, activeRiders);
+      const activeRiderList = ridersFor(rawChar, { activeIds: onIds }).filter((r) => r.mode === 'toggle' && onIds.includes(r.id));
       const plan = planActivityRoll(resolvedSheet, activity, {
         mode: rollMode,
         slotLevel: effectiveSlotLevel,
-        bless: activeBuffs.bless,
+        riders: activeRiderList,
         flanking: activeBuffs.flanking,
         flankingRule: houseRules.flankingRule,
         critRule: houseRules.critRule,
-        rage: activeBuffs.rage,
-        sneakAttack: activeBuffs.sneakAttack,
         classes: rawChar.classes,
         conditions: rawChar.conditions,
         targeted: hasTargets,
       });
       const { handledTargetAttack, handledTargetSave } = plan;
+      // A once-per-turn rider (Sneak Attack) switches off after an attack roll that used it: the hit is not known here.
+      if (plan.usedOncePerTurnIds.length > 0) {
+        const legacyOff = plan.usedOncePerTurnIds.flatMap((id) => (LEGACY_RIDER_BUFFS[id] ? [LEGACY_RIDER_BUFFS[id]] : []));
+        const otherOff = plan.usedOncePerTurnIds.filter((id) => !LEGACY_RIDER_BUFFS[id]);
+        if (legacyOff.length > 0) {
+          setActiveBuffs((prev) => {
+            const next = { ...prev };
+            for (const key of legacyOff) next[key] = false;
+            return next;
+          });
+        }
+        if (otherOff.length > 0) {
+          setActiveRiders((prev) => {
+            const next = { ...prev };
+            for (const id of otherOff) next[id] = false;
+            return next;
+          });
+        }
+      }
 
       const resolvedActivityForTarget: Activity = {
         ...activity,
@@ -511,6 +533,9 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       resolvedSheet,
       rollMode,
       activeBuffs,
+      activeRiders,
+      setActiveBuffs,
+      setActiveRiders,
       houseRules,
       persistCharacter,
       persistEncounter,
@@ -526,6 +551,16 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
   const toggleBuff = useCallback((key: keyof ActiveBuffState) => {
     setActiveBuffs((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
+
+  /** Flips a rider toggle: Bless, Rage and Sneak use their old `activeBuffs` switch, every other rider `activeRiders`. */
+  const toggleRider = useCallback(
+    (id: string) => {
+      const legacy = LEGACY_RIDER_BUFFS[id];
+      if (legacy) toggleBuff(legacy);
+      else setActiveRiders((prev) => ({ ...prev, [id]: !prev[id] }));
+    },
+    [toggleBuff, setActiveRiders]
+  );
 
   const dashCombatant = useCallback(
     (combatantId?: string) => {
@@ -555,16 +590,20 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     [rawChar.id, rawChar.name, resolvedSheet.speed.final, encounter.combatants, persistEncounter, appendLog]
   );
 
-  const divineSmite = useCallback(
-    (slotLevel: number) => {
-      const res = resolveResourcePoolForCost(
-        rawChar.resources,
-        rawChar.classes,
-        `spell_slot_${slotLevel}`,
-        1
-      );
+  /** Spend riders (Divine Smite): spends a spell slot of the chosen level and rolls the rider's dice as one card. */
+  const spendRider = useCallback(
+    (riderId: string, slotLevel: number) => {
+      const rider =
+        ridersFor(rawChar).find((r) => r.id === riderId && r.mode === 'spend') ??
+        builtinResolvedById(riderId, rawChar.classes);
+      if (!rider?.spend || rider.mode !== 'spend') {
+        appendLog(`No such spend button: ${riderId}`, 'warn');
+        return;
+      }
+      const name = rider.sourceName;
+      const res = resolveResourcePoolForCost(rawChar.resources, rawChar.classes, `spell_slot_${slotLevel}`, 1);
       if ('error' in res) {
-        appendLog(`${res.error} (Divine Smite)`, 'warn');
+        appendLog(`${res.error} (${name})`, 'warn');
         return;
       }
       persistCharacter((prev) => ({
@@ -573,22 +612,26 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           r.id === res.poolId ? { ...r, current: Math.max(0, r.current - 1) } : r
         ),
       }));
-      const diceCount = Math.min(5, 1 + slotLevel);
-      const dmg = evaluateDiceExpression(`${diceCount}d8`, 'normal');
-      appendLog(`Divine Smite (L${slotLevel} slot): ${dmg.total} radiant damage (${diceCount}d8)!`, 'crit', {
+      const dice = spendDice(rider.spend, slotLevel);
+      const type = rider.spend.damageType;
+      const dmg = evaluateDiceExpression(dice, 'normal');
+      appendLog(`${name} (L${slotLevel} slot): ${dmg.total} ${type} damage (${dice})!`, 'crit', {
         kind: 'roll',
         card: {
-          label: 'Divine Smite',
+          label: name,
           mode: 'normal',
           total: dmg.total,
-          expression: `${diceCount}d8`,
-          damage: [{ formula: `${diceCount}d8`, total: dmg.total, type: 'radiant' }],
+          expression: dice,
+          damage: [{ formula: dice, total: dmg.total, type }],
           notes: [`L${slotLevel} slot`],
         },
       });
     },
-    [rawChar.resources, rawChar.classes, persistCharacter, appendLog]
+    [rawChar, persistCharacter, appendLog]
   );
+
+  /** The Divine Smite button of older callers: the built-in smite rider. */
+  const divineSmite = useCallback((slotLevel: number) => spendRider('divine-smite', slotLevel), [spendRider]);
 
   return {
     rollCharacterInitiative,
@@ -597,7 +640,9 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     triggerCombatantActivity,
     triggerActivity,
     toggleBuff,
+    toggleRider,
     dashCombatant,
+    spendRider,
     divineSmite,
   };
 }

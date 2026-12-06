@@ -28,6 +28,7 @@ import { resolveConditionRollMode } from '../engine/conditions';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { classButtonsFor } from '../engine/class-buttons';
+import { RiderSpendButtons, RiderToggleButtons } from './RiderButtons';
 import { InventoryHub } from './InventoryHub';
 import { ItemCategory } from '../types/compendium';
 
@@ -48,7 +49,9 @@ interface ModularCanvasProps {
   activeBuffs: ActiveBuffState;
   flankingRule: 'off' | 'advantage' | 'plus2';
   onToggleBuff: (key: keyof ActiveBuffState) => void;
-  onDivineSmite: (slotLevel: number) => void;
+  activeRiders: Record<string, boolean>;
+  onToggleRider: (id: string) => void;
+  onSpendRider: (riderId: string, slotLevel: number) => void;
   onTriggerActivity: (activity: ResolvedActivity, slotLevelOverride?: number, asRitual?: boolean) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
   onAdjustHp: (delta: number) => void;
@@ -103,7 +106,9 @@ export function ModularCanvas({
   activeBuffs,
   flankingRule,
   onToggleBuff,
-  onDivineSmite,
+  activeRiders,
+  onToggleRider,
+  onSpendRider,
   onTriggerActivity,
   onRollInlineExpression,
   onAdjustHp,
@@ -147,12 +152,12 @@ export function ModularCanvas({
   const [hpInput, setHpInput] = useState('5');
   const [condSelect, setCondSelect] = useState('');
   const [skillView, setSkillView] = useState<'wheel' | 'list'>('wheel');
-  const [smiteLevel, setSmiteLevel] = useState(1);
   const buttons = classButtonsFor(rawChar, {
     activeEffects: encounter.activeEffects,
     blessActive: activeBuffs.bless,
     rageActive: activeBuffs.rage,
     sneakActive: activeBuffs.sneakAttack,
+    activeRiderIds: Object.keys(activeRiders).filter((id) => activeRiders[id]),
   });
   const [savedPresets, setSavedPresets] = useState<WorkspaceLayoutConfig[]>(() => readStoredSavedLayouts());
   const [presetNameInput, setPresetNameInput] = useState('');
@@ -528,33 +533,7 @@ export function ModularCanvas({
                   {m === 'disadvantage' ? 'DIS' : m === 'advantage' ? 'ADV' : 'FLAT'}
                 </button>
               ))}
-              {buttons.bless && (
-                <button
-                  type="button"
-                  className={`pill ${activeBuffs.bless ? 'active' : ''}`}
-                  onClick={() => onToggleBuff('bless')}
-                >
-                  Bless +1d4
-                </button>
-              )}
-              {buttons.rage && (
-                <button
-                  type="button"
-                  className={`pill ${activeBuffs.rage ? 'active' : ''}`}
-                  onClick={() => onToggleBuff('rage')}
-                >
-                  Rage +2
-                </button>
-              )}
-              {buttons.sneakDice !== null && (
-                <button
-                  type="button"
-                  className={`pill ${activeBuffs.sneakAttack ? 'active' : ''}`}
-                  onClick={() => onToggleBuff('sneakAttack')}
-                >
-                  Sneak +{buttons.sneakDice}d6
-                </button>
-              )}
+              <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
               {flankingRule !== 'off' && (
                 <button
                   type="button"
@@ -564,36 +543,13 @@ export function ModularCanvas({
                   Flank {flankingRule === 'advantage' ? '(ADV)' : '(+2)'}
                 </button>
               )}
-              {(() => {
-                if (!buttons.smite) return null;
-                const available = [1, 2, 3, 4, 5].filter(
-                  (lvl) => (sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0) > 0
-                );
-                if (available.length === 0) return null;
-                const chosen = available.includes(smiteLevel) ? smiteLevel : available[0]!;
-                const diceCount = Math.min(5, chosen + 1);
-                return (
-                  <div className="forge-row gap-1">
-                    {available.length > 1 && (
-                      <select
-                        aria-label="Divine Smite slot level"
-                        className="forge-input tabular modular-canvas__input-2"
-                        value={chosen}
-                        onChange={(e) => setSmiteLevel(Number.parseInt(e.target.value, 10))}
-                      >
-                        {available.map((lvl) => (
-                          <option key={lvl} value={lvl}>
-                            L{lvl}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    <button type="button" className="pill" onClick={() => onDivineSmite(chosen)}>
-                      Smite L{chosen} ({diceCount}d8)
-                    </button>
-                  </div>
-                );
-              })()}
+              <RiderSpendButtons
+                key={sheet.id}
+                riders={buttons.riders}
+                slotsLeft={(lvl) => sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0}
+                onSpend={onSpendRider}
+                selectClassName="forge-input tabular modular-canvas__input-2"
+              />
             </div>
             <div className="forge-stack">
               {nonSpellActions.length === 0 ? (

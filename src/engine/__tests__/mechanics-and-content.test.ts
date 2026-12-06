@@ -7,6 +7,7 @@ import {
   computeFixedMaxHp,
 } from '../classes';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
+import { loadCustomRepoEntities } from '../custom-content-loader';
 import { buildSearchTokens, normalizeSearchQuery } from '../../storage/db';
 import { CompendiumEntity } from '../../types/compendium';
 
@@ -53,16 +54,21 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     }
   });
 
-  it('enforces conditional modifiers for Defense, Bracers of Defense, Archery, and Dueling', () => {
-    const fighter = buildCharacterFromPreset({
-      id: 'styles-1',
-      name: 'Tactician',
-      className: 'Fighter',
-      level: 5,
-      speciesName: 'Human',
-      backgroundName: 'Soldier',
-      ruleset: '2024',
-    });
+  it('enforces conditional modifiers for Defense, Bracers of Defense, Archery, and Dueling', async () => {
+    // the 2024 kit's Chain Mail and weapons are the SRD 5.2 JSON entries, so the preset needs the compendium
+    const pool = await loadCustomRepoEntities();
+    const fighter = buildCharacterFromPreset(
+      {
+        id: 'styles-1',
+        name: 'Tactician',
+        className: 'Fighter',
+        level: 5,
+        speciesName: 'Human',
+        backgroundName: 'Soldier',
+        ruleset: '2024',
+      },
+      pool
+    );
 
     const defense = findPackEntity('srd-style-defense');
     const archery = findPackEntity('srd-style-archery');
@@ -74,6 +80,8 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     const greatsword = findPackEntity('srd-wpn-greatsword');
     greatsword.equipped = true;
 
+    // use the hand-made weapons below; drop the kit's own copies so each name is on the sheet once
+    fighter.items = fighter.items.filter((i) => i.category !== 'weapon');
     fighter.items.push(defense, archery, dueling, longbow, longsword, greatsword);
 
     // The 2024 Fighter kit (option A) is Chain Mail (16) with no shield; + Defense (+1 while armored) = 17

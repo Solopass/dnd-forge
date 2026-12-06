@@ -3,10 +3,11 @@
  *
  * 2014 (SRD 5.1): the first choice of every option in the class's "Starting Equipment".
  * 2024 (SRD 5.2): option A (items plus gold).
- * Weapons, armor and shields use the hand-made `srd-wpn-*` / `srd-arm-*` entries (they carry attack
- * and AC rules); where one does not exist the 2014 weapon entry `srd14-wpn-*` is the fallback (the
- * 2024 equipment JSON lists weapons as plain gear). Packs, tools and loose gear use the equipment JSON
- * of the matching ruleset (`srd14-gear-*` / `srd24-gear-*`).
+ * 2014 kits: weapons, armor and shields use the hand-made `srd-wpn-*` / `srd-arm-*` entries (they carry
+ * attack and AC rules); where one does not exist the JSON weapon `srd14-wpn-*` is the fallback.
+ * 2024 kits: weapons, armor and shields are the SRD 5.2 entries `srd24-gear-*` (attack, mastery and AC
+ * rules since the SRD data fix, `scripts/srd-data-fix.ts`). Packs, tools and loose gear use the
+ * equipment JSON of the matching ruleset (`srd14-gear-*` / `srd24-gear-*`).
  */
 import { Ruleset } from '../types/core';
 
@@ -33,7 +34,11 @@ export interface BackgroundKit {
 const w = (slug: string, quantity?: number): KitItem => ({ id: `srd-wpn-${slug}`, ...(quantity ? { quantity } : {}) });
 const w14 = (slug: string, quantity?: number): KitItem => ({ id: `srd14-wpn-${slug}`, ...(quantity ? { quantity } : {}) });
 const a = (slug: string): KitItem => ({ id: `srd-arm-${slug}` });
-const g14 = (slug: string, quantity?: number): KitItem => ({ id: `srd14-gear-${slug}`, ...(quantity ? { quantity } : {}) });
+/** 2024 weapon (`srd24-gear-<slug>`, a weapon with its mastery since the SRD data fix). */
+const w24 = (slug: string, quantity?: number): KitItem => ({ id: `srd24-gear-${slug}`, ...(quantity ? { quantity } : {}) });
+/** 2024 armor or shield (`srd24-gear-<slug>`, with its AC rule). Leather armors use their full SRD 5.2 names. */
+const a24 = (slug: string): KitItem => ({ id: `srd24-gear-${slug === 'leather' || slug === 'studded-leather' ? `${slug}-armor` : slug}` });
+const g14 =(slug: string, quantity?: number): KitItem => ({ id: `srd14-gear-${slug}`, ...(quantity ? { quantity } : {}) });
 const g24 = (slug: string, quantity?: number): KitItem => ({ id: `srd24-gear-${slug}`, ...(quantity ? { quantity } : {}) });
 
 const LIGHT = 'Light armor';
@@ -53,7 +58,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [w('greataxe'), w('handaxe', 4), g24('explorer-s-pack')],
+      equipment: [w24('greataxe'), w24('handaxe', 4), g24('explorer-s-pack')],
       gold: 15,
       armor: [LIGHT, MEDIUM, SHIELDS],
       weapons: [SIMPLE, MARTIAL],
@@ -69,7 +74,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: ['Three musical instruments of your choice'],
     },
     '2024': {
-      equipment: [a('leather'), w('dagger', 2), g24('lute'), g24('entertainer-s-pack')],
+      equipment: [a24('leather'), w24('dagger', 2), g24('lute'), g24('entertainer-s-pack')],
       gold: 19,
       armor: [LIGHT],
       weapons: [SIMPLE],
@@ -85,7 +90,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [a('chain-shirt'), a('shield'), w('mace'), g24('emblem'), g24('priest-s-pack')],
+      equipment: [a24('chain-shirt'), a24('shield'), w24('mace'), g24('emblem'), g24('priest-s-pack')],
       gold: 7,
       armor: [LIGHT, MEDIUM, SHIELDS],
       weapons: [SIMPLE],
@@ -101,7 +106,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: ['Herbalism Kit'],
     },
     '2024': {
-      equipment: [a('leather'), a('shield'), w14('sickle'), w('quarterstaff'), g24('explorer-s-pack'), g24('herbalism-kit')],
+      equipment: [a24('leather'), a24('shield'), w24('sickle'), w24('quarterstaff'), g24('explorer-s-pack'), g24('herbalism-kit')],
       gold: 9,
       armor: [LIGHT, SHIELDS],
       weapons: [SIMPLE],
@@ -117,7 +122,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [a('chain-mail'), w('greatsword'), w14('flail'), w('javelin', 8), g24('dungeoneer-s-pack')],
+      equipment: [a24('chain-mail'), w24('greatsword'), w24('flail'), w24('javelin', 8), g24('dungeoneer-s-pack')],
       gold: 4,
       armor: [LIGHT, MEDIUM, HEAVY, SHIELDS],
       weapons: [SIMPLE, MARTIAL],
@@ -133,7 +138,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: ['One type of artisan\'s tools or one musical instrument'],
     },
     '2024': {
-      equipment: [w('spear'), w('dagger', 5), g24('explorer-s-pack')],
+      equipment: [w24('spear'), w24('dagger', 5), g24('explorer-s-pack')],
       gold: 11,
       armor: [],
       weapons: [SIMPLE, 'Martial weapons with the Light property'],
@@ -149,7 +154,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [a('chain-mail'), a('shield'), w('longsword'), w('javelin', 6), g24('emblem'), g24('priest-s-pack')],
+      equipment: [a24('chain-mail'), a24('shield'), w24('longsword'), w24('javelin', 6), g24('emblem'), g24('priest-s-pack')],
       gold: 9,
       armor: [LIGHT, MEDIUM, HEAVY, SHIELDS],
       weapons: [SIMPLE, MARTIAL],
@@ -165,7 +170,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [a('studded-leather'), w14('scimitar'), w('shortsword'), w('longbow'), g24('arrows', 20), g24('quiver'), g24('sprig-of-mistletoe'), g24('explorer-s-pack')],
+      equipment: [a24('studded-leather'), w24('scimitar'), w24('shortsword'), w24('longbow'), g24('arrows', 20), g24('quiver'), g24('sprig-of-mistletoe'), g24('explorer-s-pack')],
       gold: 7,
       armor: [LIGHT, MEDIUM, SHIELDS],
       weapons: [SIMPLE, MARTIAL],
@@ -181,7 +186,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: ["Thieves' Tools"],
     },
     '2024': {
-      equipment: [a('leather'), w('dagger', 2), w('shortsword'), w('shortbow'), g24('arrows', 20), g24('quiver'), g24('thieves-tools'), g24('burglar-s-pack')],
+      equipment: [a24('leather'), w24('dagger', 2), w24('shortsword'), w24('shortbow'), g24('arrows', 20), g24('quiver'), g24('thieves-tools'), g24('burglar-s-pack')],
       gold: 8,
       armor: [LIGHT],
       weapons: [SIMPLE, 'Martial weapons with the Finesse or Light property'],
@@ -197,7 +202,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [w('spear'), w('dagger', 2), g24('crystal'), g24('dungeoneer-s-pack')],
+      equipment: [w24('spear'), w24('dagger', 2), g24('crystal'), g24('dungeoneer-s-pack')],
       gold: 28,
       armor: [],
       weapons: [SIMPLE],
@@ -213,7 +218,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [a('leather'), w14('sickle'), w('dagger', 2), g24('orb'), g24('book'), g24('scholar-s-pack')],
+      equipment: [a24('leather'), w24('sickle'), w24('dagger', 2), g24('orb'), g24('book'), g24('scholar-s-pack')],
       gold: 15,
       armor: [LIGHT],
       weapons: [SIMPLE],
@@ -229,7 +234,7 @@ export const SRD_CLASS_KITS: Record<string, Record<'2014' | '2024', ClassKitData
       tools: [],
     },
     '2024': {
-      equipment: [w('dagger', 2), w('quarterstaff'), g24('robe'), g24('spellbook'), g24('scholar-s-pack')],
+      equipment: [w24('dagger', 2), w24('quarterstaff'), g24('robe'), g24('spellbook'), g24('scholar-s-pack')],
       gold: 5,
       armor: [],
       weapons: [SIMPLE],
@@ -257,21 +262,21 @@ export const SRD_BACKGROUND_KITS: Record<string, Partial<Record<'2014' | '2024',
   },
   Criminal: {
     '2024': {
-      equipment: [w('dagger', 2), g24('thieves-tools'), g24('crowbar'), g24('pouch', 2), g24('clothes-traveler-s')],
+      equipment: [w24('dagger', 2), g24('thieves-tools'), g24('crowbar'), g24('pouch', 2), g24('clothes-traveler-s')],
       gold: 16,
       tools: ["Thieves' Tools"],
     },
   },
   Sage: {
     '2024': {
-      equipment: [w('quarterstaff'), g24('calligrapher-s-supplies'), g24('book'), g24('parchment', 8), g24('robe')],
+      equipment: [w24('quarterstaff'), g24('calligrapher-s-supplies'), g24('book'), g24('parchment', 8), g24('robe')],
       gold: 8,
       tools: ["Calligrapher's Supplies"],
     },
   },
   Soldier: {
     '2024': {
-      equipment: [w('spear'), w('shortbow'), g24('arrows', 20), g24('healer-s-kit'), g24('quiver'), g24('clothes-traveler-s')],
+      equipment: [w24('spear'), w24('shortbow'), g24('arrows', 20), g24('healer-s-kit'), g24('quiver'), g24('clothes-traveler-s')],
       gold: 14,
       tools: ['One gaming set of your choice'],
     },

@@ -225,3 +225,36 @@ describe('previewStartingKit', () => {
     expect(p.features).toEqual([]);
   });
 });
+
+describe('2024 kits use the SRD 5.2 weapons and armor', () => {
+  it('every 2024 weapon, armor and shield is an srd24-gear entry that can attack or give AC', () => {
+    const byId = new Map(pool.map((e) => [e.id, e]));
+    let weapons = 0;
+    let armor = 0;
+    for (const [cls, row] of Object.entries(SRD_CLASS_KITS)) {
+      for (const k of row['2024'].equipment) {
+        expect(k.id, `${cls}: ${k.id}`).not.toMatch(/^(srd-wpn-|srd-arm-|srd14-wpn-)/);
+        const e = byId.get(k.id);
+        if (e?.category === 'weapon') {
+          weapons++;
+          expect(e.activities[0]?.type, k.id).toBe('attack');
+          expect(e.weaponMastery, k.id).toBeDefined();
+        }
+        if (e?.category === 'armor') {
+          armor++;
+          expect(e.acFormula, k.id).toBeDefined();
+        }
+        if (e?.category === 'shield') expect(e.acFlatBonus, k.id).toBe(2);
+      }
+    }
+    expect(weapons).toBeGreaterThan(15);
+    expect(armor).toBeGreaterThan(3);
+  });
+
+  it('a new 2024 Fighter carries a Greatsword with its Graze mastery and Chain Mail with its AC rule', () => {
+    const f = make('Fighter', 1, '2024');
+    const sword = f.items.find((i) => i.name === 'Greatsword');
+    expect(sword?.weaponMastery).toBe('Graze');
+    expect(f.items.find((i) => i.name === 'Chain Mail')?.acFormula).toEqual({ base: 16, dexCap: 0 });
+  });
+});

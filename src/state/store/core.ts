@@ -82,6 +82,14 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   /** Rider toggles other than the built-in Bless / Rage / Sneak (those live in `activeBuffs`). Not saved. */
   const [activeRiders, setActiveRiders] = useState<Record<string, boolean>>({});
+  // Toggles belong to the character they were turned on for: switching sheets turns them off (flanking stays).
+  const togglesCharIdRef = useRef(rawChar.id);
+  useEffect(() => {
+    if (togglesCharIdRef.current === rawChar.id) return;
+    togglesCharIdRef.current = rawChar.id;
+    setActiveRiders({});
+    setActiveBuffs((prev) => ({ ...prev, bless: false, rage: false, sneakAttack: false }));
+  }, [rawChar.id]);
 
   const [pendingRollRequest, setPendingRollRequest] = useState<{
     id: string;

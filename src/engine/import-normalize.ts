@@ -1,5 +1,5 @@
 import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
-import { MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isRiderTarget, isWeaponProperty, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import { MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isRiderTarget, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -487,7 +487,7 @@ const RIDER_FORMULA = /^(?:\d*d\d+|\d+|@scale)(?:[+-](?:\d*d\d+|\d+|@scale))*$/;
 function riderFormula(v: unknown, allowScale: boolean): string | undefined {
   if (typeof v !== 'string' && typeof v !== 'number') return undefined;
   const t = String(v).replace(/\s+/g, '').toLowerCase();
-  if (!t || t.length > 60 || !RIDER_FORMULA.test(t)) return undefined;
+  if (!t || t.length > 60 || !RIDER_FORMULA.test(t) || !riderDiceOk(t)) return undefined;
   if (!allowScale && t.includes('@')) return undefined;
   return t;
 }
@@ -521,6 +521,11 @@ function sanitizeRider(raw: unknown, entityId: string, notes: string[]): RiderDe
     const type = isObj(sp) && typeof sp.damageType === 'string' ? sp.damageType.trim().toLowerCase() : '';
     if (!isObj(sp) || sp.poolPattern !== 'spell_slot' || !base || !RIDER_DICE.test(base) || !per || !RIDER_DICE.test(per) || !isKnownDamageType(type)) {
       notes.push(`rider "${label}": spend needs poolPattern "spell_slot", baseDice, perLevelAbove1 and a known damageType: rider removed`);
+      return undefined;
+    }
+    const sidesOf = (d: string) => d.split('d')[1];
+    if (base.includes('d') && per.includes('d') && sidesOf(base) !== sidesOf(per)) {
+      notes.push(`rider "${label}": spend baseDice and perLevelAbove1 must use the same die (${base} / ${per}): rider removed`);
       return undefined;
     }
     rider.spend = { poolPattern: 'spell_slot', baseDice: base, perLevelAbove1: per, damageType: type };

@@ -77,4 +77,15 @@ describe('spend riders', () => {
     act(() => h.result.current.spendRider('rage', 1));
     expect(h.result.current.consoleLines.some((l) => l.tone === 'warn' && l.text.includes('No such spend button'))).toBe(true);
   });
+
+  it('rider toggles switch off when another character is opened', async () => {
+    const h = await setupStore();
+    act(() => h.result.current.toggleRider('rage'));
+    act(() => h.result.current.toggleRider('hex'));
+    await act(async () => {
+      await h.result.current.createNewCharacter('Toggle Test Hero');
+    });
+    expect(h.result.current.activeBuffs.rage).toBe(false);
+    expect(h.result.current.activeRiders).toEqual({});
+  });
 });

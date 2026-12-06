@@ -8,8 +8,11 @@ import {
   ridersFor,
   scaleValue,
   spendDice,
+  isUsableRider,
 } from '../class-riders';
 import { createBlankCharacter } from '../rules-math';
+import { RIDER_MAX_DICE } from '../content-vocabulary';
+import { sanitizeEntity } from '../import-normalize';
 import type { RawCharacterState, ResolvedActivity } from '../../types/character';
 import type { CompendiumEntity, RiderDef } from '../../types/compendium';
 
@@ -118,5 +121,34 @@ describe('built-in table', () => {
     expect(builtinRiderFor('Divine Smite', '2024')).toBeUndefined();
     expect(builtinRiderFor('Divine Smite', '2014')?.mode).toBe('spend');
     expect(builtinRiderFor("Paladin's Smite", '2024')).toBeUndefined();
+  });
+});
+
+describe('review fixes: bad data never breaks the sheet', () => {
+  it('a malformed rider on a sheet copy is ignored (the name fallback still works), with no throw', () => {
+    const junk = { id: 'rage', label: 'Rage', mode: 'toggle', appliesTo: 'all', damageBonus: '1d6' } as unknown as RiderDef;
+    const evil = { id: 'x', label: 'X', mode: 'toggle', appliesTo: ['any_attack'], damageBonus: '9999d6' } as RiderDef;
+    expect(isUsableRider(junk)).toBe(false);
+    expect(isUsableRider(evil)).toBe(false);
+    expect(isUsableRider(null)).toBe(false);
+    const list = ridersFor(char([['Fighter', 9]], [{ name: 'Rage', rider: junk }, { name: 'Evil', rider: evil }]));
+    expect(list.map((r) => r.id)).toEqual(['rage']);
+  });
+  it('a 2024 Paladin gets no 2014 Divine Smite button from class levels', () => {
+    const c = char([['Paladin', 5]]);
+    c.ruleset = '2024';
+    expect(ridersFor(c).map((r) => r.id)).not.toContain('divine-smite');
+    expect(ridersFor(char([['Paladin', 5]])).map((r) => r.id)).toContain('divine-smite');
+  });
+  it('spendDice is capped at the dice limit', () => {
+    const big: RiderDef = { id: 'b', label: 'B', mode: 'spend', appliesTo: [], spend: { poolPattern: 'spell_slot', baseDice: '90d8', perLevelAbove1: '90d8', damageType: 'radiant' } };
+    expect(spendDice(big.spend!, 9)).toBe(`${RIDER_MAX_DICE}d8`);
+  });
+  it('import cleaning drops huge dice and spend dice of different sizes', () => {
+    const huge = sanitizeEntity({ id: 'h', name: 'Huge', category: 'feature', ruleset: '2014', entries: ['x'], rider: { label: 'Huge', mode: 'toggle', appliesTo: ['any_attack'], damageBonus: '101d6' } });
+    expect(huge.ok && huge.entity.rider).toBeFalsy();
+    const mixed = sanitizeEntity({ id: 'm', name: 'Mixed', category: 'feature', ruleset: '2014', entries: ['x'], rider: { label: 'Mixed', mode: 'spend', spend: { poolPattern: 'spell_slot', baseDice: '2d8', perLevelAbove1: '1d6', damageType: 'radiant' } } });
+    expect(mixed.ok && mixed.entity.rider).toBeFalsy();
+    expect(mixed.ok && mixed.notes.join(' ')).toContain('same die');
   });
 });

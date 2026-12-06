@@ -9,6 +9,7 @@ import type { CompendiumEntity, RiderDef } from '../types/compendium';
 import type { ActiveBuffState, Ruleset } from '../types/core';
 import type { ActiveEffect } from '../types/combat';
 import type { RawCharacterState } from '../types/character';
+import { RIDER_MAX_DICE, riderDiceOk } from './content-vocabulary';
 
 // ---------------------------------------------------------------------------------------------------
 // Built-in riders
@@ -261,6 +262,33 @@ export interface RidersContext {
 
 const BUILTIN_ORDER = ['bless', 'rage', 'sneak-attack'];
 
+const SAFE_RIDER_FORMULA = /^(?:\d*d\d+|\d+|@scale)(?:[+-](?:\d*d\d+|\d+|@scale))*$/i;
+const formulaOk = (v: unknown): boolean =>
+  v === undefined || (typeof v === 'string' && v.length <= 60 && SAFE_RIDER_FORMULA.test(v.replace(/\s+/g, '')) && riderDiceOk(v));
+
+/** Light shape check for a rider read from a sheet (not cleaned by `sanitizeEntity`): the fields the roll code touches. */
+export function isUsableRider(v: unknown): v is RiderDef {
+  if (typeof v !== 'object' || v === null) return false;
+  const r = v as Record<string, unknown>;
+  if (typeof r.id !== 'string' || !r.id || r.id.length > 80 || typeof r.label !== 'string' || r.label.length > 60) return false;
+  if (r.mode !== 'toggle' && r.mode !== 'spend') return false;
+  if (!Array.isArray(r.appliesTo) || !r.appliesTo.every((a) => typeof a === 'string')) return false;
+  if (!formulaOk(r.attackBonus) || !formulaOk(r.damageBonus)) return false;
+  if (r.damageType !== undefined && typeof r.damageType !== 'string') return false;
+  if (r.scale !== undefined) {
+    const s = r.scale as Record<string, unknown> | null;
+    if (typeof s !== 'object' || s === null || typeof s.className !== 'string' || typeof s.table !== 'object' || s.table === null) return false;
+    if (!Object.values(s.table as Record<string, unknown>).every((x) => typeof x === 'string' && formulaOk(x))) return false;
+  }
+  if (r.spend !== undefined) {
+    const sp = r.spend as Record<string, unknown> | null;
+    if (typeof sp !== 'object' || sp === null || typeof sp.damageType !== 'string') return false;
+    if (typeof sp.baseDice !== 'string' || !formulaOk(sp.baseDice) || typeof sp.perLevelAbove1 !== 'string' || !formulaOk(sp.perLevelAbove1)) return false;
+    if (sp.maxDice !== undefined && (typeof sp.maxDice !== 'string' || !formulaOk(sp.maxDice))) return false;
+  }
+  return true;
+}
+
 /**
  * The riders a character has, de-duplicated by id: from the entries on the sheet (`rider`, else the built-in
  * rider for the entry's name), from class levels (a Barbarian without a "Rage" item still gets Rage), from a
@@ -274,7 +302,9 @@ export function ridersFor(char: RawCharacterState, ctx: RidersContext = {}): Res
   };
 
   for (const item of char.items as readonly CompendiumEntity[]) {
-    if (item.rider) {
+    // Shared and imported sheets are not cleaned item by item, so a rider is checked before it is used;
+    // a broken one is ignored and the entry falls back to the built-in rider for its name.
+    if (item.rider !== undefined && isUsableRider(item.rider)) {
       add(item.rider, item.customName ?? item.name);
       continue;
     }
@@ -283,7 +313,7 @@ export function ridersFor(char: RawCharacterState, ctx: RidersContext = {}): Res
     if (rule) add(rule.rider, rule.sourceName);
   }
   for (const rule of BUILTIN_RIDERS) {
-    if (rule.className && classLevelOf(char.classes, rule.className) > 0) add(rule.rider, rule.sourceName);
+    if (rule.className && ruleFits(rule, char.ruleset) && classLevelOf(char.classes, rule.className) > 0) add(rule.rider, rule.sourceName);
   }
   const blessed = (ctx.activeEffects ?? []).some((e) => e.targetCombatantId === char.id && riderBaseName(e.name) === 'bless');
   const wanted = new Set(ctx.activeIds ?? []);
@@ -336,5 +366,6 @@ export function spendDice(spend: NonNullable<RiderDef['spend']>, slotLevel: numb
   let count = base.count + (per ? per.count * Math.max(0, slotLevel - 1) : 0);
   const max = spend.maxDice ? diceParts(spend.maxDice) : undefined;
   if (max) count = Math.min(count, max.count);
+  count = Math.min(count, RIDER_MAX_DICE);
   return `${count}d${base.sides}`;
 }

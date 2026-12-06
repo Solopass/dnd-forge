@@ -96,6 +96,20 @@ export function isRiderTarget(value: string): value is RiderTarget {
 export const RIDER_MODES = ['toggle', 'spend'] as const;
 export type RiderMode = (typeof RIDER_MODES)[number];
 
+/** Caps for dice in a rider formula: pack data is untrusted and the dice roller loops once per die. */
+export const RIDER_MAX_DICE = 100;
+export const RIDER_MAX_SIDES = 1000;
+
+/** True when every NdX in the formula stays within RIDER_MAX_DICE dice of at most RIDER_MAX_SIDES sides. */
+export function riderDiceOk(formula: string): boolean {
+  for (const m of formula.matchAll(/(\d*)d(\d+)/gi)) {
+    const count = m[1] ? Number.parseInt(m[1], 10) : 1;
+    const sides = Number.parseInt(m[2] ?? '0', 10);
+    if (!(count >= 1 && count <= RIDER_MAX_DICE && sides >= 1 && sides <= RIDER_MAX_SIDES)) return false;
+  }
+  return true;
+}
+
 export const DAMAGE_TYPES = [
   'acid',
   'bludgeoning',

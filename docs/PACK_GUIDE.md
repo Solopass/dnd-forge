@@ -381,6 +381,8 @@ A class in `pack.json` may set `spellcastingAbility` to `str`, `dex`, `con`, `in
 
 ### Riders (class buttons)
 
+Give a pack rider an id that starts with your pack id (`my-pack:storm-fury`): riders with the same id share one button and one on/off switch, so a pack rider named `rage` would switch together with the built-in Rage. Dice in a rider are capped at 100 dice of up to 1000 sides, and a spend rider's `baseDice` and `perLevelAbove1` must use the same die.
+
 A feature, feat or spell entry may carry a `rider`: a short data block that gives the sheet a button which adds to attack rolls or damage. The built-in Rage, Sneak Attack, Bless, Hex and Hunter's Mark work this way, and so can anything in a pack, with no code change.
 
 | Field | Meaning |

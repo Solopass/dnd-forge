@@ -9,6 +9,7 @@
 import type { Activity, CompendiumEntity } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { DAMAGE_TYPES } from './content-vocabulary';
+import { RIDER_CATEGORIES, builtinRiderFor } from './class-riders';
 import { diceDescribedAsDamage, hasSpellAttackText, savingThrowAbilities, saysRegainsHitPoints } from './content-quality';
 import { SRD_SHIELD_AC_BONUS, isSrdShieldName, srdArmorRow } from './srd-armor-table';
 import { srdWeaponData, srdWeaponValues } from './srd-weapon-table';
@@ -431,5 +432,26 @@ function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
 export function fixSpells(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
   const report = emptyReport();
   const out = entities.map((e) => (e.category === 'spell' ? fixSpell(e, report) : e));
+  return { entities: out, report };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Riders (class buttons): Rage, Sneak Attack, Divine Smite (2014), Bless, Hex, Hunter's Mark
+
+/**
+ * Gives features and spells that have a built-in rider (`BUILTIN_RIDERS` in class-riders.ts) their `rider`, so the
+ * hand-made SRD entries (srd-packs.ts) and these JSON entries agree. Idempotent: an entry that already has exactly
+ * that rider is left alone.
+ */
+export function fixRiders(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    if (!RIDER_CATEGORIES.has(e.category)) return e;
+    const rider = builtinRiderFor(e.name, e.ruleset);
+    if (!rider) return e;
+    if (sameJson(e.rider, rider)) return e;
+    bump(report, 'rider filled');
+    return withKey(e, 'rider', rider, 'activities');
+  });
   return { entities: out, report };
 }

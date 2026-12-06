@@ -8,7 +8,24 @@
     "entries": [
       "You can imbue yourself with a primal power called Rage, a force that grants you extraordinary might and resilience. You can enter it as a Bonus Action if you aren't wearing Heavy armor.\n  You can enter your Rage the number of times shown for your Barbarian level in the Rages column of the Barbarian Features table. You regain one expended use when you finish a Short Rest, and you regain all expended uses when you finish a Long Rest.\n  While active, your Rage follows the rules below.\n  **Damage Resistance.** You have Resistance to Bludgeoning, Piercing, and Slashing damage.\n  **Rage Damage.** When you make an attack using Strength-with either a weapon or an Unarmed Strike-and deal damage to the target, you gain a bonus to the damage that increases as you gain levels as a Barbarian, as shown in the Rage Damage column of the Barbarian Features table.\n  **Strength Advantage.** You have Advantage on Strength checks and Strength saving throws.\n  **No Concentration or Spells.** You can't maintain Concentration, and you can't cast spells.\n  **Duration.** The Rage lasts until the end of your next turn, and it ends early if you don Heavy armor or have the Incapacitated condition. If your Rage is still active on your next turn, you can extend the Rage for another round by doing one of the following:\n- Make an attack roll against an enemy.\n- Force an enemy to make a saving throw.\n- Take a Bonus Action to extend your Rage.\nEach time the Rage is extended, it lasts until the end of your next turn. You can maintain a Rage for up to 10 minutes."
     ],
-    "activities": []
+    "activities": [],
+    "rider": {
+      "id": "rage",
+      "label": "Rage",
+      "mode": "toggle",
+      "appliesTo": [
+        "melee_weapon_attack"
+      ],
+      "damageBonus": "@scale",
+      "scale": {
+        "className": "Barbarian",
+        "table": {
+          "1": "2",
+          "9": "3",
+          "16": "4"
+        }
+      }
+    }
   },
   {
     "id": "srd24-ftr-unarmored-defense",
@@ -1841,7 +1858,32 @@
     "entries": [
       "You know how to strike subtly and exploit a foe's distraction. Once per turn, you can deal an extra 1d6 damage to one creature you hit with an attack roll if you have Advantage on the roll and the attack uses a Finesse or a Ranged weapon. The extra damage's type is the same as the weapon's type.\n You don't need Advantage on the attack roll if at least one of your allies is within 5 feet of the target, the ally doesn't have the Incapacitated condition, and you don't have Disadvantage on the attack roll.\n The extra damage increases as you gain Rogue levels, as shown in the Sneak Attack column of the Rogue Features table."
     ],
-    "activities": []
+    "activities": [],
+    "rider": {
+      "id": "sneak-attack",
+      "label": "Sneak",
+      "mode": "toggle",
+      "appliesTo": [
+        "finesse_or_ranged_weapon_attack"
+      ],
+      "damageBonus": "@scale",
+      "scale": {
+        "className": "Rogue",
+        "table": {
+          "1": "1d6",
+          "3": "2d6",
+          "5": "3d6",
+          "7": "4d6",
+          "9": "5d6",
+          "11": "6d6",
+          "13": "7d6",
+          "15": "8d6",
+          "17": "9d6",
+          "19": "10d6"
+        }
+      },
+      "oncePerTurn": true
+    }
   },
   {
     "id": "srd24-ftr-thieves-cant",

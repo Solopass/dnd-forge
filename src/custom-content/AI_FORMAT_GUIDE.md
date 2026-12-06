@@ -117,6 +117,13 @@ Rules:
 
 - FEAT / FEATURE (save to src/custom-content/features/<slug>.json):
   category: "feat" or "feature" (or "background" / "species").
+  Optional "rider" (a sheet button that adds to attacks while it is on; also allowed on spells):
+    "rider": { "id": "custom-<slug>", "label": "Button text", "mode": "toggle",
+               "appliesTo": ["melee_weapon_attack"], "damageBonus": "1d6", "damageType": "lightning" }
+  appliesTo values: weapon_attack, melee_weapon_attack, ranged_weapon_attack, finesse_or_ranged_weapon_attack,
+  spell_attack, any_attack. Use "attackBonus" for a bonus to the attack roll (Bless: "1d4"), "damageBonus" for damage.
+  "scale": { "className": "Rogue", "table": { "1": "1d6", "3": "2d6" } } with "damageBonus": "@scale" scales by class level.
+  damageType is a note on the roll card only (the damage keeps the attack's own type). See docs/PACK_GUIDE.md "Riders".
 
 - CHARACTER (save to src/custom-content/characters/<slug>.json):
   Follow src/custom-content/_templates/character.json.

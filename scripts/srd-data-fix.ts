@@ -1,5 +1,6 @@
 /**
- * Fixes the built-in SRD JSON (`src/custom-content/items/srd-*-equipment.json`, `spells/srd-*-spells.json`):
+ * Fixes the built-in SRD JSON (`src/custom-content/items/srd-*-equipment.json`, `spells/srd-*-spells.json`, `features/srd-*-features.json`):
+ * riders (class buttons) on Rage, Sneak Attack, Divine Smite (2014), Bless, Hex and Hunter's Mark,
  * weapon and armor data from the SRD tables, shields (also magic shields) as shields, spell activity types from the text, and the spell fields the text states
  * (damage type, cantrip scaling, heal modifier, upcast dice). Idempotent: a second run changes nothing.
  * Keeps each file's indent, line ending and final newline. Run: `bun run srd:fix`.
@@ -8,16 +9,34 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CompendiumEntity } from '../src/types/compendium';
 import { detectFormat, serializeJson } from '../src/engine/pack-patch';
-import { fixEquipment, fixMagicItems, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
+import { fixEquipment, fixMagicItems, fixRiders, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
+
+type Fixer = (e: CompendiumEntity[]) => { entities: CompendiumEntity[]; report: SrdFixReport };
+/** Runs the fixers one after the other and adds up their reports. */
+const chain =
+  (...fixers: Fixer[]): Fixer =>
+  (entities) => {
+    let current = entities;
+    const total: SrdFixReport = { changed: {}, unparsed: [] };
+    for (const fix of fixers) {
+      const { entities: next, report } = fix(current);
+      current = next;
+      for (const [k, n] of Object.entries(report.changed)) total.changed[k] = (total.changed[k] ?? 0) + n;
+      total.unparsed.push(...report.unparsed);
+    }
+    return { entities: current, report: total };
+  };
 
 const root = resolve(import.meta.dir, '..');
-const FILES: Array<{ path: string; fix: (e: CompendiumEntity[]) => { entities: CompendiumEntity[]; report: SrdFixReport } }> = [
+const FILES: Array<{ path: string; fix: Fixer }> = [
   { path: 'src/custom-content/items/srd-2014-equipment.json', fix: fixEquipment },
   { path: 'src/custom-content/items/srd-2024-equipment.json', fix: fixEquipment },
   { path: 'src/custom-content/items/srd-2014-magic-items.json', fix: fixMagicItems },
   { path: 'src/custom-content/items/srd-2024-magic-items.json', fix: fixMagicItems },
-  { path: 'src/custom-content/spells/srd-2014-spells.json', fix: fixSpells },
-  { path: 'src/custom-content/spells/srd-2024-spells.json', fix: fixSpells },
+  { path: 'src/custom-content/spells/srd-2014-spells.json', fix: chain(fixSpells, fixRiders) },
+  { path: 'src/custom-content/spells/srd-2024-spells.json', fix: chain(fixSpells, fixRiders) },
+  { path: 'src/custom-content/features/srd-2014-features.json', fix: fixRiders },
+  { path: 'src/custom-content/features/srd-2024-features.json', fix: fixRiders },
 ];
 
 const totals: Record<string, number> = {};

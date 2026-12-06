@@ -21,5 +21,12 @@
       "description": "Channel reserve magic to regain 1d8 + PB HP."
     }
   ],
-  "entries": ["Increases AC by 1 and grants a bonus action self-heal."]
+  "rider": {
+    "id": "custom-arcane-resilience-surge",
+    "label": "Arcane Surge",
+    "mode": "toggle",
+    "appliesTo": ["spell_attack"],
+    "damageBonus": "1d4"
+  },
+  "entries": ["Increases AC by 1, grants a bonus action self-heal, and an Arcane Surge button that adds 1d4 damage to spell attacks while it is on."]
 }

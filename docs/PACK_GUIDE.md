@@ -393,7 +393,7 @@ A feature, feat or spell entry may carry a `rider`: a short data block that give
 | `damageBonus` | Dice or a number added to the damage, for example `1d6`, or `@scale`. |
 | `damageType` | A note on the roll card (for example `lightning`). The damage keeps the attack's own type. |
 | `scale` | `{ "className": "Rogue", "table": { "1": "1d6", "3": "2d6" } }`: the value of `@scale` by class level (1-20). The highest level at or below the character's class level wins. |
-| `oncePerTurn` | Adds a note to the card and switches the toggle off after an attack roll that used it. |
+| `oncePerTurn` | The toggle switches itself off after an attack roll that used it (Sneak Attack). |
 | `spend` | Only with `mode: "spend"`: `{ "poolPattern": "spell_slot", "baseDice": "2d8", "perLevelAbove1": "1d8", "maxDice": "5d8", "damageType": "radiant" }`. |
 
 `@scale` is the one formula token that only riders may use (the sheet resolver does not replace it anywhere else).

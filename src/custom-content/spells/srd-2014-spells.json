@@ -1085,6 +1085,15 @@
         "description": "You bless up to three creatures of your choice within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target can roll a d4 and add the number rolled to the attack roll or saving throw."
       }
     ],
+    "rider": {
+      "id": "bless",
+      "label": "Bless",
+      "mode": "toggle",
+      "appliesTo": [
+        "any_attack"
+      ],
+      "attackBonus": "1d4"
+    },
     "spellLevel": 1,
     "classes": [
       "Cleric",
@@ -6244,6 +6253,15 @@
         "description": "You choose a creature you can see within range and mystically mark it as your quarry. Until the spell ends, you deal an extra 1d6 damage to the target whenever you hit it with a weapon attack, and you have advantage on any Wisdom (Perception) or Wisdom (Survival) check you make to find it. If the target drops to 0 hit points before this spell ends, you can use a bonus action on a subsequent turn of yours to mark a new creature."
       }
     ],
+    "rider": {
+      "id": "hunters-mark",
+      "label": "Hunter's Mark",
+      "mode": "toggle",
+      "appliesTo": [
+        "weapon_attack"
+      ],
+      "damageBonus": "1d6"
+    },
     "spellLevel": 1,
     "classes": [
       "Ranger"

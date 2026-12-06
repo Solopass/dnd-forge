@@ -1,3 +1,4 @@
+import { builtinRiderFor } from './class-riders';
 import { WildShapeForm } from '../types/character';
 import { AcFormulaRule, CompendiumEntity, CreatureSize, MonsterStatMeta, PassiveModifierRule } from '../types/compendium';
 import { AbilityKey, ActionEconomy, Ruleset } from '../types/core';
@@ -38,12 +39,14 @@ function makeSpell(
   }
 ): CompendiumEntity {
   const poolId = spellLevel > 0 ? `spell_slot_${spellLevel}` : undefined;
+  const rider = builtinRiderFor(name, '2014');
   return {
     id,
     name,
     source: 'SRD 5.1',
     ruleset: '2014',
     category: 'spell',
+    ...(rider ? { rider } : {}),
     spellLevel,
     concentration: opts.concentration,
     ritual: opts.ritual,
@@ -172,12 +175,15 @@ function makeFeature(
     source?: string;
   }
 ): CompendiumEntity {
+  const ruleset = opts?.ruleset ?? '2014';
+  const rider = builtinRiderFor(name, ruleset);
   return {
     id,
     name,
     source: opts?.source ?? 'SRD 5.1',
-    ruleset: opts?.ruleset ?? '2014',
+    ruleset,
     category: 'feat',
+    ...(rider ? { rider } : {}),
     equipped: true,
     acFormula: opts?.acFormula,
     modifiers: opts?.modifiers,

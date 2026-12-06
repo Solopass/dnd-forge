@@ -14,7 +14,24 @@
       "Your rage lasts for 1 minute. It ends early if you are knocked Unconscious or if Your Turn ends and you haven't attacked a hostile creature since your last turn or taken damage since then. You can also end your rage on Your Turn as a Bonus Action.",
       "Once you have raged the maximum number of times for your barbarian level, you must finish a Long Rest before you can rage again. You may rage 2 times at 1st level, 3 at 3rd, 4 at 6th, 5 at 12th, and 6 at 17th."
     ],
-    "activities": []
+    "activities": [],
+    "rider": {
+      "id": "rage",
+      "label": "Rage",
+      "mode": "toggle",
+      "appliesTo": [
+        "melee_weapon_attack"
+      ],
+      "damageBonus": "@scale",
+      "scale": {
+        "className": "Barbarian",
+        "table": {
+          "1": "2",
+          "9": "3",
+          "16": "4"
+        }
+      }
+    }
   },
   {
     "id": "srd14-ftr-unarmored-defense",
@@ -2304,7 +2321,20 @@
     "entries": [
       "Starting at 2nd level, when you hit a creature with a melee weapon attack, you can expend one spell slot to deal radiant damage to the target, in addition to the weapon's damage. The extra damage is 2d8 for a 1st-level spell slot, plus 1d8 for each spell level higher than 1st, to a maximum of 5d8. The damage increases by 1d8 if the target is an undead or a fiend."
     ],
-    "activities": []
+    "activities": [],
+    "rider": {
+      "id": "divine-smite",
+      "label": "Smite",
+      "mode": "spend",
+      "appliesTo": [],
+      "spend": {
+        "poolPattern": "spell_slot",
+        "baseDice": "2d8",
+        "perLevelAbove1": "1d8",
+        "maxDice": "5d8",
+        "damageType": "radiant"
+      }
+    }
   },
   {
     "id": "srd14-ftr-divine-health",
@@ -3120,7 +3150,32 @@
       "You don't need advantage on the attack roll if another enemy of the target is within 5 feet of it, that enemy isn't incapacitated, and you don't have disadvantage on the attack roll.",
       "The amount of the extra damage increases as you gain levels in this class, as shown in the Sneak Attack column of the Rogue table."
     ],
-    "activities": []
+    "activities": [],
+    "rider": {
+      "id": "sneak-attack",
+      "label": "Sneak",
+      "mode": "toggle",
+      "appliesTo": [
+        "finesse_or_ranged_weapon_attack"
+      ],
+      "damageBonus": "@scale",
+      "scale": {
+        "className": "Rogue",
+        "table": {
+          "1": "1d6",
+          "3": "2d6",
+          "5": "3d6",
+          "7": "4d6",
+          "9": "5d6",
+          "11": "6d6",
+          "13": "7d6",
+          "15": "8d6",
+          "17": "9d6",
+          "19": "10d6"
+        }
+      },
+      "oncePerTurn": true
+    }
   },
   {
     "id": "srd14-ftr-thieves-cant",

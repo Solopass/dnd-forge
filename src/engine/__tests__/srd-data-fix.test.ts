@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CompendiumEntity } from '../../types/compendium';
-import { fixEquipment, fixMagicItems, fixSpells, parseDamageType } from '../srd-data-fix';
+import { fixEquipment, fixMagicItems, fixRiders, fixSpells, parseDamageType } from '../srd-data-fix';
+import features14 from '../../custom-content/features/srd-2014-features.json';
+import features24 from '../../custom-content/features/srd-2024-features.json';
 import equipment14 from '../../custom-content/items/srd-2014-equipment.json';
 import equipment24 from '../../custom-content/items/srd-2024-equipment.json';
 import magic14 from '../../custom-content/items/srd-2014-magic-items.json';
@@ -34,6 +36,10 @@ describe('srd-data-fix is idempotent on the built-in data', () => {
     ['2024 magic items', magic24, fixMagicItems],
     ['2014 spells', spells14, fixSpells],
     ['2024 spells', spells24, fixSpells],
+    ['2014 features (riders)', features14, fixRiders],
+    ['2024 features (riders)', features24, fixRiders],
+    ['2014 spells (riders)', spells14, fixRiders],
+    ['2024 spells (riders)', spells24, fixRiders],
   ];
   for (const [label, rows, fix] of cases) {
     it(`${label}: a second pass changes nothing`, () => {
@@ -43,6 +49,22 @@ describe('srd-data-fix is idempotent on the built-in data', () => {
       expect(JSON.stringify(entities)).toBe(JSON.stringify(before));
     });
   }
+});
+
+describe('srd-data-fix riders', () => {
+  it('fills the built-in rider by name and ruleset, once, and leaves other entries alone', () => {
+    const rows = [
+      ent({ id: 'f1', name: 'Rage', category: 'feature', ruleset: '2014' }),
+      ent({ id: 'f2', name: 'Divine Smite', category: 'spell', ruleset: '2024', spellLevel: 1 }),
+      ent({ id: 'f3', name: "Paladin's Smite", category: 'feature' }),
+      ent({ id: 'f4', name: 'Divine Smite', category: 'feature', ruleset: '2014' }),
+      ent({ id: 'f5', name: 'Rage', category: 'gear' }),
+    ];
+    const first = fixRiders(rows);
+    expect(first.report.changed).toEqual({ 'rider filled': 2 });
+    expect(first.entities.map((e) => e.rider?.id)).toEqual(['rage', undefined, undefined, 'divine-smite', undefined]);
+    expect(fixRiders(first.entities).report.changed).toEqual({});
+  });
 });
 
 describe('srd-data-fix equipment', () => {

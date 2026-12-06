@@ -41,6 +41,15 @@ describe('sheet item refresh', () => {
     expect(computeSheetUpdates([next], [fixed])).toEqual([]);
   });
 
+  it('an older copy without a rider shows the rider as an update, and refresh adds it', () => {
+    const rider = { id: 'rage', label: 'Rage', mode: 'toggle' as const, appliesTo: ['melee_weapon_attack' as const], damageBonus: '2' };
+    const old = entry({ category: 'feature' });
+    const item = copy(old);
+    const fixed = entry({ category: 'feature', rider });
+    expect(computeSheetUpdates([item], [fixed])[0]!.changes.map((c) => c.path)).toEqual(['rider']);
+    expect(refreshSheetItem(item, fixed).rider).toEqual(rider);
+  });
+
   it('applySheetRefresh touches only the listed ids and skips items with no source', () => {
     const e1 = entry({ weight: 5 });
     const e2 = entry({ id: 'pk:axe', name: 'Axe', weight: 5 });

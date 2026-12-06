@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Activity, CompendiumEntity } from '../../types/compendium';
 import { exactKey } from '../compendium-dedupe';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
+import { BUILTIN_RIDERS, RIDER_CATEGORIES, builtinRiderFor } from '../class-riders';
+import { sanitizeEntity } from '../import-normalize';
+import features14 from '../../custom-content/features/srd-2014-features.json';
+import features24 from '../../custom-content/features/srd-2024-features.json';
 import spells14 from '../../custom-content/spells/srd-2014-spells.json';
 import spells24 from '../../custom-content/spells/srd-2024-spells.json';
 import equipment14 from '../../custom-content/items/srd-2014-equipment.json';
@@ -84,5 +88,51 @@ describe('hand-made SRD entries and their JSON twins agree', () => {
       if (JSON.stringify(row(h)) !== JSON.stringify(row(j))) diffs.push(`${h.id} vs ${j.id}: ${JSON.stringify(row(h))} / ${JSON.stringify(row(j))}`);
     }
     expect(diffs).toEqual([]);
+  });
+});
+
+describe('riders (class buttons) on the built-in entries', () => {
+  const allJson = [spells14, spells24, features14, features24].flatMap((rows) => rows as unknown as CompendiumEntity[]);
+  const allHand = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities);
+
+  it('every entry with a built-in rider carries exactly it, in the hand-made and the JSON data, and twins agree', () => {
+    const wrong: string[] = [];
+    let found = 0;
+    for (const e of [...allJson, ...allHand]) {
+      if (!RIDER_CATEGORIES.has(e.category)) continue;
+      const want = builtinRiderFor(e.name, e.ruleset);
+      if (!want && !e.rider) continue;
+      found++;
+      if (JSON.stringify(e.rider) !== JSON.stringify(want)) wrong.push(`${e.id}: ${JSON.stringify(e.rider)} / ${JSON.stringify(want)}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(found).toBeGreaterThanOrEqual(10);
+    const byKey = new Map<string, string | undefined>();
+    for (const e of [...allJson, ...allHand]) {
+      const k = exactKey(e);
+      const r = JSON.stringify(e.rider);
+      if (byKey.has(k) && byKey.get(k) !== r) wrong.push(`twins differ on rider: ${e.id}`);
+      byKey.set(k, r);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("the built-in riders are all there; the 2024 Divine Smite spell and Paladin's Smite have none", () => {
+    const ids = (rows: CompendiumEntity[]) => new Set(rows.filter((e) => e.rider).map((e) => `${e.name}|${e.ruleset}`));
+    const json = ids(allJson);
+    for (const key of ['Rage|2014', 'Rage|2024', 'Sneak Attack|2014', 'Sneak Attack|2024', 'Divine Smite|2014', 'Bless|2014', 'Bless|2024', "Hunter's Mark|2014", "Hunter's Mark|2024", 'Hex|2024']) expect(json.has(key), key).toBe(true);
+    expect(json.has('Divine Smite|2024')).toBe(false);
+    expect(json.has("Paladin's Smite|2024")).toBe(false);
+    expect(ids(allHand).has('Hex|2014')).toBe(true);
+  });
+
+  it('every built-in rider passes the import cleaning unchanged', () => {
+    for (const rule of BUILTIN_RIDERS) {
+      const out = sanitizeEntity({ id: 'x', name: rule.sourceName, category: 'feature', ruleset: '2014', entries: ['x'], rider: rule.rider });
+      expect(out.ok).toBe(true);
+      if (!out.ok) continue;
+      expect(out.notes).toEqual([]);
+      expect(out.entity.rider).toEqual(rule.rider);
+    }
   });
 });

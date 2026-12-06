@@ -22,6 +22,7 @@ Stack: React 19, TypeScript 5.7 (`strict`, `noUncheckedIndexedAccess`), Vite 6, 
 | `bun run content:patch --pack <dir> <patches.json> [--dry-run]` | Apply a tiny patch map to the pack's JSON files. |
 | `bun run content:apply-fixes --pack <dir> <fixes.json> [--dry-run]` | Write approved table fixes (exported fixes file) into the pack's JSON files. |
 | `bun run srd:fix` | Rewrite the built-in SRD JSON (weapons, armor, shields, spell damage types, cantrip scaling, upcast) from `scripts/srd-data-fix.ts`; idempotent, prints a report. |
+| `bun run srd:class-tables [--refresh]` | Write `src/engine/__tests__/fixtures/srd-class-tables.ts` (SRD 5.1 / 5.2 class table columns, levels 1-20) from the 5e-bits SRD API; answers cached in git-ignored `local-content/`. Network: never run it in tests or CI. |
 | `bun run version:bump [small\|medium\|major]` | Bump `src/version.ts` (+0.01 / +0.10 / +1.00). Run before every push. |
 
 **Verify = `bun run build` and `bun run test`, both passing, and for UI work the feature actually exercised in a browser.** Show the command output; do not report "done" from reading code.

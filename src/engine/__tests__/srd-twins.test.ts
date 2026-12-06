@@ -57,6 +57,15 @@ describe('hand-made SRD entries and their JSON twins agree', () => {
     expect(diffs).toEqual([]);
   });
 
+  it('every hand-made 2024 weapon folds with its JSON copy (no "Dagger (Nick)" style names) and agrees on mastery', () => {
+    const lonely = handMade.filter((h) => h.category === 'weapon' && h.ruleset === '2024' && !jsonByKey.has(exactKey(h))).map((h) => h.name);
+    expect(lonely).toEqual([]);
+    const mastery = twins
+      .filter((t) => t.h.category === 'weapon' && t.h.ruleset === '2024' && t.h.weaponMastery !== t.j.weaponMastery)
+      .map((t) => `${t.h.name}: ${t.h.weaponMastery} / ${t.j.weaponMastery}`);
+    expect(mastery).toEqual([]);
+  });
+
   it('weapons: dice, damage type and weapon data', () => {
     const diffs: string[] = [];
     for (const { h, j } of twins.filter((t) => t.h.category === 'weapon')) {

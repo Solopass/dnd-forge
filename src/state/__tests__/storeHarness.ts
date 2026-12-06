@@ -5,6 +5,7 @@ import { useSheetStore } from '../useSheetStore';
 import { SEED_CHARACTER, SEED_ENCOUNTER } from '../seed';
 import { db } from '../../storage/db';
 import { expectedCompendiumSize } from './compendiumReady';
+import { useSlimCompendium } from './test-compendium';
 
 /** Shared setup for store-level tests: a fresh fake-indexeddb, the store hook, and its startup load finished. */
 export async function setupStore() {
@@ -30,6 +31,7 @@ export function logTexts(h: StoreHook): string[] {
 /** Registers the beforeEach/afterEach that reset the database and storage around every test. */
 export function useFreshDatabase() {
   vi.setConfig({ testTimeout: 30_000 });
+  useSlimCompendium();
   beforeEach(async () => {
     localStorage.setItem('sidereroll-free5e-autosynced', '1');
     await db.delete();

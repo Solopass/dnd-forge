@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '../../../App';
 import { db, saveEncounter } from '../../../storage/db';
+import { useSlimCompendium } from '../../../state/__tests__/test-compendium';
 import { expectedCompendiumSize, waitForFullCompendiumInDb } from '../../../state/__tests__/compendiumReady';
 import { SEED_ENCOUNTER } from '../../../state/seed';
 import type { CombatEncounterState } from '../../../types/combat';
 
 vi.setConfig({ testTimeout: 30_000 });
+useSlimCompendium();
 
 beforeEach(async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({

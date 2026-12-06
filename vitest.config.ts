@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import viteConfig from './vite.config';
 
@@ -5,6 +6,17 @@ import viteConfig from './vite.config';
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    resolve: {
+      // Tests read the SRD library through a wrapper that can return a slim subset (see
+      // src/state/__tests__/test-compendium.ts). The wrapper imports the real module with its `.ts`
+      // extension, which this pattern does not match.
+      alias: [
+        {
+          find: /^(\.{1,2}\/)+(engine\/)?custom-content-loader$/,
+          replacement: fileURLToPath(new URL('./src/state/__tests__/custom-content-loader-slim.ts', import.meta.url)),
+        },
+      ],
+    },
     test: {
       exclude: [...configDefaults.exclude, 'tools/**'],
       // The default is one worker per CPU thread (31 on a 32-thread PC). Each worker loads jsdom and the ~4,000-entry

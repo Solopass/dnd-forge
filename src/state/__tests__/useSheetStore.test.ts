@@ -7,10 +7,12 @@ import { SEED_CHARACTER, SEED_ENCOUNTER } from '../seed';
 import { db } from '../../storage/db';
 import { APP_VERSION } from '../../version';
 import { expectedCompendiumSize } from './compendiumReady';
+import { useSlimCompendium } from './test-compendium';
 import type { ResolvedActivity } from '../../types/character';
 
-// startup loads ~4,000 compendium entries; give slow CI runners room beyond Vitest's 5 s default
+// give slow CI runners room beyond Vitest's 5 s default
 vi.setConfig({ testTimeout: 30_000 });
+useSlimCompendium();
 
 async function setup() {
   // computed first (and cached) so it never runs alongside the store's own SRD load

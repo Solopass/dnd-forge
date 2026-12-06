@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   decodeCharacterShareCode,
   encodeCharacterShareCode,
@@ -210,11 +210,16 @@ export function LiveTableModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomingCode]);
 
+  // the "Copied" notice clears itself after 2.5 s; the timer must not outlive the dialog
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
   const copyText = async (label: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedNotice(`Copied ${label}!`);
-      setTimeout(() => setCopiedNotice(''), 2500);
+      clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopiedNotice(''), 2500);
     } catch {
       onLog('Clipboard write denied by browser.', 'warn');
     }

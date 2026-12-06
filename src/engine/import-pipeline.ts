@@ -446,7 +446,7 @@ function parseFree5eMarkdown(text: string, ctx: Ctx): PipelineResult {
 }
 
 function parseHomebrewMarkdown(text: string, ctx: Ctx, format: DetectedFormat): PipelineResult {
-  const isStatblock = /Armor\s*Class/i.test(text) && /Hit\s*Points/i.test(text);
+  const isStatblock = /Armor\s*Class\b/i.test(text) && /Hit\s*Points\b/i.test(text);
   const hint = ctx.sanitize.fallbackCategory;
   // a Free5e-style feat / spell page (the file's folder says what it is): the Free5e reader knows the layout
   if (!isStatblock && (hint === 'feat' || hint === 'spell')) return parseFree5eMarkdown(text, ctx);

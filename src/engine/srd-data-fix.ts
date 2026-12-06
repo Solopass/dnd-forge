@@ -1,0 +1,354 @@
+/**
+ * Pure fixers for the built-in SRD JSON (`src/custom-content/{items,spells}`), used by
+ * `scripts/srd-data-fix.ts` (which only reads and writes the files) and by the tests.
+ *
+ * Every fix is idempotent: a second pass over fixed data changes nothing. Spell fixes read only the
+ * spell's own text; what is not cleanly parseable is returned in `unparsed` and left untouched.
+ * Weapon and armor values come from `srd-weapon-table.ts` / `srd-armor-table.ts` (SRD 5.1 / 5.2, CC-BY 4.0).
+ */
+import type { Activity, CompendiumEntity } from '../types/compendium';
+import type { AbilityKey } from '../types/core';
+import { DAMAGE_TYPES } from './content-vocabulary';
+import { SRD_SHIELD_AC_BONUS, isSrdShieldName, srdArmorRow } from './srd-armor-table';
+import { srdWeaponData, srdWeaponValues } from './srd-weapon-table';
+
+export interface SrdFixReport {
+  /** Counts per kind of fix. */
+  changed: Record<string, number>;
+  /** Things the fixer could not read cleanly; they are left as they were. */
+  unparsed: Array<{ id: string; code: string; reason: string }>;
+}
+
+export function emptyReport(): SrdFixReport {
+  return { changed: {}, unparsed: [] };
+}
+
+function bump(report: SrdFixReport, key: string): void {
+  report.changed[key] = (report.changed[key] ?? 0) + 1;
+}
+
+function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+type Obj = Record<string, unknown>;
+
+/** A copy of `obj` with `key` set; a new key goes right after `after` (or at the end when `after` is absent). */
+function withKey<T extends object>(obj: T, key: string, value: unknown, after?: string): T {
+  const src = obj as Obj;
+  if (key in src) return { ...src, [key]: value } as T;
+  const out: Obj = {};
+  let placed = false;
+  for (const k of Object.keys(src)) {
+    out[k] = src[k];
+    if (k === after) {
+      out[key] = value;
+      placed = true;
+    }
+  }
+  if (!placed) out[key] = value;
+  return out as T;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Weapons, armor, shields
+
+function attackActivityFor(e: CompendiumEntity, ability: AbilityKey, dice: string, damageType: string): Activity {
+  return {
+    id: `act-${e.id}`,
+    name: e.name,
+    type: 'attack',
+    actionEconomy: 'action',
+    attackAbility: ability,
+    attackBonusFormula: '@mod+@prof',
+    damageFormula: `${dice}+@mod`,
+    damageType,
+  };
+}
+
+function convertToWeapon(e: CompendiumEntity): CompendiumEntity | undefined {
+  const v = srdWeaponValues(e.name, e.ruleset);
+  if (!v || v.damage === undefined || v.damageType === undefined) return undefined;
+  const ability: AbilityKey = v.ranged || v.properties.includes('finesse') ? 'dex' : 'str';
+  let out: CompendiumEntity = { ...e, category: 'weapon', activities: [attackActivityFor(e, ability, v.damage, v.damageType)] };
+  if (v.mastery) out = withKey(out, 'weaponMastery', v.mastery, 'weight');
+  return withKey(out, 'weapon', srdWeaponData(e.name, e.ruleset), v.mastery ? 'weaponMastery' : 'weight');
+}
+
+function fixWeapon(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
+  const v = srdWeaponValues(e.name, e.ruleset);
+  const data = srdWeaponData(e.name, e.ruleset);
+  if (!v || !data) {
+    report.unparsed.push({ id: e.id, code: 'weapon-not-in-table', reason: 'no row in the SRD weapon table' });
+    return e;
+  }
+  let out = e;
+  if (!sameJson(out.weapon, data)) {
+    out = withKey(out, 'weapon', data, out.weaponMastery ? 'weaponMastery' : 'weight');
+    bump(report, 'weapon data filled');
+  }
+  if (v.mastery && out.weaponMastery !== v.mastery) {
+    out = withKey(out, 'weaponMastery', v.mastery, 'weight');
+    bump(report, 'weapon mastery filled');
+  }
+  return out;
+}
+
+function fixArmor(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
+  if (isSrdShieldName(e.name)) {
+    const out: Obj = {};
+    for (const [k, val] of Object.entries(e as unknown as Obj)) {
+      if (k === 'acFormula') out.acFlatBonus = SRD_SHIELD_AC_BONUS;
+      else out[k] = val;
+    }
+    out.category = 'shield';
+    if (!('acFlatBonus' in out)) out.acFlatBonus = SRD_SHIELD_AC_BONUS;
+    bump(report, 'shield made a shield');
+    return out as unknown as CompendiumEntity;
+  }
+  const row = srdArmorRow(e.name);
+  if (!row) {
+    report.unparsed.push({ id: e.id, code: 'armor-not-in-table', reason: 'no row in the SRD armor table' });
+    return e;
+  }
+  const want = { base: row.base, dexCap: row.dexCap };
+  if (sameJson(e.acFormula, want)) return e;
+  bump(report, 'armor AC rule written');
+  return withKey(e, 'acFormula', want, 'weight');
+}
+
+/** Weapons, armor and shields of one equipment file. */
+export function fixEquipment(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e): CompendiumEntity => {
+    if (e.category === 'weapon') return fixWeapon(e, report);
+    if (e.category === 'armor') return fixArmor(e, report);
+    if (e.category === 'gear' && e.id.startsWith('srd24-gear-')) {
+      if (isSrdShieldName(e.name)) {
+        const out: Obj = {};
+        for (const [k, val] of Object.entries(e as unknown as Obj)) {
+          out[k] = val;
+          if (k === 'weight') out.acFlatBonus = SRD_SHIELD_AC_BONUS;
+        }
+        if (!('acFlatBonus' in out)) out.acFlatBonus = SRD_SHIELD_AC_BONUS;
+        out.category = 'shield';
+        bump(report, '2024 gear became shield');
+        return out as unknown as CompendiumEntity;
+      }
+      const row = srdArmorRow(e.name);
+      if (row) {
+        bump(report, '2024 gear became armor');
+        return withKey({ ...e, category: 'armor' as const }, 'acFormula', { base: row.base, dexCap: row.dexCap }, 'weight');
+      }
+      const weapon = convertToWeapon(e);
+      if (weapon) {
+        bump(report, '2024 gear became weapon');
+        return weapon;
+      }
+    }
+    return e;
+  });
+  return { entities: out, report };
+}
+
+/**
+ * Magic weapons whose first line names one SRD weapon ("Weapon (mace), rare") get that weapon's data.
+ * "Weapon (any sword)" leaves the base weapon to the owner, so it is reported and left alone.
+ */
+export function fixMagicWeapons(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    if (e.category !== 'weapon') return e;
+    const base = /^Weapon \(([^)]+)\)/.exec(e.entries[0] ?? '')?.[1]?.trim();
+    const data = base ? srdWeaponData(base, e.ruleset) : undefined;
+    if (!data) {
+      if (!e.weapon) report.unparsed.push({ id: e.id, code: 'weapon-no-properties', reason: `base weapon "${base ?? '?'}" is not one SRD weapon` });
+      return e;
+    }
+    if (sameJson(e.weapon, data)) return e;
+    bump(report, 'magic weapon data filled');
+    return withKey(e, 'weapon', data);
+  });
+  return { entities: out, report };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Spells
+
+const TYPE_ALTERNATION = DAMAGE_TYPES.join('|');
+const HIGHER_LEVEL_START = /at higher levels|using a higher[- ]level (?:spell )?slot|using a spell slot of \d+(?:st|nd|rd|th) level or higher/i;
+const SPELL_MOD_IN_TEXT = /spellcasting (?:ability )?modifier/i;
+const ANY_MODIFIER_TOKEN = /@(?:spell|mod|str|dex|con|int|wis|cha)/i;
+const CANTRIP_GROWS = /increases? by (\d+d\d+) when you reach (?:5th level|level 5|levels 5)/i;
+/** Phrases that state dice per slot level: group 1 = dice, group 2 = the level the rule counts from. */
+const UPCAST_PHRASES: readonly RegExp[] = [
+  /by (\d+d\d+(?:\s*\+\s*\d+)?) for (?:each|every) (?:spell |slot )*level above (\d+)(?:st|nd|rd|th)?/gi,
+  /roll an additional (\d+d\d+) for each (?:spell |slot )*level above (\d+)(?:st|nd|rd|th)?/gi,
+  // SRD 5.1 Shatter's text is garbled: "increases by 1d8 for each level of higher spell slot 2"
+  /by (\d+d\d+) for each level of higher spell slot (\d+)/gi,
+];
+
+/**
+ * Spells whose higher-level text adds a projectile ("one more dart for each slot level above"): the extra
+ * dice are one projectile's damage. Each rule only applies when the spell's own text says so.
+ */
+const PROJECTILE_RULES: ReadonlyArray<{ name: string; text: RegExp; formulaFrom?: string; formula: string; upcast: string }> = [
+  // Three darts, each "1d4 + 1" force damage; the formula is the three darts together.
+  { name: 'Magic Missile', text: /three glowing darts[\s\S]*1d4 \+ 1[\s\S]*one more dart for each (?:spell |slot )*level above/i, formulaFrom: '1d4+1', formula: '3d4 + 3', upcast: '1d4 + 1' },
+  // Three rays, each 2d6 fire damage; the formula is one ray.
+  { name: 'Scorching Ray', text: /three (?:fiery )?rays[\s\S]*2d6 fire damage[\s\S]*one additional ray for each (?:spell |slot )*level above/i, formula: '2d6', upcast: '2d6' },
+];
+
+const compact = (f: string | undefined): string => (f ?? '').replace(/\s+/g, '').toLowerCase();
+
+/** "1d8 + @spell" -> "1d8" (so the text lookup works the same before and after the modifier was added). */
+function stripSpellModifier(formula: string): string {
+  return formula.replace(/\s*\+\s*@spell\s*$/i, '');
+}
+
+/** "1d4+1" -> a pattern that also matches "1d4 + 1". */
+function flexible(formula: string): string {
+  return formula
+    .replace(/\s+/g, '')
+    .replace(/[.*?^${}()|[\]\\]/g, (c) => `\\${c}`)
+    .replace(/\+/g, String.raw`\s*\+\s*`);
+}
+
+function spellText(e: CompendiumEntity): string {
+  return e.entries.join('\n');
+}
+
+function isBlank(v: string | undefined): boolean {
+  return v === undefined || v.trim() === '';
+}
+
+/** The damage type the text gives for `formula`, or undefined when it is not unambiguous. */
+export function parseDamageType(text: string, formula: string): string | undefined {
+  const exact = new RegExp(`(?<![\\w@])${flexible(formula)}\\s+(${TYPE_ALTERNATION})\\s+damage`, 'i').exec(text);
+  if (exact) return exact[1]!.toLowerCase();
+  // "Force damage equal to 1d8 plus your spellcasting ability modifier"
+  const equalTo = new RegExp(`\\b(${TYPE_ALTERNATION})\\s+damage\\s+equal\\s+to\\s+${flexible(formula)}`, 'i').exec(text);
+  if (equalTo) return equalTo[1]!.toLowerCase();
+  return undefined;
+}
+
+function parseHigherLevelDice(e: CompendiumEntity): { dice?: string; hasDice: boolean; reason?: string } {
+  const text = spellText(e);
+  const at = text.search(HIGHER_LEVEL_START);
+  const higher = at >= 0 ? text.slice(at) : '';
+  if (!/\d+d\d+/.test(higher)) return { hasDice: false };
+  const found = new Map<string, string>();
+  for (const phrase of UPCAST_PHRASES) {
+    for (const m of higher.matchAll(phrase)) {
+      if (Number(m[2]) !== (e.spellLevel ?? 0)) return { hasDice: true, reason: `per-level rule starts above level ${m[2]}, not the spell level` };
+      found.set(m[1]!.replace(/\s+/g, ''), m[1]!);
+    }
+  }
+  if (found.size === 0) return { hasDice: true, reason: 'higher-level text has dice but no "for each slot level above" rule' };
+  if (found.size > 1) return { hasDice: true, reason: 'more than one per-level dice amount' };
+  return { dice: [...found.keys()][0], hasDice: true };
+}
+
+function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
+  const text = spellText(e);
+  let activities = e.activities;
+  let changed = false;
+  const replaceActivity = (i: number, next: Activity) => {
+    activities = activities.map((a, j) => (j === i ? next : a));
+    changed = true;
+  };
+
+  // 1. damage type from "takes NdX <type> damage"
+  activities.forEach((a, i) => {
+    if (!a.damageFormula || isBlank(a.damageFormula)) return;
+    if (!isBlank(a.damageType)) return;
+    const own = `${text}\n${a.description ?? ''}`;
+    if (a.type === 'heal') {
+      const t = parseDamageType(own, a.damageFormula);
+      if (t) report.unparsed.push({ id: e.id, code: 'heal-type-damage', reason: `activity "${a.name}" is a heal but the text deals ${t} damage` });
+      return;
+    }
+    const type = parseDamageType(own, stripSpellModifier(a.damageFormula));
+    if (type && (DAMAGE_TYPES as readonly string[]).includes(type)) {
+      replaceActivity(i, withKey(a, 'damageType', type, 'damageFormula'));
+      bump(report, 'damage type filled');
+    } else {
+      report.unparsed.push({ id: e.id, code: 'damage-no-type', reason: `no single damage type for "${a.damageFormula}" in the text` });
+    }
+  });
+
+  // 2. damage cantrips whose text says the damage grows at 5th level
+  if ((e.spellLevel ?? 0) === 0) {
+    const grows = CANTRIP_GROWS.exec(text);
+    if (grows) {
+      const m = /^(\d+)d(\d+)$/.exec(grows[1]!);
+      activities.forEach((a, i) => {
+        if (!a.damageFormula || a.type === 'heal' || /@cantrip/i.test(a.damageFormula)) return;
+        const lead = /^\s*1d(\d+)(?![\d])/.exec(a.damageFormula);
+        if (m && m[1] === '1' && lead && lead[1] === m[2]) {
+          replaceActivity(i, { ...a, damageFormula: a.damageFormula.replace(/^\s*1d(\d+)/, `@cantripd${m[2]}`) });
+          bump(report, 'cantrip scaling');
+        } else {
+          report.unparsed.push({ id: e.id, code: 'cantrip-no-scaling', reason: `formula "${a.damageFormula}" does not start with the 1d${m?.[2] ?? '?'} the text scales` });
+        }
+      });
+    }
+  }
+
+  // 3. heals and damage that the text says add the spellcasting modifier ("1d8 + your spellcasting ability modifier")
+  activities.forEach((a, i) => {
+    if (!a.damageFormula || ANY_MODIFIER_TOKEN.test(a.damageFormula)) return;
+    const isHeal = a.type === 'heal' || a.damageType === 'healing';
+    const stated = new RegExp(`${flexible(a.damageFormula)}\\s*(?:\\+|plus)\\s*your spellcasting (?:ability )?modifier`, 'i');
+    if (stated.test(text)) {
+      replaceActivity(i, { ...a, damageFormula: `${a.damageFormula} + @spell` });
+      bump(report, isHeal ? 'heal modifier added' : 'damage modifier added');
+    } else if (isHeal && SPELL_MOD_IN_TEXT.test(`${text}\n${a.description ?? ''}`)) {
+      report.unparsed.push({ id: e.id, code: 'heal-no-mod', reason: `text mentions the spellcasting modifier but not as "${a.damageFormula} + modifier"` });
+    }
+  });
+
+  // 3b. "one more dart / ray for each slot level above": each extra projectile deals one projectile's damage
+  for (const rule of PROJECTILE_RULES) {
+    if (e.name !== rule.name || !rule.text.test(text)) continue;
+    const i = activities.findIndex((a) => !!a.damageFormula);
+    const a = activities[i];
+    if (!a) continue;
+    let next = a;
+    if (rule.formulaFrom && compact(a.damageFormula) === compact(rule.formulaFrom)) {
+      next = { ...next, damageFormula: rule.formula };
+      bump(report, 'projectile damage totalled');
+    }
+    if (isBlank(next.upcastDicePerLevel)) {
+      next = withKey(next, 'upcastDicePerLevel', rule.upcast, next.damageType ? 'damageType' : 'damageFormula');
+      bump(report, 'upcast dice filled');
+    }
+    if (next !== a) replaceActivity(i, next);
+  }
+
+  // 4. dice added per slot level above the spell's level
+  if ((e.spellLevel ?? 0) >= 1 && !activities.some((a) => !isBlank(a.upcastDicePerLevel))) {
+    const higher = parseHigherLevelDice(e);
+    if (higher.hasDice) {
+      const withDamage = activities.map((a, i) => ({ a, i })).filter(({ a }) => !!a.damageFormula);
+      if (!higher.dice) {
+        if (withDamage.length > 0) report.unparsed.push({ id: e.id, code: 'spell-no-upcast', reason: higher.reason ?? 'unreadable' });
+      } else if (withDamage.length === 1) {
+        const { a, i } = withDamage[0]!;
+        replaceActivity(i, withKey(a, 'upcastDicePerLevel', higher.dice, a.damageType ? 'damageType' : 'damageFormula'));
+        bump(report, 'upcast dice filled');
+      } else if (withDamage.length > 1) {
+        report.unparsed.push({ id: e.id, code: 'spell-no-upcast', reason: 'more than one damage or heal activity' });
+      }
+    }
+  }
+
+  return changed ? { ...e, activities } : e;
+}
+
+/** Spells of one file: damage type, cantrip scaling, heal modifier, upcast dice. */
+export function fixSpells(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => (e.category === 'spell' ? fixSpell(e, report) : e));
+  return { entities: out, report };
+}

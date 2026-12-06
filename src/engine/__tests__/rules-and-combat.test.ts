@@ -121,7 +121,7 @@ describe('5e Rules Pipeline, D&D Beyond PDF Importer, SRD Packs & Combat State M
     expect(allEntities.some((e) => e.category === 'spell' && e.name === 'Fireball')).toBe(true);
     expect(allEntities.some((e) => e.category === 'weapon' && e.name === 'Longsword')).toBe(true);
     expect(allEntities.some((e) => e.category === 'armor' && e.name === 'Plate Armor')).toBe(true);
-    expect(allEntities.some((e) => e.category === 'shield' && e.name === 'Shield (+2 AC)')).toBe(true);
+    expect(allEntities.some((e) => e.category === 'shield' && e.name === 'Shield')).toBe(true);
     expect(allEntities.some((e) => e.category === 'feat' && e.name === 'Action Surge')).toBe(true);
     expect(allEntities.some((e) => e.category === 'monster' && e.name === 'Owlbear')).toBe(true);
     expect(allEntities.some((e) => e.ruleset === '2024' && e.name === 'Greatsword (Graze)')).toBe(true);

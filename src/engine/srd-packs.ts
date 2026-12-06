@@ -4,6 +4,7 @@ import { AbilityKey, ActionEconomy, Ruleset } from '../types/core';
 import { SRD_EXPANSION_PACKS } from './srd-expansion';
 import { CUSTOM_REPO_CONTENT_PACK } from './custom-content-loader';
 import { srdWeightFor } from './srd-weights';
+import { srdWeaponData } from './srd-weapon-table';
 
 export interface ContentPack {
   id: string;
@@ -84,6 +85,12 @@ function weightField(name: string): { weight?: number } {
   return weight === undefined ? {} : { weight };
 }
 
+/** `{ weapon }` from the SRD weapon table for a base weapon name, or nothing when it is not an SRD weapon. */
+function weaponField(name: string, ruleset: Ruleset): { weapon?: CompendiumEntity['weapon'] } {
+  const weapon = srdWeaponData(name, ruleset);
+  return weapon ? { weapon } : {};
+}
+
 function makeWeapon(
   id: string,
   name: string,
@@ -105,6 +112,7 @@ function makeWeapon(
     equipped: false,
     ...weightField(name),
     weaponMastery,
+    ...weaponField(name, ruleset),
     activities: [
       {
         id: `act-${id}`,
@@ -288,6 +296,7 @@ function makeGear(
     category: opts?.category ?? 'gear',
     equipped: false,
     ...(opts?.category && opts.category !== 'gear' ? weightField(name) : {}),
+    ...(opts?.category === 'weapon' ? weaponField(name, '2014') : {}),
     requiresAttunement: opts?.requiresAttunement,
     attuned: false,
     acFormula: opts?.acFormula,
@@ -642,7 +651,7 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
       makeArmor('srd-arm-chain-mail', 'Chain Mail', 16, 0, 'Heavy Armor: AC 16 (STR 13), Stealth disadvantage.'),
       makeArmor('srd-arm-splint', 'Splint Armor', 17, 0, 'Heavy Armor: AC 17 (STR 15), Stealth disadvantage.'),
       makeArmor('srd-arm-plate', 'Plate Armor', 18, 0, 'Heavy Armor: AC 18 (STR 15), Stealth disadvantage.'),
-      makeArmor('srd-arm-shield', 'Shield (+2 AC)', 0, null, 'Grants +2 bonus to Armor Class while wielded.', 'shield', 2),
+      makeArmor('srd-arm-shield', 'Shield', 0, null, 'Grants +2 bonus to Armor Class while wielded.', 'shield', 2),
     ],
   },
   {

@@ -1154,7 +1154,20 @@
         "damageType": "slashing",
         "description": "Weapon (dagger), rare"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd14-mi-wpn-dancing-sword",
@@ -1642,7 +1655,15 @@
         "damageType": "slashing",
         "description": "Weapon (warhammer), very rare (requires attunement by a dwarf)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd14-mi-gear-efficient-quiver",
@@ -2305,7 +2326,15 @@
         "damageType": "slashing",
         "description": "Weapon (maul), legendary"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-mi-gear-handy-haversack",
@@ -2884,7 +2913,18 @@
         "damageType": "slashing",
         "description": "Weapon (javelin), uncommon"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "thrown"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd14-mi-gear-lantern-of-revealing",
@@ -2947,7 +2987,12 @@
         "damageType": "slashing",
         "description": "Weapon (mace), rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd14-mi-wpn-mace-of-smiting",
@@ -2972,7 +3017,12 @@
         "damageType": "slashing",
         "description": "Weapon (mace), rare"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd14-mi-wpn-mace-of-terror",
@@ -2997,7 +3047,12 @@
         "damageType": "slashing",
         "description": "Weapon (mace), rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd14-mi-gear-mantle-of-spell-resistance",
@@ -3276,7 +3331,20 @@
         "damageType": "slashing",
         "description": "Weapon (longbow), very rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "heavy",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 150,
+        "long": 600
+      }
+    }
   },
   {
     "id": "srd14-mi-gear-oil-of-etherealness",
@@ -4658,7 +4726,15 @@
         "damageType": "slashing",
         "description": "Weapon (scimitar), very rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light"
+      ]
+    }
   },
   {
     "id": "srd14-mi-arm-shield-of-missile-attraction",
@@ -5143,7 +5219,15 @@
         "damageType": "slashing",
         "description": "Weapon (longsword), rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd14-mi-wpn-sword-of-life-stealing",
@@ -5318,7 +5402,20 @@
         "damageType": "slashing",
         "description": "Weapon (trident), uncommon (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "thrown",
+        "versatile"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      },
+      "versatileDamage": "1d8"
+    }
   },
   {
     "id": "srd14-mi-gear-universal-solvent",

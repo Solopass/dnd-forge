@@ -2,6 +2,7 @@ import { CompendiumEntity, MonsterStatMeta } from '../types/compendium';
 import type { ContentPack } from './srd-packs';
 import { AbilityKey } from '../types/core';
 import { srdWeightFor } from './srd-weights';
+import { srdWeaponData } from './srd-weapon-table';
 
 function wpn(
   id: string,
@@ -19,6 +20,7 @@ function wpn(
     category: 'weapon',
     equipped: false,
     ...(srdWeightFor(name) === undefined ? {} : { weight: srdWeightFor(name) }),
+    ...(srdWeaponData(name, '2014') ? { weapon: srdWeaponData(name, '2014') } : {}),
     activities: [
       {
         id: `act-${id}`,

@@ -20,7 +20,14 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-dagger",
@@ -43,7 +50,20 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 1
+    "weight": 1,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd14-wpn-greatclub",
@@ -66,7 +86,14 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 10
+    "weight": 10,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-handaxe",
@@ -89,7 +116,19 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd14-wpn-javelin",
@@ -112,7 +151,18 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "thrown"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd14-wpn-light-hammer",
@@ -135,7 +185,19 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd14-wpn-mace",
@@ -158,7 +220,12 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 4
+    "weight": 4,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd14-wpn-quarterstaff",
@@ -181,7 +248,15 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 4
+    "weight": 4,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d8"
+    }
   },
   {
     "id": "srd14-wpn-sickle",
@@ -204,7 +279,14 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-spear",
@@ -227,7 +309,20 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 3
+    "weight": 3,
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "thrown",
+        "versatile"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      },
+      "versatileDamage": "1d8"
+    }
   },
   {
     "id": "srd14-wpn-crossbow-light",
@@ -250,7 +345,20 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 5
+    "weight": 5,
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "loading",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 80,
+        "long": 320
+      }
+    }
   },
   {
     "id": "srd14-wpn-dart",
@@ -273,7 +381,19 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 0.25
+    "weight": 0.25,
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "finesse",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd14-wpn-shortbow",
@@ -296,7 +416,19 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 80,
+        "long": 320
+      }
+    }
   },
   {
     "id": "srd14-wpn-sling",
@@ -319,7 +451,18 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 0
+    "weight": 0,
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "ammunition"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd14-wpn-battleaxe",
@@ -342,7 +485,15 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 4
+    "weight": 4,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd14-wpn-flail",
@@ -365,7 +516,12 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd14-wpn-glaive",
@@ -388,7 +544,16 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 6
+    "weight": 6,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "reach",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-greataxe",
@@ -411,7 +576,15 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 7
+    "weight": 7,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-greatsword",
@@ -434,7 +607,15 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 6
+    "weight": 6,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-halberd",
@@ -457,7 +638,16 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 6
+    "weight": 6,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "reach",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-lance",
@@ -480,7 +670,15 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 6
+    "weight": 6,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "reach",
+        "special"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-longsword",
@@ -503,7 +701,15 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 3
+    "weight": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd14-wpn-maul",
@@ -526,7 +732,15 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 10
+    "weight": 10,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-morningstar",
@@ -549,7 +763,12 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 4
+    "weight": 4,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd14-wpn-pike",
@@ -572,7 +791,16 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 18
+    "weight": 18,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "reach",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-rapier",
@@ -595,7 +823,14 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-scimitar",
@@ -618,7 +853,15 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 3
+    "weight": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-shortsword",
@@ -641,7 +884,15 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-trident",
@@ -664,7 +915,20 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 4
+    "weight": 4,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "thrown",
+        "versatile"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      },
+      "versatileDamage": "1d8"
+    }
   },
   {
     "id": "srd14-wpn-war-pick",
@@ -687,7 +951,12 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd14-wpn-warhammer",
@@ -710,7 +979,15 @@
         "damageType": "bludgeoning"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd14-wpn-whip",
@@ -733,7 +1010,15 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 3
+    "weight": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "reach"
+      ]
+    }
   },
   {
     "id": "srd14-wpn-blowgun",
@@ -756,7 +1041,19 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 1
+    "weight": 1,
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "loading"
+      ],
+      "range": {
+        "normal": 25,
+        "long": 100
+      }
+    }
   },
   {
     "id": "srd14-wpn-crossbow-hand",
@@ -779,7 +1076,20 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 3
+    "weight": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "light",
+        "loading"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd14-wpn-crossbow-heavy",
@@ -803,7 +1113,21 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 18
+    "weight": 18,
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "heavy",
+        "loading",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 100,
+        "long": 400
+      }
+    }
   },
   {
     "id": "srd14-wpn-longbow",
@@ -826,7 +1150,20 @@
         "damageType": "piercing"
       }
     ],
-    "weight": 2
+    "weight": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "heavy",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 150,
+        "long": 600
+      }
+    }
   },
   {
     "id": "srd14-wpn-net",
@@ -849,7 +1186,19 @@
         "damageType": "slashing"
       }
     ],
-    "weight": 3
+    "weight": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "special",
+        "thrown"
+      ],
+      "range": {
+        "normal": 5,
+        "long": 15
+      }
+    }
   },
   {
     "id": "srd14-arm-padded-armor",
@@ -1048,16 +1397,13 @@
     "name": "Shield",
     "source": "SRD 5.1",
     "ruleset": "2014",
-    "category": "armor",
+    "category": "shield",
     "entries": [
       "Shield"
     ],
     "activities": [],
     "weight": 6,
-    "acFormula": {
-      "base": 2,
-      "dexCap": 0
-    }
+    "acFlatBonus": 2
   },
   {
     "id": "srd14-gear-abacus",

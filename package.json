@@ -13,6 +13,7 @@
     "content:patch": "bun run scripts/content-tool.ts patch",
     "content:apply-fixes": "bun run scripts/content-tool.ts apply-fixes",
     "version:bump": "bun run scripts/bump-version.ts",
+    "srd:fix": "bun run scripts/srd-data-fix.ts",
     "table": "bun run tools/table-cli/src/cli.ts"
   },
   "dependencies": {

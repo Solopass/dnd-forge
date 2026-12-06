@@ -17,6 +17,8 @@
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "4d4",
+        "damageType": "acid",
+        "upcastDicePerLevel": "1d4",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -53,7 +55,8 @@
         "actionEconomy": "action",
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
-        "damageFormula": "1d6",
+        "damageFormula": "@cantripd6",
+        "damageType": "acid",
         "description": "You hurl a bubble of acid. Choose one creature within range, or choose two creatures within range that are within 5 feet of each other. A target must succeed on a dexterity saving throw or take 1d6 acid damage."
       }
     ],
@@ -548,6 +551,7 @@
         "type": "heal",
         "actionEconomy": "action",
         "damageFormula": "4d8",
+        "upcastDicePerLevel": "2d6",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -618,6 +622,7 @@
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "3d10",
+        "damageType": "force",
         "resourceCost": {
           "poolId": "spell_slot_7",
           "amount": 1
@@ -957,6 +962,7 @@
         "saveAbility": "wis",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "1d8",
+        "damageType": "necrotic",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -997,6 +1003,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
+        "damageType": "bludgeoning",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -1034,6 +1041,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d10",
+        "damageType": "slashing",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -1108,6 +1116,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d8",
+        "damageType": "necrotic",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -1254,6 +1264,8 @@
         "type": "utility",
         "actionEconomy": "bonus_action",
         "damageFormula": "2d6",
+        "damageType": "radiant",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -1292,6 +1304,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
+        "damageType": "fire",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -1330,6 +1344,8 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "3d10",
+        "damageType": "lightning",
+        "upcastDicePerLevel": "1d10",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -1405,6 +1421,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d8",
+        "damageType": "lightning",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -1518,6 +1535,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d6",
+        "damageType": "necrotic",
+        "upcastDicePerLevel": "2d6",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -1631,6 +1650,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d8",
+        "damageType": "poison",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -1668,6 +1689,7 @@
         "type": "heal",
         "actionEconomy": "action",
         "damageFormula": "6d10",
+        "upcastDicePerLevel": "2d10",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -1899,6 +1921,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d8",
+        "damageType": "cold",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -2222,6 +2246,7 @@
         "saveAbility": "int",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d6",
+        "damageType": "psychic",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -2381,6 +2406,7 @@
         "saveAbility": "str",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
+        "damageType": "bludgeoning",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -2670,7 +2696,8 @@
         "name": "Cure Wounds",
         "type": "heal",
         "actionEconomy": "action",
-        "damageFormula": "1d8",
+        "damageFormula": "1d8 + @spell",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -2895,6 +2922,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "12d6",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_7",
           "amount": 1
@@ -3118,6 +3146,7 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "4d6",
+        "damageType": "force",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -3198,6 +3227,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d6+40",
+        "upcastDicePerLevel": "3d6",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -3347,6 +3377,7 @@
         "type": "utility",
         "actionEconomy": "bonus_action",
         "damageFormula": "1d4",
+        "damageType": "radiant",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -3549,6 +3580,7 @@
         "saveAbility": "wis",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d6",
+        "damageType": "psychic",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -3661,6 +3693,7 @@
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "1d10",
+        "damageType": "force",
         "description": "A beam of crackling energy streaks toward a creature within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 force damage. The spell creates more than one beam when you reach higher levels: two beams at 5th level, three beams at 11th level, and four beams at 17th level. You can direct the beams at the same target or at different ones. Make a separate attack roll for each beam."
       }
     ],
@@ -4040,6 +4073,7 @@
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "4d8",
+        "damageType": "piercing",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -4377,6 +4411,7 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "7d8+30",
+        "damageType": "necrotic",
         "resourceCost": {
           "poolId": "spell_slot_7",
           "amount": 1
@@ -4414,7 +4449,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
-        "damageFormula": "1d10",
+        "damageFormula": "@cantripd10",
+        "damageType": "fire",
         "description": "You hurl a mote of fire at a creature or object within range. Make a ranged spell attack against the target. On a hit, the target takes 1d10 fire damage. A flammable object hit by this spell ignites if it isn't being worn or carried."
       }
     ],
@@ -4485,6 +4521,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "7d10",
+        "damageType": "fire",
         "resourceCost": {
           "poolId": "spell_slot_7",
           "amount": 1
@@ -4525,6 +4562,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d6",
+        "damageType": "fire",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -4563,6 +4602,7 @@
         "type": "utility",
         "actionEconomy": "bonus_action",
         "damageFormula": "3d6",
+        "damageType": "fire",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -4600,6 +4640,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d6",
+        "damageType": "fire",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -4637,6 +4679,8 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d6",
+        "damageType": "fire",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -4975,6 +5019,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d6",
+        "damageType": "cold",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -5089,6 +5135,7 @@
         "saveAbility": "wis",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d10",
+        "damageType": "psychic",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -5275,6 +5322,7 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "5d8",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -5571,6 +5619,8 @@
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "4d6",
+        "damageType": "radiant",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -5835,7 +5885,8 @@
         "name": "Healing Word",
         "type": "heal",
         "actionEconomy": "bonus_action",
-        "damageFormula": "1d4",
+        "damageFormula": "1d4 + @spell",
+        "upcastDicePerLevel": "1d4",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -5876,6 +5927,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
+        "damageType": "fire",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -5914,6 +5967,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d10",
+        "damageType": "fire",
+        "upcastDicePerLevel": "1d10",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -6246,6 +6301,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
+        "damageType": "bludgeoning",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -6409,6 +6466,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d8",
+        "damageType": "fire",
         "resourceCost": {
           "poolId": "spell_slot_8",
           "amount": 1
@@ -6446,6 +6504,8 @@
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "3d10",
+        "damageType": "necrotic",
+        "upcastDicePerLevel": "1d10",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -6484,6 +6544,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d10",
+        "damageType": "piercing",
+        "upcastDicePerLevel": "1d10",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -6850,6 +6912,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "8d6",
+        "damageType": "lightning",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -7190,7 +7254,9 @@
         "name": "Magic Missile",
         "type": "utility",
         "actionEconomy": "action",
-        "damageFormula": "1d4+1",
+        "damageFormula": "3d4 + 3",
+        "damageType": "force",
+        "upcastDicePerLevel": "1d4 + 1",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -7373,7 +7439,8 @@
         "name": "Mass Cure Wounds",
         "type": "heal",
         "actionEconomy": "action",
-        "damageFormula": "3d8",
+        "damageFormula": "3d8 + @spell",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -7443,7 +7510,8 @@
         "name": "Mass Healing Word",
         "type": "heal",
         "actionEconomy": "bonus_action",
-        "damageFormula": "1d4",
+        "damageFormula": "1d4 + @spell",
+        "upcastDicePerLevel": "1d4",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -7557,6 +7625,7 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "6d6",
+        "damageType": "bludgeoning",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -7660,6 +7729,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "20d6",
+        "damageType": "fire",
         "resourceCost": {
           "poolId": "spell_slot_9",
           "amount": 1
@@ -7959,6 +8029,7 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d10",
+        "damageType": "radiant",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -8138,6 +8209,8 @@
         "saveAbility": "wis",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d10",
+        "damageType": "psychic",
+        "upcastDicePerLevel": "1d10",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -8366,7 +8439,8 @@
         "actionEconomy": "action",
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
-        "damageFormula": "1d12",
+        "damageFormula": "@cantripd12",
+        "damageType": "poison",
         "description": "You extend your hand toward a creature you can see within range and project a puff of noxious gas from your palm. The creature must succeed on a constitution saving throw or take 1d12 poison damage."
       }
     ],
@@ -8515,7 +8589,8 @@
         "name": "Prayer of Healing",
         "type": "heal",
         "actionEconomy": "action",
-        "damageFormula": "2d8",
+        "damageFormula": "2d8 + @spell",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -8599,6 +8674,7 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "10d6",
+        "damageType": "fire",
         "resourceCost": {
           "poolId": "spell_slot_7",
           "amount": 1
@@ -8645,6 +8721,7 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "10d6",
+        "damageType": "fire",
         "resourceCost": {
           "poolId": "spell_slot_9",
           "amount": 1
@@ -8723,7 +8800,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
-        "damageFormula": "1d8",
+        "damageFormula": "@cantripd8",
+        "damageType": "fire",
         "description": "A flickering flame appears in your hand. The flame remains there for the duration and harms neither you nor your equipment. The flame sheds bright light in a 10-foot radius and dim light for an additional 10 feet. The spell ends if you dismiss it as an action or if you cast it again."
       }
     ],
@@ -9051,7 +9129,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
-        "damageFormula": "1d8",
+        "damageFormula": "@cantripd8",
+        "damageType": "cold",
         "description": "A frigid beam of blue-white light streaks toward a creature within range. Make a ranged spell attack against the target. On a hit, it takes 1d8 cold damage, and its speed is reduced by 10 feet until the start of your next turn."
       }
     ],
@@ -9424,7 +9503,8 @@
         "actionEconomy": "action",
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
-        "damageFormula": "1d8",
+        "damageFormula": "@cantripd8",
+        "damageType": "radiant",
         "description": "Flame-like radiance descends on a creature that you can see within range. The target must succeed on a dexterity saving throw or take 1d8 radiant damage. The target gains no benefit from cover for this saving throw."
       }
     ],
@@ -9491,6 +9571,8 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d6",
+        "damageType": "fire",
+        "upcastDicePerLevel": "2d6",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -9800,6 +9882,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d8",
+        "damageType": "thunder",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -9935,7 +10019,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
-        "damageFormula": "1d8",
+        "damageFormula": "@cantripd8",
+        "damageType": "lightning",
         "description": "Lightning springs from your hand to deliver a shock to a creature you try to touch. Make a melee spell attack against the target. You have advantage on the attack roll if the target is wearing armor made of metal. On a hit, the target takes 1d8 lightning damage, and it can't take reactions until the start of its next turn."
       }
     ],
@@ -10079,6 +10164,7 @@
         "type": "heal",
         "actionEconomy": "action",
         "damageFormula": "5d8",
+        "upcastDicePerLevel": "2d8",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -10365,6 +10451,7 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d4",
+        "damageType": "piercing",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -10402,6 +10489,8 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "3d8",
+        "damageType": "radiant",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -10439,7 +10528,8 @@
         "type": "attack",
         "actionEconomy": "bonus_action",
         "attackBonusFormula": "@prof+@spell",
-        "damageFormula": "1d8",
+        "damageFormula": "1d8 + @spell",
+        "damageType": "force",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -10591,6 +10681,7 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d6",
+        "damageType": "thunder",
         "resourceCost": {
           "poolId": "spell_slot_9",
           "amount": 1
@@ -10670,6 +10761,7 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "6d8",
+        "damageType": "radiant",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -10710,6 +10802,7 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "12d6",
+        "damageType": "radiant",
         "resourceCost": {
           "poolId": "spell_slot_8",
           "amount": 1
@@ -11000,6 +11093,8 @@
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "2d8",
+        "damageType": "thunder",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -11401,6 +11496,7 @@
         "actionEconomy": "action",
         "attackBonusFormula": "@prof+@spell",
         "damageFormula": "3d6",
+        "upcastDicePerLevel": "1d6",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -11438,7 +11534,8 @@
         "actionEconomy": "action",
         "saveAbility": "wis",
         "saveDcFormula": "8+@prof+@spell",
-        "damageFormula": "1d4",
+        "damageFormula": "@cantripd4",
+        "damageType": "psychic",
         "description": "You unleash a string of insults laced with subtle enchantments at a creature you can see within range. If the target can hear you (though it need not understand you), it must succeed on a wisdom saving throw or take 1d4 psychic damage and have disadvantage on the next attack roll it makes before the end of its next turn."
       }
     ],
@@ -11475,6 +11572,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "5d8",
+        "damageType": "fire",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -11629,6 +11728,8 @@
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "7d8",
+        "damageType": "piercing",
+        "upcastDicePerLevel": "1d8",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -11775,6 +11876,7 @@
         "type": "utility",
         "actionEconomy": "action",
         "damageFormula": "2d4",
+        "damageType": "fire",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -11812,6 +11914,7 @@
         "saveAbility": "wis",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "4d10",
+        "damageType": "psychic",
         "resourceCost": {
           "poolId": "spell_slot_9",
           "amount": 1
@@ -11884,6 +11987,7 @@
         "saveAbility": "str",
         "saveDcFormula": "8+@prof+@spell",
         "damageFormula": "3d8",
+        "damageType": "bludgeoning",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1

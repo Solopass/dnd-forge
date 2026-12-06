@@ -1,7 +1,7 @@
 import type { Activity, CompendiumEntity } from '../types/compendium';
 import { areNearDuplicates, normalizeEntityName, stripPossessiveAndNotes } from './compendium-dedupe';
 import { normalizeFormula, normalizeTags } from './import-normalize';
-import { isKnownModifierCondition, isKnownModifierTarget, unknownFormulaTokens } from './content-vocabulary';
+import { DAMAGE_TYPES, isKnownModifierCondition, isKnownModifierTarget, unknownFormulaTokens } from './content-vocabulary';
 
 /**
  * Content quality scoring and the Markdown quality report (pure: no DOM, no storage, no clock).
@@ -48,6 +48,25 @@ const SCALES_AT_TIERS = /\b(?:5th|11th|17th)\s+level\b|\b(?:level|levels)\s+(?:5
 const SPELL_MOD_IN_TEXT = /spellcasting (?:ability )?modifier/i;
 const ANY_MODIFIER_TOKEN = /@(?:spell|mod|str|dex|con|int|wis|cha)/i;
 
+/**
+ * True when the spell text mentions the formula's dice and none of the mentions is followed by the word
+ * "damage" ("add 1d4 to the roll", "1d4 x 10 minutes"): the dice are not damage, so there is no type to give.
+ * A formula the text never mentions stays a gap.
+ */
+function diceNotDamage(text: string, formula: string): boolean {
+  const dice = /\d+d\d+/.exec(formula)?.[0];
+  if (!dice) return false;
+  const mentions = [...text.matchAll(new RegExp(`(?<![\\d@])${dice}(?![\\d])`, 'gi'))];
+  if (mentions.length === 0) return false;
+  return mentions.every((m) => !/\bdamage\b(?!\s+rolls?)/i.test(text.slice(m.index + dice.length, m.index + dice.length + 70)));
+}
+
+/** True when the text gives the formula's dice a damage type ("4d8 force damage"): a "heal" activity on it is mis-typed, not a heal. */
+function diceDescribedAsTypedDamage(text: string, formula: string): boolean {
+  const dice = /\d+d\d+/.exec(formula)?.[0];
+  return !!dice && new RegExp(`(?<![\\d@])${dice}(?![\\d])\\s+(?:${DAMAGE_TYPES.join('|')})\\s+damage`, 'i').test(text);
+}
+
 /** Checks that need the vocabulary and the spell text; one issue per code per entry. */
 function contentContractIssues(e: CompendiumEntity, activities: readonly Activity[], text: string): QualityIssue[] {
   const out: QualityIssue[] = [];
@@ -71,7 +90,7 @@ function contentContractIssues(e: CompendiumEntity, activities: readonly Activit
   }
 
   if (e.category === 'spell' || e.category === 'weapon') {
-    const untyped = activities.find((a) => a.damageFormula && a.type !== 'heal' && blank(a.damageType));
+    const untyped = activities.find((a) => a.damageFormula && a.type !== 'heal' && blank(a.damageType) && !(e.category === 'spell' && diceNotDamage(text, a.damageFormula)));
     if (untyped) add('damage-no-type', 'medium', `Activity "${untyped.name}" has damage but no damage type.`);
   }
 
@@ -83,12 +102,13 @@ function contentContractIssues(e: CompendiumEntity, activities: readonly Activit
       if (flat && damaging.length > 0) add('cantrip-no-scaling', 'medium', `Cantrip text scales its damage by level, but "${flat.name}" uses a fixed formula (use @cantripd10 style).`);
     }
     const heal = activities.find((a) => (a.type === 'heal' || a.damageType === 'healing') && a.damageFormula);
-    if (heal && SPELL_MOD_IN_TEXT.test(allText) && !ANY_MODIFIER_TOKEN.test(heal.damageFormula ?? '')) {
+    if (heal && SPELL_MOD_IN_TEXT.test(allText) && !ANY_MODIFIER_TOKEN.test(heal.damageFormula ?? '') && !diceDescribedAsTypedDamage(text, heal.damageFormula ?? '')) {
       add('heal-no-mod', 'medium', `Healing text adds the spellcasting modifier, but "${heal.name}" has no @spell or @mod in its formula.`);
     }
     if ((e.spellLevel ?? 0) >= 1) {
-      const at = allText.search(HIGHER_LEVEL_START);
-      const higher = at >= 0 ? allText.slice(at) : '';
+      // The spell's own text only: the activity descriptions are appended to allText and carry the base dice.
+      const at = text.search(HIGHER_LEVEL_START);
+      const higher = at >= 0 ? text.slice(at) : '';
       const hasDamage = activities.some((a) => a.damageFormula);
       if (hasDamage && /\d+d\d+/.test(higher) && !activities.some((a) => !blank(a.upcastDicePerLevel))) {
         add('spell-no-upcast', 'medium', 'The text adds dice at higher spell levels, but no activity has upcastDicePerLevel.');
@@ -96,7 +116,8 @@ function contentContractIssues(e: CompendiumEntity, activities: readonly Activit
     }
   }
 
-  if (e.category === 'weapon' && !e.weapon) {
+  // "Weapon (any sword)": the owner picks the base weapon, so there is no one weapon's data to carry.
+  if (e.category === 'weapon' && !e.weapon && !/^Weapon \(any\b/i.test(e.entries[0] ?? '')) {
     add('weapon-no-properties', 'low', 'No weapon data (ranged, properties, range): the sheet falls back to guessing from the name and text.');
   }
   return out;

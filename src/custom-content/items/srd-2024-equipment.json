@@ -137,12 +137,32 @@
     "name": "Battleaxe",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Battleaxe"
     ],
-    "activities": [],
-    "weight": 4
+    "activities": [
+      {
+        "id": "act-srd24-gear-battleaxe",
+        "name": "Battleaxe",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 4,
+    "weaponMastery": "Topple",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd24-gear-bedroll",
@@ -197,12 +217,36 @@
     "name": "Blowgun",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Blowgun"
     ],
-    "activities": [],
-    "weight": 1
+    "activities": [
+      {
+        "id": "act-srd24-gear-blowgun",
+        "name": "Blowgun",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 1,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "loading"
+      ],
+      "range": {
+        "normal": 25,
+        "long": 100
+      }
+    }
   },
   {
     "id": "srd24-gear-book",
@@ -245,12 +289,16 @@
     "name": "Breastplate",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Breastplate"
     ],
     "activities": [],
-    "weight": 20
+    "weight": 20,
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd24-gear-brewer-s-supplies",
@@ -413,24 +461,32 @@
     "name": "Chain Mail",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Chain Mail"
     ],
     "activities": [],
-    "weight": 55
+    "weight": 55,
+    "acFormula": {
+      "base": 16,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd24-gear-chain-shirt",
     "name": "Chain Shirt",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Chain Shirt"
     ],
     "activities": [],
-    "weight": 14
+    "weight": 14,
+    "acFormula": {
+      "base": 13,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd24-gear-chest",
@@ -485,12 +541,31 @@
     "name": "Club",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Club"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-club",
+        "name": "Club",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Slow",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light"
+      ]
+    }
   },
   {
     "id": "srd24-gear-cobbler-s-tools",
@@ -569,24 +644,73 @@
     "name": "Dagger",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Dagger"
     ],
-    "activities": [],
-    "weight": 1
+    "activities": [
+      {
+        "id": "act-srd24-gear-dagger",
+        "name": "Dagger",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 1,
+    "weaponMastery": "Nick",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd24-gear-dart",
     "name": "Dart",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Dart"
     ],
-    "activities": [],
-    "weight": 0.25
+    "activities": [
+      {
+        "id": "act-srd24-gear-dart",
+        "name": "Dart",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 0.25,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "finesse",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd24-gear-dice",
@@ -712,12 +836,29 @@
     "name": "Flail",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Flail"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-flail",
+        "name": "Flail",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Sap",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd24-gear-flask",
@@ -760,12 +901,33 @@
     "name": "Glaive",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Glaive"
     ],
-    "activities": [],
-    "weight": 6
+    "activities": [
+      {
+        "id": "act-srd24-gear-glaive",
+        "name": "Glaive",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d10+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 6,
+    "weaponMastery": "Graze",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "reach",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-glassblower-s-tools",
@@ -796,84 +958,217 @@
     "name": "Greataxe",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Greataxe"
     ],
-    "activities": [],
-    "weight": 7
+    "activities": [
+      {
+        "id": "act-srd24-gear-greataxe",
+        "name": "Greataxe",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d12+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 7,
+    "weaponMastery": "Cleave",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-greatclub",
     "name": "Greatclub",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Greatclub"
     ],
-    "activities": [],
-    "weight": 10
+    "activities": [
+      {
+        "id": "act-srd24-gear-greatclub",
+        "name": "Greatclub",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 10,
+    "weaponMastery": "Push",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-greatsword",
     "name": "Greatsword",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Greatsword"
     ],
-    "activities": [],
-    "weight": 6
+    "activities": [
+      {
+        "id": "act-srd24-gear-greatsword",
+        "name": "Greatsword",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "2d6+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 6,
+    "weaponMastery": "Graze",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-halberd",
     "name": "Halberd",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Halberd"
     ],
-    "activities": [],
-    "weight": 6
+    "activities": [
+      {
+        "id": "act-srd24-gear-halberd",
+        "name": "Halberd",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d10+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 6,
+    "weaponMastery": "Cleave",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "reach",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-half-plate-armor",
     "name": "Half-Plate Armor",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Half-Plate Armor"
     ],
     "activities": [],
-    "weight": 40
+    "weight": 40,
+    "acFormula": {
+      "base": 15,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd24-gear-hand-crossbow",
     "name": "Hand Crossbow",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Hand Crossbow"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-hand-crossbow",
+        "name": "Hand Crossbow",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "light",
+        "loading"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd24-gear-handaxe",
     "name": "Handaxe",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Handaxe"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-handaxe",
+        "name": "Handaxe",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd24-gear-healer-s-kit",
@@ -892,13 +1187,39 @@
     "name": "Heavy Crossbow",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/equipment/crossbow-heavy.png",
     "entries": [
       "Heavy Crossbow"
     ],
-    "activities": [],
-    "weight": 18
+    "activities": [
+      {
+        "id": "act-srd24-gear-heavy-crossbow",
+        "name": "Heavy Crossbow",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d10+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 18,
+    "weaponMastery": "Push",
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "heavy",
+        "loading",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 100,
+        "long": 400
+      }
+    }
   },
   {
     "id": "srd24-gear-herbalism-kit",
@@ -917,12 +1238,16 @@
     "name": "Hide Armor",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Hide Armor"
     ],
     "activities": [],
-    "weight": 12
+    "weight": 12,
+    "acFormula": {
+      "base": 12,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd24-gear-holy-water",
@@ -989,12 +1314,35 @@
     "name": "Javelin",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Javelin"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-javelin",
+        "name": "Javelin",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Slow",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "thrown"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd24-gear-jeweler-s-tools",
@@ -1049,12 +1397,33 @@
     "name": "Lance",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Lance"
     ],
-    "activities": [],
-    "weight": 6
+    "activities": [
+      {
+        "id": "act-srd24-gear-lance",
+        "name": "Lance",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d10+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 6,
+    "weaponMastery": "Topple",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "reach",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-lantern-bullseye",
@@ -1085,12 +1454,16 @@
     "name": "Leather Armor",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Leather Armor"
     ],
     "activities": [],
-    "weight": 10
+    "weight": 10,
+    "acFormula": {
+      "base": 11,
+      "dexCap": null
+    }
   },
   {
     "id": "srd24-gear-leatherworker-s-tools",
@@ -1109,24 +1482,73 @@
     "name": "Light Crossbow",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Light Crossbow"
     ],
-    "activities": [],
-    "weight": 5
+    "activities": [
+      {
+        "id": "act-srd24-gear-light-crossbow",
+        "name": "Light Crossbow",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 5,
+    "weaponMastery": "Slow",
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "loading",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 80,
+        "long": 320
+      }
+    }
   },
   {
     "id": "srd24-gear-light-hammer",
     "name": "Light Hammer",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Light Hammer"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-light-hammer",
+        "name": "Light Hammer",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Nick",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    }
   },
   {
     "id": "srd24-gear-lock",
@@ -1145,24 +1567,69 @@
     "name": "Longbow",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Longbow"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-longbow",
+        "name": "Longbow",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Slow",
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "heavy",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 150,
+        "long": 600
+      }
+    }
   },
   {
     "id": "srd24-gear-longsword",
     "name": "Longsword",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Longsword"
     ],
-    "activities": [],
-    "weight": 3
+    "activities": [
+      {
+        "id": "act-srd24-gear-longsword",
+        "name": "Longsword",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 3,
+    "weaponMastery": "Sap",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd24-gear-lute",
@@ -1193,12 +1660,29 @@
     "name": "Mace",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Mace"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-mace",
+        "name": "Mace",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Sap",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd24-gear-magnifying-glass",
@@ -1265,36 +1749,98 @@
     "name": "Maul",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Maul"
     ],
-    "activities": [],
-    "weight": 10
+    "activities": [
+      {
+        "id": "act-srd24-gear-maul",
+        "name": "Maul",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "2d6+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 10,
+    "weaponMastery": "Topple",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-morningstar",
     "name": "Morningstar",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Morningstar"
     ],
-    "activities": [],
-    "weight": 4
+    "activities": [
+      {
+        "id": "act-srd24-gear-morningstar",
+        "name": "Morningstar",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 4,
+    "weaponMastery": "Sap",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": []
+    }
   },
   {
     "id": "srd24-gear-musket",
     "name": "Musket",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Musket"
     ],
-    "activities": [],
-    "weight": 10
+    "activities": [
+      {
+        "id": "act-srd24-gear-musket",
+        "name": "Musket",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d12+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 10,
+    "weaponMastery": "Slow",
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "loading",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 40,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd24-gear-navigator-s-tools",
@@ -1361,12 +1907,16 @@
     "name": "Padded Armor",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Padded Armor"
     ],
     "activities": [],
-    "weight": 8
+    "weight": 8,
+    "acFormula": {
+      "base": 11,
+      "dexCap": null
+    }
   },
   {
     "id": "srd24-gear-painter-s-supplies",
@@ -1433,24 +1983,69 @@
     "name": "Pike",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Pike"
     ],
-    "activities": [],
-    "weight": 6
+    "activities": [
+      {
+        "id": "act-srd24-gear-pike",
+        "name": "Pike",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d10+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 6,
+    "weaponMastery": "Push",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "heavy",
+        "reach",
+        "two-handed"
+      ]
+    }
   },
   {
     "id": "srd24-gear-pistol",
     "name": "Pistol",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Pistol"
     ],
-    "activities": [],
-    "weight": 3
+    "activities": [
+      {
+        "id": "act-srd24-gear-pistol",
+        "name": "Pistol",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d10+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 3,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "loading"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 90
+      }
+    }
   },
   {
     "id": "srd24-gear-poisoner-s-kit",
@@ -1469,12 +2064,16 @@
     "name": "Plate Armor",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Plate Armor"
     ],
     "activities": [],
-    "weight": 65
+    "weight": 65,
+    "acFormula": {
+      "base": 18,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd24-gear-playing-cards",
@@ -1577,12 +2176,32 @@
     "name": "Quarterstaff",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Quarterstaff"
     ],
-    "activities": [],
-    "weight": 4
+    "activities": [
+      {
+        "id": "act-srd24-gear-quarterstaff",
+        "name": "Quarterstaff",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 4,
+    "weaponMastery": "Topple",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d8"
+    }
   },
   {
     "id": "srd24-gear-quiver",
@@ -1613,12 +2232,31 @@
     "name": "Rapier",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Rapier"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-rapier",
+        "name": "Rapier",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse"
+      ]
+    }
   },
   {
     "id": "srd24-gear-rations",
@@ -1649,12 +2287,16 @@
     "name": "Ring Mail",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Ring Mail"
     ],
     "activities": [],
-    "weight": 40
+    "weight": 40,
+    "acFormula": {
+      "base": 14,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd24-gear-robe",
@@ -1709,12 +2351,16 @@
     "name": "Scale Mail",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Scale Mail"
     ],
     "activities": [],
-    "weight": 45
+    "weight": 45,
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd24-gear-scholar-s-pack",
@@ -1733,12 +2379,32 @@
     "name": "Scimitar",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Scimitar"
     ],
-    "activities": [],
-    "weight": 3
+    "activities": [
+      {
+        "id": "act-srd24-gear-scimitar",
+        "name": "Scimitar",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 3,
+    "weaponMastery": "Nick",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light"
+      ]
+    }
   },
   {
     "id": "srd24-gear-shawm",
@@ -1757,36 +2423,81 @@
     "name": "Shield",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "shield",
     "entries": [
       "Shield"
     ],
     "activities": [],
-    "weight": 6
+    "weight": 6,
+    "acFlatBonus": 2
   },
   {
     "id": "srd24-gear-shortbow",
     "name": "Shortbow",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Shortbow"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-shortbow",
+        "name": "Shortbow",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 80,
+        "long": 320
+      }
+    }
   },
   {
     "id": "srd24-gear-shortsword",
     "name": "Shortsword",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Shortsword"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-shortsword",
+        "name": "Shortsword",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Vex",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light"
+      ]
+    }
   },
   {
     "id": "srd24-gear-shovel",
@@ -1805,12 +2516,31 @@
     "name": "Sickle",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Sickle"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-sickle",
+        "name": "Sickle",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Nick",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "light"
+      ]
+    }
   },
   {
     "id": "srd24-gear-signal-whistle",
@@ -1829,12 +2559,35 @@
     "name": "Sling",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Sling"
     ],
-    "activities": [],
-    "weight": 0
+    "activities": [
+      {
+        "id": "act-srd24-gear-sling",
+        "name": "Sling",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 0,
+    "weaponMastery": "Slow",
+    "weapon": {
+      "kind": "simple",
+      "ranged": true,
+      "properties": [
+        "ammunition"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    }
   },
   {
     "id": "srd24-gear-smith-s-tools",
@@ -1853,12 +2606,37 @@
     "name": "Spear",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Spear"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-spear",
+        "name": "Spear",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Sap",
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "thrown",
+        "versatile"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      },
+      "versatileDamage": "1d8"
+    }
   },
   {
     "id": "srd24-gear-spellbook",
@@ -1913,12 +2691,16 @@
     "name": "Splint Armor",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Splint Armor"
     ],
     "activities": [],
-    "weight": 60
+    "weight": 60,
+    "acFormula": {
+      "base": 17,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd24-gear-sprig-of-mistletoe",
@@ -1973,12 +2755,16 @@
     "name": "Studded Leather Armor",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "armor",
     "entries": [
       "Studded Leather Armor"
     ],
     "activities": [],
-    "weight": 13
+    "weight": 13,
+    "acFormula": {
+      "base": 12,
+      "dexCap": null
+    }
   },
   {
     "id": "srd24-gear-tent",
@@ -2057,12 +2843,37 @@
     "name": "Trident",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Trident"
     ],
-    "activities": [],
-    "weight": 4
+    "activities": [
+      {
+        "id": "act-srd24-gear-trident",
+        "name": "Trident",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 4,
+    "weaponMastery": "Topple",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "thrown",
+        "versatile"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      },
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd24-gear-vial",
@@ -2105,24 +2916,64 @@
     "name": "Warhammer",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Warhammer"
     ],
-    "activities": [],
-    "weight": 5
+    "activities": [
+      {
+        "id": "act-srd24-gear-warhammer",
+        "name": "Warhammer",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "bludgeoning"
+      }
+    ],
+    "weight": 5,
+    "weaponMastery": "Push",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd24-gear-war-pick",
     "name": "War Pick",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "War Pick"
     ],
-    "activities": [],
-    "weight": 2
+    "activities": [
+      {
+        "id": "act-srd24-gear-war-pick",
+        "name": "War Pick",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing"
+      }
+    ],
+    "weight": 2,
+    "weaponMastery": "Sap",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    }
   },
   {
     "id": "srd24-gear-waterskin",
@@ -2153,12 +3004,32 @@
     "name": "Whip",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "entries": [
       "Whip"
     ],
-    "activities": [],
-    "weight": 3
+    "activities": [
+      {
+        "id": "act-srd24-gear-whip",
+        "name": "Whip",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "slashing"
+      }
+    ],
+    "weight": 3,
+    "weaponMastery": "Slow",
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "reach"
+      ]
+    }
   },
   {
     "id": "srd24-gear-woodcarver-s-tools",

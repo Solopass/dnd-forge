@@ -32,7 +32,7 @@ export interface ClassDefinition {
   saveProficiencies: AbilityKey[];
   recommendedArray: Record<AbilityKey, number>;
   defaultSkills: SkillKey[];
-  unarmoredDefense?: { extraAbility: AbilityKey; label: string };
+  unarmoredDefense?: { extraAbility: AbilityKey; label: string; noShield?: boolean };
   startingEntityIds: string[];
   subclassPresets: SubclassPreset[];
   /** Entity ids granted when the class reaches a level (pack classes, and the hand-made feats with activities for SRD classes). */
@@ -286,7 +286,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     saveProficiencies: ['str', 'dex'],
     recommendedArray: { str: 8, dex: 15, con: 13, int: 10, wis: 14, cha: 12 },
     defaultSkills: ['acrobatics', 'stealth'],
-    unarmoredDefense: { extraAbility: 'wis', label: 'Unarmored Defense (WIS)' },
+    unarmoredDefense: { extraAbility: 'wis', label: 'Unarmored Defense (WIS)', noShield: true },
     startingEntityIds: [],
     grantsByLevel: { 2: ['srd-feat-flurry-of-blows'] },
     subclassPresets: [
@@ -1033,6 +1033,7 @@ export function buildCharacterFromPreset(
         dexCap: null,
         extraAbility: classDef.unarmoredDefense.extraAbility,
         requiresUnarmored: true,
+        ...(classDef.unarmoredDefense.noShield ? { requiresNoShield: true } : {}),
       },
       activities: [],
       entries: [`While wearing no armor, your AC equals 10 + DEX + ${classDef.unarmoredDefense.extraAbility.toUpperCase()}.`],

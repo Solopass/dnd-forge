@@ -44,6 +44,8 @@ export interface AcFormulaRule {
   dexCap: number | null;
   extraAbility?: AbilityKey;
   requiresUnarmored?: boolean;
+  /** Also lost while a shield is equipped (Monk Unarmored Defense; the Barbarian keeps it). */
+  requiresNoShield?: boolean;
 }
 
 export interface PassiveModifierRule {

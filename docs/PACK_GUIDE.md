@@ -346,7 +346,7 @@ A weapon entry (`category: "weapon"`) carries its rules in `weapon`. Without it 
 
 ### Armor and shields
 
-Armor (`category: "armor"`) has `acFormula`: `{ "base": 14, "dexCap": 2 }` is 14 + DEX modifier up to 2. `dexCap` is `null` for no cap (light armor) and `0` for none (heavy armor). A shield (`category: "shield"`) has `acFlatBonus`, for example `2`, and no `acFormula`.
+Armor (`category: "armor"`) has `acFormula`: `{ "base": 14, "dexCap": 2 }` is 14 + DEX modifier up to 2. `dexCap` is `null` for no cap (light armor) and `0` for none (heavy armor). A shield (`category: "shield"`) has `acFlatBonus`, for example `2`, and no `acFormula`. A feature that sets AC without armor (Unarmored Defense) uses `acFormula` with `"extraAbility": "con"` and `"requiresUnarmored": true`; add `"requiresNoShield": true` when a shield also turns it off (the Monk's does, the Barbarian's does not).
 
 ```json
 { "id": "my-pack:reef-mail", "name": "Reef Mail", "category": "armor", "acFormula": { "base": 14, "dexCap": 2 }, "activities": [], "entries": ["Medium armor."] }

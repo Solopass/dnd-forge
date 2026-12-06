@@ -1,5 +1,6 @@
 import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta, WeaponData } from '../types/compendium';
 import { MODIFIER_CONDITIONS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isWeaponProperty, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
 import { pickImageRef, sanitizeArtCredit } from './image-ref';
@@ -412,7 +413,7 @@ const WEAPON_PROPERTY_ALIASES: Record<string, WeaponProperty> = {
 };
 
 /** Reads `weapon` (kind, ranged, properties, range, versatile damage); every repair is listed in `notes`. */
-function sanitizeWeapon(raw: unknown, notes: string[]): WeaponData | undefined {
+function sanitizeWeapon(raw: unknown, notes: string[], guessRanged: () => boolean): WeaponData | undefined {
   if (!isObj(raw)) {
     notes.push('weapon is not an object: removed');
     return undefined;
@@ -445,7 +446,7 @@ function sanitizeWeapon(raw: unknown, notes: string[]): WeaponData | undefined {
   const rangedGiven = bool(raw.ranged, 'weapon.ranged', notes);
   if (rangedGiven !== undefined) ranged = rangedGiven;
   else {
-    ranged = properties.includes('ammunition');
+    ranged = properties.includes('ammunition') || guessRanged();
     if (raw.ranged === undefined) notes.push(`weapon.ranged missing: set to ${ranged}`);
   }
 
@@ -646,7 +647,9 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
   }
   if (raw.weapon !== undefined && raw.weapon !== null) {
     if (category === 'weapon') {
-      const weapon = sanitizeWeapon(raw.weapon, notes);
+      const weapon = sanitizeWeapon(raw.weapon, notes, () =>
+        guessRangedWeapon(entity.name, `${entity.activities.map((a) => a.description ?? '').join(' ')} ${entity.entries.join(' ')}`)
+      );
       if (weapon) entity.weapon = weapon;
     } else {
       notes.push('weapon data only applies to weapons: removed');
@@ -693,6 +696,7 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
       const extra = abilityOf(raw.acFormula.extraAbility);
       if (extra) entity.acFormula.extraAbility = extra;
       if (raw.acFormula.requiresUnarmored === true) entity.acFormula.requiresUnarmored = true;
+      if (raw.acFormula.requiresNoShield === true) entity.acFormula.requiresNoShield = true;
     } else {
       notes.push('acFormula unreadable: removed');
     }

@@ -131,6 +131,20 @@ describe('spellcasting ability as data', () => {
     ).toBe(8 + 2 + 2);
   });
 
+  it('a multiclass caster keeps the INT > WIS > CHA priority when only one class is stamped (level-up)', () => {
+    const wizCleric = (clericStamp?: 'wis') => dc([
+      { className: 'Wizard', level: 2, hitDie: 6, casterProgression: 'full' },
+      { className: 'Cleric', level: 2, hitDie: 8, casterProgression: 'full', ...(clericStamp ? { spellcastingAbility: clericStamp } : {}) },
+    ]);
+    expect(wizCleric()).toBe(8 + 2 + 4);
+    expect(wizCleric('wis')).toBe(8 + 2 + 4);
+    // order does not matter: Paladin first still casts with INT
+    expect(dc([
+      { className: 'Paladin', level: 2, hitDie: 10, casterProgression: 'half', spellcastingAbility: 'cha' },
+      { className: 'Wizard', level: 1, hitDie: 6, casterProgression: 'full', spellcastingAbility: 'int' },
+    ])).toBe(8 + 2 + 4);
+  });
+
   it('built-in casters declare their ability', () => {
     const expected: Record<string, string> = {
       Artificer: 'int', Wizard: 'int', Cleric: 'wis', Druid: 'wis', Ranger: 'wis', Bard: 'cha', Paladin: 'cha', Sorcerer: 'cha', Warlock: 'cha',
@@ -168,5 +182,31 @@ describe('spellcasting ability as data', () => {
     const bare = { ...raw, classes: [{ className: 'Seer', level: 2, hitDie: 8, casterProgression: 'full' }] };
     const filled = normalizeIncomingCharacter(bare as unknown as Record<string, unknown>, undefined, () => ({ hitDie: 8, casterProgression: 'full', spellcastingAbility: 'cha' }));
     expect(filled.character?.classes[0]?.spellcastingAbility).toBe('cha');
+  });
+});
+
+describe('shields and Unarmored Defense', () => {
+  const shield: CompendiumEntity = { id: 'sh', name: 'Shield', source: 'Test', ruleset: '2014', category: 'shield', equipped: true, entries: [], activities: [], acFlatBonus: 2 };
+  const ud = (id: string, extraAbility: 'wis' | 'con', requiresNoShield?: boolean): CompendiumEntity => ({
+    id, name: 'Unarmored Defense', source: 'Test', ruleset: '2014', category: 'feat', equipped: true, entries: [], activities: [],
+    acFormula: { base: 10, dexCap: null, extraAbility, requiresUnarmored: true, ...(requiresNoShield ? { requiresNoShield } : {}) },
+  });
+  const ac = (items: CompendiumEntity[]) =>
+    computeCharacterSheet(character({ baseAbilities: { str: 10, dex: 16, con: 14, int: 10, wis: 16, cha: 10 } }, items)).ac.final;
+
+  it('a Monk loses Unarmored Defense with a shield (flag or old feature id)', () => {
+    expect(ac([ud('monk-ud', 'wis', true)])).toBe(16);
+    expect(ac([ud('monk-ud', 'wis', true), shield])).toBe(10 + 3 + 2);
+    expect(ac([ud('feat-unarmored-monk', 'wis'), shield])).toBe(10 + 3 + 2);
+  });
+
+  it('a Barbarian keeps it with a shield', () => {
+    expect(ac([ud('feat-unarmored-barbarian', 'con'), shield])).toBe(10 + 3 + 2 + 2);
+  });
+
+  it('new Monks get the flag', () => {
+    const raw = buildCharacterFromPreset({ name: 'M', className: 'Monk', level: 1, ruleset: '2014' } as Parameters<typeof buildCharacterFromPreset>[0]);
+    const feat = raw.items.find((i) => i.id === 'feat-unarmored-monk');
+    expect(feat?.acFormula?.requiresNoShield).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import { DAMAGE_TYPES, WEAPON_PROPERTIES, isWeaponProperty, type WeaponKind, typ
 import type { AbilityKey, ActionEconomy } from '../types/core';
 import { normalizeCr, normalizeFormula, sanitizeEntity, slugifyText } from './import-normalize';
 import { CR_XP_TABLE } from './encounter-math';
+import { guessRangedWeapon } from './weapon-data';
 
 export const ABILITY_KEYS: readonly AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ABILITY_NAMES: Record<AbilityKey, string> = {
@@ -886,7 +887,8 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     attunement,
     weaponAbility: act?.attackAbility === 'dex' ? 'dex' : 'str',
     weaponKind: entity.weapon?.kind ?? d.weaponKind,
-    weaponRanged: entity.weapon?.ranged ?? d.weaponRanged,
+    // Older homebrew has no `weapon` field: keep it ranged when the old name/text guess says so.
+    weaponRanged: entity.weapon?.ranged ?? (category === 'weapon' && guessRangedWeapon(entity.name, `${act?.description ?? ''} ${entity.entries.join(' ')}`)),
     weaponProperties: (entity.weapon?.properties ?? []).filter(isWeaponProperty),
     rangeNormal: entity.weapon?.range ? String(entity.weapon.range.normal) : '',
     rangeLong: entity.weapon?.range ? String(entity.weapon.range.long) : '',

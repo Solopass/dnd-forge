@@ -7,6 +7,7 @@ import {
 } from '../types/core';
 import { displayItemName } from './magic-variants';
 import { FORMULA_TOKENS, type FormulaToken } from './content-vocabulary';
+import { guessRangedWeapon } from './weapon-data';
 import type { HouseRulesConfig } from './ruleset-config';
 import { computeSpellLimits } from './spell-limits';
 import { carryLevelLabel, computeCarryLoad } from './encumbrance';
@@ -452,6 +453,8 @@ export function computeCharacterSheet(
   for (const item of activeItems) {
     if (!item.acFormula) continue;
     if (item.acFormula.requiresUnarmored && wearingArmor) continue;
+    // Monk Unarmored Defense: older sheets carry the feature without the flag, so the id counts too.
+    if ((item.acFormula.requiresNoShield || item.id === 'feat-unarmored-monk') && wearingShield) continue;
     const candidateAc = evaluateAcFormula(item.acFormula, abilityModifiers);
     if (candidateAc > bestFormulaAc) {
       bestFormulaAc = candidateAc;
@@ -612,26 +615,23 @@ export function computeCharacterSheet(
     );
   });
 
-  // The first class that declares its casting ability wins; older sheets fall back to the class name.
-  const declaredCastingAbility = raw.classes.find((c) => c.spellcastingAbility)?.spellcastingAbility;
+  // Each class's casting ability: the stamped field first, else the class name (older sheets). With several
+  // casting classes the old priority holds (INT, then WIS, then CHA), so a level-up that stamps one class
+  // never switches a multiclass caster's ability.
+  const castingAbilityOf = (c: (typeof raw.classes)[number]): AbilityKey | null => {
+    if (c.spellcastingAbility) return c.spellcastingAbility;
+    const name = c.className.toLowerCase();
+    if (name === 'artificer' || name === 'wizard' || /eldritch knight|arcane trickster/i.test(c.subclassName ?? '')) return 'int';
+    if (['cleric', 'druid', 'ranger', 'wodewose'].includes(name)) return 'wis';
+    if (['bard', 'paladin', 'sorcerer', 'warlock'].includes(name) || /profane soul/i.test(c.subclassName ?? '')) return 'cha';
+    return null;
+  };
+  const classCastingAbilities = new Set(raw.classes.map(castingAbilityOf).filter((k): k is AbilityKey => k !== null));
+  const declaredCastingAbility = (['int', 'wis', 'cha'] as const).find((k) => classCastingAbilities.has(k))
+    ?? raw.classes.map(castingAbilityOf).find((k): k is AbilityKey => k !== null);
   const primaryCastingAbility: AbilityKey | null = declaredCastingAbility
     ? declaredCastingAbility
-    : raw.classes.some(
-      (c) =>
-        c.className.toLowerCase() === 'artificer' ||
-        c.className.toLowerCase() === 'wizard' ||
-        /eldritch knight|arcane trickster/i.test(c.subclassName ?? '')
-    )
-      ? 'int'
-      : raw.classes.some((c) => ['cleric', 'druid', 'ranger', 'wodewose'].includes(c.className.toLowerCase()))
-      ? 'wis'
-      : raw.classes.some(
-          (c) =>
-            ['bard', 'paladin', 'sorcerer', 'warlock'].includes(c.className.toLowerCase()) ||
-            /profane soul/i.test(c.subclassName ?? '')
-        )
-      ? 'cha'
-      : raw.classes.some((c) => c.casterProgression !== 'none')
+    : raw.classes.some((c) => c.casterProgression !== 'none')
       ? (['int', 'wis', 'cha'] as const).reduce((best, k) =>
           abilityModifiers[k] > abilityModifiers[best] ? k : best
         )
@@ -650,14 +650,7 @@ export function computeCharacterSheet(
 
   const isRangedWeaponItem = (item: CompendiumEntity, act: Activity): boolean => {
     if (item.weapon) return item.weapon.ranged;
-    const text = `${item.name} ${act.description ?? ''} ${item.entries.join(' ')}`.toLowerCase();
-    return (
-      text.includes('ammunition') ||
-      text.includes('ranged weapon attack') ||
-      ['shortbow', 'longbow', 'light crossbow', 'heavy crossbow', 'hand crossbow', 'sling', 'blowgun', 'dart'].some(
-        (kw) => item.name.toLowerCase().includes(kw)
-      )
-    );
+    return guessRangedWeapon(item.name, `${act.description ?? ''} ${item.entries.join(' ')}`);
   };
 
   const isTwoHandedWeapon = (item: CompendiumEntity, act: Activity): boolean => {

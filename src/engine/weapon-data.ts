@@ -64,3 +64,15 @@ export function buildWeaponData(input: {
   if (input.versatileDamage) weapon.versatileDamage = input.versatileDamage;
   return weapon;
 }
+
+/** Old guess for entries without `weapon.ranged`: ammunition / "ranged weapon attack" text, or a known ranged weapon name. */
+export function guessRangedWeapon(name: string, text: string): boolean {
+  const t = `${name} ${text}`.toLowerCase();
+  return (
+    t.includes('ammunition') ||
+    t.includes('ranged weapon attack') ||
+    ['shortbow', 'longbow', 'light crossbow', 'heavy crossbow', 'hand crossbow', 'sling', 'blowgun', 'dart', 'net'].some((kw) =>
+      ` ${name.toLowerCase().replace(/[^a-z]+/g, ' ')} `.includes(` ${kw} `)
+    )
+  );
+}

@@ -267,3 +267,17 @@ describe('long text survives', () => {
     expect(build(d).monsterMeta?.traits?.[0]).toBe(`Wordy: ${text}`);
   });
 });
+
+describe('older homebrew weapons without weapon data', () => {
+  it('keeps a bow ranged when edited and saved again', () => {
+    const bow = {
+      id: 'hb-old-longbow', name: 'Old Longbow', source: 'Homebrew', ruleset: '2014' as const, category: 'weapon' as const, entries: [],
+      activities: [{ id: 'a', name: 'Old Longbow', type: 'attack' as const, actionEconomy: 'action' as const, attackAbility: 'dex' as const, attackBonusFormula: '@mod+@prof', damageFormula: '1d8+@mod', damageType: 'piercing' }],
+    };
+    const draft = entityToDraft(bow);
+    expect(draft && draft.kind === 'item' && draft.weaponRanged).toBe(true);
+    const club = { ...bow, id: 'hb-club', name: 'Old Club', activities: [{ ...bow.activities[0]!, name: 'Old Club' }] };
+    const d2 = entityToDraft(club);
+    expect(d2 && d2.kind === 'item' && d2.weaponRanged).toBe(false);
+  });
+});

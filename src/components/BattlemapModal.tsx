@@ -341,6 +341,7 @@ export function BattlemapModal({
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'Escape') {
+        e.preventDefault();
         setSelectedIds([]);
         return;
       }
@@ -373,6 +374,8 @@ export function BattlemapModal({
       if (e.key !== 'Escape') return;
       // first Esc only clears the ruler; the dialog's own Esc must not also close the map
       e.stopImmediatePropagation();
+      // the native <dialog> closes on Esc as the key's default action, so stopping propagation is not enough
+      e.preventDefault();
       setMeasureStart(null);
       setMeasureEnd(null);
       setMeasuring(false);

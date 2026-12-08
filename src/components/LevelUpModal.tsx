@@ -205,9 +205,9 @@ export function LevelUpModal({
   const maxNewSpellLevel = useMemo(() => {
     if (casterProg === 'none') return 0;
     if (casterProg === 'pact') return Math.min(5, Math.ceil(newClassLevel / 2));
-    const ecl = computeEffectiveCasterLevel(projectedClasses);
+    const ecl = computeEffectiveCasterLevel(projectedClasses, character.ruleset);
     return Math.min(9, Math.max(1, Math.ceil(ecl / 2)));
-  }, [casterProg, newClassLevel, projectedClasses]);
+  }, [casterProg, newClassLevel, projectedClasses, character.ruleset]);
 
   const spellLimits = useMemo(() => {
     const mods = {} as Record<AbilityKey, number>;

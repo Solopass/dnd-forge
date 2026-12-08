@@ -294,8 +294,8 @@ export function useCampaignActions(core: StoreCore) {
         wis: c.baseAbilities.wis + c.bonusAbilities.wis,
         cha: c.baseAbilities.cha + c.bonusAbilities.cha,
       };
-      const withClassPools = syncClassResourcePools(updatedClasses, c.resources, totalAbilities, core.packs);
-      const syncedResources = syncSpellSlotPools(updatedClasses, withClassPools);
+      const withClassPools = syncClassResourcePools(updatedClasses, c.resources, totalAbilities, core.packs, c.ruleset);
+      const syncedResources = syncSpellSlotPools(updatedClasses, withClassPools, c.ruleset);
       return {
         ...c,
         classes: updatedClasses,

@@ -606,8 +606,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           wis: drafted.baseAbilities.wis + drafted.bonusAbilities.wis,
           cha: drafted.baseAbilities.cha + drafted.bonusAbilities.cha,
         };
-        const withClassPools = syncClassResourcePools(drafted.classes, drafted.resources, totalAbilities, packsRef.current);
-        const syncedResources = syncSpellSlotPools(drafted.classes, withClassPools);
+        const withClassPools = syncClassResourcePools(drafted.classes, drafted.resources, totalAbilities, packsRef.current, drafted.ruleset);
+        const syncedResources = syncSpellSlotPools(drafted.classes, withClassPools, drafted.ruleset);
         const next = { ...drafted, resources: syncedResources };
         rawCharRef.current = next;
         void saveCharacter(next);

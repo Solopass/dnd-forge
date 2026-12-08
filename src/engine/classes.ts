@@ -37,7 +37,8 @@ export interface ClassDefinition {
   subclassPresets: SubclassPreset[];
   /** Entity ids granted when the class reaches a level (pack classes, and the hand-made feats with activities for SRD classes). */
   grantsByLevel?: Record<number, string[]>;
-  resourcePoolsForLevel: (level: number, abilities?: Record<AbilityKey, number>) => ResourcePool[];
+  /** `ruleset` picks the SRD 5.1 or 5.2 numbers where they differ; pack and Free5e classes ignore it. */
+  resourcePoolsForLevel: (level: number, abilities?: Record<AbilityKey, number>, ruleset?: Ruleset) => ResourcePool[];
 }
 
 export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8] as const;
@@ -164,8 +165,9 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
       { name: 'Path of the Berserker', summary: 'Frenzy bonus-action attacks & Mindless Rage.' },
       { name: 'Path of the Totem Warrior', summary: 'Bear/Eagle/Wolf totem resistances and aura.', bonusEntityIds: ['srd-sub-totem-spirit'] },
     ],
-    resourcePoolsForLevel: (level) => {
-      const rages = level >= 20 ? 99 : level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
+    resourcePoolsForLevel: (level, _abilities, ruleset) => {
+      // SRD 5.1: unlimited at 20. SRD 5.2: 6.
+      const rages = level >= 20 && ruleset !== '2024' ? 99 : level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
       return [{ id: 'auto_class_rage', name: 'Rage', current: rages, max: rages, recovery: 'long_rest', isAutoClassPool: true }];
     },
   },
@@ -228,9 +230,10 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
       { name: 'Life Domain', summary: 'Heavy armor, Disciple of Life (+2+lvl healing) & Preserve Life.', bonusEntityIds: ['srd-sub-disciple-of-life', 'srd-spell-bless', 'srd-spell-cure-wounds'] },
       { name: 'Light Domain', summary: 'Warding Flare & Radiance of the Dawn.', bonusEntityIds: ['srd-sub-radiance-of-dawn', 'srd-spell-burning-hands', 'srd-spell-faerie-fire', 'srd-spell-scorching-ray', 'srd-spell-fireball'] },
     ],
-    resourcePoolsForLevel: (level) => {
+    resourcePoolsForLevel: (level, _abilities, ruleset) => {
       if (level < 2) return [];
-      const cd = level >= 18 ? 3 : level >= 6 ? 2 : 1;
+      // SRD 5.1: 1 / 2 / 3. SRD 5.2: 2 / 3 / 4.
+      const cd = (level >= 18 ? 3 : level >= 6 ? 2 : 1) + (ruleset === '2024' ? 1 : 0);
       return [{ id: 'auto_class_channel_divinity', name: 'Channel Divinity', current: cd, max: cd, recovery: 'short_rest', isAutoClassPool: true }];
     },
   },
@@ -249,10 +252,12 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
       { name: 'Circle of the Land', summary: 'Natural Recovery & Circle Spells.' },
       { name: 'Circle of the Moon', summary: 'Combat Wild Shape (bonus action, higher CR beasts).' },
     ],
-    resourcePoolsForLevel: (level) =>
-      level >= 2
-        ? [{ id: 'auto_class_wild_shape', name: 'Wild Shape', current: 2, max: 2, recovery: 'short_rest', isAutoClassPool: true }]
-        : [],
+    resourcePoolsForLevel: (level, _abilities, ruleset) => {
+      if (level < 2) return [];
+      // SRD 5.1: 2. SRD 5.2: 2, then 3 at level 6 and 4 at level 17.
+      const uses = ruleset === '2024' ? (level >= 17 ? 4 : level >= 6 ? 3 : 2) : 2;
+      return [{ id: 'auto_class_wild_shape', name: 'Wild Shape', current: uses, max: uses, recovery: 'short_rest', isAutoClassPool: true }];
+    },
   },
   {
     className: 'Fighter',
@@ -267,9 +272,11 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     subclassPresets: [
       { name: 'Champion', summary: 'Improved Critical (19–20) & Remarkable Athlete.', bonusEntityIds: ['srd-sub-improved-critical'] },
     ],
-    resourcePoolsForLevel: (level) => {
+    resourcePoolsForLevel: (level, _abilities, ruleset) => {
+      // SRD 5.1: 1. SRD 5.2: 2, then 3 at level 4 and 4 at level 10.
+      const wind = ruleset === '2024' ? (level >= 10 ? 4 : level >= 4 ? 3 : 2) : 1;
       const pools: ResourcePool[] = [
-        { id: 'auto_class_second_wind', name: 'Second Wind', current: 1, max: 1, recovery: 'short_rest', isAutoClassPool: true },
+        { id: 'auto_class_second_wind', name: 'Second Wind', current: wind, max: wind, recovery: 'short_rest', isAutoClassPool: true },
       ];
       if (level >= 2) {
         const surge = level >= 17 ? 2 : 1;
@@ -313,12 +320,14 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
       { name: 'Oath of Devotion', summary: 'Sacred Weapon (+CHA to hit) & Turn the Unholy.', bonusEntityIds: ['srd-sub-sacred-weapon'] },
       { name: 'Oath of Vengeance', summary: 'Vow of Enmity (advantage) & Misty Step.', bonusEntityIds: ['srd-sub-vow-of-enmity', 'srd-spell-hunters-mark', 'srd-spell-misty-step', 'srd-spell-hold-person', 'srd-spell-haste'] },
     ],
-    resourcePoolsForLevel: (level) => {
+    resourcePoolsForLevel: (level, _abilities, ruleset) => {
       const pools: ResourcePool[] = [
         { id: 'auto_class_lay_on_hands', name: 'Lay on Hands (HP Pool)', current: level * 5, max: level * 5, recovery: 'long_rest', isAutoClassPool: true },
       ];
       if (level >= 3) {
-        pools.push({ id: 'auto_class_channel_divinity', name: 'Channel Divinity', current: 1, max: 1, recovery: 'short_rest', isAutoClassPool: true });
+        // SRD 5.1: 1. SRD 5.2: 2, then 3 at level 11.
+        const cd = ruleset === '2024' ? (level >= 11 ? 3 : 2) : 1;
+        pools.push({ id: 'auto_class_channel_divinity', name: 'Channel Divinity', current: cd, max: cd, recovery: 'short_rest', isAutoClassPool: true });
       }
       return pools;
     },
@@ -588,7 +597,8 @@ export function syncClassResourcePools(
   classes: ClassLevel[],
   existingPools: ResourcePool[],
   abilities?: Record<AbilityKey, number>,
-  installedPacks: InstalledPack[] = []
+  installedPacks: InstalledPack[] = [],
+  ruleset: Ruleset = '2014'
 ): ResourcePool[] {
   const classIndex = buildClassIndex(installedPacks);
   const prevMap = new Map(existingPools.map((p) => [p.id, p]));
@@ -636,7 +646,7 @@ export function syncClassResourcePools(
         }
       }
     }
-    for (const pool of [...def.resourcePoolsForLevel(cls.level, abilities), ...subclassPools]) {
+    for (const pool of [...def.resourcePoolsForLevel(cls.level, abilities, ruleset), ...subclassPools]) {
       if (seenIds.has(pool.id)) continue;
       seenIds.add(pool.id);
       const prev = prevMap.get(pool.id);
@@ -1107,8 +1117,8 @@ export function buildCharacterFromPreset(
     wis: char.baseAbilities.wis + char.bonusAbilities.wis,
     cha: char.baseAbilities.cha + char.bonusAbilities.cha,
   };
-  const classPools = syncClassResourcePools(char.classes, [], totalAbilities, installedPacks);
-  char.resources = syncSpellSlotPools(char.classes, classPools);
+  const classPools = syncClassResourcePools(char.classes, [], totalAbilities, installedPacks, char.ruleset);
+  char.resources = syncSpellSlotPools(char.classes, classPools, char.ruleset);
 
   return char;
 }

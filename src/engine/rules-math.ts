@@ -2,6 +2,7 @@ import {
   AbilityKey,
   ActionEconomy,
   OverridableStat,
+  Ruleset,
   SkillKey,
   StatModifier,
 } from '../types/core';
@@ -109,13 +110,18 @@ export function createBlankCharacter(id: string, name: string): RawCharacterStat
   };
 }
 
-export function computeEffectiveCasterLevel(classes: ClassLevel[]): number {
+/**
+ * Caster level for the shared spell slot table. SRD 5.1: a single Paladin or Ranger has no slots at level 1
+ * and half levels round down when multiclassing. SRD 5.2: they cast from level 1 and half levels round up.
+ */
+export function computeEffectiveCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '2014'): number {
+  const halfUp = ruleset === '2024';
   const nonPactClasses = classes.filter((c) => c.casterProgression !== 'pact' && c.casterProgression !== 'none');
   if (nonPactClasses.length === 1) {
     const single = nonPactClasses[0]!;
     if (single.casterProgression === 'full') return single.level;
     if (single.casterProgression === 'half_up') return Math.ceil(single.level / 2);
-    if (single.casterProgression === 'half') return single.level >= 2 ? Math.ceil(single.level / 2) : 0;
+    if (single.casterProgression === 'half') return single.level >= 2 || halfUp ? Math.ceil(single.level / 2) : 0;
     if (single.casterProgression === 'third') return single.level >= 3 ? Math.ceil(single.level / 3) : 0;
   }
 
@@ -123,14 +129,14 @@ export function computeEffectiveCasterLevel(classes: ClassLevel[]): number {
   for (const cls of nonPactClasses) {
     if (cls.casterProgression === 'full') total += cls.level;
     else if (cls.casterProgression === 'half_up') total += Math.ceil(cls.level / 2);
-    else if (cls.casterProgression === 'half') total += Math.floor(cls.level / 2);
+    else if (cls.casterProgression === 'half') total += halfUp ? Math.ceil(cls.level / 2) : Math.floor(cls.level / 2);
     else if (cls.casterProgression === 'third') total += Math.floor(cls.level / 3);
   }
   return Math.min(20, total);
 }
 
-export function syncSpellSlotPools(classes: ClassLevel[], existingPools: ResourcePool[]): ResourcePool[] {
-  const casterLevel = computeEffectiveCasterLevel(classes);
+export function syncSpellSlotPools(classes: ClassLevel[], existingPools: ResourcePool[], ruleset: Ruleset = '2014'): ResourcePool[] {
+  const casterLevel = computeEffectiveCasterLevel(classes, ruleset);
   const slotCounts = MULTICLASS_SLOT_TABLE[casterLevel] ?? [];
   const preservedCustom = existingPools.filter((p) => !p.isAutoSpellSlot);
   const previousSlotMap = new Map(
@@ -966,7 +972,7 @@ export function computeCharacterSheet(
     attunementCount,
     spellcasting: {
       primaryAbility: primaryCastingAbility,
-      effectiveCasterLevel: computeEffectiveCasterLevel(raw.classes),
+      effectiveCasterLevel: computeEffectiveCasterLevel(raw.classes, raw.ruleset),
       saveDc: buildOverridable(
         8 + profStat.final + castingMod,
         spellDcMods,

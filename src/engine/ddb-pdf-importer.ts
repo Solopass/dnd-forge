@@ -838,7 +838,7 @@ export function buildCharacterFromDdbFields(
   }
 
   char.items = importedItems;
-  char.resources = syncSpellSlotPools(char.classes, char.resources);
+  char.resources = syncSpellSlotPools(char.classes, char.resources, char.ruleset);
 
   return {
     character: char,

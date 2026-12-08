@@ -906,6 +906,22 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     return () => channel.close();
   }, [liveStatus.role]);
 
+  // the sheet's AC changed (armor, Shield of Faith, Mage Armor...): the character's own combat row follows.
+  // a player's encounter is the DM's copy, so only the DM or a solo table does this.
+  const sheetAc = resolvedSheet.ac.final;
+  useEffect(() => {
+    if (liveStatus.role === 'player') return;
+    const row = encounterRef.current.combatants.find((c) => c.id === rawChar.id && c.kind === 'pc');
+    if (!row || row.ac === sheetAc) return;
+    const next = {
+      ...encounterRef.current,
+      combatants: encounterRef.current.combatants.map((c) => (c.id === rawChar.id && c.kind === 'pc' ? { ...c, ac: sheetAc } : c)),
+    };
+    encounterRef.current = next;
+    setEncounter(next);
+    void saveEncounter(next);
+  }, [sheetAc, rawChar.id, encounter, liveStatus.role]);
+
   useEffect(() => {
     const session = liveSessionRef.current;
     if (!session || liveStatus.role === 'idle' || isApplyingRemoteRef.current) return;

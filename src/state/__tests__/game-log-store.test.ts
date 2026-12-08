@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
 import { act, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupStore, useFreshDatabase } from './storeHarness';
 import { db } from '../../storage/db';
 import type { Activity } from '../../types/compendium';
 
 useFreshDatabase();
-afterEach(() => vi.unstubAllGlobals());
+// Fixed dice: a natural 1 rolls no damage, and these tests look for the damage part of a card.
+beforeEach(() => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const attack: Activity = {
   id: 'act-claw',

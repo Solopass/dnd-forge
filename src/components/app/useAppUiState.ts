@@ -20,13 +20,28 @@ import type { PrintKind } from '../../engine/print-model';
 import { usePrintRouter } from '../print/usePrintRouter';
 import type { SheetStore } from './types';
 
+const BATTLEMAP_OPEN_KEY = 'sidereroll-battlemap-open';
+
 /** All of App's UI state (modal flags, layout mode, role, selections), its effects and derived flags. */
 export function useAppUiState(store: SheetStore) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const [newCharOpen, setNewCharOpen] = useState(false);
-  const [battlemapOpen, setBattlemapOpen] = useState(false);
+  const [battlemapOpen, setBattlemapOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(BATTLEMAP_OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(BATTLEMAP_OPEN_KEY, battlemapOpen ? '1' : '0');
+    } catch {
+      // storage can be blocked; the map just will not reopen after a reload
+    }
+  }, [battlemapOpen]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesetOpen, setRulesetOpen] = useState(false);
   const [themeStudioOpen, setThemeStudioOpen] = useState(false);

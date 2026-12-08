@@ -175,6 +175,7 @@
 
 /* BattlemapModal */
 :root .battlemap__svg { display: block; background: var(--bg-map); user-select: none; touch-action: none; }
+:root .battlemap__action-row, :root .battlemap__action-row-gap { min-height: 3.4rem; }
 :root .battlemap__input { padding: 3px 6px; font-size: 11px; }
 :root .battlemap__btn { min-width: 26px; padding: 2px 6px; }
 :root .battlemap__subpanel { padding: 10px; }

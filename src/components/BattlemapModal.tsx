@@ -194,6 +194,8 @@ export function BattlemapModal({
   const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number; origX: number; origY: number } | null>(null);
   const [measureStart, setMeasureStart] = useState<{ x: number; y: number } | null>(null);
   const [measureEnd, setMeasureEnd] = useState<{ x: number; y: number } | null>(null);
+  /** true only while the pointer is down; the finished line stays until the next click or Esc */
+  const [measuring, setMeasuring] = useState(false);
   const [isPainting, setIsPainting] = useState(false);
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
   const [draftAoE, setDraftAoE] = useState<{
@@ -354,6 +356,28 @@ export function BattlemapModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, embedded, playerView, mode, selectedSet, onMoveTokens, cols, rows, encounter.combatants]);
 
+  useEffect(() => {
+    if (mode !== 'measure') {
+      setMeasureStart(null);
+      setMeasureEnd(null);
+      setMeasuring(false);
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (!measureStart) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // first Esc only clears the ruler; the dialog's own Esc must not also close the map
+      e.stopImmediatePropagation();
+      setMeasureStart(null);
+      setMeasureEnd(null);
+      setMeasuring(false);
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [measureStart]);
+
   const toSvgCoords = (clientX: number, clientY: number): { sx: number; sy: number } => {
     const svg = svgRef.current;
     if (!svg) return { sx: 0, sy: 0 };
@@ -426,6 +450,7 @@ export function BattlemapModal({
       }
       setMeasureStart({ x: gx, y: gy });
       setMeasureEnd({ x: gx, y: gy });
+      setMeasuring(true);
       return;
     }
     if (draftAoE) {
@@ -534,7 +559,7 @@ export function BattlemapModal({
           ? { ...prev, points: [...prev.points, { x: Math.round(sx), y: Math.round(sy) }] }
           : null
       );
-    } else if (mode === 'measure' && measureStart) {
+    } else if (mode === 'measure' && measureStart && measuring) {
       setMeasureEnd({ x: gx, y: gy });
     } else if (isPainting) {
       applyPaintAt(gx, gy);
@@ -572,10 +597,7 @@ export function BattlemapModal({
       }
       setActiveStroke(null);
     }
-    if (mode === 'measure') {
-      setMeasureStart(null);
-      setMeasureEnd(null);
-    }
+    if (mode === 'measure') setMeasuring(false);
     setDraggingAoE(false);
     setIsPainting(false);
     lastPaintedCellRef.current = '';
@@ -1472,8 +1494,9 @@ export function BattlemapModal({
 
   const fullVttContent = (
     <div className="forge-stack">
+      {!(resolvedActions.length > 0 || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
       {(resolvedActions.length > 0 || draftAoE) && (
-        <div className="subpanel forge-row-between wrap gap-2">
+        <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
           {resolvedActions.length > 0 && (
             <div className="forge-row wrap gap-2">
               <select

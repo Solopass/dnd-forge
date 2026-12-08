@@ -16,6 +16,7 @@ export default defineConfig({
             './src/engine/dice.ts',
             './src/engine/live-sync.ts',
           ],
+          spellClasses: ['./src/engine/srd-spell-class-lookup.ts', './src/engine/srd-spell-classes.ts'],
           compendium: ['./src/engine/srd-packs.ts'],
           dmHub: ['./src/engine/dm-tools.ts'],
         },

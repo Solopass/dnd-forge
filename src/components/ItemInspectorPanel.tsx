@@ -440,6 +440,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                     type="button"
                     className="btn btn-primary"
                     onClick={() => onTriggerActivity(act, baseSlotLvl > 0 ? chosenSlot : undefined)}
+                    aria-label={`${act.type === 'attack' ? 'Attack' : act.type === 'save' ? 'Cast' : act.type === 'heal' ? 'Heal' : 'Use'} ${act.name}`}
                   >
                     {act.type === 'attack'
                       ? 'Attack'

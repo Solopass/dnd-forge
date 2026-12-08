@@ -294,6 +294,7 @@ export function ModularCanvas({
             type="button"
             className="btn btn-primary tabular forge-nowrap"
             onClick={() => onTriggerActivity(act)}
+            aria-label={`Use ${act.name}${label === 'Use' ? '' : ` (${label})`}`}
           >
             {label}
           </button>

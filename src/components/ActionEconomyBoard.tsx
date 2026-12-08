@@ -82,6 +82,11 @@ function formatResourceBadge(poolId: string): string {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** Accessible name of a Use button: the activity name first, then the visible label so the two agree. */
+export function useButtonName(name: string, label: string): string {
+  return label === 'Use' ? `Use ${name}` : `Use ${name} (${label})`;
+}
+
 function formatActivityActionLabel(act: ResolvedActivity, overrideDamage?: string | null): string {
   const dmgText = overrideDamage ?? act.computedDamage;
   if (act.computedAttackBonus !== null) {
@@ -293,6 +298,7 @@ export function ActionEconomyBoard({
           <button
             type="button"
             className="btn btn-primary tabular forge-nowrap"
+            aria-label={useButtonName(act.name, formatActivityActionLabel(act, previewDamage))}
             onClick={() =>
               onTriggerActivity(act, chosenSlot > baseSlotLvl ? chosenSlot : undefined)
             }

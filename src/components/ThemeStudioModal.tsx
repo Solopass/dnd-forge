@@ -225,6 +225,7 @@ export function ThemeStudioModal({
                       <button
                         type="button"
                         className={`btn ${isActive ? 'btn-primary' : ''}`}
+                        aria-label={`${isActive ? 'Active theme' : 'Apply'} ${t.name}`}
                         onClick={() => {
                           onApplyTheme(t);
                           setDraft(structuredClone(t));

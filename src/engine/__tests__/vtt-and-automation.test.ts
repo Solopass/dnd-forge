@@ -202,6 +202,9 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     expect(parseAttackRangeFeet({ range: '30/120 ft.' })).toEqual({ normalFeet: 30, longFeet: 120 });
     expect(parseAttackRangeFeet({ description: 'Reach 10 ft.' })).toEqual({ normalFeet: 10 });
     expect(parseAttackRangeFeet({ name: 'Longsword' })).toEqual({ normalFeet: 5 });
+    expect(parseAttackRangeFeet({ description: 'Ammunition (80/320), Loading, Two-Handed.' })).toEqual({ normalFeet: 80, longFeet: 320 });
+    expect(parseAttackRangeFeet({ description: 'Thrown (30/120).' })).toEqual({ normalFeet: 30, longFeet: 120 });
+    expect(parseAttackRangeFeet({ description: 'Takes 1/2 damage on a save.' })).toEqual({ normalFeet: 5 });
 
     const attacker = { x: 2, y: 2, size: 'medium' as const };
     const near = { x: 3, y: 2, size: 'medium' as const };

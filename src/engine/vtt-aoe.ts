@@ -125,7 +125,8 @@ export function parseAttackRangeFeet(act: {
   }
   const slashMatch =
     rangeStr.match(/(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)?/i) ??
-    descStr.match(/(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)\b/i);
+    descStr.match(/(\d+)\s*\/\s*(\d+)\s*(?:ft\.?|feet)\b/i) ??
+    descStr.match(/\b(?:ammunition|thrown|range)\b[^\d]{0,12}(\d+)\s*\/\s*(\d+)/i);
   if (slashMatch?.[1] && slashMatch[2]) {
     return {
       normalFeet: Math.max(5, Number.parseInt(slashMatch[1], 10) || 30),

@@ -7,6 +7,7 @@ import {
   readStoredSavedLayouts,
   reorderWidget,
   resizeWidget,
+  spanForDrag,
   saveCustomLayoutPreset,
   setWidgetAccent,
   toggleWidgetVisibility,
@@ -94,7 +95,6 @@ interface ModularCanvasProps {
   onOpenCompendium?: (category: ItemCategory) => void;
 }
 
-const ALL_COL_SPANS: WidgetColSpan[] = [3, 4, 5, 6, 7, 8, 9, 10, 12];
 const QUICK_SPANS: WidgetColSpan[] = [3, 4, 6, 8, 12];
 
 export function ModularCanvas({
@@ -212,17 +212,12 @@ export function ModularCanvas({
     // the block is draggable for reordering; while a handle is held, that drag must not start
     resizingRef.current = true;
     const canvasWidth = canvasRef.current?.getBoundingClientRect().width || 1100;
-    const colWidth = canvasWidth / 12;
 
     const onMove = (ev: PointerEvent) => {
       let nextSpan = startSpan;
       let nextHeight: number | undefined = undefined;
       if (axis === 'x' || axis === 'both') {
-        const deltaCols = Math.round((ev.clientX - startX) / Math.max(40, colWidth));
-        const targetRaw = Math.max(3, Math.min(12, startSpan + deltaCols));
-        nextSpan = ALL_COL_SPANS.reduce((best, cand) =>
-          Math.abs(cand - targetRaw) < Math.abs(best - targetRaw) ? cand : best
-        );
+        nextSpan = spanForDrag(startSpan, ev.clientX - startX, canvasWidth);
       }
       if (axis === 'y' || axis === 'both') {
         nextHeight = Math.max(180, Math.min(820, Math.round(startHeightPx + (ev.clientY - startY))));

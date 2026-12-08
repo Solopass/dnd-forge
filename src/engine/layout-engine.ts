@@ -137,6 +137,18 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
   },
 ];
 
+export const ALL_COL_SPANS: WidgetColSpan[] = [3, 4, 5, 6, 7, 8, 9, 10, 12];
+
+/** Span after dragging a width handle by deltaPx: whole columns, clamped, snapped to an allowed span. */
+export function spanForDrag(startSpan: WidgetColSpan, deltaPx: number, canvasWidth: number): WidgetColSpan {
+  const colWidth = Math.max(40, (canvasWidth > 0 ? canvasWidth : 1100) / 12);
+  const deltaCols = Math.round((Number.isFinite(deltaPx) ? deltaPx : 0) / colWidth);
+  const targetRaw = Math.max(3, Math.min(12, startSpan + deltaCols));
+  return ALL_COL_SPANS.reduce((best, cand) =>
+    Math.abs(cand - targetRaw) < Math.abs(best - targetRaw) ? cand : best
+  );
+}
+
 export function reorderWidget(
   layout: WorkspaceLayoutConfig,
   fromIndex: number,

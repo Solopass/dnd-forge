@@ -10,7 +10,7 @@ import { normalizeIncomingCharacter, type ClassLookup } from './character-adapte
 import { buildCharacterFromDdbFields } from './ddb-pdf-importer';
 import { assignPackIdentity, convertLegacyManifest, expandGlobs, guessCategoryFromPath, isGlob, parsePackManifest } from './pack-manifest';
 import { parseRollTables } from './roll-tables';
-import { unknownPoolUses } from './content-vocabulary';
+import { isVocabularyNote, unknownPoolUses } from './content-vocabulary';
 import {
   dedupeProcessedIds,
   normalizeFormula,
@@ -857,6 +857,11 @@ export interface PackAnalysis {
   packName: string;
   report: ImportReport;
   warnings: string[];
+  /**
+   * Content that installs but cannot work as written: values outside the vocabulary (modifier target or condition,
+   * formula token, damage type, rider target) and resources nothing defines. `content:validate --pack` fails on these.
+   */
+  errors: string[];
   result: PipelineResult;
 }
 
@@ -960,9 +965,15 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
   const report = buildImportReport(out.merged, { files: out.filesRead, unreadable: out.unreadable, format: 'pack' });
   // An activity that spends a pool nothing defines can never be used on a sheet.
   const poolUses = unknownPoolUses(out.merged.accepted, declaredPools);
-  for (const u of poolUses.slice(0, UNKNOWN_POOL_WARNING_CAP)) {
-    warnings.push(`unknown-pool-id: "${u.entityName}" (${u.entityId}), activity "${u.activityName}", spends the resource "${u.poolId}", which neither the app nor a class or subclass of this pack defines${requires.length > 0 ? ' (fine if a required pack defines it)' : ''}.`);
+  const errors: string[] = [];
+  for (const r of report.repaired) {
+    for (const note of r.notes) if (isVocabularyNote(note)) errors.push(`"${r.name}" (${r.category}): ${note}`);
   }
-  if (poolUses.length > UNKNOWN_POOL_WARNING_CAP) warnings.push(`unknown-pool-id: ${poolUses.length - UNKNOWN_POOL_WARNING_CAP} more entries spend an undefined resource.`);
-  return { kind, manifestProblems: problems, packId, packName, report: { ...report, characters: out.characters.length }, warnings: [...warnings, ...out.warnings], result: out.merged };
+  // With `requires`, the pool may come from the other pack, so it stays a warning.
+  const poolLines = requires.length > 0 ? warnings : errors;
+  for (const u of poolUses.slice(0, UNKNOWN_POOL_WARNING_CAP)) {
+    poolLines.push(`unknown-pool-id: "${u.entityName}" (${u.entityId}), activity "${u.activityName}", spends the resource "${u.poolId}", which neither the app nor a class or subclass of this pack defines${requires.length > 0 ? ' (fine if a required pack defines it)' : ''}.`);
+  }
+  if (poolUses.length > UNKNOWN_POOL_WARNING_CAP) poolLines.push(`unknown-pool-id: ${poolUses.length - UNKNOWN_POOL_WARNING_CAP} more entries spend an undefined resource.`);
+  return { kind, manifestProblems: problems, packId, packName, report: { ...report, characters: out.characters.length }, warnings: [...warnings, ...out.warnings], errors, result: out.merged };
 }

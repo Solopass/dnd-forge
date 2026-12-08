@@ -171,13 +171,15 @@ export async function runPackDoctor(dir: string): Promise<{ code: number; lines:
   const lines = [`Pack doctor: ${analysis.packName} [${analysis.packId}] - ${kind}`];
   for (const problem of analysis.manifestProblems) lines.push(`Manifest problem: ${problem}`);
   lines.push(...formatPackDoctor(analysis.report));
+  for (const e of analysis.errors.slice(0, 30)) lines.push(`Error: ${e}`);
+  if (analysis.errors.length > 30) lines.push(`... and ${analysis.errors.length - 30} more errors`);
   for (const w of analysis.warnings.slice(0, 15)) lines.push(`Warning: ${w}`);
   if (analysis.warnings.length > 15) lines.push(`... and ${analysis.warnings.length - 15} more warnings`);
   const realRejects = analysis.report.rejected.length;
-  const bad = analysis.manifestProblems.length + realRejects + analysis.report.unreadable.length;
+  const bad = analysis.manifestProblems.length + realRejects + analysis.report.unreadable.length + analysis.errors.length;
   lines.push(
     bad > 0
-      ? `FAILED: ${realRejects} rejected, ${analysis.report.unreadable.length} unreadable, ${analysis.manifestProblems.length} manifest problem(s). Repaired entries are fine but worth a look.`
+      ? `FAILED: ${realRejects} rejected, ${analysis.report.unreadable.length} unreadable, ${analysis.manifestProblems.length} manifest problem(s), ${analysis.errors.length} content error(s). Repaired entries are fine but worth a look.`
       : analysis.report.accepted + analysis.report.characters === 0
         ? 'FAILED: nothing in this folder could be imported.'
         : `OK: ${analysis.report.accepted} entries and ${analysis.report.characters} character(s) import${analysis.report.repaired.length > 0 ? ` (${analysis.report.repaired.length} auto-repaired)` : ' cleanly'}.`

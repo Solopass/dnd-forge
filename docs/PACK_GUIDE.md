@@ -376,7 +376,17 @@ A spell that deals damage and names a saving throw or a spell attack should not 
 - Pools a pack's own `classes` or `subclasses` declare in `resourcePools` (their `id`).
 - `hit_dice`: the sheet's Hit Dice.
 
-Any other pool id gets an `unknown-pool-id` warning from `content:validate --pack`: no sheet will ever have that pool, so the activity could not be paid for. If the pool comes from a pack listed in `requires`, the warning says so and can be ignored.
+Any other pool id is an `unknown-pool-id` **error** in `content:validate --pack`: no sheet will ever have that pool, so the activity could not be paid for. If the pack lists other packs in `requires`, the pool may come from one of them, so it is only a warning.
+
+### What fails `content:validate --pack`
+
+The check fails (exit code 1, so the pack's GitHub Action goes red) on:
+
+- a manifest problem, a rejected entry or an unreadable file;
+- a value outside the lists in this section: an unknown modifier `target` or `condition`, an unknown formula token (`@zap`), an unknown damage type, an unknown rider `appliesTo` value;
+- an activity that spends a pool nothing defines (above).
+
+Each is printed as an `Error:` line with the entry's name. Other repairs (a missing action type set to `action`, a bad weight removed) are still only counted as "auto-repaired". Importing the same file inside the app never blocks: the entry is kept and the import preview shows the note.
 
 ### Class `spellcastingAbility`
 

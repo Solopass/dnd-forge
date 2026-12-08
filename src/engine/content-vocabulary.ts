@@ -177,6 +177,23 @@ export const BUILTIN_POOL_IDS = [
 ] as const;
 export const BUILTIN_POOL_PATTERNS: readonly RegExp[] = [/^spell_slot_[1-9]$/, /^pact_slot$/];
 
+/**
+ * Import notes that mean "a value outside the vocabulary": the entry still installs (the bad part is dropped or
+ * left unreplaced), but the content does not do what its author meant. `content:validate --pack` fails on these;
+ * an in-app import only shows them. Matches the note texts written by `sanitizeEntity`.
+ */
+const VOCABULARY_NOTE_PATTERNS: readonly RegExp[] = [
+  /^modifier target ".*" is unknown/,
+  /^modifier condition ".*" is unknown/,
+  /has unknown token /,
+  /damage type ".*" is not a known damage type/,
+  /^rider ".*": appliesTo ".*" unknown/,
+];
+
+export function isVocabularyNote(note: string): boolean {
+  return VOCABULARY_NOTE_PATTERNS.some((p) => p.test(note));
+}
+
 /** Pools every sheet has besides the class pools. */
 export const SHEET_POOL_IDS: readonly string[] = ['hit_dice', 'pact_magic'];
 

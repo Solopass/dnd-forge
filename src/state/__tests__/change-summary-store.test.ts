@@ -62,4 +62,17 @@ describe('Rest and level-up summaries', () => {
     expect(h.result.current.rawChar.classes[0]!.level).toBe(cls.level);
     expect(h.result.current.rawChar.hp.max).toBe(maxBefore);
   });
+
+  it('level 20 is the top: Level Up changes nothing past it (no HP from a level that is not gained)', async () => {
+    const h = await setupStore();
+    const cls = h.result.current.rawChar.classes[0]!;
+    const plan = { className: cls.className, hitDie: cls.hitDie, casterProgression: cls.casterProgression, hpGain: 6 };
+    for (let i = 0; i < 25; i++) await act(async () => h.result.current.applyLevelUpPlan(plan));
+    const total = (): number => h.result.current.rawChar.classes.reduce((n, c) => n + c.level, 0);
+    expect(total()).toBe(20);
+    const maxAt20 = h.result.current.rawChar.hp.max;
+    await act(async () => h.result.current.applyLevelUpPlan(plan));
+    expect(total()).toBe(20);
+    expect(h.result.current.rawChar.hp.max).toBe(maxAt20);
+  });
 });

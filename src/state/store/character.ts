@@ -932,6 +932,12 @@ export function useCharacterActions(core: StoreCore) {
 
   const applyLevelUpPlan = useCallback(
     (input: LevelUpPlanInput) => {
+      const startChar = rawCharRef.current ?? rawChar;
+      const classNow = startChar.classes.find((c) => c.className.toLowerCase() === input.className.toLowerCase());
+      if ((classNow && classNow.level >= 20) || startChar.classes.reduce((n, c) => n + c.level, 0) >= 20) {
+        appendLog('Level 20 is the highest level: nothing changed.', 'info');
+        return;
+      }
       const allPackEntities = new Map<string, CompendiumEntity>(
         [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...effectiveCompendium].map((e) => [e.id, e])
       );

@@ -11,7 +11,7 @@ import { diffEntities, entityIdForSheetItem, type FieldChange } from './content-
 export const PLAYER_FIELDS = ['equipped', 'prepared', 'effectActive', 'attuned', 'quantity', 'container', 'magicBonus', 'customName'] as const;
 
 /** Bookkeeping that changes with every pack update without changing what the item does. */
-const IGNORED_PATHS = new Set(['packId', 'packVersion', 'packRef', 'packFile', 'searchTokens']);
+const IGNORED_PATHS = new Set(['ruleset', 'packId', 'packVersion', 'packRef', 'packFile', 'searchTokens']);
 
 export interface SheetItemUpdate {
   itemId: string;
@@ -34,7 +34,7 @@ export function diffSheetItem(item: CompendiumEntity, source: CompendiumEntity):
 /** The sheet copy brought up to the entry's values; the player's own fields and the sheet id stay. */
 export function refreshSheetItem(item: CompendiumEntity, source: CompendiumEntity): CompendiumEntity {
   const { alsoIn: _alsoIn, fixedBy: _fixedBy, ...plain } = structuredClone(source);
-  const next: CompendiumEntity = { ...plain, id: item.id };
+  const next: CompendiumEntity = { ...plain, id: item.id, ruleset: item.ruleset };
   const out = next as unknown as Record<string, unknown>;
   const from = item as unknown as Record<string, unknown>;
   for (const k of PLAYER_FIELDS) {

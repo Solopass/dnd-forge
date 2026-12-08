@@ -23,6 +23,13 @@ const copy = (e: CompendiumEntity, over: Partial<CompendiumEntity> = {}): Compen
 });
 
 describe('sheet item refresh', () => {
+  it('does not flag a copy only because the sheet stamped its own ruleset on it', () => {
+    const e = entry();
+    const item = copy(e, { ruleset: '2024' });
+    expect(computeSheetUpdates([item], [e])).toEqual([]);
+    expect(refreshSheetItem(item, entry({ entries: ['Changed.'] })).ruleset).toBe('2024');
+  });
+
   it('flags nothing when the copy matches, ignoring player fields and pack bookkeeping', () => {
     const e = entry();
     const item = copy(e, { quantity: 3, attuned: true, customName: 'Glint', magicBonus: 2, container: 'Backpack', packVersion: '0' });

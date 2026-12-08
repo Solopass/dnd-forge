@@ -1,3 +1,4 @@
+import { handleRovingKeys } from '../lib/roving-keys';
 import { ReactNode, useEffect, useState } from 'react';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { ActionEconomy, ActiveBuffState, RollMode } from '../types/core';
@@ -352,7 +353,12 @@ export function ActionEconomyBoard({
   return (
     <main className="pane" aria-label="Action Economy Dashboard">
       {layoutVariant === 'classic' && (
-        <div className="beyond-tabs" role="tablist" aria-label="Character sheet sections">
+        <div
+          className="beyond-tabs"
+          role="tablist"
+          aria-label="Character sheet sections"
+          onKeyDown={(e) => handleRovingKeys(e, '[role="tab"]', { activate: true })}
+        >
           {(
             [
               ['actions', 'Actions', <SwordsIcon key="i-a" size={13} />],
@@ -368,6 +374,7 @@ export function ActionEconomyBoard({
               type="button"
               role="tab"
               aria-selected={beyondTab === key}
+              tabIndex={beyondTab === key ? 0 : -1}
               className={`beyond-tab ${beyondTab === key ? 'active' : ''}`}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
               onClick={() => setBeyondTab(key)}

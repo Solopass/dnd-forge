@@ -269,7 +269,14 @@ export function useReplayActions(core: StoreCore) {
       if (!s) {
         if (!autoRef.current) return;
         encounterNowRef.current = enc;
-        openSession({ auto: true, quiet: true });
+        const opened = openSession({ auto: true, quiet: true });
+        // say so: a REC chip that appears with no word looks like a bug
+        if (opened) {
+          appendLog(
+            `Recording started by itself (${opened.title}) because the encounter changed. End session stops it; "Start recording by itself" in Session Replay switches this off.`,
+            'info'
+          );
+        }
         return;
       }
       r.lastActivity = at;

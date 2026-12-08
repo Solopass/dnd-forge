@@ -67,6 +67,8 @@ export function LevelUpModal({
   const [matchCharRulesetOnly, setMatchCharRulesetOnly] = useState(false);
   const [choiceEntityIds, setChoiceEntityIds] = useState<string[]>([]);
   const [expertiseSkills, setExpertiseSkills] = useState<SkillKey[]>([]);
+  /** The unpicked list the player has already been warned about (applying needs a second click). */
+  const [confirmedUnpicked, setConfirmedUnpicked] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -306,6 +308,12 @@ export function LevelUpModal({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    // required picks left empty: the first click only points at them, a second click applies anyway
+    const unpickedKey = unpickedChoices.join('|');
+    if (unpickedKey && confirmedUnpicked !== unpickedKey) {
+      setConfirmedUnpicked(unpickedKey);
+      return;
+    }
     if (!classDef) return;
     const abilityIncreases: Partial<Record<AbilityKey, number>> = {};
     const bonusEntityIds = [...selectedSpellIds, ...selectedFeatureIds];
@@ -688,7 +696,10 @@ export function LevelUpModal({
           <div className="forge-row gap-2 text-sm" role="status" data-levelup-unpicked>
             <span className="badge badge--warn">Not picked yet</span>
             <span>
-              {unpickedChoices.join(', ')}. Pick above, or apply anyway and add it to the sheet later.
+              {unpickedChoices.join(', ')}.{' '}
+              {confirmedUnpicked === unpickedChoices.join('|')
+                ? 'Click Apply anyway to level up without them and add them to the sheet later.'
+                : 'Pick above before you apply.'}
             </span>
           </div>
         )}
@@ -698,7 +709,8 @@ export function LevelUpModal({
             Cancel
           </button>
           <button type="submit" className="btn btn-primary" disabled={!classDef}>
-            Apply {selectedClass} Level {newClassLevel} (+{finalHpGain} HP)
+            {unpickedChoices.length > 0 && confirmedUnpicked === unpickedChoices.join('|') ? 'Apply anyway: ' : 'Apply '}
+            {selectedClass} Level {newClassLevel} (+{finalHpGain} HP)
           </button>
         </div>
       </form>

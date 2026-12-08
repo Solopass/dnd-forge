@@ -406,9 +406,10 @@
   color: var(--text-secondary);
   font-size: 10px;
 }
+/* --text-muted is too faint on the card background for small text (WCAG AA needs 4.5:1) */
 .game-log-card__meta {
   margin-inline-start: auto;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 .game-log-card__body {
   display: flex;
@@ -475,7 +476,7 @@
   color: var(--accent-green);
 }
 .game-log-card__notes {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
@@ -606,6 +607,22 @@
 .ac-effect-note {
   display: block;
   font-size: var(--fs-xs);
-  color: var(--accent-blue);
+  color: var(--text-secondary);
   white-space: nowrap;
+}
+
+/* Skip link: off screen until it gets keyboard focus */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 4px;
+  z-index: 1000;
+  padding: 6px 12px;
+  background: var(--bg-elevated, #161b22);
+  color: inherit;
+  border: 2px solid var(--accent-blue);
+  border-radius: 6px;
+}
+.skip-link:focus {
+  left: 8px;
 }

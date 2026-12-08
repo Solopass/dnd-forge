@@ -1,5 +1,8 @@
 import { ReactNode, useEffect, useId, useRef } from 'react';
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
 interface ModalDialogProps {
   isOpen: boolean;
   title: ReactNode;
@@ -79,6 +82,27 @@ export function ModalDialog({ isOpen, title, wide, onClose, children }: ModalDia
       ref={dialogRef}
       className={wide ? 'forge-dialog forge-dialog-wide' : 'forge-dialog'}
       aria-labelledby={titleId}
+      onKeyDown={(e) => {
+        // A native modal lets Tab step out to the browser's own toolbar between the last and first control,
+        // which reads as a blank, unnamed stop. Wrap inside the dialog instead.
+        if (e.key !== 'Tab') return;
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        const stops = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+          (el) => el.getClientRects().length > 0 && el.closest('dialog') === dialog
+        );
+        const first = stops[0];
+        const last = stops[stops.length - 1];
+        if (!first || !last) return;
+        const active = document.activeElement;
+        if (e.shiftKey && (active === first || active === dialog)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }}
       {...({ closedby: 'any' } as Record<string, string>)}
     >
       {isOpen && (

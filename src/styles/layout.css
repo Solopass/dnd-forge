@@ -1547,9 +1547,22 @@ button.stat-tile:hover {
   flex-wrap: wrap;
 }
 
+/* text over a solid accent fill takes the colour that contrasts with it (black or white) */
 .btn-primary,
-.pill.active {
+.btn-brand,
+.mode-switcher-btn.active,
+.beyond-crest {
   color: var(--on-accent-brand, #ffffff);
+}
+
+/* an active pill only has a faint tint behind it, so it keeps the normal text colour */
+.pill.active {
+  color: var(--text-primary);
+}
+
+/* the brand is the page's top heading; it keeps the look of the old badge */
+h1.topbar-brand-badge {
+  margin: 0;
 }
 
 .theme-swatch-input {
@@ -2084,18 +2097,61 @@ button.stat-tile:hover {
 
 /* Touch and phone widths keep the larger hit area for the compact variants */
 @media (pointer: coarse), (max-width: 820px) {
-  button:not(.inline-tag-btn):not(.wheel-slice):not(.topbar-menu-item) {
-    min-block-size: 36px;
+  /* 44px: the smallest comfortable tap target */
+  button:not(.inline-tag-btn):not(.wheel-slice):not(.pip),
+  [role='tab'],
+  select,
+  select.forge-input,
+  .app-shell select.forge-input,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
+    min-block-size: 44px;
+  }
+
+  button:not(.inline-tag-btn):not(.wheel-slice):not(.pip) {
+    min-inline-size: 44px;
+  }
+
+  /* slot and use dots stay small to fit a row of nine; the gap around them is part of the target */
+  .pip {
+    min-block-size: 28px;
+    min-inline-size: 28px;
   }
 
   .btn-sm {
-    min-block-size: 36px;
+    min-block-size: 44px;
     padding: 6px 10px;
   }
 
   .btn-icon {
-    inline-size: 36px;
-    block-size: 36px;
+    inline-size: 44px;
+    block-size: 44px;
     padding: 0;
+  }
+
+  /* the console rows wrap instead of running off the right edge */
+  .status-console-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .status-console-shell > *,
+  .status-console-bar > *,
+  .status-console-chat > * {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .status-console-bar > .forge-row,
+  .status-console-chat,
+  .status-console-chat__form {
+    flex-wrap: wrap;
+  }
+
+  .status-console-chat__form input[type='text'] {
+    flex: 1 1 140px;
+  }
+
+  /* with the rows wrapped the log would push the sheet off the screen: it scrolls inside its own box */
+  .status-console-log {
+    max-block-size: 160px;
   }
 }

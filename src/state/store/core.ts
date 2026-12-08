@@ -1,3 +1,4 @@
+import { createTabSync, openTabSyncChannel, type TabSync } from '../../storage/tab-sync';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CampaignRecord, SharedHandoutPayload } from '../../types/campaign';
 import { RawCharacterState, ResolvedCharacterSheet } from '../../types/character';
@@ -615,6 +616,24 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     [rawChar, houseRules]
   );
 
+  // Another tab of this browser saved a character: take its copy, so this tab's next save does not write an
+  // old sheet over the newer one. Nothing is saved or added to undo here; the other tab already saved it.
+  const tabSyncRef = useRef<TabSync | null>(null);
+  useEffect(() => {
+    const sync = createTabSync(openTabSyncChannel(), (incoming) => {
+      setCharacterList((list) => (list.some((c) => c.id === incoming.id) ? list.map((c) => (c.id === incoming.id ? incoming : c)) : [...list, incoming]));
+      if (rawCharRef.current.id === incoming.id) {
+        rawCharRef.current = incoming;
+        setRawChar(incoming);
+      }
+    });
+    tabSyncRef.current = sync;
+    return () => {
+      tabSyncRef.current = null;
+      sync.close();
+    };
+  }, []);
+
   const persistCharacter = useCallback(
     (updater: (prev: RawCharacterState) => RawCharacterState) => {
       recordUndoSnapshot();
@@ -633,6 +652,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         const next = { ...drafted, resources: syncedResources };
         rawCharRef.current = next;
         void saveCharacter(next);
+        tabSyncRef.current?.announceCharacter(next);
         setCharacterList((list) =>
           list.some((c) => c.id === next.id)
             ? list.map((c) => (c.id === next.id ? next : c))

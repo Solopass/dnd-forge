@@ -88,8 +88,22 @@ export function TopBar({ store, ui }: AppSectionProps) {
   ];
   return (
     <header className="topbar">
+      <a
+        className="skip-link"
+        href="#sheet"
+        onClick={(e) => {
+          // jump past the top bar and the ability tiles to the sheet itself
+          e.preventDefault();
+          const shown = (el: HTMLElement) => el.getClientRects().length > 0;
+          const stops = [...document.querySelectorAll<HTMLElement>('main [role="tab"][aria-selected="true"], main button, main a[href], main input, main select')].filter(shown);
+          const target = stops.find((el) => el.getAttribute('role') === 'tab') ?? stops[0];
+          target?.focus();
+        }}
+      >
+        Skip to the sheet
+      </a>
       <div className="topbar-brand">
-        <span
+        <h1
           className="topbar-brand-badge"
           style={{
             display: 'inline-flex',
@@ -109,7 +123,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
           >
             {APP_VERSION}
           </span>
-        </span>
+        </h1>
         {!isPlayerRole ? (
           <>
             <select

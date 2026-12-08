@@ -4,7 +4,7 @@ import { resolveConditionRollMode } from '../../engine/conditions';
 import { Activity } from '../../types/compendium';
 import { AbilityKey, ActiveBuffState, SkillKey } from '../../types/core';
 import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
-import { doubleDiceForCrit, evaluateDiceExpression } from '../../engine/dice';
+import { doubleDiceForCrit, evaluateDiceExpression, isRollableExpression } from '../../engine/dice';
 import { planActivityRoll, rollActivity, type ActivityRollResult } from '../../engine/activity-roll';
 import { LEGACY_RIDER_BUFFS, activeRiderIds, builtinResolvedById, ridersFor, spendDice } from '../../engine/class-riders';
 import { dropConcentrationForCombatant, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
@@ -114,6 +114,10 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
 
   const rollInlineExpression = useCallback(
     (label: string, expression: string) => {
+      if (!isRollableExpression(expression)) {
+        appendLog(`Can't roll "${expression.trim().slice(0, 40)}": type dice like 1d20+5, 2d6+3 or 4d6kh3.`, 'warn');
+        return;
+      }
       const res = evaluateDiceExpression(expression, rollMode);
       const tag = res.isCrit ? ' [CRIT!]' : res.isFumble ? ' [FUMBLE]' : '';
       appendLog(
@@ -220,6 +224,16 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
 
   const triggerActivity = useCallback(
     (activity: ResolvedActivity, slotLevelOverride?: number, asRitual = false, targetIds: string[] = []) => {
+      // Wild Shape needs a beast: the charge is spent when a form is picked (Wild Shape button in Vitals),
+      // not by this button, which used to spend it and change nothing.
+      if (activity.resourceCost?.poolId === 'auto_class_wild_shape' && !activity.computedDamage && activity.computedAttackBonus === null) {
+        const msg = rawChar.wildShapeForm
+          ? `You are already in beast form (${rawChar.wildShapeForm.name}). Revert Form is in Vitals.`
+          : 'Pick your beast form with the Wild Shape button in Vitals: it spends the use and starts the form.';
+        appendLog(msg, 'info');
+        core.pushToast(msg, 'info');
+        return;
+      }
       let spentNote = '';
       const baseSlotMatch = activity.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
       const parsedPoolLevel = baseSlotMatch?.[1] ? Number.parseInt(baseSlotMatch[1], 10) : 0;

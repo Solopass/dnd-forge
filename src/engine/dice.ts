@@ -107,6 +107,18 @@ export function scaleDiceForUpcast(
   return updated.trim();
 }
 
+/**
+ * True when the whole text is dice math the roller reads: "1d20+5", "4d6kh3 - 1", "10". Anything left over
+ * ("banana", "2d6+", "d", an empty box) means the input is refused instead of rolled as 0.
+ */
+export function isRollableExpression(rawExpression: string): boolean {
+  const cleaned = rawExpression.replace(/\s+/g, '');
+  if (!cleaned || cleaned.length > 120) return false;
+  if (!/^[+-]?(?:\d*d\d+(?:k[hl]\d+)?|\d+)(?:[+-](?:\d*d\d+(?:k[hl]\d+)?|\d+))*$/i.test(cleaned)) return false;
+  // no d0, and no absurd dice counts or sizes
+  return [...cleaned.matchAll(/(\d*)d(\d+)/gi)].every((m) => Number(m[2]) >= 1 && Number(m[2]) <= 1000 && Number(m[1] || 1) >= 1 && Number(m[1] || 1) <= 200);
+}
+
 export function evaluateDiceExpression(
   rawExpression: string,
   mode: RollMode = 'normal',

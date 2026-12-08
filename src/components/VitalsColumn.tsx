@@ -103,7 +103,9 @@ export function VitalsColumn({
 
   const isUnified = layoutVariant === 'unified';
   const initSign = sheet.initiative.final >= 0 ? '+' : '';
-  const hpPct = sheet.hp.max > 0 ? Math.max(0, Math.min(100, (sheet.hp.current / sheet.hp.max) * 100)) : 0;
+  // in beast form the big readout and the bar follow the beast's hit points (damage lands there first)
+  const shownHp = sheet.wildShapeForm ? sheet.wildShapeForm.hp : sheet.hp;
+  const hpPct = shownHp.max > 0 ? Math.max(0, Math.min(100, (shownHp.current / shownHp.max) * 100)) : 0;
   const exhaustionCheckPenalty = sheet.ruleset === '2024' ? -2 * sheet.exhaustion : 0;
 
   const filteredSkills = ALL_SKILLS.filter((sk) => {
@@ -334,8 +336,14 @@ export function VitalsColumn({
 
         <div className="forge-row-between vitals__row-between">
           <span className="tabular">
-            HP <strong>{sheet.hp.current}</strong> / {sheet.hp.max}
+            HP <strong>{shownHp.current}</strong> / {shownHp.max}
             {sheet.hp.temp > 0 ? ` (+${sheet.hp.temp} tmp)` : ''}
+            {sheet.wildShapeForm && (
+              <span className="forge-muted text-sm" data-own-hp>
+                {' '}
+                {sheet.wildShapeForm.name} form • your own HP {sheet.hp.current}/{sheet.hp.max}
+              </span>
+            )}
           </span>
           <div className="forge-row gap-1">
             <button type="button" className="btn" aria-label="Damage 5 HP" onClick={() => onAdjustHp(-5)}>-5</button>
@@ -358,7 +366,7 @@ export function VitalsColumn({
 
         <div className="hp-bar-track" aria-hidden="true">
           <div
-            className={`hp-bar-fill ${getHpBarClass(sheet.hp.current, sheet.hp.max)}`}
+            className={`hp-bar-fill ${getHpBarClass(shownHp.current, shownHp.max)}`}
             style={{ width: `${hpPct}%` }}
           />
         </div>
@@ -827,7 +835,7 @@ export function VitalsColumn({
                                   type="button"
                                   className={`pip ${filled ? 'filled' : ''}`}
                                   aria-pressed={filled}
-                                  aria-label={`${pool.name} slot ${idx + 1} of ${pool.max}`}
+                                  aria-label={`${pool.name} slot ${idx + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
                                   onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
                                 />
                               );
@@ -857,7 +865,7 @@ export function VitalsColumn({
                               type="button"
                               className={`pip ${filled ? 'filled' : ''}`}
                               aria-pressed={filled}
-                              aria-label={`${pool.name} use ${idx + 1} of ${pool.max}`}
+                              aria-label={`${pool.name} use ${idx + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
                               onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
                             />
                           );
@@ -896,11 +904,11 @@ export function VitalsColumn({
               <div className="forge-row-between">
                 <span>{pool.name}</span>
                 <div className="forge-row">
-                  <button type="button" className="btn btn-icon" onClick={() => onAdjustResource(pool.id, -1)}>-</button>
+                  <button type="button" className="btn btn-icon" aria-label={`Spend ${pool.name}`} onClick={() => onAdjustResource(pool.id, -1)}>-</button>
                   <span className="tabular vitals__tabular-3">
                     {pool.current}/{pool.max}
                   </span>
-                  <button type="button" className="btn btn-icon" onClick={() => onAdjustResource(pool.id, 1)}>+</button>
+                  <button type="button" className="btn btn-icon" aria-label={`Restore ${pool.name}`} onClick={() => onAdjustResource(pool.id, 1)}>+</button>
                 </div>
               </div>
               {pool.max > 0 && pool.max <= 10 && (
@@ -912,7 +920,8 @@ export function VitalsColumn({
                         key={idx}
                         type="button"
                         className={`pip ${filled ? 'filled' : ''}`}
-                        aria-label={`${pool.name} slot ${idx + 1} of ${pool.max}`}
+                        aria-pressed={filled}
+                        aria-label={`${pool.name} ${idx + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
                         onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
                       />
                     );

@@ -199,6 +199,7 @@ export function ModularCanvas({
   const isSpell = (a: ResolvedActivity) =>
     Boolean(a.spellMeta || a.resourceCost?.poolId.startsWith('spell_slot_'));
 
+  const resizingRef = useRef(false);
   const startResizePointer = (
     widgetId: WidgetId,
     startSpan: WidgetColSpan,
@@ -207,6 +208,8 @@ export function ModularCanvas({
     startY: number,
     axis: 'x' | 'y' | 'both'
   ) => {
+    // the block is draggable for reordering; while a handle is held, that drag must not start
+    resizingRef.current = true;
     const canvasWidth = canvasRef.current?.getBoundingClientRect().width || 1100;
     const colWidth = canvasWidth / 12;
 
@@ -231,13 +234,16 @@ export function ModularCanvas({
     };
 
     const onUp = () => {
+      resizingRef.current = false;
       setResizingInfo(null);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const renderActivityCompact = (act: ResolvedActivity) => {
@@ -619,6 +625,8 @@ export function ModularCanvas({
                           type="button"
                           className={`pill ${filled ? 'active' : ''}`}
                           style={{ padding: '1px 5px', fontSize: 10 }}
+                          aria-pressed={filled}
+                          aria-label={`${pool.name} ${i + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
                           onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
                         >
                           {filled ? '●' : '○'}
@@ -951,7 +959,13 @@ export function ModularCanvas({
                 ...(w.heightPx ? { height: w.heightPx } : {}),
               }}
               draggable={isEditing}
-              onDragStart={() => setDragIndex(idx)}
+              onDragStart={(e) => {
+                if (resizingRef.current) {
+                  e.preventDefault();
+                  return;
+                }
+                setDragIndex(idx);
+              }}
               onDragOver={(e) => {
                 if (!isEditing) return;
                 e.preventDefault();

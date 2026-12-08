@@ -383,6 +383,17 @@ function mapRadiusPx(scale: ThemeRadiusScale): { sm: string; md: string; lg: str
   }
 }
 
+/**
+ * The theme for a Light / Dark choice: the current one when it already is that scheme, else the default
+ * light (Parchment Grimoire) or dark (Obsidian Forge) theme. A theme sets every colour, so the scheme can
+ * only change by changing the theme.
+ */
+export function themeForScheme(current: ThemeDefinition, scheme: 'light' | 'dark'): ThemeDefinition {
+  if (current.colorScheme === scheme) return current;
+  const id = scheme === 'light' ? 'parchment-grimoire' : 'obsidian-forge';
+  return BUILTIN_THEMES.find((t) => t.id === id) ?? BUILTIN_THEMES.find((t) => t.colorScheme === scheme) ?? current;
+}
+
 export function applyThemeToDocument(theme: ThemeDefinition): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;

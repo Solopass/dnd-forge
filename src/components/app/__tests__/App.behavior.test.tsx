@@ -92,10 +92,10 @@ describe('Player view hides DM detail', () => {
     expect(more.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(more);
     expect(more.getAttribute('aria-expanded')).toBe('true');
-    expect(within(header).getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(within(header).getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(more.getAttribute('aria-expanded')).toBe('false');
-    expect(within(header).queryByRole('button', { name: 'Settings' })).toBeNull();
+    expect(within(header).queryByRole('menuitem', { name: 'Settings' })).toBeNull();
     // outside click closes it too
     fireEvent.click(more);
     fireEvent.pointerDown(document.body);
@@ -109,8 +109,8 @@ describe('Player view hides DM detail', () => {
     const header = screen.getByRole('banner');
     expect(within(header).queryByRole('button', { name: 'Battlemap' })).toBeNull();
     fireEvent.click(within(header).getByRole('button', { name: /More/ }));
-    expect(within(header).getByRole('button', { name: 'Battlemap' })).toBeTruthy();
-    expect(within(header).getByRole('button', { name: 'Themes' })).toBeTruthy();
+    expect(within(header).getByRole('menuitem', { name: 'Battlemap' })).toBeTruthy();
+    expect(within(header).getByRole('menuitem', { name: 'Themes' })).toBeTruthy();
   });
 
   it('DM role: layout controls are locked or hidden, not silently inert', async () => {
@@ -127,7 +127,7 @@ describe('Player view hides DM detail', () => {
     expect(screen.queryByRole('button', { name: 'Edit Blocks' })).toBeNull();
     const header = screen.getByRole('banner');
     fireEvent.click(within(header).getByRole('button', { name: /More/ }));
-    fireEvent.click(within(header).getByRole('button', { name: 'Settings' }));
+    fireEvent.click(within(header).getByRole('menuitem', { name: 'Settings' }));
     // a role query over the whole app tree is very slow in jsdom (it took ~46 s); wait for the open <dialog> directly
     const dialog = await waitFor(() => {
       const el = document.querySelector<HTMLElement>('dialog[open]');

@@ -4,7 +4,7 @@ import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
 import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
-import { computeDragMovementAndOa, computeRangeAndCover, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
+import { computeDragMovementAndOa, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
 import { EyeIcon } from './Icons';
 import type { ResolvedActivity } from '../types/character';
 import {
@@ -205,6 +205,8 @@ export function BattlemapModal({
     activity?: ResolvedActivity;
   } | null>(null);
   const [draggingAoE, setDraggingAoE] = useState(false);
+  // a cone or line: pressing its origin cell drags it, pressing anywhere else aims it at that cell
+  const aimingAoERef = useRef(false);
   const [previewAngleDeg, setPreviewAngleDeg] = useState(0);
   const [hoveredTokenId, setHoveredTokenId] = useState<string | null>(null);
   const [selectedActionId, setSelectedActionId] = useState('');
@@ -433,11 +435,19 @@ export function BattlemapModal({
         // ignore synthetic event capture errors
       }
       setDraggingAoE(true);
-      setDraftAoE((prev) => (prev ? { ...prev, x: gx, y: gy } : null));
+      const directional = draftAoE.kind === 'cone' || draftAoE.kind === 'line';
+      aimingAoERef.current = directional && (gx !== draftAoE.x || gy !== draftAoE.y);
+      if (aimingAoERef.current) {
+        setDraftAoE((prev) => (prev ? { ...prev, angleDeg: aimAngleDeg(prev, { x: gx, y: gy }) ?? prev.angleDeg } : null));
+      } else {
+        setDraftAoE((prev) => (prev ? { ...prev, x: gx, y: gy } : null));
+      }
       return;
     }
     if (draggingAoE) {
-      setDraftAoE((prev) => (prev ? { ...prev, x: gx, y: gy } : null));
+      setDraftAoE((prev) =>
+        !prev ? null : aimingAoERef.current ? { ...prev, angleDeg: aimAngleDeg(prev, { x: gx, y: gy }) ?? prev.angleDeg } : { ...prev, x: gx, y: gy }
+      );
       return;
     }
     if (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') {
@@ -480,7 +490,9 @@ export function BattlemapModal({
     const { gx, gy } = toGridCoords(e.clientX, e.clientY);
 
     if (draggingAoE) {
-      setDraftAoE((prev) => (prev ? { ...prev, x: gx, y: gy } : null));
+      setDraftAoE((prev) =>
+        !prev ? null : aimingAoERef.current ? { ...prev, angleDeg: aimAngleDeg(prev, { x: gx, y: gy }) ?? prev.angleDeg } : { ...prev, x: gx, y: gy }
+      );
       return;
     }
     if (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') {
@@ -593,6 +605,32 @@ export function BattlemapModal({
     }
     return true;
   });
+
+  /**
+   * Where a new spell template starts: a cone or line at the caster's token (your own token, else the selected
+   * one, else whoever's turn it is), pointing at the nearest other token; anything else in the middle of the map.
+   */
+  const aoeStart = (kind: AoeShape): { x: number; y: number; angleDeg: number } => {
+    const middle = { x: Math.floor(cols / 2), y: Math.floor(rows / 2), angleDeg: 0 };
+    if (kind !== 'cone' && kind !== 'line') return middle;
+    const caster =
+      encounter.combatants.find((c) => c.id === ownedCharacterId) ??
+      encounter.combatants.find((c) => c.id === selectedTokenId) ??
+      encounter.combatants[encounter.activeTurnIndex];
+    if (!caster || caster.x === undefined || caster.y === undefined) return middle;
+    const from = { x: caster.x, y: caster.y };
+    let nearest: { x: number; y: number } | null = null;
+    let best = Infinity;
+    for (const c of encounter.combatants) {
+      if (c.id === caster.id || c.hidden || c.x === undefined || c.y === undefined) continue;
+      const d = Math.hypot(c.x - from.x, c.y - from.y);
+      if (d > 0 && d < best) {
+        best = d;
+        nearest = { x: c.x, y: c.y };
+      }
+    }
+    return { ...from, angleDeg: (nearest ? aimAngleDeg(from, nearest) : undefined) ?? 0 };
+  };
 
   const selectedToken = selectedTokenId
     ? encounter.combatants.find((c) => c.id === selectedTokenId) ?? null
@@ -1451,9 +1489,7 @@ export function BattlemapModal({
                     setDraftAoE({
                       kind: aoe.kind,
                       radiusFeet: aoe.radiusFeet,
-                      x: Math.floor(cols / 2),
-                      y: Math.floor(rows / 2),
-                      angleDeg: 0,
+                      ...aoeStart(aoe.kind),
                       activity: act,
                     });
                   } else {
@@ -1482,9 +1518,7 @@ export function BattlemapModal({
                       setDraftAoE({
                         kind: aoe.kind,
                         radiusFeet: aoe.radiusFeet,
-                        x: Math.floor(cols / 2),
-                        y: Math.floor(rows / 2),
-                        angleDeg: 0,
+                        ...aoeStart(aoe.kind),
                         activity: selectedAction,
                       });
                       return;

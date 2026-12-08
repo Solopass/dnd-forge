@@ -536,6 +536,21 @@ export function SummonCombatDrawer({
           >
             <span>
               • {eff.name}
+              {(() => {
+                // who holds it, and who it is on when that is someone else
+                const nameOf = (id: string) => encounter.combatants.find((c) => c.id === id)?.name;
+                const owner = nameOf(eff.sourceCombatantId);
+                const target = eff.targetCombatantId !== eff.sourceCombatantId ? nameOf(eff.targetCombatantId) : undefined;
+                if (!owner && !target) return null;
+                return (
+                  <span className="forge-muted text-sm" data-effect-owner={eff.id}>
+                    {' '}
+                    ({owner ? `${eff.isConcentration ? 'concentration: ' : 'by '}${owner}` : ''}
+                    {owner && target ? ', ' : ''}
+                    {target ? `on ${target}` : ''})
+                  </span>
+                );
+              })()}
               {eff.roundsRemaining !== undefined && (
                 <span className="cost-badge tabular">{eff.roundsRemaining} rnd</span>
               )}

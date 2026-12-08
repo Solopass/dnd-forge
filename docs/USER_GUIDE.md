@@ -90,6 +90,8 @@ The combat drawer (section 6) sits beside the stage.
 
 The bar at the bottom is the status console: a log of rolls and actions (it is where the app reports feedback instead of pop-up alerts), with a size control (normal, expanded, collapsed), a Clear button, quick dice buttons (d4, d6, d8, d10, d12, d20, d100) and a **Dice tray** field that takes expressions such as `2d6+4`, `4d6kh3`, `1d20+9`. Toasts appear briefly for important results.
 
+The dice box only rolls dice math (`1d20+5`, `2d6+3`, `4d6kh3`). Anything else is refused with a line in the console, not rolled as 0. On a phone the console rows wrap, so Send and the dice buttons stay on screen.
+
 The console is also the shared **game log**:
 
 - **Roll cards:** a check, save, initiative or inline roll shows as a card with the d20 dice. On advantage or disadvantage the die that was thrown away is struck through. A critical hit or a fumble gets its own colour. An attack and its damage from the same action are one card (the hit or miss and the damage next to the total).
@@ -100,6 +102,8 @@ The console is also the shared **game log**:
 
 
 ### Keyboard shortcuts
+
+Keyboard users: the first Tab stop on the page is **Skip to the sheet**. The **More** menu opens with the Down arrow and moves with the arrow keys, Home and End. The sheet tabs (Actions, Spells, ...) are one Tab stop: move between them with the Left and Right arrows, Home and End. Closing a dialog with Esc puts focus back where you opened it.
 
 | Keys | Action |
 |---|---|
@@ -125,6 +129,8 @@ The same list is in More ▾ > Keyboard Shortcuts & Tips.
 Classes, species and backgrounds come with presets that fill proficiencies, features and starting items.
 
 ### Roster and manager
+
+Two tabs of the same browser share one saved copy of each character: a change in one tab shows in the other at once, so an older tab no longer writes over newer edits.
 
 The app reopens the character you had open last (remembered per browser). Party / Roster opens the manager: a searchable list (name, class or species) of character cards. Per card: **Switch**, **Builder** (the full character builder with multiclass level-up), **Duplicate**, **JSON** (download that character), **Push Repo** (only when a campaign repo is linked; see section 7) and **Delete** (asks to confirm). Top buttons: **+ New Character**, **Import D&D Beyond PDF**, **Import JSON**.
 
@@ -154,6 +160,8 @@ The vitals column (or the "HP, AC, Init & Speed" block) holds:
 - **Long Rest** restores full HP, spell slots, long-rest resource pools, and reduces exhaustion by one.
 
 ### Level up
+
+If a level gives a pick (a fighting style, Expertise, an invocation...) and you leave it empty, the first click on Apply only points at it; the button then reads **Apply anyway** and a second click levels up without it.
 
 **Level Up** opens a wizard: pick the class to advance (or a new class to multiclass), optionally auto-add matching SRD subclass features and domain/oath spells, take an Ability Score Improvement (+2 to one score or +1/+1) or a feat (searchable list), and choose new spells from the class list. A **Class choices** block shows what the new level grants (for example Metamagic for a Sorcerer, a Fighting Style for a Fighter, invocations for a Warlock, Expertise for a Rogue or Bard) with an "n / m chosen" count; picks are added to the sheet, and Expertise doubles the proficiency bonus of the chosen skill. The numbers follow the SRD class text, and the 2014 and 2024 rules differ (Sorcerer Metamagic is 2 at level 3 then +1, +1 in 2014, but 2 at level 2 then +2, +2 in 2024). Battle Master maneuvers are not in the SRD and are not offered. The spell picker shows **Cantrips**, **Known** (2014 bard, ranger, sorcerer, warlock) and **Prepared** counts against the class limit and warns when a pick goes over; the sheet's Spellcasting header shows the same counts. Spell picks are filtered by class: spells with no class information only appear when "All classes" is ticked. The Artificer is not in the SRD and has no spell list unless you add one as content.
 
@@ -198,6 +206,7 @@ The **Companions** tab (a section in Unified Command, a hidden "Companions & Fam
 ### Wild Shape and avatars
 
 - **Wild Shape** (vitals column) lets you pick one of the built-in SRD beast forms (shown with AC, HP and speed) and **Shift** into it; the form's attacks replace yours until you press **Revert Form**.
+- While you are in a beast form the big HP readout and bar show the beast's hit points, with your own HP next to them. The **Use** button on the Wild Shape action does not spend a use: it points you to the Wild Shape button, which spends the use when you pick a form.
 - **Avatar:** click the character crest in Beyond Classic to upload a picture; it is also used as the battlemap token portrait. Uploads are shrunk in the browser (section 4, Images).
 
 ---
@@ -350,6 +359,7 @@ Open it from the DM Studio's **Tactical Battlemap**, the Unified rail's Tactical
 
 - **Modes & drag-to-move:** Move, Target, Measure, Ping, Sketch (with ink colour). Hold and drag your token to move within its live movement range circle (doubled by **Dash**); the DM can move any token freely. In Player view, clicking an enemy token in Move mode toggles targeting, and character sheet actions appear directly under the embedded battlemap.
 - **Quick Combat & AoE templates:** pick an attack or spell right on the battlemap; AoE spells (Sphere, Cone, Line, Cube) open a draggable preview (with 45° rotation for cones/lines) that highlights every token inside and lets you **Apply AoE** to all hit targets at once.
+- **Aiming a cone or line:** a cone or line from a spell starts at your token (or the selected token, or whoever's turn it is), pointing at the nearest other token. Click or drag anywhere on the map to aim it there (45 degree steps); press and drag its own starting cell to move it. **R** or the ↻ button still turns it.
 - **Fog and terrain:** brush dropdown with Fog Paint, Fog Reveal, Wall, Difficult Terrain, Erase Terrain; **Fog All** covers the whole map.
 - **Vision:** the **Vision ON/OFF** toggle turns on dynamic line-of-sight (walls and closed doors block sight, token vision radius limits it); with it on, **Auto-Reveal** removes fog where a PC has seen.
 - **Light (Vision ON, DM):** the **Ambient** select sets the light of the whole map: Bright (the default: sight is just line of sight), Dim, or Dark. In a Dim or Dark map a cell is seen only when it is lit: by a token light (the Light select on a selected token: Torch, Daylight, or **from equipment** when the character carries a torch, candle, lamp or hooded lantern, at the SRD radii), by a **map light**, or when the viewer has **darkvision** (taken from the sheet's senses, or from a monster's senses text). Walls and closed doors block light as well as sight. Darkvision shows darkness as dim and dim light as bright, out to its range. Cells seen only as dim light are shaded in Player View. **Light brush** places a map light (Candle, Torch, Lantern, Brazier) where you click; click a light again to remove it, **Clear Lights** removes them all. A hidden token's own light does not light the map.
@@ -363,7 +373,7 @@ Open it from the DM Studio's **Tactical Battlemap**, the Unified rail's Tactical
 
 Sidereroll can record a session and play it back later: the battlemap (tokens, HP, fog, doors, lights, turns) together with the rolls and chat, in order.
 
-- **Recording:** the top bar has **Start session**. While recording it shows a red **REC** chip with the session number and running time, and **End session**. Each session gets a number per campaign ("Session 12") and a title you can rename later. Every change to the encounter becomes a frame, at most one a second (the newest state wins). If you never press Start, the first battlemap change opens a session by itself; turn that off with **Start recording by itself at the first battlemap change** in the replay dialog. A session you forgot to end is closed where it went quiet, and the next change after a gap of more than 4 hours starts a new one. After a page reload a recent open session goes on.
+- **Recording:** the top bar has **Start session**. While recording it shows a red **REC** chip with the session number and running time, and **End session**. Each session gets a number per campaign ("Session 12") and a title you can rename later. Every change to the encounter becomes a frame, at most one a second (the newest state wins). If you never press Start, the first change to the encounter (a token move, damage, a new combatant) opens a session by itself and says so in the status console; turn that off with **Start recording by itself at the first battlemap change** in the replay dialog. A session you forgot to end is closed where it went quiet, and the next change after a gap of more than 4 hours starts a new one. After a page reload a recent open session goes on.
 - **Everyone records:** each browser records what it saw. The DM records the real state (hidden tokens included); a player records the state the DM sent, so a hidden goblin never appears in a player's replay. When the DM presses Start or End, players' browsers open and close their own session with the same number, so everyone's "Session 12" lines up (a player who joins mid-session is added to the running one).
 - **Watching:** More ▾ > **Session Replay…** (or click the REC chip) lists the sessions of the open campaign with date, length, number of frames and "recorded on this computer". **Watch** opens the player: the battlemap as it was, the game log up to that moment, and a scrubber with marks for rolls (blue), critical hits (green) and new rounds. **Play** runs at 1x (real time), 2x, 8x, or **Fast** (8x, and jumps over quiet stretches of over 30 seconds). **Next roll** jumps to the next roll. The DM can switch between **DM view** and **Player view**; Player view shows only what the players saw (no hidden tokens, no monster numbers, only public log lines, and no line that names a hidden creature). The replay map is read-only.
 - **Older play:** game-log lines from before recording (or while it was off) show up as **Game log only** entries, split wherever the play paused for more than 4 hours. They replay as a log without a map.
@@ -513,6 +523,7 @@ Settings (More ▾ > Settings, "Appearance, Print & Backup Settings") has these 
 - **Theme Studio & modular layouts:** opens the Theme Studio.
 - **Ruleset & house rules:** opens the ruleset dialog.
 - **Color theme & accessibility:** System / Light / Dark; **High Contrast Borders & Labels** toggle; **Dice Roll Sound Effects** on or muted.
+- **Light and Dark** switch to a theme of that kind: Parchment Grimoire for Light, Obsidian Forge for Dark (your theme stays when it already is that kind). **System** follows your computer.
 - **Print & data export:** print the sheet, export character, export and restore backups (section 1).
 - **Backups:** protection status, backup folder, Back up now, restore (merge or replace), optional private GitHub repo (see Backups and restoring below).
 - **Initiative alert sound (optional):** a URL (`.mp3`, `.wav`, `.ogg`) played on connected players' browsers when the DM presses Start! (Roll Init); **Save URL** and **Test Sound**.

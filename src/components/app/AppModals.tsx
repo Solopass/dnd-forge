@@ -1,4 +1,5 @@
-import { Suspense } from 'react';
+import { themeForScheme } from '../../engine/themes';
+import { Suspense, useEffect, useRef } from 'react';
 import { StatusConsole, CommandPalette } from '../SummonCombatDrawer';
 import { ModalDialog } from '../ModalDialog';
 import { ToastStack } from '../ToastStack';
@@ -100,6 +101,13 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     handleExportActiveCharacter,
     handleExport,
   } = ui;
+
+  // The theme change runs inside a view transition, so `activeTheme` lags a quick second click on
+  // Light / Dark; the ref always holds the theme last asked for.
+  const wantedThemeRef = useRef(activeTheme);
+  useEffect(() => {
+    wantedThemeRef.current = activeTheme;
+  }, [activeTheme]);
   const {
     vitalsNode,
     actionBoardNode,
@@ -599,6 +607,12 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           })()}
           onOpenRulesetModal={() => setRulesetOpen(true)}
           activeThemeName={activeTheme.name}
+          onPickScheme={(scheme) => {
+            const next = themeForScheme(wantedThemeRef.current, scheme);
+            if (next.id === wantedThemeRef.current.id) return;
+            wantedThemeRef.current = next;
+            handleApplyTheme(next);
+          }}
           onOpenThemeStudio={() => setThemeStudioOpen(true)}
           onExportBackup={handleExport}
           onImportBackup={async (file) => {

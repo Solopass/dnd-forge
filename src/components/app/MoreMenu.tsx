@@ -1,3 +1,4 @@
+import { handleRovingKeys } from '../../lib/roving-keys';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 export type MoreMenuItem = {
@@ -8,7 +9,8 @@ export type MoreMenuItem = {
 };
 
 /**
- * Small disclosure menu for the header: a button with aria-expanded and a list of buttons.
+ * Small menu for the header: a button with aria-expanded and a list of menu items. ArrowDown / ArrowUp on
+ * the button open it on the first / last item; arrows, Home and End move inside it.
  * Closes on Escape (focus returns to the button), a pointer press outside, focus moving to an
  * element outside the menu (Tab out), and after choosing an item.
  */
@@ -17,6 +19,16 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
+  const listRef = useRef<HTMLUListElement>(null);
+  // which item gets focus when the menu opens from the keyboard
+  const [focusOnOpen, setFocusOnOpen] = useState<'first' | 'last' | null>(null);
+
+  useEffect(() => {
+    if (!open || !focusOnOpen) return;
+    const items = listRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    (focusOnOpen === 'first' ? items?.[0] : items?.[items.length - 1])?.focus();
+    setFocusOnOpen(null);
+  }, [open, focusOnOpen]);
 
   useEffect(() => {
     if (!open) return;
@@ -52,22 +64,41 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
         ref={buttonRef}
         type="button"
         className={`btn ${open ? 'btn-primary' : ''}`}
+        aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            setFocusOnOpen(e.key === 'ArrowDown' ? 'first' : 'last');
+            setOpen(true);
+          }
+        }}
       >
         More ▾
       </button>
       {open && (
-        <ul className="topbar-menu" id={listId}>
+        <ul
+          className="topbar-menu"
+          id={listId}
+          ref={listRef}
+          role="menu"
+          aria-label="More"
+          onKeyDown={(e) => handleRovingKeys(e, '[role="menuitem"]', { vertical: true })}
+        >
           {items.map((item) => (
-            <li key={item.key}>
+            <li key={item.key} role="none">
               <button
                 type="button"
+                role="menuitem"
                 className="topbar-menu-item"
                 title={item.title}
                 onClick={() => {
                   setOpen(false);
+                  // this item is about to disappear: park focus on the More button, so a dialog opened from here
+                  // hands focus back to it when it closes
+                  buttonRef.current?.focus();
                   item.onSelect();
                 }}
               >

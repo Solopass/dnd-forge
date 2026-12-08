@@ -47,6 +47,16 @@ export function parseAoeFromActivity(act: {
 }
 
 /**
+ * The direction of a cone or line from its origin cell toward another cell, in degrees (0 = east, 90 = south,
+ * the way the map's y axis runs), snapped to `snap` degree steps. Same cell: undefined (keep the old angle).
+ */
+export function aimAngleDeg(from: { x: number; y: number }, to: { x: number; y: number }, snap = 45): number | undefined {
+  if (from.x === to.x && from.y === to.y) return undefined;
+  const deg = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+  return ((Math.round(deg / snap) * snap) % 360 + 360) % 360;
+}
+
+/**
  * Returns all visible combatants whose grid footprint overlaps the given AoE template.
  */
 export function getCombatantsInAoe(

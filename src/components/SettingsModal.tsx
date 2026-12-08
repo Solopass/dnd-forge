@@ -24,6 +24,8 @@ interface SettingsModalProps {
   rulesetPresetLabel?: string;
   onOpenRulesetModal?: () => void;
   activeThemeName?: string;
+  /** Light / Dark / System picked: the app switches to a theme of that scheme. */
+  onPickScheme?: (scheme: 'light' | 'dark') => void;
   onOpenThemeStudio?: () => void;
   onExportBackup: () => Promise<void>;
   onImportBackup?: (file: File) => Promise<void>;
@@ -65,6 +67,7 @@ export function SettingsModal({
   rulesetPresetLabel,
   onOpenRulesetModal,
   activeThemeName,
+  onPickScheme,
   onOpenThemeStudio,
   onExportBackup,
   onImportBackup,
@@ -124,6 +127,8 @@ export function SettingsModal({
     setScheme(next);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
     if (meta) meta.content = next === 'system' ? 'light dark' : next;
+    // the theme sets every colour, so the choice only shows by switching to a theme of that scheme
+    onPickScheme?.(next === 'system' ? (systemIsDark ? 'dark' : 'light') : next);
     try {
       if (next === 'system') localStorage.removeItem('color-scheme');
       else localStorage.setItem('color-scheme', next);
@@ -300,6 +305,9 @@ export function SettingsModal({
             >
               Dark
             </button>
+          </div>
+          <div className="forge-muted text-sm">
+            Light switches to the Parchment Grimoire theme and Dark to Obsidian Forge, unless your theme already is that kind. Pick any other theme in the Theme Studio.
           </div>
           <div className="forge-row-between">
             <div>

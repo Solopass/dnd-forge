@@ -284,6 +284,11 @@
 .turn-strip--other { padding-block: 3px; font-size: 12px; }
 .modal-dialog .turn-strip, dialog .turn-strip { margin: 0 0 8px; }
 
+/* "Concentrating: <spell>" chip in the sheet's buff row */
+.conc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 9px; border-radius: 999px; border: 1px solid var(--accent-amber-border); background: var(--accent-amber-soft); color: var(--accent-amber); font-size: 12px; max-width: 100%; }
+.conc-chip__name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conc-chip__drop { padding: 0 6px; line-height: 1.4; border-radius: 999px; }
+
 /* Undo offer on a toast */
 .toast-card .toast-text { flex: 1 1 auto; min-width: 0; }
 .toast-undo { flex-shrink: 0; font-weight: 600; color: var(--accent-blue); border-color: var(--accent-blue); }

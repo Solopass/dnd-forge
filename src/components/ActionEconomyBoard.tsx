@@ -60,6 +60,8 @@ interface ActionEconomyBoardProps {
   companionsNode?: ReactNode;
   /** Quick-roll macro buttons (built once in app/panels.tsx); shown at the top of the actions list. */
   macroNode?: ReactNode;
+  /** "Concentrating: <spell>" chip, built once in panels.tsx; drawn first in the buff row. */
+  concentrationNode?: ReactNode;
 }
 
 const ECONOMY_SECTIONS: Array<{ key: Exclude<ActionEconomy, 'special'>; label: string }> = [
@@ -147,6 +149,7 @@ export function ActionEconomyBoard({
   descriptionNode,
   companionsNode,
   macroNode,
+  concentrationNode,
 }: ActionEconomyBoardProps) {
   const [beyondTab, setBeyondTab] = useState<'actions' | 'spells' | 'inventory' | 'features' | 'description' | 'companions'>('actions');
   const [filter, setFilter] = useState<'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration'>('all');
@@ -453,6 +456,7 @@ export function ActionEconomyBoard({
             )}
             {onToggleBuff && (
               <div className="pill-row" aria-label="Combat buff toggles">
+                {concentrationNode}
                 {onToggleRider && (
                   <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
                 )}

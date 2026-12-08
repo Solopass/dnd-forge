@@ -11,6 +11,8 @@ import { TableToolsPanel } from '../TableToolsPanel';
 import { SummonCombatDrawer } from '../SummonCombatDrawer';
 import { TurnStrip } from '../TurnStrip';
 import { turnStripModel } from '../../engine/turn-strip';
+import { ConcentrationChip } from '../ConcentrationChip';
+import { concentrationOf } from '../../engine/combat-machine';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { lightFromEquipment } from '../../engine/light-sources';
@@ -135,9 +137,18 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     />
   );
 
+  // "Concentrating: Bless" next to the class buttons; the same board is used by all three layouts.
+  const concentrationChipNode = (
+    <ConcentrationChip
+      concentration={concentrationOf(store.encounter, store.rawChar.id, store.rawChar.conditions)}
+      onDrop={() => store.dropConcentration(store.rawChar.id)}
+    />
+  );
+
   const actionBoardNode = (
     <ActionEconomyBoard
       macroNode={macroNode}
+      concentrationNode={concentrationChipNode}
       descriptionNode={descriptionNode}
       companionsNode={companionsNode}
       sheet={store.resolvedSheet}

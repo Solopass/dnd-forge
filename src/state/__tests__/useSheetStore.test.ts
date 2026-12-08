@@ -9,6 +9,7 @@ import { APP_VERSION } from '../../version';
 import { expectedCompendiumSize } from './compendiumReady';
 import { useSlimCompendium } from './test-compendium';
 import type { ResolvedActivity } from '../../types/character';
+import { concentrationOf } from '../../engine/combat-machine';
 
 // give slow CI runners room beyond Vitest's 5 s default
 vi.setConfig({ testTimeout: 30_000 });
@@ -448,8 +449,13 @@ it('a passed CON save from the sheet clears the concentration banner; a failed o
     act(() => h.result.current.triggerActivity(activity));
     expect(h.result.current.rawChar.resources.find((r) => r.id === 'spell_slot_3')?.current).toBe(1);
     expect(h.result.current.encounter.activeEffects.some((e) => e.isConcentration)).toBe(true);
+    // the sheet's chip names the spell
+    const held = concentrationOf(h.result.current.encounter, 'char-armorer-01');
+    expect(held?.spellName).toBe(activity.parentItemName);
     act(() => h.result.current.dropConcentration('char-armorer-01'));
     expect(h.result.current.encounter.activeEffects.some((e) => e.isConcentration)).toBe(false);
+    expect(concentrationOf(h.result.current.encounter, 'char-armorer-01')).toBeNull();
+    expect(h.result.current.toasts[0]?.text).toBe(`Dropped concentration on ${activity.parentItemName}.`);
     expect(h.result.current.pendingConcDc).toBeNull();
   });
 

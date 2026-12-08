@@ -90,6 +90,31 @@ export function spawnLinkedSummon(
   };
 }
 
+/**
+ * What a combatant is concentrating on: the spell (the name of its concentration effects) and who it is on.
+ * A sheet that only has the "concentrating" condition set by hand gets `spellName: null`. Null = not concentrating.
+ */
+export function concentrationOf(
+  state: CombatEncounterState,
+  combatantId: string,
+  conditions: readonly string[] = []
+): { spellName: string | null; targetNames: string[] } | null {
+  const held = state.activeEffects.filter((e) => e.sourceCombatantId === combatantId && e.isConcentration);
+  if (held.length === 0) {
+    return conditions.some((c) => c.toLowerCase() === 'concentrating') ? { spellName: null, targetNames: [] } : null;
+  }
+  const names = [...new Set(held.map((e) => e.name))];
+  const targetNames = [
+    ...new Set(
+      held
+        .filter((e) => e.targetCombatantId !== combatantId)
+        .map((e) => state.combatants.find((c) => c.id === e.targetCombatantId)?.name)
+        .filter((n): n is string => Boolean(n))
+    ),
+  ];
+  return { spellName: names.join(', '), targetNames };
+}
+
 export function dropConcentrationForCombatant(
   state: CombatEncounterState,
   combatantId: string,

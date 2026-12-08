@@ -238,7 +238,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             >
               Roll CON Save (DC {store.pendingConcDc})
             </button>
-            <button type="button" className="btn btn-danger" onClick={() => store.dropConcentration('Dropped manually')}>
+            <button type="button" className="btn btn-danger" onClick={() => store.dropConcentration(store.rawChar.id)}>
               Drop Concentration
             </button>
           </div>

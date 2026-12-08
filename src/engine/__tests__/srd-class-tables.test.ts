@@ -128,9 +128,9 @@ describe('half casters when multiclassing', () => {
     expect(slots('2014')).toEqual([3]); // caster level 2
     expect(slots('2024')).toEqual([4, 2]); // caster level 3
   });
-  it('existing uses are kept, capped at the new maximum', () => {
+  it('spent uses stay spent when the maximum grows; the added use is there at once', () => {
     const before = syncClassResourcePools([classLevel('cleric', 6)], [], SCORES, [], '2014').map((r) => (r.id === 'auto_class_channel_divinity' ? { ...r, current: 1 } : r));
     const after = syncClassResourcePools([classLevel('cleric', 6)], before, SCORES, [], '2024').find((r) => r.id === 'auto_class_channel_divinity');
-    expect(after).toMatchObject({ current: 1, max: 3 });
+    expect(after).toMatchObject({ current: 2, max: 3 });
   });
 });

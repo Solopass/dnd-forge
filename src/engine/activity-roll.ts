@@ -248,10 +248,13 @@ export function rollActivity(
   const spentNote = extra.spentNote ?? '';
   let attack: ActivityRollResult['attack'];
   let attackIsCrit = false;
+  // A natural 1 always misses, so no damage is rolled for it.
+  let attackFumbled = false;
 
   if (!plan.handledTargetAttack && plan.attackExpr !== undefined) {
     const atk = evaluateDiceExpression(plan.attackExpr, plan.attackMode, plan.critThreshold, rng);
     attackIsCrit = atk.isCrit;
+    attackFumbled = atk.isFumble && !atk.isCrit;
     const tag = atk.isCrit
       ? plan.critThreshold < 20
         ? ` [CRIT ${plan.critThreshold}-20!]`
@@ -270,7 +273,7 @@ export function rollActivity(
 
   let damage: ActivityRollResult['damage'];
   const dp = plan.damageParts[0];
-  if (dp) {
+  if (dp && !attackFumbled) {
     const dmgExpr = attackIsCrit ? doubleDiceForCrit(dp.formula, plan.critRule) : dp.formula;
     const dmg = evaluateDiceExpression(dmgExpr, 'normal', 20, rng);
     const critTag = attackIsCrit ? ' [CRIT DICE DOUBLED]' : '';

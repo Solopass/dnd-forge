@@ -575,7 +575,9 @@ export function useCharacterActions(core: StoreCore) {
     (restType: 'short_rest' | 'long_rest') => {
       const curChar = rawCharRef.current ?? rawChar;
       const nextChar = applyRestRecovery(curChar, restType);
-      persistCharacter(() => nextChar);
+      // Applied to the latest state, not `curChar`: the Short Rest dialog spends hit dice and finishes the rest in
+      // the same click, and writing `nextChar` here would undo the healing and give the dice back.
+      persistCharacter((prev) => applyRestRecovery(prev, restType));
       if (
         nextChar.hp.current !== curChar.hp.current ||
         nextChar.hp.temp !== curChar.hp.temp ||

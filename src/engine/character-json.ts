@@ -1,13 +1,20 @@
 import type { RawCharacterState } from '../types/character';
-import { normalizeIncomingCharacter } from './character-adapter';
+import type { CompendiumEntity } from '../types/compendium';
+import { normalizeIncomingCharacter, type ClassLookup } from './character-adapter';
 import { getClassDefinition } from './classes';
 
 export type CharacterJsonResult =
-  | { ok: true; character: RawCharacterState }
+  | { ok: true; character: RawCharacterState; warnings: string[] }
   | { ok: false; reason: string };
 
+export interface CharacterJsonOptions {
+  /** Looks up the gear, features and spells a simple-shape file lists (by id or by name). Without it they are skipped. */
+  resolveEntity?: (ref: string) => CompendiumEntity | undefined;
+  classLookup?: ClassLookup;
+}
+
 /** Parses a character JSON file's text; on failure says why, so the UI can report it. */
-export function parseCharacterJson(text: string): CharacterJsonResult {
+export function parseCharacterJson(text: string, opts: CharacterJsonOptions = {}): CharacterJsonResult {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -25,7 +32,7 @@ export function parseCharacterJson(text: string): CharacterJsonResult {
   if (missing.length > 0) {
     return { ok: false, reason: `missing ${missing.join(' and ')}, so it does not look like a character export` };
   }
-  const res = normalizeIncomingCharacter(obj, () => undefined, getClassDefinition);
+  const res = normalizeIncomingCharacter(obj, opts.resolveEntity ?? (() => undefined), opts.classLookup ?? getClassDefinition);
   if (!res.character) return { ok: false, reason: `not a usable character: ${res.problems.join('; ')}` };
-  return { ok: true, character: res.character };
+  return { ok: true, character: res.character, warnings: res.warnings };
 }

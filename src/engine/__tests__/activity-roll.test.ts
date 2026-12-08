@@ -52,12 +52,15 @@ function legacy(activity: ResolvedActivity, o: LegacyOpts, rng: Rng): { text: st
   const extraLevels = baseSpellLevel > 0 ? Math.max(0, o.slotLevel - baseSpellLevel) : 0;
   let pending: { text: string; card: RollCard } | null = null;
   let isCrit = false;
+  let fumbled = false;
   if (activity.computedAttackBonus !== null) {
     const condRoll = resolveConditionRollMode(o.conditions, 'attack', undefined, o.mode);
     const sign = activity.computedAttackBonus >= 0 ? '+' : '';
     const blessTerm = o.bless ? '+1d4' : '';
     const atk = evaluateDiceExpression(`1d20${sign}${activity.computedAttackBonus}${blessTerm}`, condRoll.mode, sheet.critThreshold, rng);
     isCrit = atk.isCrit;
+    // The one planned difference from the old code: a natural 1 rolls no damage.
+    fumbled = atk.isFumble && !atk.isCrit;
     const tag = atk.isCrit ? ' [CRIT!]' : atk.isFumble ? ' [FUMBLE]' : '';
     const condTag = condRoll.reasons.length > 0 ? ` [${condRoll.reasons.join(', ')}]` : '';
     const blessTag = o.bless ? ' [+Bless 1d4]' : '';
@@ -66,7 +69,7 @@ function legacy(activity: ResolvedActivity, o: LegacyOpts, rng: Rng): { text: st
       card: rollCardFromResult(`${activity.name} Attack`, atk, [...condRoll.reasons, ...(o.bless ? ['Bless +1d4'] : [])]),
     };
   }
-  if (activity.computedDamage) {
+  if (activity.computedDamage && !fumbled) {
     const upcast = scaleDiceForUpcast(activity.computedDamage, activity.upcastDicePerLevel, extraLevels);
     const expr = isCrit ? doubleDiceForCrit(upcast, o.critRule) : upcast;
     const dmg = evaluateDiceExpression(expr, 'normal', 20, rng);
@@ -96,13 +99,21 @@ describe('activity-roll matches the old inline logic for a fixed rng', () => {
 
   it('attack + damage over many seeds (covers hits, crits and fumbles)', () => {
     let crits = 0;
+    let fumbles = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const a = legacy(attack, base, seeded(seed));
       const b = viaEngine(attack, base, seeded(seed));
       expect(b).toEqual(a);
       if (a.card.crit) crits++;
+      if (b.card.fumble) {
+        fumbles++;
+        // A natural 1 always misses: no damage is rolled or shown.
+        expect(b.card.damage).toBeUndefined();
+        expect(b.text).not.toContain('Damage');
+      }
     }
     expect(crits).toBeGreaterThan(0);
+    expect(fumbles).toBeGreaterThan(0);
   });
 
   it('crit doubles the damage dice (standard and crunchy)', () => {

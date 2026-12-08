@@ -126,11 +126,11 @@ Classes, species and backgrounds come with presets that fill proficiencies, feat
 
 ### Roster and manager
 
-Party / Roster opens the manager: a searchable list (name, class or species) of character cards. Per card: **Switch**, **Builder** (the full character builder with multiclass level-up), **Duplicate**, **JSON** (download that character), **Push Repo** (only when a campaign repo is linked; see section 7) and **Delete** (asks to confirm). Top buttons: **+ New Character**, **Import D&D Beyond PDF**, **Import JSON**.
+The app reopens the character you had open last (remembered per browser). Party / Roster opens the manager: a searchable list (name, class or species) of character cards. Per card: **Switch**, **Builder** (the full character builder with multiclass level-up), **Duplicate**, **JSON** (download that character), **Push Repo** (only when a campaign repo is linked; see section 7) and **Delete** (asks to confirm). Top buttons: **+ New Character**, **Import D&D Beyond PDF**, **Import JSON**.
 
 ### Importing and exporting characters
 
-- **Import JSON:** a character exported from Sidereroll, or a simple-shape character. A file that is not valid JSON, or has no name or classes, is rejected with a message in the status console and a toast.
+- **Import JSON:** a character exported from Sidereroll, or a simple-shape character. A file that is not valid JSON, or has no name or classes, is rejected with a message in the status console and a toast. Gear, spells and features listed by id or by name are looked up in the compendium (anything not found is named in the status console), and the character arrives with spell slots, hit dice and class pools filled in.
 - **Import D&D Beyond PDF:** upload a character sheet exported from D&D Beyond ("Export to PDF"). The app reads the PDF's form fields (name, species, classes and levels, ability scores, HP, AC, saves, skills, weapons, spells) locally in the browser and enriches them against the compendium. It goes through the import preview.
 - **Export:** the JSON button on a card, Settings > Export Active Character, or Live Table > Share / Export Character (download, or copy a share code that starts with `DFC1:`; paste a share code to import).
 

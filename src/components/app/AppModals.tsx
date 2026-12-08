@@ -320,11 +320,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onDuplicateCharacter={store.duplicateCharacter}
           onDeleteCharacter={store.deleteCharacter}
           onImportDdbPdf={store.importDdbPdfFile}
-          onImportCharacterJson={store.importSingleCharacter}
-          onImportRejected={(msg) => {
-            store.appendLog(msg, 'warn');
-            store.pushToast(msg, 'warn');
-          }}
+          onImportCharacterJsonText={store.importCharacterJsonText}
           onExportMarkdown={(c) => {
             const profSkills = Object.entries(c.skillProficiencies)
               .filter(([, level]) => level > 0)

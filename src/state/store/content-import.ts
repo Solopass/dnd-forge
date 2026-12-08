@@ -18,10 +18,12 @@ import {
   type DuplicateAction,
   type DuplicateDecision,
   type NearDuplicateGroup,
+  normalizeEntityName,
 } from '../../engine/compendium-dedupe';
 import { foldMagicVariants } from '../../engine/magic-variants';
 import { planEntityImport } from '../../engine/import-preview';
-import { buildClassIndex, getClassDefinition, withSyncedPools } from '../../engine/classes';
+import { buildClassIndex, getClassDefinition, prepareImportedCharacter } from '../../engine/classes';
+import { parseCharacterJson } from '../../engine/character-json';
 import { buildCampaignPackExport, fetchPackFromGitHub, getStoredGithubPat, probeRepoAccess, pushFileToGitHubRepo, resolveCommitSha, toInstalledPack, tryFetchExistingManifest } from '../../engine/campaign-repo-sync';
 import {
   failureMessage,
@@ -136,7 +138,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         setCompendium((prev) => [...piped.accepted, ...prev.filter((e) => !ids.has(e.id))]);
       }
       for (const imported of piped.characters) {
-        const ch = withSyncedPools(imported, packsLiveRef.current);
+        const ch = prepareImportedCharacter(imported, packsLiveRef.current);
         await saveCharacter(ch);
         setCharacterList((prev) => (prev.some((p) => p.id === ch.id) ? prev : [...prev, ch]));
         setRawChar(ch);
@@ -425,13 +427,15 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     async (incoming: RawCharacterState, opts: { replaceSameId?: boolean } = {}) => {
       const idCollision = characterList.some((c) => c.id === incoming.id);
       const replace = idCollision && opts.replaceSameId === true;
-      const targetChar: RawCharacterState = idCollision && !replace
+      const copy: RawCharacterState = idCollision && !replace
         ? {
             ...structuredClone(incoming),
             id: `char-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
             name: `${incoming.name} (Imported)`,
           }
         : structuredClone(incoming);
+      // spell slots, hit dice and class pools from the first moment (a re-shared sheet already has its own)
+      const targetChar = replace ? copy : prepareImportedCharacter(copy, packsLiveRef.current);
       await saveCharacter(targetChar);
       setCharacterList((prev) => (replace ? prev.map((c) => (c.id === targetChar.id ? targetChar : c)) : [...prev, targetChar]));
       setRawChar(targetChar);
@@ -441,6 +445,36 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     },
     [characterList, appendLog, pushToast]
   );
+
+  /**
+   * Character Manager > Import JSON. Gear, features and spells a simple-shape file lists are looked up in the
+   * compendium by id, then by name; what cannot be found is named in the log instead of vanishing.
+   */
+  const importCharacterJsonText = useCallback(
+    async (text: string, fileName = 'the file'): Promise<boolean> => {
+      const pool = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...compendiumLiveRef.current];
+      const byId = new Map(pool.map((e) => [e.id, e]));
+      const byName = new Map<string, CompendiumEntity>();
+      for (const e of searchableCompendium) if (!byName.has(normalizeEntityName(e.name))) byName.set(normalizeEntityName(e.name), e);
+      const result = parseCharacterJson(text, {
+        resolveEntity: (ref) => byId.get(ref) ?? byName.get(normalizeEntityName(ref)),
+        classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)),
+      });
+      if (!result.ok) {
+        appendLog(`Could not import ${fileName}: ${result.reason}.`, 'warn');
+        pushToast(`Could not import ${fileName}: ${result.reason}.`, 'warn');
+        return false;
+      }
+      await importSingleCharacter(result.character);
+      if (result.warnings.length > 0) {
+        for (const w of result.warnings.slice(0, 20)) appendLog(`${result.character.name}: ${w}.`, 'warn');
+        pushToast(`${result.character.name}: ${result.warnings.length} thing(s) in the file were not found and were left out. See the log.`, 'warn');
+      }
+      return true;
+    },
+    [searchableCompendium, importSingleCharacter, appendLog, pushToast]
+  );
+
 
   /**
    * Reads a GitHub repo as a pack and stages it behind the import preview. Used by installPack, updatePack
@@ -538,7 +572,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             // A character that is already saved is the player's copy now (hit points, levels, gear): an update or
             // a reinstall never writes the pack's file over it. Only characters that are new here are added.
             const savedIds = new Set((await db.characters.toCollection().primaryKeys()).map(String));
-            const packCharacters = fetched.characters.filter((ch) => !savedIds.has(ch.id)).map((ch) => withSyncedPools(ch, packsLiveRef.current));
+            const packCharacters = fetched.characters.filter((ch) => !savedIds.has(ch.id)).map((ch) => prepareImportedCharacter(ch, packsLiveRef.current));
             for (const ch of packCharacters) await saveCharacter(ch);
             const keptCharacters = fetched.characters.length - packCharacters.length;
             if (keptCharacters > 0) appendLog(`Kept ${keptCharacters} character(s) you already have from ${fetched.manifest.name}; the pack's copy was not written over them.`, 'info');
@@ -847,6 +881,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     createHomebrewEntity,
     searchCompendium,
     importSingleCharacter,
+    importCharacterJsonText,
     syncCampaignExternalRepo,
     installPack,
     updatePack,

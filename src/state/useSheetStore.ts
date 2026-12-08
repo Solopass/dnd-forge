@@ -181,6 +181,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     revertWildShape: character.revertWildShape,
     applyLevelUpPlan: character.applyLevelUpPlan,
     importSingleCharacter: contentImport.importSingleCharacter,
+    importCharacterJsonText: contentImport.importCharacterJsonText,
     liveStatus: core.liveStatus,
     claimedTokenId: core.claimedTokenId,
     claimCombatantToken: liveTable.claimCombatantToken,

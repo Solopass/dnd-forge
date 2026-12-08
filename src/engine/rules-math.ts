@@ -9,6 +9,7 @@ import {
 import { displayItemName } from './magic-variants';
 import { FORMULA_TOKENS, type FormulaToken } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
+import { srdSpellClassesFor } from './srd-spell-class-lookup';
 import type { HouseRulesConfig } from './ruleset-config';
 import { isProficientWithWeapon } from './weapon-proficiency';
 import { computeSpellLimits } from './spell-limits';
@@ -136,6 +137,14 @@ export function computeEffectiveCasterLevel(classes: ClassLevel[], ruleset: Rule
   return Math.min(20, total);
 }
 
+/**
+ * What is left of a pool when its maximum changes: uses already spent stay spent, and uses gained
+ * (a new level's hit die or spell slot) are usable at once instead of after the next long rest.
+ */
+export function carriedCurrent(prev: { current: number; max: number }, newMax: number): number {
+  return Math.max(0, Math.min(newMax, prev.current + Math.max(0, newMax - prev.max)));
+}
+
 export function syncSpellSlotPools(classes: ClassLevel[], existingPools: ResourcePool[], ruleset: Ruleset = '2014'): ResourcePool[] {
   const casterLevel = computeEffectiveCasterLevel(classes, ruleset);
   const slotCounts = MULTICLASS_SLOT_TABLE[casterLevel] ?? [];
@@ -152,7 +161,7 @@ export function syncSpellSlotPools(classes: ClassLevel[], existingPools: Resourc
     return {
       id,
       name: `${ordinal}-Level Slots`,
-      current: prev ? Math.min(maxCount, prev.current) : maxCount,
+      current: prev ? carriedCurrent(prev, maxCount) : maxCount,
       max: maxCount,
       recovery: 'long_rest',
       isAutoSpellSlot: true,
@@ -173,7 +182,7 @@ export function syncSpellSlotPools(classes: ClassLevel[], existingPools: Resourc
     generatedSlots.push({
       id: 'pact_slot',
       name: `Pact Slots (Lvl ${pactSlotRank})`,
-      current: prevPact ? Math.min(pactCount, prevPact.current) : pactCount,
+      current: prevPact ? carriedCurrent(prevPact, pactCount) : pactCount,
       max: pactCount,
       recovery: 'short_rest',
       isAutoSpellSlot: true,
@@ -651,8 +660,11 @@ export function computeCharacterSheet(
     .map((c) => ({ name: c.className.trim().toLowerCase(), ability: castingAbilityOf(c) }))
     .filter((c): c is { name: string; ability: AbilityKey } => c.ability !== null);
   const castingModForItem = (item: CompendiumEntity): number => {
-    if (item.category !== 'spell' || classCastingAbilities.size < 2 || !item.classes?.length) return castingMod;
-    const lists = new Set(item.classes.map((c) => c.trim().toLowerCase()));
+    if (item.category !== 'spell' || classCastingAbilities.size < 2) return castingMod;
+    // an older sheet copy of a hand-made SRD spell has no class list of its own: look it up by name
+    const classes = item.classes?.length ? item.classes : srdSpellClassesFor(item.name, item.ruleset);
+    if (!classes?.length) return castingMod;
+    const lists = new Set(classes.map((c) => c.trim().toLowerCase()));
     const mods = castingClassAbilities.filter((c) => lists.has(c.name)).map((c) => abilityModifiers[c.ability]);
     return mods.length > 0 ? Math.max(...mods) : castingMod;
   };

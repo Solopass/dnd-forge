@@ -174,6 +174,7 @@ describe('useSheetStore characterization', () => {
         "hideSharedHandout",
         "hostLocalTable",
         "houseRules",
+        "importCharacterJsonText",
         "importContentFixes",
         "importDdbPdfFile",
         "importJsonFilePayload",

@@ -95,7 +95,7 @@ describe('D&D Forge Class Definitions & Character Presets', () => {
     expect(paladin.resources.find((r) => r.id === 'auto_class_lay_on_hands')?.max).toBe(20);
   });
 
-  it('scales fixed HP and preserves spent pools on level up', () => {
+  it('scales fixed HP; on level up spent uses stay spent and the new use is there at once', () => {
     const hp = computeFixedMaxHp(
       [{ className: 'Fighter', level: 5, hitDie: 10, casterProgression: 'none' }],
       14
@@ -107,7 +107,8 @@ describe('D&D Forge Class Definitions & Character Presets', () => {
       [{ className: 'Monk', level: 6, hitDie: 8, casterProgression: 'none' }],
       [{ id: 'auto_class_ki', name: 'Focus / Ki Points', current: 2, max: 5, recovery: 'short_rest', isAutoClassPool: true }]
     );
-    expect(synced.find((r) => r.id === 'auto_class_ki')?.current).toBe(2);
+    // 2 of 5 left (3 spent) becomes 3 of 6 (still 3 spent)
+    expect(synced.find((r) => r.id === 'auto_class_ki')?.current).toBe(3);
     expect(synced.find((r) => r.id === 'auto_class_ki')?.max).toBe(6);
   });
 

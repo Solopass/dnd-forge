@@ -1,7 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { RawCharacterState } from '../types/character';
 import { Ruleset } from '../types/core';
-import { parseCharacterJson } from '../engine/character-json';
 import { ModalDialog } from './ModalDialog';
 
 interface CharacterManagerModalProps {
@@ -15,9 +14,8 @@ interface CharacterManagerModalProps {
   onDuplicateCharacter: (targetId?: string) => Promise<void>;
   onDeleteCharacter: (id: string) => Promise<void>;
   onImportDdbPdf: (file: File) => Promise<void>;
-  onImportCharacterJson: (char: RawCharacterState) => Promise<void>;
-  /** Called with a human-readable reason when a picked JSON file is rejected. */
-  onImportRejected?: (message: string) => void;
+  /** Reads a picked character JSON file; the store looks up its gear and spells and reports what it could not use. */
+  onImportCharacterJsonText: (text: string, fileName: string) => Promise<boolean>;
   onExportMarkdown?: (char: RawCharacterState) => void;
   onPushToCampaignRepo?: (char: RawCharacterState) => Promise<void>;
   campaignRepoLabel?: string;
@@ -34,8 +32,7 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
   onDuplicateCharacter,
   onDeleteCharacter,
   onImportDdbPdf,
-  onImportCharacterJson,
-  onImportRejected,
+  onImportCharacterJsonText,
   onExportMarkdown,
   onPushToCampaignRepo,
   campaignRepoLabel,
@@ -122,12 +119,7 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                const result = parseCharacterJson(await file.text());
-                if (result.ok) {
-                  await onImportCharacterJson(result.character);
-                } else {
-                  onImportRejected?.(`Could not import ${file.name}: ${result.reason}.`);
-                }
+                await onImportCharacterJsonText(await file.text(), file.name);
                 e.target.value = '';
               }}
             />

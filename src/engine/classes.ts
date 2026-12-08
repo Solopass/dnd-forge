@@ -3,7 +3,7 @@ import { CompendiumEntity } from '../types/compendium';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
 import { InstalledPack, PackClassDef, PackSubclassResourceRule } from '../types/pack';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from './backgrounds';
-import { computeAbilityModifier, createBlankCharacter, syncSpellSlotPools } from './rules-math';
+import { carriedCurrent, computeAbilityModifier, createBlankCharacter, syncSpellSlotPools } from './rules-math';
 import { FREE5E_CLASS_DEFS } from './free5e-classes';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
 import {
@@ -606,6 +606,45 @@ export function withSyncedPools(char: RawCharacterState, installedPacks: Install
   return { ...char, resources: syncSpellSlotPools(char.classes, withClassPools, char.ruleset) };
 }
 
+/** The Unarmored Defense feature of a class that has one (Barbarian, Monk): the sheet item that carries the AC rule. */
+export function unarmoredDefenseItem(classDef: ClassDefinition, ruleset: Ruleset): CompendiumEntity | undefined {
+  if (!classDef.unarmoredDefense) return undefined;
+  return {
+    id: `feat-unarmored-${classDef.className.toLowerCase()}`,
+    name: classDef.unarmoredDefense.label,
+    source: 'SRD 5.1',
+    ruleset,
+    category: 'feat',
+    equipped: true,
+    acFormula: {
+      base: 10,
+      dexCap: null,
+      extraAbility: classDef.unarmoredDefense.extraAbility,
+      requiresUnarmored: true,
+      ...(classDef.unarmoredDefense.noShield ? { requiresNoShield: true } : {}),
+    },
+    activities: [],
+    entries: [`While wearing no armor, your AC equals 10 + DEX + ${classDef.unarmoredDefense.extraAbility.toUpperCase()}.`],
+  };
+}
+
+/**
+ * An imported character made ready to open: its automatic pools (spell slots, hit dice, class resources), and
+ * the Unarmored Defense of a Barbarian or Monk when the file brought no such feature (a character file lists
+ * features by id, and this one is made by the app, so a file cannot name it). A file that sets `ac` keeps it.
+ */
+export function prepareImportedCharacter(char: RawCharacterState, installedPacks: InstalledPack[] = []): RawCharacterState {
+  const index = buildClassIndex(installedPacks);
+  const items = [...char.items];
+  const hasRule = (id: string) => items.some((i) => i.id === id || (i.acFormula?.requiresUnarmored && /unarmored defense/i.test(i.name)));
+  for (const c of char.classes) {
+    const def = getClassDefinition(c.className, index);
+    const feature = def ? unarmoredDefenseItem(def, char.ruleset) : undefined;
+    if (feature && !hasRule(feature.id)) items.push(feature);
+  }
+  return withSyncedPools(items.length === char.items.length ? char : { ...char, items }, installedPacks);
+}
+
 export function syncClassResourcePools(
   classes: ClassLevel[],
   existingPools: ResourcePool[],
@@ -625,7 +664,7 @@ export function syncClassResourcePools(
   const hitDicePool: ResourcePool = {
     id: 'hit_dice',
     name: 'Hit Dice',
-    current: prevHitDice ? Math.min(totalLevel, prevHitDice.current) : totalLevel,
+    current: prevHitDice ? carriedCurrent(prevHitDice, totalLevel) : totalLevel,
     max: totalLevel,
     recovery: 'long_rest',
     isAutoClassPool: true,
@@ -665,7 +704,7 @@ export function syncClassResourcePools(
       const prev = prevMap.get(pool.id);
       autoClassPools.push({
         ...pool,
-        current: prev ? Math.min(pool.max, prev.current) : pool.max,
+        current: prev ? carriedCurrent(prev, pool.max) : pool.max,
       });
     }
   }
@@ -1043,25 +1082,8 @@ export function buildCharacterFromPreset(
     items.push(clone);
   }
 
-  if (classDef.unarmoredDefense) {
-    items.push({
-      id: `feat-unarmored-${classDef.className.toLowerCase()}`,
-      name: classDef.unarmoredDefense.label,
-      source: 'SRD 5.1',
-      ruleset: input.ruleset,
-      category: 'feat',
-      equipped: true,
-      acFormula: {
-        base: 10,
-        dexCap: null,
-        extraAbility: classDef.unarmoredDefense.extraAbility,
-        requiresUnarmored: true,
-        ...(classDef.unarmoredDefense.noShield ? { requiresNoShield: true } : {}),
-      },
-      activities: [],
-      entries: [`While wearing no armor, your AC equals 10 + DEX + ${classDef.unarmoredDefense.extraAbility.toUpperCase()}.`],
-    });
-  }
+  const unarmored = unarmoredDefenseItem(classDef, input.ruleset);
+  if (unarmored) items.push(unarmored);
 
   // SRD base class features for levels 1..level (skips what the sheet already has by name: Rage, Unarmored Defense)
   const srdFeatures = planSrdClassFeatures(classDef.className, input.ruleset, 1, level, items, allPackEntities);

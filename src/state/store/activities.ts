@@ -155,10 +155,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       const vis = rollVisibility(node);
       let pendingAttack: { text: string; tone: 'roll' | 'crit'; card: RollCard } | null = null;
       let attackIsCrit = false;
+      // A natural 1 always misses, so no damage is rolled for it.
+      let attackFumbled = false;
       if (act.attackBonusFormula) {
         const sign = act.attackBonusFormula.startsWith('+') || act.attackBonusFormula.startsWith('-') ? '' : '+';
         const atk = evaluateDiceExpression(`1d20${sign}${act.attackBonusFormula}`, condRoll.mode);
         attackIsCrit = atk.isCrit;
+        attackFumbled = atk.isFumble && !atk.isCrit;
         const tag = atk.isCrit ? ' [CRIT!]' : atk.isFumble ? ' [FUMBLE]' : '';
         const condTag = condRoll.reasons.length > 0 ? ` [${condRoll.reasons.join(', ')}]` : '';
         pendingAttack = {
@@ -167,7 +170,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           card: rollCardFromResult(`${combatantName} — ${act.name}`, atk, condRoll.reasons),
         };
       }
-      if (act.damageFormula) {
+      if (act.damageFormula && !attackFumbled) {
         const dmgExpr = attackIsCrit
           ? doubleDiceForCrit(act.damageFormula, houseRules.critRule)
           : act.damageFormula;

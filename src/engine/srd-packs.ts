@@ -6,6 +6,7 @@ import { SRD_EXPANSION_PACKS } from './srd-expansion';
 import { CUSTOM_REPO_CONTENT_PACK } from './custom-content-loader';
 import { srdWeightFor } from './srd-weights';
 import { srdWeaponData } from './srd-weapon-table';
+import { srdSpellClassesFor } from './srd-spell-class-lookup';
 
 export interface ContentPack {
   id: string;
@@ -1197,6 +1198,17 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
   ...SRD_EXPANSION_PACKS,
   ...(CUSTOM_REPO_CONTENT_PACK.entities.length > 0 ? [CUSTOM_REPO_CONTENT_PACK] : []),
 ];
+
+// The hand-made spells get their class lists from the SRD table, so a multiclass caster's starting spells use
+// the right class's ability and Level-Up can match them to a class.
+for (const pack of BUILTIN_CONTENT_PACKS) {
+  if (pack === CUSTOM_REPO_CONTENT_PACK) continue;
+  for (const entity of pack.entities) {
+    if (entity.category !== 'spell' || entity.classes?.length) continue;
+    const classes = srdSpellClassesFor(entity.name, entity.ruleset);
+    if (classes) entity.classes = classes;
+  }
+}
 
 const BEAST_SPEEDS: Record<string, number> = {
   'srd-beast-cat': 40,

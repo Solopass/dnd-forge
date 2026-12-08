@@ -167,6 +167,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     rollMode: core.rollMode,
     setRollMode: core.setRollMode,
     pendingConcDc: core.pendingConcDc,
+    /** False until the saved characters, encounters and campaigns are loaded; the picker waits for it. */
+    startupDone: core.startupDone,
     initiativeAlert: core.initiativeAlert,
     startEncounterAlert: combat.startEncounterAlert,
     dismissInitiativeAlert: combat.dismissInitiativeAlert,

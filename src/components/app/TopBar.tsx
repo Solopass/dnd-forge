@@ -144,7 +144,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
               onClick={() => setCharManagerOpen(true)}
               title="Manage Party Characters, Import PDFs, or Open a Sheet"
             >
-              Party ({store.characterList.length})
+              Party ({store.startupDone ? store.characterList.length : '…'})
             </button>
             <button type="button" className="btn btn-brand" onClick={() => setNewCharOpen(true)} title="Create a new character">
               + New
@@ -161,6 +161,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
         ) : (
           <>
             <select
+              hidden={!store.startupDone}
               aria-label="Active character"
               value={store.rawChar.id}
               onChange={(e) => void store.switchCharacter(e.target.value)}
@@ -178,7 +179,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
               onClick={() => setCharManagerOpen(true)}
               title="Open Character Manager (switch, import, export, duplicate, delete)"
             >
-              Roster ({store.characterList.length})
+              Roster ({store.startupDone ? store.characterList.length : '…'})
             </button>
             <button
               type="button"

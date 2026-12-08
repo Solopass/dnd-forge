@@ -16,7 +16,7 @@ export type AddCompanionInput =
 
 /** Animal companions, familiars and summons kept on the character sheet. */
 export function useCompanionActions(core: StoreCore) {
-  const { persistCharacter, persistEncounter, appendLog, rawChar, effectiveCompendium, encounter } = core;
+  const { persistCharacter, persistEncounter, appendLog, pushUndoToast, rawChar, effectiveCompendium, encounter } = core;
 
   const addCompanion = useCallback(
     (input: AddCompanionInput) => {
@@ -45,9 +45,12 @@ export function useCompanionActions(core: StoreCore) {
         const next = (prev.companions ?? []).filter((c) => c.id !== id);
         return { ...prev, companions: next.length > 0 ? next : undefined };
       });
-      if (gone) appendLog(`${gone.node.name} left ${rawChar.name}'s side.`, 'info');
+      if (gone) {
+        appendLog(`${gone.node.name} left ${rawChar.name}'s side.`, 'info');
+        pushUndoToast(`Removed companion ${gone.node.name}.`);
+      }
     },
-    [persistCharacter, appendLog, rawChar.companions, rawChar.name]
+    [persistCharacter, appendLog, pushUndoToast, rawChar.companions, rawChar.name]
   );
 
   const adjustCompanionHp = useCallback(

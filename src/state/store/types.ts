@@ -47,6 +47,8 @@ export interface ToastMessage {
   id: string;
   text: string;
   tone: 'info' | 'roll' | 'crit' | 'warn';
+  /** Set on a toast that offers Undo: the store's `undoToken` when it was made. The button shows only while they match. */
+  undoToken?: number;
 }
 
 export interface LevelUpPlanInput {

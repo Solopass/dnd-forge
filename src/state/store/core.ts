@@ -192,6 +192,18 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   const [historyCounts, setHistoryCounts] = useState({ past: 0, future: 0 });
 
+  /**
+   * Changes every time the undo history does (a new step, an undo, a redo, a restore). A toast with an Undo button
+   * remembers the value from when it was made; the button only shows while the value is still the same, so it can
+   * never undo some later change.
+   */
+  const undoTokenRef = useRef(0);
+  const [undoToken, setUndoToken] = useState(0);
+  const bumpUndoToken = useCallback(() => {
+    undoTokenRef.current += 1;
+    setUndoToken(undoTokenRef.current);
+  }, []);
+
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([
     {
       id: 'init-1',
@@ -267,6 +279,21 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [{ id, text, tone }, ...prev.slice(0, 2)]);
+  }, []);
+
+  /**
+   * A toast that names what was just done and offers Undo. Call it right after the `persistCharacter` /
+   * `persistEncounter` call(s) of the action, in the same tick: it remembers the undo step those calls just made.
+   */
+  const pushUndoToast = useCallback((text: string) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    // no undo step was recorded in this tick (a change applied from the table, say): a plain toast, no button
+    const undoToken = lastSnapshotTsRef.current === 1 ? undoTokenRef.current : undefined;
+    // one Undo offer at a time: an older one is stale as soon as this action is recorded
+    setToasts((prev) => [
+      { id, text, tone: 'info', ...(undoToken !== undefined ? { undoToken } : {}) },
+      ...prev.filter((t) => t.undoToken === undefined).slice(0, 2),
+    ]);
   }, []);
 
   campaignIdRef.current = campaign.id;
@@ -428,7 +455,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     ];
     futureRef.current = [];
     setHistoryCounts({ past: pastRef.current.length, future: 0 });
-  }, []);
+    bumpUndoToken();
+  }, [bumpUndoToken]);
 
   useEffect(() => {
     let active = true;
@@ -711,12 +739,13 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         list.map((e) => (e.id === prevSnapshot.encounter.id ? prevSnapshot.encounter : e))
       );
       setHistoryCounts({ past: pastRef.current.length, future: futureRef.current.length });
+      bumpUndoToken();
       appendLog('Undid last change.', 'info');
       pushToast('Undid last change.', 'info');
     } finally {
       isApplyingHistoryRef.current = false;
     }
-  }, [appendLog, pushToast]);
+  }, [appendLog, pushToast, bumpUndoToken]);
 
   const redo = useCallback(() => {
     const nextSnapshot = futureRef.current[futureRef.current.length - 1];
@@ -744,12 +773,13 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         list.map((e) => (e.id === nextSnapshot.encounter.id ? nextSnapshot.encounter : e))
       );
       setHistoryCounts({ past: pastRef.current.length, future: futureRef.current.length });
+      bumpUndoToken();
       appendLog('Redid change.', 'info');
       pushToast('Redid change.', 'info');
     } finally {
       isApplyingHistoryRef.current = false;
     }
-  }, [appendLog, pushToast]);
+  }, [appendLog, pushToast, bumpUndoToken]);
 
   const clearConsoleLog = useCallback(() => {
     setConsoleLines([]);
@@ -850,6 +880,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setLiveTurn,
     historyCounts,
     setHistoryCounts,
+    undoToken,
+    bumpUndoToken,
+    pushUndoToast,
     consoleLines,
     setConsoleLines,
     rawCharRef,

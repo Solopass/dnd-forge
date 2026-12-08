@@ -724,6 +724,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           Boolean(inspectedCombatantId)
         }
         onDismiss={store.dismissToast}
+        undoToken={store.undoToken}
+        onUndo={store.undo}
       />
     </>
   );

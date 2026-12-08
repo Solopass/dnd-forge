@@ -39,6 +39,7 @@ export function useCharacterActions(core: StoreCore) {
     encounter,
     encounterRef,
     pushToast,
+    pushUndoToast,
     persistEncounter,
     resolvedSheet,
   } = core;
@@ -754,13 +755,15 @@ export function useCharacterActions(core: StoreCore) {
 
   const removeSheetItem = useCallback(
     (itemId: string) => {
+      const gone = rawCharRef.current.items.find((it) => it.id === itemId);
       persistCharacter((prev) => ({
         ...prev,
         items: prev.items.filter((it) => it.id !== itemId),
       }));
-      appendLog('Removed item/spell from character sheet.', 'info');
+      appendLog(gone ? `Removed ${gone.name} from the character sheet.` : 'Removed item/spell from character sheet.', 'info');
+      if (gone) pushUndoToast(`Removed ${gone.name}.`);
     },
-    [persistCharacter, appendLog]
+    [persistCharacter, appendLog, pushUndoToast, rawCharRef]
   );
 
   const updateCurrency = useCallback(

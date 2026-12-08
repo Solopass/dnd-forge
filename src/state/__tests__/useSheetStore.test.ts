@@ -326,6 +326,7 @@ describe('useSheetStore characterization', () => {
         "triggerPartyMilestoneLevelUp",
         "undo",
         "undoDuplicateDecision",
+        "undoToken",
         "uninstallPack",
         "updateCampaignPack",
         "updateCharacterNotes",

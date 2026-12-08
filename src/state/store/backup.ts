@@ -93,6 +93,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     pastRef,
     futureRef,
     setHistoryCounts,
+    bumpUndoToken,
     encounterRef,
     defaultCampaign,
   } = core;
@@ -322,6 +323,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         pastRef.current = [];
         futureRef.current = [];
         setHistoryCounts({ past: 0, future: 0 });
+        bumpUndoToken();
 
         const hadFree5e = packs.some((p) => p.id === 'free5e');
         if (hadFree5e && !compendium.some((e) => e.id.startsWith('free5e-'))) {
@@ -357,6 +359,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       pastRef,
       futureRef,
       setHistoryCounts,
+      bumpUndoToken,
       syncFree5ePack,
     ]
   );

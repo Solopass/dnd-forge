@@ -175,6 +175,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     toasts: core.toasts,
     dismissToast: core.dismissToast,
     pushToast: core.pushToast,
+    /** Changes whenever the undo history does; a toast's Undo button shows only while its own value still matches. */
+    undoToken: core.undoToken,
     canUndo: core.historyCounts.past > 0,
     canRedo: core.historyCounts.future > 0,
     undo: core.undo,

@@ -5,16 +5,22 @@ interface ToastStackProps {
   toasts: ToastMessage[];
   suppressToasts: boolean;
   onDismiss: (id: string) => void;
+  /** The store's current `undoToken`: a toast offers Undo only while its own token still equals it. */
+  undoToken?: number;
+  onUndo?: () => void;
 }
 
 function ToastItem({
   toast,
   onDismiss,
   onFocusDismissNext,
+  onUndo,
 }: {
   toast: ToastMessage;
   onDismiss: (id: string) => void;
   onFocusDismissNext: (dismissedId: string) => void;
+  /** Set only while this toast's undo step is still the newest one. */
+  onUndo?: () => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const pausedRef = useRef(false);
@@ -51,9 +57,9 @@ function ToastItem({
     if (hovered || pausedRef.current) return;
     const timer = setTimeout(() => {
       onDismiss(toast.id);
-    }, 5000);
+    }, toast.undoToken !== undefined ? 8000 : 5000); // an Undo offer stays a little longer
     return () => clearTimeout(timer);
-  }, [toast.id, hovered, onDismiss]);
+  }, [toast.id, toast.undoToken, hovered, onDismiss]);
 
   return (
     <div
@@ -71,6 +77,20 @@ function ToastItem({
       }}
     >
       <span className="toast-text">{toast.text}</span>
+      {onUndo && (
+        <button
+          type="button"
+          className="btn toast-undo"
+          data-toast-undo
+          onClick={() => {
+            onFocusDismissNext(toast.id);
+            onDismiss(toast.id);
+            onUndo();
+          }}
+        >
+          Undo
+        </button>
+      )}
       <button
         type="button"
         className="btn toast-close"
@@ -86,7 +106,7 @@ function ToastItem({
   );
 }
 
-export function ToastStack({ toasts, suppressToasts, onDismiss }: ToastStackProps) {
+export function ToastStack({ toasts, suppressToasts, onDismiss, undoToken, onUndo }: ToastStackProps) {
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -129,6 +149,7 @@ export function ToastStack({ toasts, suppressToasts, onDismiss }: ToastStackProp
           toast={t}
           onDismiss={onDismiss}
           onFocusDismissNext={handleFocusDismissNext}
+          onUndo={onUndo && t.undoToken !== undefined && t.undoToken === undoToken ? onUndo : undefined}
         />
       ))}
     </div>

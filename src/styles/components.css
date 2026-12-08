@@ -283,6 +283,10 @@
 .turn-strip--mine .turn-strip__title { color: var(--accent-green); text-transform: uppercase; letter-spacing: 0.06em; }
 .turn-strip--other { padding-block: 3px; font-size: 12px; }
 .modal-dialog .turn-strip, dialog .turn-strip { margin: 0 0 8px; }
+
+/* Undo offer on a toast */
+.toast-card .toast-text { flex: 1 1 auto; min-width: 0; }
+.toast-undo { flex-shrink: 0; font-weight: 600; color: var(--accent-blue); border-color: var(--accent-blue); }
 .badge--danger { color: var(--accent-red); border-color: var(--accent-red); }
 .badge--warn { color: var(--accent-amber); border-color: var(--accent-amber-border); }
 

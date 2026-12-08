@@ -58,6 +58,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   const {
     persistEncounter,
     appendLog,
+    pushUndoToast,
+    encounterRef,
     encounter,
     rawChar,
     setPendingConcDc,
@@ -364,6 +366,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   const removeCombatant = useCallback(
     (combatantId: string) => {
+      const gone = encounterRef.current.combatants.find((c) => c.id === combatantId);
       persistEncounter((prev) => {
         const nextCombatants = prev.combatants.filter((c) => c.id !== combatantId);
         return {
@@ -373,17 +376,20 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         };
       });
       appendLog('Removed combatant from encounter.', 'info');
+      if (gone) pushUndoToast(`Removed ${gone.name} from the encounter.`);
     },
-    [persistEncounter, appendLog]
+    [persistEncounter, appendLog, pushUndoToast, encounterRef]
   );
 
   const dropConcentration = useCallback(
     (sourceId: string) => {
+      const held = encounterRef.current.activeEffects.find((e) => e.sourceCombatantId === sourceId && e.isConcentration);
       persistEncounter((prev) => dropConcentrationForCombatant(prev, sourceId, 'Dropped concentration'));
       setPendingConcDc(null);
       appendLog('Concentration dropped and linked summons dismissed.', 'warn');
+      if (held) pushUndoToast(`Dropped concentration on ${held.name}.`);
     },
-    [persistEncounter, appendLog]
+    [persistEncounter, appendLog, pushUndoToast, encounterRef]
   );
 
   const rollConcentrationSave = useCallback(
@@ -425,7 +431,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     });
     setPendingConcDc(null);
     appendLog('Reset encounter to Round 1 (kept PCs).', 'info');
-  }, [persistEncounter, appendLog]);
+    pushUndoToast('Encounter reset to Round 1 (monsters and effects cleared).');
+  }, [persistEncounter, appendLog, pushUndoToast]);
 
   const switchEncounter = useCallback(
     (encounterId: string) => {

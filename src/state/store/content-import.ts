@@ -21,7 +21,7 @@ import {
 } from '../../engine/compendium-dedupe';
 import { foldMagicVariants } from '../../engine/magic-variants';
 import { planEntityImport } from '../../engine/import-preview';
-import { getClassDefinition } from '../../engine/classes';
+import { buildClassIndex, getClassDefinition, withSyncedPools } from '../../engine/classes';
 import { buildCampaignPackExport, fetchPackFromGitHub, getStoredGithubPat, probeRepoAccess, pushFileToGitHubRepo, resolveCommitSha, toInstalledPack, tryFetchExistingManifest } from '../../engine/campaign-repo-sync';
 import {
   failureMessage,
@@ -135,7 +135,8 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         const ids = new Set(piped.accepted.map((e) => e.id));
         setCompendium((prev) => [...piped.accepted, ...prev.filter((e) => !ids.has(e.id))]);
       }
-      for (const ch of piped.characters) {
+      for (const imported of piped.characters) {
+        const ch = withSyncedPools(imported, packsLiveRef.current);
         await saveCharacter(ch);
         setCharacterList((prev) => (prev.some((p) => p.id === ch.id) ? prev : [...prev, ch]));
         setRawChar(ch);
@@ -237,7 +238,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   const importMarkdownHomebrew = useCallback(
     async (rawMarkdown: string) => {
       const byId = new Map(compendium.map((e) => [e.id, e]));
-      const piped = runImportPipeline(rawMarkdown, { name: 'pasted text', resolveEntity: (id) => byId.get(id), classLookup: getClassDefinition });
+      const piped = runImportPipeline(rawMarkdown, { name: 'pasted text', resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) });
       logPipelineIssues(piped);
       if (piped.accepted.length === 0 && piped.characters.length === 0) {
         appendLog(`Nothing was imported from the pasted text (${piped.rejected[0]?.reason ?? 'no entries found'}).`, 'warn');
@@ -278,7 +279,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     async (rawText: string, fileName?: string) => {
       try {
         const byId = new Map(compendium.map((e) => [e.id, e]));
-        const piped = runImportPipeline(rawText, { ...(fileName ? { name: fileName } : {}), resolveEntity: (id) => byId.get(id), classLookup: getClassDefinition });
+        const piped = runImportPipeline(rawText, { ...(fileName ? { name: fileName } : {}), resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) });
         logPipelineIssues(piped);
         const report = buildImportReport(piped);
 
@@ -524,7 +525,6 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
               await upsertCompendiumEntities(fetched.entities);
               await markOrphans(new Set([...keep, ...keptIds]), false);
             }
-            for (const ch of fetched.characters) await saveCharacter(ch);
             const record: InstalledPack = {
               ...toInstalledPack(fetched, cfg),
               ...(existing ? { installedAt: existing.installedAt } : {}),
@@ -534,6 +534,9 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             installed = record;
             await savePack(record);
             packsLiveRef.current = [...packsLiveRef.current.filter((p) => p.id !== record.id), record];
+            // spell slots and class pools, now that the pack's own classes are known
+            const packCharacters = fetched.characters.map((ch) => withSyncedPools(ch, packsLiveRef.current));
+            for (const ch of packCharacters) await saveCharacter(ch);
 
             const staleSet = new Set(toDelete);
             const updatedCompMap = new Map(
@@ -546,10 +549,10 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
               for (const e of fetched.entities) map.set(e.id, e);
               return Array.from(map.values());
             });
-            if (fetched.characters.length > 0) {
+            if (packCharacters.length > 0) {
               setCharacterList((prev) => {
                 const map = new Map(prev.map((c) => [c.id, c]));
-                for (const ch of fetched.characters) map.set(ch.id, ch);
+                for (const ch of packCharacters) map.set(ch.id, ch);
                 return Array.from(map.values());
               });
             }

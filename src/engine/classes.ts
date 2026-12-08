@@ -593,6 +593,19 @@ export function computeFixedMaxHp(
  * Syncs auto-managed class resource pools and hit dice pool when classes/levels change,
  * preserving user-added pools and keeping spent `current` counts clamped to new `max`.
  */
+/**
+ * A character with its automatic pools (spell slots, class and subclass resources) brought in line with its
+ * classes. The store does this on every sheet edit; an imported character needs it once before it is opened,
+ * or a caster shows no spell slots until the first edit.
+ */
+export function withSyncedPools(char: RawCharacterState, installedPacks: InstalledPack[] = []): RawCharacterState {
+  const abilities = Object.fromEntries(
+    (['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((k) => [k, char.baseAbilities[k] + (char.bonusAbilities?.[k] ?? 0)])
+  ) as Record<AbilityKey, number>;
+  const withClassPools = syncClassResourcePools(char.classes, char.resources, abilities, installedPacks, char.ruleset);
+  return { ...char, resources: syncSpellSlotPools(char.classes, withClassPools, char.ruleset) };
+}
+
 export function syncClassResourcePools(
   classes: ClassLevel[],
   existingPools: ResourcePool[],

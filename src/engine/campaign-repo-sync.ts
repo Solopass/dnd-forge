@@ -446,6 +446,7 @@ async function materializePack(input: MaterializeInput): Promise<FetchedPack> {
     packVersion: manifest.version,
     packRef: ref,
     requires: manifest.requires,
+    ...(manifest.classes ? { classes: manifest.classes } : {}),
     ...(input.installedPackIds ? { installedPackIds: input.installedPackIds } : {}),
     ...(input.resolveEntity ? { resolveEntity: input.resolveEntity } : {}),
     sourceLabel,

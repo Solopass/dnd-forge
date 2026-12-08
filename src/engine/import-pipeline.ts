@@ -1,6 +1,8 @@
 import type { RawCharacterState } from '../types/character';
 import type { CompendiumEntity, ItemCategory } from '../types/compendium';
 import type { Ruleset } from '../types/core';
+import type { PackClassDef } from '../types/pack';
+import { buildClassIndex, getClassDefinition } from './classes';
 import { adapt5eToolsPayload } from './five-tools-adapter';
 import { isFree5eIndexPage, parseFree5eMarkdownBatch } from './free5e-parser';
 import { parseHomebrewMarkdownBlock } from './statblock-parser';
@@ -716,6 +718,8 @@ export interface PackFilesInput {
   installedPackIds?: ReadonlySet<string>;
   /** Looks up entities already stored (the compendium) for character references. */
   resolveEntity?: (id: string) => CompendiumEntity | undefined;
+  /** The pack's own classes (`classes` in pack.json): its characters read hit die, slot progression and casting ability from them. */
+  classes?: readonly PackClassDef[];
   contentPaths: readonly string[];
   characterPaths: readonly string[];
   categoryHints?: Readonly<Record<string, ItemCategory>>;
@@ -816,7 +820,10 @@ export async function processPackFiles(input: PackFilesInput): Promise<PackFiles
     missingByPack.set(owner, (missingByPack.get(owner) ?? 0) + 1);
     return true;
   };
-  const charOpts = { resolveEntity, quietMissing };
+  // A pack character's class comes from the pack's own classes first, then the built-in ones.
+  const classIndex = buildClassIndex(input.classes?.length ? [{ id: input.packId, name: input.packId, version: '', repo: '', ref: '', installedAt: '', classes: [...input.classes] }] : []);
+  const classLookup: ClassLookup = (className) => getClassDefinition(className, classIndex);
+  const charOpts = { resolveEntity, quietMissing, classLookup };
 
   const charResults: PipelineResult[] = [];
   const takeCharacters = (r: PipelineResult) => {
@@ -884,6 +891,7 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
   const manifestWarnings: string[] = [];
   /** Resource pool ids the pack's own classes and subclasses define. */
   const declaredPools: string[] = [];
+  let packClasses: PackClassDef[] | undefined;
   const parseJsonFile = (path: string): unknown => {
     try {
       return JSON.parse((files[path] ?? '').replace(/^﻿/, '')) as unknown;
@@ -906,6 +914,7 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
         content = parsed.manifest.content;
         requires = parsed.manifest.requires;
         characterPatterns = parsed.manifest.characters;
+        packClasses = parsed.manifest.classes;
         for (const owner of [...(parsed.manifest.classes ?? []), ...(parsed.manifest.subclasses ?? [])]) {
           for (const rule of owner.resourcePools ?? []) declaredPools.push(rule.id);
         }
@@ -951,6 +960,7 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
     packId,
     sourceLabel,
     requires,
+    ...(packClasses ? { classes: packClasses } : {}),
     ...(ruleset ? { defaultRuleset: ruleset } : {}),
     contentPaths: expand(content, 'content'),
     characterPaths: expand(characterPatterns, 'characters'),

@@ -136,6 +136,8 @@ Entries in `equipment`, `features` and `spells` are entity ids. They are resolve
 2. packs listed in `requires` that are installed,
 3. the rest of the compendium (SRD, other packs).
 
+A class named in `classes` may be one of the pack's own classes (see Classes below) or a built-in one: the character takes its slot progression and spellcasting ability from it, so `casterProgression` need not be written in the file. Spell slots and class resource pools are filled in when the character is imported.
+
 A reference that cannot be resolved is skipped with a warning. A reference into a `requires` pack that is not installed is skipped and reported once per pack ("Required pack ... is not installed").
 
 ## Images

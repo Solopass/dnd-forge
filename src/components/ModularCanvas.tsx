@@ -77,6 +77,8 @@ interface ModularCanvasProps {
   miniVttNode: ReactNode;
   descriptionNode?: ReactNode;
   companionsNode?: ReactNode;
+  /** "Concentrating: <spell>" chip, built once in panels.tsx. */
+  concentrationNode?: ReactNode;
   tableToolsNode?: ReactNode;
   consoleLines: Array<{ id: string; text: string; tone: string }>;
   isPlayerRole?: boolean;
@@ -134,6 +136,7 @@ export function ModularCanvas({
   miniVttNode,
   descriptionNode,
   companionsNode,
+  concentrationNode,
   tableToolsNode,
   consoleLines,
   isPlayerRole = false,
@@ -543,6 +546,7 @@ export function ModularCanvas({
                   {m === 'disadvantage' ? 'DIS' : m === 'advantage' ? 'ADV' : 'FLAT'}
                 </button>
               ))}
+              {concentrationNode}
               <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
               <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />
               {flankingRule !== 'off' && (

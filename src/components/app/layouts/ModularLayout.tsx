@@ -20,6 +20,7 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
     combatDrawerNode,
     descriptionNode,
     companionsNode,
+    concentrationChipNode,
     tableToolsNode,
     sharedBattlemapProps,
     triggerActivity,
@@ -71,6 +72,7 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         combatDrawerNode={combatDrawerNode}
         descriptionNode={descriptionNode}
         companionsNode={companionsNode}
+        concentrationNode={concentrationChipNode}
         tableToolsNode={tableToolsNode}
         miniVttNode={
           <Suspense fallback={null}>

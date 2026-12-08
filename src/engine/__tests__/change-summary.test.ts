@@ -33,14 +33,14 @@ describe('summarizeRest', () => {
       'Ended: Mage Armor',
       'Death saves cleared',
     ]);
-    expect(s.headline).toBe('Long rest: +14 HP, 5 spell slots, 1 pool refilled, exhaustion -1, Mage Armor ended.');
+    expect(s.headline).toBe('Long rest: +14 HP, 5 spell slots back, 1 pool refilled, exhaustion -1, Mage Armor ended.');
   });
 
   it('a short rest gives back short-rest pools and pact slots only', () => {
     const before = hurtCaster();
     const s = summarizeRest(before, applyRestRecovery(before, 'short_rest'), 'short_rest');
     expect(s.lines).toEqual(['Second Wind 0 → 1', 'Pact Magic 0 → 2', 'Death saves cleared']);
-    expect(s.headline).toBe('Short rest: 2 spell slots, 1 pool refilled.');
+    expect(s.headline).toBe('Short rest: 2 spell slots back, 1 pool refilled.');
   });
 
   it('says so when there was nothing to regain', () => {

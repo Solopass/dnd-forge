@@ -41,7 +41,7 @@ export function summarizeRest(
     if (pool.isAutoSpellSlot) slotsBack += pool.current - was.current;
     else poolsBack += 1;
   }
-  if (slotsBack > 0) short.push(plural(slotsBack, 'spell slot'));
+  if (slotsBack > 0) short.push(`${plural(slotsBack, 'spell slot')} back`);
   if (poolsBack > 0) short.push(`${plural(poolsBack, 'pool')} refilled`);
 
   if (after.exhaustion < before.exhaustion) {

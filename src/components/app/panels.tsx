@@ -469,6 +469,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     vitalsNode,
     descriptionNode,
     companionsNode,
+    concentrationChipNode,
     tableToolsNode,
     actionBoardNode,
     combatDrawerNode,

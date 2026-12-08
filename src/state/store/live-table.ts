@@ -980,7 +980,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     if (!session || session.getState().role !== 'player' || !active || active.id !== core.claimedTokenId) return;
     session.broadcast({ type: 'turn_done', senderId: session.senderId, senderName: rawChar.name, combatantId: active.id });
     appendLog(`You ended ${active.name}'s turn.`, 'info');
-  }, [rawChar.name, appendLog]);
+    // claimedTokenId is a dependency: without it the callback kept the value from before the claim and never sent
+  }, [rawChar.name, appendLog, core.claimedTokenId]);
 
   const sendRollRequestToPeers = useCallback(
     (label: string, kind: 'check' | 'save', abilityOrSkill: string, dc?: number) => {

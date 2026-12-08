@@ -1,3 +1,4 @@
+import { spellDcLabel } from '../engine/spell-dc-label';
 import { lazy, Suspense, useState } from 'react';
 import { ResolvedCharacterSheet, WildShapeForm } from '../types/character';
 import { AbilityKey, RecoveryTrigger, SkillKey, STANDARD_CONDITIONS } from '../types/core';
@@ -218,7 +219,7 @@ export function VitalsColumn({
               </span>
               <span className="stat-tile-val tabular">
                 {sheet.spellcasting.primaryAbility
-                  ? sheet.spellcasting.saveDc.final
+                  ? <span title={spellDcLabel(sheet.spellcasting).title || undefined}>{spellDcLabel(sheet.spellcasting).text}</span>
                   : `+${sheet.proficiencyBonus.final}`}
               </span>
             </div>

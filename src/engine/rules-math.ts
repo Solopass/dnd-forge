@@ -957,6 +957,19 @@ export function computeCharacterSheet(
   if (spellDcItemBonus !== 0) {
     spellDcMods.push({ id: 'spell-dc-item', source: 'Items & Features', value: spellDcItemBonus });
   }
+  // One spell DC per casting ability (Cleric / Wizard has two); empty unless the sheet has two or more abilities.
+  const dcByAbility = (): { ability: AbilityKey; classNames: string[]; dc: number }[] => {
+    const rows: { ability: AbilityKey; classNames: string[]; dc: number }[] = [];
+    const modsTotal = spellDcMods.reduce((sum, m) => sum + m.value, 0);
+    for (const c of raw.classes) {
+      const ability = castingAbilityOf(c);
+      if (!ability) continue;
+      const row = rows.find((r) => r.ability === ability);
+      if (row) row.classNames.push(c.className);
+      else rows.push({ ability, classNames: [c.className], dc: 8 + profStat.final + abilityModifiers[ability] + modsTotal });
+    }
+    return rows.length >= 2 ? rows : [];
+  };
   const spellAttackMods: StatModifier[] = [...spellExhaustionMods];
   if (spellAttackItemBonus !== 0) {
     spellAttackMods.push({ id: 'spell-attack-item', source: 'Items & Features', value: spellAttackItemBonus });
@@ -1044,6 +1057,7 @@ export function computeCharacterSheet(
         spellAttackMods,
         raw.overrides.spellAttackBonus
       ),
+      dcByAbility: dcByAbility(),
       preparedCount,
       maxPrepared,
       knownCount,

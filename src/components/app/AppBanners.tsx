@@ -1,3 +1,4 @@
+import { spellDcLabel } from '../../engine/spell-dc-label';
 import { acBreakdownText, activeSpellEffectNotes } from '../../engine/spell-effects';
 import { ShieldIcon } from '../Icons';
 import { evaluateDiceExpression } from '../../engine/dice';
@@ -157,7 +158,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
               </span>
               <span className="stat-tile-val tabular">
                 {store.resolvedSheet.spellcasting.primaryAbility
-                  ? store.resolvedSheet.spellcasting.saveDc.final
+                  ? <span title={spellDcLabel(store.resolvedSheet.spellcasting).title || undefined}>{spellDcLabel(store.resolvedSheet.spellcasting).text}</span>
                   : `+${store.resolvedSheet.proficiencyBonus.final}`}
               </span>
             </div>

@@ -1,3 +1,4 @@
+import { spellDcLabel } from '../engine/spell-dc-label';
 import { acBreakdownText, activeSpellEffectNotes } from '../engine/spell-effects';
 import { lazy, ReactNode, Suspense, useRef, useState } from 'react';
 import {
@@ -599,7 +600,7 @@ export function ModularCanvas({
           <div className="forge-stack">
             <div className="forge-row-between wrap gap-2">
               <div className="pill-row tabular">
-                <span className="badge">Save DC {sheet.spellcasting.saveDc.final}</span>
+                <span className="badge" title={spellDcLabel(sheet.spellcasting).title || undefined}>Save DC {spellDcLabel(sheet.spellcasting).text}</span>
                 <span className="badge">Atk +{sheet.spellcasting.attackBonus.final}</span>
               </div>
               {onOpenCompendium && (

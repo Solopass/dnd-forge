@@ -219,6 +219,8 @@ export interface ResolvedCharacterSheet {
     effectiveCasterLevel: number;
     saveDc: OverridableStat<number>;
     attackBonus: OverridableStat<number>;
+    /** Spell DC per casting ability, only when the sheet has two or more (multiclass casters); otherwise empty. */
+    dcByAbility: { ability: AbilityKey; classNames: string[]; dc: number }[];
     preparedCount: number;
     maxPrepared: number | null;
     /** Leveled spells on the sheet (not always-prepared) and the class "spells known" limit (2014 bard, ranger, sorcerer, warlock). */

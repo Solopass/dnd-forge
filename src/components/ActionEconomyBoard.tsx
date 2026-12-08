@@ -1,3 +1,4 @@
+import { spellDcLabel } from '../engine/spell-dc-label';
 import { handleRovingKeys } from '../lib/roving-keys';
 import { ReactNode, useEffect, useState } from 'react';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
@@ -531,7 +532,7 @@ export function ActionEconomyBoard({
             <div className="card-header">
               <div className="forge-section-label">SPELLCASTING</div>
               <div className="pill-row tabular">
-                <span className="badge">Save DC {sheet.spellcasting.saveDc.final}</span>
+                <span className="badge" title={spellDcLabel(sheet.spellcasting).title || undefined}>Save DC {spellDcLabel(sheet.spellcasting).text}</span>
                 <span className="badge">Atk +{sheet.spellcasting.attackBonus.final}</span>
                 <span
                   className="badge"

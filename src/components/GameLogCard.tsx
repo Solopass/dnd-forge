@@ -8,19 +8,22 @@ interface GameLogCardProps {
   /** 'dm_hidden': only the DM sees it. */
   dmOnly?: boolean;
   whisper?: boolean;
+  /** One row with no notes: the pinned "last roll" in the console bar. */
+  compact?: boolean;
 }
 
 /**
  * One roll as a card: the d20 dice (a die thrown away on advantage / disadvantage is struck through),
  * the total, hit or miss, damage, and short notes. Crit and fumble get their own colour (CSS classes).
  */
-export function GameLogCard({ card, who, time, dmOnly, whisper }: GameLogCardProps) {
+export function GameLogCard({ card, who, time, dmOnly, whisper, compact }: GameLogCardProps) {
   const cls = [
     'game-log-card',
     card.crit ? 'game-log-card--crit' : '',
     card.fumble ? 'game-log-card--fumble' : '',
     dmOnly ? 'game-log-card--dm-only' : '',
     whisper ? 'game-log-card--whisper' : '',
+    compact ? 'game-log-card--compact' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -68,7 +71,7 @@ export function GameLogCard({ card, who, time, dmOnly, whisper }: GameLogCardPro
           </span>
         ))}
       </div>
-      {card.notes && card.notes.length > 0 && <div className="game-log-card__notes">{card.notes.join(' · ')}</div>}
+      {!compact && card.notes && card.notes.length > 0 && <div className="game-log-card__notes">{card.notes.join(' · ')}</div>}
     </div>
   );
 }

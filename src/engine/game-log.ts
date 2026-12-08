@@ -103,6 +103,17 @@ export function rollCardText(card: RollCard): string {
   return parts.length > 1 ? `${parts[0]} — ${parts.slice(1).join(', ')}` : parts[0]!;
 }
 
+/**
+ * The roll to keep in view: the newest line of a newest-first list that carries a roll card. With `ownOnly`
+ * (the default) rolls received from other players are skipped, so the pin shows what this browser last rolled.
+ */
+export function lastRollLine<T extends { card?: RollCard; remote?: boolean; kind?: string }>(
+  lines: readonly T[],
+  ownOnly = true
+): T | undefined {
+  return lines.find((l) => Boolean(l.card) && (l.kind === undefined || l.kind === 'roll') && (!ownOnly || !l.remote));
+}
+
 /** Keeps the newest `max` lines of a newest-first list. */
 export function capLog<T>(list: readonly T[], max = LOG_UI_LIMIT): T[] {
   return list.length <= max ? [...list] : list.slice(0, max);

@@ -24,7 +24,7 @@ import { getQualitativeHealthLabel } from '../engine/dm-tools';
 import { evaluateEncounterDifficulty } from '../engine/encounter-math';
 import { ConsoleLine } from '../state/useSheetStore';
 import { GameLogCard } from './GameLogCard';
-import { matchesLogFilter, type GameLogFilter } from '../engine/game-log';
+import { lastRollLine, matchesLogFilter, type GameLogFilter } from '../engine/game-log';
 import { DiceIcon } from './Icons';
 import { ModalDialog } from './ModalDialog';
 import { AiProposalsStrip } from './AiProposalsStrip';
@@ -1562,6 +1562,9 @@ export function StatusConsole({
   const [toDm, setToDm] = useState(false);
   const [toSeat, setToSeat] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // the pinned last roll the user closed; the next roll has a new id and shows again
+  const [hiddenPinId, setHiddenPinId] = useState<string | null>(null);
+  const pinned = lastRollLine(lines);
 
   const loadOlder = async () => {
     if (loadingOlder) return;
@@ -1642,6 +1645,16 @@ export function StatusConsole({
             d20 Dis
           </button>
         </div>
+
+        {pinned?.card && pinned.id !== hiddenPinId && (
+          <div className="status-console-pin" data-last-roll={pinned.id} role="group" aria-label="Last roll">
+            <span className="forge-label combat-drawer__label">LAST ROLL</span>
+            <GameLogCard card={pinned.card} time={pinned.timestamp} dmOnly={pinned.visibility === 'dm_hidden'} compact />
+            <button type="button" className="btn status-console-pin__close" aria-label="Hide last roll" onClick={() => setHiddenPinId(pinned.id)}>
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="forge-row">
           <button type="button" className="btn" onClick={onClearLog}>

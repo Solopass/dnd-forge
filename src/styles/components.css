@@ -502,6 +502,12 @@
   font-size: 11px;
 }
 
+/* The last roll, pinned in the console bar so it stays in view when the log scrolls or is collapsed */
+.status-console-pin { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.status-console-pin__close { padding: 0 6px; line-height: 1.4; }
+.game-log-card--compact { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 1px 8px; min-width: 0; }
+.game-log-card--compact .game-log-card__meta { display: none; }
+
 /* Table tools panel and macro bar */
 .table-tools__vis { min-width: 220px; }
 .table-tools__text { width: 100%; min-height: 8rem; font-family: inherit; resize: vertical; }

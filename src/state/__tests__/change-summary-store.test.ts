@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { act } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { setupStore, useFreshDatabase } from './storeHarness';
+
+useFreshDatabase();
+
+describe('Rest and level-up summaries', () => {
+  it('a long rest logs what came back and offers Undo, which puts the damage back', async () => {
+    const h = await setupStore();
+    const max = h.result.current.rawChar.hp.max;
+    await act(async () => h.result.current.adjustHp(-30)); // more than any temporary HP on the demo sheet
+    const hurt = h.result.current.rawChar.hp.current;
+    expect(hurt).toBeLessThan(max);
+
+    await act(async () => h.result.current.takeRest('long_rest'));
+    expect(h.result.current.rawChar.hp.current).toBe(max);
+    const line = h.result.current.consoleLines.find((l) => l.text.startsWith('Completed Long Rest'))!;
+    expect(line.text).toContain(`HP ${hurt} → ${max} (+${max - hurt})`);
+
+    const offers = h.result.current.toasts.filter((t) => t.undoToken !== undefined);
+    expect(offers).toHaveLength(1);
+    expect(offers[0]!.text.startsWith(`Long rest: +${max - hurt} HP`)).toBe(true);
+    expect(offers[0]!.undoToken).toBe(h.result.current.undoToken);
+
+    await act(async () => h.result.current.undo());
+    expect(h.result.current.rawChar.hp.current).toBe(hurt);
+  });
+
+  it('a rest with nothing to regain says so', async () => {
+    const h = await setupStore();
+    await act(async () => h.result.current.takeRest('long_rest'));
+    await act(async () => h.result.current.takeRest('long_rest'));
+    expect(h.result.current.consoleLines[0]!.text).toBe('Completed Long Rest: nothing to regain.');
+    expect(h.result.current.toasts[0]!.text).toBe('Long rest: nothing to regain.');
+  });
+
+  it('a level-up says what was gained and can be undone from the toast', async () => {
+    const h = await setupStore();
+    const cls = h.result.current.rawChar.classes[0]!;
+    const maxBefore = h.result.current.rawChar.hp.max;
+    await act(async () =>
+      h.result.current.applyLevelUpPlan({
+        className: cls.className,
+        hitDie: cls.hitDie,
+        casterProgression: cls.casterProgression,
+        hpGain: 6,
+      })
+    );
+    const after = h.result.current.rawChar;
+    expect(after.classes[0]!.level).toBe(cls.level + 1);
+    const line = h.result.current.consoleLines.find((l) => l.text.startsWith(`Leveled up ${cls.className}`))!;
+    expect(line.text).toContain(`${cls.className} ${cls.level} → ${cls.level + 1}`);
+    expect(line.text).toContain(`Max HP ${maxBefore} → ${maxBefore + 6} (+6)`);
+
+    const offer = h.result.current.toasts.find((t) => t.undoToken !== undefined)!;
+    expect(offer.text).toContain(`${cls.className} ${cls.level + 1}`);
+    expect(offer.text).toContain('+6 HP');
+    expect(offer.undoToken).toBe(h.result.current.undoToken);
+
+    await act(async () => h.result.current.undo());
+    expect(h.result.current.rawChar.classes[0]!.level).toBe(cls.level);
+    expect(h.result.current.rawChar.hp.max).toBe(maxBefore);
+  });
+});

@@ -17,7 +17,9 @@ import {
   getClassDefinition,
   NewCharacterPresetInput,
   planSrdClassFeatures,
+  withSyncedPools,
 } from '../../engine/classes';
+import { summarizeLevelUp, summarizeRest } from '../../engine/change-summary';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
 import { playTableSound } from '../../engine/sound';
 import { db, saveCharacter } from '../../storage/db';
@@ -599,14 +601,13 @@ export function useCharacterActions(core: StoreCore) {
           ),
         }));
       }
-      appendLog(
-        restType === 'long_rest'
-          ? 'Completed Long Rest: restored full HP, spell slots, long-rest pools, and reduced exhaustion.'
-          : 'Completed Short Rest: restored short-rest & Pact Magic pools.',
-        'info'
-      );
+      // what the rest really gave back (hit dice spent in the Short Rest dialog have their own roll card)
+      const summary = summarizeRest(curChar, nextChar, restType);
+      const label = restType === 'long_rest' ? 'Completed Long Rest' : 'Completed Short Rest';
+      appendLog(`${label}: ${summary.lines.length > 0 ? summary.lines.join(' · ') : 'nothing to regain'}.`, 'info');
+      pushUndoToast(summary.headline);
     },
-    [rawChar, rawCharRef, persistCharacter, persistEncounter, appendLog]
+    [rawChar, rawCharRef, persistCharacter, persistEncounter, appendLog, pushUndoToast]
   );
 
   const spendHitDie = useCallback(() => {
@@ -935,7 +936,7 @@ export function useCharacterActions(core: StoreCore) {
         [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...effectiveCompendium].map((e) => [e.id, e])
       );
 
-      persistCharacter((prev) => {
+      const buildNext = (prev: RawCharacterState): RawCharacterState => {
         const exists = prev.classes.some(
           (c) => c.className.toLowerCase() === input.className.toLowerCase()
         );
@@ -1063,9 +1064,13 @@ export function useCharacterActions(core: StoreCore) {
           hp: nextHp,
           items: [...prev.items.filter((i) => !removedFeatureIds.has(i.id)), ...additions],
         };
-      });
+      };
 
       const curChar = rawCharRef.current ?? rawChar;
+      // worked out on the sheet as it is now, with the automatic pools in line, so new slots and class resources show
+      const summary = summarizeLevelUp(withSyncedPools(curChar, core.packs), withSyncedPools(buildNext(curChar), core.packs));
+      persistCharacter(buildNext);
+
       const hpDelta = Math.max(1, Math.round(input.hpGain));
       const nextMax = curChar.hp.max + hpDelta;
       const nextCurrent = Math.min(nextMax, curChar.hp.current + hpDelta);
@@ -1076,10 +1081,10 @@ export function useCharacterActions(core: StoreCore) {
         ),
       }));
 
-      appendLog(`Leveled up ${input.className} (+${hpDelta} HP).`, 'info');
-      pushToast(`${rawChar.name}: ${input.className} level up (+${hpDelta} HP)!`, 'info');
+      appendLog(`Leveled up ${input.className}: ${summary.lines.join(' · ')}.`, 'info');
+      pushUndoToast(summary.headline);
     },
-    [rawChar, rawCharRef, persistCharacter, persistEncounter, appendLog, pushToast, effectiveCompendium, core.packs]
+    [rawChar, rawCharRef, persistCharacter, persistEncounter, appendLog, pushUndoToast, effectiveCompendium, core.packs]
   );
 
   const setCharacterAvatar = useCallback(

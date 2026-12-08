@@ -526,6 +526,15 @@ export function spellListClassSet(classNames: string[], index: ClassIndex = BUIL
   return out;
 }
 
+/** Level at which a class picks its subclass: SRD 5.1 Cleric, Sorcerer and Warlock at 1, Druid and Wizard at 2, the rest at 3; SRD 5.2 and pack / Free5e classes at 3. */
+export function subclassLevelFor(className: string, ruleset: Ruleset): number {
+  if (ruleset === '2024') return 3;
+  const key = className.trim().toLowerCase();
+  if (key === 'cleric' || key === 'sorcerer' || key === 'warlock') return 1;
+  if (key === 'druid' || key === 'wizard') return 2;
+  return 3;
+}
+
 export function getSubclassPresets(className: string, index: ClassIndex = BUILTIN_CLASS_INDEX): SubclassPreset[] {
   return getClassDefinition(className, index)?.subclassPresets ?? [];
 }

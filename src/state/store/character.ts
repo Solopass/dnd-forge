@@ -80,6 +80,9 @@ export function useCharacterActions(core: StoreCore) {
         `Created Lvl ${input.level} ${input.speciesName} ${input.className} "${fresh.name}".`,
         'info'
       );
+      if (input.name === `${input.speciesName} ${input.className}`) {
+        appendLog(`No name was typed, so the character was named "${fresh.name}". Rename it in Build / Stats.`, 'info');
+      }
     },
     [appendLog, effectiveCompendium, core.packs]
   );

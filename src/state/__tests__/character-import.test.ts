@@ -138,3 +138,23 @@ describe('a new level hands out its hit die and spell slot at once', () => {
     expect(pool(h, 'spell_slot_1')).toMatchObject({ current: 1, max: 3 });
   });
 });
+
+describe('new character without a typed name', () => {
+  it('is named "<Species> <Class>" and the console says so; a typed name gets no such line', async () => {
+    const h = await setupStore();
+    await act(async () => {
+      await h.result.current.createCharacterFromPreset({
+        name: 'Half-Orc Barbarian', className: 'Barbarian', level: 1, speciesName: 'Half-Orc', backgroundName: 'Outlander', ruleset: '2024',
+        baseAbilities: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
+      });
+    });
+    expect(logTexts(h).join('\n')).toMatch(/No name was typed, so the character was named "Half-Orc Barbarian"/);
+    await act(async () => {
+      await h.result.current.createCharacterFromPreset({
+        name: 'Grog', className: 'Barbarian', level: 1, speciesName: 'Half-Orc', backgroundName: 'Outlander', ruleset: '2024',
+        baseAbilities: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 },
+      });
+    });
+    expect(logTexts(h).join('\n').match(/No name was typed/g)?.length).toBe(1);
+  });
+});

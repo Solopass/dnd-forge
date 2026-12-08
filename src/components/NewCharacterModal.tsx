@@ -4,6 +4,7 @@ import {
   buildClassIndex,
   getClassDefinition,
   getSubclassPresets,
+  subclassLevelFor,
   listClassDefinitions,
   NewCharacterPresetInput,
   previewStartingKit,
@@ -331,7 +332,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
                   value={subclassName}
                   onChange={(e) => setSubclassName(e.target.value)}
                 >
-                  <option value="">None / Choose at Lvl 3</option>
+                  <option value="">{`None / Choose at Lvl ${subclassLevelFor(className, ruleset)}`}</option>
                   {subclasses.map((sc) => (
                     <option key={sc.name} value={sc.name}>
                       {sc.name}

@@ -146,6 +146,9 @@ export function TopBar({ store, ui }: AppSectionProps) {
             >
               Party ({store.characterList.length})
             </button>
+            <button type="button" className="btn btn-brand" onClick={() => setNewCharOpen(true)} title="Create a new character">
+              + New
+            </button>
             <button
               type="button"
               className="btn btn-primary"

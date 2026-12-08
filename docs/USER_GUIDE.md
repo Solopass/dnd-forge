@@ -90,6 +90,10 @@ The combat drawer (section 6) sits beside the stage.
 
 The bar at the bottom is the status console: a log of rolls and actions (it is where the app reports feedback instead of pop-up alerts), with a size control (normal, expanded, collapsed), a Clear button, quick dice buttons (d4, d6, d8, d10, d12, d20, d100) and a **Dice tray** field that takes expressions such as `2d6+4`, `4d6kh3`, `1d20+9`. Toasts appear briefly for important results.
 
+**Last roll.** Your newest roll stays pinned in the console's top bar (label, total, hit or miss, damage), so it is still there when the log scrolls on or the console is collapsed. Rolls from other players do not replace it. The × hides it until your next roll.
+
+**Undo on a toast.** After something is removed or changed in bulk, the toast names it and has an **Undo** button: removing an item or spell from the sheet, removing a companion, removing a combatant, resetting an encounter, dropping concentration, a short or long rest, and a level-up. The button is there only while that change is still the newest one; after any later change use the header's Undo button (or Ctrl+Z) as before. Toasts are hidden while a dialog is open.
+
 The dice box only rolls dice math (`1d20+5`, `2d6+3`, `4d6kh3`). Anything else is refused with a line in the console, not rolled as 0. On a phone the console rows wrap, so Send and the dice buttons stay on screen.
 
 The console is also the shared **game log**:
@@ -158,10 +162,13 @@ The vitals column (or the "HP, AC, Init & Speed" block) holds:
 - **Short Rest** opens a dialog to spend hit dice: choose how many, it rolls them and adds your Constitution modifier. Pact Magic slots return on a short rest.
 - **Spend Hit Die** is the quick single-die version.
 - **Long Rest** restores full HP, spell slots, long-rest resource pools, and reduces exhaustion by one.
+- **What you got back.** After a rest the status console lists what really changed ("HP 4 → 18 (+14) · 1st-Level Slots 1 → 4 · Exhaustion 2 → 1", or "nothing to regain") and a toast gives the short version with **Undo**. Hit dice spent in the Short Rest dialog show as their own roll card.
 
 ### Level up
 
 If a level gives a pick (a fighting style, Expertise, an invocation...) and you leave it empty, the first click on Apply only points at it; the button then reads **Apply anyway** and a second click levels up without it.
+
+After you apply a level, the status console lists what was gained (class and level, max HP, ability scores, new features and spells by name, new or bigger spell slots and class pools, Expertise) and a toast gives the short version with **Undo**.
 
 **Level Up** opens a wizard: pick the class to advance (or a new class to multiclass), optionally auto-add matching SRD subclass features and domain/oath spells, take an Ability Score Improvement (+2 to one score or +1/+1) or a feat (searchable list), and choose new spells from the class list. A **Class choices** block shows what the new level grants (for example Metamagic for a Sorcerer, a Fighting Style for a Fighter, invocations for a Warlock, Expertise for a Rogue or Bard) with an "n / m chosen" count; picks are added to the sheet, and Expertise doubles the proficiency bonus of the chosen skill. The numbers follow the SRD class text, and the 2014 and 2024 rules differ (Sorcerer Metamagic is 2 at level 3 then +1, +1 in 2014, but 2 at level 2 then +2, +2 in 2024). Battle Master maneuvers are not in the SRD and are not offered. The spell picker shows **Cantrips**, **Known** (2014 bard, ranger, sorcerer, warlock) and **Prepared** counts against the class limit and warns when a pick goes over; the sheet's Spellcasting header shows the same counts. The class feature buttons list only features of the class you are levelling and of the sheet's ruleset (a 2014 Cleric no longer sees Paladin or 2024 features); the **All classes** switch on that card shows everything again. Spell picks are filtered by class: spells with no class information only appear when "All classes" is ticked. The Artificer is not in the SRD and has no spell list unless you add one as content.
 
@@ -174,7 +181,7 @@ The center column is the actions board with tabs **Actions**, **Spells**, **Inve
 - **Slots and upcasting:** casting a leveled spell spends a slot; choose the slot level to upcast (the extra dice are added). **Ritual** casts a ritual spell without spending a slot. Pact slots are listed separately (short-rest recovery). The Spells tab can show all known or prepared only.
 - **Class buttons (riders):** feats, class features and spells can carry a button that adds to your attacks while it is on: Bless (+1d4 to the attack roll), Rage (the damage bonus for your Barbarian level, melee weapon attacks only, shown on the button: +2, +3 or +4), Sneak Attack (the dice for your Rogue level), Hex and Hunter's Mark (+1d6 damage), and anything a content pack adds. A button shows when the sheet has that feature or spell (a Barbarian, Rogue or Paladin always has theirs). Sneak Attack only counts for finesse or ranged weapons, and it switches itself off after an attack roll that used it, so turn it back on when a new turn gives you a fresh chance. Divine Smite (the 2014 feature) is a button with a slot level selector that spends the slot and rolls the damage (2d8, +1d8 per slot level above 1st, at most 5d8). The 2024 Divine Smite is a spell: cast it from the Spells tab. A thrown weapon counts as a melee attack, and a rider's damage type is only a note on the roll card (the damage keeps the weapon's type). Features already on a saved sheet show "Update available" so they pick up their button data; the buttons for Rage, Sneak Attack, Bless and Smite keep working without the update.
 - **Spell effect buttons:** next to the class buttons, a spell on your sheet that changes your AC gets its own button: Shield of Faith (+2 AC), Shield (+5 AC), Haste (+2 AC), Mage Armor (AC 13 + DEX with no armor), Barkskin (AC at least 16, or 17 on the 2024 rules), and pack or homebrew spells that carry modifiers. Click it when the spell is on you and again when it ends; a long rest switches every effect off. While it is on, the AC tile changes and the AC breakdown names the spell ("+ 2 (Shield of Faith)"). The button does not cast the spell or spend a slot, and there is no button for a spell someone else cast on you unless the spell is on your own sheet.
-- **Concentration:** concentration spells are marked, and in combat an active concentration effect can be dropped; taking damage while concentrating prompts a Constitution save DC (see section 6). Rolling a Constitution save from the Saves list that meets the pending DC clears the concentration banner too; a failed one leaves it so you can drop concentration.
+- **Concentration:** concentration spells are marked, and in combat an active concentration effect can be dropped; taking damage while concentrating prompts a Constitution save DC (see section 6). Rolling a Constitution save from the Saves list that meets the pending DC clears the concentration banner too; a failed one leaves it so you can drop concentration. While you concentrate, a **Concentrating: <spell>** chip sits next to the class buttons on the Actions board in all three layouts (hover it to see who the spell is on); its × drops concentration. On a Live Table a spell you cast with no target is only known to your own browser, so the chip can disappear when the DM's next update arrives.
 - **Class resources follow the ruleset:** a 2024 sheet gets the 2024 numbers (Channel Divinity 2/3/4 for a Cleric and 2/3 for a Paladin, Wild Shape 2/3/4, Second Wind 2/3/4, 6 rages at Barbarian 20, and Paladin and Ranger spell slots from level 1). A 2024 sheet made before v1.57 picks them up the next time it is saved; uses already spent stay spent.
 - **Weapon Mastery:** under the 2024 ruleset, Mastery badges and Graze/Topple effects apply in combat.
 - **Macros:** the Actions tab starts with a **Macros** card: buttons for rolls you make often. **+ Macro** takes a name and dice math (`3d6`, `1d20+7`, `2d6+1d4+3`, `4d6kh3`); each button rolls that expression through the normal dice path, so it makes a roll card in the game log (and follows your roll mode). **x** removes a macro. Macros are saved with the character; anything but plain dice math is refused.
@@ -336,6 +343,16 @@ On the Encounter Builder tab, the **Generate an encounter** row picks monsters f
 - **Reroll** makes another one. The staged list works exactly like hand-picked monsters: remove one by clicking it, **Save Preset**, **Spawn** or **Launch & Start!**.
 - If nothing fits (no monster matches the filter, or the limit is too low for that difficulty) a message says why and nothing is staged.
 
+### Whose turn it is
+
+Once initiative is rolled, one row under the header (in every layout, and at the top of the battlemap dialog) says whose turn it is:
+
+- **Your turn** (a player whose token is active): the round, three markers for Action, Bonus and Reaction (struck through once used; a sheet action marks its own), your speed (doubled after Dash; feet already moved are not counted), and **End turn**. At a Live Table, End turn tells the DM and the row reads "Turn ended, waiting for the DM"; with no table it moves on to the next combatant.
+- **Someone else's turn** (player): a quiet line with their name and the round, plus **You're next** when your token follows.
+- **DM:** the active combatant, the same three markers, and **Next Turn**; when that combatant's player pressed End turn it says so until the turn changes.
+
+Nothing shows before initiative is rolled. At a Live Table the markers are your own browser's count: the DM does not see them, and they reset when the turn comes round again.
+
 ### The combat drawer
 
 The drawer holds the active encounter: **+ New**, duplicate, delete, an encounter selector, and:
@@ -489,7 +506,7 @@ Scenarios: `skirmish` (2 AI players vs 3 goblins; one seat on Auto, one on Appro
 **Run one.** In a terminal in the repo: `bun run table playtest --scenario skirmish --seats 2 --base http://127.0.0.1:5198/`. It prints the address to open. The banner at the top of the app shows one invite per seat; give them to the command (paste them on its input, or `--invites-file`), paste each printed reply code into the banner's reply field for that seat, and the fight runs to its end. The banner has **Pause**, **Resume** and **Stop**, and **New invites**, which makes fresh invites for the seats that are not linked yet (answer an invite within about a minute; an older one may fail, and the banner then says "too old" next to that seat instead of blaming the network). A seat whose link fails shows the reason beside it. At the end it shows rounds, invariant failures, timeouts and errors, with **Copy report** and **Download report** (JSON). The command writes `tools/table-cli/runs/<run>/report.md` from the seats' traces; details in `tools/table-cli/README.md`.
 
 **What players see during it (and in any game).**
-- A player whose token is the active combatant gets an **End turn** button in the combat drawer; the DM sees "<name> ended their turn". It is ignored when it is not that player's turn.
+- A player whose token is the active combatant gets an **End turn** button in the turn row and in the combat drawer; the DM sees "<name> ended their turn". It is ignored when it is not that player's turn.
 - When the host drops something a player sent (a move out of reach, an action it refused, a refused token claim), that player gets a toast with the reason instead of silence.
 
 ### Large maps and handouts

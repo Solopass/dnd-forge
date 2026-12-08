@@ -320,6 +320,10 @@ export function useCharacterActions(core: StoreCore) {
   const setTempHp = useCallback(
     (temp: number) => {
       const clamped = Math.max(0, temp);
+      if (clamped > 0 && clamped < rawChar.hp.temp) {
+        appendLog(`Temp HP stays at ${rawChar.hp.temp}: the new value (${clamped}) is lower. Set it to 0 first to clear it.`, 'info');
+        return;
+      }
       persistCharacter((prev) => ({
         ...prev,
         hp: { ...prev.hp, temp: clamped },
@@ -332,7 +336,7 @@ export function useCharacterActions(core: StoreCore) {
       }));
       appendLog(`Set Temp HP to ${clamped}.`, 'info');
     },
-    [rawChar.id, persistCharacter, persistEncounter, appendLog]
+    [rawChar.id, rawChar.hp.temp, persistCharacter, persistEncounter, appendLog]
   );
 
   const setExhaustion = useCallback(

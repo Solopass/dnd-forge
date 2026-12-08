@@ -376,6 +376,17 @@ describe('useSheetStore characterization', () => {
     expect(h.result.current.rawChar.hp).toEqual({ current: 76, max: 76, temp: 12 });
   });
 
+it('setTempHp keeps the higher value and only 0 clears it', async () => {
+    const h = await setup();
+    act(() => h.result.current.setTempHp(10));
+    act(() => h.result.current.setTempHp(4));
+    expect(h.result.current.rawChar.hp.temp).toBe(10);
+    act(() => h.result.current.setTempHp(15));
+    expect(h.result.current.rawChar.hp.temp).toBe(15);
+    act(() => h.result.current.setTempHp(0));
+    expect(h.result.current.rawChar.hp.temp).toBe(0);
+  });
+
   it('toggleCondition adds then removes a condition on sheet and combatant', async () => {
     const h = await setup();
     act(() => h.result.current.toggleCondition('Poisoned'));

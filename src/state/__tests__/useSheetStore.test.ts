@@ -290,6 +290,7 @@ describe('useSheetStore characterization', () => {
         "startAutoDm",
         "startEncounterAlert",
         "startSession",
+        "startupDone",
         "stepCombatTurn",
         "stopAutoDm",
         "submitAutoDmReply",
@@ -376,7 +377,7 @@ describe('useSheetStore characterization', () => {
     expect(h.result.current.rawChar.hp).toEqual({ current: 76, max: 76, temp: 12 });
   });
 
-it('setTempHp keeps the higher value and only 0 clears it', async () => {
+  it('setTempHp keeps the higher value and only 0 clears it', async () => {
     const h = await setup();
     act(() => h.result.current.setTempHp(10));
     act(() => h.result.current.setTempHp(4));

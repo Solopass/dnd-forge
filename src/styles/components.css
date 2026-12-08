@@ -601,3 +601,11 @@
 .autodm-banner__invites { display: flex; flex-direction: column; gap: 6px; }
 .autodm-banner__code { min-width: 220px; max-width: 360px; font-family: monospace; font-size: 11px; }
 .autodm-banner__json { max-height: 240px; overflow: auto; font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+
+/* A spell effect that is changing AC right now, next to the AC readout */
+.ac-effect-note {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--accent-blue);
+  white-space: nowrap;
+}

@@ -303,6 +303,7 @@ Examples: weapon attack `@mod+@prof`; weapon damage `1d8+@mod`; save DC `8+@prof
 | Target | Effect |
 |---|---|
 | `ac.bonus` | Adds to AC. |
+| `ac.min` | AC can't be lower than the value (Barkskin). The total is topped up to it and shown as its own line. |
 | `save.all` | Adds to every saving throw. |
 | `speed.walk` | Adds to walking speed (feet). |
 | `initiative` | Adds to initiative. |
@@ -314,6 +315,8 @@ Examples: weapon attack `@mod+@prof`; weapon damage `1d8+@mod`; save DC `8+@prof
 | `check.all` | Adds to every ability check. |
 | `crit.threshold` | The natural roll a weapon attack crits on: `value` 19 means 19-20 (the lowest value wins). |
 | `ability.<key>.min` | Your score is at least `value` (for example `ability.str.min` with 19). `<key>` is `str`, `dex`, `con`, `int`, `wis` or `cha`. |
+
+**On a spell**, `modifiers` and `acFormula` are the spell's effect: they count only while the player has switched the effect on with the spell's **Effect** button on the sheet (never just because the spell is prepared), and show by the spell's name in the AC breakdown. A long rest switches every effect off.
 
 Conditions: `wearing_armor` (applies only while armor is worn) and `unarmored_no_shield` (only with no armor and no shield). A modifier with an unknown condition is removed, because it would otherwise apply all the time.
 

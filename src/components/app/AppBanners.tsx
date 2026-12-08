@@ -1,3 +1,4 @@
+import { acBreakdownText, activeSpellEffectNotes } from '../../engine/spell-effects';
 import { ShieldIcon } from '../Icons';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { rollCardFromResult } from '../../engine/game-log';
@@ -131,11 +132,14 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             })}
           </div>
           <div className="beyond-combat-strip">
-            <div className="beyond-stat-box beyond-stat-shield">
+            <div className="beyond-stat-box beyond-stat-shield" title={acBreakdownText(store.resolvedSheet.ac)}>
               <span className="stat-tile-label beyond-stat-label-row">
                 <ShieldIcon size={11} /> AC
               </span>
               <span className="stat-tile-val tabular">{store.resolvedSheet.ac.final}</span>
+              {activeSpellEffectNotes(store.rawChar.items).map((n) => (
+                <span key={n} className="ac-effect-note" data-ac-effect={n}>{n}</span>
+              ))}
             </div>
             <button type="button" className="beyond-stat-box clickable" onClick={store.rollCharacterInitiative}>
               <span className="stat-tile-label">INIT</span>

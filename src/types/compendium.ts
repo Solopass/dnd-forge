@@ -122,6 +122,8 @@ export interface CompendiumEntity {
   artCredit?: string;
   equipped?: boolean;
   prepared?: boolean;
+  /** Sheet spells only: the player switched this spell's effect on (its `modifiers` / `acFormula` count while true). */
+  effectActive?: boolean;
   alwaysPrepared?: boolean;
   attuned?: boolean;
   requiresAttunement?: boolean;

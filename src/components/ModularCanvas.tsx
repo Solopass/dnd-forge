@@ -1,3 +1,4 @@
+import { acBreakdownText, activeSpellEffectNotes } from '../engine/spell-effects';
 import { lazy, ReactNode, Suspense, useRef, useState } from 'react';
 import {
   BUILTIN_LAYOUT_PRESETS,
@@ -29,6 +30,7 @@ import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { classButtonsFor } from '../engine/class-buttons';
 import { RiderSpendButtons, RiderToggleButtons } from './RiderButtons';
+import { SpellEffectButtons } from './SpellEffectButtons';
 import { InventoryHub } from './InventoryHub';
 import { ItemCategory } from '../types/compendium';
 
@@ -51,6 +53,7 @@ interface ModularCanvasProps {
   onToggleBuff: (key: keyof ActiveBuffState) => void;
   activeRiders: Record<string, boolean>;
   onToggleRider: (id: string) => void;
+  onToggleSpellEffect: (itemId: string) => void;
   onSpendRider: (riderId: string, slotLevel: number) => void;
   onTriggerActivity: (activity: ResolvedActivity, slotLevelOverride?: number, asRitual?: boolean) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
@@ -108,6 +111,7 @@ export function ModularCanvas({
   onToggleBuff,
   activeRiders,
   onToggleRider,
+  onToggleSpellEffect,
   onSpendRider,
   onTriggerActivity,
   onRollInlineExpression,
@@ -309,7 +313,10 @@ export function ModularCanvas({
               </button>
             </div>
             <div className="pill-row tabular">
-              <span className="badge">AC {sheet.ac.final}</span>
+              <span className="badge" title={acBreakdownText(sheet.ac)}>AC {sheet.ac.final}</span>
+              {activeSpellEffectNotes(rawChar.items).map((n) => (
+                <span key={n} className="ac-effect-note" data-ac-effect={n}>{n}</span>
+              ))}
               <span className="badge">
                 Init {sheet.initiative.final >= 0 ? `+${sheet.initiative.final}` : sheet.initiative.final}
               </span>
@@ -534,6 +541,7 @@ export function ModularCanvas({
                 </button>
               ))}
               <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
+              <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />
               {flankingRule !== 'off' && (
                 <button
                   type="button"

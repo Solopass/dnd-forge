@@ -8,7 +8,7 @@ import { diffEntities, entityIdForSheetItem, type FieldChange } from './content-
  */
 
 /** Sheet-only state the player owns: never overwritten, never shown as a difference. */
-export const PLAYER_FIELDS = ['equipped', 'prepared', 'attuned', 'quantity', 'container', 'magicBonus', 'customName'] as const;
+export const PLAYER_FIELDS = ['equipped', 'prepared', 'effectActive', 'attuned', 'quantity', 'container', 'magicBonus', 'customName'] as const;
 
 /** Bookkeeping that changes with every pack update without changing what the item does. */
 const IGNORED_PATHS = new Set(['packId', 'packVersion', 'packRef', 'packFile', 'searchTokens']);

@@ -318,6 +318,7 @@ describe('useSheetStore characterization', () => {
         "toggleMapLightAt",
         "toggleOrRollRecharge",
         "toggleRider",
+        "toggleSpellEffect",
         "triggerActivity",
         "triggerCombatantActivity",
         "triggerPartyMilestoneLevelUp",

@@ -5,6 +5,7 @@ import { CompendiumEntity } from '../../types/compendium';
 import { AbilityKey, RecoveryTrigger } from '../../types/core';
 import { applyRestRecovery, createBlankCharacter } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
+import { describeSpellEffect, spellEffectOf } from '../../engine/spell-effects';
 import { rollCardFromResult } from '../../engine/game-log';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
@@ -708,6 +709,24 @@ export function useCharacterActions(core: StoreCore) {
     [persistCharacter]
   );
 
+  /** A spell's sheet effect on or off (its modifiers / AC formula count while on); the same spell's other copies follow. */
+  const toggleSpellEffect = useCallback(
+    (itemId: string) => {
+      const target = rawChar.items.find((i) => i.id === itemId);
+      const effect = target ? spellEffectOf(target) : undefined;
+      if (!target || !effect) return;
+      const on = !target.effectActive;
+      persistCharacter((prev) => ({
+        ...prev,
+        items: prev.items.map((it) =>
+          it.category === 'spell' && it.name === target.name ? { ...it, effectActive: on } : it
+        ),
+      }));
+      appendLog(`${target.name} effect ${on ? 'on' : 'off'} (${describeSpellEffect(effect)}).`, 'info');
+    },
+    [rawChar.items, persistCharacter, appendLog]
+  );
+
   const toggleItemAttuned = useCallback(
     (itemId: string) => {
       const currentAttuned = rawChar.items.filter((i) => i.requiresAttunement && i.attuned).length;
@@ -1092,6 +1111,7 @@ export function useCharacterActions(core: StoreCore) {
     spendHitDiceBulk,
     toggleItemEquipped,
     toggleItemPrepared,
+    toggleSpellEffect,
     toggleItemAttuned,
     removeSheetItem,
     updateCurrency,

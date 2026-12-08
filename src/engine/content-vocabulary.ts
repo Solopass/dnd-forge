@@ -8,6 +8,7 @@
 /** Fixed modifier targets the resolver reads (`PassiveModifierRule.target`). */
 export const MODIFIER_TARGETS = [
   'ac.bonus',
+  'ac.min',
   'save.all',
   'speed.walk',
   'initiative',

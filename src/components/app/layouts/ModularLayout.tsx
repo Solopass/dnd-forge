@@ -41,6 +41,7 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         onToggleBuff={store.toggleBuff}
         activeRiders={store.activeRiders}
         onToggleRider={store.toggleRider}
+        onToggleSpellEffect={store.toggleSpellEffect}
         onSpendRider={store.spendRider}
         onTriggerActivity={triggerActivity}
         onRollInlineExpression={store.rollInlineExpression}

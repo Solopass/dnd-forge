@@ -10,6 +10,7 @@ import { displayItemName } from './magic-variants';
 import { FORMULA_TOKENS, type FormulaToken } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import { srdSpellClassesFor } from './srd-spell-class-lookup';
+import { spellEffectOf } from './spell-effects';
 import type { HouseRulesConfig } from './ruleset-config';
 import { isProficientWithWeapon } from './weapon-proficiency';
 import { computeSpellLimits } from './spell-limits';
@@ -257,8 +258,15 @@ export function applyRestRecovery(
     return recovers ? { ...pool, current: pool.max } : pool;
   });
 
+  // No SRD spell with a sheet effect lasts past a long rest (Mage Armor: 8 hours).
+  const nextItems =
+    restType === 'long_rest' && raw.items.some((i) => i.effectActive)
+      ? raw.items.map((i) => (i.effectActive ? { ...i, effectActive: false } : i))
+      : raw.items;
+
   return {
     ...raw,
+    items: nextItems,
     hp: nextHp,
     deathSaves: { successes: 0, failures: 0 },
     exhaustion: nextExhaustion,
@@ -407,6 +415,17 @@ export function computeCharacterSheet(
   const abilityModifiers = {} as Record<AbilityKey, number>;
   const resolvedAbilities = {} as ResolvedCharacterSheet['abilities'];
   const activeItems = raw.items.filter(isEntityActive);
+  // What changes the sheet's numbers: worn and owned things, plus spells whose effect the player switched on
+  // (a spell's `modifiers` / `acFormula` never count just because the spell is prepared).
+  const effectItems: CompendiumEntity[] = [
+    ...activeItems.filter((i) => i.category !== 'spell'),
+    ...raw.items.flatMap((i) => {
+      const effect = i.effectActive ? spellEffectOf(i) : undefined;
+      if (!effect) return [];
+      const { modifiers: _m, acFormula: _f, ...rest } = i;
+      return [{ ...rest, ...effect }];
+    }),
+  ];
 
   for (const key of ALL_ABILITIES) {
     const base = raw.baseAbilities[key];
@@ -421,7 +440,7 @@ export function computeCharacterSheet(
     // "Your score is N while you wear this" items (Gauntlets of Ogre Power, Belts of Giant Strength...):
     // the best one counts, and only when it beats the score without it.
     let bestSetter: { source: string; score: number } | null = null;
-    for (const item of activeItems) {
+    for (const item of effectItems) {
       for (const mod of item.modifiers ?? []) {
         if (mod.target === `ability.${key}.min` && (!bestSetter || mod.value > bestSetter.score)) {
           bestSetter = { source: item.name, score: mod.value };
@@ -466,7 +485,7 @@ export function computeCharacterSheet(
     }
   }
 
-  for (const item of activeItems) {
+  for (const item of effectItems) {
     if (!item.acFormula) continue;
     if (item.acFormula.requiresUnarmored && wearingArmor) continue;
     // Monk Unarmored Defense: older sheets carry the feature without the flag, so the id counts too.
@@ -525,7 +544,7 @@ export function computeCharacterSheet(
     }
   }
 
-  for (const item of activeItems) {
+  for (const item of effectItems) {
     if (item.magicBonus && (item.category === 'armor' || item.category === 'shield')) {
       acFlatModifiers.push({
         id: `ac-magic-${item.id}`,
@@ -572,6 +591,20 @@ export function computeCharacterSheet(
 
   const exhaustion2024Penalty =
     effectiveExhaustionRule === '2024' && raw.exhaustion > 0 ? -2 * raw.exhaustion : 0;
+
+  // "AC can't be less than N" (Barkskin): the best floor tops the total up, shown as its own line.
+  let acFloor: { source: string; value: number } | null = null;
+  for (const item of effectItems) {
+    for (const mod of item.modifiers ?? []) {
+      if (mod.target === 'ac.min' && (!acFloor || mod.value > acFloor.value)) acFloor = { source: item.name, value: mod.value };
+    }
+  }
+  if (acFloor) {
+    const total = bestFormulaAc + acFlatModifiers.reduce((sum, m) => sum + m.value, 0);
+    if (acFloor.value > total) {
+      acFlatModifiers.push({ id: 'ac-floor', source: `${acFloor.source}: AC at least ${acFloor.value}`, value: acFloor.value - total });
+    }
+  }
 
   const acStat = {
     ...buildOverridable(bestFormulaAc, acFlatModifiers, raw.overrides.ac),

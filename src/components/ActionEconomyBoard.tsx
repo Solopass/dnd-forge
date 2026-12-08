@@ -8,6 +8,7 @@ import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { classButtonsFor } from '../engine/class-buttons';
 import { RiderSpendButtons, RiderToggleButtons } from './RiderButtons';
+import { SpellEffectButtons } from './SpellEffectButtons';
 import type { ActiveEffect } from '../types/combat';
 import { BackpackIcon, BookIcon, HeartIcon, ScrollIcon, SparklesIcon, SwordsIcon } from './Icons';
 import { InventoryHub } from './InventoryHub';
@@ -36,6 +37,8 @@ interface ActionEconomyBoardProps {
   /** Rider toggles other than Bless / Rage / Sneak, and the handlers for the rider buttons. */
   activeRiders?: Record<string, boolean>;
   onToggleRider?: (id: string) => void;
+  /** Switches a spell's sheet effect (Shield of Faith +2 AC...) on or off. */
+  onToggleSpellEffect?: (itemId: string) => void;
   onSpendRider?: (riderId: string, slotLevel: number) => void;
   onDash?: () => void;
   onRollCheck?: (input: RollCheckInput) => void;
@@ -119,6 +122,7 @@ export function ActionEconomyBoard({
   onToggleBuff,
   activeRiders,
   onToggleRider,
+  onToggleSpellEffect,
   onSpendRider,
   onDash,
   onRollCheck,
@@ -438,6 +442,7 @@ export function ActionEconomyBoard({
                 {onToggleRider && (
                   <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
                 )}
+                {onToggleSpellEffect && rawChar && <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />}
                 {flankingRule !== 'off' && (
                   <button
                     type="button"

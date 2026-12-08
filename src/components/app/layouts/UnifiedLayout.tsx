@@ -1,3 +1,4 @@
+import { acBreakdownText, activeSpellEffectNotes } from '../../../engine/spell-effects';
 import { Suspense } from 'react';
 import { BackpackIcon, MapIcon, SwordsIcon } from '../../Icons';
 import { BattlemapModal } from '../lazy';
@@ -49,7 +50,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
             <div className="subpanel forge-stack" style={{ padding: '8px', gap: 6, marginTop: 4 }}>
               <div className="forge-row-between tabular text-sm">
                 <strong>HP {store.resolvedSheet.hp.current}/{store.resolvedSheet.hp.max}</strong>
-                <span>AC {store.resolvedSheet.ac.final}</span>
+                <span title={acBreakdownText(store.resolvedSheet.ac)}>AC {store.resolvedSheet.ac.final}</span>
               </div>
               <div className="forge-row gap-1">
                 <button type="button" className="btn flex-1 text-sm" onClick={() => setShortRestOpen(true)}>
@@ -121,7 +122,10 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
                     HP {store.resolvedSheet.hp.current}/{store.resolvedSheet.hp.max}
                     {store.resolvedSheet.hp.temp > 0 ? ` (+${store.resolvedSheet.hp.temp})` : ''}
                   </span>
-                  <span className="badge">AC {store.resolvedSheet.ac.final}</span>
+                  <span className="badge" title={acBreakdownText(store.resolvedSheet.ac)}>AC {store.resolvedSheet.ac.final}</span>
+                  {activeSpellEffectNotes(store.rawChar.items).map((n) => (
+                <span key={n} className="ac-effect-note" data-ac-effect={n}>{n}</span>
+              ))}
                   <button type="button" className="btn" onClick={store.rollCharacterInitiative}>
                     Init {store.resolvedSheet.initiative.final >= 0 ? `+${store.resolvedSheet.initiative.final}` : store.resolvedSheet.initiative.final}
                   </button>

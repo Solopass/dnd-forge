@@ -742,7 +742,7 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
     const t = str(raw[key], key === 'components' ? 300 : 120);
     if (t) entity[key] = t;
   }
-  for (const key of ['equipped', 'prepared', 'alwaysPrepared', 'attuned', 'requiresAttunement', 'concentration', 'ritual'] as const) {
+  for (const key of ['equipped', 'prepared', 'effectActive', 'alwaysPrepared', 'attuned', 'requiresAttunement', 'concentration', 'ritual'] as const) {
     const b = bool(raw[key], key, notes);
     if (b !== undefined) entity[key] = b;
   }

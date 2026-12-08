@@ -269,6 +269,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     pushCampaignToRepo: contentImport.pushCampaignToRepo,
     toggleItemEquipped: character.toggleItemEquipped,
     toggleItemPrepared: character.toggleItemPrepared,
+    toggleSpellEffect: character.toggleSpellEffect,
     toggleItemAttuned: character.toggleItemAttuned,
     removeSheetItem: character.removeSheetItem,
     addCompendiumItemToSheet: contentImport.addCompendiumItemToSheet,

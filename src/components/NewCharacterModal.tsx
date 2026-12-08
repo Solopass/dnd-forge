@@ -97,7 +97,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
     return allCompEntities
       .filter(
         (e) =>
-          e.category === compFilterCat &&
+          (e.category === compFilterCat || (compFilterCat === 'armor' && e.category === 'shield')) &&
           (e.ruleset === ruleset || e.ruleset === 'homebrew') &&
           (!q || e.name.toLowerCase().includes(q))
       )

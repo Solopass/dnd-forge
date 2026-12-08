@@ -470,10 +470,20 @@ export function VitalsColumn({
               <span className="vitals__span">
                 DEATH SAVING THROWS
               </span>
-              <button type="button" className="btn btn-primary" onClick={onRollDeathSave}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={onRollDeathSave}
+                disabled={sheet.deathSaves.failures >= 3 || sheet.deathSaves.successes >= 3}
+              >
                 Roll Death Save
               </button>
             </div>
+            {(sheet.deathSaves.failures >= 3 || sheet.deathSaves.successes >= 3) && (
+              <div className="text-md" role="status" data-death-state>
+                {sheet.deathSaves.failures >= 3 ? 'Dead (3 failed death saves).' : 'Stable: unconscious at 0 HP, no more death saves.'}
+              </div>
+            )}
             <div className="forge-row-between text-md">
               <span>
                 Succ: {sheet.deathSaves.successes}/3{' '}

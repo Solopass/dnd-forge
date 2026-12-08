@@ -1065,7 +1065,7 @@ export function CommandPalette({
   const allMatches = searchCompendium(query)
     .filter(
       (item) =>
-        (categoryFilter === 'all' || item.category === categoryFilter) &&
+        (categoryFilter === 'all' || item.category === categoryFilter || (categoryFilter === 'armor' && item.category === 'shield')) &&
         (rulesetFilter === 'all' || item.ruleset === rulesetFilter) &&
         (!customOnly ||
           item.ruleset === 'homebrew' ||

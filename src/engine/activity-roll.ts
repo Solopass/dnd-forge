@@ -165,6 +165,7 @@ export function planActivityRoll(
         ? [flankingRule === 'advantage' ? 'Flanking (advantage)' : 'Flanking +2']
         : []),
       ...(activity.weaponMastery ? [`Mastery: ${activity.weaponMastery}`] : []),
+      ...(activity.notProficient ? ['Not proficient'] : []),
     ],
     attackTags: {
       cond: condRoll.reasons.length > 0 ? ` [${condRoll.reasons.join(', ')}]` : '',

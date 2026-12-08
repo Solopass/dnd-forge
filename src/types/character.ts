@@ -161,6 +161,8 @@ export interface ResolvedActivity extends Activity {
   weaponRanged?: boolean;
   /** Properties of the parent weapon (absent when the item has no `weapon` data). */
   weaponProperties?: WeaponProperty[];
+  /** The character is not proficient with this weapon: the attack bonus has no proficiency bonus. */
+  notProficient?: boolean;
   /** Versatile weapons: damage when used with two hands. */
   versatileDamage?: string;
   concentration: boolean;

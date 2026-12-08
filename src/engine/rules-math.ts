@@ -10,6 +10,7 @@ import { displayItemName } from './magic-variants';
 import { FORMULA_TOKENS, type FormulaToken } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import type { HouseRulesConfig } from './ruleset-config';
+import { isProficientWithWeapon } from './weapon-proficiency';
 import { computeSpellLimits } from './spell-limits';
 import { carryLevelLabel, computeCarryLoad } from './encumbrance';
 import {
@@ -644,6 +645,17 @@ export function computeCharacterSheet(
       : null;
 
   const castingMod = primaryCastingAbility ? abilityModifiers[primaryCastingAbility] : 0;
+  // A multiclass caster with two casting abilities (Cleric / Wizard): a spell uses the ability of the class whose
+  // list it is on. On several of the sheet's lists, the best of them; on none (or no class list), the sheet's main one.
+  const castingClassAbilities = raw.classes
+    .map((c) => ({ name: c.className.trim().toLowerCase(), ability: castingAbilityOf(c) }))
+    .filter((c): c is { name: string; ability: AbilityKey } => c.ability !== null);
+  const castingModForItem = (item: CompendiumEntity): number => {
+    if (item.category !== 'spell' || classCastingAbilities.size < 2 || !item.classes?.length) return castingMod;
+    const lists = new Set(item.classes.map((c) => c.trim().toLowerCase()));
+    const mods = castingClassAbilities.filter((c) => lists.has(c.name)).map((c) => abilityModifiers[c.ability]);
+    return mods.length > 0 ? Math.max(...mods) : castingMod;
+  };
   const effectiveLevel = Math.max(1, totalLevel);
 
   const actionsByEconomy: Record<ActionEconomy, ResolvedActivity[]> = {
@@ -666,6 +678,7 @@ export function computeCharacterSheet(
   };
 
   for (const item of activeItems) {
+    const itemCastingMod = castingModForItem(item);
     for (const act of item.activities) {
       const isWeaponAttack = item.category === 'weapon' && act.type === 'attack';
       const isRanged = isRangedWeaponItem(item, act);
@@ -682,14 +695,16 @@ export function computeCharacterSheet(
           : 'str'
         : act.attackAbility;
 
+      // No proficiency bonus on attacks with a weapon the character is not proficient with.
+      const notProficient = isWeaponAttack && !isProficientWithWeapon(raw, item);
       const baseAttack = act.attackBonusFormula
         ? evaluateSimpleMath(
             resolveFormulaVariables(
               act.attackBonusFormula,
               abilityModifiers,
-              profStat.final,
+              notProficient ? 0 : profStat.final,
               attackAbility,
-              castingMod,
+              itemCastingMod,
               effectiveLevel,
               {
                 saveDc: raw.overrides.spellSaveDc ?? undefined,
@@ -714,7 +729,7 @@ export function computeCharacterSheet(
               abilityModifiers,
               profStat.final,
               attackAbility,
-              castingMod,
+              itemCastingMod,
               effectiveLevel,
               {
                 saveDc: raw.overrides.spellSaveDc ?? undefined,
@@ -734,7 +749,7 @@ export function computeCharacterSheet(
             abilityModifiers,
             profStat.final,
             attackAbility,
-            castingMod,
+            itemCastingMod,
             effectiveLevel
           )
         : null;
@@ -751,7 +766,7 @@ export function computeCharacterSheet(
             abilityModifiers,
             profStat.final,
             attackAbility,
-            castingMod,
+            itemCastingMod,
             effectiveLevel
           )
         : undefined;
@@ -791,6 +806,7 @@ export function computeCharacterSheet(
         ...act,
         ...(attackAbility ? { attackAbility } : {}),
         ...(item.weapon && isWeaponAttack ? { weaponRanged: item.weapon.ranged, weaponProperties: [...item.weapon.properties] } : {}),
+        ...(notProficient ? { notProficient: true } : {}),
         ...(item.weapon?.versatileDamage && isWeaponAttack ? { versatileDamage: item.weapon.versatileDamage } : {}),
         actionEconomy: targetEconomy,
         parentItemId: item.id,

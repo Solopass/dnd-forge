@@ -327,7 +327,7 @@ A weapon entry (`category: "weapon"`) carries its rules in `weapon`. Without it 
 
 | Field | Meaning |
 |---|---|
-| `kind` | `simple` or `martial`. |
+| `kind` | `simple` or `martial`. Decides weapon proficiency: a character whose classes are not proficient attacks without the proficiency bonus. |
 | `ranged` | `true` for a ranged weapon (uses DEX). |
 | `properties` | Any of `ammunition`, `finesse`, `heavy`, `light`, `loading`, `reach`, `special`, `thrown`, `two-handed`, `versatile`. A `finesse` weapon uses the better of STR and DEX. |
 | `range` | Optional `{ "normal": 80, "long": 320 }` in feet (ranged or thrown). |

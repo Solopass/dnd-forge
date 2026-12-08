@@ -10,6 +10,7 @@ import { normalizeIncomingCharacter, type ClassLookup } from './character-adapte
 import { buildCharacterFromDdbFields } from './ddb-pdf-importer';
 import { assignPackIdentity, convertLegacyManifest, expandGlobs, guessCategoryFromPath, isGlob, parsePackManifest } from './pack-manifest';
 import { parseRollTables } from './roll-tables';
+import { unknownPoolUses } from './content-vocabulary';
 import {
   dedupeProcessedIds,
   normalizeFormula,
@@ -845,6 +846,8 @@ export async function processPackFiles(input: PackFilesInput): Promise<PackFiles
   return { merged, characters, unreadable, warnings: [...warnings, ...merged.warnings], filesRead, allFailed };
 }
 
+const UNKNOWN_POOL_WARNING_CAP = 20;
+
 export interface PackAnalysis {
   /** Which kind of pack: pack.json (v1), campaign-pack.json (v0) or just loose files. */
   kind: 'v1' | 'v0' | 'loose';
@@ -874,6 +877,8 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
   let inlineCharacters: unknown[] = [];
 
   const manifestWarnings: string[] = [];
+  /** Resource pool ids the pack's own classes and subclasses define. */
+  const declaredPools: string[] = [];
   const parseJsonFile = (path: string): unknown => {
     try {
       return JSON.parse((files[path] ?? '').replace(/^﻿/, '')) as unknown;
@@ -896,6 +901,9 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
         content = parsed.manifest.content;
         requires = parsed.manifest.requires;
         characterPatterns = parsed.manifest.characters;
+        for (const owner of [...(parsed.manifest.classes ?? []), ...(parsed.manifest.subclasses ?? [])]) {
+          for (const rule of owner.resourcePools ?? []) declaredPools.push(rule.id);
+        }
         // a table whose weights do not fill its dice formula still installs, but the author should know
         manifestWarnings.push(...parseRollTables((raw as Record<string, unknown>).rollTables).warnings);
       } else problems.push(...parsed.errors);
@@ -950,5 +958,11 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
     },
   });
   const report = buildImportReport(out.merged, { files: out.filesRead, unreadable: out.unreadable, format: 'pack' });
+  // An activity that spends a pool nothing defines can never be used on a sheet.
+  const poolUses = unknownPoolUses(out.merged.accepted, declaredPools);
+  for (const u of poolUses.slice(0, UNKNOWN_POOL_WARNING_CAP)) {
+    warnings.push(`unknown-pool-id: "${u.entityName}" (${u.entityId}), activity "${u.activityName}", spends the resource "${u.poolId}", which neither the app nor a class or subclass of this pack defines${requires.length > 0 ? ' (fine if a required pack defines it)' : ''}.`);
+  }
+  if (poolUses.length > UNKNOWN_POOL_WARNING_CAP) warnings.push(`unknown-pool-id: ${poolUses.length - UNKNOWN_POOL_WARNING_CAP} more entries spend an undefined resource.`);
   return { kind, manifestProblems: problems, packId, packName, report: { ...report, characters: out.characters.length }, warnings: [...warnings, ...out.warnings], result: out.merged };
 }

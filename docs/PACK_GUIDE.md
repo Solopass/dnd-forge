@@ -374,6 +374,9 @@ A spell that deals damage and names a saving throw or a spell attack should not 
 - `pact_slot`: a Pact Magic slot.
 - Class pools the app creates: `auto_class_action_surge`, `auto_class_arcane_recovery`, `auto_class_bardic_insp`, `auto_class_blood_maledict`, `auto_class_channel_divinity`, `auto_class_defensive_field`, `auto_class_ki`, `auto_class_lay_on_hands`, `auto_class_pact_magic`, `auto_class_rage`, `auto_class_second_wind`, `auto_class_sorcery_points`, `auto_class_wild_shape`.
 - Pools a pack's own `classes` or `subclasses` declare in `resourcePools` (their `id`).
+- `hit_dice`: the sheet's Hit Dice.
+
+Any other pool id gets an `unknown-pool-id` warning from `content:validate --pack`: no sheet will ever have that pool, so the activity could not be paid for. If the pool comes from a pack listed in `requires`, the warning says so and can be ignored.
 
 ### Class `spellcastingAbility`
 

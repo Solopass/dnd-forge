@@ -177,6 +177,39 @@ export const BUILTIN_POOL_IDS = [
 ] as const;
 export const BUILTIN_POOL_PATTERNS: readonly RegExp[] = [/^spell_slot_[1-9]$/, /^pact_slot$/];
 
+/** Pools every sheet has besides the class pools. */
+export const SHEET_POOL_IDS: readonly string[] = ['hit_dice', 'pact_magic'];
+
+export interface UnknownPoolUse {
+  entityId: string;
+  entityName: string;
+  activityName: string;
+  poolId: string;
+}
+
+/**
+ * Activities that spend a resource pool nothing defines: not a built-in pool, not a sheet pool, and not one of
+ * `declared` (the `resourcePools` ids of a pack's own classes and subclasses). On a sheet such an activity can
+ * never be paid for. One row per entry and pool id.
+ */
+export function unknownPoolUses(
+  entities: ReadonlyArray<{ id: string; name: string; activities?: ReadonlyArray<{ name: string; resourceCost?: { poolId: string } }> }>,
+  declared: Iterable<string> = []
+): UnknownPoolUse[] {
+  const known = new Set(declared);
+  const out: UnknownPoolUse[] = [];
+  for (const e of entities) {
+    const seen = new Set<string>();
+    for (const a of e.activities ?? []) {
+      const id = a.resourceCost?.poolId;
+      if (!id || seen.has(id) || known.has(id) || isBuiltinPoolId(id) || SHEET_POOL_IDS.includes(id)) continue;
+      seen.add(id);
+      out.push({ entityId: e.id, entityName: e.name, activityName: a.name, poolId: id });
+    }
+  }
+  return out;
+}
+
 export function isBuiltinPoolId(id: string): boolean {
   return (BUILTIN_POOL_IDS as readonly string[]).includes(id) || BUILTIN_POOL_PATTERNS.some((p) => p.test(id));
 }

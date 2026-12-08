@@ -9,9 +9,9 @@ import {
   spellOnClassList,
 } from '../engine/classes';
 import { computeSpellLimits } from '../engine/spell-limits';
-import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot } from '../engine/class-choices';
+import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot, pickedCount } from '../engine/class-choices';
 import { InstalledPack } from '../types/pack';
-import { dedupeCompendium, normalizeEntityName } from '../engine/compendium-dedupe';
+import { dedupeCompendium, normalizeEntityName, onePerName } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { evaluateDiceExpression } from '../engine/dice';
 import { computeAbilityModifier, computeEffectiveCasterLevel } from '../engine/rules-math';
@@ -122,14 +122,15 @@ export function LevelUpModal({
 
   const featOptions = useMemo(() => {
     const q = featFilter.trim().toLowerCase();
-    return allPackEntities
-      .filter(
-        (e) =>
-          e.category === 'feat' &&
-          !ownedIds.has(e.id) &&
-          !ownedFeatNames.has(normalizeEntityName(e.name)) &&
-          (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew')
-      )
+    const candidates = allPackEntities.filter(
+      (e) =>
+        e.category === 'feat' &&
+        !ownedIds.has(e.id) &&
+        !ownedFeatNames.has(normalizeEntityName(e.name)) &&
+        (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew')
+    );
+    // the 2014 and 2024 copies share a name: show one, the sheet's ruleset first
+    return onePerName(candidates, character.ruleset)
       .filter((e) => !q || e.name.toLowerCase().includes(q) || e.entries.join(' ').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [allPackEntities, ownedIds, ownedFeatNames, matchCharRulesetOnly, character.ruleset, featFilter]);
@@ -183,6 +184,16 @@ export function LevelUpModal({
     [selectedClass, newClassLevel, character.ruleset]
   );
 
+  /** Class choices of this level with fewer picks than the level gives (shown as a note; applying is still allowed). */
+  const unpickedChoices = useMemo(
+    () =>
+      choiceSlots
+        .map((slot) => ({ slot, picked: pickedCount(slot, allPackEntities, { entityIds: choiceEntityIds, expertiseSkills }) }))
+        .filter((x) => x.picked < x.slot.count)
+        .map((x) => `${x.slot.label} (${x.picked} of ${x.slot.count})`),
+    [choiceSlots, allPackEntities, choiceEntityIds, expertiseSkills]
+  );
+
   const projectedClasses = useMemo(
     () =>
       existingEntry
@@ -219,16 +230,17 @@ export function LevelUpModal({
     if (maxNewSpellLevel <= 0) return [];
     const q = spellFilter.trim().toLowerCase();
     const classSet = spellListClassSet([selectedClass, effectiveSub], classIndex);
-    return allPackEntities
-      .filter(
-        (e) =>
-          e.category === 'spell' &&
-          !ownedIds.has(e.id) &&
-          !ownedSpellNames.has(normalizeEntityName(e.name)) &&
-          (e.spellLevel ?? 0) <= maxNewSpellLevel &&
-          (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew') &&
-          (showAllClassSpells || spellOnClassList(e, classSet, packSpellIndex))
-      )
+    const candidates = allPackEntities.filter(
+      (e) =>
+        e.category === 'spell' &&
+        !ownedIds.has(e.id) &&
+        !ownedSpellNames.has(normalizeEntityName(e.name)) &&
+        (e.spellLevel ?? 0) <= maxNewSpellLevel &&
+        (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew') &&
+        (showAllClassSpells || spellOnClassList(e, classSet, packSpellIndex))
+    );
+    // the 2014 and 2024 copies share a name: show one, the sheet's ruleset first
+    return onePerName(candidates, character.ruleset)
       .filter((e) => !q || e.name.toLowerCase().includes(q))
       .sort((a, b) => (a.spellLevel ?? 0) - (b.spellLevel ?? 0) || a.name.localeCompare(b.name));
   }, [allPackEntities, ownedIds, ownedSpellNames, maxNewSpellLevel, spellFilter, matchCharRulesetOnly, character.ruleset, showAllClassSpells, selectedClass, effectiveSub, packSpellIndex, classIndex]);
@@ -669,6 +681,15 @@ export function LevelUpModal({
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {unpickedChoices.length > 0 && (
+          <div className="forge-row gap-2 text-sm" role="status" data-levelup-unpicked>
+            <span className="badge badge--warn">Not picked yet</span>
+            <span>
+              {unpickedChoices.join(', ')}. Pick above, or apply anyway and add it to the sheet later.
+            </span>
           </div>
         )}
 

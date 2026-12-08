@@ -37,6 +37,23 @@ export function normalizeEntityName(name: string): string {
     .replace(/[^a-z0-9]+/g, '');
 }
 
+/**
+ * One entry per name for a pick list that shows several rulesets at once: the 2014 and 2024 copies of a spell or
+ * feat have the same name and do not fold (folding is per ruleset), so the list would show the name twice. The
+ * copy in `preferred` (the sheet's ruleset) wins, then a homebrew one, then the first seen. Order is kept.
+ */
+export function onePerName<T extends { name: string; ruleset: string }>(entries: readonly T[], preferred: string): T[] {
+  const rank = (e: T): number => (e.ruleset === preferred ? 0 : e.ruleset === 'homebrew' ? 1 : 2);
+  const best = new Map<string, T>();
+  for (const e of entries) {
+    const key = normalizeEntityName(e.name);
+    const have = best.get(key);
+    if (!have || rank(e) < rank(have)) best.set(key, e);
+  }
+  const keep = new Set(best.values());
+  return entries.filter((e) => keep.has(e));
+}
+
 export function sourceTierOf(e: CompendiumEntity): SourceTier {
   // provenance first: the Free5e pack is the Free5e tier, any other installed pack is "mine"
   if (e.packId) return e.packId === 'free5e' ? 'free5e' : 'mine';

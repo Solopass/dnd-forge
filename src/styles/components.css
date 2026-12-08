@@ -64,7 +64,9 @@
 :root .combat-drawer__input-9 { padding: 1px 4px; font-size: 11px; }
 :root .combat-drawer__btn { margin-left: auto; }
 :root .combat-drawer__input-10 { width: 92px; padding: 2px 4px; font-size: 11px; }
-:root .combat-drawer__input-11 { flex: 1; padding: 2px 4px; font-size: 11px; }
+:root .combat-drawer__input-11 { flex: 1; min-width: 96px; padding: 2px 4px; font-size: 11px; }
+/* HP amount, Dmg, Heal, condition picker, +Cond: wraps to a second line on a narrow card instead of clipping the last button. */
+:root .combat-drawer__hp-row { flex-wrap: wrap; }
 :root .combat-drawer__subpanel-3 { padding: 5px 8px; font-size: 11px; line-height: 1.4; }
 :root .combat-drawer__pill-row-2 { margin-bottom: 10px; }
 :root .combat-drawer__input-12 { width: 100%; background: var(--bg-base); color: var(--text-primary); border: 1px solid var(--border-subtle); padding: 7px 10px; margin-bottom: 8px; }

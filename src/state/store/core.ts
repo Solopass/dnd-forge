@@ -53,6 +53,16 @@ function readDmRollsHidden(): boolean {
 /** Lines held in memory for the status console beyond the 200 shown at first; loading older lines raises it. */
 export const LOG_MEMORY_BASE = 200;
 
+/** localStorage key: id of the character sheet that is open (restored after a page reload). */
+export const ACTIVE_CHARACTER_KEY = 'sidereroll-active-character';
+function readActiveCharacterId(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_CHARACTER_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function useStoreCore(initialCharacter: RawCharacterState, initialEncounter: CombatEncounterState) {
   const defaultCampaign = useMemo(() => createDefaultCampaign(), []);
 
@@ -120,6 +130,16 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const [free5eSyncing, setFree5eSyncing] = useState(false);
   /** True once the startup load from Dexie / built-in content has finished (or failed). Backups wait for it. */
   const [startupDone, setStartupDone] = useState(false);
+  // Remember which sheet is open, so a page reload comes back to it. Only after the startup load: before that
+  // `rawChar` is still the built-in demo character.
+  useEffect(() => {
+    if (!startupDone) return;
+    try {
+      localStorage.setItem(ACTIVE_CHARACTER_KEY, rawChar.id);
+    } catch {
+      // storage full or blocked: the reload just opens the first sheet
+    }
+  }, [startupDone, rawChar.id]);
   const [sourcePriority, setSourcePriority] = useState<SourceTier[]>(() => readStoredSourcePriority());
   const updateSourcePriority = useCallback((next: SourceTier[]) => {
     setSourcePriority(next);
@@ -431,7 +451,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
             combined.push(m.character);
           }
           setCharacterList(combined);
-          setRawChar(combined[0]!);
+          // open the sheet that was open before the reload
+          const lastId = readActiveCharacterId();
+          setRawChar(combined.find((c) => c.id === lastId) ?? combined[0]!);
         } else {
           await saveCharacter(initialCharacter);
           await upsertCompendiumEntities(initialCharacter.items, { trackChange: false });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  onePerName,
   applyDuplicateDecisions,
   dedupeCompendium,
   DEFAULT_SOURCE_PRIORITY,
@@ -175,4 +176,13 @@ describe('findNearDuplicates (synthetic)', () => {
     expect(Date.now() - t0).toBeLessThan(20000);
     for (const g of groups) expect(g.members.length).toBeGreaterThan(1);
   }, 30000);
+});
+
+describe('onePerName (pick lists that show several rulesets)', () => {
+  const e = (id: string, name: string, ruleset: string) => ({ id, name, ruleset });
+  it('keeps one entry per name, the preferred ruleset first, then homebrew, and keeps the order', () => {
+    const list = [e('a14', 'Bless', '2014'), e('a24', 'Bless', '2024'), e('b24', 'Shield of Faith', '2024'), e('c14', 'Heroism', '2014'), e('ch', 'heroism', 'homebrew'), e('d14', 'Wrathful Smite', '2014')];
+    expect(onePerName(list, '2024').map((x) => x.id)).toEqual(['a24', 'b24', 'ch', 'd14']);
+    expect(onePerName(list, '2014').map((x) => x.id)).toEqual(['a14', 'b24', 'c14', 'd14']);
+  });
 });

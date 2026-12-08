@@ -857,7 +857,7 @@ export function SummonCombatDrawer({
                 )}
 
                 {!readOnly && (
-                  <div className="forge-row gap-1" onClick={(e) => e.stopPropagation()}>
+                  <div className="forge-row gap-1 combat-drawer__hp-row" onClick={(e) => e.stopPropagation()}>
                     <input
                       aria-label={`${node.name} HP delta`}
                       type="number"

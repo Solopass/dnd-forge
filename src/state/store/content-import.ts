@@ -535,8 +535,13 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             await savePack(record);
             packsLiveRef.current = [...packsLiveRef.current.filter((p) => p.id !== record.id), record];
             // spell slots and class pools, now that the pack's own classes are known
-            const packCharacters = fetched.characters.map((ch) => withSyncedPools(ch, packsLiveRef.current));
+            // A character that is already saved is the player's copy now (hit points, levels, gear): an update or
+            // a reinstall never writes the pack's file over it. Only characters that are new here are added.
+            const savedIds = new Set((await db.characters.toCollection().primaryKeys()).map(String));
+            const packCharacters = fetched.characters.filter((ch) => !savedIds.has(ch.id)).map((ch) => withSyncedPools(ch, packsLiveRef.current));
             for (const ch of packCharacters) await saveCharacter(ch);
+            const keptCharacters = fetched.characters.length - packCharacters.length;
+            if (keptCharacters > 0) appendLog(`Kept ${keptCharacters} character(s) you already have from ${fetched.manifest.name}; the pack's copy was not written over them.`, 'info');
 
             const staleSet = new Set(toDelete);
             const updatedCompMap = new Map(

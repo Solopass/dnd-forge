@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
-import { setupStore, useFreshDatabase } from '../storeHarness';
+import { logTexts, setupStore, useFreshDatabase } from '../storeHarness';
 import { db } from '../../../storage/db';
 import { analyzePackFiles } from '../../../engine/import-pipeline';
 import { buildClassIndex, getClassDefinition } from '../../../engine/classes';
@@ -86,6 +86,19 @@ describe('everything pack: install, update, uninstall', () => {
     act(() => h.result.current.addCompendiumItemToSheet(packEntity(h, 'Thunder Lash')));
     expect(computeSheetUpdates(h.result.current.rawChar.items, h.result.current.compendium)).toEqual([]);
 
+    // the player plays the pack's character for a while, then goes back to their own
+    const seedId = h.result.current.rawChar.id;
+    const vaelId = h.result.current.characterList.find((c) => c.name === 'Vael')!.id;
+    await act(async () => {
+      await h.result.current.switchCharacter(vaelId);
+    });
+    const vaelHp = h.result.current.rawChar.hp.current;
+    act(() => h.result.current.adjustHp(-5));
+    await act(async () => {
+      await h.result.current.switchCharacter(seedId);
+    });
+    expect(h.result.current.rawChar.items.some((i) => i.name === 'Thunder Lash')).toBe(true);
+
     repos[PACK_KEY] = everythingPackV2();
     let status = '';
     await act(async () => {
@@ -104,6 +117,14 @@ describe('everything pack: install, update, uninstall', () => {
     // the copy on the sheet still has the old dice and is offered the update
     const updates = computeSheetUpdates(h.result.current.rawChar.items, h.result.current.compendium);
     expect(updates.map((u) => u.entityId)).toEqual([packEntityId('thunder-lash')]);
+
+    // the pack character the player changed before the update is still the player's
+    expect(h.result.current.characterList.find((c) => c.id === vaelId)!.hp.current).toBe(vaelHp - 5);
+    expect((await db.characters.get(vaelId))!.hp.current).toBe(vaelHp - 5);
+    expect(logTexts(h).some((t) => t.includes('Kept 1 character(s) you already have'))).toBe(true);
+    await act(async () => {
+      await h.result.current.switchCharacter(seedId);
+    });
 
     await act(async () => {
       await h.result.current.uninstallPack(PACK_ID);

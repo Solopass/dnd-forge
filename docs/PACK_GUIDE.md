@@ -138,6 +138,8 @@ Entries in `equipment`, `features` and `spells` are entity ids. They are resolve
 
 A class named in `classes` may be one of the pack's own classes (see Classes below) or a built-in one: the character takes its slot progression and spellcasting ability from it, so `casterProgression` need not be written in the file. Spell slots and class resource pools are filled in when the character is imported.
 
+A pack's characters are added once. A character that is already saved in the app (same `id`) is the player's copy: updating or reinstalling the pack does not write over it. To get the pack's version again, delete the character first.
+
 A reference that cannot be resolved is skipped with a warning. A reference into a `requires` pack that is not installed is skipped and reported once per pack ("Required pack ... is not installed").
 
 ## Images

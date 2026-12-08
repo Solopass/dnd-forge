@@ -37,6 +37,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     persistCharacter,
     activeBuffs,
     liveStatus,
+    pendingConcDc,
+    setPendingConcDc,
     liveSessionRef,
     encounter,
     setActiveBuffs,
@@ -108,8 +110,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         res.isCrit ? 'crit' : 'roll',
         { card: rollCardFromResult(input.label, res, condReasons) }
       );
+      // A plain CON save that meets a pending concentration check settles it (a failed one leaves the banner for the player to decide).
+      if (input.kind === 'save' && input.ability === 'con' && pendingConcDc !== null && res.total >= pendingConcDc) {
+        setPendingConcDc(null);
+        appendLog(`Concentration maintained: CON save ${res.total} met DC ${pendingConcDc}.`, 'info');
+      }
     },
-    [rawChar.conditions, rawChar.exhaustion, rollMode, appendLog]
+    [rawChar.conditions, rawChar.exhaustion, rollMode, appendLog, pendingConcDc, setPendingConcDc]
   );
 
   const rollInlineExpression = useCallback(

@@ -387,6 +387,19 @@ it('setTempHp keeps the higher value and only 0 clears it', async () => {
     expect(h.result.current.rawChar.hp.temp).toBe(0);
   });
 
+it('a passed CON save from the sheet clears the concentration banner; a failed one leaves it', async () => {
+    const h = await setup();
+    act(() => h.result.current.toggleCondition('Concentrating'));
+    act(() => h.result.current.adjustHp(-30));
+    expect(h.result.current.pendingConcDc).toBe(15);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    act(() => h.result.current.rollCheck({ label: 'Constitution Save', modifier: 0, kind: 'save', ability: 'con' }));
+    expect(h.result.current.pendingConcDc).toBe(15);
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    act(() => h.result.current.rollCheck({ label: 'Constitution Save', modifier: 0, kind: 'save', ability: 'con' }));
+    expect(h.result.current.pendingConcDc).toBeNull();
+  });
+
   it('toggleCondition adds then removes a condition on sheet and combatant', async () => {
     const h = await setup();
     act(() => h.result.current.toggleCondition('Poisoned'));

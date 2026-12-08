@@ -73,8 +73,8 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             <button type="button" className="btn" onClick={() => setBuilderOpen(true)}>
               Build / Stats
             </button>
-            <button type="button" className="btn" onClick={() => setGearOpen(true)}>
-              Gear &amp; Spells ({store.resolvedSheet.attunementCount}/3)
+            <button type="button" className="btn" onClick={() => setGearOpen(true)} title="Gear & Spells: equipment, spells and attunement (attuned items out of 3)">
+              Attuned {store.resolvedSheet.attunementCount}/3
             </button>
             <button
               type="button"

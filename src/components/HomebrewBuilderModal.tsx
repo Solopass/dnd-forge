@@ -8,6 +8,7 @@ import { MonsterStatblock } from './MonsterStatblock';
 import { MonsterForm } from './builder/MonsterForm';
 import { SpellForm } from './builder/SpellForm';
 import { ItemForm } from './builder/ItemForm';
+import { FeatureForm } from './builder/FeatureForm';
 
 /** What to show when the dialog opens: a tab, and optionally a draft to start from (copy / edit). `nonce` makes every open a new request. */
 export interface BuilderSeed {
@@ -29,6 +30,7 @@ const TABS: Array<{ kind: BuilderKind; label: string }> = [
   { kind: 'monster', label: 'Monster' },
   { kind: 'spell', label: 'Spell' },
   { kind: 'item', label: 'Item' },
+  { kind: 'feature', label: 'Feature' },
 ];
 
 function previewCombatant(e: CompendiumEntity): CombatantNode {
@@ -68,6 +70,7 @@ function EntityPreview({ entity }: { entity: CompendiumEntity }) {
     if (entity.acFlatBonus !== undefined) facts.push(`${entity.acFlatBonus >= 0 ? '+' : ''}${entity.acFlatBonus} AC`);
     if (entity.requiresAttunement) facts.push('Requires attunement');
   }
+  const rider = entity.rider;
   return (
     <div className="forge-stack">
       <div className="card forge-stack">
@@ -90,6 +93,17 @@ function EntityPreview({ entity }: { entity: CompendiumEntity }) {
           ))}
         </div>
       )}
+      {rider && (
+        <div className="card forge-stack" data-builder-rider-preview>
+          <div className="forge-section-label">CLASS BUTTON</div>
+          <div className="text-md">
+            <strong>{rider.label}</strong>{' '}
+            <span className="forge-muted tabular text-sm">
+              {[rider.attackBonus ? `+${rider.attackBonus} to hit` : '', rider.damageBonus ? `+${rider.damageBonus}${rider.damageType ? ` ${rider.damageType}` : ''} damage` : '', rider.mode === 'spend' ? 'spends a slot' : '', rider.oncePerTurn ? 'once per turn' : ''].filter(Boolean).join(' • ')}
+            </span>
+          </div>
+        </div>
+      )}
       {entity.entries.length > 0 && (
         <div className="card forge-stack text-md">
           {entity.entries.map((p, i) => (
@@ -107,6 +121,7 @@ export function HomebrewBuilderModal({ isOpen, onClose, seed, extraClasses = [],
     monster: seed.kind === 'monster' && seed.draft ? seed.draft : blankDraft('monster'),
     spell: seed.kind === 'spell' && seed.draft ? seed.draft : blankDraft('spell'),
     item: seed.kind === 'item' && seed.draft ? seed.draft : blankDraft('item'),
+    feature: seed.kind === 'feature' && seed.draft ? seed.draft : blankDraft('feature'),
   }));
   const [showErrors, setShowErrors] = useState(false);
   const [status, setStatus] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
@@ -186,6 +201,7 @@ export function HomebrewBuilderModal({ isOpen, onClose, seed, extraClasses = [],
             {draft.kind === 'monster' && <MonsterForm draft={draft} errors={shownErrors} onChange={setDraft} />}
             {draft.kind === 'spell' && <SpellForm draft={draft} errors={shownErrors} extraClasses={extraClasses} onChange={setDraft} />}
             {draft.kind === 'item' && <ItemForm draft={draft} errors={shownErrors} onChange={setDraft} />}
+            {draft.kind === 'feature' && <FeatureForm draft={draft} errors={shownErrors} onChange={setDraft} />}
           </div>
 
           <aside className="builder-preview" aria-label="Preview">

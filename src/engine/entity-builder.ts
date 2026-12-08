@@ -1,7 +1,7 @@
 // Homebrew builders: form-state drafts <-> compendium entities (pure: no React, no DOM, no storage).
 // Every result goes through sanitizeEntity, so builder output is exactly what an import would produce.
-import type { Activity, CompendiumEntity, CreatureSize, ItemCategory, WeaponData } from '../types/compendium';
-import { DAMAGE_TYPES, WEAPON_PROPERTIES, isWeaponProperty, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import type { Activity, CompendiumEntity, CreatureSize, ItemCategory, RiderDef, WeaponData } from '../types/compendium';
+import { DAMAGE_TYPES, RIDER_TARGETS, WEAPON_PROPERTIES, isKnownDamageType, isRiderTarget, isWeaponProperty, riderDiceOk, type RiderTarget, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy } from '../types/core';
 import { normalizeCr, normalizeFormula, sanitizeEntity, slugifyText } from './import-normalize';
 import { CR_XP_TABLE } from './encounter-math';
@@ -18,7 +18,8 @@ export { DAMAGE_TYPES, WEAPON_PROPERTIES };
 export const BUILDER_SPELL_CLASSES = ['Artificer', 'Bard', 'Cleric', 'Druid', 'Paladin', 'Ranger', 'Sorcerer', 'Warlock', 'Wizard'] as const;
 
 export type FieldErrors = Record<string, string>;
-export type BuilderKind = 'monster' | 'spell' | 'item';
+export type BuilderKind = 'monster' | 'spell' | 'item' | 'feature';
+export { RIDER_TARGETS };
 
 // ------------------------------------------------------------------ small math
 
@@ -250,6 +251,34 @@ export interface SpellDraft {
   upcast: string;
   description: string;
   imageUrl: string;
+  rider: RiderDraft;
+}
+
+/**
+ * The "class button" part of a spell or feature form: a toggle that adds to attack rolls or damage while it is on.
+ * A rider the form cannot show (level scaling, or one that spends a slot) is carried unchanged in `kept`.
+ */
+export interface RiderDraft {
+  enabled: boolean;
+  label: string;
+  appliesTo: RiderTarget[];
+  attackBonus: string;
+  damageBonus: string;
+  /** A note on the roll card only: the extra damage uses the attack's own type. */
+  damageType: string;
+  oncePerTurn: boolean;
+  kept?: RiderDef;
+}
+
+/** A class feature or feat: name, text and an optional class button. */
+export interface FeatureDraft {
+  kind: 'feature';
+  id?: string;
+  name: string;
+  category: 'feature' | 'feat';
+  description: string;
+  imageUrl: string;
+  rider: RiderDraft;
 }
 
 export type ItemRarity = (typeof ITEM_RARITIES)[number];
@@ -287,7 +316,7 @@ export interface ItemDraft {
   imageUrl: string;
 }
 
-export type BuilderDraft = MonsterDraft | SpellDraft | ItemDraft;
+export type BuilderDraft = MonsterDraft | SpellDraft | ItemDraft | FeatureDraft;
 
 let keyCounter = 0;
 const nextKey = (prefix: string) => `${prefix}${++keyCounter}`;
@@ -355,7 +384,16 @@ export function blankSpellDraft(): SpellDraft {
     upcast: '',
     description: '',
     imageUrl: '',
+    rider: blankRiderDraft(),
   };
+}
+
+export function blankRiderDraft(): RiderDraft {
+  return { enabled: false, label: '', appliesTo: ['melee_weapon_attack'], attackBonus: '', damageBonus: '', damageType: '', oncePerTurn: false };
+}
+
+export function blankFeatureDraft(): FeatureDraft {
+  return { kind: 'feature', name: '', category: 'feature', description: '', imageUrl: '', rider: blankRiderDraft() };
 }
 
 export function blankItemDraft(): ItemDraft {
@@ -387,7 +425,7 @@ export function blankItemDraft(): ItemDraft {
 }
 
 export function blankDraft(kind: BuilderKind): BuilderDraft {
-  return kind === 'monster' ? blankMonsterDraft() : kind === 'spell' ? blankSpellDraft() : blankItemDraft();
+  return kind === 'monster' ? blankMonsterDraft() : kind === 'spell' ? blankSpellDraft() : kind === 'feature' ? blankFeatureDraft() : blankItemDraft();
 }
 
 // ------------------------------------------------------------------ helpers
@@ -593,6 +631,81 @@ function finish(raw: unknown): DraftResult {
   return { ok: true, entity: res.entity, notes: res.notes };
 }
 
+// ------------------------------------------------------------------ riders (class buttons)
+
+/** The rider of a draft, or undefined when the section is off. Errors are keyed `rider.<field>`. */
+function riderFromDraft(r: RiderDraft, entityName: string, entityId: string, errors: FieldErrors): RiderDef | undefined {
+  if (!r.enabled) return undefined;
+  if (r.kept) return r.kept.id ? r.kept : { ...r.kept, id: entityId };
+  const appliesTo = r.appliesTo.filter(isRiderTarget);
+  if (appliesTo.length === 0) errors['rider.appliesTo'] = 'Pick at least one kind of attack the button applies to.';
+  const attackBonus = checkFormula(r.attackBonus, 'rider.attackBonus', errors, false);
+  const damageBonus = checkFormula(r.damageBonus, 'rider.damageBonus', errors, false);
+  if (!trim(r.attackBonus) && !trim(r.damageBonus)) errors['rider.damageBonus'] = 'Enter an attack bonus or a damage bonus, like 1d6.';
+  for (const [field, value] of [['rider.attackBonus', attackBonus], ['rider.damageBonus', damageBonus]] as const) {
+    if (value && !riderDiceOk(value)) errors[field] = 'Too many dice: at most 100 dice of up to 1000 sides.';
+  }
+  const damageType = trim(r.damageType).toLowerCase();
+  if (damageType && !isKnownDamageType(damageType)) errors['rider.damageType'] = 'Pick a damage type from the list, or leave it empty.';
+  return {
+    id: entityId,
+    label: trim(r.label) || entityName,
+    mode: 'toggle',
+    appliesTo,
+    ...(attackBonus ? { attackBonus } : {}),
+    ...(damageBonus ? { damageBonus } : {}),
+    ...(damageType ? { damageType } : {}),
+    ...(r.oncePerTurn ? { oncePerTurn: true } : {}),
+  };
+}
+
+function riderToDraft(rider: RiderDef | undefined, copy: boolean): RiderDraft {
+  const d = blankRiderDraft();
+  if (!rider) return d;
+  // Level scaling and spend riders have no form fields: keep them whole (a copy takes the new entry's id on save).
+  if (rider.mode !== 'toggle' || rider.scale) return { ...d, enabled: true, label: rider.label, kept: copy ? { ...rider, id: '' } : rider };
+  return {
+    enabled: true,
+    label: rider.label,
+    appliesTo: rider.appliesTo.filter(isRiderTarget),
+    attackBonus: rider.attackBonus ?? '',
+    damageBonus: rider.damageBonus ?? '',
+    damageType: rider.damageType ?? '',
+    oncePerTurn: Boolean(rider.oncePerTurn),
+  };
+}
+
+/** `finish`, plus: a rider the form asked for must survive the cleaning. */
+function finishWithRider(raw: Record<string, unknown>, rider: RiderDef | undefined): DraftResult {
+  const res = finish(rider ? { ...raw, rider } : raw);
+  if (res.ok && rider && !res.entity.rider) return { ok: false, errors: { 'rider.form': `The class button could not be saved: ${res.notes.filter((n) => n.startsWith('rider')).join('; ') || 'check its fields'}.` } };
+  return res;
+}
+
+// ------------------------------------------------------------------ features
+
+function featureToEntity(d: FeatureDraft, opts: DraftOptions): DraftResult {
+  const errors: FieldErrors = {};
+  const name = trim(d.name);
+  if (!name) errors.name = 'Give the feature a name.';
+  const id = newHomebrewId(name, d.id, opts.now);
+  const rider = riderFromDraft(d.rider, name, id, errors);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return finishWithRider(
+    {
+      id,
+      name,
+      source: 'Homebrew',
+      ruleset: 'homebrew',
+      category: d.category,
+      ...(trim(d.imageUrl) ? { imageUrl: trim(d.imageUrl) } : {}),
+      entries: lines(d.description),
+      activities: [],
+    },
+    rider
+  );
+}
+
 // ------------------------------------------------------------------ spells
 
 function economyOfCastingTime(t: string): ActionEconomy {
@@ -610,9 +723,10 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
   const damage = checkFormula(d.damage, 'damage', errors, false);
   if (d.effect === 'heal' && !trim(d.damage)) errors.damage = 'Enter the healing dice, like 1d8.';
   const upcast = checkFormula(d.upcast, 'upcast', errors, false);
+  const id = newHomebrewId(name, d.id, opts.now);
+  const rider = riderFromDraft(d.rider, name, id, errors);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
-  const id = newHomebrewId(name, d.id, opts.now);
   const lvl = level!;
   const description = lines(d.description);
   const schoolLine = trim(d.school) ? (lvl === 0 ? `${cap(trim(d.school))} cantrip` : `${ordinal(lvl)}-level ${trim(d.school).toLowerCase()}`) : '';
@@ -629,7 +743,7 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
     ...(lvl >= 1 ? { resourceCost: { poolId: `spell_slot_${lvl}`, amount: 1 } } : {}),
     description: description.join('\n') || name,
   };
-  return finish({
+  return finishWithRider({
     id,
     name,
     source: 'Homebrew',
@@ -646,7 +760,7 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
     classes: d.classes,
     entries: [...(schoolLine ? [schoolLine] : []), ...description],
     activities: [activity],
-  });
+  }, rider);
 }
 
 // ------------------------------------------------------------------ items
@@ -741,6 +855,7 @@ function itemToEntity(d: ItemDraft, opts: DraftOptions): DraftResult {
 export function draftToEntity(draft: BuilderDraft, opts: DraftOptions = {}): DraftResult {
   if (draft.kind === 'monster') return monsterToEntity(draft, opts);
   if (draft.kind === 'spell') return spellToEntity(draft, opts);
+  if (draft.kind === 'feature') return featureToEntity(draft, opts);
   return itemToEntity(draft, opts);
 }
 
@@ -850,6 +965,16 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       damageType: act?.damageType ?? '',
       upcast: act?.upcastDicePerLevel ?? '',
       description,
+      rider: riderToDraft(entity.rider, Boolean(opts.copy)),
+    };
+  }
+  if (entity.category === 'feature' || entity.category === 'feat') {
+    return {
+      ...common,
+      kind: 'feature',
+      category: entity.category,
+      description: entity.entries.join('\n'),
+      rider: riderToDraft(entity.rider, Boolean(opts.copy)),
     };
   }
   const itemCategories: readonly ItemCategory[] = ['weapon', 'armor', 'shield', 'gear'];

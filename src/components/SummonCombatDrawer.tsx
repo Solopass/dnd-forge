@@ -984,7 +984,7 @@ interface CommandPaletteProps {
   initialFixEntityId?: string | null;
   onImportHomebrew: (rawMarkdown: string) => Promise<void>;
   /** Opens the Homebrew Builder on a blank form ("New..."). */
-  onNewHomebrew?: (kind: 'monster' | 'spell' | 'item') => void;
+  onNewHomebrew?: (kind: 'monster' | 'spell' | 'item' | 'feature') => void;
   /** Opens the Homebrew Builder on a copy of this entry ("Copy as homebrew"). */
   onCopyAsHomebrew?: (entityId: string) => void;
   onImportJsonText: (rawJson: string, fileName?: string) => Promise<void>;
@@ -1119,14 +1119,16 @@ export function CommandPalette({
               <button
                 type="button"
                 className="pill"
-                title="Build a monster, spell or item with forms"
+                title="Build a monster, spell, item or feature with forms"
                 onClick={() =>
                   onNewHomebrew(
                     categoryFilter === 'spell'
                       ? 'spell'
                       : categoryFilter === 'weapon' || categoryFilter === 'armor' || categoryFilter === 'shield' || categoryFilter === 'gear'
                         ? 'item'
-                        : 'monster'
+                        : categoryFilter === 'feat' || categoryFilter === 'feature'
+                          ? 'feature'
+                          : 'monster'
                   )
                 }
               >
@@ -1311,7 +1313,7 @@ export function CommandPalette({
                       </div>
                     )}
                   </div>
-                  {onCopyAsHomebrew && ['monster', 'spell', 'weapon', 'armor', 'shield', 'gear'].includes(item.category) && (
+                  {onCopyAsHomebrew && ['monster', 'spell', 'weapon', 'armor', 'shield', 'gear', 'feat', 'feature'].includes(item.category) && (
                     <button type="button" className="btn text-sm" title="Open a copy in the Homebrew Builder" onClick={() => onCopyAsHomebrew(item.id)}>
                       Copy as homebrew
                     </button>

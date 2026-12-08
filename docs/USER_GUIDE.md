@@ -544,14 +544,16 @@ More ▾ > Rules shows the preset (2014, 2024 or Custom) and lets you mix: **Exh
 
 ### Homebrew builder
 
-Build a monster, spell or item with forms instead of JSON. Open it from **More > Homebrew Builder**, from the Compendium dialog (**New...** to start blank, **Copy as homebrew** on a monster, spell or item to start from a copy), from the **+ Create Homebrew** tab of the Equipment dialog, or from the Custom Monster Forge tab.
+Build a monster, spell, item or feature with forms instead of JSON. Open it from **More > Homebrew Builder**, from the Compendium dialog (**New...** to start blank, **Copy as homebrew** on a monster, spell, item, feature or feat to start from a copy), from the **+ Create Homebrew** tab of the Equipment dialog, or from the Custom Monster Forge tab.
 
-- Tabs **Monster**, **Spell** and **Item**. The preview on the right updates as you type. Fields with problems are highlighted after you press **Save**.
+- Tabs **Monster**, **Spell**, **Item** and **Feature**. The preview on the right updates as you type. Fields with problems are highlighted after you press **Save**.
 - **Monster:** name, size, type, alignment, AC, hit points (a number or dice like `6d10+12`, with the average shown), speeds, the six ability scores (with save proficiency ticks that add the proficiency bonus for the CR), skills, senses, resistances, immunities, vulnerabilities, challenge rating, traits, legendary actions per round, and a list of actions: attack (to hit, reach or range, damage dice and type), saving throw (DC, ability, damage, half on success), multiattack and other text. Attack and save descriptions are written for you from the numbers.
 - **Suggested CR:** a **rough estimate** from AC, hit points and damage per round. It interpolates between a handful of SRD 5.1 creatures; it is not the Dungeon Master's Guide table, so treat it as a starting point. **Use CR** copies it into the field.
 - **Spell:** level, school, casting time, range, components, duration, concentration, ritual, classes (core classes plus any class named by an installed pack or homebrew spell list), and what the Roll button does (spell attack, saving throw or healing, with damage dice, damage type and extra dice per slot level).
+- **Feature:** a class feature or feat with a name and text.
+- **Class button** (Spell and Feature tabs): tick it to give the entry a button on the sheet that adds to attacks while it is switched on. Set the button text, which attacks it applies to (melee, ranged, finesse or ranged, spell, or every attack), what it adds to the attack roll and to the damage (dice like `1d6`), an optional damage type (shown on the roll card only) and whether it is once per turn. A copied button that scales with class level or spends a spell slot (Rage, Sneak Attack, Divine Smite) is kept as it is; the form cannot edit those parts.
 - **Item:** weapon (damage, ability, +0 to +3), armor (base AC and Dex rule), shield, or gear; weight, cost, rarity, attunement, AC bonus and charges.
-- **Save** puts the entry in the compendium (source Homebrew, it is backed up with your other data). **Save and add to encounter** (monster) or **Save and add to sheet** (spell or item) also uses it right away. Saving an entry that was opened for editing replaces it; a copy gets a new id.
+- **Save** puts the entry in the compendium (source Homebrew, it is backed up with your other data). **Save and add to encounter** (monster) or **Save and add to sheet** (spell, item or feature) also uses it right away. Saving an entry that was opened for editing replaces it; a copy gets a new id.
 
 - Write a pack and publish it from a repo: [PACK_GUIDE.md](PACK_GUIDE.md) (pack.json, file formats, ids, images, licensing, validator, quality report, safe auto-fix, workflows).
 - Command-line tools (run from a checkout, with `bun`):

@@ -11,6 +11,7 @@ import {
 import { computeSpellLimits } from '../engine/spell-limits';
 import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot, pickedCount } from '../engine/class-choices';
 import { InstalledPack } from '../types/pack';
+import { classFeaturesFor } from '../engine/level-up-features';
 import { dedupeCompendium, normalizeEntityName, onePerName } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { evaluateDiceExpression } from '../engine/dice';
@@ -65,6 +66,7 @@ export function LevelUpModal({
   const [spellFilter, setSpellFilter] = useState('');
   const [showAllClassSpells, setShowAllClassSpells] = useState(false);
   const [matchCharRulesetOnly, setMatchCharRulesetOnly] = useState(false);
+  const [showAllClassFeatures, setShowAllClassFeatures] = useState(false);
   const [choiceEntityIds, setChoiceEntityIds] = useState<string[]>([]);
   const [expertiseSkills, setExpertiseSkills] = useState<SkillKey[]>([]);
   /** The unpicked list the player has already been warned about (applying needs a second click). */
@@ -83,6 +85,7 @@ export function LevelUpModal({
     setSpellFilter('');
     setShowAllClassSpells(false);
     setMatchCharRulesetOnly(false);
+    setShowAllClassFeatures(false);
     setChoiceEntityIds([]);
     setExpertiseSkills([]);
   }, [isOpen, character.id]);
@@ -247,22 +250,18 @@ export function LevelUpModal({
       .sort((a, b) => (a.spellLevel ?? 0) - (b.spellLevel ?? 0) || a.name.localeCompare(b.name));
   }, [allPackEntities, ownedIds, ownedSpellNames, maxNewSpellLevel, spellFilter, matchCharRulesetOnly, character.ruleset, showAllClassSpells, selectedClass, effectiveSub, packSpellIndex, classIndex]);
 
-  const matchingClassFeatures = useMemo(() => {
-    const clsLower = selectedClass.toLowerCase();
-    const subLower = effectiveSub.toLowerCase();
-    return allPackEntities
-      .filter(
-        (e) =>
-          e.category === 'feature' &&
-          !ownedIds.has(e.id) &&
-          (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew')
-      )
-      .filter((e) => {
-        const text = `${e.name} ${e.entries.join(' ')}`.toLowerCase();
-        return text.includes(clsLower) || (subLower && text.includes(subLower));
-      })
-      .slice(0, 24);
-  }, [allPackEntities, ownedIds, selectedClass, effectiveSub, matchCharRulesetOnly, character.ruleset]);
+  const matchingClassFeatures = useMemo(
+    () =>
+      classFeaturesFor(allPackEntities, {
+        selectedClass,
+        subclass: effectiveSub,
+        ownedIds,
+        ruleset: character.ruleset,
+        showAll: showAllClassFeatures,
+        limit: showAllClassFeatures ? 60 : 24,
+      }),
+    [allPackEntities, ownedIds, selectedClass, effectiveSub, character.ruleset, showAllClassFeatures]
+  );
 
   const spellCounts = useMemo(() => {
     const picked = new Set(selectedSpellIds);
@@ -599,7 +598,7 @@ export function LevelUpModal({
           </div>
         )}
 
-        {matchingClassFeatures.length > 0 && (
+        {(matchingClassFeatures.length > 0 || showAllClassFeatures) && (
           <div className="card forge-stack">
             <div className="forge-row-between">
               <span className="forge-section-label mb-0">
@@ -608,6 +607,15 @@ export function LevelUpModal({
               <span className="forge-muted text-sm">
                 Optional — click to add to sheet
               </span>
+              <label className="forge-row level-up__switch">
+                <input
+                  type="checkbox"
+                  aria-label="Show features of all classes and rulesets"
+                  checked={showAllClassFeatures}
+                  onChange={(e) => setShowAllClassFeatures(e.target.checked)}
+                />
+                <span>All classes</span>
+              </label>
             </div>
             <div className="pill-row">
               {matchingClassFeatures.map((feat) => {

@@ -30,6 +30,8 @@ export function App() {
 
       <AppBanners store={store} ui={ui} />
 
+      {panels.turnStripNode}
+
       {!isPlayerRole ? (
         <DmLayout store={store} ui={ui} panels={panels} />
       ) : modularMode ? (

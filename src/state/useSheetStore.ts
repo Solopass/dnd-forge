@@ -188,6 +188,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     claimedTokenId: core.claimedTokenId,
     claimCombatantToken: liveTable.claimCombatantToken,
     endMyTurn: liveTable.endMyTurn,
+    /** Host: the combatant whose player said their turn is over, with the round it was said in. */
+    lastTurnDone: core.lastTurnDone,
     aiProposals: core.aiProposals,
     decideAiProposal: liveTable.decideAiProposal,
     setAiSeatMode: liveTable.setAiSeatMode,

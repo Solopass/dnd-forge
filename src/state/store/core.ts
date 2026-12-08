@@ -161,6 +161,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   const [pendingConcDc, setPendingConcDc] = useState<number | null>(null);
 
+  /** Host: the player whose token is active said their turn is over (the turn strip shows it for that round only). */
+  const [lastTurnDone, setLastTurnDone] = useState<{ combatantId: string; round: number } | null>(null);
+
   const [initiativeAlert, setInitiativeAlert] = useState<{
     senderName: string;
     encounterName: string;
@@ -833,6 +836,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setPendingImport,
     pendingConcDc,
     setPendingConcDc,
+    lastTurnDone,
+    setLastTurnDone,
     initiativeAlert,
     setInitiativeAlert,
     toasts,

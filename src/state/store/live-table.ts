@@ -246,6 +246,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       // senderId is the seat id (the session stamps it); the session already checked that it is the active token's seat
       const name = encounterRef.current.combatants.find((c) => c.id === msg.combatantId)?.name ?? msg.senderName;
       appendLog(`${name} ended their turn.`, 'info');
+      core.setLastTurnDone({ combatantId: msg.combatantId, round: encounterRef.current.round });
       core.turnDoneRef.current({ seatId: msg.senderId, name, combatantId: msg.combatantId });
       return;
     }

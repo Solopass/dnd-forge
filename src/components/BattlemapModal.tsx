@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
 import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
 import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
@@ -24,6 +24,8 @@ interface BattlemapModalProps {
   isOpen: boolean;
   embedded?: boolean;
   embeddedFull?: boolean;
+  /** The "whose turn" strip, shown at the top of the dialog (the page's own strip is covered by it). */
+  turnStripNode?: ReactNode;
   encounter: CombatEncounterState;
   playerView: boolean;
   /**
@@ -137,6 +139,7 @@ export function BattlemapModal({
   isOpen,
   embedded = false,
   embeddedFull = false,
+  turnStripNode,
   encounter,
   playerView,
   dmTools = true,
@@ -2191,6 +2194,7 @@ export function BattlemapModal({
       onClose={onClose}
       title={`${encounter.name} — Tactical VTT Battlemap (${playerView ? 'Player View' : 'DM View'})`}
     >
+      {turnStripNode}
       {fullVttContent}
     </ModalDialog>
   );

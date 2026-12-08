@@ -9,6 +9,8 @@ import { CompanionsPanel } from '../CompanionsPanel';
 import { MacroBar } from '../MacroBar';
 import { TableToolsPanel } from '../TableToolsPanel';
 import { SummonCombatDrawer } from '../SummonCombatDrawer';
+import { TurnStrip } from '../TurnStrip';
+import { turnStripModel } from '../../engine/turn-strip';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { lightFromEquipment } from '../../engine/light-sources';
@@ -307,7 +309,25 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     </div>
   );
 
+  // "Whose turn is it": one row above every layout and at the top of the battlemap dialog.
+  const turnStripNode = (
+    <TurnStrip
+      model={turnStripModel(store.encounter, {
+        isPlayer: isPlayerRole,
+        liveRole,
+        myTokenId: store.claimedTokenId ?? store.rawChar.id,
+        claimedTokenId: store.claimedTokenId,
+        mySpeedFeet: store.resolvedSheet.speed.final,
+        turnDoneCombatantId:
+          store.lastTurnDone && store.lastTurnDone.round === store.encounter.round ? store.lastTurnDone.combatantId : null,
+      })}
+      onEndMyTurn={store.endMyTurn}
+      onNextTurn={store.stepCombatTurn}
+    />
+  );
+
   const sharedBattlemapProps = {
+    turnStripNode,
     encounter: store.encounter,
     playerView: effectivePlayerView,
     onTogglePlayerView: () => setPlayerView((v) => !v),
@@ -442,6 +462,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     actionBoardNode,
     combatDrawerNode,
     rightSlotNode,
+    turnStripNode,
     sharedBattlemapProps,
     sharedDmHubProps,
   };

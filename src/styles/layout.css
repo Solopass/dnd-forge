@@ -352,6 +352,18 @@
   }
 }
 
+.right-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.right-slot > .pane {
+  flex: 1;
+  min-height: 0;
+}
+
 .pane {
   background: var(--bg-base);
   overflow-y: auto;

@@ -259,7 +259,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   const rightSlotNode = isInDmStudio ? (
     combatDrawerNode
   ) : (
-    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+    <div className="right-slot">
       <div
         className="subpanel forge-row"
         role="tablist"

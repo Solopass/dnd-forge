@@ -14,6 +14,7 @@ import {
   srdClassFeatureIds,
   srdFeatureClass,
 } from './srd-class-features';
+import { computeSpellLimits } from './spell-limits';
 import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 
 export interface SubclassPreset {
@@ -1069,16 +1070,32 @@ export function buildCharacterFromPreset(
 
   const items: CompendiumEntity[] = [];
   const startIds = [...new Set([...classDef.startingEntityIds, ...classGrantIds(classDef, 1, level)])];
+  // Starting leveled spells: a half caster has none before it can cast (2014 level 1), and the
+  // number prepared never passes the class limit (prepared or known). Extras stay on the sheet unprepared.
+  const startMods = {} as Record<AbilityKey, number>;
+  for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[]) {
+    startMods[a] = computeAbilityModifier(char.baseAbilities[a] + char.bonusAbilities[a]);
+  }
+  const startLimits = computeSpellLimits(char.classes, startMods, input.ruleset);
+  const cannotCastYet = input.ruleset !== '2024' && classDef.casterProgression === 'half' && level < 2;
+  let leveledPrepared = 0;
   for (const entityId of startIds) {
     const found = allPackEntities.get(entityId);
     if (!found) continue;
+    if (cannotCastYet && found.category === 'spell' && (found.spellLevel ?? 0) > 0) continue;
     const clone = structuredClone(found);
     clone.ruleset = input.ruleset;
     if (clone.category === 'armor' || clone.category === 'shield' || clone.category === 'weapon') {
       clone.equipped = true;
     }
     if (clone.category === 'spell') {
-      clone.prepared = true;
+      const cap = startLimits.maxKnown ?? startLimits.maxPrepared;
+      if ((clone.spellLevel ?? 0) === 0 || cap === null || leveledPrepared < cap) {
+        clone.prepared = true;
+        if ((clone.spellLevel ?? 0) > 0) leveledPrepared++;
+      } else {
+        clone.prepared = false;
+      }
     }
     if (clone.id === 'srd-feat-sneak-attack') {
       const sneakDice = `${Math.ceil(level / 2)}d6`;

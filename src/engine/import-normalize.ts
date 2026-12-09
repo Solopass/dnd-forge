@@ -144,6 +144,20 @@ function oneLine(s: string): string {
   return cleanText(s).replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Stored rows from before the import cleaner existed can still carry entities in their name ("&#160;&#160;Dulcimer").
+ * Returns copies with a cleaned name for exactly those rows; ids are left alone (sheets and fixes refer to them).
+ */
+export function entitiesWithCleanNames<T extends CompendiumEntity>(list: readonly T[]): T[] {
+  const out: T[] = [];
+  for (const e of list) {
+    if (!/&[#a-z0-9]+;/i.test(e.name) && !e.name.includes(String.fromCharCode(160))) continue;
+    const name = oneLine(e.name);
+    if (name && name !== e.name) out.push({ ...e, name });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- numbers, CR, formulas
 
 /** A number from a number or a numeric-looking string ("15", "15 (natural armor)", "1,500", "2 lb."). */

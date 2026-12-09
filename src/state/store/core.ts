@@ -35,6 +35,7 @@ import {
 } from '../../storage/db';
 import { readStoredSourcePriority, saveSourcePriority } from '../../storage/source-priority';
 import { APP_VERSION } from '../../version';
+import { entitiesWithCleanNames } from '../../engine/import-normalize';
 import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builtin-fingerprint';
 import type { ConsoleLine, LogOptions, ToastMessage } from './types';
 import type { SessionRecord } from '../../engine/replay';
@@ -555,7 +556,14 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           }
         }
         await removeFree5eIndexJunk();
-        const refreshed = await db.compendium.toArray();
+        let refreshed = await db.compendium.toArray();
+        // old Free5e syncs stored names like "&#160;&#160;Dulcimer": clean them in place (same ids)
+        const renamed = entitiesWithCleanNames(refreshed);
+        if (renamed.length > 0) {
+          await upsertCompendiumEntities(renamed, { trackChange: false });
+          const renamedById = new Map(renamed.map((e) => [e.id, e]));
+          refreshed = refreshed.map((e) => renamedById.get(e.id) ?? e);
+        }
         if (active && refreshed.length > 0) {
           setCompendium(refreshed);
         } else if (active && customRepoEntities.length > 0) {

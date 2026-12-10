@@ -130,6 +130,8 @@ Character files are JSON (one character or an array). The simple shape the templ
   "equipment": ["my-pack:travelers-lamp"], "features": ["my-pack:feat-steady-hands"], "spells": [] }
 ```
 
+A feat in `features` may carry its picks: `{ "id": "my-pack:gale-adept", "choices": { "abilities": ["wis"], "skills": ["stealth"], "spellList": "wizard", "spellAbility": "int", "cantrips": ["<spell id>"], "spells": ["<spell id>"] } }` (the same shape the app saves in `featChoices`; `abilities` lists the ability each point goes to). The picks are applied like the Choose dialog does: ability points (capped), skills, expertise, saves, tools and granted spells, and removing the feat later reverses them. A plain id string still works and adds the feat with no picks.
+
 Entries in `equipment`, `features` and `spells` are entity ids. They are resolved in this order:
 
 1. the pack's own entities (by the id written in the file, or by the id the install will give it: `<pack id>:<id>`),
@@ -494,6 +496,8 @@ A feat that fails its prerequisite stays in the Level-Up list, greyed out with t
 | `cantrip-no-scaling` | The cantrip text scales damage by level, but the formula is fixed (use `@cantripd10`). |
 | `heal-no-mod` | The healing text adds the spellcasting modifier, but the formula has no `@spell` or `@mod`. |
 | `activity-type-mismatch` | A heal that never says hit points are regained, or a damaging save/attack spell typed `utility`. |
+| `feat-no-type` | A feat has no `feat` data (type, prerequisite, what it gives). |
+| `feat-prereq-text-only` | The feat's prerequisite is text only (no level, ability, spellcasting or proficiency data), so Level-Up cannot check it. |
 | `spell-no-upcast` | The text adds dice at higher spell levels, but no activity has `upcastDicePerLevel`. |
 | `weapon-no-properties` | A weapon has no `weapon` data. |
 | `weapon-no-damage` | A weapon has no damage formula. |

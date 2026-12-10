@@ -224,6 +224,11 @@ export function scoreEntity(e: CompendiumEntity): QualityScore {
       if (e.weight === undefined) add('item-no-weight', 'low', 'Weight is missing.');
       break;
     }
+    case 'feat': {
+      if (!e.feat) add('feat-no-type', 'low', 'No feat data: the type, prerequisite and what the feat gives are not set.');
+      else if (e.feat.prerequisite && Object.keys(e.feat.prerequisite).every((k) => k === 'text')) add('feat-prereq-text-only', 'low', `The prerequisite "${e.feat.prerequisite.text ?? ''}" is text only: it is not checked at Level-Up.`);
+      break;
+    }
     default:
       break;
   }

@@ -2,7 +2,7 @@ import type { RawCharacterState, ResourcePool } from '../types/character';
 import type { CompendiumEntity } from '../types/compendium';
 import type { AbilityKey, RecoveryTrigger, Ruleset, SkillKey } from '../types/core';
 import { sanitizeMacros } from './character-macros';
-import { sanitizeFeatChoices } from './feat-choices';
+import { applyFeat, sanitizeFeatChoices, type FeatSpellContext } from './feat-choices';
 import { sanitizeCompanions } from './companions';
 
 const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -173,15 +173,26 @@ export function normalizeIncomingCharacter(
     });
   }
   const items: CompendiumEntity[] = [];
+  // a feature may be `{ "id": "<feat id>", "choices": { ... } }`: a feat with its picks (ability points, skills, granted spells)
+  const featPicks: { sheetId: string; entity: CompendiumEntity; choices: ReturnType<typeof sanitizeFeatChoices> }[] = [];
   const addIds = (key: 'equipment' | 'features' | 'spells', equipped: boolean) => {
     for (const ref of Array.isArray(raw[key]) ? (raw[key] as unknown[]) : []) {
-      const found = typeof ref === 'string' ? resolve(ref) : undefined;
+      const refId = typeof ref === 'string' ? ref : key === 'features' && isObj(ref) && typeof ref.id === 'string' ? ref.id : undefined;
+      const found = refId ? resolve(refId) : undefined;
       if (!found) {
-        if (typeof ref === 'string' && isQuietlyMissing(ref)) continue;
-        warnings.push(`${key} "${String(ref)}" was not found in the compendium and was skipped`);
+        if (refId && isQuietlyMissing(refId)) continue;
+        warnings.push(`${key} "${String(refId ?? ref)}" was not found in the compendium and was skipped`);
         continue;
       }
-      items.push({ ...structuredClone(found), ...(equipped ? { equipped: true } : {}), ...(key === 'spells' ? { prepared: true } : {}) });
+      let sheetId = found.id;
+      if (found.category === 'feat') {
+        // a repeatable feat taken twice gets `<id>#2`
+        for (let n = 2; items.some((i) => i.id === sheetId); n++) sheetId = `${found.id}#${n}`;
+      }
+      items.push({ ...structuredClone(found), id: sheetId, ...(equipped ? { equipped: true } : {}), ...(key === 'spells' ? { prepared: true } : {}) });
+      if (key === 'features' && isObj(ref) && found.feat && isObj(ref.choices)) {
+        featPicks.push({ sheetId, entity: found, choices: sanitizeFeatChoices({ [sheetId]: ref.choices }) });
+      }
     }
   };
   addIds('equipment', true);
@@ -212,5 +223,17 @@ export function normalizeIncomingCharacter(
     ...(isNum(raw.speed) ? { speeds: { walk: raw.speed } } : {}),
     ...(typeof raw.notes === 'string' && raw.notes ? { notes: { bio: '', campaign: raw.notes, proficiencies: '' } } : {}),
   };
-  return { character, problems, warnings };
+  let built = character;
+  if (featPicks.length > 0) {
+    const ctx: FeatSpellContext = {
+      spellById: resolve,
+      onList: (spell, list) => (spell.classes ?? []).some((c) => c.trim().toLowerCase() === list),
+    };
+    for (const pick of featPicks) {
+      const choices = pick.choices?.[pick.sheetId];
+      if (!choices) continue;
+      built = applyFeat(built, pick.entity.feat, pick.sheetId, choices, ctx).char;
+    }
+  }
+  return { character: built, problems, warnings };
 }

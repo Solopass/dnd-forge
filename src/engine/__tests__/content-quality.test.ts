@@ -187,3 +187,14 @@ describe('content contract codes', () => {
     expect(res.ok).toBe(true);
   });
 });
+
+describe('feat quality codes', () => {
+  const feat = (feat?: CompendiumEntity['feat']): CompendiumEntity => ({ id: 'f', name: 'F', source: 'Test', ruleset: '2024', category: 'feat', entries: ['Text.'], activities: [], ...(feat ? { feat } : {}) });
+  it('flags a feat with no data and a text-only prerequisite', () => {
+    expect(scoreEntity(feat()).issues.map((i) => i.code)).toContain('feat-no-type');
+    expect(scoreEntity(feat({ type: 'general', prerequisite: { text: 'Dwarf' } })).issues.map((i) => i.code)).toContain('feat-prereq-text-only');
+    const clean = scoreEntity(feat({ type: 'general', prerequisite: { level: 4, text: 'Level 4+' } })).issues.map((i) => i.code);
+    expect(clean).not.toContain('feat-no-type');
+    expect(clean).not.toContain('feat-prereq-text-only');
+  });
+});

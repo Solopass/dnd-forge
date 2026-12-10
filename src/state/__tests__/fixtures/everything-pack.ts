@@ -274,7 +274,7 @@ const vael = {
   savingThrows: ['dex', 'cha'],
   skills: ['acrobatics', 'persuasion'],
   equipment: [pid('squall-blade'), pid('cloud-mail'), pid('ring-of-still-air')],
-  features: [pid('gale-fury')],
+  features: [pid('gale-fury'), { id: pid('gale-adept'), choices: { abilities: ['wis'], skills: ['stealth'] } }],
   spells: [pid('thunder-lash'), pid('spark-flick')],
 };
 

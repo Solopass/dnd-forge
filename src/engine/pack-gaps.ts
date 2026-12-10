@@ -21,6 +21,8 @@ export const GAP_CODES = [
   'spell-no-upcast',
   'weapon-no-properties',
   'activity-type-mismatch',
+  'feat-no-type',
+  'feat-prereq-text-only',
 ] as const;
 export type GapCode = (typeof GAP_CODES)[number];
 

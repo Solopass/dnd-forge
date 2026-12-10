@@ -1,4 +1,5 @@
 import { Activity, CompendiumEntity, ItemCategory } from '../types/compendium';
+import { cleanFeatMeta } from './import-normalize';
 import { AbilityKey, ActionEconomy } from '../types/core';
 import { computeAbilityModifier } from './rules-math';
 
@@ -327,7 +328,8 @@ export function adapt5eToolsPayload(rawJson: unknown): {
         source,
         ruleset: /^X(PHB|DMG|MM)$/i.test(source) ? '2024' : '2014',
         category: resolvedCategory,
-        equipped: false,
+        // a feat is not worn: `equipped: false` would switch its passive effects off on the sheet
+        ...(resolvedCategory === 'feat' ? {} : { equipped: false }),
         prepared: true,
         concentration: isConc,
         spellLevel: typeof rec.level === 'number' ? rec.level : undefined,
@@ -337,6 +339,7 @@ export function adapt5eToolsPayload(rawJson: unknown): {
         monsterMeta,
         activities,
         entries,
+        ...(resolvedCategory === 'feat' ? { feat: cleanFeatMeta(featMetaFrom5eTools(rec)) } : {}),
         ...spellExtras,
       });
     }
@@ -349,4 +352,70 @@ export function adapt5eToolsPayload(rawJson: unknown): {
   ingestList(root.monster, 'monster');
 
   return { entities, skipped };
+}
+
+const ABILITY_SET = new Set(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+const asObj = (v: unknown): Record<string, unknown> | undefined => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined);
+const abilityList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((a): a is string => typeof a === 'string' && ABILITY_SET.has(a)) : []);
+
+/**
+ * A 5e.tools feat record as the raw `feat` object (the importer's `sanitizeEntity` cleans it): `category` (2024 G / O / FS / EB),
+ * `prerequisite` (level, ability, spellcasting, armor proficiency), `repeatable`, `ability` (a fixed point or "choose"),
+ * `skillProficiencies` / `savingThrowProficiencies` ("any" or "choose"). `additionalSpells` is not mapped: the feat text keeps the rule.
+ */
+export function featMetaFrom5eTools(rec: Record<string, unknown>): Record<string, unknown> {
+  const feat: Record<string, unknown> = {};
+  const cat = typeof rec.category === 'string' ? rec.category : '';
+  feat.type = cat === 'O' ? 'origin' : cat === 'FS' ? 'fighting_style' : cat === 'EB' ? 'epic_boon' : cat === 'G' ? 'general' : 'general';
+  if (rec.repeatable === true) feat.repeatable = true;
+
+  const pre: Record<string, unknown> = {};
+  const anyOf: { ability: string; min: number }[] = [];
+  for (const p of Array.isArray(rec.prerequisite) ? rec.prerequisite : []) {
+    const o = asObj(p);
+    if (!o) continue;
+    const lvl = typeof o.level === 'number' ? o.level : typeof asObj(o.level)?.level === 'number' ? (asObj(o.level)!.level as number) : undefined;
+    if (lvl !== undefined) pre.level = lvl;
+    for (const a of Array.isArray(o.ability) ? o.ability : []) {
+      const ao = asObj(a);
+      for (const [k, v] of Object.entries(ao ?? {})) if (ABILITY_SET.has(k) && typeof v === 'number') anyOf.push({ ability: k, min: v });
+    }
+    if (o.spellcasting === true || o.spellcasting2020 === true) pre.spellcasting = true;
+    for (const pr of Array.isArray(o.proficiency) ? o.proficiency : []) {
+      const po = asObj(pr);
+      if (typeof po?.armor === 'string' && ['light', 'medium', 'heavy'].includes(po.armor)) pre.proficiency = `${po.armor}_armor`;
+      else if (po?.armor === 'shield' || po?.shield === true) pre.proficiency = 'shield';
+      else if (po?.weapon === 'martial' || po?.weaponGroup === 'martial') pre.proficiency = 'martial_weapons';
+    }
+  }
+  if (anyOf.length > 0) pre.abilities = { anyOf };
+  if (Object.keys(pre).length > 0) feat.prerequisite = pre;
+
+  const ability = asObj(Array.isArray(rec.ability) ? rec.ability[0] : undefined);
+  const choose = asObj(ability?.choose);
+  if (choose) {
+    const from = abilityList(choose.from);
+    const amount = typeof choose.amount === 'number' ? choose.amount : 1;
+    if (from.length > 0) feat.abilityIncrease = { points: amount, from, maxPerAbility: 1, cap: 20 };
+  } else if (ability) {
+    const fixed = Object.entries(ability).filter(([k, v]) => ABILITY_SET.has(k) && typeof v === 'number');
+    if (fixed.length === 1) feat.abilityIncrease = { points: fixed[0]![1] as number, from: [fixed[0]![0]], maxPerAbility: fixed[0]![1] as number, cap: 20 };
+  }
+
+  const grants: Record<string, unknown> = {};
+  const skill = asObj(Array.isArray(rec.skillProficiencies) ? rec.skillProficiencies[0] : undefined);
+  if (skill) {
+    const anyN = typeof skill.any === 'number' ? skill.any : undefined;
+    const ch = asObj(skill.choose);
+    if (anyN) grants.skills = { choose: anyN };
+    else if (ch && Array.isArray(ch.from)) grants.skills = { choose: typeof ch.count === 'number' ? ch.count : 1, from: ch.from.filter((x): x is string => typeof x === 'string').map((x) => x.replace(/\s+/g, '_')) };
+  }
+  const save = asObj(Array.isArray(rec.savingThrowProficiencies) ? rec.savingThrowProficiencies[0] : undefined);
+  const saveChoose = asObj(save?.choose);
+  if (saveChoose) {
+    const from = abilityList(saveChoose.from);
+    if (from.length > 0) grants.saves = { choose: typeof saveChoose.count === 'number' ? saveChoose.count : 1, from };
+  }
+  if (Object.keys(grants).length > 0) feat.grants = grants;
+  return feat;
 }

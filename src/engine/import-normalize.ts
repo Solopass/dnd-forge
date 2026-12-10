@@ -1,4 +1,5 @@
 import type { Activity, ActivityType, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
+import { featTypeFromText, findPrerequisiteLine, parseFeatPrerequisiteText } from './feat-prerequisite-text';
 import { FEAT_MAX_ABILITY_POINTS, FEAT_MAX_CHOOSE, FEAT_PROFICIENCIES, FEAT_TYPES, SKILL_KEYS, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isFormulaModifierTarget, isKnownModifierTarget, isRiderTarget, isModifierFormula, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
@@ -558,6 +559,11 @@ function sanitizeFeat(raw: unknown, notes: string[]): FeatMeta | undefined {
   return feat;
 }
 
+/** A raw `feat` object cleaned into FeatMeta (the importers' adapters use this; repairs are dropped silently, `sanitizeEntity` reports them later). */
+export function cleanFeatMeta(raw: unknown): FeatMeta | undefined {
+  return sanitizeFeat(raw, []);
+}
+
 function sanitizeFeatAbilityIncrease(raw: unknown, notes: string[]): FeatMeta['abilityIncrease'] {
   if (raw === undefined || raw === null) return undefined;
   if (!isObj(raw)) {
@@ -1008,6 +1014,14 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
     } else {
       notes.push('feat only applies to feats: removed');
     }
+  }
+
+  // A feat written as plain text (Free5e, Markdown, homebrew): read "Prerequisite: ..." and a 2024 "General Feat" line
+  if (category === 'feat' && !entity.feat && raw.feat === undefined) {
+    const line = findPrerequisiteLine(entity.entries);
+    const pre = line ? parseFeatPrerequisiteText(line) : undefined;
+    const type = featTypeFromText(entity.entries.slice(0, 2).join(' '));
+    if (pre || type) entity.feat = { type: type ?? 'general', ...(pre ? { prerequisite: pre } : {}) };
   }
 
   if (category === 'monster') {

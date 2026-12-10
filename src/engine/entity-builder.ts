@@ -1,11 +1,12 @@
 // Homebrew builders: form-state drafts <-> compendium entities (pure: no React, no DOM, no storage).
 // Every result goes through sanitizeEntity, so builder output is exactly what an import would produce.
-import type { Activity, CompendiumEntity, CreatureSize, ItemCategory, RiderDef, WeaponData } from '../types/compendium';
-import { DAMAGE_TYPES, RIDER_TARGETS, WEAPON_PROPERTIES, isKnownDamageType, isRiderTarget, isWeaponProperty, riderDiceOk, type RiderTarget, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import type { Activity, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, RiderDef, WeaponData } from '../types/compendium';
+import { DAMAGE_TYPES, FEAT_TYPES, RIDER_TARGETS, WEAPON_PROPERTIES, isKnownDamageType, isRiderTarget, isWeaponProperty, riderDiceOk, type FeatType, type RiderTarget, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy } from '../types/core';
 import { normalizeCr, normalizeFormula, sanitizeEntity, slugifyText } from './import-normalize';
 import { CR_XP_TABLE } from './encounter-math';
 import { guessRangedWeapon } from './weapon-data';
+import { parseFeatPrerequisiteText } from './feat-prerequisite-text';
 
 export const ABILITY_KEYS: readonly AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ABILITY_NAMES: Record<AbilityKey, string> = {
@@ -279,6 +280,26 @@ export interface FeatureDraft {
   description: string;
   imageUrl: string;
   rider: RiderDraft;
+  /** Feat data (used when `category` is 'feat'). */
+  feat: FeatDraft;
+}
+
+/** The feat fields of the builder. What the form has no field for (grants other than skills, repeatKey, caps) rides along in `kept`. */
+export interface FeatDraft {
+  type: FeatType;
+  /** "Strength 13 or higher", "Level 4+": read by `parseFeatPrerequisiteText`; text it cannot read is kept as the reason shown. */
+  prerequisite: string;
+  repeatable: boolean;
+  /** Ability points to hand out (empty = none) and which abilities they may go to. */
+  abilityPoints: string;
+  abilityFrom: AbilityKey[];
+  /** Skills the player picks (empty = none). */
+  skillsChoose: string;
+  kept?: FeatMeta;
+}
+
+export function blankFeatDraft(): FeatDraft {
+  return { type: 'general', prerequisite: '', repeatable: false, abilityPoints: '', abilityFrom: [], skillsChoose: '' };
 }
 
 export type ItemRarity = (typeof ITEM_RARITIES)[number];
@@ -393,7 +414,7 @@ export function blankRiderDraft(): RiderDraft {
 }
 
 export function blankFeatureDraft(): FeatureDraft {
-  return { kind: 'feature', name: '', category: 'feature', description: '', imageUrl: '', rider: blankRiderDraft() };
+  return { kind: 'feature', name: '', category: 'feature', description: '', imageUrl: '', rider: blankRiderDraft(), feat: blankFeatDraft() };
 }
 
 export function blankItemDraft(): ItemDraft {
@@ -684,12 +705,65 @@ function finishWithRider(raw: Record<string, unknown>, rider: RiderDef | undefin
 
 // ------------------------------------------------------------------ features
 
+/** The FeatMeta a feat draft stands for (field errors keyed `feat.<field>`). */
+function featFromDraft(d: FeatDraft, errors: FieldErrors): FeatMeta {
+  const feat: FeatMeta = { ...(d.kept ?? {}), type: d.type };
+  delete feat.repeatable;
+  delete feat.prerequisite;
+  if (d.repeatable) feat.repeatable = true;
+  else delete feat.repeatKey;
+  const pre = parseFeatPrerequisiteText(d.prerequisite);
+  if (pre) feat.prerequisite = pre;
+  const points = trim(d.abilityPoints);
+  if (points) {
+    const n = intOf(points);
+    if (n === null || n < 1 || n > 6) errors['feat.abilityPoints'] = 'Ability points must be a whole number from 1 to 6.';
+    else if (d.abilityFrom.length === 0) errors['feat.abilityFrom'] = 'Tick the abilities the points may go to.';
+    else feat.abilityIncrease = { points: n, from: [...d.abilityFrom], maxPerAbility: d.kept?.abilityIncrease?.maxPerAbility ?? 1, cap: d.kept?.abilityIncrease?.cap ?? 20 };
+  } else delete feat.abilityIncrease;
+  const sk = trim(d.skillsChoose);
+  const grants = { ...(d.kept?.grants ?? {}) };
+  if (sk) {
+    const n = intOf(sk);
+    if (n === null || n < 1 || n > 18) errors['feat.skillsChoose'] = 'Skills to pick must be a whole number from 1 to 18.';
+    else grants.skills = { choose: n, ...(d.kept?.grants?.skills?.from ? { from: d.kept.grants.skills.from } : {}) };
+  } else delete grants.skills;
+  if (Object.keys(grants).length > 0) feat.grants = grants;
+  else delete feat.grants;
+  return feat;
+}
+
+function prerequisiteToText(p: FeatPrerequisite | undefined): string {
+  if (!p) return '';
+  if (p.text) return p.text;
+  const parts: string[] = [];
+  if (p.level) parts.push(`Level ${p.level}+`);
+  if (p.abilities) parts.push(`${p.abilities.anyOf.map((a) => a.ability.toUpperCase()).join(' or ')} ${p.abilities.anyOf[0]?.min ?? ''}`);
+  if (p.spellcasting) parts.push('The ability to cast at least one spell');
+  if (p.proficiency) parts.push(`Proficiency with ${p.proficiency.replace('_', ' ')}`);
+  return parts.join(', ');
+}
+
+function featToDraft(f: FeatMeta | undefined): FeatDraft {
+  if (!f) return blankFeatDraft();
+  return {
+    type: (FEAT_TYPES as readonly string[]).includes(f.type) ? f.type : 'other',
+    prerequisite: prerequisiteToText(f.prerequisite),
+    repeatable: Boolean(f.repeatable),
+    abilityPoints: f.abilityIncrease ? String(f.abilityIncrease.points) : '',
+    abilityFrom: f.abilityIncrease ? [...f.abilityIncrease.from] : [],
+    skillsChoose: f.grants?.skills ? String(f.grants.skills.choose) : '',
+    kept: f,
+  };
+}
+
 function featureToEntity(d: FeatureDraft, opts: DraftOptions): DraftResult {
   const errors: FieldErrors = {};
   const name = trim(d.name);
   if (!name) errors.name = 'Give the feature a name.';
   const id = newHomebrewId(name, d.id, opts.now);
   const rider = riderFromDraft(d.rider, name, id, errors);
+  const feat = d.category === 'feat' ? featFromDraft(d.feat, errors) : undefined;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return finishWithRider(
     {
@@ -701,6 +775,7 @@ function featureToEntity(d: FeatureDraft, opts: DraftOptions): DraftResult {
       ...(trim(d.imageUrl) ? { imageUrl: trim(d.imageUrl) } : {}),
       entries: lines(d.description),
       activities: [],
+      ...(feat ? { feat } : {}),
     },
     rider
   );
@@ -975,6 +1050,7 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       category: entity.category,
       description: entity.entries.join('\n'),
       rider: riderToDraft(entity.rider, Boolean(opts.copy)),
+      feat: entity.category === 'feat' ? featToDraft(entity.feat) : blankFeatDraft(),
     };
   }
   const itemCategories: readonly ItemCategory[] = ['weapon', 'armor', 'shield', 'gear'];

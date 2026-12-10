@@ -265,7 +265,7 @@ describe('everything pack: a level 3 pack-class character', () => {
     const h = await setupStore();
     await installEverythingPack(h);
     const vael = h.result.current.characterList.find((c) => c.name === 'Vael')!;
-    expect(vael.items.map((i) => i.name).sort()).toEqual(['Cloud Mail', 'Gale Fury', 'Ring of Still Air', 'Spark Flick', 'Squall Blade', 'Thunder Lash']);
+    expect(vael.items.map((i) => i.name).sort()).toEqual(['Cloud Mail', 'Gale Adept', 'Gale Fury', 'Ring of Still Air', 'Spark Flick', 'Squall Blade', 'Thunder Lash']);
     expect(vael.items.every((i) => i.packId === 'everything')).toBe(true);
     await act(async () => {
       await h.result.current.switchCharacter(vael.id);
@@ -279,5 +279,14 @@ describe('everything pack: a level 3 pack-class character', () => {
     expect(pool(h, 'spell_slot_1')?.max).toBe(4);
     expect(pool(h, 'spell_slot_2')?.max).toBe(2);
     expect(pool(h, CLASS_POOL)?.max).toBe(2);
+    // the feature entry with `choices` took its picks: +1 WIS and Stealth, recorded so removing the feat reverses them
+    const raw = h.result.current.rawChar;
+    const adept = raw.items.find((i) => i.name === 'Gale Adept')!;
+    expect(raw.bonusAbilities.wis).toBe(1);
+    expect(raw.skillProficiencies.stealth).toBe(1);
+    expect(raw.featChoices?.[adept.id]).toMatchObject({ abilities: ['wis'], skills: ['stealth'] });
+    act(() => h.result.current.removeSheetItem(adept.id));
+    expect(h.result.current.rawChar.bonusAbilities.wis).toBe(0);
+    expect(h.result.current.rawChar.skillProficiencies.stealth).toBe(0);
   });
 });

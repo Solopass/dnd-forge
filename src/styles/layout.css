@@ -1371,11 +1371,17 @@ button.stat-tile:hover {
 .battlemap-scroll {
   overflow: auto;
   max-width: 100%;
-  max-height: 68dvh;
+  /* the map may grow to what is left of the viewport under the header, turn strip, toolbar and console */
+  min-height: 180px;
+  max-height: calc(100dvh - var(--map-chrome, 250px));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-base);
 }
+
+.battlemap-scroll--embedded { max-height: calc(100dvh - 110px); }
+/* in the dialog the title, turn strip and toolbar sit above the map too */
+dialog.forge-dialog .battlemap-scroll { --map-chrome: 330px; min-height: 140px; }
 
 .dm-accordion {
   display: flex;

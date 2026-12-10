@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readConsoleSize, saveConsoleSize, type ConsoleSize } from '../../lib/console-size';
 import type { DmHubTab } from '../DmHubModal';
 import { CUSTOM_REPO_THEMES } from '../../engine/custom-content-loader';
 import { readStoredLayout, saveStoredLayout } from '../../engine/layout-engine';
@@ -112,7 +113,16 @@ export function useAppUiState(store: SheetStore) {
   const [mobileTab, setMobileTab] = useState<'vitals' | 'actions' | 'combat'>('vitals');
   const inspectedCombatant =
     inspectedCombatantId ? (store.encounter.combatants.find((c) => c.id === inspectedCombatantId) ?? null) : null;
-  const [consoleSize, setConsoleSize] = useState<'normal' | 'expanded' | 'collapsed'>('normal');
+  const [consoleSize, setConsoleSizeState] = useState<ConsoleSize>(() =>
+    readConsoleSize(typeof window === 'undefined' ? 0 : window.innerHeight, typeof window === 'undefined' ? 0 : window.innerWidth)
+  );
+  const setConsoleSize = (next: ConsoleSize | ((prev: ConsoleSize) => ConsoleSize)) => {
+    setConsoleSizeState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      saveConsoleSize(value);
+      return value;
+    });
+  };
   const mobileTablistRef = useRef<HTMLDivElement | null>(null);
 
   const isPlayerRole = tableRole === 'player' || store.liveStatus.role === 'player';

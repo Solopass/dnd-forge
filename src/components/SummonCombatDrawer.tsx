@@ -163,8 +163,9 @@ export function SummonCombatDrawer({
   const [hpDeltas, setHpDeltas] = useState<Record<string, string>>({});
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
-  const toggleExpanded = (id: string) => {
-    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  /** `expanded` is what the row shows now (the active combatant starts expanded): the click flips it. */
+  const toggleExpanded = (id: string, expanded: boolean) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !expanded }));
   };
 
   const srdMonsters = dedupeCompendium(
@@ -217,7 +218,7 @@ export function SummonCombatDrawer({
   };
 
   return (
-    <aside className="pane" aria-label="Encounter and Linked Summons">
+    <aside className="pane combat-drawer" aria-label="Encounter and Linked Summons">
       {!isPlayerRole && onDecideAiProposal && (
         <AiProposalsStrip proposals={aiProposals} combatants={encounter.combatants} onDecide={onDecideAiProposal} />
       )}
@@ -242,7 +243,7 @@ export function SummonCombatDrawer({
           <div className="forge-row">
             <button
               type="button"
-              className="btn"
+              className="btn btn-sm"
               onClick={() => void onCreateEncounter(`Encounter ${encounterList.length + 1}`)}
               title="Create new encounter"
             >
@@ -250,7 +251,7 @@ export function SummonCombatDrawer({
             </button>
             <button
               type="button"
-              className="btn"
+              className="btn btn-sm"
               onClick={() => void onDuplicateEncounter()}
               title="Duplicate current encounter"
             >
@@ -293,14 +294,14 @@ export function SummonCombatDrawer({
                 {onStartCombat && (
                   <button
                     type="button"
-                    className="btn btn-danger"
+                    className="btn btn-sm btn-danger"
                     onClick={onStartCombat}
                     title="Roll initiative for monsters and PCs without a connected player, and flash the Roll Initiative alert on connected players' browsers"
                   >
                     Start combat
                   </button>
                 )}
-                <button type="button" className="btn" onClick={onAddPartyToEncounter} title="Drop all saved PCs into encounter">
+                <button type="button" className="btn btn-sm" onClick={onAddPartyToEncounter} title="Drop all saved PCs into encounter">
                   + Party
                 </button>
                 <button type="button" className="btn btn-sm" onClick={onRollAllInitiative} title="Roll 1d20 + DEX again for every combatant (players included)">
@@ -309,17 +310,17 @@ export function SummonCombatDrawer({
               </>
             )}
             {!hideBattlemapButton && (
-              <button type="button" className="btn" onClick={onOpenBattlemap}>
+              <button type="button" className="btn btn-sm" onClick={onOpenBattlemap}>
                 Battlemap
               </button>
             )}
             {!isPlayerRole && (
               <>
-                <button type="button" className="btn" onClick={onResetEncounter} title="Clear monsters/summons and reset to Round 1">
+                <button type="button" className="btn btn-sm" onClick={onResetEncounter} title="Clear monsters/summons and reset to Round 1">
                   Reset
                 </button>
                 {!encounter.initiativeRolled && (
-                  <button type="button" className="btn btn-primary" onClick={onNextTurn}>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={onNextTurn}>
                     Next Turn
                   </button>
                 )}
@@ -337,7 +338,7 @@ export function SummonCombatDrawer({
       {!playerView && (
         <div className="card forge-stack">
           <div className="card-header">
-            <div className="forge-section-label">ENCOUNTER CONTROLS</div>
+            <div className="forge-section-label">ENCOUNTER</div>
             <div className="forge-row">
               <button
                 type="button"
@@ -621,11 +622,87 @@ export function SummonCombatDrawer({
         const hpPct = node.hp.max > 0 ? Math.max(0, Math.min(100, (node.hp.current / node.hp.max) * 100)) : 0;
         const hideHp = playerView && node.kind !== 'pc';
         const readOnly = hideHp || (editableCombatantId !== undefined && node.id !== editableCombatantId && node.characterId !== editableCombatantId);
+        if (!isExpanded) {
+          // one compact row: the active combatant and the one you click show the full card below
+          const targeted = selectedTargetIds.includes(node.id);
+          return (
+            <div
+              key={node.id}
+              className={`card combatant-row ${isDown ? 'combatant-row--down' : ''} ${node.hidden ? 'combatant-row--hidden' : ''} ${node.ownerId ? 'combatant-row--owned' : ''}`}
+              data-combatant-row={node.id}
+              onClick={() => toggleExpanded(node.id, isExpanded)}
+            >
+              <input
+                aria-label={`${node.name} initiative`}
+                type="number"
+                value={node.initiative}
+                disabled={readOnly}
+                title="Initiative"
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  const val = Number.parseInt(e.target.value, 10);
+                  if (!Number.isNaN(val)) onSetCombatantInitiative(node.id, val);
+                }}
+                className="forge-input tabular combatant-row__init"
+              />
+              <span className="combatant-row__name" title={node.name}>
+                {node.ownerId ? '↳ ' : ''}
+                <strong>{node.name}</strong>
+                {node.hidden && <span className="conc-badge">HIDDEN</span>}
+              </span>
+              {hideHp ? (
+                <span className="combatant-row__hp text-sm">{getQualitativeHealthLabel(node.hp.current, node.hp.max)}</span>
+              ) : (
+                <span className="combatant-row__hp tabular text-sm">
+                  <span className="hp-bar-track combatant-row__bar" aria-hidden="true">
+                    <span className={`hp-bar-fill ${getCombatHpClass(node.hp.current, node.hp.max)}`} style={{ width: `${hpPct}%` }} />
+                  </span>
+                  <span>
+                    {node.hp.current}/{node.hp.max}
+                    {node.hp.temp > 0 ? `+${node.hp.temp}` : ''}
+                  </span>
+                </span>
+              )}
+              <span className="tabular forge-muted combatant-row__ac" title="Armor class">AC {hideHp ? '?' : node.ac}</span>
+              {node.conditions.length > 0 && (
+                <span className="combatant-row__dots" role="img" aria-label={`Conditions: ${node.conditions.join(', ')}`} title={node.conditions.join(', ')}>
+                  {node.conditions.slice(0, 5).map((c) => (
+                    <span key={c} className="combatant-row__dot" />
+                  ))}
+                </span>
+              )}
+              <button
+                type="button"
+                className={`pill ${targeted ? 'active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleTarget(node.id);
+                }}
+                title="Select as attack/spell target"
+              >
+                {targeted ? 'Targeted' : 'Target'}
+              </button>
+              <button
+                type="button"
+                className="btn combatant-row__more"
+                aria-expanded={false}
+                aria-label={`Expand ${node.name}`}
+                title="Show every control for this combatant"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleExpanded(node.id, isExpanded);
+                }}
+              >
+                ▾
+              </button>
+            </div>
+          );
+        }
         return (
           <div
             key={node.id}
             className={`card ${isActive ? 'combatant-active' : ''}`}
-            onClick={() => toggleExpanded(node.id)}
+            onClick={() => toggleExpanded(node.id, isExpanded)}
             style={{
               marginLeft: node.ownerId ? 14 : 0,
               opacity: isDown ? 0.56 : node.hidden ? 0.72 : 1,
@@ -657,6 +734,16 @@ export function SummonCombatDrawer({
                 </span>
               </span>
               <div className="forge-row wrap gap-1" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="btn combatant-row__more"
+                  aria-expanded
+                  aria-label={`Collapse ${node.name}`}
+                  title="Show this combatant as one row"
+                  onClick={() => toggleExpanded(node.id, isExpanded)}
+                >
+                  ▴
+                </button>
                 <button
                   type="button"
                   className={`pill ${selectedTargetIds.includes(node.id) ? 'active' : ''}`}
@@ -1734,9 +1821,9 @@ export function StatusConsole({
             type="button"
             className="btn"
             onClick={onCycleConsoleSize}
-            title="Cycle console height (normal / expanded / collapsed)"
+            title="Cycle the dice tray and log height (one line / normal / expanded)"
           >
-            {consoleSize === 'normal' ? 'Expand' : consoleSize === 'expanded' ? 'Collapse' : 'Restore'}
+            {consoleSize === 'expanded' ? 'Collapse' : 'Expand'}
           </button>
         </div>
       </div>

@@ -688,3 +688,132 @@ dialog.forge-dialog.forge-dialog-palette {
 @media (min-width: 1100px) {
   .compendium__panes { grid-template-columns: minmax(300px, 2fr) 3fr; grid-template-rows: minmax(0, 1fr); }
 }
+
+/* Combat drawer: a combatant that is not expanded is one compact row (Phase 4, laptop fit) */
+.combatant-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+.combatant-row--down { opacity: 0.56; }
+.combatant-row--hidden { opacity: 0.72; }
+.combatant-row--owned { margin-left: 14px; }
+.combatant-row__init { width: 34px; padding: 1px 2px; text-align: center; }
+.combatant-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.combatant-row__hp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.combatant-row__bar {
+  width: 26px;
+  margin-top: 0;
+  flex: none;
+}
+.combatant-row__ac { white-space: nowrap; font-size: 11px; }
+.combatant-row__dots { display: inline-flex; gap: 2px; }
+.combatant-row__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-amber);
+}
+.combatant-row .pill { padding: 1px 6px; font-size: 11px; min-height: 20px; }
+.combatant-row__more { padding: 0 5px; min-height: 20px; }
+/* the drawer's own cards and gaps are tighter so the combatant list gets the room */
+.combat-drawer { gap: 5px; padding: 8px; }
+.combat-drawer > .card { padding: 6px 8px; }
+.combat-drawer > .combatant-row { padding: 2px 6px; gap: 4px; }
+.combat-drawer > .card.forge-stack { gap: 5px; }
+.combat-drawer .combatant-active .combat-drawer__stack { margin-top: 4px; padding-top: 4px; gap: 4px; }
+@media (pointer: fine) {
+  .combat-drawer .btn, .combat-drawer .btn-sm { min-height: 24px; padding: 2px 7px; font-size: 11px; }
+  .combat-drawer .combatant-row .combatant-row__more { min-height: 20px; padding: 0 5px; }
+}
+.combat-drawer .combatant-active > .forge-row-between { flex-wrap: nowrap; }
+.combat-drawer .combat-drawer__span { flex: 1 1 auto; min-width: 0; }
+.combat-drawer .card-header { flex-wrap: nowrap; }
+.combat-drawer .card-header .forge-section-label { margin: 0; }
+.combat-drawer .combat-drawer__input-10 { width: 64px; }
+.combat-drawer .combat-drawer__input-11 { min-width: 72px; }
+
+/* Dice tray + log bar collapsed: one line (dice input + Roll, last roll, Expand) */
+.console-collapsed .status-console-shell .dice-tray,
+.console-collapsed .status-console-shell .status-console-chat {
+  display: none;
+}
+.console-collapsed .status-console-bar { border-bottom: 0; }
+@media (min-width: 900px) {
+  .console-collapsed .status-console-bar { flex-wrap: nowrap; }
+}
+
+/* "Map tools" popover (battlemap toolbar) */
+.tools-popover { position: relative; display: inline-block; }
+.tools-popover__panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  inline-size: min(340px, 86vw);
+  max-block-size: min(70dvh, 520px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-modal);
+}
+.tools-popover__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tools-popover__row > select { flex: 1 1 140px; min-inline-size: 0; }
+.tools-popover__heading {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Beyond Classic on a laptop (viewport height <= 800 px): the hero header and the ability row shrink to thin
+   lines so the actions list gets the room. Same DOM; phones and touch screens keep the roomy version. */
+@media (max-height: 800px) and (min-width: 900px) and (pointer: fine) {
+  .beyond-hero-banner { padding: 3px 12px; gap: 6px; flex-wrap: nowrap; }
+  .beyond-hero-banner .forge-row { flex-wrap: nowrap; gap: 4px; }
+  .beyond-hero-identity { gap: 8px; min-width: 0; }
+  .beyond-hero-identity > div { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .beyond-crest { width: 24px; height: 24px; font-size: 11px; }
+  .beyond-hero-name { font-size: 14px; }
+  .beyond-hero-banner .btn, .beyond-hero-banner .pill { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+  .beyond-ability-bar { padding: 3px 12px; gap: 6px; flex-wrap: nowrap; align-items: center; }
+  .beyond-ability-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; flex: 1 1 auto; }
+  .ability-tile { flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 2px 5px; }
+  .ability-tile-head { width: auto; gap: 3px; }
+  .ability-tile-mod-btn { width: auto; font-size: 15px; min-height: 22px; padding: 0 2px; }
+  .ability-tile-save-btn { width: auto; min-height: 20px; padding: 0 4px; }
+  .beyond-combat-strip { flex-wrap: nowrap; gap: 4px; }
+  .beyond-stat-box { flex-direction: row; gap: 5px; padding: 2px 8px; min-width: 0; }
+}
+/* the expanded card keeps long names on one line and gives long notes and action lists a scroll box */
+.combat-drawer .combat-drawer__span { display: flex; align-items: center; gap: 6px; }
+.combat-drawer .combat-drawer__span > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.combat-drawer .combatant-active .combat-drawer__subpanel-3 { max-height: 44px; overflow-y: auto; }
+.combat-drawer .combatant-active .pill-row { max-height: 60px; overflow-y: auto; }
+
+/* the battlemap toolbar stays on one row down to a small laptop window */
+@media (pointer: fine) {
+  .battlemap__toolbar { gap: 4px; }
+  .battlemap__toolbar .btn, .battlemap__toolbar .pill { padding: 2px 8px; font-size: 12px; min-height: 26px; }
+  .battlemap__toolbar .toolbar-group { gap: 3px; padding: 2px; }
+}

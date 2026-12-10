@@ -7,6 +7,7 @@ describe('parseFeatPrerequisiteText', () => {
     ['Strength or Dexterity 13 or higher', { abilities: { anyOf: [{ ability: 'str', min: 13 }, { ability: 'dex', min: 13 }] } }],
     ['Dexterity 13 or Strength 15', { abilities: { anyOf: [{ ability: 'dex', min: 13 }, { ability: 'str', min: 15 }] } }],
     ['Level 4+', { level: 4 }],
+    ['The ability to cast at least one spell of 1st-level or higher', { spellcasting: true }],
     ['4th level or higher', { level: 4 }],
     ['The ability to cast at least one spell', { spellcasting: true }],
     ['Proficiency with medium armor', { proficiency: 'medium_armor' }],
@@ -14,6 +15,9 @@ describe('parseFeatPrerequisiteText', () => {
     ['Level 4+, Strength or Dexterity 13+', { level: 4, abilities: { anyOf: [{ ability: 'str', min: 13 }, { ability: 'dex', min: 13 }] } }],
   ])('%s', (text, expected) => {
     expect(parseFeatPrerequisiteText(text)).toMatchObject({ text, ...expected });
+  });
+  it('a spell level is not a character level', () => {
+    expect(parseFeatPrerequisiteText('The ability to cast at least one spell of 1st-level or higher')?.level).toBeUndefined();
   });
   it('keeps unknown rules as text only and ignores "None"', () => {
     expect(parseFeatPrerequisiteText('Dwarf, gnome or halfling')).toEqual({ text: 'Dwarf, gnome or halfling' });

@@ -11,6 +11,7 @@ import {
 } from './import-pipeline';
 import { PACK_FORMAT_V1, type InstalledPack, type PackManifest } from '../types/pack';
 import { sanitizeImageRef } from './image-ref';
+import { applyFree5eFeatData } from './free5e-feat-data';
 import { applySpellLists, free5eSpellListClass, parseSpellListPage } from './free5e-parser';
 import {
   FREE5E_PACK_ID,
@@ -359,6 +360,13 @@ async function fetchFree5eTreeFromGitHub(
     listWarnings.push(
       `Class spell lists: ${applied.matched} spells assigned to classes; ${applied.unmatched.length} listed names matched no spell.`
     );
+  }
+
+  // feat rules the pages state in prose (ability points, speed, hit points per level, granted spells): see free5e-feat-data.ts
+  if (isFree5e) {
+    merged.items.forEach((item) => {
+      item.entity = applyFree5eFeatData(item.entity);
+    });
   }
 
   const ref = sha ?? (config.branch?.trim() || 'main');

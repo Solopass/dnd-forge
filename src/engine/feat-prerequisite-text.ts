@@ -37,7 +37,7 @@ export function parseFeatPrerequisiteText(raw: string): FeatPrerequisite | undef
   const text = raw.replace(/\s+/g, ' ').trim().replace(/[.;]$/, '');
   if (!text || /^none$/i.test(text)) return undefined;
   const pre: FeatPrerequisite = { text: text.slice(0, 200) };
-  const lvl = text.match(/\blevel\s+(\d{1,2})\b\+?/i) ?? text.match(/\b(\d{1,2})(?:st|nd|rd|th)[- ]level\b/i);
+  const lvl = text.match(/\blevel\s+(\d{1,2})\b\+?/i) ?? text.match(/(?<!spells? of )\b(\d{1,2})(?:st|nd|rd|th)[- ]level\b/i);
   if (lvl?.[1]) {
     const n = Number(lvl[1]);
     if (n >= 1 && n <= 20) pre.level = n;

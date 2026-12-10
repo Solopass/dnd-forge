@@ -1,5 +1,7 @@
 import type { RawCharacterState, ResolvedCharacterSheet } from '../../types/character';
 import type { RollCheckInput } from '../../state/store/activities';
+import { featChoiceSummary, featChoicesMissing } from '../../engine/feat-choices';
+import { useOpenFeatChoices } from '../FeatChoicesContext';
 import { TaggedDescription } from './action-list';
 
 export interface FeaturesBlockProps {
@@ -13,6 +15,7 @@ export interface FeaturesBlockProps {
 
 /** Features, feats, proficiencies, details and notes. */
 export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpression, onInspectItem, onOpenBuilderDrawer }: FeaturesBlockProps) {
+  const openFeatChoices = useOpenFeatChoices();
   const featItems = (rawChar?.items ?? []).filter(
     (i) => i.category === 'feature' || i.category === 'feat' || i.category === 'infusion'
   );
@@ -131,6 +134,14 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
               )}{' '}
               <span className="badge">{feat.category.toUpperCase()}</span>
               {feat.source && <span className="forge-muted text-sm"> • {feat.source}</span>}
+              {featChoiceSummary(rawChar?.featChoices?.[feat.id]) && (
+                <span className="badge" title="Your choices for this feat">{featChoiceSummary(rawChar?.featChoices?.[feat.id])}</span>
+              )}
+              {openFeatChoices && feat.category === 'feat' && featChoicesMissing(feat.feat, rawChar?.featChoices?.[feat.id]).length > 0 && (
+                <button type="button" className="pill" onClick={() => openFeatChoices(feat.id)} title="This feat asks you to choose something">
+                  Choose
+                </button>
+              )}
             </div>
             {feat.entries.length > 0 && (
               <div className="forge-muted text-md">

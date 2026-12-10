@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { setupStore, useFreshDatabase, type StoreHook } from '../storeHarness';
 import { featOptions, featSlotAt, featLevelsFor } from '../../../engine/feats';
+import { featChoicesMissing, sanitizeFeatChoices } from '../../../engine/feat-choices';
+import { buildSheetModel } from '../../../engine/print-model';
 import { buildClassIndex, buildPackSpellListIndex, spellListClassSet, spellOnClassList } from '../../../engine/classes';
 import { CLASS_NAME, CLASS_POOL, SUBCLASS_NAME, SUBCLASS_POOL, packEntityId } from '../fixtures/everything-pack';
 import { createStormcaller, installEverythingPack, lastCard, packEntity, sheetActivity } from './helpers';
@@ -192,6 +194,71 @@ describe('everything pack: a level 3 pack-class character', () => {
     const after = featOptions(pool, h.result.current.rawChar, { totalLevel: 6, slot: 'asi' }).map((o) => o.entity.name);
     expect(after).toContain('Gale Adept');
     expect(after).not.toContain('Sure Footing');
+  });
+
+  it('feat choices: a Level-Up pick lands on the sheet, is recorded, travels with a shared sheet and print, and goes back with the feat', async () => {
+    const h = await setupStore();
+    await installEverythingPack(h);
+    await createStormcaller(h, GEAR);
+    const adept = packEntity(h, 'Gale Adept');
+    const before = h.result.current.rawChar;
+    act(() =>
+      h.result.current.applyLevelUpPlan({
+        className: CLASS_NAME,
+        hitDie: 8,
+        casterProgression: 'full',
+        hpGain: 5,
+        bonusEntityIds: [adept.id],
+        featPick: { entityId: adept.id, choices: { abilities: ['wis'], skills: ['stealth'] } },
+      })
+    );
+    const raw = h.result.current.rawChar;
+    expect(raw.bonusAbilities.wis).toBe(before.bonusAbilities.wis + 1);
+    expect(raw.skillProficiencies.stealth).toBe(1);
+    expect(raw.featChoices?.[adept.id]).toMatchObject({ abilities: ['wis'], skills: ['stealth'], applied: { abilities: { wis: 1 } } });
+
+    // the shared / imported copy keeps the record; print shows it
+    const received = sanitizeFeatChoices(JSON.parse(JSON.stringify(raw.featChoices)));
+    expect(received).toEqual(raw.featChoices);
+    expect(buildSheetModel(raw, sheet(h), { includeUnprepared: false }).features.find((f) => f.name.startsWith('Gale Adept'))!.name).toBe('Gale Adept (+1 WIS; stealth)');
+
+    // taking it again records the second copy separately; removing the first puts back only its points
+    act(() =>
+      h.result.current.applyLevelUpPlan({
+        className: CLASS_NAME,
+        hitDie: 8,
+        casterProgression: 'full',
+        hpGain: 5,
+        bonusEntityIds: [adept.id],
+        featPick: { entityId: adept.id, choices: { abilities: ['dex'] } },
+      })
+    );
+    expect(Object.keys(h.result.current.rawChar.featChoices ?? {})).toEqual([adept.id, `${adept.id}#2`]);
+    act(() => h.result.current.removeSheetItem(adept.id));
+    const after = h.result.current.rawChar;
+    expect(after.bonusAbilities.wis).toBe(before.bonusAbilities.wis);
+    expect(after.bonusAbilities.dex).toBe(before.bonusAbilities.dex + 1);
+    expect(after.skillProficiencies.stealth).toBe(before.skillProficiencies.stealth);
+    expect(Object.keys(after.featChoices ?? {})).toEqual([`${adept.id}#2`]);
+  });
+
+  it('feat choices: a feat added from the Compendium is set up afterwards with chooseFeat, and a later change replaces the earlier choice', async () => {
+    const h = await setupStore();
+    await installEverythingPack(h);
+    await createStormcaller(h, GEAR);
+    const adept = packEntity(h, 'Gale Adept');
+    const dex0 = h.result.current.rawChar.bonusAbilities.dex;
+    let newId: string | undefined;
+    act(() => {
+      newId = h.result.current.addCompendiumItemToSheet(adept);
+    });
+    expect(newId).toBeTruthy();
+    expect(featChoicesMissing(adept.feat, h.result.current.rawChar.featChoices?.[newId!])).toEqual(['abilities', 'skills']);
+    act(() => h.result.current.chooseFeat(newId!, { abilities: ['dex'], skills: ['acrobatics'] }));
+    expect(h.result.current.rawChar.bonusAbilities.dex).toBe(dex0 + 1);
+    act(() => h.result.current.chooseFeat(newId!, { abilities: ['wis'], skills: ['acrobatics'] }));
+    expect(h.result.current.rawChar.bonusAbilities.dex).toBe(dex0);
+    expect(featChoicesMissing(adept.feat, h.result.current.rawChar.featChoices?.[newId!])).toEqual([]);
   });
 
   it('the pack character opens with every reference resolved and the class numbers', async () => {

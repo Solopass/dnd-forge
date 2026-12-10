@@ -62,6 +62,8 @@ describe('everything pack: install, update, uninstall', () => {
       type: 'general',
       repeatable: true,
       prerequisite: { level: 4, abilities: { anyOf: [{ ability: 'dex', min: 13 }] }, text: 'Level 4+, Dexterity 13+' },
+      abilityIncrease: { points: 1, from: ['dex', 'wis'], maxPerAbility: 1, cap: 20 },
+      grants: { skills: { choose: 1, from: ['acrobatics', 'stealth'] } },
     });
     expect(packEntity(h, 'Thunder Lash')).toMatchObject({ spellLevel: 1, classes: [CLASS_NAME] });
     expect(packEntity(h, 'Thunder Lash').activities[0]).toMatchObject({ attackBonusFormula: '@spell_atk', damageFormula: '3d8', damageType: 'thunder', upcastDicePerLevel: '1d8' });

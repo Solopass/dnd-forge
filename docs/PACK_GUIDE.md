@@ -455,7 +455,9 @@ A feat is an entry with `"category": "feat"`. Class features, subclass features,
   "feat": {
     "type": "general",
     "repeatable": true,
-    "prerequisite": { "level": 4, "abilities": { "anyOf": [{ "ability": "dex", "min": 13 }] }, "text": "Level 4+, Dexterity 13+" }
+    "prerequisite": { "level": 4, "abilities": { "anyOf": [{ "ability": "dex", "min": 13 }] }, "text": "Level 4+, Dexterity 13+" },
+    "abilityIncrease": { "points": 1, "from": ["dex", "wis"], "maxPerAbility": 1, "cap": 20 },
+    "grants": { "skills": { "choose": 1, "from": ["acrobatics", "stealth"] } }
   },
   "entries": ["..."], "activities": []
 }
@@ -470,8 +472,13 @@ A feat is an entry with `"category": "feat"`. Class features, subclass features,
 | `prerequisite.spellcasting` | `true`: needs at least one spellcasting class. |
 | `prerequisite.proficiency` | `light_armor`, `medium_armor`, `heavy_armor`, `shield` or `martial_weapons`. |
 | `prerequisite.text` | The prerequisite as printed. Shown as the reason when a character does not meet it. |
+| `abilityIncrease` | `{ "points", "from", "maxPerAbility", "cap" }`: the player hands out `points` ability points among the abilities in `from` (at most `maxPerAbility` on one; `cap` is 20, or 30 for an Epic Boon). The points go to the character's bonus scores, a CON change adds the retroactive hit points, and taking the feat off the sheet puts them back. |
+| `grants.skills` | `{ "choose": 3, "from"?: [skill keys] }`: the player picks that many skills (all skills when `from` is missing); already-proficient skills cannot be picked. |
+| `grants.expertise` | `{ "choose": 2 }`: picks among skills the character is already proficient in. |
+| `grants.saves` | `{ "choose": 1, "from"?: [ability keys] }`: saving throw proficiencies. |
+| `grants.tools` | `{ "choose": 1 }`: the player types the tool names. |
 
-A feat that fails its prerequisite stays in the Level-Up list, greyed out with the reason; "Show all" lists it as selectable anyway. When `feat` is missing the app treats the entry as an `other` feat with no prerequisite. `abilityIncrease` and `grants` are part of the data model but not read yet: they are removed on import for now. Pack classes may set `featLevels` (see Classes) to say where their Ability Score Improvement or feat slots are.
+A feat that fails its prerequisite stays in the Level-Up list, greyed out with the reason; "Show all" lists it as selectable anyway. When `feat` is missing the app treats the entry as an `other` feat with no prerequisite. The choices (`abilityIncrease`, `grants.skills` / `expertise` / `saves` / `tools`) are asked in the Level-Up "Take Feat" step, in a small dialog after "+ Sheet" in the Compendium, and by the "Choose" button on a sheet feat that is missing them; what was chosen is recorded on the sheet (`featChoices`) and shown by the feat. `grants.spells`, `armor` and `weapons` are part of the data model but not read yet: they are removed on import for now. Pack classes may set `featLevels` (see Classes) to say where their Ability Score Improvement or feat slots are.
 
 ### Quality codes
 

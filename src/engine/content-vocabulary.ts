@@ -131,6 +131,17 @@ export function isFeatType(value: unknown): value is FeatType {
   return typeof value === 'string' && (FEAT_TYPES as readonly string[]).includes(value);
 }
 
+/** Skill keys (`RawCharacterState.skillProficiencies`), for feat grants. */
+export const SKILL_KEYS = [
+  'acrobatics', 'animal_handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation',
+  'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight_of_hand',
+  'stealth', 'survival',
+] as const;
+
+/** Caps for feat choice data: pack data is untrusted. */
+export const FEAT_MAX_ABILITY_POINTS = 6;
+export const FEAT_MAX_CHOOSE = 18;
+
 /** Training a feat prerequisite may ask for (`feat.prerequisite.proficiency`). */
 export const FEAT_PROFICIENCIES = ['light_armor', 'medium_armor', 'heavy_armor', 'shield', 'martial_weapons'] as const;
 export type FeatProficiency = (typeof FEAT_PROFICIENCIES)[number];

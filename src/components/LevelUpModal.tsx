@@ -13,6 +13,7 @@ import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot, pickedCount } from '.
 import { InstalledPack } from '../types/pack';
 import { classFeaturesFor } from '../engine/level-up-features';
 import { dedupeCompendium, normalizeEntityName, onePerName } from '../engine/compendium-dedupe';
+import { featChoiceSpec, featChoicesMissing } from '../engine/feat-choices';
 import { featOptions as buildFeatOptions, featSlotAt } from '../engine/feats';
 import { perLevelHpBonus, perLevelHpOf } from '../engine/hp-bonus';
 import { readStoredSourcePriority } from '../storage/source-priority';
@@ -20,9 +21,10 @@ import { evaluateDiceExpression } from '../engine/dice';
 import { computeAbilityModifier, computeEffectiveCasterLevel } from '../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { LevelUpPlanInput } from '../state/useSheetStore';
-import { RawCharacterState } from '../types/character';
+import { FeatChoices, RawCharacterState } from '../types/character';
 import { AbilityKey, SkillKey } from '../types/core';
 import { ClassChoicesSection } from './ClassChoicesSection';
+import { FeatChoicesSection } from './FeatChoicesSection';
 import { ModalDialog } from './ModalDialog';
 
 interface LevelUpModalProps {
@@ -53,7 +55,13 @@ export function LevelUpModal({
   const [asiMode, setAsiMode] = useState<'none' | 'plus2' | 'plus1x2' | 'feat'>('plus2');
   const [asiPrimary, setAsiPrimary] = useState<AbilityKey>('str');
   const [asiSecondary, setAsiSecondary] = useState<AbilityKey>('con');
-  const [selectedFeatId, setSelectedFeatId] = useState('');
+  const [selectedFeatId, setSelectedFeatIdRaw] = useState('');
+  /** What the player picked for the selected feat (ability points, skills, ...). */
+  const [featPicks, setFeatPicks] = useState<FeatChoices>({});
+  const setSelectedFeatId = (id: string) => {
+    setSelectedFeatIdRaw(id);
+    setFeatPicks({});
+  };
   const [featFilter, setFeatFilter] = useState('');
   /** List feats whose prerequisite is not met as selectable too. */
   const [showAllFeats, setShowAllFeats] = useState(false);
@@ -112,6 +120,7 @@ export function LevelUpModal({
     for (const e of compendiumEntities) map.set(e.id, e);
     return dedupeCompendium(Array.from(map.values()), readStoredSourcePriority());
   }, [compendiumEntities]);
+  const asiFeatEntity = useMemo(() => allPackEntities.find((e) => e.id === 'srd24-feat-ability-score-improvement' && e.feat?.abilityIncrease), [allPackEntities]);
   const ownedIds = useMemo(() => new Set(character.items.map((i) => i.id)), [character.items]);
   // a spell or feat owned under another source's id (SRD vs pack copy) must not be offered again
   const ownedSpellNames = useMemo(
@@ -146,7 +155,15 @@ export function LevelUpModal({
         : asiMode === 'plus1x2'
           ? (asiPrimary === 'con' ? 1 : 0) + (asiSecondary === 'con' ? 1 : 0)
           : 0;
-    return Math.max(0, Math.min(20, conScore + rawDelta) - conScore);
+    const featDelta =
+      asiMode === 'feat' && selectedFeatTakeable && selectedFeat?.feat?.abilityIncrease
+        ? Math.min(
+            (featPicks.abilities ?? []).filter((a) => a === 'con' && selectedFeat.feat!.abilityIncrease!.from.includes(a)).length,
+            selectedFeat.feat.abilityIncrease.maxPerAbility
+          )
+        : 0;
+    const cap = asiMode === 'feat' && selectedFeat?.feat?.abilityIncrease ? selectedFeat.feat.abilityIncrease.cap : 20;
+    return Math.max(0, Math.min(cap, conScore + rawDelta + featDelta) - conScore);
   })();
   const conMod = computeAbilityModifier(conScore + pendingConDelta);
   const conModDelta = conMod - baseConMod;
@@ -186,8 +203,13 @@ export function LevelUpModal({
       choiceSlots
         .map((slot) => ({ slot, picked: pickedCount(slot, allPackEntities, { entityIds: choiceEntityIds, expertiseSkills }) }))
         .filter((x) => x.picked < x.slot.count)
-        .map((x) => `${x.slot.label} (${x.picked} of ${x.slot.count})`),
-    [choiceSlots, allPackEntities, choiceEntityIds, expertiseSkills]
+        .map((x) => `${x.slot.label} (${x.picked} of ${x.slot.count})`)
+        .concat(
+          showAsi && asiMode === 'feat' && selectedFeatTakeable && featChoicesMissing(selectedFeat?.feat, featPicks).length > 0
+            ? [`${selectedFeat?.name ?? 'Feat'} choices`]
+            : []
+        ),
+    [choiceSlots, allPackEntities, choiceEntityIds, expertiseSkills, showAsi, asiMode, selectedFeatTakeable, selectedFeat, featPicks]
   );
 
   const projectedClasses = useMemo(
@@ -307,6 +329,7 @@ export function LevelUpModal({
     if (!classDef) return;
     const abilityIncreases: Partial<Record<AbilityKey, number>> = {};
     const bonusEntityIds = [...selectedSpellIds, ...selectedFeatureIds];
+    let featPick: LevelUpPlanInput['featPick'];
     if (showAsi) {
       const capDelta = (key: AbilityKey, delta: number): number => {
         const cur = character.baseAbilities[key] + character.bonusAbilities[key];
@@ -323,6 +346,14 @@ export function LevelUpModal({
         }
       } else if (asiMode === 'feat' && selectedFeatTakeable) {
         bonusEntityIds.push(selectedFeatId);
+        if (featChoiceSpec(selectedFeat?.feat)) featPick = { entityId: selectedFeatId, choices: featPicks };
+      }
+      // 2024: +2 / +1 +1 is the Ability Score Improvement feat, recorded on the sheet so taking it back works
+      if (character.ruleset === '2024' && asiFeatEntity && (asiMode === 'plus2' || asiMode === 'plus1x2')) {
+        const picks: AbilityKey[] = asiMode === 'plus2' || asiPrimary === asiSecondary ? [asiPrimary, asiPrimary] : [asiPrimary, asiSecondary];
+        featPick = { entityId: asiFeatEntity.id, choices: { abilities: picks } };
+        bonusEntityIds.push(asiFeatEntity.id);
+        for (const k of Object.keys(abilityIncreases) as AbilityKey[]) delete abilityIncreases[k];
       }
     }
 
@@ -331,7 +362,9 @@ export function LevelUpModal({
       hitDie,
       casterProgression: casterProg,
       spellcastingAbility: spellAbility,
-      hpGain: finalHpGain,
+      // a feat pick brings its own retroactive HP for a CON change (the store adds it), so it is not counted twice
+      hpGain: featPick ? finalHpGain - prevTotalLevel * conModDelta : finalHpGain,
+      featPick,
       subclassName: effectiveSub || undefined,
       applySubclassGrants: needsSubclassPrompt && Boolean(effectiveSub) && applyGrants,
       abilityIncreases,
@@ -585,6 +618,9 @@ export function LevelUpModal({
                     ))}
                   </select>
                 </label>
+                {selectedFeat?.feat && selectedFeatTakeable && (
+                  <FeatChoicesSection feat={selectedFeat.feat} sheet={character} value={featPicks} onChange={setFeatPicks} />
+                )}
                 {selectedFeat && (
                   <div className="subpanel forge-stack" style={{ padding: '8px 10px', gap: 4 }}>
                     <div className="forge-row-between">

@@ -89,4 +89,42 @@ describe('LevelUpModal feats', () => {
     expect(names.slice(0, 7).every((n) => n.startsWith('Boon of'))).toBe(true);
     expect(names.slice(0, 7).every((n) => !n.includes('Needs'))).toBe(true);
   });
+
+  it('a 2024 feat with ability points shows its picks and sends them as featPick; +2 on a 2024 sheet is the Ability Score Improvement feat', () => {
+    const onApply = vi.fn();
+    const c = weakFighter(3, '2024');
+    c.baseAbilities = { ...c.baseAbilities, str: 14 };
+    open(c, onApply);
+    takeFeat();
+    const grappler = Array.from(featSelect().options).find((o) => (o.textContent ?? '').startsWith('Grappler') && (o.textContent ?? '').includes('2024'))!;
+    fireEvent.change(featSelect(), { target: { value: grappler.value } });
+    // the section asks for one STR or DEX point; applying with it empty needs a second click
+    fireEvent.change(screen.getByLabelText('Ability point 1'), { target: { value: 'dex' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply Fighter Level 4/ }));
+    expect(onApply).toHaveBeenCalledWith(expect.objectContaining({
+      bonusEntityIds: ['srd24-feat-grappler'],
+      featPick: { entityId: 'srd24-feat-grappler', choices: { abilities: ['dex'] } },
+    }));
+
+    cleanup();
+    onApply.mockClear();
+    open(c, onApply);
+    fireEvent.click(screen.getByRole('button', { name: '+2 Ability' }));
+    fireEvent.click(screen.getByRole('button', { name: /Apply Fighter Level 4/ }));
+    const plan = onApply.mock.calls[0]![0] as { abilityIncreases: Record<string, number>; featPick?: { entityId: string; choices: { abilities: string[] } }; bonusEntityIds: string[] };
+    expect(plan.featPick?.entityId).toBe('srd24-feat-ability-score-improvement');
+    expect(plan.featPick?.choices.abilities).toHaveLength(2);
+    expect(plan.bonusEntityIds).toContain('srd24-feat-ability-score-improvement');
+    expect(plan.abilityIncreases).toEqual({});
+  });
+
+  it('2014 +2 stays a plain score change', () => {
+    const onApply = vi.fn();
+    open(weakFighter(3), onApply);
+    fireEvent.click(screen.getByRole('button', { name: '+2 Ability' }));
+    fireEvent.click(screen.getByRole('button', { name: /Apply Fighter Level 4/ }));
+    const plan = onApply.mock.calls[0]![0] as { abilityIncreases: Record<string, number>; featPick?: unknown };
+    expect(plan.featPick).toBeUndefined();
+    expect(Object.values(plan.abilityIncreases).reduce((a, b) => a + b, 0)).toBe(2);
+  });
 });

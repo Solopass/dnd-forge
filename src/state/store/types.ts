@@ -68,4 +68,6 @@ export interface LevelUpPlanInput {
   choiceEntityIds?: string[];
   /** Skills that gain Expertise at this level (proficiency doubled). */
   expertiseSkills?: SkillKey[];
+  /** A feat taken at this level with its choices (ability points, skills, ...): applied with `applyFeat`, recorded in `featChoices`. The feat's own id must also be in `bonusEntityIds`. */
+  featPick?: { entityId: string; choices: import('../../types/character').FeatChoices };
 }

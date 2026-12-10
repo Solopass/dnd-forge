@@ -82,7 +82,9 @@ export interface FeatMeta {
   repeatable?: boolean;
   /** For a repeatable feat: the choice that must differ between copies (e.g. `spellList`). */
   repeatKey?: string;
+  /** Ability points the player hands out when taking the feat (Grappler: 1 from STR/DEX; Epic Boons cap at 30). */
   abilityIncrease?: { points: number; from: AbilityKey[]; maxPerAbility: number; cap: number };
+  /** What the feat gives the player a choice of. Only skills, expertise, saves and tools are read; the rest is typed for later. */
   grants?: {
     skills?: { choose: number; from?: string[] };
     expertise?: { choose: number };

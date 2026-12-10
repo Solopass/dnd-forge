@@ -163,7 +163,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   }, [pendingImport, appendLog]);
 
   const addCompendiumItemToSheet = useCallback(
-    (entity: CompendiumEntity) => {
+    (entity: CompendiumEntity): string | undefined => {
       if (entity.category === 'monster' && entity.monsterMeta) {
         addMonsterToEncounter(
           entity.name,
@@ -179,11 +179,12 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         return;
       }
 
+      const newId = `${entity.id}-${Date.now().toString(36)}`;
       persistCharacter((prev) => {
         const { alsoIn: _alsoIn, fixedBy: _fixedBy, ...plain } = entity;
         const clone: CompendiumEntity = {
           ...structuredClone(plain),
-          id: `${entity.id}-${Date.now().toString(36)}`,
+          id: newId,
           equipped: true,
           prepared: true,
         };
@@ -198,6 +199,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         appendLog(`${entity.name}: maximum HP ${gained > 0 ? '+' : ''}${gained}.`, 'info');
         pushUndoToast(`Added ${entity.name}: max HP ${gained > 0 ? '+' : ''}${gained}.`);
       }
+      return newId;
     },
     [persistCharacter, addMonsterToEncounter, appendLog, pushUndoToast, rawCharRef]
   );

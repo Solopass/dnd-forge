@@ -106,6 +106,7 @@ describe('useSheetStore characterization', () => {
         "characterList",
         "checkPackUpdate",
         "chooseBackupFolder",
+        "chooseFeat",
         "claimCombatantToken",
         "claimPartyStashItem",
         "claimedTokenId",

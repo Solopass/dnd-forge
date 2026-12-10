@@ -2,6 +2,7 @@ import type { RawCharacterState, ResourcePool } from '../types/character';
 import type { CompendiumEntity } from '../types/compendium';
 import type { AbilityKey, RecoveryTrigger, Ruleset, SkillKey } from '../types/core';
 import { sanitizeMacros } from './character-macros';
+import { sanitizeFeatChoices } from './feat-choices';
 import { sanitizeCompanions } from './companions';
 
 const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -140,6 +141,9 @@ export function normalizeIncomingCharacter(
     const companions = sanitizeCompanions(raw.companions);
     if (companions) character.companions = companions;
     else delete character.companions;
+    const featChoices = sanitizeFeatChoices(raw.featChoices);
+    if (featChoices) character.featChoices = featChoices;
+    else delete character.featChoices;
     const macros = sanitizeMacros(raw.macros);
     if (macros) character.macros = macros;
     else delete character.macros;

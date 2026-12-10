@@ -65,6 +65,24 @@ export interface Companion {
   node: CombatantNode;
 }
 
+/** What a player chose for a feat on the sheet, and what that really changed (so removing the feat reverses it). */
+export interface FeatChoices {
+  abilities?: AbilityKey[];
+  skills?: SkillKey[];
+  expertise?: SkillKey[];
+  saves?: AbilityKey[];
+  tools?: string[];
+  applied?: {
+    abilities?: Partial<Record<AbilityKey, number>>;
+    skills?: SkillKey[];
+    expertise?: SkillKey[];
+    saves?: AbilityKey[];
+    tools?: string[];
+    /** Maximum HP added because a CON change moved the modifier. */
+    hp?: number;
+  };
+}
+
 export interface RawCharacterState {
   id: string;
   name: string;
@@ -131,6 +149,8 @@ export interface RawCharacterState {
     languages: string[];
   };
   companions?: Companion[];
+  /** Choices made for feats on the sheet, by sheet item id (see `engine/feats.ts` `applyFeat`). */
+  featChoices?: Record<string, FeatChoices>;
   /** One-click dice rolls shown in the Actions tab (see `engine/character-macros.ts`). */
   macros?: import('../engine/character-macros').CharacterMacro[];
   details?: {

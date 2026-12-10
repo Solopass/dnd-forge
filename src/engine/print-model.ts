@@ -1,4 +1,5 @@
 import type { CombatantNode } from '../types/combat';
+import { featChoiceSummary } from './feat-choices';
 import type { ResolvedCharacterSheet, RawCharacterState } from '../types/character';
 import type { AbilityKey, SkillKey } from '../types/core';
 import type { Activity, CompendiumEntity } from '../types/compendium';
@@ -394,7 +395,10 @@ export function buildSheetModel(
 
   const features = raw.items
     .filter((i) => FEATURE_CATEGORIES.has(i.category))
-    .map((i) => ({ name: i.customName ?? i.name, text: truncate(i.entries.join(' '), 420) }));
+    .map((i) => {
+      const choice = featChoiceSummary(raw.featChoices?.[i.id]);
+      return { name: `${i.customName ?? i.name}${choice ? ` (${choice})` : ''}`, text: truncate(i.entries.join(' '), 420) };
+    });
 
   const inventory = raw.items
     .filter((i) => !NON_GEAR.has(i.category))

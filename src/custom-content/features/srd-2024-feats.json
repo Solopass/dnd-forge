@@ -58,7 +58,12 @@
     "category": "feat",
     "feat": {
       "type": "origin",
-      "repeatable": true
+      "repeatable": true,
+      "grants": {
+        "skills": {
+          "choose": 3
+        }
+      }
     },
     "entries": [
       "You gain proficiency in any combination of three skills or tools of your choice."
@@ -74,6 +79,19 @@
     "feat": {
       "type": "general",
       "repeatable": true,
+      "abilityIncrease": {
+        "points": 2,
+        "from": [
+          "str",
+          "dex",
+          "con",
+          "int",
+          "wis",
+          "cha"
+        ],
+        "maxPerAbility": 2,
+        "cap": 20
+      },
       "prerequisite": {
         "level": 4,
         "text": "Level 4+"
@@ -92,6 +110,15 @@
     "category": "feat",
     "feat": {
       "type": "general",
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "str",
+          "dex"
+        ],
+        "maxPerAbility": 1,
+        "cap": 20
+      },
       "prerequisite": {
         "level": 4,
         "abilities": {
@@ -181,6 +208,19 @@
       "prerequisite": {
         "level": 19,
         "text": "Level 19+"
+      },
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "str",
+          "dex",
+          "con",
+          "int",
+          "wis",
+          "cha"
+        ],
+        "maxPerAbility": 1,
+        "cap": 30
       }
     },
     "entries": [
@@ -199,6 +239,19 @@
       "prerequisite": {
         "level": 19,
         "text": "Level 19+"
+      },
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "str",
+          "dex",
+          "con",
+          "int",
+          "wis",
+          "cha"
+        ],
+        "maxPerAbility": 1,
+        "cap": 30
       }
     },
     "entries": [
@@ -217,6 +270,19 @@
       "prerequisite": {
         "level": 19,
         "text": "Level 19+"
+      },
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "str",
+          "dex",
+          "con",
+          "int",
+          "wis",
+          "cha"
+        ],
+        "maxPerAbility": 1,
+        "cap": 30
       }
     },
     "entries": [
@@ -235,6 +301,15 @@
       "prerequisite": {
         "level": 19,
         "text": "Level 19+"
+      },
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "str",
+          "dex"
+        ],
+        "maxPerAbility": 1,
+        "cap": 30
       }
     },
     "entries": [
@@ -253,6 +328,16 @@
       "prerequisite": {
         "level": 19,
         "text": "Level 19+"
+      },
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "int",
+          "wis",
+          "cha"
+        ],
+        "maxPerAbility": 1,
+        "cap": 30
       }
     },
     "entries": [
@@ -271,6 +356,19 @@
       "prerequisite": {
         "level": 19,
         "text": "Level 19+"
+      },
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "str",
+          "dex",
+          "con",
+          "int",
+          "wis",
+          "cha"
+        ],
+        "maxPerAbility": 1,
+        "cap": 30
       }
     },
     "entries": [
@@ -289,6 +387,19 @@
       "prerequisite": {
         "level": 19,
         "text": "Level 19+"
+      },
+      "abilityIncrease": {
+        "points": 1,
+        "from": [
+          "str",
+          "dex",
+          "con",
+          "int",
+          "wis",
+          "cha"
+        ],
+        "maxPerAbility": 1,
+        "cap": 30
       }
     },
     "entries": [

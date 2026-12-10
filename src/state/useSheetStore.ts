@@ -279,6 +279,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     toggleSpellEffect: character.toggleSpellEffect,
     toggleItemAttuned: character.toggleItemAttuned,
     removeSheetItem: character.removeSheetItem,
+    chooseFeat: character.chooseFeat,
     addCompendiumItemToSheet: contentImport.addCompendiumItemToSheet,
     installContentPack: contentImport.installContentPack,
     importDdbPdfFile: contentImport.importDdbPdfFile,

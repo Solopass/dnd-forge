@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react';
-import { ClassLevel, RawCharacterState, WildShapeForm } from '../../types/character';
+import { ClassLevel, FeatChoices, RawCharacterState, WildShapeForm } from '../../types/character';
 import { CombatEncounterState } from '../../types/combat';
 import { CompendiumEntity } from '../../types/compendium';
 import { AbilityKey, RecoveryTrigger } from '../../types/core';
@@ -22,6 +22,8 @@ import {
 import { summarizeLevelUp, summarizeRest } from '../../engine/change-summary';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
 import { withPerLevelHpChange } from '../../engine/hp-bonus';
+import { entityIdForSheetItem } from '../../engine/content-fixes';
+import { applyFeat, removeFeatChoices } from '../../engine/feat-choices';
 import { uniqueFeatSheetId } from '../../engine/feats';
 import { playTableSound } from '../../engine/sound';
 import { db, saveCharacter } from '../../storage/db';
@@ -758,10 +760,31 @@ export function useCharacterActions(core: StoreCore) {
     [rawChar.items, persistCharacter, appendLog]
   );
 
+  /** Applies (or replaces) the choices for a feat on the sheet: ability points, skills, expertise, saves, tools. */
+  const chooseFeat = useCallback(
+    (sheetId: string, choices: FeatChoices) => {
+      const item = rawCharRef.current.items.find((i) => i.id === sheetId);
+      const known = new Set(effectiveCompendium.map((e) => e.id));
+      const entityId = entityIdForSheetItem(sheetId, known);
+      const feat = item?.feat ?? effectiveCompendium.find((e) => e.id === entityId)?.feat;
+      if (!item || !feat) return;
+      const before = removeFeatChoices(rawCharRef.current, sheetId).char;
+      const { lines } = applyFeat(before, feat, sheetId, choices);
+      persistCharacter((prev) => applyFeat(removeFeatChoices(prev, sheetId).char, feat, sheetId, choices).char);
+      appendLog(`${item.name}: ${lines.length > 0 ? lines.join('; ') : 'choices saved (nothing on the sheet changed)'}.`, 'info');
+      pushUndoToast(`${item.name}: ${lines.length > 0 ? lines.join('; ') : 'choices saved'}.`);
+    },
+    [rawCharRef, effectiveCompendium, persistCharacter, appendLog, pushUndoToast]
+  );
+
   const removeSheetItem = useCallback(
     (itemId: string) => {
       const gone = rawCharRef.current.items.find((it) => it.id === itemId);
-      persistCharacter((prev) => withPerLevelHpChange(prev, prev.items.filter((it) => it.id !== itemId)));
+      persistCharacter((prev) => {
+        // a feat's choices (ability points, skills, ...) go back with it
+        const back = removeFeatChoices(prev, itemId).char;
+        return withPerLevelHpChange(back, back.items.filter((it) => it.id !== itemId));
+      });
       appendLog(gone ? `Removed ${gone.name} from the character sheet.` : 'Removed item/spell from character sheet.', 'info');
       if (gone) pushUndoToast(`Removed ${gone.name}.`);
     },
@@ -987,6 +1010,7 @@ export function useCharacterActions(core: StoreCore) {
         const existingNames = new Set(prev.items.map((i) => i.name.toLowerCase()));
         const additions: CompendiumEntity[] = [];
         const removedFeatureIds = new Set<string>();
+        let featSheetId: string | undefined;
 
         for (const eid of [...(input.bonusEntityIds ?? []), ...(input.choiceEntityIds ?? [])]) {
           const found = allPackEntities.get(eid);
@@ -1001,6 +1025,7 @@ export function useCharacterActions(core: StoreCore) {
           additions.push(clone);
           existingIds.add(clone.id);
           existingNames.add(clone.name.toLowerCase());
+          if (input.featPick && eid === input.featPick.entityId) featSheetId = clone.id;
         }
 
         // features a pack class grants at the level just reached
@@ -1066,12 +1091,19 @@ export function useCharacterActions(core: StoreCore) {
           max: prev.hp.max + hpDelta,
           current: Math.min(prev.hp.max + hpDelta, prev.hp.current + hpDelta),
         };
+        // the feat's own choices (ability points, skills, ...), worked out on the sheet as it was before the new level
+        const pickedFeat = input.featPick && featSheetId ? allPackEntities.get(input.featPick.entityId) : undefined;
+        const fed =
+          input.featPick && featSheetId && pickedFeat?.feat
+            ? applyFeat({ ...prev, bonusAbilities: nextBonusAbilities, skillProficiencies: nextSkills, hp: nextHp }, pickedFeat.feat, featSheetId, input.featPick.choices).char
+            : undefined;
         return {
           ...prev,
+          ...(fed ? { saveProficiencies: fed.saveProficiencies, structuredProficiencies: fed.structuredProficiencies, featChoices: fed.featChoices } : {}),
           classes: nextClasses,
-          bonusAbilities: nextBonusAbilities,
-          skillProficiencies: nextSkills,
-          hp: nextHp,
+          bonusAbilities: fed?.bonusAbilities ?? nextBonusAbilities,
+          skillProficiencies: fed?.skillProficiencies ?? nextSkills,
+          hp: fed?.hp ?? nextHp,
           items: [...prev.items.filter((i) => !removedFeatureIds.has(i.id)), ...additions],
         };
       };
@@ -1081,9 +1113,9 @@ export function useCharacterActions(core: StoreCore) {
       const summary = summarizeLevelUp(withSyncedPools(curChar, core.packs), withSyncedPools(buildNext(curChar), core.packs));
       persistCharacter(buildNext);
 
-      const hpDelta = Math.max(1, Math.round(input.hpGain));
-      const nextMax = curChar.hp.max + hpDelta;
-      const nextCurrent = Math.min(nextMax, curChar.hp.current + hpDelta);
+      const built = buildNext(curChar);
+      const nextMax = built.hp.max;
+      const nextCurrent = built.hp.current;
       persistEncounter((prev) => ({
         ...prev,
         combatants: prev.combatants.map((c) =>
@@ -1139,6 +1171,7 @@ export function useCharacterActions(core: StoreCore) {
     toggleSpellEffect,
     toggleItemAttuned,
     removeSheetItem,
+    chooseFeat,
     updateCurrency,
     updateItemQuantity,
     updateCharacterNotes,

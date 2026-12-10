@@ -1,5 +1,5 @@
 import type { Activity, ActivityType, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
-import { FEAT_PROFICIENCIES, FEAT_TYPES, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isFormulaModifierTarget, isKnownModifierTarget, isRiderTarget, isModifierFormula, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import { FEAT_MAX_ABILITY_POINTS, FEAT_MAX_CHOOSE, FEAT_PROFICIENCIES, FEAT_TYPES, SKILL_KEYS, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isFormulaModifierTarget, isKnownModifierTarget, isRiderTarget, isModifierFormula, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -551,7 +551,71 @@ function sanitizeFeat(raw: unknown, notes: string[]): FeatMeta | undefined {
       if (Object.keys(pre).length > 0) feat.prerequisite = pre;
     }
   }
+  const inc = sanitizeFeatAbilityIncrease(raw.abilityIncrease, notes);
+  if (inc) feat.abilityIncrease = inc;
+  const grants = sanitizeFeatGrants(raw.grants, notes);
+  if (grants) feat.grants = grants;
   return feat;
+}
+
+function sanitizeFeatAbilityIncrease(raw: unknown, notes: string[]): FeatMeta['abilityIncrease'] {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isObj(raw)) {
+    notes.push('feat.abilityIncrease is not an object: removed');
+    return undefined;
+  }
+  const points = typeof raw.points === 'number' ? raw.points : Number.NaN;
+  const from = Array.isArray(raw.from) ? [...new Set(raw.from.filter((a): a is AbilityKey => typeof a === 'string' && (ABILITY_KEYS as readonly string[]).includes(a)))] : [];
+  if (!Number.isInteger(points) || points < 1 || points > FEAT_MAX_ABILITY_POINTS || from.length === 0) {
+    notes.push('feat.abilityIncrease needs "points" (1-6) and a "from" list of abilities: removed');
+    return undefined;
+  }
+  const maxRaw = typeof raw.maxPerAbility === 'number' ? raw.maxPerAbility : 1;
+  const capRaw = typeof raw.cap === 'number' ? raw.cap : 20;
+  return {
+    points,
+    from,
+    maxPerAbility: Number.isInteger(maxRaw) && maxRaw >= 1 && maxRaw <= points ? maxRaw : 1,
+    cap: Number.isInteger(capRaw) && capRaw >= 1 && capRaw <= 30 ? capRaw : 20,
+  };
+}
+
+function sanitizeFeatGrants(raw: unknown, notes: string[]): FeatMeta['grants'] {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isObj(raw)) {
+    notes.push('feat.grants is not an object: removed');
+    return undefined;
+  }
+  const count = (v: unknown): number | undefined => (isObj(v) && typeof v.choose === 'number' && Number.isInteger(v.choose) && v.choose >= 1 && v.choose <= FEAT_MAX_CHOOSE ? v.choose : undefined);
+  const grants: NonNullable<FeatMeta['grants']> = {};
+  if (raw.skills !== undefined) {
+    const choose = count(raw.skills);
+    if (choose === undefined) notes.push('feat.grants.skills needs "choose" (1-18): removed');
+    else {
+      const from = isObj(raw.skills) && Array.isArray(raw.skills.from) ? raw.skills.from.filter((k): k is string => typeof k === 'string' && (SKILL_KEYS as readonly string[]).includes(k)) : [];
+      grants.skills = { choose, ...(from.length > 0 ? { from: [...new Set(from)] } : {}) };
+    }
+  }
+  if (raw.expertise !== undefined) {
+    const choose = count(raw.expertise);
+    if (choose === undefined) notes.push('feat.grants.expertise needs "choose" (1-18): removed');
+    else grants.expertise = { choose };
+  }
+  if (raw.saves !== undefined) {
+    const choose = count(raw.saves);
+    if (choose === undefined) notes.push('feat.grants.saves needs "choose" (1-18): removed');
+    else {
+      const from = isObj(raw.saves) && Array.isArray(raw.saves.from) ? raw.saves.from.filter((a): a is AbilityKey => typeof a === 'string' && (ABILITY_KEYS as readonly string[]).includes(a)) : [];
+      grants.saves = { choose, ...(from.length > 0 ? { from: [...new Set(from)] } : {}) };
+    }
+  }
+  if (raw.tools !== undefined) {
+    const choose = count(raw.tools);
+    if (choose === undefined) notes.push('feat.grants.tools needs "choose" (1-18): removed');
+    else grants.tools = { choose };
+  }
+  // armor / weapons / spells grants are not read yet
+  return Object.keys(grants).length > 0 ? grants : undefined;
 }
 
 /** Reads `rider` (see RiderDef); every repair or removal is listed in `notes`. Returns undefined when nothing usable is left. */

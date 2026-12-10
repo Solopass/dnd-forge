@@ -30,6 +30,9 @@ import type { PackApi } from '../PacksPanel';
 import type { SpellListApi } from '../SpellListEditor';
 import { HOMEBREW_LISTS_PACK_ID } from '../../engine/spell-list-editor';
 import { isHiddenPseudoPack } from '../../engine/table-tools';
+import { entityIdForSheetItem } from '../../engine/content-fixes';
+import { featChoiceSpec } from '../../engine/feat-choices';
+import { FeatChoicesDialog } from '../FeatChoicesDialog';
 
 const FIRST_RUN_KEY = 'sidereroll-first-run-done';
 
@@ -240,7 +243,11 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             : [])
         )}
         searchCompendium={store.searchCompendium}
-        onAddCompendiumItem={store.addCompendiumItemToSheet}
+        onAddCompendiumItem={(entity) => {
+          const newId = store.addCompendiumItemToSheet(entity);
+          // a feat that asks for choices opens them right away
+          if (newId && entity.category === 'feat' && featChoiceSpec(entity.feat)) ui.setFeatChoicesFor(newId);
+        }}
         onInstallContentPack={store.installContentPack}
         onSyncFree5ePack={store.syncFree5ePack}
         free5eSyncing={store.free5eSyncing}
@@ -281,6 +288,20 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         spellListApi={spellListApi}
         initialFixEntityId={paletteFixEntityId}
       />
+
+      {(() => {
+        const item = ui.featChoicesFor ? store.rawChar.items.find((i) => i.id === ui.featChoicesFor) ?? null : null;
+        const feat = item?.feat ?? store.compendium.find((e) => e.id === (item ? entityIdForSheetItem(item.id, new Set(store.compendium.map((c) => c.id))) : null))?.feat;
+        return (
+          <FeatChoicesDialog
+            item={item}
+            sheet={store.rawChar}
+            feat={feat}
+            onApply={store.chooseFeat}
+            onClose={() => ui.setFeatChoicesFor(null)}
+          />
+        );
+      })()}
 
       <ModalDialog
         wide

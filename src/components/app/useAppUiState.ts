@@ -62,6 +62,8 @@ export function useAppUiState(store: SheetStore) {
   });
   const [activeLayout, setActiveLayout] = useState<WorkspaceLayoutConfig>(() => readStoredLayout());
   const [levelUpOpen, setLevelUpOpen] = useState(false);
+  /** Sheet id of the feat whose choices dialog is open. */
+  const [featChoicesFor, setFeatChoicesFor] = useState<string | null>(null);
   const [shortRestOpen, setShortRestOpen] = useState(false);
   const [charManagerOpen, setCharManagerOpen] = useState(false);
   const [paletteInitialCat, setPaletteInitialCat] = useState<'all' | ItemCategory>('all');
@@ -319,6 +321,8 @@ export function useAppUiState(store: SheetStore) {
     setShortRestOpen,
     charManagerOpen,
     setCharManagerOpen,
+    featChoicesFor,
+    setFeatChoicesFor,
     paletteInitialCat,
     setPaletteInitialCat,
     paletteInitialRuleset,

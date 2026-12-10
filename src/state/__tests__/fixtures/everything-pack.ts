@@ -74,6 +74,8 @@ const features = [
       type: 'general',
       repeatable: true,
       prerequisite: { level: 4, abilities: { anyOf: [{ ability: 'dex', min: 13 }] }, text: 'Level 4+, Dexterity 13+' },
+      abilityIncrease: { points: 1, from: ['dex', 'wis'], maxPerAbility: 1, cap: 20 },
+      grants: { skills: { choose: 1, from: ['acrobatics', 'stealth'] } },
     },
     entries: ['You move with the wind. You can take this feat more than once.'],
     activities: [],

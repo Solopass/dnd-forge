@@ -15,6 +15,7 @@ import { DmLayout } from './components/app/layouts/DmLayout';
 import { ModularLayout } from './components/app/layouts/ModularLayout';
 import { ClassicLayout } from './components/app/layouts/ClassicLayout';
 import { UnifiedLayout } from './components/app/layouts/UnifiedLayout';
+import { FeatChoicesProvider } from './components/FeatChoicesContext';
 import { SheetRefreshProvider } from './components/SheetRefreshContext';
 
 export function App() {
@@ -25,6 +26,7 @@ export function App() {
 
   return (
     <SheetRefreshProvider updates={store.sheetItemUpdates} refresh={store.refreshSheetItems}>
+    <FeatChoicesProvider open={ui.setFeatChoicesFor}>
     <div className={shellClass}>
       <TopBar store={store} ui={ui} />
 
@@ -46,6 +48,7 @@ export function App() {
 
       <PrintRoot request={ui.printRequest} store={store} ui={ui} />
     </div>
+    </FeatChoicesProvider>
     </SheetRefreshProvider>
   );
 }

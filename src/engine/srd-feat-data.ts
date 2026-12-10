@@ -1,3 +1,4 @@
+import type { AbilityKey } from '../types/core';
 import type { FeatMeta, PassiveModifierRule } from '../types/compendium';
 
 /**
@@ -6,6 +7,8 @@ import type { FeatMeta, PassiveModifierRule } from '../types/compendium';
  * rows, so a JSON entry and its hand-made twin agree. `srd-feat-data.test.ts` checks every number against the
  * `prerequisite.text` of its row (the rule as printed in SRD 5.1 / 5.2).
  */
+const ALL_ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
 export const SRD_FEAT_DATA: Readonly<Record<string, FeatMeta>> = {
   // SRD 5.1 (2014)
   'srd14-feat-grappler': {
@@ -16,15 +19,17 @@ export const SRD_FEAT_DATA: Readonly<Record<string, FeatMeta>> = {
   'srd24-feat-alert': { type: 'origin' },
   'srd24-feat-magic-initiate': { type: 'origin', repeatable: true, repeatKey: 'spellList' },
   'srd24-feat-savage-attacker': { type: 'origin' },
-  'srd24-feat-skilled': { type: 'origin', repeatable: true },
+  'srd24-feat-skilled': { type: 'origin', repeatable: true, grants: { skills: { choose: 3 } } },
   // SRD 5.2 general feats
   'srd24-feat-ability-score-improvement': {
     type: 'general',
     repeatable: true,
+    abilityIncrease: { points: 2, from: ALL_ABILITIES, maxPerAbility: 2, cap: 20 },
     prerequisite: { level: 4, text: 'Level 4+' },
   },
   'srd24-feat-grappler': {
     type: 'general',
+    abilityIncrease: { points: 1, from: ['str', 'dex'], maxPerAbility: 1, cap: 20 },
     prerequisite: {
       level: 4,
       abilities: {
@@ -42,13 +47,41 @@ export const SRD_FEAT_DATA: Readonly<Record<string, FeatMeta>> = {
   'srd24-feat-great-weapon-fighting': { type: 'fighting_style' },
   'srd24-feat-two-weapon-fighting': { type: 'fighting_style' },
   // SRD 5.2 epic boons
-  'srd24-feat-boon-of-combat-prowess': { type: 'epic_boon', prerequisite: { level: 19, text: 'Level 19+' } },
-  'srd24-feat-boon-of-dimensional-travel': { type: 'epic_boon', prerequisite: { level: 19, text: 'Level 19+' } },
-  'srd24-feat-boon-of-fate': { type: 'epic_boon', prerequisite: { level: 19, text: 'Level 19+' } },
-  'srd24-feat-boon-of-irresistible-offense': { type: 'epic_boon', prerequisite: { level: 19, text: 'Level 19+' } },
-  'srd24-feat-boon-of-spell-recall': { type: 'epic_boon', prerequisite: { level: 19, text: 'Level 19+' } },
-  'srd24-feat-boon-of-the-night-spirit': { type: 'epic_boon', prerequisite: { level: 19, text: 'Level 19+' } },
-  'srd24-feat-boon-of-truesight': { type: 'epic_boon', prerequisite: { level: 19, text: 'Level 19+' } },
+  'srd24-feat-boon-of-combat-prowess': {
+    type: 'epic_boon',
+    prerequisite: { level: 19, text: 'Level 19+' },
+    abilityIncrease: { points: 1, from: ALL_ABILITIES, maxPerAbility: 1, cap: 30 },
+  },
+  'srd24-feat-boon-of-dimensional-travel': {
+    type: 'epic_boon',
+    prerequisite: { level: 19, text: 'Level 19+' },
+    abilityIncrease: { points: 1, from: ALL_ABILITIES, maxPerAbility: 1, cap: 30 },
+  },
+  'srd24-feat-boon-of-fate': {
+    type: 'epic_boon',
+    prerequisite: { level: 19, text: 'Level 19+' },
+    abilityIncrease: { points: 1, from: ALL_ABILITIES, maxPerAbility: 1, cap: 30 },
+  },
+  'srd24-feat-boon-of-irresistible-offense': {
+    type: 'epic_boon',
+    prerequisite: { level: 19, text: 'Level 19+' },
+    abilityIncrease: { points: 1, from: ['str', 'dex'], maxPerAbility: 1, cap: 30 },
+  },
+  'srd24-feat-boon-of-spell-recall': {
+    type: 'epic_boon',
+    prerequisite: { level: 19, text: 'Level 19+' },
+    abilityIncrease: { points: 1, from: ['int', 'wis', 'cha'], maxPerAbility: 1, cap: 30 },
+  },
+  'srd24-feat-boon-of-the-night-spirit': {
+    type: 'epic_boon',
+    prerequisite: { level: 19, text: 'Level 19+' },
+    abilityIncrease: { points: 1, from: ALL_ABILITIES, maxPerAbility: 1, cap: 30 },
+  },
+  'srd24-feat-boon-of-truesight': {
+    type: 'epic_boon',
+    prerequisite: { level: 19, text: 'Level 19+' },
+    abilityIncrease: { points: 1, from: ALL_ABILITIES, maxPerAbility: 1, cap: 30 },
+  },
 
   // Hand-made, not in the SRD (source "Hand-made (not SRD)")
   'srd-feat-tough': { type: 'general' },

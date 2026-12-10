@@ -4,6 +4,7 @@ import type { ResolvedCharacterSheet } from '../../types/character';
 import type { SkillKey } from '../../types/core';
 import type { RollCheckInput } from '../../state/store/activities';
 import type { SheetVariant } from './types';
+import { BreakdownTrigger } from './StatBreakdown';
 
 const SkillWheel = lazy(() => import('../SkillWheel').then((m) => ({ default: m.SkillWheel })));
 
@@ -46,7 +47,12 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
     <>
   <div className="forge-row-between vitals__row-between-3">
     <span className="forge-label tabular">
-      PASSIVE: PERC {sheet.passivePerception} • INV {sheet.passiveInvestigation} • INS {sheet.passiveInsight}
+      PASSIVE:{' '}
+      <BreakdownTrigger inline className="bd-pin-text" breakdown={sheet.breakdowns['passive.perception']}>PERC {sheet.passivePerception}</BreakdownTrigger>
+      {' • '}
+      <BreakdownTrigger inline className="bd-pin-text" breakdown={sheet.breakdowns['passive.investigation']}>INV {sheet.passiveInvestigation}</BreakdownTrigger>
+      {' • '}
+      <BreakdownTrigger inline className="bd-pin-text" breakdown={sheet.breakdowns['passive.insight']}>INS {sheet.passiveInsight}</BreakdownTrigger>
     </span>
     <div className="forge-row gap-1">
       {isUnified && (
@@ -119,25 +125,29 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
             key={skillKey}
             className="forge-list-row vitals__list-row-2"
           >
-            <span style={{ color: profMod ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-              {badge}
-              {formatSkillLabel(skillKey)}
-            </span>
-            <button
-              type="button"
-              className="btn tabular"
-              onClick={() =>
-                onRollCheck({
-                  label: formatSkillLabel(skillKey),
-                  modifier: stat.final,
-                  kind: 'skill',
-                  skill: skillKey,
-                  ability: SKILL_ABILITY_MAP[skillKey],
-                })
-              }
-            >
-              {sign}{stat.final}
-            </button>
+            <BreakdownTrigger as="span" inline className="bd-pin-text" breakdown={sheet.breakdowns[`skill.${skillKey}`]}>
+              <span style={{ color: profMod ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
+                {badge}
+                {formatSkillLabel(skillKey)}
+              </span>
+            </BreakdownTrigger>
+            <BreakdownTrigger breakdown={sheet.breakdowns[`skill.${skillKey}`]} pin={false}>
+              <button
+                type="button"
+                className="btn tabular"
+                onClick={() =>
+                  onRollCheck({
+                    label: formatSkillLabel(skillKey),
+                    modifier: stat.final,
+                    kind: 'skill',
+                    skill: skillKey,
+                    ability: SKILL_ABILITY_MAP[skillKey],
+                  })
+                }
+              >
+                {sign}{stat.final}
+              </button>
+            </BreakdownTrigger>
           </div>
         );
       })}

@@ -1,7 +1,7 @@
 import { breakdownText } from '../../engine/stat-breakdown';
 import { BreakdownList, BreakdownTrigger } from './StatBreakdown';
 import { useState } from 'react';
-import { spellDcLabel } from '../../engine/spell-dc-label';
+import { spellDcBreakdowns, spellDcLabel } from '../../engine/spell-dc-label';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { SheetVariant } from './types';
 
@@ -138,25 +138,33 @@ export function HpBlock({
             <span className="stat-tile-val tabular">{sheet.ac.final}</span>
           </button>
         </BreakdownTrigger>
-        <button
-          type="button"
+        <BreakdownTrigger breakdown={sheet.breakdowns.initiative} pin={false}>
+          <button
+            type="button"
+            className="stat-tile"
+            onClick={onRollInitiative}
+            title="Roll Initiative and join Active Combat"
+          >
+            <span className="stat-tile-label">INIT</span>
+            <span className="stat-tile-val tabular">{initSign}{sheet.initiative.final}</span>
+          </button>
+        </BreakdownTrigger>
+        <BreakdownTrigger breakdown={sheet.breakdowns.speed} pin={false}>
+          <button
+            type="button"
+            className="stat-tile"
+            onClick={() => setInspectSenses((v) => !v)}
+            title="Click to edit Walk/Fly/Swim/Climb/Burrow speeds & Senses"
+          >
+            <span className="stat-tile-label">SPEED</span>
+            <span className="stat-tile-val tabular">{sheet.speed.final}ft</span>
+          </button>
+        </BreakdownTrigger>
+        <BreakdownTrigger
+          as="div"
           className="stat-tile"
-          onClick={onRollInitiative}
-          title="Roll Initiative and join Active Combat"
+          breakdown={sheet.spellcasting.primaryAbility ? spellDcBreakdowns(sheet) : sheet.breakdowns.prof}
         >
-          <span className="stat-tile-label">INIT</span>
-          <span className="stat-tile-val tabular">{initSign}{sheet.initiative.final}</span>
-        </button>
-        <button
-          type="button"
-          className="stat-tile"
-          onClick={() => setInspectSenses((v) => !v)}
-          title="Click to edit Walk/Fly/Swim/Climb/Burrow speeds & Senses"
-        >
-          <span className="stat-tile-label">SPEED</span>
-          <span className="stat-tile-val tabular">{sheet.speed.final}ft</span>
-        </button>
-        <div className="stat-tile">
           <span className="stat-tile-label">
             {sheet.spellcasting.primaryAbility ? 'SPELL DC' : 'PROF'}
           </span>
@@ -165,7 +173,7 @@ export function HpBlock({
               ? <span title={spellDcLabel(sheet.spellcasting).title || undefined}>{spellDcLabel(sheet.spellcasting).text}</span>
               : `+${sheet.proficiencyBonus.final}`}
           </span>
-        </div>
+        </BreakdownTrigger>
       </div>
     )}
 

@@ -60,7 +60,8 @@ const focusVisible = (el: Element): boolean => {
 };
 
 export interface BreakdownTriggerProps {
-  breakdown: StatBreakdown | undefined;
+  /** One breakdown, or several shown in one card (a multiclass caster's DC per ability). */
+  breakdown: StatBreakdown | StatBreakdown[] | undefined;
   /** `true` (default): the trigger is its own button and a click or tap pins the card. `false`: `children` is
    * one element that keeps its own click (a roll button); hover and keyboard focus still show the card. */
   pin?: boolean;
@@ -68,6 +69,8 @@ export interface BreakdownTriggerProps {
   className?: string;
   ariaLabel?: string;
   role?: string;
+  /** Sits in running text (a span) instead of filling its grid cell. */
+  inline?: boolean;
   children: ReactNode;
 }
 
@@ -75,7 +78,9 @@ export interface BreakdownTriggerProps {
  * Hover (mouse, after a short delay) or keyboard focus shows where a number comes from; a click or tap pins the
  * card open; Esc or a press outside closes it. Shared by all three layouts.
  */
-export function BreakdownTrigger({ breakdown, pin = true, as = 'button', className, ariaLabel, role, children }: BreakdownTriggerProps) {
+export function BreakdownTrigger({ breakdown: given, pin = true, as = 'button', className, ariaLabel, role, inline = false, children }: BreakdownTriggerProps) {
+  const list = Array.isArray(given) ? given : given ? [given] : [];
+  const breakdown = list[0];
   const id = useId();
   const anchorRef = useRef<HTMLSpanElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -177,7 +182,7 @@ export function BreakdownTrigger({ breakdown, pin = true, as = 'button', classNa
   return (
     <span
       ref={anchorRef}
-      className="bd-anchor"
+      className={`bd-anchor${inline ? ' bd-anchor--inline' : ''}`}
       onPointerEnter={(e) => {
         if (e.pointerType === 'touch') return;
         clearTimer();
@@ -200,7 +205,9 @@ export function BreakdownTrigger({ breakdown, pin = true, as = 'button', classNa
       {trigger}
       {open ? (
         <div {...cardProps}>
-          <BreakdownList breakdown={breakdown} />
+          {list.map((b, i) => (
+            <BreakdownList key={i} breakdown={b} />
+          ))}
         </div>
       ) : null}
     </span>

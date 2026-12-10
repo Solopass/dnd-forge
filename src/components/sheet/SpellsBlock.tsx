@@ -1,4 +1,5 @@
-import { spellDcLabel } from '../../engine/spell-dc-label';
+import { spellDcBreakdowns, spellDcLabel } from '../../engine/spell-dc-label';
+import { BreakdownTrigger } from './StatBreakdown';
 import type { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../../types/character';
 import type { ItemCategory } from '../../types/compendium';
 import { ActivityRow, ECONOMY_SECTIONS, isSpellActivity, type ActionListState } from './action-list';
@@ -45,8 +46,10 @@ export function SpellsBlock({
         <div className="card-header">
           <div className="forge-section-label">SPELLCASTING</div>
           <div className="pill-row tabular">
-            <span className="badge" title={spellDcLabel(sheet.spellcasting).title || undefined}>Save DC {spellDcLabel(sheet.spellcasting).text}</span>
-            <span className="badge">Atk +{sheet.spellcasting.attackBonus.final}</span>
+            <BreakdownTrigger as="span" inline className="badge" breakdown={spellDcBreakdowns(sheet)}>
+              <span title={spellDcLabel(sheet.spellcasting).title || undefined}>Save DC {spellDcLabel(sheet.spellcasting).text}</span>
+            </BreakdownTrigger>
+            <BreakdownTrigger as="span" inline className="badge" breakdown={sheet.breakdowns['spell.attack']}>Atk +{sheet.spellcasting.attackBonus.final}</BreakdownTrigger>
             <span
               className="badge"
               style={

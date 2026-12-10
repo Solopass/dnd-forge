@@ -47,39 +47,43 @@ export function AbilitiesBlock({ sheet, onRollCheck }: AbilitiesBlockProps) {
             >
               {ab.score.final}
             </BreakdownTrigger>
-            <button
-              type="button"
-              role="cell"
-              className="btn tabular"
-              onClick={() =>
-                onRollCheck({
-                  label: `${fullName} Check`,
-                  modifier: checkMod,
-                  kind: 'ability',
-                  ability: key,
-                })
-              }
-              aria-label={`Roll ${fullName} check, ${modSign}${checkMod}`}
-            >
-              {modSign}{checkMod}
-            </button>
-            <button
-              type="button"
-              role="cell"
-              className={`btn tabular ${isSaveProf ? 'btn-primary' : ''}`}
-              onClick={() =>
-                onRollCheck({
-                  label: `${fullName} Save`,
-                  modifier: ab.save.final,
-                  kind: 'save',
-                  ability: key,
-                })
-              }
-              aria-label={`Roll ${fullName} saving throw${isSaveProf ? ', proficient' : ''}, ${saveSign}${ab.save.final}`}
-            >
-              {isSaveProf ? '★ ' : ''}
-              {saveSign}{ab.save.final}
-            </button>
+            <BreakdownTrigger breakdown={sheet.breakdowns[`check.${key}`]} pin={false}>
+              <button
+                type="button"
+                role="cell"
+                className="btn tabular"
+                onClick={() =>
+                  onRollCheck({
+                    label: `${fullName} Check`,
+                    modifier: checkMod,
+                    kind: 'ability',
+                    ability: key,
+                  })
+                }
+                aria-label={`Roll ${fullName} check, ${modSign}${checkMod}`}
+              >
+                {modSign}{checkMod}
+              </button>
+            </BreakdownTrigger>
+            <BreakdownTrigger breakdown={sheet.breakdowns[`save.${key}`]} pin={false}>
+              <button
+                type="button"
+                role="cell"
+                className={`btn tabular ${isSaveProf ? 'btn-primary' : ''}`}
+                onClick={() =>
+                  onRollCheck({
+                    label: `${fullName} Save`,
+                    modifier: ab.save.final,
+                    kind: 'save',
+                    ability: key,
+                  })
+                }
+                aria-label={`Roll ${fullName} saving throw${isSaveProf ? ', proficient' : ''}, ${saveSign}${ab.save.final}`}
+              >
+                {isSaveProf ? '★ ' : ''}
+                {saveSign}{ab.save.final}
+              </button>
+            </BreakdownTrigger>
           </div>
         );
       })}

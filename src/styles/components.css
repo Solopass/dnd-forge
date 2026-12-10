@@ -902,3 +902,17 @@ dialog.forge-dialog.forge-dialog-palette {
 button.bd-pin {
   cursor: help;
 }
+.bd-anchor--inline {
+  display: inline-flex;
+  vertical-align: baseline;
+}
+.bd-card .bd-list + .bd-list {
+  margin-block-start: 8px;
+  padding-block-start: 6px;
+  border-block-start: 1px dashed var(--border-subtle);
+}
+.bd-pin-text {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}

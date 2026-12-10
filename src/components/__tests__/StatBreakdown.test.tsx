@@ -101,6 +101,15 @@ describe('BreakdownTrigger', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('several breakdowns share one card (a multiclass caster\'s DC per ability)', () => {
+    render(<BreakdownTrigger inline as="span" breakdown={[{ ...b, label: 'Spell save DC (INT)' }, { ...b, label: 'Spell save DC (WIS)' }]}>13 WIS · 10 INT</BreakdownTrigger>);
+    fireEvent.click(screen.getByText('13 WIS · 10 INT'));
+    const card = screen.getByRole('dialog');
+    expect(card.textContent).toContain('Spell save DC (INT)');
+    expect(card.textContent).toContain('Spell save DC (WIS)');
+    expect(card.parentElement!.className).toContain('bd-anchor--inline');
+  });
+
   it('with no breakdown it renders the child and nothing else', () => {
     render(<BreakdownTrigger breakdown={undefined}>17</BreakdownTrigger>);
     fireEvent.click(screen.getByRole('button', { name: '17' }));

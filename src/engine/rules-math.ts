@@ -407,11 +407,16 @@ export function computeCharacterSheet(
   const effectiveWeaponMastery = houseRules?.weaponMastery ?? 'enabled';
   const effectivePotionAction = houseRules?.potionAction;
   const totalLevel = raw.classes.reduce((sum, cls) => sum + cls.level, 0);
-  const profStat = buildOverridable(
-    computeProficiencyBonus(totalLevel),
-    [],
-    raw.overrides.proficiencyBonus
-  );
+  const pbBuilder = startBreakdown('Proficiency bonus', {
+    kind: 'base',
+    label: 'Level table',
+    value: computeProficiencyBonus(totalLevel),
+    detail: `level ${totalLevel}`,
+    source: { kind: 'rule', name: 'Level table' },
+  });
+  pbBuilder.applyOverride(raw.overrides.proficiencyBonus);
+  const pbBreakdown = pbBuilder.finish();
+  const profStat = toOverridable(pbBreakdown);
 
   const abilityModifiers = {} as Record<AbilityKey, number>;
   const resolvedAbilities = {} as ResolvedCharacterSheet['abilities'];
@@ -545,16 +550,28 @@ export function computeCharacterSheet(
   }
 
   const acFlatParts: PartInput[] = [];
-  const saveAllModifiers: StatModifier[] = [];
-  const speedModifiers: StatModifier[] = [];
-  const initiativeModifiers: StatModifier[] = [];
+  const saveAllParts: PartInput[] = [];
+  const speedParts: PartInput[] = [];
+  const initiativeParts: PartInput[] = [];
+  const checkAllParts: PartInput[] = [];
+  const spellAttackParts: PartInput[] = [];
+  const spellDcParts: PartInput[] = [];
+  const critParts: PartInput[] = [];
+  const itemSource = (item: CompendiumEntity) => ({ kind: 'item' as const, name: item.name, itemId: item.id });
   let attackAllBonus = 0;
   let attackRangedBonus = 0;
   let damageMeleeBonus = 0;
-  let spellAttackItemBonus = 0;
-  let spellDcItemBonus = 0;
-  let checkAllBonus = 0;
   let critThreshold = 20;
+  // the crit range only goes down: a lower threshold counts, one that is not lower stays listed, greyed out
+  const lowerCrit = (label: string, to: number, source: PartInput['source']): void => {
+    const delta = to - critThreshold;
+    if (delta < 0) {
+      critParts.push({ kind: 'add', label, value: delta, source });
+      critThreshold = to;
+    } else {
+      critParts.push({ kind: 'add', label, value: delta, applied: 0, ignored: 'The range is already as low', source });
+    }
+  };
 
   if (
     raw.classes.some(
@@ -570,7 +587,7 @@ export function computeCharacterSheet(
         c.level >= 15 &&
         (c.subclassName ?? '').toLowerCase().includes('champion')
     );
-    critThreshold = Math.min(critThreshold, hasSuperiorCrit ? 18 : 19);
+    lowerCrit(hasSuperiorCrit ? 'Superior Critical' : 'Improved Critical', hasSuperiorCrit ? 18 : 19, { kind: 'class', name: 'Champion' });
   }
 
   if (
@@ -583,10 +600,12 @@ export function computeCharacterSheet(
   ) {
     const wisInitBonus = Math.max(0, abilityModifiers.wis);
     if (wisInitBonus > 0) {
-      initiativeModifiers.push({
-        id: 'gloom-stalker-dread-ambusher',
-        source: 'Dread Ambusher (WIS)',
+      initiativeParts.push({
+        kind: 'add',
+        label: 'Dread Ambusher (WIS)',
         value: wisInitBonus,
+        source: { kind: 'class', name: 'Gloom Stalker' },
+        modId: 'gloom-stalker-dread-ambusher',
       });
     }
   }
@@ -618,15 +637,16 @@ export function computeCharacterSheet(
       const amount = mod.formula
         ? evaluateSimpleMath(resolveFormulaVariables(mod.formula, abilityModifiers, profStat.final, undefined, 0, totalLevel))
         : mod.value;
+      const formulaDetail = mod.formula ? (/@prof/.test(mod.formula) ? 'proficiency bonus' : mod.formula) : undefined;
 
       if (mod.target === 'ac.bonus') {
         acFlatParts.push({ kind: 'add', label: item.name, value: amount, source: { kind: 'item', name: item.name, itemId: item.id }, modId: `mod-${item.id}-ac` });
       } else if (mod.target === 'save.all') {
-        saveAllModifiers.push({ id: `mod-${item.id}-save`, source: item.name, value: amount });
+        saveAllParts.push({ kind: 'add', label: item.name, value: amount, detail: formulaDetail, source: itemSource(item), modId: `mod-${item.id}-save` });
       } else if (mod.target === 'speed.walk') {
-        speedModifiers.push({ id: `mod-${item.id}-speed`, source: item.name, value: amount });
+        speedParts.push({ kind: 'add', label: item.name, value: amount, detail: formulaDetail, source: itemSource(item), modId: `mod-${item.id}-speed` });
       } else if (mod.target === 'initiative') {
-        initiativeModifiers.push({ id: `mod-${item.id}-init`, source: item.name, value: amount });
+        initiativeParts.push({ kind: 'add', label: item.name, value: amount, detail: formulaDetail, source: itemSource(item), modId: `mod-${item.id}-init` });
       } else if (mod.target === 'attack.all') {
         attackAllBonus += amount;
       } else if (mod.target === 'attack.ranged') {
@@ -634,17 +654,19 @@ export function computeCharacterSheet(
       } else if (mod.target === 'damage.melee') {
         damageMeleeBonus += amount;
       } else if (mod.target === 'spell.attack') {
-        spellAttackItemBonus += amount;
+        spellAttackParts.push({ kind: 'add', label: item.name, value: amount, detail: formulaDetail, source: itemSource(item), modId: 'spell-attack-item', modSource: 'Items & Features' });
       } else if (mod.target === 'spell.dc') {
-        spellDcItemBonus += amount;
+        spellDcParts.push({ kind: 'add', label: item.name, value: amount, detail: formulaDetail, source: itemSource(item), modId: 'spell-dc-item', modSource: 'Items & Features' });
       } else if (mod.target === 'check.all') {
-        checkAllBonus += amount;
+        checkAllParts.push({ kind: 'add', label: item.name, value: amount, detail: formulaDetail, source: itemSource(item), modId: 'check-all-items', modSource: 'Items & Features' });
       } else if (mod.target === 'crit.threshold') {
-        critThreshold = Math.min(critThreshold, mod.value);
+        lowerCrit(item.name, mod.value, itemSource(item));
       }
     }
   }
 
+  const spellAttackItemBonus = spellAttackParts.reduce((n, p) => n + p.value, 0);
+  const spellDcItemBonus = spellDcParts.reduce((n, p) => n + p.value, 0);
   const exhaustion2024Penalty =
     effectiveExhaustionRule === '2024' && raw.exhaustion > 0 ? -2 * raw.exhaustion : 0;
 
@@ -676,58 +698,65 @@ export function computeCharacterSheet(
   };
   breakdowns.ac = acBreakdown;
 
+  const exhaustionPart = (): PartInput => ({
+    kind: 'add',
+    label: `Exhaustion (${raw.exhaustion})`,
+    value: exhaustion2024Penalty,
+    source: { kind: 'condition', name: `Exhaustion (${raw.exhaustion})` },
+    modId: 'exhaustion-2024',
+  });
   for (const key of ALL_ABILITIES) {
-    const isProf = raw.saveProficiencies.includes(key);
-    const saveMods: StatModifier[] = [...saveAllModifiers];
-    if (isProf) {
-      saveMods.push({
-        id: `save-prof-${key}`,
-        source: 'Proficiency',
-        value: profStat.final,
-      });
+    const label = key.toUpperCase();
+    // ability checks: the modifier and the 2024 exhaustion penalty (items' check bonuses are for skills)
+    const chk = startBreakdown(`${label} check`, { kind: 'base', label, value: abilityModifiers[key], detail: 'modifier' });
+    if (exhaustion2024Penalty !== 0) chk.add(exhaustionPart());
+    breakdowns[`check.${key}`] = chk.finish();
+
+    const sv = startBreakdown(`${label} save`, { kind: 'base', label, value: abilityModifiers[key], detail: 'modifier' });
+    for (const part of saveAllParts) sv.add(part);
+    if (raw.saveProficiencies.includes(key)) {
+      sv.add({ kind: 'add', label: 'Proficiency', value: profStat.final, detail: 'proficiency bonus', modId: `save-prof-${key}` });
     }
-    if (exhaustion2024Penalty !== 0) {
-      saveMods.push({
-        id: 'exhaustion-2024',
-        source: `Exhaustion (${raw.exhaustion})`,
-        value: exhaustion2024Penalty,
-      });
-    }
-    resolvedAbilities[key].save = buildOverridable(
-      abilityModifiers[key],
-      saveMods,
-      raw.overrides.saves?.[key]
-    );
+    if (exhaustion2024Penalty !== 0) sv.add(exhaustionPart());
+    sv.applyOverride(raw.overrides.saves?.[key]);
+    const saveBreakdown = sv.finish();
+    breakdowns[`save.${key}`] = saveBreakdown;
+    resolvedAbilities[key].save = toOverridable(saveBreakdown);
   }
 
   const resolvedSkills = {} as Record<SkillKey, OverridableStat<number>>;
   (Object.keys(SKILL_ABILITY_MAP) as SkillKey[]).forEach((skillKey) => {
     const abilityKey = SKILL_ABILITY_MAP[skillKey];
     const profMultiplier = raw.skillProficiencies[skillKey] ?? 0;
-    const skillMods: StatModifier[] = [];
+    const skillName = skillKey.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    const sk = startBreakdown(skillName, { kind: 'base', label: abilityKey.toUpperCase(), value: abilityModifiers[abilityKey], detail: 'modifier' });
     if (profMultiplier > 0) {
-      skillMods.push({
-        id: `skill-prof-${skillKey}`,
-        source: profMultiplier === 2 ? 'Expertise' : profMultiplier === 0.5 ? 'Half-Proficiency' : 'Proficiency',
+      const word = profMultiplier === 2 ? 'Expertise' : profMultiplier === 0.5 ? 'Half-Proficiency' : 'Proficiency';
+      sk.add({
+        kind: 'add',
+        label: word,
         value: Math.floor(profStat.final * profMultiplier),
+        detail: profMultiplier === 1 ? 'proficiency bonus' : `proficiency bonus × ${profMultiplier}`,
+        modId: `skill-prof-${skillKey}`,
       });
     }
-    if (checkAllBonus !== 0) {
-      skillMods.push({ id: 'check-all-items', source: 'Items & Features', value: checkAllBonus });
-    }
-    if (exhaustion2024Penalty !== 0) {
-      skillMods.push({
-        id: 'exhaustion-2024',
-        source: `Exhaustion (${raw.exhaustion})`,
-        value: exhaustion2024Penalty,
-      });
-    }
-    resolvedSkills[skillKey] = buildOverridable(
-      abilityModifiers[abilityKey],
-      skillMods,
-      raw.overrides.skills?.[skillKey]
-    );
+    for (const part of checkAllParts) sk.add(part);
+    if (exhaustion2024Penalty !== 0) sk.add(exhaustionPart());
+    sk.applyOverride(raw.overrides.skills?.[skillKey]);
+    const skillBreakdown = sk.finish();
+    breakdowns[`skill.${skillKey}`] = skillBreakdown;
+    resolvedSkills[skillKey] = toOverridable(skillBreakdown);
   });
+
+  // passive scores: 10 + the skill's parts
+  for (const [name, skillKey] of [['perception', 'perception'], ['investigation', 'investigation'], ['insight', 'insight']] as const) {
+    const skillBreakdown = breakdowns[`skill.${skillKey}`]!;
+    const ps = startBreakdown(`Passive ${skillBreakdown.label}`, { kind: 'base', label: 'Passive base', value: 10 });
+    for (const p of skillBreakdown.parts) {
+      ps.add(p.kind === 'override' ? { kind: 'add', label: 'Skill override', value: p.applied, source: p.source } : { ...p, kind: 'add', modId: undefined, modSource: undefined });
+    }
+    breakdowns[`passive.${name}`] = ps.finish();
+  }
 
   // Each class's casting ability: the stamped field first, else the class name (older sheets). With several
   // casting classes the old priority holds (INT, then WIS, then CHA), so a level-up that stamps one class
@@ -958,18 +987,23 @@ export function computeCharacterSheet(
   const baseWalkSpeed = raw.speeds?.walk ?? 30;
   if (raw.exhaustion > 0) {
     if (effectiveExhaustionRule === '2024') {
-      speedModifiers.push({
-        id: 'exhaustion-speed-2024',
-        source: `Exhaustion (${raw.exhaustion})`,
+      speedParts.push({
+        kind: 'add',
+        label: `Exhaustion (${raw.exhaustion})`,
         value: -5 * raw.exhaustion,
+        source: { kind: 'condition', name: `Exhaustion (${raw.exhaustion})` },
+        modId: 'exhaustion-speed-2024',
       });
     } else if (raw.exhaustion >= 2) {
       const preExhaustionWalk =
-        baseWalkSpeed + speedModifiers.reduce((acc, m) => acc + m.value, 0);
-      speedModifiers.push({
-        id: 'exhaustion-speed-2014',
-        source: `Exhaustion (${raw.exhaustion})`,
+        baseWalkSpeed + speedParts.reduce((acc, m) => acc + m.value, 0);
+      speedParts.push({
+        kind: 'add',
+        label: `Exhaustion (${raw.exhaustion})`,
         value: -Math.ceil(preExhaustionWalk / 2),
+        detail: 'speed halved',
+        source: { kind: 'condition', name: `Exhaustion (${raw.exhaustion})` },
+        modId: 'exhaustion-speed-2014',
       });
     }
   }
@@ -982,10 +1016,12 @@ export function computeCharacterSheet(
     houseRules?.encumbrance ?? 'off'
   );
   if (carry.speedPenalty > 0) {
-    speedModifiers.push({
-      id: 'encumbrance-speed',
-      source: carryLevelLabel(carry.level),
+    speedParts.push({
+      kind: 'add',
+      label: carryLevelLabel(carry.level),
       value: -carry.speedPenalty,
+      source: { kind: 'rule', name: 'Carrying capacity' },
+      modId: 'encumbrance-speed',
     });
   }
 
@@ -997,11 +1033,19 @@ export function computeCharacterSheet(
     breakdowns.ac = fin;
     finalAcStat = { ...toOverridable(fin), activeFormulaSource: `Wild Shape: ${raw.wildShapeForm.name}` };
   }
-  const rawSpeedStat = raw.wildShapeForm
-    ? buildOverridable(raw.wildShapeForm.speed, [], raw.overrides.speed)
-    : buildOverridable(baseWalkSpeed, speedModifiers, raw.overrides.speed);
+  const speedBuilder = raw.wildShapeForm
+    ? startBreakdown('Speed', { kind: 'base', label: `Wild Shape: ${raw.wildShapeForm.name}`, value: raw.wildShapeForm.speed, source: { kind: 'rule', name: 'Wild Shape' } }, 'ft')
+    : startBreakdown('Speed', { kind: 'base', label: 'Walking speed', value: baseWalkSpeed, source: { kind: 'species', name: raw.species || 'Species' } }, 'ft');
+  if (!raw.wildShapeForm) for (const part of speedParts) speedBuilder.add(part);
+  // speed never goes below 0: the floor is its own line so the parts still add up
+  if (speedBuilder.total() < 0) speedBuilder.applyMin([{ kind: 'min', label: 'Speed cannot be negative', value: 0, modId: 'speed-floor' }]);
+  speedBuilder.applyOverride(raw.overrides.speed);
+  const speedBreakdown = speedBuilder.finish();
+  breakdowns.speed = speedBreakdown;
+  const rawSpeedStat = toOverridable(speedBreakdown);
   const finalSpeedStat = {
     ...rawSpeedStat,
+    modifiers: rawSpeedStat.modifiers.filter((m) => m.id !== 'speed-floor'),
     final: Math.max(0, rawSpeedStat.final),
   };
 
@@ -1019,31 +1063,50 @@ export function computeCharacterSheet(
   const knownCount = countedSpells.filter((i) => (i.spellLevel ?? 0) > 0).length;
   const cantripCount = countedSpells.filter((i) => (i.spellLevel ?? 0) === 0).length;
 
-  const spellExhaustionMods: StatModifier[] =
-    exhaustion2024Penalty !== 0
-      ? [{ id: 'exhaustion-2024', source: `Exhaustion (${raw.exhaustion})`, value: exhaustion2024Penalty }]
-      : [];
-  const spellDcMods: StatModifier[] = [...spellExhaustionMods];
-  if (spellDcItemBonus !== 0) {
-    spellDcMods.push({ id: 'spell-dc-item', source: 'Items & Features', value: spellDcItemBonus });
+  // spell save DC / spell attack: 8 + proficiency + the casting ability (shown with its class), then exhaustion and items
+  const casterNames = (ability: AbilityKey | null): string =>
+    ability ? raw.classes.filter((c) => castingAbilityOf(c) === ability).map((c) => c.className).join(' / ') : '';
+  const spellBreakdown = (label: string, withBase: boolean, ability: AbilityKey | null, itemParts: PartInput[]): StatBreakdown => {
+    const base: PartInput[] = [
+      ...(withBase ? [{ kind: 'base' as const, label: 'Base', value: 8 }] : []),
+      { kind: 'base' as const, label: 'Proficiency bonus', value: profStat.final },
+      ...(ability ? [{ kind: 'base' as const, label: ability.toUpperCase(), value: abilityModifiers[ability], ...(casterNames(ability) ? { detail: casterNames(ability) } : {}) }] : []),
+    ];
+    const b = startBreakdown(label, base);
+    if (exhaustion2024Penalty !== 0) b.add(exhaustionPart());
+    for (const part of itemParts) b.add(part);
+    return b.finish();
+  };
+  const spellDcBreakdown = spellBreakdown('Spell save DC', true, primaryCastingAbility, spellDcParts);
+  const spellAttackBreakdown = spellBreakdown('Spell attack bonus', false, primaryCastingAbility, spellAttackParts);
+  const withOverride = (b: StatBreakdown, value: number | null | undefined): StatBreakdown => {
+    if (value === null || value === undefined) return b;
+    const parts = [...b.parts, { kind: 'override' as const, label: 'Override', value, applied: value - b.total, source: { kind: 'manual' as const, name: 'Set by hand' } }];
+    return { ...b, parts, total: value };
+  };
+  const dcFinal = withOverride(spellDcBreakdown, raw.overrides.spellSaveDc);
+  const attackFinal = withOverride(spellAttackBreakdown, raw.overrides.spellAttackBonus);
+  if (primaryCastingAbility) {
+    breakdowns['spell.dc'] = dcFinal;
+    breakdowns['spell.attack'] = attackFinal;
   }
   // One spell DC per casting ability (Cleric / Wizard has two); empty unless the sheet has two or more abilities.
-  const dcByAbility = (): { ability: AbilityKey; classNames: string[]; dc: number }[] => {
-    const rows: { ability: AbilityKey; classNames: string[]; dc: number }[] = [];
-    const modsTotal = spellDcMods.reduce((sum, m) => sum + m.value, 0);
+  const dcByAbility = (): { ability: AbilityKey; classNames: string[]; dc: number; breakdown: StatBreakdown }[] => {
+    const rows: { ability: AbilityKey; classNames: string[]; dc: number; breakdown: StatBreakdown }[] = [];
     for (const c of raw.classes) {
       const ability = castingAbilityOf(c);
       if (!ability) continue;
       const row = rows.find((r) => r.ability === ability);
       if (row) row.classNames.push(c.className);
-      else rows.push({ ability, classNames: [c.className], dc: 8 + profStat.final + abilityModifiers[ability] + modsTotal });
+      else {
+        const breakdown = spellBreakdown(`Spell save DC (${ability.toUpperCase()})`, true, ability, spellDcParts);
+        rows.push({ ability, classNames: [c.className], dc: breakdown.total, breakdown });
+      }
     }
     return rows.length >= 2 ? rows : [];
   };
-  const spellAttackMods: StatModifier[] = [...spellExhaustionMods];
-  if (spellAttackItemBonus !== 0) {
-    spellAttackMods.push({ id: 'spell-attack-item', source: 'Items & Features', value: spellAttackItemBonus });
-  }
+  const dcRows = dcByAbility();
+  for (const row of dcRows) breakdowns[`spell.dc.${row.ability}`] = row.breakdown;
 
   const CONDITION_RULE_NOTES: Record<string, string> = {
     Blinded: 'Blinded: Attack rolls have Disadvantage; attacks against you have Advantage.',
@@ -1086,6 +1149,17 @@ export function computeCharacterSheet(
     );
   }
 
+  const initBuilder = startBreakdown('Initiative', { kind: 'base', label: 'DEX', value: abilityModifiers.dex, detail: 'modifier' });
+  for (const part of initiativeParts) initBuilder.add(part);
+  initBuilder.applyOverride(raw.overrides.initiative);
+  const initiativeBreakdown = initBuilder.finish();
+  const initiativeStat = toOverridable(initiativeBreakdown);
+  breakdowns.initiative = initiativeBreakdown;
+  breakdowns.prof = pbBreakdown;
+  const critBuilder = startBreakdown('Critical hit range', { kind: 'base', label: 'Natural 20', value: 20 });
+  for (const part of critParts) critBuilder.add(part);
+  breakdowns.crit = { ...critBuilder.finish(), note: critThreshold < 20 ? `Crits on ${critThreshold}-20` : 'Crits on 20' };
+
   return {
     id: raw.id,
     name: raw.name,
@@ -1099,7 +1173,7 @@ export function computeCharacterSheet(
     passiveInsight: 10 + resolvedSkills.insight.final,
     ac: finalAcStat,
     breakdowns,
-    initiative: buildOverridable(abilityModifiers.dex, initiativeModifiers, raw.overrides.initiative),
+    initiative: initiativeStat,
     speed: finalSpeedStat,
     speeds: {
       walk: finalSpeedStat.final,
@@ -1118,17 +1192,9 @@ export function computeCharacterSheet(
     spellcasting: {
       primaryAbility: primaryCastingAbility,
       effectiveCasterLevel: computeEffectiveCasterLevel(raw.classes, raw.ruleset),
-      saveDc: buildOverridable(
-        8 + profStat.final + castingMod,
-        spellDcMods,
-        raw.overrides.spellSaveDc
-      ),
-      attackBonus: buildOverridable(
-        profStat.final + castingMod,
-        spellAttackMods,
-        raw.overrides.spellAttackBonus
-      ),
-      dcByAbility: dcByAbility(),
+      saveDc: toOverridable(dcFinal),
+      attackBonus: toOverridable(attackFinal),
+      dcByAbility: dcRows,
       preparedCount,
       maxPrepared,
       knownCount,

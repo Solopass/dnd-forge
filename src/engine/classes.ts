@@ -1,4 +1,4 @@
-import { ClassLevel, RawCharacterState, ResourcePool } from '../types/character';
+import { ClassLevel, FeatChoices, RawCharacterState, ResourcePool } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
 import { InstalledPack, PackClassDef, PackSubclassResourceRule } from '../types/pack';
@@ -16,6 +16,7 @@ import {
 } from './srd-class-features';
 import { computeSpellLimits } from './spell-limits';
 import { perLevelHpBonus } from './hp-bonus';
+import { applyFeat } from './feat-choices';
 import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 
 export interface SubclassPreset {
@@ -985,6 +986,15 @@ export interface NewCharacterPresetInput {
   extraEntityIds?: string[];
   /** Skills that start with Expertise (must be skills the class or background makes proficient). */
   expertiseSkills?: SkillKey[];
+  /**
+   * 2024: how the background's ability points are spent (+2 / +1 or +1 / +1 / +1, only on the abilities the
+   * background lists). The species gives no ability points on a 2024 sheet.
+   */
+  backgroundAbilities?: Partial<Record<AbilityKey, number>>;
+  /** Feats taken at creation: the background's origin feat first, then one per feat slot the level has reached. */
+  feats?: { entityId: string; choices: FeatChoices }[];
+  /** Plain ability score points (an Ability Score Improvement slot spent on scores); each ability stops at 20. */
+  scoreIncreases?: Partial<Record<AbilityKey, number>>;
 }
 
 const SPECIES_LANGUAGES: Record<string, string[]> = {
@@ -1050,14 +1060,23 @@ export function buildCharacterFromPreset(
     },
   ];
   char.baseAbilities = input.baseAbilities ? { ...input.baseAbilities } : { ...classDef.recommendedArray };
+  // 2024: the species gives no ability points, the background does (and only on the abilities it lists)
+  const speciesBonus: Partial<Record<AbilityKey, number>> = input.ruleset === '2024' ? {} : species.abilityBonuses;
+  const originAbilities = new Set<AbilityKey>(input.ruleset === '2024' ? background.origin?.abilities ?? [] : []);
+  const bgPoints = (a: AbilityKey): number => (originAbilities.has(a) ? Math.max(0, Math.min(2, Math.floor(input.backgroundAbilities?.[a] ?? 0))) : 0);
   char.bonusAbilities = {
-    str: species.abilityBonuses.str ?? 0,
-    dex: species.abilityBonuses.dex ?? 0,
-    con: species.abilityBonuses.con ?? 0,
-    int: species.abilityBonuses.int ?? 0,
-    wis: species.abilityBonuses.wis ?? 0,
-    cha: species.abilityBonuses.cha ?? 0,
+    str: (speciesBonus.str ?? 0) + bgPoints('str'),
+    dex: (speciesBonus.dex ?? 0) + bgPoints('dex'),
+    con: (speciesBonus.con ?? 0) + bgPoints('con'),
+    int: (speciesBonus.int ?? 0) + bgPoints('int'),
+    wis: (speciesBonus.wis ?? 0) + bgPoints('wis'),
+    cha: (speciesBonus.cha ?? 0) + bgPoints('cha'),
   };
+  for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[]) {
+    const want = Math.max(0, Math.floor(input.scoreIncreases?.[a] ?? 0));
+    const room = Math.max(0, 20 - (char.baseAbilities[a] + char.bonusAbilities[a]));
+    char.bonusAbilities[a] += Math.min(want, room);
+  }
   char.saveProficiencies = [...classDef.saveProficiencies];
 
   for (const sk of classDef.defaultSkills) {
@@ -1177,6 +1196,28 @@ export function buildCharacterFromPreset(
 
   char.items = items;
 
+  // feats taken at creation (origin feat, feat slots): the same path as Level-Up and the Choose dialog
+  if (input.feats?.length) {
+    const spellIndex = buildPackSpellListIndex(installedPacks);
+    const ctx = { spellById: (id: string) => allPackEntities.get(id), onList: (sp: CompendiumEntity, list: string) => spellOnClassList(sp, new Set([list]), spellIndex) };
+    let sheet = char;
+    for (const pick of input.feats) {
+      const entity = allPackEntities.get(pick.entityId);
+      if (!entity || entity.category !== 'feat') continue;
+      // a repeatable feat taken twice gets `<id>#2` (same rule as `uniqueFeatSheetId` in feats.ts, which imports this file)
+      const taken = new Set(sheet.items.map((i) => i.id));
+      let sheetId = entity.id;
+      for (let n = 2; taken.has(sheetId); n++) sheetId = `${entity.id}#${n}`;
+      const clone = { ...structuredClone(entity), id: sheetId, ruleset: input.ruleset };
+      sheet = { ...sheet, items: [...sheet.items, clone] };
+      sheet = applyFeat(sheet, entity.feat, sheetId, pick.choices, ctx).char;
+    }
+    // Tough and the like: hit points per level for the levels the sheet already has
+    const perLevel = perLevelHpBonus(sheet.items) * level;
+    sheet = { ...sheet, hp: { ...sheet.hp, max: sheet.hp.max + perLevel, current: sheet.hp.current + perLevel } };
+    Object.assign(char, sheet);
+  }
+
   const totalAbilities: Record<AbilityKey, number> = {
     str: char.baseAbilities.str + char.bonusAbilities.str,
     dex: char.baseAbilities.dex + char.bonusAbilities.dex,
@@ -1185,7 +1226,7 @@ export function buildCharacterFromPreset(
     wis: char.baseAbilities.wis + char.bonusAbilities.wis,
     cha: char.baseAbilities.cha + char.bonusAbilities.cha,
   };
-  const classPools = syncClassResourcePools(char.classes, [], totalAbilities, installedPacks, char.ruleset);
+  const classPools = syncClassResourcePools(char.classes, char.resources, totalAbilities, installedPacks, char.ruleset);
   char.resources = syncSpellSlotPools(char.classes, classPools, char.ruleset);
 
   return char;

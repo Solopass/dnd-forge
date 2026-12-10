@@ -93,12 +93,12 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     const swordAct = actions.find((a) => a.name === 'Longsword')!;
     const greatAct = actions.find((a) => a.name === 'Greatsword')!;
 
-    // Longbow has DEX (+2) + Prof (+3) + Archery (+2) = +7
-    expect(bowAct.computedAttackBonus).toBe(7);
-    // Longsword gets Dueling (+2 dmg): 1d8 + STR(+3) + 2 = 1d8 + 5
-    expect(swordAct.computedDamage).toBe('1d8 + 5');
-    // Greatsword is Two-Handed so Dueling does NOT apply: 2d6 + 3
-    expect(greatAct.computedDamage).toBe('2d6 + 3');
+    // Longbow has DEX (+1; a 2024 species gives no ability points) + Prof (+3) + Archery (+2) = +6
+    expect(bowAct.computedAttackBonus).toBe(6);
+    // Longsword gets Dueling (+2 dmg): 1d8 + STR(+2) + 2 = 1d8 + 4
+    expect(swordAct.computedDamage).toBe('1d8 + 4');
+    // Greatsword is Two-Handed so Dueling does NOT apply: 2d6 + 2
+    expect(greatAct.computedDamage).toBe('2d6 + 2');
 
     // Remove armor and shield, equip Bracers of Defense (+2 AC unarmored with no shield)
     fighter.items = fighter.items.filter((i) => i.category !== 'armor' && i.category !== 'shield');
@@ -108,8 +108,8 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     fighter.items.push(bracers);
 
     const unarmoredSheet = computeCharacterSheet(fighter);
-    // Unarmored 10 + DEX(2) = 12, Defense does NOT apply (not wearing armor), Bracers (+2) applies => 14
-    expect(unarmoredSheet.ac.final).toBe(14);
+    // Unarmored 10 + DEX(1) = 11, Defense does NOT apply (not wearing armor), Bracers (+2) applies => 13
+    expect(unarmoredSheet.ac.final).toBe(13);
   });
 
   it('applies species starting resistances, Draconic HP/AC, Gloom Stalker Init, and subclass grants', () => {

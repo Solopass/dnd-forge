@@ -165,8 +165,8 @@ describe('D&D Forge Class Definitions & Character Presets', () => {
     const resolvedFighter = computeCharacterSheet(fighter);
     const secondWind = resolvedFighter.actionsByEconomy.bonus_action.find((a) => a.name === 'Second Wind');
     expect(secondWind?.computedDamage).toBe('1d10 + 5');
-    // Alert +5 on DEX 13+1=14 (+2) => Init +7
-    expect(resolvedFighter.initiative.final).toBe(7);
+    // Alert +5 on DEX 13 (+1; a 2024 species gives no ability points) => Init +6
+    expect(resolvedFighter.initiative.final).toBe(6);
     // 2024 Exhaustion 2 => -4 to skills & saves
     expect(resolvedFighter.abilities.str.save.modifiers.some((m) => m.id === 'exhaustion-2024' && m.value === -4)).toBe(true);
     // Tough adds +2 * 5 = +10 HP on Fighter Lvl 5 (CON 14+1=15 (+2) => 44 + 10 = 54)

@@ -12,6 +12,11 @@ export interface BackgroundPreset {
   name: string;
   skills: SkillKey[];
   description: string;
+  /**
+   * SRD 5.2 (2024) origin: the three abilities the background raises (+2 / +1 or +1 / +1 / +1) and the origin feat it gives.
+   * Backgrounds without it (2014, and the ones that are not in SRD 5.2) give no ability points or feat.
+   */
+  origin?: { abilities: AbilityKey[]; featId: string };
 }
 
 export const SPECIES_PRESETS: SpeciesPreset[] = [
@@ -78,6 +83,7 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
   {
     name: 'Acolyte',
     skills: ['insight', 'religion'],
+    origin: { abilities: ['int', 'wis', 'cha'], featId: 'srd24-feat-magic-initiate' },
     description: 'Shelter of the Faithful; raised in temple service.',
   },
   {
@@ -88,6 +94,7 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
   {
     name: 'Criminal',
     skills: ['deception', 'stealth'],
+    origin: { abilities: ['dex', 'con', 'int'], featId: 'srd24-feat-alert' },
     description: 'Criminal Contact; experienced in underworld networks.',
   },
   {
@@ -108,11 +115,13 @@ export const BACKGROUND_PRESETS: BackgroundPreset[] = [
   {
     name: 'Sage',
     skills: ['arcana', 'history'],
+    origin: { abilities: ['con', 'int', 'wis'], featId: 'srd24-feat-magic-initiate' },
     description: 'Researcher; scholar of arcane and historical lore.',
   },
   {
     name: 'Soldier',
     skills: ['athletics', 'intimidation'],
+    origin: { abilities: ['str', 'dex', 'con'], featId: 'srd24-feat-savage-attacker' },
     description: 'Military Rank; veteran of organized warfare.',
   },
 ];

@@ -1,6 +1,9 @@
 import { FormEvent, useMemo, useRef, useState } from 'react';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from '../engine/backgrounds';
 import {
+  buildCharacterFromPreset,
+  buildPackSpellListIndex,
+  spellOnClassList,
   buildClassIndex,
   getClassDefinition,
   getSubclassPresets,
@@ -10,6 +13,9 @@ import {
   previewStartingKit,
 } from '../engine/classes';
 import { InstalledPack } from '../types/pack';
+import { backgroundAbilityPoints, creationPicksToInput } from '../engine/creation-feats';
+import { featLevelsFor } from '../engine/feats';
+import { CreationFeatsSection, EMPTY_CREATION_FEATS, type CreationFeatsState } from './CreationFeatsSection';
 import { choiceOptionKey, choiceSlotsUpToLevel, ChoiceSlot } from '../engine/class-choices';
 import { evaluateDiceExpression } from '../engine/dice';
 import {
@@ -63,6 +69,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
   const [extraEntityIds, setExtraEntityIds] = useState<string[]>([]);
   const [choiceEntityIds, setChoiceEntityIds] = useState<string[]>([]);
   const [expertiseSkills, setExpertiseSkills] = useState<SkillKey[]>([]);
+  const [creationFeats, setCreationFeats] = useState<CreationFeatsState>(EMPTY_CREATION_FEATS);
   const [compFilterCat, setCompFilterCat] = useState<'spell' | 'weapon' | 'armor' | 'gear' | 'feat'>('spell');
   const [compSearch, setCompSearch] = useState('');
   const isSubmittingRef = useRef(false);
@@ -78,6 +85,9 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
       : abilityMode === 'point_buy'
       ? pointBuyScores
       : rolledScores;
+  const origin = ruleset === '2024' ? selectedBackground.origin : undefined;
+  const bgPoints = origin ? backgroundAbilityPoints(origin.abilities, creationFeats.mode, creationFeats.plusTwo, creationFeats.plusOne) : {};
+  const featsInput = creationPicksToInput(origin?.featId, creationFeats.originChoices, creationFeats.slots);
   const pointBuyUsed = computePointBuyTotal(pointBuyScores);
   const pointBuyRemaining = POINT_BUY_BUDGET - pointBuyUsed;
 
@@ -91,6 +101,13 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
     }
     return Array.from(map.values());
   }, [compendiumEntities]);
+
+  // the sheet as it would be built with no feats, for feat prerequisites and choices
+  const featsPreview = useMemo(
+    () => buildCharacterFromPreset({ id: 'preview', name: 'Preview', className, level, speciesName, backgroundName, ruleset, baseAbilities: activeAbilities }, allCompEntities, installedPacks),
+    [className, level, speciesName, backgroundName, ruleset, activeAbilities, allCompEntities, installedPacks]
+  );
+  const spellListIndex = useMemo(() => buildPackSpellListIndex(installedPacks), [installedPacks]);
 
   const filteredCompOptions = useMemo(() => {
     const q = compSearch.trim().toLowerCase();
@@ -179,12 +196,16 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
         baseAbilities: activeAbilities,
         extraEntityIds: [...extraEntityIds, ...choiceEntityIds],
         expertiseSkills: expertiseSkills.length > 0 ? expertiseSkills : undefined,
+        ...(Object.keys(bgPoints).length > 0 ? { backgroundAbilities: bgPoints } : {}),
+        ...(featsInput.feats.length > 0 ? { feats: featsInput.feats } : {}),
+        ...(Object.keys(featsInput.scoreIncreases).length > 0 ? { scoreIncreases: featsInput.scoreIncreases } : {}),
       });
       resetChoices();
       setName('');
       setSubclassName('');
       setAvatarUrl('');
       setExtraEntityIds([]);
+      setCreationFeats(EMPTY_CREATION_FEATS);
       setStep('origin');
       onClose();
     } finally {
@@ -353,6 +374,17 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
               </label>
             </div>
 
+            <CreationFeatsSection
+              ruleset={ruleset}
+              background={selectedBackground}
+              preview={featsPreview}
+              pool={allCompEntities}
+              slotLevels={featLevelsFor(className, ruleset, classIndex)}
+              onList={(sp, l) => spellOnClassList(sp, new Set([l]), spellListIndex)}
+              value={creationFeats}
+              onChange={setCreationFeats}
+            />
+
             <div className="card forge-stack gap-2">
               <label className="forge-field">
                 <span className="forge-label">AVATAR / TOKEN PORTRAIT URL (OPTIONAL)</span>
@@ -421,7 +453,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
 
             <div className="forge-ability-grid-6">
               {ABILITY_ORDER.map((key) => {
-                const spBonus = selectedSpecies.abilityBonuses[key] ?? 0;
+                const spBonus = ruleset === '2024' ? bgPoints[key] ?? 0 : selectedSpecies.abilityBonuses[key] ?? 0;
                 const total = activeAbilities[key] + spBonus;
                 const mod = Math.floor((total - 10) / 2);
                 return abilityMode === 'point_buy' ? (

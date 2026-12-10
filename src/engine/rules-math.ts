@@ -340,6 +340,39 @@ export function isEntityActive(item: CompendiumEntity): boolean {
   return item.equipped !== false;
 }
 
+/** What the character wears right now: the facts the modifier and AC-formula conditions ask about. */
+export interface WornContext {
+  wearingArmor: boolean;
+  wearingShield: boolean;
+}
+
+export function wornContextOf(items: readonly CompendiumEntity[]): WornContext {
+  const active = items.filter(isEntityActive);
+  return {
+    wearingArmor: active.some((i) => i.category === 'armor'),
+    wearingShield: active.some((i) => i.category === 'shield'),
+  };
+}
+
+/** Whether a modifier's `condition` holds. The resolver and `itemInactiveReasons` both ask this. */
+export function modifierConditionMet(condition: string | undefined, worn: WornContext): boolean {
+  if (condition === 'wearing_armor') return worn.wearingArmor;
+  if (condition === 'unarmored_no_shield') return !worn.wearingArmor && !worn.wearingShield;
+  return true;
+}
+
+/** What blocks an AC formula, if anything: "armor" (it needs you unarmored) or "shield". Shared with the resolver. */
+export function acFormulaBlocker(
+  item: Pick<CompendiumEntity, 'id' | 'acFormula'>,
+  worn: WornContext
+): 'armor' | 'shield' | null {
+  if (!item.acFormula) return null;
+  if (item.acFormula.requiresUnarmored && worn.wearingArmor) return 'armor';
+  // Monk Unarmored Defense: older sheets carry the feature without the flag, so the id counts too.
+  if ((item.acFormula.requiresNoShield || item.id === 'feat-unarmored-monk') && worn.wearingShield) return 'shield';
+  return null;
+}
+
 export function computeCantripDiceTier(totalLevel: number): number {
   if (totalLevel >= 17) return 4;
   if (totalLevel >= 11) return 3;
@@ -545,9 +578,7 @@ export function computeCharacterSheet(
 
   for (const item of effectItems) {
     if (!item.acFormula) continue;
-    if (item.acFormula.requiresUnarmored && wearingArmor) continue;
-    // Monk Unarmored Defense: older sheets carry the feature without the flag, so the id counts too.
-    if ((item.acFormula.requiresNoShield || item.id === 'feat-unarmored-monk') && wearingShield) continue;
+    if (acFormulaBlocker(item, { wearingArmor, wearingShield })) continue;
     const candidateAc = evaluateAcFormula(item.acFormula, abilityModifiers);
     if (candidateAc > bestFormulaAc) {
       bestFormulaAc = candidateAc;
@@ -644,8 +675,7 @@ export function computeCharacterSheet(
       });
     }
     for (const mod of item.modifiers ?? []) {
-      if (mod.condition === 'wearing_armor' && !wearingArmor) continue;
-      if (mod.condition === 'unarmored_no_shield' && (wearingArmor || wearingShield)) continue;
+      if (!modifierConditionMet(mod.condition, { wearingArmor, wearingShield })) continue;
       // a `formula` (for example @prof) replaces the number: Alert adds your proficiency bonus to initiative
       const amount = mod.formula
         ? evaluateSimpleMath(resolveFormulaVariables(mod.formula, abilityModifiers, profStat.final, undefined, 0, totalLevel))

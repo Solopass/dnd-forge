@@ -1,4 +1,5 @@
 import { themeForScheme } from '../../engine/themes';
+import { previewRest } from '../../engine/change-summary';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { StatusConsole, CommandPalette } from '../SummonCombatDrawer';
 import { ModalDialog } from '../ModalDialog';
@@ -576,6 +577,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           classes={store.rawChar.classes}
           onSpendHitDice={store.spendHitDiceBulk}
           onCompleteShortRest={() => store.takeRest('short_rest')}
+          restPreview={previewRest(store.rawChar, 'short_rest')}
         />
       </Suspense>
 

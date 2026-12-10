@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { previewBothRests } from '../../engine/change-summary';
 import { classButtonsFor } from '../../engine/class-buttons';
 import { activeSpellEffectNotes } from '../../engine/spell-effects';
 import { makePrintRequest } from '../../engine/print-model';
@@ -87,6 +88,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onToggleCondition: store.toggleCondition,
     onTakeRest: store.takeRest,
     onOpenShortRest: () => setShortRestOpen(true),
+    restPreview: previewBothRests(store.rawChar),
     onSpendHitDie: store.spendHitDie,
     onUpdateSenses: store.updateSenses,
     onUpdateSpeeds: store.updateSpeeds,
@@ -210,7 +212,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   const sheetBlocks = {
     hpNode: <HpBlock {...vitalsProps} layoutVariant="modular" acEffectNotes={activeSpellEffectNotes(store.rawChar.items)} />,
     restNode: (
-      <RestBlock onTakeRest={vitalsProps.onTakeRest} onOpenShortRest={vitalsProps.onOpenShortRest} onSpendHitDie={vitalsProps.onSpendHitDie} />
+      <RestBlock onTakeRest={vitalsProps.onTakeRest} onOpenShortRest={vitalsProps.onOpenShortRest} onSpendHitDie={vitalsProps.onSpendHitDie} restPreview={vitalsProps.restPreview} />
     ),
     conditionsNode: <ConditionsBlock {...vitalsProps} />,
     abilitiesNode: <AbilitiesBlock sheet={vitalsProps.sheet} onRollCheck={vitalsProps.onRollCheck} />,
@@ -334,6 +336,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
             <ItemInspectorPanel
               item={inspectedItem}
               sheet={store.resolvedSheet}
+              sheetItems={store.rawChar.items}
               onTriggerActivity={triggerActivity}
               onRollInlineExpression={store.rollInlineExpression}
               onToggleEquipped={store.toggleItemEquipped}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RawCharacterState } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import { ModalDialog } from './ModalDialog';
+import { itemInactiveNote } from '../engine/item-notes';
 import { displayItemName } from '../engine/magic-variants';
 
 interface EquipmentSpellDrawerProps {
@@ -137,6 +138,9 @@ export function EquipmentSpellDrawer({
                     ({item.category.toUpperCase()})
                     {item.container ? ` • [${item.container}]` : ''}
                   </span>
+                  {itemInactiveNote(item, items) && (
+                    <div className="item-note" data-testid="item-inactive-note">{itemInactiveNote(item, items)}</div>
+                  )}
                 </div>
 
                 <div className="pill-row" style={{ alignItems: 'center' }}>

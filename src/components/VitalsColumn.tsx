@@ -1,5 +1,6 @@
 import type { ResolvedCharacterSheet, WildShapeForm } from '../types/character';
 import type { RecoveryTrigger } from '../types/core';
+import type { RestPreviews } from '../engine/change-summary';
 import type { UiMode } from '../engine/ui-mode';
 import type { RollCheckInput } from '../state/store/activities';
 import { HpBlock } from './sheet/HpBlock';
@@ -31,6 +32,8 @@ export interface VitalsColumnProps {
   onToggleCondition: (cond: string) => void;
   onTakeRest: (type: 'short_rest' | 'long_rest') => void;
   onOpenShortRest?: () => void;
+  /** What each rest would restore, shown under the rest buttons. */
+  restPreview?: RestPreviews;
   onSpendHitDie: () => void;
   onUpdateSenses?: (patch: { darkvision?: number; blindsight?: number; tremorsense?: number; truesight?: number }) => void;
   onUpdateSpeeds?: (patch: { walk?: number; fly?: number; swim?: number; climb?: number; burrow?: number }) => void;
@@ -45,7 +48,7 @@ export function VitalsColumn(props: VitalsColumnProps) {
       <div className="card">
         <HpBlock {...props} layoutVariant={layoutVariant} />
         {!isUnified && (
-          <RestBlock onTakeRest={props.onTakeRest} onOpenShortRest={props.onOpenShortRest} onSpendHitDie={props.onSpendHitDie} />
+          <RestBlock onTakeRest={props.onTakeRest} onOpenShortRest={props.onOpenShortRest} onSpendHitDie={props.onSpendHitDie} restPreview={props.restPreview} />
         )}
         <ConditionsBlock {...props} />
       </div>

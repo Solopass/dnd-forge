@@ -1,3 +1,4 @@
+import { previewRest, restPreviewText } from '../../engine/change-summary';
 import { spellDcBreakdowns, spellDcLabel } from '../../engine/spell-dc-label';
 import { activeSpellEffectNotes } from '../../engine/spell-effects';
 import { breakdownText } from '../../engine/stat-breakdown';
@@ -68,10 +69,10 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             </div>
           </div>
           <div className="forge-row wrap">
-            <button type="button" className="btn" onClick={() => setShortRestOpen(true)}>
+            <button type="button" className="btn" title={restPreviewText(previewRest(store.rawChar, 'short_rest'))} onClick={() => setShortRestOpen(true)}>
               Short Rest
             </button>
-            <button type="button" className="btn" onClick={() => store.takeRest('long_rest')}>
+            <button type="button" className="btn" title={restPreviewText(previewRest(store.rawChar, 'long_rest'))} onClick={() => store.takeRest('long_rest')}>
               Long Rest
             </button>
             <button type="button" className="btn" onClick={() => setBuilderOpen(true)}>

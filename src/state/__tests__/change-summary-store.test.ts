@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { previewRest } from '../../engine/change-summary';
 import { setupStore, useFreshDatabase } from './storeHarness';
 
 useFreshDatabase();
@@ -74,5 +75,27 @@ describe('Rest and level-up summaries', () => {
     await act(async () => h.result.current.applyLevelUpPlan(plan));
     expect(total()).toBe(20);
     expect(h.result.current.rawChar.hp.max).toBe(maxAt20);
+  });
+});
+
+describe('Rest preview matches the rest', () => {
+  it.each(['short_rest', 'long_rest'] as const)('previewRest for a %s equals the lines the real rest logs', async (restType) => {
+    const h = await setupStore();
+    // spent slots, a pool, hit dice, HP, exhaustion and an active spell effect
+    await act(async () => h.result.current.adjustHp(-30));
+    await act(async () => h.result.current.setExhaustion(1));
+    await act(async () => h.result.current.addCustomResourcePool('Test pool', 2, 'short_rest'));
+    for (const pool of h.result.current.rawChar.resources) {
+      await act(async () => h.result.current.adjustResourcePool(pool.id, -pool.max));
+    }
+    const before = h.result.current.rawChar;
+    const preview = previewRest(before, restType);
+    expect(preview.lines.length).toBeGreaterThan(0);
+
+    await act(async () => h.result.current.takeRest(restType));
+    const label = restType === 'long_rest' ? 'Completed Long Rest' : 'Completed Short Rest';
+    const line = h.result.current.consoleLines.find((l) => l.text.startsWith(label))!;
+    expect(line.text).toBe(`${label}: ${preview.lines.join(' · ')}.`);
+    expect(h.result.current.toasts.some((t) => t.text === preview.headline)).toBe(true);
   });
 });

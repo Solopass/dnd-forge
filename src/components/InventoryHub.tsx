@@ -1,4 +1,5 @@
 import { BreakdownTrigger } from './sheet/StatBreakdown';
+import { itemInactiveNote } from '../engine/item-notes';
 import type { StatBreakdown } from '../types/breakdown';
 import React, { useState } from 'react';
 import { CampaignRecord } from '../types/campaign';
@@ -264,6 +265,9 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                       {item.category.toUpperCase()}
                       {item.container ? ` • ${item.container}` : ''}
                     </span>
+                    {itemInactiveNote(item, items) && (
+                      <div className="item-note" data-testid="item-inactive-note">{itemInactiveNote(item, items)}</div>
+                    )}
                   </div>
                   <div className="pill-row" style={{ alignItems: 'center' }}>
                     <button

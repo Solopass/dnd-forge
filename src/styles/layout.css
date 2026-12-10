@@ -1004,6 +1004,20 @@ dialog.forge-dialog::backdrop {
   color: var(--text-secondary);
 }
 
+.item-note {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.rest-preview {
+  margin-top: 6px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
 .pip-row {
   display: flex;
   flex-wrap: wrap;

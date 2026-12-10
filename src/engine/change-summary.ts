@@ -1,4 +1,5 @@
 import type { RawCharacterState } from '../types/character';
+import { applyRestRecovery } from './rules-math';
 
 /** What a rest or a level-up changed, in words: a short headline for a toast and one line per change for the log. */
 export interface ChangeSummary {
@@ -64,6 +65,26 @@ export function summarizeRest(
     return { headline: `${label}: nothing to regain.`, lines: [] };
   }
   return { headline: `${label}: ${short.length > 0 ? short.join(', ') : lines[0]}.`, lines };
+}
+
+/** What each kind of rest would give back right now. */
+export interface RestPreviews {
+  short: ChangeSummary;
+  long: ChangeSummary;
+}
+
+export function previewBothRests(char: RawCharacterState): RestPreviews {
+  return { short: previewRest(char, 'short_rest'), long: previewRest(char, 'long_rest') };
+}
+
+/** What a rest would give back, without doing it: dry-runs `applyRestRecovery` and summarizes it. Pure. */
+export function previewRest(char: RawCharacterState, restType: 'short_rest' | 'long_rest'): ChangeSummary {
+  return summarizeRest(char, applyRestRecovery(char, restType), restType);
+}
+
+/** The one-line "Will restore: ..." text for a rest preview, or "Nothing to restore". */
+export function restPreviewText(preview: ChangeSummary): string {
+  return preview.lines.length > 0 ? `Will restore: ${preview.lines.join(' · ')}` : 'Nothing to restore';
 }
 
 /**

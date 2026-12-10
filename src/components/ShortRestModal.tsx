@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ClassLevel, ResolvedCharacterSheet } from '../types/character';
+import { restPreviewText, type ChangeSummary } from '../engine/change-summary';
 import { ModalDialog } from './ModalDialog';
 
 interface ShortRestModalProps {
@@ -9,6 +10,8 @@ interface ShortRestModalProps {
   classes: ClassLevel[];
   onSpendHitDice: (count: number, dieSize?: 6 | 8 | 10 | 12) => void;
   onCompleteShortRest: () => void;
+  /** What finishing the rest would give back (besides the hit dice spent here). */
+  restPreview?: ChangeSummary;
 }
 
 export const ShortRestModal: React.FC<ShortRestModalProps> = ({
@@ -18,6 +21,7 @@ export const ShortRestModal: React.FC<ShortRestModalProps> = ({
   classes,
   onSpendHitDice,
   onCompleteShortRest,
+  restPreview,
 }) => {
   const hitDicePool = sheet.resources.find((r) => r.id === 'hit_dice');
   const availableDice = hitDicePool?.current ?? 0;
@@ -145,6 +149,11 @@ export const ShortRestModal: React.FC<ShortRestModalProps> = ({
         <div className="forge-muted text-sm">
           Completing a Short Rest also restores Warlock Pact Magic slots and Short-Rest resource pools.
         </div>
+        {restPreview && (
+          <div className="rest-preview" data-testid="short-rest-preview">
+            {restPreviewText(restPreview)}
+          </div>
+        )}
 
         <div className="forge-row-between" style={{ marginTop: 4 }}>
           <button type="button" className="btn" onClick={onClose}>

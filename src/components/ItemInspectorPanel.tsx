@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { itemInactiveNote } from '../engine/item-notes';
 import { ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import type { FieldChange } from '../engine/content-fixes';
@@ -11,6 +12,8 @@ import { useSheetRefresh } from './SheetRefreshContext';
 interface ItemInspectorPanelProps {
   item: CompendiumEntity | null;
   sheet: ResolvedCharacterSheet;
+  /** Every item on the sheet; what is worn decides the "needs armor" notes. Defaults to just this item. */
+  sheetItems?: CompendiumEntity[];
   onTriggerActivity: (activity: ResolvedActivity, slotLevelOverride?: number, asRitual?: boolean) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
   onToggleEquipped: (id: string) => void;
@@ -55,6 +58,7 @@ function SheetItemUpdateBox({ changes, onUpdate }: { changes: readonly FieldChan
 export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   item,
   sheet,
+  sheetItems,
   onTriggerActivity,
   onRollInlineExpression,
   onToggleEquipped,
@@ -188,6 +192,10 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
 
       {item.imageUrl && (
         <EntityImage src={item.imageUrl} name={item.name} category={item.category} size="inspector" artCredit={item.artCredit} />
+      )}
+
+      {itemInactiveNote(item, sheetItems ?? [item]) && (
+        <div className="item-note" data-testid="item-inactive-note">{itemInactiveNote(item, sheetItems ?? [item])}</div>
       )}
 
       {/* Quick State Controls */}

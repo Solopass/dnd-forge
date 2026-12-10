@@ -1,3 +1,4 @@
+import { BreakdownTrigger } from './StatBreakdown';
 import { useState } from 'react';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { RecoveryTrigger } from '../../types/core';
@@ -42,6 +43,13 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
       );
       return (
         <div className="forge-stack gap-2">
+          {spellSlots.length > 0 && sheet.breakdowns['caster.level'] && (
+            <div className="forge-muted text-xs">
+              <BreakdownTrigger as="span" inline className="bd-pin-text" breakdown={sheet.breakdowns['caster.level']}>
+                Caster level {sheet.breakdowns['caster.level']?.total}
+              </BreakdownTrigger>
+            </div>
+          )}
           {spellSlots.length > 0 && (
             <div className="resource-slot-grid" role="group" aria-label="Spell slots">
               {spellSlots.map((pool) => {
@@ -80,7 +88,7 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
 
           {otherPools.map((pool) => (
             <div key={pool.id} className="resource-inline-row">
-              <span className="resource-inline-name" title={pool.name}>
+              <span className="resource-inline-name" title={pool.maxSource ? `${pool.name}: max ${pool.max} from ${pool.maxSource}` : pool.name}>
                 {pool.name}
               </span>
               {pool.max > 0 && pool.max <= 6 && (

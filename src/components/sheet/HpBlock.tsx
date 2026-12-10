@@ -300,7 +300,10 @@ export function HpBlock({
 
     <div className="forge-row-between vitals__row-between">
       <span className="tabular">
-        HP <strong>{shownHp.current}</strong> / {shownHp.max}
+        HP <strong>{shownHp.current}</strong> /{' '}
+        {sheet.wildShapeForm ? shownHp.max : (
+          <BreakdownTrigger as="span" inline className="bd-pin-text" breakdown={sheet.breakdowns['hp.max']}>{shownHp.max}</BreakdownTrigger>
+        )}
         {sheet.hp.temp > 0 ? ` (+${sheet.hp.temp} tmp)` : ''}
         {sheet.wildShapeForm && (
           <span className="forge-muted text-sm" data-own-hp>

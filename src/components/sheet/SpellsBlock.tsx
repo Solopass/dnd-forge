@@ -50,6 +50,7 @@ export function SpellsBlock({
               <span title={spellDcLabel(sheet.spellcasting).title || undefined}>Save DC {spellDcLabel(sheet.spellcasting).text}</span>
             </BreakdownTrigger>
             <BreakdownTrigger as="span" inline className="badge" breakdown={sheet.breakdowns['spell.attack']}>Atk +{sheet.spellcasting.attackBonus.final}</BreakdownTrigger>
+            <BreakdownTrigger as="span" inline className="badge" breakdown={sheet.breakdowns['spells.prepared']}>
             <span
               className="badge"
               style={
@@ -71,6 +72,7 @@ export function SpellsBlock({
                   }`
                 : `Prepared ${sheet.spellcasting.preparedCount}`}
             </span>
+            </BreakdownTrigger>
             {sheet.spellcasting.maxKnown !== null && (
               <span
                 className={`badge ${sheet.spellcasting.knownCount > sheet.spellcasting.maxKnown ? 'badge--danger' : ''}`}

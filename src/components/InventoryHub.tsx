@@ -1,3 +1,5 @@
+import { BreakdownTrigger } from './sheet/StatBreakdown';
+import type { StatBreakdown } from '../types/breakdown';
 import React, { useState } from 'react';
 import { CampaignRecord } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
@@ -14,6 +16,8 @@ interface InventoryHubProps {
   attunementCount: number;
   /** Carry weight under the encumbrance house rule; omitted or rule 'off' hides the readout. */
   carry?: CarryLoad;
+  /** Where the carrying capacity comes from (a card on the load badge). */
+  carryBreakdown?: StatBreakdown;
   campaign: CampaignRecord | null;
   onToggleEquipped: (id: string) => void;
   onToggleAttuned: (id: string) => void;
@@ -39,6 +43,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   currency,
   attunementCount,
   carry,
+  carryBreakdown,
   campaign,
   onToggleEquipped,
   onToggleAttuned,
@@ -120,6 +125,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               <span className="badge">Attuned {attunementCount}/3</span>
               <span className="badge">Purse {totalGpValue.toFixed(1)} gp</span>
               {carry && carry.rule !== 'off' && (
+                <BreakdownTrigger as="span" inline breakdown={carryBreakdown}>
                 <span
                   className={`badge ${carry.level === 'over' || carry.level === 'heavy' ? 'badge--danger' : ''}`}
                   title={`Carrying capacity ${carry.capacity} lb${
@@ -132,6 +138,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     : carryLevelLabel(carry.level)}{' '}
                   {Math.round(carry.total * 10) / 10} / {carry.capacity} lb
                 </span>
+                </BreakdownTrigger>
               )}
             </div>
             <div className="forge-row gap-2">

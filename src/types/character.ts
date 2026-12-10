@@ -44,6 +44,8 @@ export interface ResourcePool {
   recovery: RecoveryTrigger;
   isAutoSpellSlot?: boolean;
   isAutoClassPool?: boolean;
+  /** Why the maximum is what it is ("Barbarian level 5"); stamped on automatic pools. */
+  maxSource?: string;
 }
 
 export interface WildShapeForm {

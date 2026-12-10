@@ -16,8 +16,9 @@ import { srdSpellClassesFor } from './srd-spell-class-lookup';
 import { spellEffectOf } from './spell-effects';
 import type { HouseRulesConfig } from './ruleset-config';
 import { isProficientWithWeapon } from './weapon-proficiency';
-import { computeSpellLimits } from './spell-limits';
-import { carryLevelLabel, computeCarryLoad } from './encumbrance';
+import { computeSpellLimits, explainPreparedLimit } from './spell-limits';
+import { carryLevelLabel, computeCarryLoad, sizeCapacityMultiplier } from './encumbrance';
+import { explainFixedMaxHp } from './max-hp';
 import {
   AcFormulaRule,
   Activity,
@@ -120,25 +121,35 @@ export function createBlankCharacter(id: string, name: string): RawCharacterStat
  * Caster level for the shared spell slot table. SRD 5.1: a single Paladin or Ranger has no slots at level 1
  * and half levels round down when multiclassing. SRD 5.2: they cast from level 1 and half levels round up.
  */
-export function computeEffectiveCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '2014'): number {
+export function explainCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '2014'): PartInput[] {
   const halfUp = ruleset === '2024';
   const nonPactClasses = classes.filter((c) => c.casterProgression !== 'pact' && c.casterProgression !== 'none');
-  if (nonPactClasses.length === 1) {
-    const single = nonPactClasses[0]!;
-    if (single.casterProgression === 'full') return single.level;
-    if (single.casterProgression === 'half_up') return Math.ceil(single.level / 2);
-    if (single.casterProgression === 'half') return single.level >= 2 || halfUp ? Math.ceil(single.level / 2) : 0;
-    if (single.casterProgression === 'third') return single.level >= 3 ? Math.ceil(single.level / 3) : 0;
-  }
-
-  let total = 0;
+  const single = nonPactClasses.length === 1;
+  const parts: PartInput[] = [];
   for (const cls of nonPactClasses) {
-    if (cls.casterProgression === 'full') total += cls.level;
-    else if (cls.casterProgression === 'half_up') total += Math.ceil(cls.level / 2);
-    else if (cls.casterProgression === 'half') total += halfUp ? Math.ceil(cls.level / 2) : Math.floor(cls.level / 2);
-    else if (cls.casterProgression === 'third') total += Math.floor(cls.level / 3);
+    let value = 0;
+    let how = '';
+    if (cls.casterProgression === 'full') {
+      value = cls.level;
+      how = 'full caster: its level';
+    } else if (cls.casterProgression === 'half_up') {
+      value = Math.ceil(cls.level / 2);
+      how = 'half caster: half its level, rounded up';
+    } else if (cls.casterProgression === 'half') {
+      if (single) value = cls.level >= 2 || halfUp ? Math.ceil(cls.level / 2) : 0;
+      else value = halfUp ? Math.ceil(cls.level / 2) : Math.floor(cls.level / 2);
+      how = halfUp || single ? 'half caster: half its level, rounded up' : 'half caster: half its level, rounded down';
+    } else if (cls.casterProgression === 'third') {
+      value = single ? (cls.level >= 3 ? Math.ceil(cls.level / 3) : 0) : Math.floor(cls.level / 3);
+      how = 'third caster: a third of its level';
+    }
+    parts.push({ kind: 'add', label: `${cls.className} ${cls.level}`, value, detail: how, source: { kind: 'class', name: cls.className } });
   }
-  return Math.min(20, total);
+  return parts;
+}
+
+export function computeEffectiveCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '2014'): number {
+  return Math.min(20, explainCasterLevel(classes, ruleset).reduce((n, p) => n + p.value, 0));
 }
 
 /**
@@ -169,6 +180,7 @@ export function syncSpellSlotPools(classes: ClassLevel[], existingPools: Resourc
       max: maxCount,
       recovery: 'long_rest',
       isAutoSpellSlot: true,
+      maxSource: `Caster level ${casterLevel} (slot table)`,
     };
   });
 
@@ -1111,6 +1123,32 @@ export function computeCharacterSheet(
   };
 
   const spellLimits = computeSpellLimits(raw.classes, abilityModifiers, raw.ruleset);
+  // hit point maximum: the fixed-HP parts, then whatever was rolled or typed in by hand so the total is the stored maximum
+  {
+    const hpCon = raw.baseAbilities.con + (raw.bonusAbilities?.con ?? 0);
+    const hpParts = explainFixedMaxHp(raw.classes, hpCon, raw.items);
+    const hpSum = hpParts.reduce((n, p) => n + p.value, 0);
+    const hpBuilder = startBreakdown('Hit point maximum', hpParts.map((p, i) => ({ ...p, kind: i === 0 ? ('base' as const) : ('add' as const) })));
+    if (hpParts.length === 0) hpBuilder.add({ kind: 'base', label: 'Stored maximum', value: raw.hp.max });
+    else if (raw.hp.max !== hpSum) hpBuilder.add({ kind: 'add', label: 'Rolled or edited by hand', value: raw.hp.max - hpSum, detail: 'not from the fixed-HP rule' });
+    breakdowns['hp.max'] = hpBuilder.finish();
+  }
+  {
+    const prepared = explainPreparedLimit(raw.classes, abilityModifiers, raw.ruleset);
+    if (prepared.length > 0) breakdowns['spells.prepared'] = startBreakdown('Prepared spells limit', prepared.map((p, i) => ({ ...p, kind: i === 0 ? ('base' as const) : ('add' as const) }))).finish();
+    const caster = explainCasterLevel(raw.classes, raw.ruleset);
+    if (caster.length > 0) {
+      const b = startBreakdown('Caster level (spell slots)', caster.map((p, i) => ({ ...p, kind: i === 0 ? ('base' as const) : ('add' as const) })));
+      const total = b.total();
+      if (total > 20) b.add({ kind: 'add', label: 'Capped at 20', value: 20 - total });
+      breakdowns['caster.level'] = b.finish();
+    }
+    const strFinal = Math.max(0, resolvedAbilities.str.score.final);
+    const sizeMult = sizeCapacityMultiplier(raw.details?.size);
+    const carryB = startBreakdown('Carrying capacity', { kind: 'base', label: 'STR × 15', value: strFinal * 15, detail: `${strFinal} × 15` }, 'lb');
+    if (sizeMult !== 1) carryB.add({ kind: 'add', label: `Size (${raw.details?.size}) ×${sizeMult}`, value: strFinal * 15 * sizeMult - strFinal * 15 });
+    breakdowns['carry.capacity'] = carryB.finish();
+  }
   const maxPrepared = spellLimits.maxPrepared;
   const preparedCount = raw.items.filter(
     (i) =>

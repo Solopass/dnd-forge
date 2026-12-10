@@ -17,6 +17,7 @@ import {
 } from './srd-class-features';
 import { computeSpellLimits } from './spell-limits';
 import { perLevelHpBonus } from './hp-bonus';
+import { explainFixedMaxHp } from './max-hp';
 import { applyFeat } from './feat-choices';
 import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 
@@ -586,26 +587,7 @@ export function computeFixedMaxHp(
   conScore: number,
   items?: CompendiumEntity[]
 ): number {
-  const conMod = computeAbilityModifier(conScore);
-  let totalHp = 0;
-  let totalLevel = 0;
-  let isFirstLevel = true;
-  for (const cls of classes) {
-    const isDraconicSorc =
-      cls.className.toLowerCase() === 'sorcerer' &&
-      (cls.subclassName ?? '').toLowerCase().includes('draconic');
-    for (let i = 0; i < cls.level; i++) {
-      const baseGain = isFirstLevel ? cls.hitDie : cls.hitDie / 2 + 1;
-      totalHp += Math.max(1, baseGain + conMod) + (isDraconicSorc ? 1 : 0);
-      totalLevel += 1;
-      isFirstLevel = false;
-    }
-  }
-  const perLevel = perLevelHpBonus(items);
-  if (perLevel !== 0) {
-    totalHp += perLevel * totalLevel;
-  }
-  return Math.max(1, totalHp);
+  return Math.max(1, explainFixedMaxHp(classes, conScore, items).reduce((n, p) => n + p.value, 0));
 }
 
 /**
@@ -687,6 +669,7 @@ export function syncClassResourcePools(
     max: totalLevel,
     recovery: 'long_rest',
     isAutoClassPool: true,
+    maxSource: `One hit die per level (${totalLevel})`,
   };
 
   const autoClassPools: ResourcePool[] = [];
@@ -723,6 +706,7 @@ export function syncClassResourcePools(
       const prev = prevMap.get(pool.id);
       autoClassPools.push({
         ...pool,
+        maxSource: pool.maxSource ?? `${cls.className} level ${cls.level}`,
         current: prev ? carriedCurrent(prev, pool.max) : pool.max,
       });
     }

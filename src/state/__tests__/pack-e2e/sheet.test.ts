@@ -79,6 +79,11 @@ describe('everything pack: a level 3 pack-class character', () => {
 
     // Cloud Mail 14 + Dex (max 2), Wind Buckler +2, ring +1
     expect(sheet(h).ac.final).toBe(14 + Math.min(dex, 2) + 2 + 1);
+    // the AC card names the pack armor and shield, and its parts add up to the AC
+    const acParts = sheet(h).breakdowns.ac!.parts;
+    expect(acParts.map((p) => p.label)).toEqual(expect.arrayContaining(['Cloud Mail', 'DEX', 'Wind Buckler']));
+    expect(acParts.find((p) => p.label === 'Cloud Mail')!.source).toMatchObject({ kind: 'item', itemId: itemIdOf(h, 'Cloud Mail') });
+    expect(acParts.reduce((n, p) => n + p.applied, 0)).toBe(sheet(h).ac.final);
     // the ring adds 1 to every save: Wisdom is not a class save
     expect(sheet(h).abilities.wis.save.final).toBe(sheet(h).abilities.wis.modifier + 1);
     expect(sheet(h).abilities.cha.save.final).toBe(cha + prof + 1);

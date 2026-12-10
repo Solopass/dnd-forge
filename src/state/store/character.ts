@@ -25,6 +25,7 @@ import { summarizeLevelUp, summarizeRest } from '../../engine/change-summary';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
 import { withPerLevelHpChange } from '../../engine/hp-bonus';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
+import { ledgerEntries, withLedger } from '../../engine/ability-ledger';
 import { applyFeat, removeFeatChoices, type FeatSpellContext } from '../../engine/feat-choices';
 import { uniqueFeatSheetId } from '../../engine/feats';
 import { playTableSound } from '../../engine/sound';
@@ -1005,11 +1006,13 @@ export function useCharacterActions(core: StoreCore) {
             ];
 
         const nextBonusAbilities = { ...prev.bonusAbilities };
+        const asiGains: Partial<Record<AbilityKey, number>> = {};
         if (input.abilityIncreases) {
           (Object.entries(input.abilityIncreases) as Array<[AbilityKey, number | undefined]>).forEach(
             ([key, delta]) => {
               if (delta && delta !== 0) {
                 nextBonusAbilities[key] = (nextBonusAbilities[key] ?? 0) + delta;
+                asiGains[key] = delta;
               }
             }
           );
@@ -1109,6 +1112,7 @@ export function useCharacterActions(core: StoreCore) {
             : undefined;
         return {
           ...prev,
+          abilityBonusSources: withLedger(fed?.abilityBonusSources ?? prev.abilityBonusSources, ledgerEntries('asi', 'Ability Score Improvement', asiGains, { level: nextClasses.reduce((n, c) => n + c.level, 0), idPrefix: `asi-L${nextClasses.reduce((n, c) => n + c.level, 0)}` })),
           ...(fed ? { saveProficiencies: fed.saveProficiencies, structuredProficiencies: fed.structuredProficiencies, featChoices: fed.featChoices, resources: fed.resources } : {}),
           classes: nextClasses,
           bonusAbilities: fed?.bonusAbilities ?? nextBonusAbilities,

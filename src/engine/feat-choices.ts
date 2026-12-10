@@ -7,6 +7,7 @@ import type { FeatChoices, RawCharacterState, ResourcePool } from '../types/char
 import type { CompendiumEntity, FeatMeta } from '../types/compendium';
 import type { AbilityKey, SkillKey } from '../types/core';
 import { SKILL_KEYS } from './content-vocabulary';
+import { ledgerEntries, withLedger, withoutFeatLedger } from './ability-ledger';
 
 const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
 
@@ -51,7 +52,7 @@ export function featChoicesMissing(feat: FeatMeta | undefined, choices: FeatChoi
   return missing;
 }
 
-type ChoiceSheet = Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'hp' | 'classes' | 'structuredProficiencies' | 'featChoices' | 'items' | 'resources'>;
+type ChoiceSheet = Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'hp' | 'classes' | 'structuredProficiencies' | 'featChoices' | 'items' | 'resources' | 'abilityBonusSources'>;
 
 /** What `applyFeat` needs to hand out spells: finding a spell by id, and whether it is on a class list. */
 export interface FeatSpellContext {
@@ -125,6 +126,7 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
     }
     if (Object.keys(gained).length > 0) {
       applied.abilities = gained;
+      next.abilityBonusSources = withLedger(char.abilityBonusSources, ledgerEntries('feat', char.items.find((i) => i.id === sheetId)?.name ?? sheetId, gained, { itemId: sheetId, idPrefix: `feat:${sheetId}` }));
       lines.push(Object.entries(gained).map(([a, n]) => `+${n} ${a.toUpperCase()}`).join(', '));
       const conGain = gained.con ?? 0;
       if (conGain) {
@@ -257,6 +259,11 @@ export function removeFeatChoices<T extends ChoiceSheet>(char: T, sheetId: strin
   };
   const lines: string[] = [];
   for (const [a, n] of Object.entries(applied.abilities ?? {}) as Array<[AbilityKey, number]>) next.bonusAbilities[a] -= n;
+  if (next.abilityBonusSources) {
+    const left = withoutFeatLedger(next.abilityBonusSources, sheetId);
+    if (left) next.abilityBonusSources = left;
+    else delete next.abilityBonusSources;
+  }
   if (applied.abilities) lines.push(Object.entries(applied.abilities).map(([a, n]) => `-${n} ${a.toUpperCase()}`).join(', '));
   if (applied.hp) {
     const max = Math.max(1, next.hp.max - applied.hp);

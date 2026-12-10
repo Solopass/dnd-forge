@@ -158,6 +158,10 @@ The vitals column (or the "HP, AC, Init & Speed" block) holds:
 - **Abilities & saves** table (score, check, save) and **Skills** (a list; Unified Command can also show a wheel), with a filter box and a "Prof Only" toggle.
 - **Resource pools:** spell slots, pact slots and class resources (clickable pips), and a form to add a custom pool (name and max).
 
+### Where a number comes from
+
+Hover an **ability score** or the **AC** (or Tab to it) and a small card lists the parts: the base score, where each bonus came from (species, background, a level-up ASI with its level, a feat), items that set a score ("sets 21"; weaker ones stay listed, greyed out) and, for AC, the armor, DEX (with the armor's cap), shield, magic bonus and spell effects. Click or tap the number to pin the card open; Esc or a click elsewhere closes it. It works the same in all three layouts. A character made before this was added (or a score you edited by hand in Build / Stats) shows the part it cannot name as "Other bonus (not recorded)". Other numbers (saves, skills, attacks, HP) do not have cards yet.
+
 ### Rests and hit dice
 
 - **Short Rest** opens a dialog to spend hit dice: choose how many, it rolls them and adds your Constitution modifier. Pact Magic slots return on a short rest.

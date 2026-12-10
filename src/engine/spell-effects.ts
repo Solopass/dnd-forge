@@ -64,9 +64,3 @@ export function activeSpellEffectNotes(items: readonly CompendiumEntity[]): stri
   }
   return notes;
 }
-
-/** The whole AC sum in words: "Chain Mail (16) + 2 (Shield) + 2 (Shield of Faith) = 20". */
-export function acBreakdownText(ac: { base: number; final: number; activeFormulaSource: string; modifiers: readonly { source: string; value: number }[] }): string {
-  const mods = ac.modifiers.map((m) => ` ${m.value < 0 ? '-' : '+'} ${Math.abs(m.value)} (${m.source})`).join('');
-  return `${ac.activeFormulaSource} (${ac.base})${mods} = ${ac.final}`;
-}

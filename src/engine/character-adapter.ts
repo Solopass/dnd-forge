@@ -2,6 +2,7 @@ import type { RawCharacterState, ResourcePool } from '../types/character';
 import type { CompendiumEntity } from '../types/compendium';
 import type { AbilityKey, RecoveryTrigger, Ruleset, SkillKey } from '../types/core';
 import { sanitizeMacros } from './character-macros';
+import { sanitizeAbilityBonusSources } from './ability-ledger';
 import { applyFeat, sanitizeFeatChoices, type FeatSpellContext } from './feat-choices';
 import { sanitizeCompanions } from './companions';
 
@@ -144,6 +145,9 @@ export function normalizeIncomingCharacter(
     const featChoices = sanitizeFeatChoices(raw.featChoices);
     if (featChoices) character.featChoices = featChoices;
     else delete character.featChoices;
+    const ledger = sanitizeAbilityBonusSources(raw.abilityBonusSources);
+    if (ledger) character.abilityBonusSources = ledger;
+    else delete character.abilityBonusSources;
     const macros = sanitizeMacros(raw.macros);
     if (macros) character.macros = macros;
     else delete character.macros;

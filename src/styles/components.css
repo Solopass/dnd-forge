@@ -817,3 +817,88 @@ dialog.forge-dialog.forge-dialog-palette {
   .battlemap__toolbar .btn, .battlemap__toolbar .pill { padding: 2px 8px; font-size: 12px; min-height: 26px; }
   .battlemap__toolbar .toolbar-group { gap: 3px; padding: 2px; }
 }
+
+/* Where a number comes from: hover / focus card, click pins (StatBreakdown.tsx) */
+.bd-anchor {
+  position: relative;
+  display: flex;
+  min-inline-size: 0;
+}
+.bd-anchor > [data-bd-trigger] {
+  flex: 1;
+}
+.bd-card {
+  position: absolute;
+  z-index: 40;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  min-inline-size: 220px;
+  max-inline-size: min(320px, 90vw);
+  padding: 8px 10px;
+  background: var(--bg-elevated, #161b22);
+  color: var(--text-primary, inherit);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 40%);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: start;
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.bd-card--up {
+  inset-block-start: auto;
+  inset-block-end: calc(100% + 4px);
+}
+.bd-card--end {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+.bd-title {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-block-end: 4px;
+}
+.bd-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bd-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bd-row--ignored {
+  opacity: 0.55;
+}
+.bd-row--override .bd-value {
+  font-weight: 700;
+}
+.bd-detail,
+.bd-source,
+.bd-ignored,
+.bd-note {
+  color: var(--text-muted);
+}
+.bd-total {
+  display: flex;
+  justify-content: space-between;
+  margin-block-start: 5px;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--border-subtle);
+  font-weight: 700;
+}
+.bd-note {
+  margin-block-start: 3px;
+}
+.bd-list {
+  min-inline-size: 0;
+}
+button.bd-pin {
+  cursor: help;
+}

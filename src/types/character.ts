@@ -11,6 +11,20 @@ import { Activity, CompendiumEntity } from './compendium';
 import type { CombatantNode } from './combat';
 import type { CarryLoad } from '../engine/encumbrance';
 import type { WeaponProperty } from '../engine/content-vocabulary';
+import type { StatBreakdown } from './breakdown';
+
+/** One recorded source of `bonusAbilities`. The ledger only explains the bonus; it never changes a score. */
+export interface AbilityBonusSource {
+  id: string;
+  ability: AbilityKey;
+  value: number;
+  kind: 'species' | 'background' | 'asi' | 'feat' | 'manual';
+  label: string;
+  /** The feat's sheet item id (feat entries): removing the feat drops its entries. */
+  itemId?: string;
+  /** Character level an ASI was taken at. */
+  level?: number;
+}
 
 export interface ClassLevel {
   className: string;
@@ -159,6 +173,8 @@ export interface RawCharacterState {
   companions?: Companion[];
   /** Choices made for feats on the sheet, by sheet item id (see `engine/feats.ts` `applyFeat`). */
   featChoices?: Record<string, FeatChoices>;
+  /** Where `bonusAbilities` came from (species, background, level-up ASI, feats). Missing on old sheets: the rest shows as "Other bonus (not recorded)". */
+  abilityBonusSources?: AbilityBonusSource[];
   /** One-click dice rolls shown in the Actions tab (see `engine/character-macros.ts`). */
   macros?: import('../engine/character-macros').CharacterMacro[];
   details?: {
@@ -228,6 +244,8 @@ export interface ResolvedCharacterSheet {
   passiveInvestigation: number;
   passiveInsight: number;
   ac: OverridableStat<number> & { activeFormulaSource: string };
+  /** The parts of the numbers above (and later phases' keys): `ability.str`, `ac`. Only keys a phase fills exist. */
+  breakdowns: Partial<Record<string, StatBreakdown>>;
   initiative: OverridableStat<number>;
   speed: OverridableStat<number>;
   speeds: {

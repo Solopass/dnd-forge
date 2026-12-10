@@ -1,6 +1,8 @@
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { AbilityKey } from '../../types/core';
 import type { RollCheckInput } from '../../state/store/activities';
+import { breakdownText } from '../../engine/stat-breakdown';
+import { BreakdownTrigger } from './StatBreakdown';
 
 export interface AbilitiesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -37,9 +39,14 @@ export function AbilitiesBlock({ sheet, onRollCheck }: AbilitiesBlockProps) {
             <strong role="rowheader" className="vitals__strong">
               {fullName}
             </strong>
-            <span role="cell" className="badge tabular vitals__badge-2">
+            <BreakdownTrigger
+              breakdown={sheet.breakdowns[`ability.${key}`]}
+              role="cell"
+              className="badge tabular vitals__badge-2 bd-pin"
+              ariaLabel={`${fullName} score ${ab.score.final}${sheet.breakdowns[`ability.${key}`] ? `. ${breakdownText(sheet.breakdowns[`ability.${key}`]!)}` : ''}`}
+            >
               {ab.score.final}
-            </span>
+            </BreakdownTrigger>
             <button
               type="button"
               role="cell"

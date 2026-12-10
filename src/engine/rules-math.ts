@@ -7,6 +7,8 @@ import {
   StatModifier,
 } from '../types/core';
 import { displayItemName } from './magic-variants';
+import type { StatBreakdown } from '../types/breakdown';
+import { startBreakdown, toOverridable, type PartInput } from './stat-breakdown';
 import { FORMULA_TOKENS, type FormulaToken } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import { srdSpellClassesFor } from './srd-spell-class-lookup';
@@ -426,34 +428,58 @@ export function computeCharacterSheet(
     }),
   ];
 
+  const breakdowns: Partial<Record<string, StatBreakdown>> = {};
+  const ledger = raw.abilityBonusSources ?? [];
   for (const key of ALL_ABILITIES) {
     const base = raw.baseAbilities[key];
-    const mods: StatModifier[] = [];
-    if (raw.bonusAbilities[key] !== 0) {
-      mods.push({
-        id: `asi-${key}`,
-        source: 'Species / ASI / Feats',
-        value: raw.bonusAbilities[key],
+    const bd = startBreakdown(key.toUpperCase(), { kind: 'base', label: 'Base score', value: base });
+    // where the bonus came from; whatever the ledger does not cover is shown as one honest remainder line
+    let recorded = 0;
+    for (const e of ledger) {
+      if (e.ability !== key) continue;
+      recorded += e.value;
+      bd.add({
+        kind: 'add',
+        label: e.label,
+        value: e.value,
+        ...(e.level ? { detail: `level ${e.level}` } : {}),
+        source: { kind: e.kind, name: e.label, ...(e.itemId ? { itemId: e.itemId } : {}) },
+        modId: `asi-${key}`,
+        modSource: 'Species / ASI / Feats',
+      });
+    }
+    const unrecorded = raw.bonusAbilities[key] - recorded;
+    if (unrecorded !== 0) {
+      bd.add({
+        kind: 'add',
+        label: 'Other bonus (not recorded)',
+        value: unrecorded,
+        modId: `asi-${key}`,
+        modSource: 'Species / ASI / Feats',
       });
     }
     // "Your score is N while you wear this" items (Gauntlets of Ogre Power, Belts of Giant Strength...):
-    // the best one counts, and only when it beats the score without it.
-    let bestSetter: { source: string; score: number } | null = null;
+    // the best one counts, and only when it beats the score without it; the others stay listed, greyed out.
+    const setters: PartInput[] = [];
     for (const item of effectItems) {
       for (const mod of item.modifiers ?? []) {
-        if (mod.target === `ability.${key}.min` && (!bestSetter || mod.value > bestSetter.score)) {
-          bestSetter = { source: item.name, score: mod.value };
-        }
+        if (mod.target !== `ability.${key}.min`) continue;
+        setters.push({
+          kind: 'set',
+          label: item.name,
+          value: mod.value,
+          source: { kind: 'item', name: item.name, itemId: item.id },
+          modId: `set-${key}`,
+          modSource: item.name,
+        });
       }
     }
-    if (bestSetter) {
-      const without = base + raw.bonusAbilities[key];
-      if (bestSetter.score > without) {
-        mods.push({ id: `set-${key}`, source: bestSetter.source, value: bestSetter.score - without });
-      }
-    }
-    const scoreStat = buildOverridable(base, mods, raw.overrides.abilities?.[key]);
+    bd.applySets(setters);
+    bd.applyOverride(raw.overrides.abilities?.[key]);
+    const fin = bd.finish();
+    const scoreStat = toOverridable(fin);
     const mod = computeAbilityModifier(scoreStat.final);
+    breakdowns[`ability.${key}`] = { ...fin, note: `Modifier ${mod >= 0 ? '+' : '-'}${Math.abs(mod)}` };
     abilityModifiers[key] = mod;
     resolvedAbilities[key] = {
       score: scoreStat,
@@ -466,6 +492,20 @@ export function computeCharacterSheet(
   const wearingArmor = activeItems.some((item) => item.category === 'armor');
   const wearingShield = activeItems.some((item) => item.category === 'shield');
 
+  // The base of AC as labelled parts: the armor (or "Unarmored 10"), then DEX (capped), then an extra ability.
+  const dexPart = (cap: number | null | undefined): PartInput | null => {
+    const rawDex = abilityModifiers.dex;
+    const capped = cap === null || cap === undefined ? rawDex : Math.min(rawDex, cap);
+    if (capped === 0 && cap === 0) return null;
+    const limited = cap !== null && cap !== undefined && rawDex > cap;
+    return {
+      kind: 'base',
+      label: 'DEX',
+      value: capped,
+      ...(cap !== null && cap !== undefined ? { detail: limited ? `max +${cap} (your DEX is ${rawDex < 0 ? '' : '+'}${rawDex})` : `max +${cap}` } : {}),
+    };
+  };
+  let bestFormulaParts: PartInput[] = [{ kind: 'base', label: 'Unarmored', value: 10, source: { kind: 'rule', name: 'Unarmored' } }, dexPart(null)!];
   let bestFormulaAc = 10 + abilityModifiers.dex;
   let bestFormulaSource = 'Unarmored (10 + DEX)';
 
@@ -481,6 +521,7 @@ export function computeCharacterSheet(
     if (draconicAc > bestFormulaAc) {
       bestFormulaAc = draconicAc;
       bestFormulaSource = 'Draconic Resilience (13 + DEX)';
+      bestFormulaParts = [{ kind: 'base', label: 'Draconic Resilience', value: 13, source: { kind: 'class', name: 'Draconic Resilience' } }, dexPart(null)!];
     }
   }
 
@@ -493,10 +534,17 @@ export function computeCharacterSheet(
     if (candidateAc > bestFormulaAc) {
       bestFormulaAc = candidateAc;
       bestFormulaSource = displayItemName(item);
+      const rule = item.acFormula;
+      const dex = dexPart(rule.dexCap);
+      bestFormulaParts = [
+        { kind: 'base', label: displayItemName(item), value: rule.base, source: { kind: 'item', name: item.name, itemId: item.id } },
+        ...(dex ? [dex] : []),
+        ...(rule.extraAbility ? [{ kind: 'base' as const, label: rule.extraAbility.toUpperCase(), value: abilityModifiers[rule.extraAbility] }] : []),
+      ];
     }
   }
 
-  const acFlatModifiers: StatModifier[] = [];
+  const acFlatParts: PartInput[] = [];
   const saveAllModifiers: StatModifier[] = [];
   const speedModifiers: StatModifier[] = [];
   const initiativeModifiers: StatModifier[] = [];
@@ -545,17 +593,22 @@ export function computeCharacterSheet(
 
   for (const item of effectItems) {
     if (item.magicBonus && (item.category === 'armor' || item.category === 'shield')) {
-      acFlatModifiers.push({
-        id: `ac-magic-${item.id}`,
-        source: displayItemName(item),
+      acFlatParts.push({
+        kind: 'add',
+        label: displayItemName(item),
         value: item.magicBonus,
+        detail: 'magic bonus',
+        source: { kind: 'item', name: item.name, itemId: item.id },
+        modId: `ac-magic-${item.id}`,
       });
     }
     if (item.acFlatBonus && item.acFlatBonus !== 0) {
-      acFlatModifiers.push({
-        id: `ac-flat-${item.id}`,
-        source: item.name,
+      acFlatParts.push({
+        kind: 'add',
+        label: item.name,
         value: item.acFlatBonus,
+        source: { kind: 'item', name: item.name, itemId: item.id },
+        modId: `ac-flat-${item.id}`,
       });
     }
     for (const mod of item.modifiers ?? []) {
@@ -567,7 +620,7 @@ export function computeCharacterSheet(
         : mod.value;
 
       if (mod.target === 'ac.bonus') {
-        acFlatModifiers.push({ id: `mod-${item.id}-ac`, source: item.name, value: amount });
+        acFlatParts.push({ kind: 'add', label: item.name, value: amount, source: { kind: 'item', name: item.name, itemId: item.id }, modId: `mod-${item.id}-ac` });
       } else if (mod.target === 'save.all') {
         saveAllModifiers.push({ id: `mod-${item.id}-save`, source: item.name, value: amount });
       } else if (mod.target === 'speed.walk') {
@@ -596,23 +649,32 @@ export function computeCharacterSheet(
     effectiveExhaustionRule === '2024' && raw.exhaustion > 0 ? -2 * raw.exhaustion : 0;
 
   // "AC can't be less than N" (Barkskin): the best floor tops the total up, shown as its own line.
-  let acFloor: { source: string; value: number } | null = null;
+  const acFloors: PartInput[] = [];
   for (const item of effectItems) {
     for (const mod of item.modifiers ?? []) {
-      if (mod.target === 'ac.min' && (!acFloor || mod.value > acFloor.value)) acFloor = { source: item.name, value: mod.value };
-    }
-  }
-  if (acFloor) {
-    const total = bestFormulaAc + acFlatModifiers.reduce((sum, m) => sum + m.value, 0);
-    if (acFloor.value > total) {
-      acFlatModifiers.push({ id: 'ac-floor', source: `${acFloor.source}: AC at least ${acFloor.value}`, value: acFloor.value - total });
+      if (mod.target === 'ac.min') {
+        acFloors.push({
+          kind: 'min',
+          label: item.name,
+          value: mod.value,
+          source: { kind: 'item', name: item.name, itemId: item.id },
+          modId: 'ac-floor',
+          modSource: `${item.name}: AC at least ${mod.value}`,
+        });
+      }
     }
   }
 
+  const acBuilder = startBreakdown('Armor Class', bestFormulaParts);
+  for (const part of acFlatParts) acBuilder.add(part);
+  acBuilder.applyMin(acFloors);
+  acBuilder.applyOverride(raw.overrides.ac);
+  const acBreakdown = acBuilder.finish();
   const acStat = {
-    ...buildOverridable(bestFormulaAc, acFlatModifiers, raw.overrides.ac),
+    ...toOverridable(acBreakdown),
     activeFormulaSource: bestFormulaSource,
   };
+  breakdowns.ac = acBreakdown;
 
   for (const key of ALL_ABILITIES) {
     const isProf = raw.saveProficiencies.includes(key);
@@ -927,12 +989,14 @@ export function computeCharacterSheet(
     });
   }
 
-  const finalAcStat = raw.wildShapeForm
-    ? {
-        ...buildOverridable(raw.wildShapeForm.ac, [], raw.overrides.ac),
-        activeFormulaSource: `Wild Shape: ${raw.wildShapeForm.name}`,
-      }
-    : acStat;
+  let finalAcStat = acStat;
+  if (raw.wildShapeForm) {
+    const wsAc = startBreakdown('Armor Class', { kind: 'base', label: `Wild Shape: ${raw.wildShapeForm.name}`, value: raw.wildShapeForm.ac, source: { kind: 'rule', name: 'Wild Shape' } });
+    wsAc.applyOverride(raw.overrides.ac);
+    const fin = wsAc.finish();
+    breakdowns.ac = fin;
+    finalAcStat = { ...toOverridable(fin), activeFormulaSource: `Wild Shape: ${raw.wildShapeForm.name}` };
+  }
   const rawSpeedStat = raw.wildShapeForm
     ? buildOverridable(raw.wildShapeForm.speed, [], raw.overrides.speed)
     : buildOverridable(baseWalkSpeed, speedModifiers, raw.overrides.speed);
@@ -1034,6 +1098,7 @@ export function computeCharacterSheet(
     passiveInvestigation: 10 + resolvedSkills.investigation.final,
     passiveInsight: 10 + resolvedSkills.insight.final,
     ac: finalAcStat,
+    breakdowns,
     initiative: buildOverridable(abilityModifiers.dex, initiativeModifiers, raw.overrides.initiative),
     speed: finalSpeedStat,
     speeds: {

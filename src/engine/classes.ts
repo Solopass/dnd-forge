@@ -1,3 +1,4 @@
+import { ledgerEntries } from './ability-ledger';
 import { ClassLevel, FeatChoices, RawCharacterState, ResourcePool } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
@@ -1072,11 +1073,23 @@ export function buildCharacterFromPreset(
     wis: (speciesBonus.wis ?? 0) + bgPoints('wis'),
     cha: (speciesBonus.cha ?? 0) + bgPoints('cha'),
   };
+  const picked: Partial<Record<AbilityKey, number>> = {};
   for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[]) {
     const want = Math.max(0, Math.floor(input.scoreIncreases?.[a] ?? 0));
     const room = Math.max(0, 20 - (char.baseAbilities[a] + char.bonusAbilities[a]));
-    char.bonusAbilities[a] += Math.min(want, room);
+    const got = Math.min(want, room);
+    char.bonusAbilities[a] += got;
+    picked[a] = got;
   }
+  // the ledger that explains the bonus on the sheet (species, background points, plain score picks)
+  const bgGains: Partial<Record<AbilityKey, number>> = {};
+  for (const a of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as AbilityKey[]) bgGains[a] = bgPoints(a);
+  const ledger = [
+    ...ledgerEntries('species', species.name, speciesBonus),
+    ...ledgerEntries('background', background.name, bgGains),
+    ...ledgerEntries('asi', 'Ability Score Improvement', picked),
+  ];
+  if (ledger.length > 0) char.abilityBonusSources = ledger;
   char.saveProficiencies = [...classDef.saveProficiencies];
 
   for (const sk of classDef.defaultSkills) {

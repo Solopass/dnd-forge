@@ -1,3 +1,5 @@
+import { breakdownText } from '../../engine/stat-breakdown';
+import { BreakdownList, BreakdownTrigger } from './StatBreakdown';
 import { useState } from 'react';
 import { spellDcLabel } from '../../engine/spell-dc-label';
 import type { ResolvedCharacterSheet } from '../../types/character';
@@ -125,15 +127,17 @@ export function HpBlock({
 
     {layoutVariant !== 'classic' && (
       <div className="stat-strip">
-        <button
-          type="button"
-          className="stat-tile"
-          onClick={() => setInspectAc((v) => !v)}
-          title="Click to inspect AC math or set override"
-        >
-          <span className="stat-tile-label">AC</span>
-          <span className="stat-tile-val tabular">{sheet.ac.final}</span>
-        </button>
+        <BreakdownTrigger breakdown={sheet.breakdowns.ac} pin={false}>
+          <button
+            type="button"
+            className="stat-tile"
+            onClick={() => setInspectAc((v) => !v)}
+            aria-label={`AC ${sheet.ac.final}${sheet.breakdowns.ac ? `. ${breakdownText(sheet.breakdowns.ac)}` : ''}. Click to inspect AC math or set override`}
+          >
+            <span className="stat-tile-label">AC</span>
+            <span className="stat-tile-val tabular">{sheet.ac.final}</span>
+          </button>
+        </BreakdownTrigger>
         <button
           type="button"
           className="stat-tile"
@@ -175,10 +179,14 @@ export function HpBlock({
 
     {inspectAc && (
       <div className="vitals__div">
-        <div className="forge-muted text-sm">
-          Formula: {sheet.ac.activeFormulaSource} ({sheet.ac.base})
-          {sheet.ac.modifiers.map((m) => ` + ${m.value} (${m.source})`).join('')}
-        </div>
+        {sheet.breakdowns.ac ? (
+          <BreakdownList breakdown={sheet.breakdowns.ac} />
+        ) : (
+          <div className="forge-muted text-sm">
+            Formula: {sheet.ac.activeFormulaSource} ({sheet.ac.base})
+            {sheet.ac.modifiers.map((m) => ` + ${m.value} (${m.source})`).join('')}
+          </div>
+        )}
         <div className="forge-row mt-2">
           <input
             aria-label="Override AC"

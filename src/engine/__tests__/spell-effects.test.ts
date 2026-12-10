@@ -3,7 +3,8 @@ import spells14 from '../../custom-content/spells/srd-2014-spells.json';
 import spells24 from '../../custom-content/spells/srd-2024-spells.json';
 import { buildCharacterFromPreset } from '../classes';
 import { applyRestRecovery, computeCharacterSheet } from '../rules-math';
-import { acBreakdownText, activeSpellEffectNotes, describeSpellEffect, spellEffectOf, SRD_SPELL_EFFECTS } from '../spell-effects';
+import { breakdownText } from '../stat-breakdown';
+import { activeSpellEffectNotes, describeSpellEffect, spellEffectOf, SRD_SPELL_EFFECTS } from '../spell-effects';
 import type { CompendiumEntity } from '../../types/compendium';
 import type { RawCharacterState } from '../../types/character';
 
@@ -52,7 +53,7 @@ describe('a spell effect changes AC only while it is switched on', () => {
     // the note next to the AC readout and the tooltip sum
     expect(activeSpellEffectNotes(raw.items)).toEqual(['Shield of Faith +2 AC']);
     expect(activeSpellEffectNotes(wizard([spell('Shield of Faith')]).items)).toEqual([]);
-    expect(acBreakdownText(on.ac)).toBe(`${on.ac.activeFormulaSource} (${on.ac.base}) + 2 (Shield of Faith) = ${on.ac.final}`);
+    expect(breakdownText(on.breakdowns.ac!)).toBe(`Unarmored 10, DEX +${on.ac.base - 10}, Shield of Faith +2 = ${on.ac.final}`);
     // an unprepared spell that is on you still counts (it was cast earlier)
     expect(computeCharacterSheet(wizard([spell('Shield of Faith', { effectActive: true, prepared: false })])).ac.final).toBe(on.ac.final);
     expect(computeCharacterSheet(applyRestRecovery(raw, 'short_rest')).ac.final).toBe(on.ac.final);

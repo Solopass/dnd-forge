@@ -1,4 +1,3 @@
-import { acBreakdownText, activeSpellEffectNotes } from '../../../engine/spell-effects';
 import { Suspense } from 'react';
 import { BackpackIcon, MapIcon, SwordsIcon } from '../../Icons';
 import { BattlemapModal } from '../lazy';
@@ -9,7 +8,6 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
     setPaletteOpen,
     setBuilderOpen,
     setGearOpen,
-    setShortRestOpen,
     setEncounterBuilderOpen,
     unifiedView,
     setUnifiedView,
@@ -22,6 +20,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
     vitalsNode,
     actionBoardNode,
     rightSlotNode,
+    sheetBlocks,
     sharedBattlemapProps,
   } = panels;
   return (
@@ -47,20 +46,6 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           <span className="forge-row gap-2"><MapIcon size={14} /> Tactical VTT</span>
           <span className="badge">{isCombatActive ? `Live R${store.encounter.round}` : `Rnd ${store.encounter.round}`}</span>
         </button>
-            <div className="subpanel forge-stack" style={{ padding: '8px', gap: 6, marginTop: 4 }}>
-              <div className="forge-row-between tabular text-sm">
-                <strong>HP {store.resolvedSheet.hp.current}/{store.resolvedSheet.hp.max}</strong>
-                <span title={acBreakdownText(store.resolvedSheet.ac)}>AC {store.resolvedSheet.ac.final}</span>
-              </div>
-              <div className="forge-row gap-1">
-                <button type="button" className="btn flex-1 text-sm" onClick={() => setShortRestOpen(true)}>
-                  Short Rest
-                </button>
-                <button type="button" className="btn flex-1 text-sm" onClick={() => store.takeRest('long_rest')}>
-                  Long Rest
-                </button>
-              </div>
-            </div>
             <hr style={{ width: '100%', border: 0, borderTop: '1px solid var(--border-subtle)', margin: '4px 0' }} />
             <button type="button" className="unified-rail-btn" onClick={() => setBuilderOpen(true)}>
               <span>Build &amp; Stats</span>
@@ -116,30 +101,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           )}
           {unifiedView === 'vtt' && (
             <div className="pane center-stage-pane" style={{ padding: '10px 14px', flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="subpanel forge-row-between" style={{ padding: '6px 10px', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
-                <div className="pill-row tabular">
-                  <span className="badge">
-                    HP {store.resolvedSheet.hp.current}/{store.resolvedSheet.hp.max}
-                    {store.resolvedSheet.hp.temp > 0 ? ` (+${store.resolvedSheet.hp.temp})` : ''}
-                  </span>
-                  <span className="badge" title={acBreakdownText(store.resolvedSheet.ac)}>AC {store.resolvedSheet.ac.final}</span>
-                  {activeSpellEffectNotes(store.rawChar.items).map((n) => (
-                <span key={n} className="ac-effect-note" data-ac-effect={n}>{n}</span>
-              ))}
-                  <button type="button" className="btn" onClick={store.rollCharacterInitiative}>
-                    Init {store.resolvedSheet.initiative.final >= 0 ? `+${store.resolvedSheet.initiative.final}` : store.resolvedSheet.initiative.final}
-                  </button>
-                  <span className="badge">Speed {store.resolvedSheet.speed.final}ft</span>
-                </div>
-                <div className="forge-row gap-1">
-                  <button type="button" className="btn btn-danger" onClick={() => store.adjustHp(-5)}>
-                    -5 HP
-                  </button>
-                  <button type="button" className="btn btn-primary" onClick={() => store.adjustHp(5)}>
-                    +5 HP
-                  </button>
-                </div>
-              </div>
+              <div className="subpanel forge-stack unified-vtt-hp">{sheetBlocks.hpNode}</div>
               <div className="center-battlemap-slot" style={{ flexShrink: 0 }}>
                 <Suspense fallback={null}>
                   <BattlemapModal

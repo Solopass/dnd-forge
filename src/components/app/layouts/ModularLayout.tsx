@@ -4,24 +4,20 @@ import type { AppLayoutProps } from '../types';
 
 export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
   const {
-    setPaletteOpen,
-    setBuilderOpen,
-    setGearOpen,
     setThemeStudioOpen,
     isEditingLayout,
     setIsEditingLayout,
     activeLayout,
-    setPaletteInitialCat,
-    setPaletteInitialRuleset,
     isPlayerRole,
     handleChangeLayout,
+    setGearOpen,
   } = ui;
   const {
     combatDrawerNode,
     descriptionNode,
     companionsNode,
-    concentrationChipNode,
     tableToolsNode,
+    sheetBlocks,
     sharedBattlemapProps,
     triggerActivity,
   } = panels;
@@ -35,44 +31,17 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         onOpenThemeStudio={() => setThemeStudioOpen(true)}
         sheet={store.resolvedSheet}
         rawChar={store.rawChar}
-        rollMode={store.rollMode}
-        onChangeRollMode={store.setRollMode}
-        activeBuffs={store.activeBuffs}
-        flankingRule={store.houseRules.flankingRule}
-        onToggleBuff={store.toggleBuff}
-        activeRiders={store.activeRiders}
-        onToggleRider={store.toggleRider}
-        onToggleSpellEffect={store.toggleSpellEffect}
-        onSpendRider={store.spendRider}
+        sheetBlocks={sheetBlocks}
         onTriggerActivity={triggerActivity}
         onRollInlineExpression={store.rollInlineExpression}
-        onAdjustHp={store.adjustHp}
-        onSetTempHp={store.setTempHp}
-        onSetExhaustion={store.setExhaustion}
         onLog={store.appendLog}
-        onRollAbilityCheck={(ab) => {
-          const mod = store.resolvedSheet.abilities[ab].modifier;
-          store.rollInlineExpression(`${ab.toUpperCase()} Check`, `1d20${mod >= 0 ? '+' : ''}${mod}`);
-        }}
-        onRollSavingThrow={(ab) => {
-          const mod = store.resolvedSheet.abilities[ab].save.final;
-          store.rollInlineExpression(`${ab.toUpperCase()} Save`, `1d20${mod >= 0 ? '+' : ''}${mod}`);
-        }}
-        onRollSkillCheck={(sk) => {
-          const mod = store.resolvedSheet.skills[sk].final;
-          store.rollInlineExpression(`${sk} Check`, `1d20${mod >= 0 ? '+' : ''}${mod}`);
-        }}
-        onToggleCondition={store.toggleCondition}
-        onAdjustResource={store.adjustResourcePool}
         onToggleEquipped={store.toggleItemEquipped}
         onToggleAttuned={store.toggleItemAttuned}
-        onOpenBuilderDrawer={() => setBuilderOpen(true)}
         onOpenGearDrawer={() => setGearOpen(true)}
         encounter={store.encounter}
         combatDrawerNode={combatDrawerNode}
         descriptionNode={descriptionNode}
         companionsNode={companionsNode}
-        concentrationNode={concentrationChipNode}
         tableToolsNode={tableToolsNode}
         miniVttNode={
           <Suspense fallback={null}>
@@ -93,11 +62,6 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         onDepositToPartyStash={store.depositItemToPartyStash}
         onClaimPartyStashItem={store.claimPartyStashItem}
         onAddPartyStashItem={store.addPartyStashItem}
-        onOpenCompendium={(cat) => {
-          setPaletteInitialCat(cat);
-          setPaletteInitialRuleset('all');
-          setPaletteOpen(true);
-        }}
       />
     </Suspense>
   );

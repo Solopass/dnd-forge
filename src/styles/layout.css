@@ -2200,3 +2200,16 @@ h1.topbar-brand-badge {
     display: none;
   }
 }
+
+/* Sheet blocks inside a Modular widget: the widget frame is the card, so a block's own card goes flat. */
+.widget-body .card {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.unified-vtt-hp {
+  padding: 8px 10px;
+  flex-shrink: 0;
+}

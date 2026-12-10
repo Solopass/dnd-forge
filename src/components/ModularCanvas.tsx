@@ -1,6 +1,4 @@
-import { spellDcLabel } from '../engine/spell-dc-label';
-import { acBreakdownText, activeSpellEffectNotes } from '../engine/spell-effects';
-import { lazy, ReactNode, Suspense, useRef, useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
 import {
   BUILTIN_LAYOUT_PRESETS,
   moveWidgetById,
@@ -20,25 +18,14 @@ import {
   WorkspaceLayoutConfig,
 } from '../types/layout';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
-import { AbilityKey, ActiveBuffState, RollMode, SkillKey, STANDARD_CONDITIONS } from '../types/core';
 import { CombatEncounterState } from '../types/combat';
 import { CampaignRecord } from '../types/campaign';
 import { formatWorldClock } from '../engine/dm-tools';
-import { SKILL_ABILITY_MAP } from '../engine/rules-math';
-
-const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-import { resolveConditionRollMode } from '../engine/conditions';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
-import { classButtonsFor } from '../engine/class-buttons';
-import { RiderSpendButtons, RiderToggleButtons } from './RiderButtons';
-import { SpellEffectButtons } from './SpellEffectButtons';
 import { InventoryHub } from './InventoryHub';
 import { ItemCategory } from '../types/compendium';
-
-const SkillWheel = lazy(() =>
-  import('./SkillWheel').then((m) => ({ default: m.SkillWheel }))
-);
+import type { SheetBlocks } from './sheet/types';
 
 interface ModularCanvasProps {
   layout: WorkspaceLayoutConfig;
@@ -48,37 +35,19 @@ interface ModularCanvasProps {
   onOpenThemeStudio: () => void;
   sheet: ResolvedCharacterSheet;
   rawChar: RawCharacterState;
-  rollMode: RollMode;
-  onChangeRollMode: (mode: RollMode) => void;
-  activeBuffs: ActiveBuffState;
-  flankingRule: 'off' | 'advantage' | 'plus2';
-  onToggleBuff: (key: keyof ActiveBuffState) => void;
-  activeRiders: Record<string, boolean>;
-  onToggleRider: (id: string) => void;
-  onToggleSpellEffect: (itemId: string) => void;
-  onSpendRider: (riderId: string, slotLevel: number) => void;
+  /** Shared sheet blocks (vitals, abilities, skills, conditions, actions, spells, features), built once in app/panels.tsx. */
+  sheetBlocks: SheetBlocks;
   onTriggerActivity: (activity: ResolvedActivity, slotLevelOverride?: number, asRitual?: boolean) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
-  onAdjustHp: (delta: number) => void;
-  onSetTempHp: (temp: number) => void;
-  onSetExhaustion: (level: number) => void;
   onLog?: (message: string, tone?: 'info' | 'warn') => void;
-  onRollAbilityCheck: (ability: AbilityKey) => void;
-  onRollSavingThrow: (ability: AbilityKey) => void;
-  onRollSkillCheck: (skill: SkillKey) => void;
-  onToggleCondition: (condition: string) => void;
-  onAdjustResource: (poolId: string, delta: number) => void;
   onToggleEquipped: (itemId: string) => void;
   onToggleAttuned: (itemId: string) => void;
-  onOpenBuilderDrawer: () => void;
   onOpenGearDrawer: () => void;
   encounter: CombatEncounterState;
   combatDrawerNode: ReactNode;
   miniVttNode: ReactNode;
   descriptionNode?: ReactNode;
   companionsNode?: ReactNode;
-  /** "Concentrating: <spell>" chip, built once in panels.tsx. */
-  concentrationNode?: ReactNode;
   tableToolsNode?: ReactNode;
   consoleLines: Array<{ id: string; text: string; tone: string }>;
   isPlayerRole?: boolean;
@@ -94,7 +63,6 @@ interface ModularCanvasProps {
   onDepositToPartyStash?: (itemId: string) => void;
   onClaimPartyStashItem?: (stashId: string) => void;
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
-  onOpenCompendium?: (category: ItemCategory) => void;
 }
 
 const QUICK_SPANS: WidgetColSpan[] = [3, 4, 6, 8, 12];
@@ -107,36 +75,18 @@ export function ModularCanvas({
   onOpenThemeStudio,
   sheet,
   rawChar,
-  rollMode,
-  onChangeRollMode,
-  activeBuffs,
-  flankingRule,
-  onToggleBuff,
-  activeRiders,
-  onToggleRider,
-  onToggleSpellEffect,
-  onSpendRider,
+  sheetBlocks,
   onTriggerActivity,
   onRollInlineExpression,
-  onAdjustHp,
-  onSetTempHp,
-  onSetExhaustion,
   onLog,
-  onRollAbilityCheck,
-  onRollSavingThrow,
-  onRollSkillCheck,
-  onToggleCondition,
-  onAdjustResource,
   onToggleEquipped,
   onToggleAttuned,
-  onOpenBuilderDrawer,
   onOpenGearDrawer,
   encounter,
   combatDrawerNode,
   miniVttNode,
   descriptionNode,
   companionsNode,
-  concentrationNode,
   tableToolsNode,
   consoleLines,
   isPlayerRole = false,
@@ -152,21 +102,10 @@ export function ModularCanvas({
   onDepositToPartyStash,
   onClaimPartyStashItem,
   onAddPartyStashItem,
-  onOpenCompendium,
 }: ModularCanvasProps) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [resizingInfo, setResizingInfo] = useState<{ id: WidgetId; text: string } | null>(null);
-  const [hpInput, setHpInput] = useState('5');
-  const [condSelect, setCondSelect] = useState('');
-  const [skillView, setSkillView] = useState<'wheel' | 'list'>('wheel');
-  const buttons = classButtonsFor(rawChar, {
-    activeEffects: encounter.activeEffects,
-    blessActive: activeBuffs.bless,
-    rageActive: activeBuffs.rage,
-    sneakActive: activeBuffs.sneakAttack,
-    activeRiderIds: Object.keys(activeRiders).filter((id) => activeRiders[id]),
-  });
   const [savedPresets, setSavedPresets] = useState<WorkspaceLayoutConfig[]>(() => readStoredSavedLayouts());
   const [presetNameInput, setPresetNameInput] = useState('');
   const [lootTargetId, setLootTargetId] = useState('');
@@ -200,8 +139,6 @@ export function ModularCanvas({
     ...sheet.actionsByEconomy.free,
     ...sheet.actionsByEconomy.special,
   ];
-  const isSpell = (a: ResolvedActivity) =>
-    Boolean(a.spellMeta || a.resourceCost?.poolId.startsWith('spell_slot_'));
 
   const resizingRef = useRef(false);
   const startResizePointer = (
@@ -303,279 +240,26 @@ export function ModularCanvas({
 
   const renderWidgetBody = (id: WidgetId): ReactNode => {
     switch (id) {
-      case 'vitals': {
-        const hpAmt = Math.max(1, Number.parseInt(hpInput, 10) || 1);
+      case 'vitals':
         return (
           <div className="forge-stack">
-            <div className="forge-row-between">
-              <div>
-                <div className="modular-canvas__div-3">{sheet.name}</div>
-                <div className="forge-muted text-sm">
-                  Lvl {sheet.totalLevel} • {sheet.ruleset.toUpperCase()} • Prof +{sheet.proficiencyBonus.final}
-                </div>
-              </div>
-              <button type="button" className="btn" onClick={onOpenBuilderDrawer}>
-                Build
-              </button>
-            </div>
-            <div className="pill-row tabular">
-              <span className="badge" title={acBreakdownText(sheet.ac)}>AC {sheet.ac.final}</span>
-              {activeSpellEffectNotes(rawChar.items).map((n) => (
-                <span key={n} className="ac-effect-note" data-ac-effect={n}>{n}</span>
-              ))}
-              <span className="badge">
-                Init {sheet.initiative.final >= 0 ? `+${sheet.initiative.final}` : sheet.initiative.final}
-              </span>
-              <span className="badge">Speed {sheet.speed.final} ft</span>
-            </div>
-            <div className="subpanel forge-row-between modular-canvas__subpanel">
-              <div className="tabular">
-                <span className="modular-canvas__span">{sheet.hp.current}</span>
-                <span className="forge-muted"> / {sheet.hp.max} HP</span>
-                {sheet.hp.temp > 0 && <span className="badge modular-canvas__badge-2">+{sheet.hp.temp} Temp</span>}
-              </div>
-              <div className="forge-row gap-1">
-                <input
-                  aria-label="HP amount"
-                  type="number"
-                  min={1}
-                  className="forge-input tabular modular-canvas__input"
-                  value={hpInput}
-                  onChange={(e) => setHpInput(e.target.value)}
-                />
-                <button type="button" className="btn btn-danger" onClick={() => onAdjustHp(-hpAmt)}>
-                  Dmg
-                </button>
-                <button type="button" className="btn btn-primary" onClick={() => onAdjustHp(hpAmt)}>
-                  Heal
-                </button>
-                <button type="button" className="btn" onClick={() => onSetTempHp(hpAmt)}>
-                  +Temp
-                </button>
-              </div>
-            </div>
+            {sheetBlocks.hpNode}
+            {sheetBlocks.restNode}
+            {sheetBlocks.resourcesNode}
           </div>
         );
-      }
 
       case 'abilities':
-        return (
-          <div className="ability-matrix" role="table" aria-label="Abilities and saving throws">
-            <div className="ability-matrix-head" role="row">
-              <span role="columnheader">ABILITY</span>
-              <span role="columnheader">SCR</span>
-              <span role="columnheader">CHECK</span>
-              <span role="columnheader">SAVE</span>
-            </div>
-            {ABILITIES.map((ab) => {
-              const stat = sheet.abilities[ab];
-              const modSign = stat.modifier >= 0 ? '+' : '';
-              const saveSign = stat.save.final >= 0 ? '+' : '';
-              const isSaveProf = stat.save.modifiers.some((m) => m.id.startsWith('save-prof-'));
-              const full = ab.toUpperCase();
-              return (
-                <div key={ab} className="ability-matrix-row" role="row">
-                  <strong role="rowheader" className="text-md">
-                    {full}
-                  </strong>
-                  <span role="cell" className="badge tabular modular-canvas__badge-3">
-                    {stat.score.final}
-                  </span>
-                  <button
-                    type="button"
-                    role="cell"
-                    className="btn tabular"
-                    onClick={() => onRollAbilityCheck(ab)}
-                    aria-label={`Roll ${full} check, ${modSign}${stat.modifier}`}
-                  >
-                    {modSign}
-                    {stat.modifier}
-                  </button>
-                  <button
-                    type="button"
-                    role="cell"
-                    className={`btn tabular ${isSaveProf ? 'btn-primary' : ''}`}
-                    onClick={() => onRollSavingThrow(ab)}
-                    aria-label={`Roll ${full} saving throw, ${saveSign}${stat.save.final}`}
-                  >
-                    {isSaveProf ? '★ ' : ''}
-                    {saveSign}
-                    {stat.save.final}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        );
+        return sheetBlocks.abilitiesNode;
 
       case 'skills':
-        return (
-          <div className="forge-stack">
-            <div className="forge-row-between wrap gap-1">
-              <div className="pill-row tabular">
-                <span className="badge">PP {sheet.passivePerception}</span>
-                <span className="badge">PI {sheet.passiveInvestigation}</span>
-                <span className="badge">PIn {sheet.passiveInsight}</span>
-              </div>
-              <div className="pill-row">
-                <button
-                  type="button"
-                  className={`pill ${skillView === 'wheel' ? 'active' : ''}`}
-                  onClick={() => setSkillView('wheel')}
-                >
-                  Wheel
-                </button>
-                <button
-                  type="button"
-                  className={`pill ${skillView === 'list' ? 'active' : ''}`}
-                  onClick={() => setSkillView('list')}
-                >
-                  List
-                </button>
-              </div>
-            </div>
-            {skillView === 'wheel' ? (
-              <Suspense fallback={null}>
-                <SkillWheel
-                  sheet={sheet}
-                  onRollCheck={(input) =>
-                    onRollInlineExpression(input.label, `1d20${input.modifier >= 0 ? '+' : ''}${input.modifier}`)
-                  }
-                />
-              </Suspense>
-            ) : (
-              <div className="forge-stack modular-canvas__stack">
-                {(Object.keys(SKILL_ABILITY_MAP) as SkillKey[]).map((sk) => {
-                  const val = sheet.skills[sk].final;
-                  return (
-                    <div key={sk} className="forge-list-row">
-                      <span className="text-md">
-                        {sk} <span className="forge-muted">({SKILL_ABILITY_MAP[sk].toUpperCase()})</span>
-                      </span>
-                      <button
-                        type="button"
-                        className="btn tabular"
-                        onClick={() => onRollSkillCheck(sk)}
-                      >
-                        {val >= 0 ? `+${val}` : val}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        );
+        return sheetBlocks.skillsNode;
 
-      case 'conditions': {
-        const autoCond = resolveConditionRollMode(sheet.conditions, 'attack', undefined, rollMode);
-        return (
-          <div className="forge-stack">
-            <div className="forge-row wrap">
-              <select
-                aria-label="Condition selector"
-                className="forge-input flex-1"
-                value={condSelect}
-                onChange={(e) => setCondSelect(e.target.value)}
-              >
-                <option value="">Add condition…</option>
-                {STANDARD_CONDITIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn"
-                disabled={condSelect === ''}
-                onClick={() => {
-                  if (condSelect) onToggleCondition(condSelect);
-                }}
-              >
-                Toggle
-              </button>
-              <span className="badge tabular">Exh {sheet.exhaustion}</span>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => onSetExhaustion(Math.max(0, sheet.exhaustion - 1))}
-              >
-                -
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => onSetExhaustion(Math.min(6, sheet.exhaustion + 1))}
-              >
-                +
-              </button>
-            </div>
-            <div className="pill-row">
-              {sheet.conditions.length === 0 ? (
-                <span className="forge-muted text-md">No active conditions.</span>
-              ) : (
-                sheet.conditions.map((c) => (
-                  <button key={c} type="button" className="pill active" onClick={() => onToggleCondition(c)}>
-                    {c} ×
-                  </button>
-                ))
-              )}
-              {autoCond.reasons.length > 0 && (
-                <span className="badge modular-canvas__badge-4">
-                  {autoCond.reasons[0]}
-                </span>
-              )}
-            </div>
-          </div>
-        );
-      }
+      case 'conditions':
+        return <div className="forge-stack">{sheetBlocks.conditionsNode}</div>;
 
-      case 'buffs_actions': {
-        const nonSpellActions = allActivities.filter((a) => !isSpell(a));
-        return (
-          <div className="forge-stack">
-            <div className="pill-row">
-              {(['disadvantage', 'normal', 'advantage'] as RollMode[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`pill ${rollMode === m ? 'active' : ''}`}
-                  onClick={() => onChangeRollMode(m)}
-                >
-                  {m === 'disadvantage' ? 'DIS' : m === 'advantage' ? 'ADV' : 'FLAT'}
-                </button>
-              ))}
-              {concentrationNode}
-              <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
-              <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />
-              {flankingRule !== 'off' && (
-                <button
-                  type="button"
-                  className={`pill ${activeBuffs.flanking ? 'active' : ''}`}
-                  onClick={() => onToggleBuff('flanking')}
-                >
-                  Flank {flankingRule === 'advantage' ? '(ADV)' : '(+2)'}
-                </button>
-              )}
-              <RiderSpendButtons
-                key={sheet.id}
-                riders={buttons.riders}
-                slotsLeft={(lvl) => sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0}
-                onSpend={onSpendRider}
-                selectClassName="forge-input tabular modular-canvas__input-2"
-              />
-            </div>
-            <div className="forge-stack">
-              {nonSpellActions.length === 0 ? (
-                <div className="forge-muted text-md">No weapon/class actions yet.</div>
-              ) : (
-                nonSpellActions.map(renderActivityCompact)
-              )}
-            </div>
-          </div>
-        );
-      }
+      case 'buffs_actions':
+        return sheetBlocks.actionsNode;
 
       case 'pinned_favorites': {
         const pinned = allActivities.filter((a) => pinnedIds.includes(a.id));
@@ -588,66 +272,9 @@ export function ModularCanvas({
         );
       }
 
-      case 'spells': {
-        const slotPools = sheet.resources
-          .map((r) => {
-            const m = r.id.match(/^spell_slot_(\d+)$/);
-            return m?.[1] ? { lvl: Number.parseInt(m[1], 10), pool: r } : null;
-          })
-          .filter((x): x is { lvl: number; pool: ResolvedCharacterSheet['resources'][number] } => x !== null && x.pool.max > 0);
-        const spellActs = allActivities.filter(isSpell);
-        return (
-          <div className="forge-stack">
-            <div className="forge-row-between wrap gap-2">
-              <div className="pill-row tabular">
-                <span className="badge" title={spellDcLabel(sheet.spellcasting).title || undefined}>Save DC {spellDcLabel(sheet.spellcasting).text}</span>
-                <span className="badge">Atk +{sheet.spellcasting.attackBonus.final}</span>
-              </div>
-              {onOpenCompendium && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary modular-canvas__btn-2"
-                  onClick={() => onOpenCompendium('spell')}
-                >
-                  + Add Spell
-                </button>
-              )}
-            </div>
-            {slotPools.length > 0 && (
-              <div className="forge-row wrap gap-3">
-                {slotPools.map(({ lvl, pool }) => (
-                  <div key={pool.id} className="forge-row modular-canvas__row">
-                    <span className="muted-label tabular">L{lvl}</span>
-                    {Array.from({ length: pool.max }).map((_, i) => {
-                      const filled = i < pool.current;
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          className={`pill ${filled ? 'active' : ''}`}
-                          style={{ padding: '1px 5px', fontSize: 10 }}
-                          aria-pressed={filled}
-                          aria-label={`${pool.name} ${i + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
-                          onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
-                        >
-                          {filled ? '●' : '○'}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="forge-stack">
-              {spellActs.length === 0 ? (
-                <div className="forge-muted text-md">No prepared spells.</div>
-              ) : (
-                spellActs.map(renderActivityCompact)
-              )}
-            </div>
-          </div>
-        );
-      }
+      case 'spells':
+        return sheetBlocks.spellsNode;
+
 
       case 'inventory': {
         return (
@@ -690,20 +317,9 @@ export function ModularCanvas({
         );
       }
 
-      case 'features_notes': {
-        const feats = rawChar.items.filter((i) => i.category === 'feature' || i.category === 'feat');
-        return (
-          <div className="forge-stack">
-            {feats.map((f) => (
-              <div key={f.id} className="subpanel modular-canvas__subpanel-2">
-                <strong className="text-md">{f.name}</strong>
-                {f.entries[0] && <div className="forge-muted text-sm">{f.entries[0]}</div>}
-              </div>
-            ))}
-            {rawChar.notes?.bio && <div className="forge-muted text-sm">{rawChar.notes.bio}</div>}
-          </div>
-        );
-      }
+      case 'features_notes':
+        return sheetBlocks.featuresNode;
+
 
       case 'description':
         return <div className="modular-canvas__div-4">{descriptionNode}</div>;

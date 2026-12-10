@@ -16,6 +16,8 @@ export interface HpBlockProps {
   onRollInitiative: () => void;
   onSpendHitDie: () => void;
   onUpdateSenses?: (patch: { darkvision?: number; blindsight?: number; tremorsense?: number; truesight?: number }) => void;
+  /** Spell effects that change AC (Shield of Faith...), shown under the stat tiles in the Modular widget. */
+  acEffectNotes?: string[];
   onUpdateSpeeds?: (patch: { walk?: number; fly?: number; swim?: number; climb?: number; burrow?: number }) => void;
 }
 
@@ -42,6 +44,7 @@ export function HpBlock({
   onSpendHitDie,
   onUpdateSenses,
   onUpdateSpeeds,
+  acEffectNotes,
 }: HpBlockProps) {
   const [inspectAc, setInspectAc] = useState(false);
   const [inspectSenses, setInspectSenses] = useState(false);
@@ -159,6 +162,14 @@ export function HpBlock({
               : `+${sheet.proficiencyBonus.final}`}
           </span>
         </div>
+      </div>
+    )}
+
+    {layoutVariant === 'modular' && acEffectNotes && acEffectNotes.length > 0 && (
+      <div className="pill-row mt-2">
+        {acEffectNotes.map((n) => (
+          <span key={n} className="ac-effect-note" data-ac-effect={n}>{n}</span>
+        ))}
       </div>
     )}
 

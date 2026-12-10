@@ -1,9 +1,18 @@
 import { Suspense } from 'react';
 import { classButtonsFor } from '../../engine/class-buttons';
+import { activeSpellEffectNotes } from '../../engine/spell-effects';
 import { makePrintRequest } from '../../engine/print-model';
 import { isHiddenPseudoPack } from '../../engine/table-tools';
-import { VitalsColumn } from '../VitalsColumn';
+import { VitalsColumn, type VitalsColumnProps } from '../VitalsColumn';
 import { ActionEconomyBoard } from '../ActionEconomyBoard';
+import { HpBlock } from '../sheet/HpBlock';
+import { RestBlock } from '../sheet/RestBlock';
+import { ConditionsBlock } from '../sheet/ConditionsBlock';
+import { AbilitiesBlock } from '../sheet/AbilitiesBlock';
+import { ResourcesBlock } from '../sheet/ResourcesBlock';
+import { SkillsBlock } from '../sheet/SkillsBlock';
+import { FeaturesBlock } from '../sheet/FeaturesBlock';
+import { ActionsPanel, SpellsPanel, type SheetBoardProps } from '../sheet/SheetPanels';
 import { CharacterDescriptionPanel } from '../CharacterDescriptionPanel';
 import { CompanionsPanel } from '../CompanionsPanel';
 import { MacroBar } from '../MacroBar';
@@ -58,33 +67,32 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   const triggerActivity = (act: TriggerArgs[0], slot: TriggerArgs[1], ritual: TriggerArgs[2]) =>
     store.triggerActivity(act, slot, ritual, selectedTargetIds);
 
-  const vitalsNode = (
-    <VitalsColumn
-      sheet={store.resolvedSheet}
-      layoutVariant={uiMode}
-      canWildShape={classButtonsFor(store.rawChar).wildShape}
-      onAdjustHp={store.adjustHp}
-      onSetTempHp={store.setTempHp}
-      onSetExhaustion={store.setExhaustion}
-      onUpdateDeathSaves={store.updateDeathSaves}
-      onRollDeathSave={store.rollDeathSave}
-      onToggleInspiration={store.toggleInspiration}
-      onToggleDefense={store.toggleDefense}
-      onEnterWildShape={store.enterWildShape}
-      onRevertWildShape={store.revertWildShape}
-      onAdjustResource={store.adjustResourcePool}
-      onAddResource={store.addCustomResourcePool}
-      onSetAcOverride={(val) => store.setStatOverride('ac', val)}
-      onRollInitiative={store.rollCharacterInitiative}
-      onToggleCondition={store.toggleCondition}
-      onTakeRest={store.takeRest}
-      onOpenShortRest={() => setShortRestOpen(true)}
-      onSpendHitDie={store.spendHitDie}
-      onUpdateSenses={store.updateSenses}
-      onUpdateSpeeds={store.updateSpeeds}
-      onRollCheck={store.rollCheck}
-    />
-  );
+  // One prop set for the Classic / Unified column and for the Modular widgets below.
+  const vitalsProps: Omit<VitalsColumnProps, 'layoutVariant'> = {
+    sheet: store.resolvedSheet,
+    canWildShape: classButtonsFor(store.rawChar).wildShape,
+    onAdjustHp: store.adjustHp,
+    onSetTempHp: store.setTempHp,
+    onSetExhaustion: store.setExhaustion,
+    onUpdateDeathSaves: store.updateDeathSaves,
+    onRollDeathSave: store.rollDeathSave,
+    onToggleInspiration: store.toggleInspiration,
+    onToggleDefense: store.toggleDefense,
+    onEnterWildShape: store.enterWildShape,
+    onRevertWildShape: store.revertWildShape,
+    onAdjustResource: store.adjustResourcePool,
+    onAddResource: store.addCustomResourcePool,
+    onSetAcOverride: (val) => store.setStatOverride('ac', val),
+    onRollInitiative: store.rollCharacterInitiative,
+    onToggleCondition: store.toggleCondition,
+    onTakeRest: store.takeRest,
+    onOpenShortRest: () => setShortRestOpen(true),
+    onSpendHitDie: store.spendHitDie,
+    onUpdateSenses: store.updateSenses,
+    onUpdateSpeeds: store.updateSpeeds,
+    onRollCheck: store.rollCheck,
+  };
+  const vitalsNode = <VitalsColumn {...vitalsProps} layoutVariant={uiMode} />;
 
   const descriptionNode = (
     <CharacterDescriptionPanel
@@ -147,56 +155,86 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     />
   );
 
-  const actionBoardNode = (
-    <ActionEconomyBoard
-      macroNode={macroNode}
-      concentrationNode={concentrationChipNode}
-      descriptionNode={descriptionNode}
-      companionsNode={companionsNode}
-      sheet={store.resolvedSheet}
-      rawChar={store.rawChar}
-      layoutVariant={uiMode}
-      rollMode={store.rollMode}
-      onChangeRollMode={store.setRollMode}
-      onTriggerActivity={triggerActivity}
-      onRollInlineExpression={store.rollInlineExpression}
-      onToggleEquipped={store.toggleItemEquipped}
-      onTogglePrepared={store.toggleItemPrepared}
-      onToggleAttuned={store.toggleItemAttuned}
-      onAdjustResource={store.adjustResourcePool}
-      onOpenGearDrawer={() => setGearOpen(true)}
-      onOpenBuilderDrawer={() => setBuilderOpen(true)}
-      activeBuffs={store.activeBuffs}
-      activeEffects={store.encounter.activeEffects}
-      flankingRule={store.houseRules.flankingRule}
-      onLog={store.appendLog}
-      onToggleBuff={store.toggleBuff}
-      onDash={() => store.dashCombatant()}
-      activeRiders={store.activeRiders}
-      onToggleRider={store.toggleRider}
-      onToggleSpellEffect={store.toggleSpellEffect}
-      onSpendRider={store.spendRider}
-      onRollCheck={store.rollCheck}
-      campaign={store.campaign}
-      onUpdateQuantity={store.updateItemQuantity}
-      onUpdateContainer={store.updateItemContainer}
-      onUpdateCurrency={store.updateCurrency}
-      onSimplifyCurrency={store.simplifyCurrency}
-      onDepositToPartyStash={store.depositItemToPartyStash}
-      onClaimPartyStashItem={store.claimPartyStashItem}
-      onAddPartyStashItem={store.addPartyStashItem}
-      onInspectItem={(itemId) => {
-        setInspectedItemId(itemId);
-        setRightTab('inspector');
-        if (uiMode === 'classic') setShowClassicCombat(true);
-      }}
-      onOpenCompendium={(cat) => {
-        setPaletteInitialCat(cat);
-        setPaletteInitialRuleset('all');
-        setPaletteOpen(true);
-      }}
-    />
-  );
+  const boardProps: SheetBoardProps = {
+    macroNode,
+    concentrationNode: concentrationChipNode,
+    descriptionNode,
+    companionsNode,
+    sheet: store.resolvedSheet,
+    rawChar: store.rawChar,
+    rollMode: store.rollMode,
+    onChangeRollMode: store.setRollMode,
+    onTriggerActivity: triggerActivity,
+    onRollInlineExpression: store.rollInlineExpression,
+    onToggleEquipped: store.toggleItemEquipped,
+    onTogglePrepared: store.toggleItemPrepared,
+    onToggleAttuned: store.toggleItemAttuned,
+    onAdjustResource: store.adjustResourcePool,
+    onOpenGearDrawer: () => setGearOpen(true),
+    onOpenBuilderDrawer: () => setBuilderOpen(true),
+    activeBuffs: store.activeBuffs,
+    activeEffects: store.encounter.activeEffects,
+    flankingRule: store.houseRules.flankingRule,
+    onLog: store.appendLog,
+    onToggleBuff: store.toggleBuff,
+    onDash: () => store.dashCombatant(),
+    activeRiders: store.activeRiders,
+    onToggleRider: store.toggleRider,
+    onToggleSpellEffect: store.toggleSpellEffect,
+    onSpendRider: store.spendRider,
+    onRollCheck: store.rollCheck,
+    campaign: store.campaign,
+    onUpdateQuantity: store.updateItemQuantity,
+    onUpdateContainer: store.updateItemContainer,
+    onUpdateCurrency: store.updateCurrency,
+    onSimplifyCurrency: store.simplifyCurrency,
+    onDepositToPartyStash: store.depositItemToPartyStash,
+    onClaimPartyStashItem: store.claimPartyStashItem,
+    onAddPartyStashItem: store.addPartyStashItem,
+    onInspectItem: (itemId) => {
+      setInspectedItemId(itemId);
+      setRightTab('inspector');
+      if (uiMode === 'classic') setShowClassicCombat(true);
+    },
+    onOpenCompendium: (cat) => {
+      setPaletteInitialCat(cat);
+      setPaletteInitialRuleset('all');
+      setPaletteOpen(true);
+    },
+  };
+  const actionBoardNode = <ActionEconomyBoard {...boardProps} layoutVariant={uiMode} />;
+
+  // The same blocks, one node each, for the Modular Grid widgets (and the Unified battlemap view).
+  // They draw the "modular" flavour: compact where Classic is roomy. Modular has no inspector pane, so no onInspectItem.
+  const modularBoardProps: SheetBoardProps = { ...boardProps, onInspectItem: undefined };
+  const sheetBlocks = {
+    hpNode: <HpBlock {...vitalsProps} layoutVariant="modular" acEffectNotes={activeSpellEffectNotes(store.rawChar.items)} />,
+    restNode: (
+      <RestBlock onTakeRest={vitalsProps.onTakeRest} onOpenShortRest={vitalsProps.onOpenShortRest} onSpendHitDie={vitalsProps.onSpendHitDie} />
+    ),
+    conditionsNode: <ConditionsBlock {...vitalsProps} />,
+    abilitiesNode: <AbilitiesBlock sheet={vitalsProps.sheet} onRollCheck={vitalsProps.onRollCheck} />,
+    skillsNode: <SkillsBlock sheet={vitalsProps.sheet} layoutVariant="modular" onRollCheck={vitalsProps.onRollCheck} />,
+    resourcesNode: (
+      <ResourcesBlock
+        sheet={vitalsProps.sheet}
+        layoutVariant="modular"
+        onAdjustResource={vitalsProps.onAdjustResource}
+        onAddResource={vitalsProps.onAddResource}
+      />
+    ),
+    actionsNode: <ActionsPanel {...modularBoardProps} />,
+    spellsNode: <SpellsPanel {...modularBoardProps} />,
+    featuresNode: (
+      <FeaturesBlock
+        sheet={boardProps.sheet}
+        rawChar={boardProps.rawChar}
+        onRollCheck={boardProps.onRollCheck}
+        onRollInlineExpression={boardProps.onRollInlineExpression}
+        onOpenBuilderDrawer={boardProps.onOpenBuilderDrawer}
+      />
+    ),
+  };
 
   const combatDrawerNode = (
     <SummonCombatDrawer
@@ -474,6 +512,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     concentrationChipNode,
     tableToolsNode,
     actionBoardNode,
+    sheetBlocks,
     combatDrawerNode,
     rightSlotNode,
     turnStripNode,

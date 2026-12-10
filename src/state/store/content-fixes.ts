@@ -90,12 +90,15 @@ export function useContentFixActions(core: StoreCore) {
   const deleteFix = useCallback(
     async (fixId: string, role: TableRole): Promise<boolean> => {
       if (role !== 'dm') return false;
+      const gone = contentFixes.find((f) => f.id === fixId);
       await deleteContentFix(fixId);
       setContentFixes((prev) => prev.filter((f) => f.id !== fixId));
       appendLog('Fix removed (entry is back to the original).', 'info');
+      // the fix lives in its own table, not in the sheet history: Undo puts the same row back
+      pushToast('Fix removed.', 'info', gone ? () => void putFix(gone) : undefined);
       return true;
     },
-    [setContentFixes, appendLog]
+    [contentFixes, setContentFixes, appendLog, pushToast, putFix]
   );
 
   const exportContentFixes = useCallback(

@@ -401,7 +401,7 @@ export function SettingsModal({
             <div className="forge-section-label">INITIATIVE ALERT SOUND (OPTIONAL)</div>
           </div>
           <div className="forge-muted text-md">
-            Optional audio URL (<code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>) played on all connected players&apos; browsers when the DM clicks <strong>Start! (Roll Init)</strong>. Leave blank to use the built-in horn fanfare.
+            Optional audio URL (<code>.mp3</code>, <code>.wav</code>, <code>.ogg</code>) played on all connected players&apos; browsers when the DM clicks <strong>Start combat</strong>. Leave blank to use the built-in horn fanfare.
           </div>
           <div className="forge-row gap-2 wrap">
             <input

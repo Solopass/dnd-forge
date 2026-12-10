@@ -22,6 +22,7 @@ export function useBattlemapActions(core: StoreCore) {
     setScenes,
     scenes,
     setActivePings,
+    pushToast,
   } = core;
 
   const moveCombatantToken = useCallback(
@@ -34,7 +35,11 @@ export function useBattlemapActions(core: StoreCore) {
           combatantId === claimedTokenId ||
           combatantId === rawChar.id ||
           (target?.kind === 'pc' && target.name.trim().toLowerCase() === rawChar.name.trim().toLowerCase());
-        if (!isOwned) return;
+        if (!isOwned) {
+          // a refused drag used to do nothing at all
+          pushToast('You can only move your own token.', 'warn');
+          return;
+        }
         if (session) {
           session.broadcast({
             type: 'token_move',
@@ -72,7 +77,7 @@ export function useBattlemapActions(core: StoreCore) {
         };
       });
     },
-    [persistEncounter, liveStatus.role, liveSessionRef, claimedTokenId, rawChar.id, rawChar.name, encounter.combatants]
+    [persistEncounter, liveStatus.role, liveSessionRef, claimedTokenId, rawChar.id, rawChar.name, encounter.combatants, pushToast]
   );
 
   /** DM only: moves several tokens in one persist, so it is one undo step. A player session ignores it. */

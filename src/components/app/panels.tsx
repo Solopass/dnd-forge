@@ -38,6 +38,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     selectedTargetIds,
     setSelectedTargetIds,
     setPlayerView,
+    dmSection,
+    setDmSection,
     setInspectedCombatantId,
     rightTab,
     setRightTab,
@@ -207,7 +209,9 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onDuplicateEncounter={store.duplicateEncounter}
       onDeleteEncounter={store.deleteEncounter}
       onAddPartyToEncounter={store.addPartyToEncounter}
-      onOpenBattlemap={() => (uiMode === 'unified' ? setUnifiedView('vtt') : setBattlemapOpen(true))}
+      onOpenBattlemap={() =>
+        !isPlayerRole ? setDmSection('battlemap') : uiMode === 'unified' ? setUnifiedView('vtt') : setBattlemapOpen(true)
+      }
       onNextTurn={store.stepCombatTurn}
       onResetEncounter={store.resetEncounter}
       onAdjustCombatantHp={store.adjustCombatantHp}
@@ -224,7 +228,6 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
           ? store.endMyTurn
           : undefined
       }
-      onTogglePlayerView={() => setPlayerView((v) => !v)}
       onRollAllInitiative={store.rollAllInitiative}
       onInspectCombatant={setInspectedCombatantId}
       onToggleCombatantHidden={store.toggleCombatantHidden}
@@ -245,11 +248,11 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onTargetAttack={store.targetAttackCombatants}
       onTargetSave={store.targetSaveCombatants}
       onOpenEncounterBuilder={() => setEncounterBuilderOpen(true)}
-      onStartEncounterAlert={store.startEncounterAlert}
+      onStartCombat={store.startCombat}
       aiProposals={store.aiProposals}
       onDecideAiProposal={store.decideAiProposal}
       compendiumMonsters={store.effectiveCompendium.filter((e) => e.category === 'monster' && Boolean(e.monsterMeta))}
-      hideBattlemapButton={uiMode === 'unified' && unifiedView === 'vtt'}
+      hideBattlemapButton={isPlayerRole ? uiMode === 'unified' && unifiedView === 'vtt' : dmSection === 'battlemap'}
       onAddMonster={store.addMonsterToEncounter}
       onSpawnMonster={store.spawnMonsterFromCompendium}
     />
@@ -359,7 +362,6 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onSetCombatantDarkvision: store.setCombatantDarkvision,
     onClearTerrain: store.clearTerrain,
     onUpdateMapSettings: store.updateEncounterMapSettings,
-    onNextTurn: store.stepCombatTurn,
     dmTools: !isPlayerRole,
     scenes: store.scenes,
     onSaveScene: store.saveCurrentMapAsScene,

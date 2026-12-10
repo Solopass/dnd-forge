@@ -171,6 +171,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     startupDone: core.startupDone,
     initiativeAlert: core.initiativeAlert,
     startEncounterAlert: combat.startEncounterAlert,
+    startCombat: combat.startCombat,
     dismissInitiativeAlert: combat.dismissInitiativeAlert,
     toasts: core.toasts,
     dismissToast: core.dismissToast,

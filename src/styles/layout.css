@@ -1294,7 +1294,8 @@ button.stat-tile:hover {
 .toast-card[popover] {
   position: fixed;
   inset: auto;
-  top: 56px;
+  /* bottom right: a toast must never sit on a banner's buttons at the top */
+  bottom: 72px;
   right: 14px;
   margin: 0;
   max-width: min(360px, 90dvw);
@@ -1312,7 +1313,7 @@ button.stat-tile:hover {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   font-size: 12px;
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(6px);
   transition: opacity 150ms ease, transform 150ms ease, display 150ms ease;
   transition-behavior: allow-discrete;
 }
@@ -1324,11 +1325,11 @@ button.stat-tile:hover {
 }
 
 .toast-card[popover]:nth-of-type(2) {
-  top: 112px;
+  bottom: 128px;
 }
 
 .toast-card[popover]:nth-of-type(3) {
-  top: 168px;
+  bottom: 184px;
 }
 
 .toast-card.toast-crit {
@@ -2165,5 +2166,22 @@ h1.topbar-brand-badge {
   /* with the rows wrapped the log would push the sheet off the screen: it scrolls inside its own box */
   .status-console-log {
     max-block-size: 160px;
+  }
+}
+
+/* Layout switch: pills on wide screens, one select at <= 1440px so the header stays on one row. */
+.topbar-layout-select {
+  display: none;
+  inline-size: auto;
+  max-inline-size: 220px;
+}
+
+@media (max-width: 1440px) {
+  .topbar-layout-select {
+    display: inline-block;
+  }
+
+  .mode-switcher--layout {
+    display: none;
   }
 }

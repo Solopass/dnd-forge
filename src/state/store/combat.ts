@@ -1029,7 +1029,31 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     }
   }, [rawChar.name, encounter.name, appendLog]);
 
+  /** One button: alert the players, roll monsters/NPCs and PCs with no connected seat; seated players roll their own. */
+  const startCombat = useCallback(() => {
+    const seatedIds = new Set(
+      (liveSessionRef.current?.getState().peers ?? [])
+        .filter((p) => p.status !== 'lost' && p.claimedTokenId)
+        .map((p) => p.claimedTokenId as string)
+    );
+    persistEncounter((prev) => ({
+      ...prev,
+      round: 1,
+      activeTurnIndex: 0,
+      initiativeRolled: true,
+      combatants: rollAllInitiativeOrder(prev.combatants, undefined, houseRules.surpriseRule, seatedIds),
+    }));
+    appendLog(
+      seatedIds.size > 0
+        ? 'Combat started: monsters and PCs without a seat rolled; seated players roll their own.'
+        : 'Combat started: initiative rolled for everyone.',
+      'roll'
+    );
+    startEncounterAlert();
+  }, [houseRules.surpriseRule, persistEncounter, appendLog, liveSessionRef, startEncounterAlert]);
+
   return {
+    startCombat,
     addMonsterToEncounter,
     spawnMonsterFromCompendium,
     stepCombatTurn,

@@ -64,6 +64,14 @@ export function DmLayout({ store, ui, panels }: AppLayoutProps) {
                 <span>HP {resolved.hp.current}/{resolved.hp.max}</span>
                 <span>PP {resolved.passivePerception}</span>
               </div>
+              {(() => {
+                const conds = store.encounter.combatants.find((c) => c.id === pc.id || c.characterId === pc.id)?.conditions ?? [];
+                return conds.length > 0 ? (
+                  <div className="dm-party-mini-card__conds text-sm" aria-label={`${pc.name} conditions`}>
+                    {conds.join(', ')}
+                  </div>
+                ) : null;
+              })()}
               <button
                 type="button"
                 className="btn"

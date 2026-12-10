@@ -26,8 +26,15 @@ export function findSourceEntity(item: CompendiumEntity, byId: ReadonlyMap<strin
   return entityId ? byId.get(entityId) : undefined;
 }
 
+/**
+ * Entries the character builder rewrites for the character's level when it makes the copy (Sneak Attack dice).
+ * The compendium entry is the generic one, so the difference is by design and never an "update".
+ */
+const LEVEL_SCALED_ENTRY_IDS = new Set(['srd-feat-sneak-attack']);
+
 /** Field-level differences between a sheet copy and its source (empty when they match). */
 export function diffSheetItem(item: CompendiumEntity, source: CompendiumEntity): FieldChange[] {
+  if (LEVEL_SCALED_ENTRY_IDS.has(source.id)) return [];
   return diffEntities(item, source).filter((c) => !IGNORED_PATHS.has(c.path));
 }
 

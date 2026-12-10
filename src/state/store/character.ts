@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { ClassLevel, RawCharacterState, WildShapeForm } from '../../types/character';
 import { CombatEncounterState } from '../../types/combat';
 import { CompendiumEntity } from '../../types/compendium';
@@ -28,6 +28,8 @@ import type { LevelUpPlanInput } from './types';
 import type { StoreCore } from './core';
 
 export function useCharacterActions(core: StoreCore) {
+  // when the Short Rest dialog last spent hit dice: its own healing toast already said what the rest gave
+  const hitDiceSpentAtRef = useRef(0);
   const {
     characterList,
     setRawChar,
@@ -605,7 +607,9 @@ export function useCharacterActions(core: StoreCore) {
       const summary = summarizeRest(curChar, nextChar, restType);
       const label = restType === 'long_rest' ? 'Completed Long Rest' : 'Completed Short Rest';
       appendLog(`${label}: ${summary.lines.length > 0 ? summary.lines.join(' · ') : 'nothing to regain'}.`, 'info');
-      pushUndoToast(summary.headline);
+      // hit dice spent a moment ago already toasted the healing: do not add "nothing to regain" on top of it
+      const justHealed = restType === 'short_rest' && summary.lines.length === 0 && Date.now() - hitDiceSpentAtRef.current < 5000;
+      if (!justHealed) pushUndoToast(summary.headline);
     },
     [rawChar, rawCharRef, persistCharacter, persistEncounter, appendLog, pushUndoToast]
   );
@@ -663,6 +667,7 @@ export function useCharacterActions(core: StoreCore) {
         rolls.push(val);
         totalHealed += val;
       }
+      hitDiceSpentAtRef.current = Date.now();
       const nextCurrent = Math.min(curChar.hp.max, curChar.hp.current + totalHealed);
       persistCharacter((prev) => ({
         ...prev,

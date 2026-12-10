@@ -290,6 +290,7 @@ describe('useSheetStore characterization', () => {
         "spendHitDie",
         "spendRider",
         "startAutoDm",
+        "startCombat",
         "startEncounterAlert",
         "startSession",
         "startupDone",
@@ -708,6 +709,19 @@ it('a passed CON save from the sheet clears the concentration banner; a failed o
     expect([...inits].sort((a, b) => b - a)).toEqual(inits);
     expect(enc.combatants.find((c) => c.name === 'Goblin')?.initiative).toBe(12);
     expect(enc.combatants.find((c) => c.id === 'char-armorer-01')?.initiative).toBe(13);
+  });
+
+  it('startCombat is one click: rolls monsters and seatless PCs, marks the fight started and raises the alert', async () => {
+    const h = await setup();
+    act(() => h.result.current.addMonsterToEncounter('Goblin', 15, 7, 1));
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // d20 = 11
+    act(() => h.result.current.startCombat());
+    const enc = h.result.current.encounter;
+    expect(enc.initiativeRolled).toBe(true);
+    expect(enc.round).toBe(1);
+    expect(enc.combatants.find((c) => c.name === 'Goblin')?.initiative).toBe(12);
+    expect(enc.combatants.find((c) => c.id === 'char-armorer-01')?.initiative).toBe(13); // no connected seat: rolled for them
+    expect(h.result.current.initiativeAlert?.encounterName).toBe(enc.name);
   });
 
   it('initiativeRolled marks the start of the fight: set by rollAllInitiative, cleared by resetEncounter', async () => {

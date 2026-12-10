@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CompendiumEntity } from '../../types/compendium';
+import { buildCharacterFromPreset, CLASS_DEFINITIONS } from '../classes';
+import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
+import { loadCustomRepoEntities } from '../custom-content-loader';
 import { applySheetRefresh, computeSheetUpdates, refreshSheetItem } from '../sheet-refresh';
 
 const entry = (over: Partial<CompendiumEntity> = {}): CompendiumEntity => ({
@@ -70,5 +73,17 @@ describe('sheet item refresh', () => {
     const all = applySheetRefresh([a, b, handmade], [e1, e2]);
     expect(all.refreshed).toEqual([a.id, b.id]);
     expect(all.items[2]).toBe(handmade);
+  });
+
+  it('a freshly built preset character has nothing to update, in both rulesets', async () => {
+    const compendium = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...(await loadCustomRepoEntities())];
+    for (const ruleset of ['2014', '2024'] as const) {
+      for (const def of CLASS_DEFINITIONS) {
+        for (const level of [1, 5]) {
+          const raw = buildCharacterFromPreset({ id: 'fresh', name: 'Fresh', className: def.className, level, speciesName: 'Human', backgroundName: 'Soldier', ruleset });
+          expect(computeSheetUpdates(raw.items, compendium), `${ruleset} ${def.className} L${level}`).toEqual([]);
+        }
+      }
+    }
   });
 });

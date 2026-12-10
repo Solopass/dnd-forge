@@ -21,6 +21,10 @@ export function AppBanners({ store, ui }: AppSectionProps) {
     charLevel,
     classSummary,
   } = ui;
+  // the alert is for players, and it goes away once my own token has an initiative in this fight
+  const myId = store.claimedTokenId ?? store.rawChar.id;
+  const myCombatant = store.encounter.combatants.find((c) => c.id === myId);
+  const myInitiativeRolled = Boolean(store.encounter.initiativeRolled && myCombatant && myCombatant.initiative !== 0);
   return (
     <>
       <BackupBanner store={store} />
@@ -166,24 +170,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
         </div>
       )}
 
-      {!isPlayerRole && store.encounter.combatants.some((c) => c.kind === 'pc') && (
-        <div
-          className="subpanel forge-row app-banner-strip"
-          aria-label="DM Party Live Status Strip"
-        >
-          <span className="muted-label">PARTY VITALS</span>
-          {store.encounter.combatants
-            .filter((c) => c.kind === 'pc')
-            .map((pc) => (
-              <span key={pc.id} className="badge tabular">
-                <strong>{pc.name}</strong> • HP {pc.hp.current}/{pc.hp.max} • AC {pc.ac}
-                {pc.conditions.length > 0 ? ` • ${pc.conditions.join(', ')}` : ''}
-              </span>
-            ))}
-        </div>
-      )}
-
-      {store.initiativeAlert && (
+      {isPlayerRole && store.initiativeAlert && !myInitiativeRolled && (
         <div
           className="subpanel forge-row-between initiative-alert-banner app-banner-strip--alert"
           role="alert"

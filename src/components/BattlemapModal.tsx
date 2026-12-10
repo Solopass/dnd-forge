@@ -56,7 +56,6 @@ interface BattlemapModalProps {
   onSetCombatantDarkvision?: (combatantId: string, feet: number) => void;
   onClearTerrain: () => void;
   onUpdateMapSettings: (patch: Partial<NonNullable<CombatEncounterState['map']>>) => void;
-  onNextTurn: () => void;
   scenes?: BattlemapScene[];
   onSaveScene?: (name: string) => void;
   onLoadScene?: (sceneId: string) => void;
@@ -163,7 +162,6 @@ export function BattlemapModal({
   onSetCombatantDarkvision,
   onClearTerrain,
   onUpdateMapSettings,
-  onNextTurn,
   scenes = [],
   onSaveScene,
   onLoadScene,
@@ -1498,12 +1496,14 @@ export function BattlemapModal({
     return svgGrid;
   }
 
+  // the DM does not play the active character on the map: the attack picker is for players
+  const showActionPicker = resolvedActions.length > 0 && !dmTools;
   const fullVttContent = (
     <div className="forge-stack">
-      {!(resolvedActions.length > 0 || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
-      {(resolvedActions.length > 0 || draftAoE) && (
+      {!(showActionPicker || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
+      {(showActionPicker || draftAoE) && (
         <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
-          {resolvedActions.length > 0 && (
+          {showActionPicker && (
             <div className="forge-row wrap gap-2">
               <select
                 aria-label="Choose attack or spell on battlemap"
@@ -1791,11 +1791,6 @@ export function BattlemapModal({
           )}
         </div>
 
-        {dmTools && (
-          <button type="button" className="btn btn-primary" onClick={onNextTurn}>
-            Next Turn (Rnd {encounter.round})
-          </button>
-        )}
       </div>
 
       <div className="forge-row-between wrap gap-2">
@@ -1809,7 +1804,7 @@ export function BattlemapModal({
             onClick={onTogglePlayerView}
           >
             <EyeIcon size={13} />
-            {playerView ? 'Player View ON' : 'Player View OFF'}
+            Preview as player {playerView ? 'ON' : 'OFF'}
           </button>
           {onOpenPopOutPlayer && (
             <button type="button" className="btn" onClick={onOpenPopOutPlayer}>

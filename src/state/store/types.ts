@@ -49,6 +49,8 @@ export interface ToastMessage {
   tone: 'info' | 'roll' | 'crit' | 'warn';
   /** Set on a toast that offers Undo: the store's `undoToken` when it was made. The button shows only while they match. */
   undoToken?: number;
+  /** An Undo that is not a history step (a deleted content fix): the button always shows and runs this. */
+  undoAction?: () => void;
 }
 
 export interface LevelUpPlanInput {

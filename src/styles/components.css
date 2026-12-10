@@ -659,3 +659,13 @@
 .skip-link:focus {
   left: 8px;
 }
+
+.dm-party-mini-card__conds {
+  color: var(--accent-amber);
+  overflow-wrap: anywhere;
+}
+
+.macro-bar--empty {
+  display: flex;
+  justify-content: flex-end;
+}

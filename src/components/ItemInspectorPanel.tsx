@@ -198,7 +198,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
             className={`pill ${item.equipped ? 'active' : ''}`}
             onClick={() => onToggleEquipped(item.id)}
           >
-            {item.equipped ? 'Equipped' : 'Equip'}
+            {item.equipped ? 'Unequip' : 'Equip'}
           </button>
           {item.requiresAttunement && (
             <button

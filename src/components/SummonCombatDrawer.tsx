@@ -36,7 +36,6 @@ interface SummonDrawerProps {
   partyLevels: number[];
   pendingConcDc: number | null;
   playerView: boolean;
-  onTogglePlayerView: () => void;
   onSwitchEncounter: (id: string) => void;
   onCreateEncounter: (name: string) => Promise<void>;
   onDuplicateEncounter: () => Promise<void>;
@@ -67,7 +66,7 @@ interface SummonDrawerProps {
   onTargetAttack: (attackerName: string, targetIds: string[], act: Activity) => void;
   onTargetSave: (attackerName: string, targetIds: string[], act: Activity) => void;
   onOpenEncounterBuilder: () => void;
-  onStartEncounterAlert?: () => void;
+  onStartCombat?: () => void;
   /** Host: proposals from AI seats on Approve, waiting for the DM. */
   aiProposals?: AiProposalEntry[];
   onDecideAiProposal?: (proposalId: string, approved: boolean) => void;
@@ -108,7 +107,6 @@ export function SummonCombatDrawer({
   partyLevels,
   pendingConcDc,
   playerView,
-  onTogglePlayerView,
   onSwitchEncounter,
   onCreateEncounter,
   onDuplicateEncounter,
@@ -139,7 +137,7 @@ export function SummonCombatDrawer({
   onTargetAttack,
   onTargetSave,
   onOpenEncounterBuilder,
-  onStartEncounterAlert,
+  onStartCombat,
   aiProposals = [],
   onDecideAiProposal,
   editableCombatantId,
@@ -291,34 +289,21 @@ export function SummonCombatDrawer({
           <div className="forge-row wrap">
             {!isPlayerRole && (
               <>
-                {onStartEncounterAlert && (
+                {onStartCombat && (
                   <button
                     type="button"
                     className="btn btn-danger"
-                    onClick={onStartEncounterAlert}
-                    title="Flash Roll Initiative alert and play sound on all connected players' browsers"
+                    onClick={onStartCombat}
+                    title="Roll initiative for monsters and PCs without a connected player, and flash the Roll Initiative alert on connected players' browsers"
                   >
-                    Start! (Roll Init)
+                    Start combat
                   </button>
                 )}
                 <button type="button" className="btn" onClick={onAddPartyToEncounter} title="Drop all saved PCs into encounter">
                   + Party
                 </button>
-                <button type="button" className="btn" onClick={onRollAllInitiative} title="Roll 1d20 + DEX for all combatants">
-                  Roll All Init
-                </button>
-              </>
-            )}
-            {!isPlayerRole && (
-              <>
-                <button
-                  type="button"
-                  className={`pill ${playerView ? 'active' : ''}`}
-                  aria-pressed={playerView}
-                  onClick={onTogglePlayerView}
-                  title="Toggle Player View (hides monster HP and ambushers)"
-                >
-                  {playerView ? 'Player View' : 'DM View'}
+                <button type="button" className="btn btn-sm" onClick={onRollAllInitiative} title="Roll 1d20 + DEX again for every combatant (players included)">
+                  Reroll all
                 </button>
               </>
             )}
@@ -332,9 +317,11 @@ export function SummonCombatDrawer({
                 <button type="button" className="btn" onClick={onResetEncounter} title="Clear monsters/summons and reset to Round 1">
                   Reset
                 </button>
-                <button type="button" className="btn btn-primary" onClick={onNextTurn}>
-                  Next Turn
-                </button>
+                {!encounter.initiativeRolled && (
+                  <button type="button" className="btn btn-primary" onClick={onNextTurn}>
+                    Next Turn
+                  </button>
+                )}
               </>
             )}
             {isPlayerRole && onEndMyTurn && (
@@ -925,7 +912,7 @@ export function SummonCombatDrawer({
                           className="btn btn-primary tabular"
                           onClick={() => onTriggerCombatantActivity(node.name, act, selectedTargetIds)}
                         >
-                          {act.name} {act.attackBonusFormula ? `(${act.attackBonusFormula})` : ''}
+                          {act.name} {act.attackBonusFormula ? `(${/^\d+$/.test(act.attackBonusFormula.trim()) ? '+' : ''}${act.attackBonusFormula})` : ''}
                         </button>
                         {selectedTargetIds.length > 0 && (act.type === 'attack' || act.type === 'save') && (
                           <button

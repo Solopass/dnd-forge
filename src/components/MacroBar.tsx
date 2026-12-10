@@ -27,6 +27,23 @@ export function MacroBar({ macros, onRoll, onAdd, onRemove }: MacroBarProps) {
     } else setError(res.error);
   };
 
+  // no macros yet: just a small button, not an empty box
+  if (macros.length === 0 && !adding) {
+    return (
+      <div className="macro-bar macro-bar--empty">
+        <button
+          type="button"
+          className="btn btn-sm"
+          aria-expanded={false}
+          title="Add a macro for a roll you make often, like Sneak attack = 3d6"
+          onClick={() => setAdding(true)}
+        >
+          + Macro
+        </button>
+      </div>
+    );
+  }
+
   return (
     <section className="card macro-bar" aria-label="Macros">
       <div className="card-header forge-row-between">
@@ -36,7 +53,6 @@ export function MacroBar({ macros, onRoll, onAdd, onRemove }: MacroBarProps) {
         </button>
       </div>
       <div className="forge-row wrap gap-2">
-        {macros.length === 0 && !adding && <span className="forge-muted text-sm">Add a macro for a roll you make often, like Sneak attack = 3d6.</span>}
         {macros.map((m) => (
           <span key={m.id} className="macro-bar__chip">
             <button type="button" className="btn btn-sm" title={`Roll ${m.expr}`} onClick={() => onRoll(m.label, m.expr)}>

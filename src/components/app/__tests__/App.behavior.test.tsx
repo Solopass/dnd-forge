@@ -34,7 +34,7 @@ describe('Player view hides DM detail', () => {
       await screen.findByLabelText('Unified workspace navigation');
     });
     const panel = screen.getByLabelText('Encounter and Linked Summons');
-    for (const name of ['+ New', 'Dup', 'Del', 'Reset', 'Start! (Roll Init)', 'Roll All Init', '+ Party', '+ Add Creature', 'Builder / Forge', '+ Timer', 'Next Turn']) {
+    for (const name of ['+ New', 'Dup', 'Del', 'Reset', 'Start combat', 'Reroll all', '+ Party', '+ Add Creature', 'Builder / Forge', '+ Timer', 'Next Turn']) {
       expect(within(panel).queryByRole('button', { name }), name).toBeNull();
     }
     expect(within(panel).queryByLabelText('Active encounter')).toBeNull();

@@ -392,6 +392,10 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`;
     expect(appendFlatBonus('1d8 + -1', 2)).toBe('1d8 + 1');
     expect(appendFlatBonus('1d8 + -2', 1)).toBe('1d8 - 1');
     expect(appendFlatBonus('1d8 - 1', 1)).toBe('1d8');
+    // no stray space when the formula had no spaces around its flat bonus
+    expect(appendFlatBonus('1d8+3', 1)).toBe('1d8 + 4');
+    expect(appendFlatBonus('1d8+3', -4)).toBe('1d8 - 1');
+    expect(appendFlatBonus('1d8', 2)).toBe('1d8 + 2');
   });
 
   it('createBlankCharacter seeds auto_class_second_wind so syncClassResourcePools does not duplicate it', () => {

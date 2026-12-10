@@ -385,15 +385,14 @@ export function appendFlatBonus(formula: string, bonus: number): string {
     .replace(/-\s*\+/g, '- ')
     .replace(/-\s*-/g, '+ ')
     .trim();
-  if (/([+-])\s*(\d+)\s*$/.test(clean)) {
-    return clean
-      .replace(/([+-])\s*(\d+)\s*$/, (_m, signChar: string, numStr: string) => {
-        const current = (signChar === '-' ? -1 : 1) * Number.parseInt(numStr, 10);
-        const next = current + bonus;
-        if (next === 0) return '';
-        return next > 0 ? `+ ${next}` : `- ${Math.abs(next)}`;
-      })
-      .trim();
+  const tail = /([+-])\s*(\d+)\s*$/.exec(clean);
+  if (tail) {
+    const current = (tail[1] === '-' ? -1 : 1) * Number.parseInt(tail[2] ?? '0', 10);
+    const next = current + bonus;
+    const head = clean.slice(0, tail.index).trim();
+    if (next === 0) return head;
+    // always "head + n" with spaces, so "1d8+3" never turns into "1d8+ 4"
+    return `${head} ${next > 0 ? `+ ${next}` : `- ${Math.abs(next)}`}`.trim();
   }
   return `${clean} ${bonus > 0 ? `+ ${bonus}` : `- ${Math.abs(bonus)}`}`;
 }

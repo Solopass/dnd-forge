@@ -277,9 +277,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info') => {
+  const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info', undoAction?: () => void) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [{ id, text, tone }, ...prev.slice(0, 2)]);
+    setToasts((prev) => [{ id, text, tone, ...(undoAction ? { undoAction } : {}) }, ...prev.slice(0, 2)]);
   }, []);
 
   /**

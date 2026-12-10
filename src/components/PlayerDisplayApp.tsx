@@ -84,7 +84,6 @@ export function PlayerDisplayApp() {
               onSetTerrainCell={() => {}}
               onClearTerrain={() => {}}
               onUpdateMapSettings={() => {}}
-              onNextTurn={() => {}}
             />
           </Suspense>
         </section>

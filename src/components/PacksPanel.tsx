@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { InstalledPack } from '../types/pack';
 import { failureMessage, type TablePackSyncState } from '../engine/campaign-packs';
 
@@ -48,6 +48,16 @@ export function PacksPanel({ api }: { api: PackApi }) {
   const [message, setMessage] = useState('');
   const [updates, setUpdates] = useState<Record<string, PackUpdateState>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
+
+  // "Review the import preview" is stale once the import was confirmed, which changes the installed list
+  const packsKey = api.packs.map((p) => `${p.id}:${p.version}:${p.sha ?? ''}`).join('|');
+  const lastPacksKey = useRef(packsKey);
+  useEffect(() => {
+    if (lastPacksKey.current !== packsKey) {
+      lastPacksKey.current = packsKey;
+      setMessage('');
+    }
+  }, [packsKey]);
 
   const failedTable = (api.tableSync?.results ?? []).filter((r) => r.status === 'needs-access' || r.status === 'network' || r.status === 'error');
 

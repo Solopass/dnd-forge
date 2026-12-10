@@ -425,7 +425,6 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
                           onSetTerrainCell={noop}
                           onClearTerrain={noop}
                           onUpdateMapSettings={noop}
-                          onNextTurn={noop}
                         />
                       </Suspense>
                     ) : (

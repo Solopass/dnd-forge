@@ -297,7 +297,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                       className={`pill ${item.equipped ? 'active' : ''}`}
                       onClick={() => onToggleEquipped(item.id)}
                     >
-                      {item.equipped ? 'Eq' : 'Equip'}
+                      {item.equipped ? 'Unequip' : 'Equip'}
                     </button>
                     {item.requiresAttunement && (
                       <button

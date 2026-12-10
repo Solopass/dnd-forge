@@ -69,7 +69,7 @@ describe('App layouts render', () => {
     const { container } = await renderApp({ role: 'dm' }, async () => {
       await screen.findByLabelText('DM Studio navigation');
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Tactical Battlemap', pressed: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tactical Battlemap' }));
     await waitFor(() => expect(container.querySelector('.battlemap-scroll')).not.toBeNull());
     await settle(container);
     expect(normalize(container.innerHTML)).toMatchSnapshot();

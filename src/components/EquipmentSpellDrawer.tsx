@@ -195,7 +195,7 @@ export function EquipmentSpellDrawer({
                       className={`pill ${item.equipped ? 'active' : ''}`}
                       onClick={() => onToggleEquipped(item.id)}
                     >
-                      {item.equipped ? 'Equipped' : 'Stowed'}
+                      {item.equipped ? 'Unequip' : 'Equip'}
                     </button>
                   )}
 

@@ -57,9 +57,9 @@ function ToastItem({
     if (hovered || pausedRef.current) return;
     const timer = setTimeout(() => {
       onDismiss(toast.id);
-    }, toast.undoToken !== undefined ? 8000 : 5000); // an Undo offer stays a little longer
+    }, toast.undoToken !== undefined || toast.undoAction ? 8000 : 5000); // an Undo offer stays a little longer
     return () => clearTimeout(timer);
-  }, [toast.id, toast.undoToken, hovered, onDismiss]);
+  }, [toast.id, toast.undoToken, toast.undoAction, hovered, onDismiss]);
 
   return (
     <div
@@ -149,7 +149,7 @@ export function ToastStack({ toasts, suppressToasts, onDismiss, undoToken, onUnd
           toast={t}
           onDismiss={onDismiss}
           onFocusDismissNext={handleFocusDismissNext}
-          onUndo={onUndo && t.undoToken !== undefined && t.undoToken === undoToken ? onUndo : undefined}
+          onUndo={t.undoAction ?? (onUndo && t.undoToken !== undefined && t.undoToken === undoToken ? onUndo : undefined)}
         />
       ))}
     </div>

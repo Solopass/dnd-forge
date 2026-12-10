@@ -27,8 +27,6 @@ export function TopBar({ store, ui }: AppSectionProps) {
     uiMode,
     setUiMode,
     setShortcutsOpen,
-    dmSection,
-    setDmSection,
     isPlayerRole,
     setTableRolePersisted,
     setModularEnabled,
@@ -217,29 +215,28 @@ export function TopBar({ store, ui }: AppSectionProps) {
             Player
           </button>
         </div>
-        {!isPlayerRole ? (
-          <div className="mode-switcher" role="group" aria-label="DM Workspace View">
-            <button
-              type="button"
-              className={`mode-switcher-btn ${dmSection !== 'battlemap' ? 'active' : ''}`}
-              aria-pressed={dmSection !== 'battlemap'}
-              onClick={() => {
-                if (dmSection === 'battlemap') setDmSection('party');
-              }}
-            >
-              DM Studio
-            </button>
-            <button
-              type="button"
-              className={`mode-switcher-btn ${dmSection === 'battlemap' ? 'active' : ''}`}
-              aria-pressed={dmSection === 'battlemap'}
-              onClick={() => setDmSection('battlemap')}
-            >
-              Tactical Battlemap
-            </button>
-          </div>
-        ) : (
-          <div className="mode-switcher" role="group" aria-label="Interface layout mode">
+        {isPlayerRole && (
+          <select
+            className="forge-input topbar-layout-select"
+            aria-label="Interface layout"
+            value={modularMode ? 'modular' : uiMode}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === 'modular') {
+                setModularEnabled(true);
+              } else {
+                setModularEnabled(false);
+                setUiMode(v === 'unified' ? 'unified' : 'classic');
+              }
+            }}
+          >
+            <option value="classic">Layout: Beyond Classic</option>
+            <option value="unified">Layout: Unified Command</option>
+            <option value="modular">Layout: Modular Grid</option>
+          </select>
+        )}
+        {isPlayerRole && (
+          <div className="mode-switcher mode-switcher--layout" role="group" aria-label="Interface layout mode">
             <button
               type="button"
               className={`mode-switcher-btn ${!modularMode && uiMode === 'classic' ? 'active' : ''}`}

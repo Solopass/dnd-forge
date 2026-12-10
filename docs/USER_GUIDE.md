@@ -39,7 +39,7 @@ then open `http://127.0.0.1:5198` (the dev server listens on 127.0.0.1 only). Us
 - **Export Active Character (.json)** writes only the current character.
 - **Print / Save as PDF…** opens the Print dialog (section 11).
 
-**First start.** The built-in SRD content is loaded into the compendium. On the first start the app also tries to download the Free5e pack from GitHub (needs internet; it is marked done after one success, and if it fails it simply tries again on the next start, or you can press Sync Free5e in the Packs dialog).
+**First start.** The built-in SRD content is loaded into the compendium. On the first start the app also tries to download the Free5e pack from GitHub (needs internet; it is marked done after one success, and if it fails it simply tries again on the next start, or you can press Sync Free5e in Content & packs).
 
 **Offline and install.** The hosted app registers a service worker (`sw.js`) that caches the app shell so it can start without a connection after the first visit. It can be installed as a PWA from the browser. GitHub features (packs, Free5e sync, repo sync) need a connection. Live Table over WebRTC needs both laptops online to connect (section 8).
 
@@ -51,8 +51,9 @@ then open `http://127.0.0.1:5198` (the dev server listens on 127.0.0.1 only). Us
 
 - **Left:** the SIDEREROLL badge with the version. In DM role: the **Active campaign** selector, **Party (n)** (opens the character manager), **+ New** and **Encounter Forge** (opens the Encounter Builder). In Player role: the **Active character** selector, **Roster (n)**, **+ New**, **Level Up**.
 - **Center:** the **DM / Player** switch (the DM option is disabled while you are connected to a table as a player), then either **DM Studio / Tactical Battlemap** (DM role) or the three layout buttons **Beyond Classic / Unified Command / Modular Grid** (Player role).
-- **Right:** **Packs (Ctrl+K)**, **Live Table** (shows the number of people while connected), Undo and Redo buttons, and **More ▾**.
-- **More ▾ menu:** Themes (Theme Studio), Rules (2014 / 2024 / Custom, opens the ruleset dialog), Battlemap (Player role only; in DM role the DM Studio covers it), Edit Blocks (Modular Grid, Player role only), Keyboard Shortcuts & Tips, Settings.
+- **Right:** **Compendium (Ctrl+K)**, **Live Table** (shows the number of people while connected), Undo and Redo buttons, and **More ▾**.
+- **More ▾ menu**, in three groups: *Character* (Print…); *Table* (Session Replay…, Content & packs…, Homebrew Builder, Battlemap for the Player role, Edit Blocks in Modular Grid); *App* (Themes, Rules, Keyboard Shortcuts & Tips, Settings). Esc closes the open dialog wherever focus is, topmost first.
+- **First start:** a small welcome asks whether you play a character or run the game, and which layout (Beyond Classic is recommended). Skip keeps the defaults; Settings has **Show the welcome again**.
 
 ### DM role and Player role
 
@@ -63,7 +64,7 @@ The role switch is saved in your browser. **DM** shows encounter, monster and ca
 All three layouts share the same panels, so a fix to one panel applies everywhere.
 
 - **Beyond Classic:** a character-sheet layout modelled on D&D Beyond: a vitals column, the actions board with tabs for Actions, Spells, Inventory, Features & Notes, Description and Companions, and the combat column. DM/VTT tools open as dialogs. On narrow screens it switches to tabs (Vitals & Skills, Actions & Spells, Combat & Encounter).
-- **Unified Command:** a left rail with *Play Sheet* and *Tactical VTT*, plus shortcuts for the character builder, the gear drawer, the Encounter Builder and Packs. The skills block here offers a Wheel or List view (the Skill Wheel exists only in this layout).
+- **Unified Command:** a left rail with *Play Sheet* and *Tactical VTT*, plus shortcuts for the character builder, the gear drawer, the Encounter Builder and the Compendium. The skills block here offers a Wheel or List view (the Skill Wheel exists only in this layout).
 - **Modular Grid:** a grid of blocks you can rearrange. The blocks are: HP, AC, Init & Speed; Abilities & Saves; Skills & Passives; Conditions & Defenses; Actions & Combat Buffs; Pinned Favorites; Spell Slots & Spells; My Inventory & Coins; Party Shared Inventory; Features & Notes; Description & Appearance and Companions & Familiars (both hidden until you add them from "Hidden blocks"); Encounter & Turn Tracker; Tactical Mini VTT; Dice & Combat Log; DM Campaign & Clock; DM Party Stash & Gold (the last two show "DM-only widget" for players). **Edit Blocks** opens a toolbar where you can load a layout preset (Balanced Commander, Combat & Mini VTT, Spellcaster Grimoire, DM Master Screen, plus your own), save the current layout under a name, move blocks earlier/later, resize by dragging (width, height or corner), set a height preset (Auto, Compact, Tall; dragging a width handle snaps to 3, 4, 5, 6, 7, 8, 9, 10 or 12 columns and never goes past those; moving a block keeps every block's size) and an accent tint (Standard, Brand, Gold), and hide blocks and bring them back from the "Hidden blocks" list.
 
 ### DM Studio
@@ -111,7 +112,7 @@ Keyboard users: the first Tab stop on the page is **Skip to the sheet**. The **M
 
 | Keys | Action |
 |---|---|
-| Ctrl+K (Cmd+K) | Open or close the Packs / Compendium dialog |
+| Ctrl+K (Cmd+K) | Open or close the Compendium dialog |
 | Ctrl+Z / Ctrl+Y (also Ctrl+Shift+Z) | Undo / redo the last sheet or combat edit (ignored while typing in a text field) |
 | Arrow keys | Nudge the selected battlemap token by one cell |
 | Esc | Close the open dialog or the More menu |
@@ -222,9 +223,9 @@ The **Companions** tab (a section in Unified Command, a hidden "Companions & Fam
 
 ### Searching
 
-Press **Ctrl+K** (or the Packs button). The dialog "Compendium, SRD Packs & Importers" has tabs: Compendium, SRD & DLC Packs, D&D Beyond PDF, Paste Markdown, 5e.tools / Backup JSON, Duplicates and Fixes.
+Press **Ctrl+K** (or the Compendium button). The Compendium is for looking things up: a search box, filters, the results on the left and the selected entry's full text on the right (a statblock for monsters), with **+ Sheet** (or **+ Encounter**), **Copy as homebrew** and **Report / fix** next to it. Up and Down move through the results. Imports, packs and maintenance live in a second dialog, **Content & packs** (More ▾ > Content & packs…, or the button in Settings, or **Content & packs…** in the Compendium's filter row). Its tabs: SRD & DLC Packs, Import (D&D Beyond PDF, Paste Markdown or 5e.tools / Backup JSON), New…, Duplicates, Gaps, Class spell lists and Fixes.
 
-In the **Compendium** tab type to search names and text (search tokens cover name, category, source, ruleset and text). Filters:
+In the Compendium type to search names and text (search tokens cover name, category, source, ruleset and text). Filters:
 
 - **Category** pills, **Ruleset** pills (2014 / 2024 / other), and "custom only" (homebrew, DLC and repo-synced content).
 - For spells: **level** pills, **CONC** and **RITUAL** pills, and a class-castable pill (for example "Wizard (≤ L3)") that limits to spells your class can cast at your current slot level. When you open the dialog from **+ Add Spell** this filter starts on.
@@ -244,7 +245,7 @@ The SRD 5.1 and 5.2 content is used under CC-BY-4.0; Free5e is CC-BY-4.0.
 
 ### Class spell lists
 
-The Compendium dialog has a **Class spell lists** tab. Pick a class (Artificer, or any class from a pack), tick its spells and press **Save**; Level-Up then offers those spells to that class. Spells that already list the class show as "already on the list". Lists are stored in this browser and included in backups. **Export to pack.json** downloads the `spellLists` JSON for a pack repo (see PACK_GUIDE). The SRD has no Artificer list, and none is shipped: build yours from your own book. When Free5e is synced, its spells get their classes from the Free5e class spell list pages automatically.
+Content & packs has a **Class spell lists** tab. Pick a class (Artificer, or any class from a pack), tick its spells and press **Save**; Level-Up then offers those spells to that class. Spells that already list the class show as "already on the list". Lists are stored in this browser and included in backups. **Export to pack.json** downloads the `spellLists` JSON for a pack repo (see PACK_GUIDE). The SRD has no Artificer list, and none is shipped: build yours from your own book. When Free5e is synced, its spells get their classes from the Free5e class spell list pages automatically.
 
 ### Pack gaps
 
@@ -256,7 +257,7 @@ All of these first show the **import preview**: "N new, M exact duplicates (will
 
 | Path | Where | Accepts |
 |---|---|---|
-| JSON / batch | Compendium dialog > 5e.tools / Backup JSON | One object or an array mixing entities and characters; characters may use the app's shape or a simple shape |
+| JSON / batch | Content & packs > Import > 5e.tools / Backup JSON | One object or an array mixing entities and characters; characters may use the app's shape or a simple shape |
 | Markdown paste | Paste Markdown tab | Statblocks (AC, HP, CR, size, speed, saves, attacks and save actions), spells, weapons, armor; stable ids so re-pasting replaces |
 | 5e.tools / backup | 5e.tools / Backup JSON tab | 5e.tools datasets (spell, item, feat, monster, base items) and Sidereroll backup bundles |
 | CSV / TSV | same tab (also `.md`, `.markdown`, `.txt`) | Simple tables of gear, weapons, armor, spells |
@@ -298,7 +299,7 @@ A **pack** is a GitHub repository with a `pack.json` and content files (spells, 
 
 ### Installing, updating, uninstalling
 
-Open Packs (Ctrl+K) > **SRD & DLC Packs** tab > *Installed packs*.
+Open More ▾ > Content & packs… > **SRD & DLC Packs** tab > *Installed packs*.
 
 - **Add pack from GitHub:** type `owner/repo`, `owner/repo@ref` (a tag, branch or commit), or a github.com URL (a `/tree/<ref>` URL works). Press **Add pack**. The app reads the repo and shows the import preview; press Import to finish.
 - Each installed pack shows its name, version, short commit id, number of items, repo and license. **Check for update** compares with the repo (Up to date / Update available / Could not check); **Update** (when available) shows the preview again.

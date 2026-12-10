@@ -56,10 +56,12 @@ export async function settle(container: HTMLElement) {
   if (stable < 6) throw new Error('settle(): the DOM never stopped changing within 15 s');
 }
 
-type Setup = { role: 'dm' | 'player'; uiMode?: 'classic' | 'unified'; modular?: boolean };
+type Setup = { role: 'dm' | 'player'; uiMode?: 'classic' | 'unified'; modular?: boolean; /** Leave the first-run flag unset so the welcome shows. */ firstRun?: boolean };
 
 export async function renderApp(opts: Setup, ready: () => Promise<unknown>) {
   localStorage.setItem('dnd-forge-table-role', opts.role);
+  if (opts.firstRun) localStorage.removeItem('sidereroll-first-run-done');
+  else localStorage.setItem('sidereroll-first-run-done', '1');
   localStorage.setItem('dnd-forge-ui-mode', opts.uiMode ?? 'classic');
   localStorage.setItem('dnd-forge-modular-mode', opts.modular ? '1' : '0');
   await expectedCompendiumSize(); // cached; computed before App starts its own load
@@ -88,6 +90,7 @@ beforeEach(async () => {
   vi.setSystemTime(FIXED_NOW);
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
   localStorage.setItem('sidereroll-free5e-autosynced', '1');
+  localStorage.setItem('sidereroll-first-run-done', '1');
   await db.delete();
   await db.open();
 });

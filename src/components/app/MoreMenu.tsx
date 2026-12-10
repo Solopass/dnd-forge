@@ -1,12 +1,16 @@
 import { handleRovingKeys } from '../../lib/roving-keys';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-export type MoreMenuItem = {
-  key: string;
-  label: ReactNode;
-  title?: string;
-  onSelect: () => void;
-};
+export type MoreMenuItem =
+  | {
+      key: string;
+      label: ReactNode;
+      title?: string;
+      onSelect: () => void;
+      group?: undefined;
+    }
+  /** A group heading: drawn as a separator with the group name; arrow keys skip it. */
+  | { key: string; group: string };
 
 /**
  * Small menu for the header: a button with aria-expanded and a list of menu items. ArrowDown / ArrowUp on
@@ -87,7 +91,12 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
           aria-label="More"
           onKeyDown={(e) => handleRovingKeys(e, '[role="menuitem"]', { vertical: true })}
         >
-          {items.map((item) => (
+          {items.map((item) =>
+            item.group !== undefined ? (
+              <li key={item.key} role="separator" className="topbar-menu-group" aria-label={item.group}>
+                {item.group}
+              </li>
+            ) : (
             <li key={item.key} role="none">
               <button
                 type="button"
@@ -105,7 +114,8 @@ export function MoreMenu({ items }: { items: MoreMenuItem[] }) {
                 {item.label}
               </button>
             </li>
-          ))}
+            )
+          )}
         </ul>
       )}
     </div>

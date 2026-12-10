@@ -75,7 +75,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           </button>
         )}
         <button type="button" className="unified-rail-btn" onClick={() => setPaletteOpen(true)}>
-          <span>Compendium / PDF</span>
+          <span>Compendium</span>
         </button>
       </nav>
 

@@ -1,13 +1,19 @@
-import type { ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react';
 
 /** A labelled form control with an optional error line. The label wraps the control so the text finds it. */
 export function Field({ label, error, hint, className, children }: { label: string; error?: string; hint?: ReactNode; className?: string; children: ReactNode }) {
+  const errorId = useId();
+  // a field with an error marks its control invalid and points it at the error text (screen readers read both)
+  const control =
+    error && Children.count(children) === 1 && isValidElement(children)
+      ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-invalid': true, 'aria-describedby': errorId })
+      : children;
   return (
     <label className={`forge-field${className ? ` ${className}` : ''}${error ? ' builder-invalid' : ''}`}>
       <span className="forge-label">{label}</span>
-      {children}
+      {control}
       {hint && <span className="forge-muted text-sm">{hint}</span>}
-      {error && <span className="builder-error" role="alert">{error}</span>}
+      {error && <span id={errorId} className="builder-error" role="alert">{error}</span>}
     </label>
   );
 }

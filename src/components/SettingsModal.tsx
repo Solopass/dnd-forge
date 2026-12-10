@@ -38,6 +38,10 @@ interface SettingsModalProps {
   /** Which source's copy is shown when the same entry exists in several (first = shown). */
   sourcePriority?: SourceTier[];
   onChangeSourcePriority?: (next: SourceTier[]) => void;
+  /** Opens Content & packs (imports, packs, fixes). */
+  onOpenContentPacks?: () => void;
+  /** Shows the first-run welcome again. */
+  onShowWelcome?: () => void;
 }
 
 function readStoredScheme(): SchemeChoice {
@@ -77,6 +81,8 @@ export function SettingsModal({
   onLog,
   sourcePriority,
   onChangeSourcePriority,
+  onOpenContentPacks,
+  onShowWelcome,
 }: SettingsModalProps) {
   const [scheme, setScheme] = useState<SchemeChoice>(readStoredScheme);
   const [localUiMode, setLocalUiMode] = useState<UiMode>(readStoredUiMode);
@@ -153,6 +159,34 @@ export function SettingsModal({
   return (
     <ModalDialog isOpen={isOpen} onClose={onClose} title="Appearance, Print & Backup Settings">
       <div className="forge-stack">
+        {(onOpenContentPacks || onShowWelcome) && (
+          <div className="card forge-row wrap gap-2">
+            {onOpenContentPacks && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  onClose();
+                  onOpenContentPacks();
+                }}
+              >
+                Content &amp; packs…
+              </button>
+            )}
+            {onShowWelcome && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  onClose();
+                  onShowWelcome();
+                }}
+              >
+                Show the welcome again
+              </button>
+            )}
+          </div>
+        )}
         <div className="card forge-stack">
           <div className="card-header">
             <div className="forge-section-label">INTERFACE LAYOUT</div>

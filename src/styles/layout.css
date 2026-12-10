@@ -115,6 +115,21 @@
   cursor: pointer;
 }
 
+.topbar-menu-group {
+  margin-block-start: 4px;
+  padding: 6px 10px 2px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.topbar-menu-group:first-child {
+  margin-block-start: 0;
+  border-block-start: 0;
+}
+
 .topbar-menu-item:hover,
 .topbar-menu-item:focus-visible {
   background: var(--bg-hover);

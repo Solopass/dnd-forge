@@ -25,6 +25,7 @@ beforeEach(async () => {
   }));
   localStorage.setItem('sidereroll-free5e-autosynced', '1');
   localStorage.setItem('dnd-forge-table-role', 'dm');
+  localStorage.setItem('sidereroll-first-run-done', '1');
   await db.delete();
   await db.open();
 });

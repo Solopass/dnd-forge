@@ -37,3 +37,28 @@ describe('More menu closing (audit N11)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Item A' })).toBeNull();
   });
 });
+
+describe('More menu groups', () => {
+  afterEach(cleanup);
+
+  it('shows group separators that the arrow keys skip', () => {
+    render(
+      <MoreMenu
+        items={[
+          { key: 'g1', group: 'Character' },
+          { key: 'a', label: 'Item A', onSelect: () => {} },
+          { key: 'g2', group: 'App' },
+          { key: 'b', label: 'Item B', onSelect: () => {} },
+        ]}
+      />
+    );
+    const toggle = screen.getByRole('button', { name: /More/ });
+    fireEvent.keyDown(toggle, { key: 'ArrowDown' });
+    expect(screen.getAllByRole('separator').map((s) => s.textContent)).toEqual(['Character', 'App']);
+    const a = screen.getByRole('menuitem', { name: 'Item A' });
+    expect(document.activeElement).toBe(a);
+    fireEvent.keyDown(a, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Item B' }));
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+  });
+});

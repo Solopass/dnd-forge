@@ -9,6 +9,7 @@ import type { AppSectionProps } from './types';
 export function TopBar({ store, ui }: AppSectionProps) {
   const {
     setPaletteOpen,
+    openContentPacks,
     setNewCharOpen,
     setBattlemapOpen,
     setSettingsOpen,
@@ -33,12 +34,14 @@ export function TopBar({ store, ui }: AppSectionProps) {
   } = ui;
   const rulesetPreset = detectRulesetPreset(store.houseRules);
   const moreItems: MoreMenuItem[] = [
+    { key: 'group-character', group: 'Character' },
     {
-      key: 'homebrew',
-      label: 'Homebrew Builder',
-      title: 'Build a monster, spell or item with forms',
-      onSelect: () => openHomebrewBuilder(),
+      key: 'print',
+      label: 'Print…',
+      title: 'Print a character sheet, spell, item or monster cards, or the session packet',
+      onSelect: () => openPrintDialog(),
     },
+    { key: 'sep-table', group: 'Table' },
     {
       key: 'replay',
       label: 'Session Replay…',
@@ -46,22 +49,16 @@ export function TopBar({ store, ui }: AppSectionProps) {
       onSelect: () => setReplayOpen(true),
     },
     {
-      key: 'print',
-      label: 'Print…',
-      title: 'Print a character sheet, spell, item or monster cards, or the session packet',
-      onSelect: () => openPrintDialog(),
+      key: 'content',
+      label: 'Content & packs…',
+      title: 'Install packs, import files, fix and review content',
+      onSelect: () => openContentPacks(),
     },
     {
-      key: 'themes',
-      label: 'Themes',
-      title: 'Open Theme Studio, Custom Theme Editor & Setup Sharing',
-      onSelect: () => setThemeStudioOpen(true),
-    },
-    {
-      key: 'rules',
-      label: `Rules: ${rulesetPreset === '2014' ? '2014' : rulesetPreset === '2024' ? '2024' : 'Custom'}`,
-      title: 'View 2014 vs 2024 rule differences & customize house rules',
-      onSelect: () => setRulesetOpen(true),
+      key: 'homebrew',
+      label: 'Homebrew Builder',
+      title: 'Build a monster, spell or item with forms',
+      onSelect: () => openHomebrewBuilder(),
     },
     // In DM role the DM Studio tabs already cover the battlemap and the DM hub.
     ...(isPlayerRole
@@ -77,6 +74,19 @@ export function TopBar({ store, ui }: AppSectionProps) {
           },
         ]
       : []),
+    { key: 'sep-app', group: 'App' },
+    {
+      key: 'themes',
+      label: 'Themes',
+      title: 'Open Theme Studio, Custom Theme Editor & Setup Sharing',
+      onSelect: () => setThemeStudioOpen(true),
+    },
+    {
+      key: 'rules',
+      label: `Rules: ${rulesetPreset === '2014' ? '2014' : rulesetPreset === '2024' ? '2024' : 'Custom'}`,
+      title: 'View 2014 vs 2024 rule differences & customize house rules',
+      onSelect: () => setRulesetOpen(true),
+    },
     {
       key: 'shortcuts',
       label: 'Keyboard Shortcuts & Tips',
@@ -278,8 +288,8 @@ export function TopBar({ store, ui }: AppSectionProps) {
           onEnd={() => void store.endSession()}
           onOpenReplay={() => setReplayOpen(true)}
         />
-        <button type="button" className="btn" onClick={() => setPaletteOpen(true)} title="Compendium, Packs & PDF Import (Ctrl+K)">
-          Packs (Ctrl+K)
+        <button type="button" className="btn" onClick={() => setPaletteOpen(true)} title="Look up spells, items, monsters and rules (Ctrl+K)">
+          Compendium (Ctrl+K)
         </button>
         <button
           type="button"

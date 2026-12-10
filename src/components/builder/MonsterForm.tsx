@@ -66,6 +66,8 @@ export function MonsterForm({ draft, errors, onChange }: Props) {
                   inputMode="numeric"
                   className="forge-input tabular"
                   aria-label={`${k.toUpperCase()} score`}
+                  aria-invalid={err ? true : undefined}
+                  aria-describedby={err ? `builder-err-ability-${k}` : undefined}
                   value={draft.abilities[k]}
                   onChange={(e) => set({ abilities: { ...draft.abilities, [k]: e.target.value } })}
                 />
@@ -80,7 +82,7 @@ export function MonsterForm({ draft, errors, onChange }: Props) {
                   />
                   <span>Save</span>
                 </label>
-                {err && <span className="builder-error" role="alert">{err}</span>}
+                {err && <span id={`builder-err-ability-${k}`} className="builder-error" role="alert">{err}</span>}
               </div>
             );
           })}

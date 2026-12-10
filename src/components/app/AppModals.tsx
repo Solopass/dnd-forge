@@ -1,5 +1,5 @@
 import { themeForScheme } from '../../engine/themes';
-import { Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { StatusConsole, CommandPalette } from '../SummonCombatDrawer';
 import { ModalDialog } from '../ModalDialog';
 import { ToastStack } from '../ToastStack';
@@ -22,6 +22,7 @@ import {
   SettingsModal,
   ShortRestModal,
   ThemeStudioModal,
+  WelcomeDialog,
 } from './lazy';
 import type { AppLayoutProps } from './types';
 import type { ContentFixApi } from '../ContentFixesReview';
@@ -30,11 +31,33 @@ import type { SpellListApi } from '../SpellListEditor';
 import { HOMEBREW_LISTS_PACK_ID } from '../../engine/spell-list-editor';
 import { isHiddenPseudoPack } from '../../engine/table-tools';
 
+const FIRST_RUN_KEY = 'sidereroll-first-run-done';
+
 export function AppModals({ store, ui, panels }: AppLayoutProps) {
+  const [newCharKey, setNewCharKey] = useState(0);
+  // First start: ask who is playing and which layout (flag in localStorage; not in the Auto-DM flow).
+  const [welcomeOpen, setWelcomeOpen] = useState(() => {
+    try {
+      if (window.location.hash.startsWith('#autodm=')) return false;
+      return localStorage.getItem(FIRST_RUN_KEY) === null;
+    } catch {
+      return false;
+    }
+  });
+  const closeWelcome = () => {
+    try {
+      localStorage.setItem(FIRST_RUN_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setWelcomeOpen(false);
+  };
   const {
     selectedTargetIds,
     paletteOpen,
     setPaletteOpen,
+    openContentPacks,
+    setTableRolePersisted,
     builderOpen,
     setBuilderOpen,
     gearOpen,
@@ -65,6 +88,10 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setPaletteInitialRuleset,
     paletteFixEntityId,
     setPaletteFixEntityId,
+    paletteSection,
+    setPaletteSection,
+    paletteContentTab,
+    setPaletteContentTab,
     liveTableOpen,
     setLiveTableOpen,
     encounterBuilderOpen,
@@ -184,7 +211,11 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           setPaletteInitialCat('all');
           setPaletteInitialRuleset('all');
           setPaletteFixEntityId(null);
+          setPaletteSection('compendium');
+          setPaletteContentTab(null);
         }}
+        section={paletteSection}
+        initialContentTab={paletteContentTab}
         isPlayerRole={isPlayerRole}
         initialCategory={paletteInitialCat}
         initialRuleset={paletteInitialRuleset}
@@ -221,6 +252,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           setPaletteInitialCat('all');
           setPaletteInitialRuleset('all');
           setPaletteFixEntityId(null);
+          setPaletteSection('compendium');
+          setPaletteContentTab(null);
           openHomebrewBuilder(kind);
         }}
         onCopyAsHomebrew={(id) => {
@@ -233,6 +266,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           setPaletteInitialCat('all');
           setPaletteInitialRuleset('all');
           setPaletteFixEntityId(null);
+          setPaletteSection('compendium');
+          setPaletteContentTab(null);
           openHomebrewBuilder(draft.kind, draft);
         }}
         onImportJsonText={store.importJsonFilePayload}
@@ -306,10 +341,32 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         />
       </Suspense>
 
+      {welcomeOpen && (
+        <Suspense fallback={null}>
+          <WelcomeDialog
+            isOpen
+            onClose={closeWelcome}
+            onChoose={(role, layout) => {
+              setTableRolePersisted(role);
+              if (role === 'player') {
+                setModularEnabled(layout === 'modular');
+                if (layout !== 'modular') setUiMode(layout);
+              }
+              closeWelcome();
+            }}
+          />
+        </Suspense>
+      )}
+
       <Suspense fallback={null}>
         <NewCharacterModal
+          key={newCharKey}
           isOpen={newCharOpen}
-          onClose={() => setNewCharOpen(false)}
+          onClose={() => {
+            setNewCharOpen(false);
+            // closing throws the draft away: a new key remounts the dialog with a blank form
+            setNewCharKey((k) => k + 1);
+          }}
           compendiumEntities={store.effectiveCompendium}
           installedPacks={store.packs}
           onCreate={store.createCharacterFromPreset}
@@ -634,6 +691,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           }}
           onExportActiveCharacter={handleExportActiveCharacter}
           onOpenPrint={() => openPrintDialog()}
+          onOpenContentPacks={() => openContentPacks()}
+          onShowWelcome={() => setWelcomeOpen(true)}
           sourcePriority={store.sourcePriority}
           onChangeSourcePriority={store.updateSourcePriority}
           onLog={store.appendLog}
@@ -677,7 +736,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               <div className="forge-section-label">KEYBOARD SHORTCUTS</div>
             </div>
             <div className="forge-list-row">
-              <span>Open Compendium, Packs &amp; PDF Importer</span>
+              <span>Open the Compendium</span>
               <span className="badge tabular">Ctrl + K</span>
             </div>
             <div className="forge-list-row">

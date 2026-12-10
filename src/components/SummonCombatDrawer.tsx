@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { CombatEncounterState } from '../types/combat';
 import { Activity, CompendiumEntity, CreatureSize, MonsterStatMeta } from '../types/compendium';
 import { ActionEconomy, STANDARD_CONDITIONS } from '../types/core';
@@ -26,6 +26,7 @@ import { ConsoleLine } from '../state/useSheetStore';
 import { GameLogCard } from './GameLogCard';
 import { lastRollLine, matchesLogFilter, type GameLogFilter } from '../engine/game-log';
 import { DiceIcon } from './Icons';
+import { EntityDetail } from './EntityDetail';
 import { ModalDialog } from './ModalDialog';
 import { AiProposalsStrip } from './AiProposalsStrip';
 import type { AiProposalEntry } from '../engine/live-sync';
@@ -957,6 +958,10 @@ export function SummonCombatDrawer({
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
+  /** 'compendium' (default): look things up. 'content': packs, imports, duplicates, gaps, fixes, class spell lists. */
+  section?: 'compendium' | 'content';
+  /** Content & packs: the tab to open on ('packs', 'import', 'pdf', 'markdown', 'json', 'dupes', 'gaps', 'lists', 'fixes'). */
+  initialContentTab?: string | null;
   isPlayerRole?: boolean;
   initialCategory?: 'all' | CompendiumEntity['category'];
   initialRuleset?: 'all' | '2014' | '2024';
@@ -992,9 +997,31 @@ interface CommandPaletteProps {
   onImportJsonText: (rawJson: string, fileName?: string) => Promise<void>;
 }
 
+type PaletteTab = 'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists' | 'gaps';
+const IMPORT_TABS: readonly PaletteTab[] = ['pdf', 'markdown', 'json'];
+
+function contentTabFrom(name: string | null | undefined): PaletteTab {
+  switch (name) {
+    case 'import':
+    case 'pdf':
+      return 'pdf';
+    case 'markdown':
+    case 'json':
+    case 'dupes':
+    case 'fixes':
+    case 'lists':
+    case 'gaps':
+      return name;
+    default:
+      return 'packs';
+  }
+}
+
 export function CommandPalette({
   isOpen,
   onClose,
+  section: sectionProp = 'compendium',
+  initialContentTab = null,
   isPlayerRole = false,
   initialCategory = 'all',
   initialRuleset = 'all',
@@ -1022,7 +1049,10 @@ export function CommandPalette({
   onCopyAsHomebrew,
   onImportJsonText,
 }: CommandPaletteProps) {
-  const [tab, setTab] = useState<'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists' | 'gaps'>('search');
+  const [section, setSection] = useState<'compendium' | 'content'>(sectionProp);
+  const [tab, setTab] = useState<PaletteTab>('search');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
   const [fixTargetId, setFixTargetId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | CompendiumEntity['category']>(initialCategory);
   const [rulesetFilter, setRulesetFilter] = useState<'all' | '2014' | '2024'>(initialRuleset);
@@ -1036,7 +1066,10 @@ export function CommandPalette({
 
   useEffect(() => {
     if (isOpen) {
-      setTab('search');
+      const sec = initialFixEntityId ? 'content' : sectionProp;
+      setSection(sec);
+      setTab(sec === 'content' ? (initialFixEntityId ? 'fixes' : contentTabFrom(initialContentTab)) : 'search');
+      setSelectedId(null);
       setCategoryFilter(initialCategory);
       setRulesetFilter(initialRuleset);
       setSpellLevelFilter('all');
@@ -1046,7 +1079,12 @@ export function CommandPalette({
       setClassCastableOnly(initialCategory === 'spell' && maxCastableSpellLevel > 0);
       setFixTargetId(initialFixEntityId);
     }
-  }, [isOpen, initialCategory, initialRuleset, maxCastableSpellLevel, initialFixEntityId]);
+  }, [isOpen, sectionProp, initialContentTab, initialCategory, initialRuleset, maxCastableSpellLevel, initialFixEntityId]);
+
+  // showModal() puts focus on the first control (Close); a player who pressed Ctrl+K wants to type at once
+  useEffect(() => {
+    if (isOpen && section === 'compendium' && tab === 'search' && !fixTargetId) searchRef.current?.focus();
+  }, [isOpen, section, tab, fixTargetId]);
 
   const charClassSet = extractSrdSpellcasterClasses(characterClasses);
   const allMatches = searchCompendium(query)
@@ -1076,46 +1114,39 @@ export function CommandPalette({
   const matches =
     categoryFilter === 'spell' || showAllMatches ? allMatches : allMatches.slice(0, 120);
   const ownedSet = new Set(ownedItemNames.map((n) => n.toLowerCase()));
+  const selected = matches.find((m) => m.id === selectedId) ?? matches[0];
+  const moveSelection = (delta: number) => {
+    if (matches.length === 0) return;
+    const at = selected ? matches.findIndex((m) => m.id === selected.id) : -1;
+    const next = matches[Math.min(matches.length - 1, Math.max(0, at + delta))];
+    if (!next) return;
+    setSelectedId(next.id);
+    document.getElementById(`cmp-row-${next.id}`)?.scrollIntoView?.({ block: 'nearest' });
+  };
   const fixTarget = fixApi && fixTargetId ? fixApi.getEffective(fixTargetId) : undefined;
   const pendingFixCount = fixApi ? fixApi.fixes.filter((f) => f.status === 'proposed').length : 0;
 
   return (
-    <ModalDialog isOpen={isOpen} onClose={onClose} title="Compendium, SRD Packs & Importers">
-      <div className="pill-row combat-drawer__pill-row-2">
-            <button
-              type="button"
-              className={`pill ${tab === 'search' ? 'active' : ''}`}
-              onClick={() => setTab('search')}
-            >
-              Compendium
-            </button>
-            <button
-              type="button"
-              className={`pill ${tab === 'packs' ? 'active' : ''}`}
-              onClick={() => setTab('packs')}
-            >
+    <ModalDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      className="forge-dialog-palette"
+      title={section === 'compendium' ? 'Compendium' : 'Content & packs'}
+    >
+      {section === 'content' && (
+        <>
+          <div className="pill-row combat-drawer__pill-row-2">
+            <button type="button" className={`pill ${tab === 'packs' ? 'active' : ''}`} onClick={() => setTab('packs')}>
               SRD &amp; DLC Packs
             </button>
             <button
               type="button"
-              className={`pill ${tab === 'pdf' ? 'active' : ''}`}
-              onClick={() => setTab('pdf')}
+              className={`pill ${IMPORT_TABS.includes(tab) ? 'active' : ''}`}
+              onClick={() => {
+                if (!IMPORT_TABS.includes(tab)) setTab('pdf');
+              }}
             >
-              D&amp;D Beyond PDF
-            </button>
-            <button
-              type="button"
-              className={`pill ${tab === 'markdown' ? 'active' : ''}`}
-              onClick={() => setTab('markdown')}
-            >
-              Paste Markdown
-            </button>
-            <button
-              type="button"
-              className={`pill ${tab === 'json' ? 'active' : ''}`}
-              onClick={() => setTab('json')}
-            >
-              5e.tools / Backup JSON
+              Import
             </button>
             {onNewHomebrew && (
               <button
@@ -1138,11 +1169,7 @@ export function CommandPalette({
               </button>
             )}
             {allEntities && onResolveDuplicate && onUndoDuplicate && (
-              <button
-                type="button"
-                className={`pill ${tab === 'dupes' ? 'active' : ''}`}
-                onClick={() => setTab('dupes')}
-              >
+              <button type="button" className={`pill ${tab === 'dupes' ? 'active' : ''}`} onClick={() => setTab('dupes')}>
                 Duplicates
               </button>
             )}
@@ -1169,7 +1196,22 @@ export function CommandPalette({
                 {pendingFixCount > 0 ? ` (${pendingFixCount})` : ''}
               </button>
             )}
-        </div>
+          </div>
+          {IMPORT_TABS.includes(tab) && (
+            <div className="pill-row combat-drawer__pill-row-2" role="group" aria-label="Import format">
+              <button type="button" className={`pill ${tab === 'pdf' ? 'active' : ''}`} onClick={() => setTab('pdf')}>
+                D&amp;D Beyond PDF
+              </button>
+              <button type="button" className={`pill ${tab === 'markdown' ? 'active' : ''}`} onClick={() => setTab('markdown')}>
+                Paste Markdown
+              </button>
+              <button type="button" className={`pill ${tab === 'json' ? 'active' : ''}`} onClick={() => setTab('json')}>
+                5e.tools / Backup JSON
+              </button>
+            </div>
+          )}
+        </>
+      )}
 
         {fixApi && fixTarget && (
           <ContentFixEditor
@@ -1178,6 +1220,7 @@ export function CommandPalette({
               const r = await fixApi.propose(fixTarget.id, edited, note);
               if (!r.ok) return r.error;
               setFixTargetId(null);
+              setSection('content');
               setTab('fixes');
               return null;
             }}
@@ -1185,10 +1228,21 @@ export function CommandPalette({
           />
         )}
 
-        {tab === 'search' && !fixTarget && (
-          <div>
+        {section === 'compendium' && tab === 'search' && !fixTarget && (
+          <div
+            className="compendium"
+            onKeyDown={(e) => {
+              const t = e.target as HTMLElement;
+              const inList = t instanceof HTMLInputElement || t.classList.contains('compendium__row');
+              if (!inList) return;
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                moveSelection(e.key === 'ArrowDown' ? 1 : -1);
+              }
+            }}
+          >
             <input
-              autoFocus
+              ref={searchRef}
               aria-label="Search compendium"
               type="text"
               value={query}
@@ -1229,6 +1283,17 @@ export function CommandPalette({
               <span className="badge tabular combat-drawer__btn">
                 {matches.length}/{allMatches.length}
               </span>
+              <button
+                type="button"
+                className="pill"
+                title="Packs, imports, duplicates, gaps, fixes and class spell lists"
+                onClick={() => {
+                  setSection('content');
+                  setTab('packs');
+                }}
+              >
+                Content &amp; packs…
+              </button>
               {allMatches.length > matches.length && (
                 <button
                   type="button"
@@ -1285,73 +1350,89 @@ export function CommandPalette({
                 )}
               </div>
             )}
-            <div className="combat-drawer__div-2">
-              {matches.map((item) => (
-                <div
-                  key={item.id}
-                  className="combat-drawer__div-3"
-                >
-                  <div className="combat-drawer__div-4">
-                    <strong>{item.name}</strong>{' '}
+            <div className="compendium__panes">
+              <div className="compendium__list" aria-label="Results">
+                {matches.map((item) => (
+                  <button
+                    key={item.id}
+                    id={`cmp-row-${item.id}`}
+                    type="button"
+                    tabIndex={selected?.id === item.id ? 0 : -1}
+                    aria-pressed={selected?.id === item.id}
+                    className={`compendium__row ${selected?.id === item.id ? 'is-selected' : ''}`}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    <strong>{item.name}</strong>
                     {item.fixedBy && item.fixedBy.length > 0 && (
                       <span className="badge badge-fixed" title="An approved fix is applied to this entry">fixed</span>
-                    )}{' '}
+                    )}
                     <span className="combat-drawer__span-3">
-                      [
                       {item.category === 'spell'
                         ? `${(item.spellLevel ?? 0) === 0 ? 'Cantrip' : `Lvl ${item.spellLevel}`}`
                         : item.category.toUpperCase()}
                       {' • '}
-                      {item.source} • {item.ruleset}]
+                      {item.source} • {item.ruleset}
                     </span>
                     {item.alsoIn && item.alsoIn.length > 0 && (
-                      <span className="forge-muted text-sm"> also in: {item.alsoIn.join(', ')}</span>
+                      <span className="forge-muted text-sm">also in: {item.alsoIn.join(', ')}</span>
                     )}
                     {item.category === 'spell' && (
-                      <div className="combat-drawer__div-5">
+                      <span className="combat-drawer__div-5">
                         {[item.castingTime, item.range, item.concentration ? 'CONC' : '', item.ritual ? 'RITUAL' : '']
                           .filter(Boolean)
                           .join(' • ')}
-                      </div>
+                      </span>
                     )}
-                  </div>
-                  {onCopyAsHomebrew && ['monster', 'spell', 'weapon', 'armor', 'shield', 'gear', 'feat', 'feature'].includes(item.category) && (
-                    <button type="button" className="btn text-sm" title="Open a copy in the Homebrew Builder" onClick={() => onCopyAsHomebrew(item.id)}>
-                      Copy as homebrew
-                    </button>
-                  )}
-                  {fixApi && (
-                    <button type="button" className="btn text-sm fix-report-btn" title="Report a mistake or propose a fix" onClick={() => setFixTargetId(item.id)}>
-                      Report / fix
-                    </button>
-                  )}
-                  {item.category === 'monster' && isPlayerRole ? (
-                    <span className="badge" title="Switch to DM role to spawn monsters">DM Only</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className={`btn ${ownedSet.has(item.name.toLowerCase()) ? '' : 'btn-primary'}`}
-                      onClick={() => {
-                        onAddCompendiumItem(item);
-                        if (categoryFilter !== 'spell') {
-                          onClose();
-                        }
-                      }}
-                    >
-                      {item.category === 'monster'
-                        ? '+ Encounter'
-                        : ownedSet.has(item.name.toLowerCase())
-                          ? 'On Sheet ✓ (+1)'
-                          : '+ Sheet'}
-                    </button>
-                  )}
-                </div>
-              ))}
+                  </button>
+                ))}
+                {matches.length === 0 && <div className="forge-muted text-md">Nothing matches.</div>}
+              </div>
+              <div className="compendium__detail" aria-label="Details" data-compendium-detail>
+                {selected ? (
+                  <>
+                    <div className="forge-row wrap gap-2 compendium__actions">
+                      {selected.category === 'monster' && isPlayerRole ? (
+                        <span className="badge" title="Switch to DM role to spawn monsters">DM Only</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`btn ${ownedSet.has(selected.name.toLowerCase()) ? '' : 'btn-primary'}`}
+                          onClick={() => {
+                            onAddCompendiumItem(selected);
+                            if (categoryFilter !== 'spell') {
+                              onClose();
+                            }
+                          }}
+                        >
+                          {selected.category === 'monster'
+                            ? '+ Encounter'
+                            : ownedSet.has(selected.name.toLowerCase())
+                              ? 'On Sheet ✓ (+1)'
+                              : '+ Sheet'}
+                        </button>
+                      )}
+                      {onCopyAsHomebrew && ['monster', 'spell', 'weapon', 'armor', 'shield', 'gear', 'feat', 'feature'].includes(selected.category) && (
+                        <button type="button" className="btn text-sm" title="Open a copy in the Homebrew Builder" onClick={() => onCopyAsHomebrew(selected.id)}>
+                          Copy as homebrew
+                        </button>
+                      )}
+                      {fixApi && (
+                        <button type="button" className="btn text-sm fix-report-btn" title="Report a mistake or propose a fix" onClick={() => setFixTargetId(selected.id)}>
+                          Report / fix
+                        </button>
+                      )}
+                    </div>
+                    <EntityDetail entity={selected} />
+                  </>
+                ) : (
+                  <div className="forge-muted text-md">Pick an entry to read it here.</div>
+                )}
+              </div>
             </div>
           </div>
         )}
 
-        {tab === 'packs' && (
+        {section === 'content' && tab === 'packs' && (
           <div className="combat-drawer__div-6">
             {packApi && <PacksPanel api={packApi} />}
             <div className="forge-row-between combat-drawer__row-between">
@@ -1367,6 +1448,7 @@ export function CommandPalette({
                     disabled={free5eSyncing}
                     onClick={async () => {
                       await onSyncFree5ePack();
+                      setSection('compendium');
                       setTab('search');
                     }}
                     title="Pull native Markdown spells, feats, and gear directly from github.com/Solopass/free5e (CC-BY-4.0)"
@@ -1385,6 +1467,7 @@ export function CommandPalette({
                     for (const p of BUILTIN_CONTENT_PACKS) {
                       await onInstallContentPack(p.id);
                     }
+                    setSection('compendium');
                     setTab('search');
                   }}
                 >

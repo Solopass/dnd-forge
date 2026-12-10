@@ -669,3 +669,22 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* Compendium: results list and a detail pane (side by side from 1100 px, stacked below). */
+dialog.forge-dialog.forge-dialog-palette {
+  width: min(1200px, 92vw);
+  height: min(85vh, 900px);
+  max-height: none;
+}
+.forge-dialog-palette .forge-dialog-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.compendium { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+.compendium__panes { display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; flex: 1; min-height: 0; }
+.compendium__list, .compendium__detail { min-height: 0; overflow-y: auto; }
+.compendium__list { display: flex; flex-direction: column; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); }
+.compendium__detail { display: flex; flex-direction: column; gap: 8px; padding-inline-end: 4px; }
+.compendium__row { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; text-align: start; color: var(--text-primary); background: transparent; border: 0; border-bottom: 1px solid var(--border-subtle); cursor: pointer; }
+.compendium__row:hover { background: var(--bg-hover); }
+.compendium__row.is-selected { background: var(--bg-elevated); box-shadow: inset 3px 0 0 var(--accent-blue); }
+@media (min-width: 1100px) {
+  .compendium__panes { grid-template-columns: minmax(300px, 2fr) 3fr; grid-template-rows: minmax(0, 1fr); }
+}

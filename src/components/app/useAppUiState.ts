@@ -66,6 +66,14 @@ export function useAppUiState(store: SheetStore) {
   const [paletteInitialCat, setPaletteInitialCat] = useState<'all' | ItemCategory>('all');
   const [paletteInitialRuleset, setPaletteInitialRuleset] = useState<'all' | '2014' | '2024'>('all');
   const [paletteFixEntityId, setPaletteFixEntityId] = useState<string | null>(null);
+  // Which half of the Ctrl+K dialog is open: the Compendium (look things up) or Content & packs (imports, packs, fixes).
+  const [paletteSection, setPaletteSection] = useState<'compendium' | 'content'>('compendium');
+  const [paletteContentTab, setPaletteContentTab] = useState<string | null>(null);
+  const openContentPacks = (tab: string | null = null) => {
+    setPaletteSection('content');
+    setPaletteContentTab(tab);
+    setPaletteOpen(true);
+  };
   const [liveTableOpen, setLiveTableOpen] = useState(false);
   const [encounterBuilderOpen, setEncounterBuilderOpen] = useState(false);
   const [homebrewOpen, setHomebrewOpen] = useState(false);
@@ -307,6 +315,11 @@ export function useAppUiState(store: SheetStore) {
     setPaletteInitialRuleset,
     paletteFixEntityId,
     setPaletteFixEntityId,
+    paletteSection,
+    setPaletteSection,
+    paletteContentTab,
+    setPaletteContentTab,
+    openContentPacks,
     liveTableOpen,
     setLiveTableOpen,
     encounterBuilderOpen,

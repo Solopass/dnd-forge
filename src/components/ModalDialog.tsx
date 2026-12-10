@@ -3,10 +3,15 @@ import { ReactNode, useEffect, useId, useRef } from 'react';
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
+// Open dialogs, oldest first. Esc closes only the last one, wherever focus is.
+const openStack: symbol[] = [];
+
 interface ModalDialogProps {
   isOpen: boolean;
   title: ReactNode;
   wide?: boolean;
+  /** Extra class on the dialog (the Compendium uses a bigger one). */
+  className?: string;
   onClose: () => void;
   children: ReactNode;
 }
@@ -15,9 +20,11 @@ interface ModalDialogProps {
  * Native top-layer modal dialog using `<dialog>` + `showModal()` and `closedby="any"`.
  * Includes a pointerdown/pointerup bounding-box fallback for browsers without `closedBy`.
  */
-export function ModalDialog({ isOpen, title, wide, onClose, children }: ModalDialogProps) {
+export function ModalDialog({ isOpen, title, wide, className, onClose, children }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -30,6 +37,25 @@ export function ModalDialog({ isOpen, title, wide, onClose, children }: ModalDia
     } else if (dialog.open) {
       dialog.close();
     }
+  }, [isOpen]);
+
+  // Esc anywhere in the document closes the topmost open dialog (focus can sit on the body after a click on plain text).
+  useEffect(() => {
+    if (!isOpen) return;
+    const me = Symbol('dialog');
+    openStack.push(me);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (openStack[openStack.length - 1] !== me) return;
+      e.preventDefault();
+      onCloseRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const i = openStack.indexOf(me);
+      if (i >= 0) openStack.splice(i, 1);
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -80,7 +106,7 @@ export function ModalDialog({ isOpen, title, wide, onClose, children }: ModalDia
   return (
     <dialog
       ref={dialogRef}
-      className={wide ? 'forge-dialog forge-dialog-wide' : 'forge-dialog'}
+      className={[wide ? 'forge-dialog forge-dialog-wide' : 'forge-dialog', className].filter(Boolean).join(' ')}
       aria-labelledby={titleId}
       onKeyDown={(e) => {
         // A native modal lets Tab step out to the browser's own toolbar between the last and first control,

@@ -34,6 +34,7 @@ export function useFreshDatabase() {
   useSlimCompendium();
   beforeEach(async () => {
     localStorage.setItem('sidereroll-free5e-autosynced', '1');
+    localStorage.setItem('sidereroll-first-run-done', '1');
     await db.delete();
     await db.open();
   });

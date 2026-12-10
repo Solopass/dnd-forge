@@ -80,3 +80,7 @@ export const ReplayModal = lazy(() =>
 export const PrintDialog = lazy(() =>
   import('../print/PrintDialog').then((m) => ({ default: m.PrintDialog }))
 );
+
+export const WelcomeDialog = lazy(() =>
+  import('../WelcomeDialog').then((m) => ({ default: m.WelcomeDialog }))
+);

@@ -43,7 +43,7 @@ describe('App layouts render', () => {
       await screen.findByLabelText('Unified workspace navigation');
     });
     expect(screen.getByText('Play Sheet')).toBeTruthy();
-    expect(screen.getByText('Compendium / PDF')).toBeTruthy();
+    expect(screen.getByText('Compendium')).toBeTruthy();
     expect(normalize(container.innerHTML)).toMatchSnapshot();
   });
 

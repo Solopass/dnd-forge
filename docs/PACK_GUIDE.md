@@ -13,7 +13,7 @@ You can also paste or upload single files in the app without a pack (see [Import
 
 1. Open <https://github.com/Solopass/dnd-forge-pack-template> and click "Use this template" (or copy the folder).
 2. Edit `pack.json`, replace the examples with your content, push.
-3. In the app: **Packs (Ctrl+K)** > **SRD & DLC Packs** tab > **Add pack from GitHub** > `your-name/your-repo` > **Add pack** > review the import preview > **Import**.
+3. In the app: **More ▾ > Content & packs…** > **SRD & DLC Packs** tab > **Add pack from GitHub** > `your-name/your-repo` > **Add pack** > review the import preview > **Import**.
 
 ## pack.json (format `dnd-forge-pack@1`)
 
@@ -500,7 +500,7 @@ For the auto-fix pull request to be created, enable **Settings > Actions > Gener
 
 ## Importing single files
 
-Without a pack: **Packs (Ctrl+K)** has tabs for Paste Markdown, 5e.tools / Backup JSON (also accepts `.csv`, `.tsv`, `.md`, `.markdown`, `.txt`) and D&D Beyond PDF. All of them go through the same pipeline and show the import preview first.
+Without a pack: **More ▾ > Content & packs… > Import** has a choice of Paste Markdown, 5e.tools / Backup JSON (also accepts `.csv`, `.tsv`, `.md`, `.markdown`, `.txt`) and D&D Beyond PDF. All of them go through the same pipeline and show the import preview first.
 
 ## Converting files
 

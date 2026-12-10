@@ -1,3 +1,5 @@
+import { BreakdownTrigger } from './StatBreakdown';
+import type { StatBreakdown } from '../../types/breakdown';
 import { useEffect, useState } from 'react';
 import { parse5eToolsEntries } from '../../engine/tags';
 import { scaleDiceForUpcast } from '../../engine/dice';
@@ -210,6 +212,8 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
       ? scaleDiceForUpcast(act.computedDamage, act.upcastDicePerLevel, extraLevels)
       : act.computedDamage;
 
+  const rowBreakdowns = [act.breakdowns?.attack, act.breakdowns?.saveDc, act.breakdowns?.damage].filter((b): b is StatBreakdown => Boolean(b));
+
   return (
     <div key={act.id} className="forge-list-row">
       <div>
@@ -295,16 +299,18 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
             ))}
           </select>
         )}
-        <button
-          type="button"
-          className="btn btn-primary tabular forge-nowrap"
-          aria-label={useButtonName(act.name, formatActivityActionLabel(act, previewDamage))}
-          onClick={() =>
-            onTriggerActivity(act, chosenSlot > baseSlotLvl ? chosenSlot : undefined)
-          }
-        >
-          {formatActivityActionLabel(act, previewDamage)}
-        </button>
+        <BreakdownTrigger breakdown={rowBreakdowns} pin={false}>
+          <button
+            type="button"
+            className="btn btn-primary tabular forge-nowrap"
+            aria-label={useButtonName(act.name, formatActivityActionLabel(act, previewDamage))}
+            onClick={() =>
+              onTriggerActivity(act, chosenSlot > baseSlotLvl ? chosenSlot : undefined)
+            }
+          >
+            {formatActivityActionLabel(act, previewDamage)}
+          </button>
+        </BreakdownTrigger>
       </div>
     </div>
   );

@@ -15,11 +15,12 @@ const HOVER_DELAY_MS = 300;
 
 const signed = (n: number): string => `${n < 0 ? '-' : '+'}${Math.abs(n)}`;
 
-function partValue(p: BreakdownPart): string {
+function partValue(p: BreakdownPart, index = 0): string {
+  if (p.display) return p.display;
   if (p.kind === 'set') return `sets ${p.value}`;
   if (p.kind === 'min') return `at least ${p.value}`;
   if (p.kind === 'override') return String(p.value);
-  return p.kind === 'base' ? String(p.value) : signed(p.value);
+  return p.kind === 'base' && index === 0 ? String(p.value) : signed(p.value);
 }
 
 /** The rows of a breakdown: label, value, source; ignored rows greyed out; the total at the bottom. */
@@ -38,7 +39,7 @@ export function BreakdownList({ breakdown }: { breakdown: StatBreakdown }) {
               {p.source && p.source.name !== p.label ? <span className="bd-source"> {p.source.name}</span> : null}
               {p.ignored ? <span className="bd-ignored"> {p.ignored}</span> : null}
             </span>
-            <span className="bd-value tabular">{partValue(p)}</span>
+            <span className="bd-value tabular">{partValue(p, i)}</span>
           </li>
         ))}
       </ul>

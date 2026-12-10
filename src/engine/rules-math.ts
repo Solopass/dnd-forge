@@ -1,3 +1,4 @@
+import { formulaParts, type FormulaTokenInfo } from './formula-parts';
 import {
   AbilityKey,
   ActionEconomy,
@@ -862,6 +863,42 @@ export function computeCharacterSheet(
         : 0;
       const resolvedAttack =
         baseAttack !== null ? baseAttack + weaponAttackBonus + exhaustion2024Penalty : null;
+      const termResolver = (prof: number) => (term: string): string =>
+        resolveFormulaVariables(term, abilityModifiers, prof, attackAbility, itemCastingMod, effectiveLevel, {
+          saveDc: raw.overrides.spellSaveDc ?? undefined,
+          attackBonus: raw.overrides.spellAttackBonus ?? undefined,
+        });
+      const casterLabel = item.castingAbility ? item.castingAbility.toUpperCase() : primaryCastingAbility ? primaryCastingAbility.toUpperCase() : 'Spellcasting ability';
+      const describeToken = (token: FormulaToken): FormulaTokenInfo | undefined => {
+        if (token === '@prof') return { label: 'Proficiency bonus' };
+        if (token === '@mod') return attackAbility ? { label: attackAbility.toUpperCase() } : undefined;
+        if (token === '@spell') return { label: casterLabel, detail: 'spellcasting ability' };
+        if (token === '@lvl') return { label: 'Level' };
+        if (token === '@spell_dc') return { label: 'Spell save DC' };
+        if (token === '@spell_atk') return { label: 'Spell attack bonus' };
+        if (token === '@cantrip') return { label: 'Cantrip dice' };
+        return { label: token.slice(1).toUpperCase() };
+      };
+      const fromFormula = (title: string, formula: string, prof: number, expected: number): StatBreakdown => {
+        const parts = formulaParts(formula, termResolver(prof), evaluateSimpleMath, describeToken);
+        const sum = parts.reduce((n, p) => n + (p.applied ?? p.value), 0);
+        if (sum !== expected) parts.push({ kind: 'base', label: 'Other', value: expected - sum });
+        if (notProficient) for (const p of parts) if (p.label === 'Proficiency bonus') Object.assign(p, { applied: 0, ignored: 'Not proficient with this weapon' });
+        return startBreakdown(title, parts).finish();
+      };
+      const attackBreakdown: StatBreakdown | undefined =
+        act.attackBonusFormula && baseAttack !== null
+          ? (() => {
+              const base = fromFormula('Attack bonus', act.attackBonusFormula, notProficient ? 0 : profStat.final, baseAttack);
+              const b = startBreakdown('Attack bonus', base.parts.map((p) => ({ ...p })));
+              const extra = isWeaponAttack ? attackAllBonus + (isRanged ? attackRangedBonus : 0) : 0;
+              if (extra !== 0) b.add({ kind: 'add', label: 'Items & features', value: extra, source: { kind: 'item', name: 'Items & features' } });
+              if (magicWeaponBonus !== 0) b.add({ kind: 'add', label: 'Magic bonus', value: magicWeaponBonus, source: { kind: 'item', name: displayItemName(item), itemId: item.id } });
+              if (!isWeaponAttack && item.category === 'spell' && act.type === 'attack' && spellAttackItemBonus !== 0) b.add({ kind: 'add', label: 'Spell attack items', value: spellAttackItemBonus, source: { kind: 'item', name: 'Items & features' } });
+              if (exhaustion2024Penalty !== 0) b.add(exhaustionPart());
+              return b.finish();
+            })()
+          : undefined;
 
       const baseDc = act.saveDcFormula
         ? evaluateSimpleMath(
@@ -883,6 +920,16 @@ export function computeCharacterSheet(
         baseDc !== null
           ? baseDc + exhaustion2024Penalty + (item.category === 'spell' ? spellDcItemBonus : 0)
           : null;
+      const saveDcBreakdown: StatBreakdown | undefined =
+        act.saveDcFormula && baseDc !== null
+          ? (() => {
+              const base = fromFormula('Save DC', act.saveDcFormula, profStat.final, baseDc);
+              const b = startBreakdown('Save DC', base.parts.map((p) => ({ ...p })));
+              if (item.category === 'spell' && spellDcItemBonus !== 0) b.add({ kind: 'add', label: 'Spell DC items', value: spellDcItemBonus, source: { kind: 'item', name: 'Items & features' } });
+              if (exhaustion2024Penalty !== 0) b.add(exhaustionPart());
+              return b.finish();
+            })()
+          : undefined;
 
       const rawResolvedDamage = act.damageFormula
         ? resolveFormulaVariables(
@@ -900,6 +947,17 @@ export function computeCharacterSheet(
           : rawResolvedDamage;
       const resolvedDamage =
         meleeDamage && magicWeaponBonus !== 0 ? appendFlatBonus(meleeDamage, magicWeaponBonus) : meleeDamage;
+      // damage: the dice are listed, the flat part is broken down (its total is the flat number in `computedDamage`)
+      const damageBreakdown: StatBreakdown | undefined =
+        act.damageFormula && resolvedDamage
+          ? (() => {
+              const parts = formulaParts(act.damageFormula, termResolver(profStat.final), evaluateSimpleMath, describeToken);
+              const b = startBreakdown('Damage', parts);
+              if (rawResolvedDamage && isMeleeOneHanded && damageMeleeBonus !== 0) b.add({ kind: 'add', label: 'Items & features', value: damageMeleeBonus, source: { kind: 'item', name: 'Items & features' } });
+              if (magicWeaponBonus !== 0) b.add({ kind: 'add', label: 'Magic bonus', value: magicWeaponBonus, source: { kind: 'item', name: displayItemName(item), itemId: item.id } });
+              return { ...b.finish(), note: resolvedDamage };
+            })()
+          : undefined;
 
       const resolvedDescription = act.description
         ? resolveFormulaVariables(
@@ -961,6 +1019,9 @@ export function computeCharacterSheet(
         computedAttackBonus: resolvedAttack,
         computedSaveDc: resolvedDc,
         computedDamage: resolvedDamage,
+        ...(attackBreakdown || saveDcBreakdown || damageBreakdown
+          ? { breakdowns: { ...(attackBreakdown ? { attack: attackBreakdown } : {}), ...(saveDcBreakdown ? { saveDc: saveDcBreakdown } : {}), ...(damageBreakdown ? { damage: damageBreakdown } : {}) } }
+          : {}),
         resolvedDescription: resolvedDescriptionWithVersatile,
       });
     }

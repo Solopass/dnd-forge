@@ -19,6 +19,8 @@ export interface BreakdownPart {
   applied: number;
   /** "max +2", "proficiency bonus". */
   detail?: string;
+  /** Shown instead of the signed value (dice: "2d6"). */
+  display?: string;
   /** Why it did nothing ("your score is already higher"): shown greyed out, counts 0. */
   ignored?: string;
   source?: BreakdownSource;

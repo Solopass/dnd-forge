@@ -220,6 +220,8 @@ export interface ResolvedActivity extends Activity {
   computedAttackBonus: number | null;
   computedSaveDc: number | null;
   computedDamage: string | null;
+  /** Where the attack bonus, the save DC and the flat damage come from (absent on wild-shape attacks). */
+  breakdowns?: { attack?: StatBreakdown; saveDc?: StatBreakdown; damage?: StatBreakdown };
   /** A granted spell with a free cast a day: the pool the cast spends first (see `freeCast` on the spell). */
   freeCastPoolId?: string;
   resolvedDescription?: string;

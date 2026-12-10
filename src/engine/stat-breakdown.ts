@@ -85,6 +85,7 @@ export function breakdownText(b: StatBreakdown): string {
       if (p.kind === 'set') return `${p.label} sets ${p.value}`;
       if (p.kind === 'min') return `${p.label} at least ${p.value}`;
       if (p.kind === 'override') return `Override ${p.value}`;
+      if (p.display) return `${p.display}`;
       return i === 0 ? `${p.label} ${p.value}` : `${p.label} ${signed(p.value)}`;
     });
   return `${bits.join(', ')} = ${b.total}${b.unit ? ` ${b.unit}` : ''}`;

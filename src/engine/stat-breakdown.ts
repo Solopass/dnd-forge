@@ -90,3 +90,11 @@ export function breakdownText(b: StatBreakdown): string {
     });
   return `${bits.join(', ')} = ${b.total}${b.unit ? ` ${b.unit}` : ''}`;
 }
+
+/** Short form for a roll card: "+7 = DEX 4, Proficiency bonus +3". Dice and greyed-out parts are left out. */
+export function breakdownLine(b: StatBreakdown, shownTotal: number = b.total): string {
+  const bits = b.parts
+    .filter((p) => !p.ignored && !p.display)
+    .map((p, i) => (i === 0 ? `${p.label} ${p.value}` : `${p.label} ${signed(p.applied)}`));
+  return `${signed(shownTotal)} = ${bits.join(', ')}`.slice(0, 200);
+}

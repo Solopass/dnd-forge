@@ -71,6 +71,7 @@ export function GameLogCard({ card, who, time, dmOnly, whisper, compact }: GameL
           </span>
         ))}
       </div>
+      {!compact && card.breakdown && <div className="game-log-card__notes game-log-card__breakdown">{card.breakdown}</div>}
       {!compact && card.notes && card.notes.length > 0 && <div className="game-log-card__notes">{card.notes.join(' · ')}</div>}
     </div>
   );

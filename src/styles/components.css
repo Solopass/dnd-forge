@@ -916,3 +916,11 @@ button.bd-pin {
   text-decoration: underline dotted;
   text-underline-offset: 2px;
 }
+.settings-audience {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.game-log-card__breakdown {
+  opacity: 0.8;
+}

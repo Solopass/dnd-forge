@@ -87,6 +87,12 @@ describe('protocol: card, chat, whisper', () => {
     expect(parseLiveTableMessage({ type: 'roll', ...base, text: 't', tone: 'roll', card: 5 })).toBeNull();
   });
 
+  it('cleans and caps the breakdown line of a card', () => {
+    expect(cleanRollCard({ label: 'x', mode: 'normal', total: 1, breakdown: '+7 = DEX 4' })).toEqual({ label: 'x', mode: 'normal', total: 1, breakdown: '+7 = DEX 4' });
+    expect(cleanRollCard({ label: 'x', mode: 'normal', total: 1, breakdown: 'y'.repeat(500) })).toBeNull();
+    expect(cleanRollCard({ label: 'x', mode: 'normal', total: 1, breakdown: 5 })).toBeNull();
+  });
+
   it('accepts a roll without a card (older clients)', () => {
     expect(parseLiveTableMessage({ type: 'roll', ...base, text: 't', tone: 'roll' })).toEqual({ type: 'roll', ...base, text: 't', tone: 'roll' });
   });

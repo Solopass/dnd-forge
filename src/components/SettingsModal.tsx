@@ -1,3 +1,4 @@
+import { readBreakdownAudience, writeBreakdownAudience, type BreakdownAudience } from '../lib/breakdown-audience';
 import { useEffect, useState } from 'react';
 import { isSoundEnabled, playTableSound, setSoundEnabled } from '../engine/sound';
 import {
@@ -98,6 +99,7 @@ export function SettingsModal({
   const [patSavedNotice, setPatSavedNotice] = useState(false);
   const [initiativeSfxUrl, setInitiativeSfxUrl] = useState<string>(getCustomInitiativeSoundUrl);
   const [sfxSavedNotice, setSfxSavedNotice] = useState(false);
+  const [audience, setAudience] = useState<BreakdownAudience>(() => readBreakdownAudience());
   const [systemIsDark, setSystemIsDark] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true
   );
@@ -376,6 +378,26 @@ export function SettingsModal({
               {soundOn ? 'Enabled' : 'Muted'}
             </button>
           </div>
+          <fieldset className="forge-stack settings-audience">
+            <legend><strong>Show where my roll bonuses come from to</strong></legend>
+            <div className="forge-muted">Adds one line under your roll cards ("+7 = DEX 4, Proficiency bonus +3"). Off for everyone by default. Applies to this browser only.</div>
+            <div className="forge-row wrap gap-2">
+              {([['me', 'Me'], ['dm', 'DM'], ['players', 'Other players']] as const).map(([key, label]) => (
+                <label key={key} className="forge-row gap-1">
+                  <input
+                    type="checkbox"
+                    checked={audience[key]}
+                    onChange={(e) => {
+                      const next = { ...audience, [key]: e.target.checked };
+                      setAudience(next);
+                      writeBreakdownAudience(next);
+                    }}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
         </div>
 
         <div className="card forge-stack">

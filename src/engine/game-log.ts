@@ -34,6 +34,16 @@ export interface RollCard {
   damage?: RollCardDamage[];
   /** Short notes shown under the dice ("Bless", "Poisoned", ...). */
   notes?: string[];
+  /** Where the bonus on this roll comes from, one short line ("+7 = DEX 4, Proficiency bonus +3"). Shown only to the audience the roller picked. */
+  breakdown?: string;
+}
+
+/** The card without its breakdown line (what a viewer outside the chosen audience gets). */
+export function withoutBreakdown(card: RollCard): RollCard {
+  if (card.breakdown === undefined) return card;
+  const { breakdown: _dropped, ...rest } = card;
+  void _dropped;
+  return rest;
 }
 
 /** One row of the game log. `seq` is assigned by the database. */

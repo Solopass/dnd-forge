@@ -39,7 +39,8 @@ import { entitiesWithCleanNames } from '../../engine/import-normalize';
 import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builtin-fingerprint';
 import type { ConsoleLine, LogOptions, ToastMessage } from './types';
 import type { SessionRecord } from '../../engine/replay';
-import { visibilityForCombatRoll, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
+import { readBreakdownAudience } from '../../lib/breakdown-audience';
+import { visibilityForCombatRoll, withoutBreakdown, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
 
 export const DM_ROLL_VISIBILITY_KEY = 'sidereroll-dm-rolls-hidden';
 
@@ -325,6 +326,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       const session = liveSessionRef.current;
       const senderName = opts.senderName ?? rawCharRef.current.name;
       const senderId = opts.senderId ?? session?.senderId ?? 'local';
+      // where the bonus came from: the roller picks who sees it (default nobody; remote cards keep what they arrived with)
+      const audience = readBreakdownAudience();
+      const hasLine = Boolean(opts.card?.breakdown) && !opts.remote;
+      const localCard = opts.card && hasLine && !audience.me ? withoutBreakdown(opts.card) : opts.card;
+      const sentCard = opts.card && hasLine && !audience.players ? withoutBreakdown(opts.card) : opts.card;
       const lineId = `c-${at}-${Math.random().toString(36).slice(2, 6)}`;
       setConsoleLines((prev) => [
         {
@@ -337,7 +343,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           senderName,
           visibility,
           ...(opts.to ? { to: opts.to } : {}),
-          ...(opts.card ? { card: opts.card } : {}),
+          ...(localCard ? { card: localCard } : {}),
           ...(opts.remote ? { remote: true, ...(opts.senderId ? { senderId: opts.senderId } : {}) } : {}),
         },
         ...prev.slice(0, Math.max(LOG_MEMORY_BASE, logKeepRef.current) - 1),
@@ -361,12 +367,16 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
               text: opts.publicText ?? text,
               tone,
               timestamp: at,
-              ...(opts.card ? { card: opts.card } : {}),
+              ...(sentCard ? { card: sentCard } : {}),
             });
+            // DM only: the table sees the plain card, the DM gets the line as a whisper (the host never relays whispers)
+            if (!isHost && audience.dm && !audience.players && hasLine && opts.card?.breakdown) {
+              live.broadcast({ type: 'whisper', senderId, senderName, to: 'dm', text: `${opts.card.label}: ${opts.card.breakdown}`, timestamp: at });
+            }
           } else if (kind === 'chat' && visibility === 'public') {
             live.broadcast({ type: 'chat', senderId, senderName, text, timestamp: at });
           } else if (kind === 'whisper' && opts.to) {
-            const whisper = { type: 'whisper' as const, senderId, senderName, to: opts.to, text, timestamp: at, ...(opts.card ? { card: opts.card } : {}) };
+            const whisper = { type: 'whisper' as const, senderId, senderName, to: opts.to, text, timestamp: at, ...(sentCard ? { card: sentCard } : {}) };
             // the DM addresses one player directly; a player's whisper to the DM goes out on their own links only (the host never relays it)
             if (isHost && opts.to !== 'dm') live.sendTo(opts.to, whisper);
             else live.broadcast(whisper);
@@ -387,7 +397,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
             visibility,
             tone,
             text,
-            ...(opts.card ? { card: opts.card } : {}),
+            ...(localCard ? { card: localCard } : {}),
             ...(opts.to ? { to: opts.to } : {}),
             ...(opts.remote ? { remote: true } : {}),
             ...(replaySessionRef.current ? { sessionId: replaySessionRef.current.id } : {}),

@@ -1,3 +1,5 @@
+import { breakdownLine } from '../../engine/stat-breakdown';
+import type { StatBreakdown } from '../../types/breakdown';
 import { useCallback } from 'react';
 import { ResolvedActivity } from '../../types/character';
 import { resolveConditionRollMode } from '../../engine/conditions';
@@ -12,6 +14,16 @@ import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
 import type { useCombatActions } from './combat';
+
+/** The roll card with its "where the bonus comes from" line (appendLog hands it only to the audience the roller picked). */
+function withLine(card: RollCard, b: StatBreakdown | undefined, shown?: number): RollCard {
+  return b ? { ...card, breakdown: breakdownLine(b, shown ?? b.total) } : card;
+}
+
+function checkKey(input: { kind?: string; skill?: string }, ability: string | undefined): string {
+  if (input.kind === 'skill' && input.skill) return `skill.${input.skill}`;
+  return `${input.kind === 'save' ? 'save' : 'check'}.${ability ?? ''}`;
+}
 
 export interface RollCheckInput {
   label: string;
@@ -80,7 +92,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           ];
       return { ...prev, combatants: sortInitiativeOrder(updated) };
     });
-    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: rollCardFromResult(`${rawChar.name} Initiative`, roll) });
+    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: withLine(rollCardFromResult(`${rawChar.name} Initiative`, roll), resolvedSheet.breakdowns.initiative, resolvedSheet.initiative.final) });
   }, [rawChar, resolvedSheet, rollMode, persistEncounter, appendLog]);
 
   const rollCheck = useCallback(
@@ -108,7 +120,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       appendLog(
         `${input.label} (${res.mode}): ${res.total}${tag}${condTag} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
         res.isCrit ? 'crit' : 'roll',
-        { card: rollCardFromResult(input.label, res, condReasons) }
+        { card: withLine(rollCardFromResult(input.label, res, condReasons), resolvedSheet.breakdowns[checkKey(input, abilityKey)], input.modifier) }
       );
       // A plain CON save that meets a pending concentration check settles it (a failed one leaves the banner for the player to decide).
       if (input.kind === 'save' && input.ability === 'con' && pendingConcDc !== null && res.total >= pendingConcDc) {
@@ -116,7 +128,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         appendLog(`Concentration maintained: CON save ${res.total} met DC ${pendingConcDc}.`, 'info');
       }
     },
-    [rawChar.conditions, rawChar.exhaustion, rollMode, appendLog, pendingConcDc, setPendingConcDc]
+    [rawChar.conditions, rawChar.exhaustion, rollMode, appendLog, pendingConcDc, setPendingConcDc, resolvedSheet]
   );
 
   const rollInlineExpression = useCallback(
@@ -416,7 +428,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       if (rolled && dmg) {
         // Attack and damage are one merged card; the attack is not logged again below.
         pendingAttack = null;
-        appendLog(rolled.text, rolled.tone, { card: rolled.card });
+        appendLog(rolled.text, rolled.tone, { card: withLine(rolled.card, activity.breakdowns?.attack, activity.computedAttackBonus ?? undefined) });
 
         if (activity.type === 'heal' && dmg.total > 0) {
           const healAmount = dmg.total;
@@ -475,7 +487,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
 
       if (pendingAttack) {
         const p: { text: string; tone: 'roll' | 'crit'; card: RollCard } = pendingAttack;
-        appendLog(p.text, p.tone, { card: p.card });
+        appendLog(p.text, p.tone, { card: withLine(p.card, activity.breakdowns?.attack, activity.computedAttackBonus ?? undefined) });
       }
 
       if (!handledTargetSave && activity.computedSaveDc !== null && activity.saveAbility) {

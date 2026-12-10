@@ -230,6 +230,11 @@ export function cleanRollCard(raw: unknown): RollCard | undefined | null {
     }
     card.damage = damage;
   }
+  if (raw['breakdown'] !== undefined) {
+    const line = str(raw['breakdown'], 200);
+    if (line === null) return null;
+    if (line !== '') card.breakdown = line;
+  }
   if (raw['notes'] !== undefined) {
     const notes = strList(raw['notes'], CARD_ROLLS_MAX, 120);
     if (!notes) return null;

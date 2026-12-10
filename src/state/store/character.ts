@@ -21,6 +21,7 @@ import {
 } from '../../engine/classes';
 import { summarizeLevelUp, summarizeRest } from '../../engine/change-summary';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
+import { withPerLevelHpChange } from '../../engine/hp-bonus';
 import { uniqueFeatSheetId } from '../../engine/feats';
 import { playTableSound } from '../../engine/sound';
 import { db, saveCharacter } from '../../storage/db';
@@ -702,12 +703,9 @@ export function useCharacterActions(core: StoreCore) {
 
   const toggleItemEquipped = useCallback(
     (itemId: string) => {
-      persistCharacter((prev) => ({
-        ...prev,
-        items: prev.items.map((it) =>
-          it.id === itemId ? { ...it, equipped: !it.equipped } : it
-        ),
-      }));
+      persistCharacter((prev) =>
+        withPerLevelHpChange(prev, prev.items.map((it) => (it.id === itemId ? { ...it, equipped: !it.equipped } : it)))
+      );
     },
     [persistCharacter]
   );
@@ -763,10 +761,7 @@ export function useCharacterActions(core: StoreCore) {
   const removeSheetItem = useCallback(
     (itemId: string) => {
       const gone = rawCharRef.current.items.find((it) => it.id === itemId);
-      persistCharacter((prev) => ({
-        ...prev,
-        items: prev.items.filter((it) => it.id !== itemId),
-      }));
+      persistCharacter((prev) => withPerLevelHpChange(prev, prev.items.filter((it) => it.id !== itemId)));
       appendLog(gone ? `Removed ${gone.name} from the character sheet.` : 'Removed item/spell from character sheet.', 'info');
       if (gone) pushUndoToast(`Removed ${gone.name}.`);
     },

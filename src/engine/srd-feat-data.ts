@@ -1,4 +1,4 @@
-import type { FeatMeta } from '../types/compendium';
+import type { FeatMeta, PassiveModifierRule } from '../types/compendium';
 
 /**
  * Structured data of the built-in feats, one row per entity id (the SRD JSON feats and the hand-made ones in
@@ -58,6 +58,17 @@ export const SRD_FEAT_DATA: Readonly<Record<string, FeatMeta>> = {
   'srd24-origin-musician': { type: 'origin' },
   'srd24-origin-healer': { type: 'origin' },
 
+  // Hand-made PHB-style feats in srd-expansion.ts (not SRD)
+  'srd-feat-gwm': { type: 'general' },
+  'srd-feat-sharpshooter': { type: 'general' },
+  'srd-feat-pam': { type: 'general' },
+  'srd-feat-sentinel': { type: 'general' },
+  'srd-feat-resilient': { type: 'general' },
+  'srd-feat-mobile': { type: 'general' },
+  'srd-feat-spell-sniper': { type: 'general', prerequisite: { spellcasting: true, text: 'The ability to cast at least one spell' } },
+  'srd-feat-dual-wielder': { type: 'general' },
+  'srd-feat-heavy-armor-master': { type: 'general', prerequisite: { proficiency: 'heavy_armor', text: 'Proficiency with heavy armor' } },
+
   // Hand-made fighting styles (SRD 5.1 Fighter / Paladin / Ranger options)
   'srd-style-defense': { type: 'fighting_style' },
   'srd-style-archery': { type: 'fighting_style' },
@@ -66,6 +77,9 @@ export const SRD_FEAT_DATA: Readonly<Record<string, FeatMeta>> = {
   'srd-style-protection': { type: 'fighting_style' },
   'srd-style-two-weapon-fighting': { type: 'fighting_style' },
 };
+
+/** Source label of the hand-made feats that are not in the SRD. */
+export const HAND_MADE_SOURCE = 'Hand-made (not SRD)';
 
 /** The structured data of a built-in feat, or undefined. */
 export function srdFeatData(id: string): FeatMeta | undefined {
@@ -79,3 +93,20 @@ export const TOUGH_FEAT_ID = 'srd-feat-tough';
 export function hasToughFeat(items: readonly { id: string }[] | undefined): boolean {
   return !!items?.some((i) => i.id === TOUGH_FEAT_ID || i.id.startsWith(`${TOUGH_FEAT_ID}#`));
 }
+
+/**
+ * Passive effects of built-in entries, by id: what the sheet resolver reads as `modifiers`. `bun run srd:fix`
+ * (`fixPassiveModifiers`) writes them into the SRD JSON and `srd-packs.ts` reads the same rows for the hand-made
+ * entries. `srd-feat-data.test.ts` checks each row against the entry's own text.
+ */
+export const SRD_PASSIVE_MODIFIERS: Readonly<Record<string, PassiveModifierRule[]>> = {
+  // SRD 5.2 Alert: "you can add your Proficiency Bonus to the roll" when you roll Initiative
+  'srd24-feat-alert': [{ target: 'initiative', value: 0, formula: '@prof' }],
+  // hand-made Mobile: "Your speed increases by 10 feet"
+  'srd-feat-mobile': [{ target: 'speed.walk', value: 10 }],
+  // hand-made Tough: +2 HP for every level
+  'srd-feat-tough': [{ target: 'hp.perLevel', value: 2 }],
+  // Dwarf: +1 HP now and +1 each level (SRD 5.1 and 5.2)
+  'srd14-trt-ftr-dwarven-toughness': [{ target: 'hp.perLevel', value: 1 }],
+  'srd24-trt-ftr-dwarven-toughness': [{ target: 'hp.perLevel', value: 1 }],
+};

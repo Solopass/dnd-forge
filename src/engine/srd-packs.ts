@@ -4,7 +4,8 @@ import { AcFormulaRule, CompendiumEntity, CreatureSize, MonsterStatMeta, Passive
 import { AbilityKey, ActionEconomy, Ruleset } from '../types/core';
 import { SRD_EXPANSION_PACKS } from './srd-expansion';
 import { CUSTOM_REPO_CONTENT_PACK } from './custom-content-loader';
-import { srdFeatData } from './srd-feat-data';
+import { HAND_MADE_SOURCE, SRD_PASSIVE_MODIFIERS, srdFeatData } from './srd-feat-data';
+export { HAND_MADE_SOURCE };
 import { srdWeightFor } from './srd-weights';
 import { srdWeaponData } from './srd-weapon-table';
 import { srdSpellClassesFor } from './srd-spell-class-lookup';
@@ -163,7 +164,6 @@ function makeArmor(
 export const RETIRED_BUILTIN_IDS: readonly string[] = ['srd24-origin-magic-initiate', 'srd24-origin-savage-attacker', 'srd24-origin-skilled'];
 
 /** Source label of the hand-made feats that are not in the SRD (Tough, War Caster, Lucky, 2014 Alert, Musician, Healer). */
-export const HAND_MADE_SOURCE = 'Hand-made (not SRD)';
 
 function makeFeature(
   id: string,
@@ -183,6 +183,8 @@ function makeFeature(
     source?: string;
     /** Only real feats pass 'feat'; class and subclass features stay 'feature'. */
     category?: 'feature' | 'feat';
+    /** Always-on effect: no activity, so the sheet shows no "Use" button for it. */
+    passive?: boolean;
   }
 ): CompendiumEntity {
   const ruleset = opts?.ruleset ?? '2014';
@@ -199,8 +201,8 @@ function makeFeature(
     ...(rider ? { rider } : {}),
     equipped: true,
     acFormula: opts?.acFormula,
-    modifiers: opts?.modifiers,
-    activities: [
+    modifiers: opts?.modifiers ?? (SRD_PASSIVE_MODIFIERS[id] ? structuredClone(SRD_PASSIVE_MODIFIERS[id]) : undefined),
+    activities: opts?.passive ? [] : [
       {
         id: `act-${id}`,
         name,
@@ -719,15 +721,18 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
       makeFeature('srd-feat-war-caster', 'War Caster', 'free', 'Advantage on CON saves for concentration; cast spell as opportunity attack.', {
         source: HAND_MADE_SOURCE,
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd-feat-tough', 'Tough', 'free', 'Hit point maximum increases by 2 for every level you have gained.', {
         source: HAND_MADE_SOURCE,
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd-feat-alert', 'Alert', 'free', '+5 bonus to initiative; cannot be surprised while conscious.', {
         modifiers: [{ target: 'initiative', value: 5 }],
         source: HAND_MADE_SOURCE,
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd-feat-lucky', 'Lucky', 'free', '3 Luck points per long rest to roll an extra d20 on attack, check, or save.', {
         source: HAND_MADE_SOURCE,
@@ -1101,23 +1106,28 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
       makeFeature('srd-style-defense', 'Fighting Style: Defense', 'free', 'While wearing armor, you gain a +1 bonus to Armor Class.', {
         modifiers: [{ target: 'ac.bonus', value: 1, condition: 'wearing_armor' }],
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd-style-archery', 'Fighting Style: Archery', 'free', 'You gain a +2 bonus to attack rolls you make with Ranged weapons.', {
         modifiers: [{ target: 'attack.ranged', value: 2 }],
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd-style-dueling', 'Fighting Style: Dueling', 'free', 'When wielding a melee weapon in one hand and no other weapons, gain +2 bonus to damage rolls with that weapon.', {
         modifiers: [{ target: 'damage.melee', value: 2 }],
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd-style-gwf', 'Fighting Style: Great Weapon Fighting', 'free', 'When you roll a 1 or 2 on a damage die for a melee weapon attack you make with two hands, you can reroll the die and must use the new roll (the weapon needs the Two-Handed or Versatile property).', {
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd-style-protection', 'Fighting Style: Protection', 'reaction', 'Impose Disadvantage on an attack roll targeting an ally within 5 ft when wielding a shield.', {
         category: 'feat',
       }),
       makeFeature('srd-style-two-weapon-fighting', 'Fighting Style: Two-Weapon Fighting', 'free', 'When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.', {
         category: 'feat',
+        passive: true,
       }),
       makeFeature('srd24-origin-musician', 'Musician', 'free', 'Gain proficiency with 3 musical instruments; after a Short or Long Rest, grant Heroic Inspiration to PB allies.', {
         ruleset: '2024',

@@ -5,6 +5,13 @@
     "source": "SRD 5.2",
     "ruleset": "2024",
     "category": "feat",
+    "modifiers": [
+      {
+        "target": "initiative",
+        "value": 0,
+        "formula": "@prof"
+      }
+    ],
     "feat": {
       "type": "origin"
     },

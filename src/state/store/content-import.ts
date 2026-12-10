@@ -51,6 +51,7 @@ import {
   savePack,
   upsertCompendiumEntities,
 } from '../../storage/db';
+import { perLevelHpOf, withPerLevelHpChange } from '../../engine/hp-bonus';
 import type { StoreCore } from './core';
 import type { useCombatActions } from './combat';
 
@@ -62,6 +63,8 @@ export type ContentImportDeps = Pick<ReturnType<typeof useCombatActions>, 'addMo
 export function useContentImportActions(core: StoreCore, deps: ContentImportDeps) {
   const {
     persistCharacter,
+    pushUndoToast,
+    rawCharRef,
     appendLog,
     setCompendium,
     setCharacterList,
@@ -184,11 +187,19 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
           equipped: true,
           prepared: true,
         };
-        return { ...prev, items: [clone, ...prev.items] };
+        return withPerLevelHpChange(prev, [clone, ...prev.items]);
       });
       appendLog(`Added "${entity.name}" (${entity.category}) to character sheet.`, 'info');
+      // Tough, Dwarven Toughness: the maximum HP moved with the item
+      const perLevel = perLevelHpOf(entity);
+      const levels = rawCharRef.current.classes.reduce((n, c) => n + c.level, 0);
+      if (perLevel !== 0 && levels > 0) {
+        const gained = perLevel * levels;
+        appendLog(`${entity.name}: maximum HP ${gained > 0 ? '+' : ''}${gained}.`, 'info');
+        pushUndoToast(`Added ${entity.name}: max HP ${gained > 0 ? '+' : ''}${gained}.`);
+      }
     },
-    [persistCharacter, addMonsterToEncounter, appendLog]
+    [persistCharacter, addMonsterToEncounter, appendLog, pushUndoToast, rawCharRef]
   );
 
   /** Built-in packs: no preview, but the same cleaning as every other import. */

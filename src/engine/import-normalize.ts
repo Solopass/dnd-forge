@@ -1,5 +1,5 @@
 import type { Activity, ActivityType, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
-import { FEAT_PROFICIENCIES, FEAT_TYPES, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isRiderTarget, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import { FEAT_PROFICIENCIES, FEAT_TYPES, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isFormulaModifierTarget, isKnownModifierTarget, isRiderTarget, isModifierFormula, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -883,6 +883,23 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
     for (const m of raw.modifiers) {
       const target = isObj(m) ? str(m.target, 100) : undefined;
       const value = isObj(m) ? toNumber(m.value) : undefined;
+      const formulaRaw = isObj(m) && typeof m.formula === 'string' ? m.formula.trim() : '';
+      if (isObj(m) && target && formulaRaw && !value) {
+        // a number written with formula tokens (Alert: initiative + @prof)
+        const condition = str(m.condition, 200);
+        if (!isKnownModifierTarget(target)) {
+          notes.push(`modifier target "${target.slice(0, 40)}" is unknown: modifier removed`);
+        } else if (!isFormulaModifierTarget(target)) {
+          notes.push(`modifier target "${target.slice(0, 40)}" cannot use a formula: modifier removed`);
+        } else if (!isModifierFormula(formulaRaw)) {
+          notes.push(`modifier formula "${formulaRaw.slice(0, 40)}" is not formula tokens, numbers, + and -: modifier removed`);
+        } else if (condition && !isKnownModifierCondition(condition)) {
+          notes.push(`modifier condition "${condition.slice(0, 40)}" is unknown: modifier removed (allowed: ${MODIFIER_CONDITIONS.join(', ')})`);
+        } else {
+          mods.push({ target, value: 0, formula: formulaRaw.replace(/\s+/g, ''), ...(condition ? { condition } : {}) });
+        }
+        continue;
+      }
       if (isObj(m) && target && value) {
         const condition = str(m.condition, 200);
         if (!isKnownModifierTarget(target)) {

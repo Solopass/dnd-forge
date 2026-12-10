@@ -50,8 +50,11 @@ export interface AcFormulaRule {
 
 export interface PassiveModifierRule {
   target: string;
+  /** The amount. With a `formula` it is 0 and the formula's result is used. */
   value: number;
   condition?: string;
+  /** A number written with formula tokens only (for example `@prof` or `@con`): Alert adds your proficiency bonus to initiative. */
+  formula?: string;
 }
 
 /** What a feat needs before a character may take it (every part present must hold). */

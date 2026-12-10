@@ -15,7 +15,7 @@ import {
   srdFeatureClass,
 } from './srd-class-features';
 import { computeSpellLimits } from './spell-limits';
-import { hasToughFeat } from './srd-feat-data';
+import { perLevelHpBonus } from './hp-bonus';
 import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 
 export interface SubclassPreset {
@@ -577,7 +577,7 @@ export function getMergedSubclassPresets(
 /**
  * Computes standard fixed HP for a class stack: Level 1 = max hit die + CON mod;
  * Levels 2..N = (hitDie / 2 + 1 + CON mod) per level (min 1 HP per level).
- * Adds +2 HP per total level when the Tough feat is present.
+ * Adds the items' `hp.perLevel` HP per total level (Tough +2, Dwarven Toughness +1).
  */
 export function computeFixedMaxHp(
   classes: ClassLevel[],
@@ -599,8 +599,9 @@ export function computeFixedMaxHp(
       isFirstLevel = false;
     }
   }
-  if (hasToughFeat(items)) {
-    totalHp += 2 * totalLevel;
+  const perLevel = perLevelHpBonus(items);
+  if (perLevel !== 0) {
+    totalHp += perLevel * totalLevel;
   }
   return Math.max(1, totalHp);
 }

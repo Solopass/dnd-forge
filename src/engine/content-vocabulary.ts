@@ -19,6 +19,7 @@ export const MODIFIER_TARGETS = [
   'spell.dc',
   'check.all',
   'crit.threshold',
+  'hp.perLevel',
 ] as const;
 export type ModifierTarget = (typeof MODIFIER_TARGETS)[number];
 
@@ -27,6 +28,31 @@ export const ABILITY_MIN_TARGET_PATTERN = /^ability\.(str|dex|con|int|wis|cha)\.
 
 export const MODIFIER_CONDITIONS = ['wearing_armor', 'unarmored_no_shield'] as const;
 export type ModifierCondition = (typeof MODIFIER_CONDITIONS)[number];
+
+/** Targets whose number may come from a `formula` instead of `value`. */
+export const FORMULA_MODIFIER_TARGETS = [
+  'ac.bonus',
+  'save.all',
+  'speed.walk',
+  'initiative',
+  'attack.all',
+  'attack.ranged',
+  'damage.melee',
+  'spell.attack',
+  'spell.dc',
+  'check.all',
+] as const;
+
+export function isFormulaModifierTarget(target: string): boolean {
+  return (FORMULA_MODIFIER_TARGETS as readonly string[]).includes(target);
+}
+
+/** A modifier formula: formula tokens, whole numbers, + and - only (no dice, no parentheses). */
+export const MODIFIER_FORMULA_PATTERN = /^[@a-z0-9_+\-\s]{1,60}$/i;
+
+export function isModifierFormula(formula: string): boolean {
+  return MODIFIER_FORMULA_PATTERN.test(formula) && unknownFormulaTokens(formula).length === 0 && /^[0-9+\-\s]+$/.test(formula.replace(/@[a-z_]+/gi, '0'));
+}
 
 export function isKnownModifierTarget(target: string): boolean {
   return (MODIFIER_TARGETS as readonly string[]).includes(target) || ABILITY_MIN_TARGET_PATTERN.test(target);

@@ -192,6 +192,12 @@
     "source": "SRD 5.2",
     "ruleset": "2024",
     "category": "feature",
+    "modifiers": [
+      {
+        "target": "hp.perLevel",
+        "value": 1
+      }
+    ],
     "entries": [
       "Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level."
     ],

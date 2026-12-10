@@ -10,7 +10,7 @@ import type { Activity, CompendiumEntity } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { DAMAGE_TYPES } from './content-vocabulary';
 import { RIDER_CATEGORIES, builtinRiderFor } from './class-riders';
-import { srdFeatData } from './srd-feat-data';
+import { SRD_PASSIVE_MODIFIERS, srdFeatData } from './srd-feat-data';
 import { diceDescribedAsDamage, hasSpellAttackText, savingThrowAbilities, saysRegainsHitPoints } from './content-quality';
 import { SRD_SHIELD_AC_BONUS, isSrdShieldName, srdArmorRow } from './srd-armor-table';
 import { srdWeaponData, srdWeaponValues } from './srd-weapon-table';
@@ -476,6 +476,21 @@ export function fixFeats(entities: readonly CompendiumEntity[]): { entities: Com
     if (sameJson(e.feat, data)) return e;
     bump(report, 'feat data filled');
     return withKey(e, 'feat', structuredClone(data), 'category');
+  });
+  return { entities: out, report };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Passive effects (modifiers) of feats and species traits
+
+/** Gives the built-in entries in `SRD_PASSIVE_MODIFIERS` their `modifiers`. Idempotent. */
+export function fixPassiveModifiers(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    const mods = SRD_PASSIVE_MODIFIERS[e.id];
+    if (!mods || sameJson(e.modifiers, mods)) return e;
+    bump(report, 'passive modifiers filled');
+    return withKey(e, 'modifiers', structuredClone(mods), 'category');
   });
   return { entities: out, report };
 }

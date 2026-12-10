@@ -14,7 +14,7 @@ import { InstalledPack } from '../types/pack';
 import { classFeaturesFor } from '../engine/level-up-features';
 import { dedupeCompendium, normalizeEntityName, onePerName } from '../engine/compendium-dedupe';
 import { featOptions as buildFeatOptions, featSlotAt } from '../engine/feats';
-import { hasToughFeat, TOUGH_FEAT_ID } from '../engine/srd-feat-data';
+import { perLevelHpBonus, perLevelHpOf } from '../engine/hp-bonus';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { evaluateDiceExpression } from '../engine/dice';
 import { computeAbilityModifier, computeEffectiveCasterLevel } from '../engine/rules-math';
@@ -154,14 +154,15 @@ export function LevelUpModal({
   const isDraconic =
     selectedClass.toLowerCase() === 'sorcerer' &&
     effectiveSub.toLowerCase().includes('draconic');
-  const hasTough = hasToughFeat(character.items);
-  const gainingToughNow = !hasTough && showAsi && asiMode === 'feat' && selectedFeatTakeable && selectedFeat?.id === TOUGH_FEAT_ID;
-  const retroactiveHp = prevTotalLevel * conModDelta + (gainingToughNow ? prevTotalLevel * 2 : 0);
-  const effectiveTough = hasTough || gainingToughNow;
-  const fixedHpGain = Math.max(1, hitDie / 2 + 1 + conMod + (isDraconic ? 1 : 0) + (effectiveTough ? 2 : 0)) + retroactiveHp;
+  // HP per level from items (Tough +2, Dwarven Toughness +1): the sheet's own, plus a feat picked right now
+  const sheetPerLevelHp = perLevelHpBonus(character.items);
+  const gainingPerLevelHp = showAsi && asiMode === 'feat' && selectedFeatTakeable && selectedFeat ? perLevelHpOf(selectedFeat) : 0;
+  const retroactiveHp = prevTotalLevel * conModDelta + prevTotalLevel * gainingPerLevelHp;
+  const perLevelHp = sheetPerLevelHp + gainingPerLevelHp;
+  const fixedHpGain = Math.max(1, hitDie / 2 + 1 + conMod + (isDraconic ? 1 : 0) + perLevelHp) + retroactiveHp;
   const computedRolledGain =
     rolledHpDie !== null
-      ? Math.max(1, rolledHpDie + conMod + (isDraconic ? 1 : 0) + (effectiveTough ? 2 : 0)) + retroactiveHp
+      ? Math.max(1, rolledHpDie + conMod + (isDraconic ? 1 : 0) + perLevelHp) + retroactiveHp
       : fixedHpGain;
   const finalHpGain = hpMode === 'rolled' ? computedRolledGain : fixedHpGain;
 

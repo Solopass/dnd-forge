@@ -299,7 +299,7 @@ Examples: weapon attack `@mod+@prof`; weapon damage `1d8+@mod`; save DC `8+@prof
 
 ### Modifier targets and conditions
 
-`modifiers` is a list of `{ "target", "value", "condition"? }`. An unknown target or condition is dropped on import, with a note.
+`modifiers` is a list of `{ "target", "value", "condition"? }`. Instead of `value` a modifier may carry a `formula` (formula tokens, whole numbers, `+` and `-`; no dice) on the targets `ac.bonus`, `save.all`, `speed.walk`, `initiative`, `attack.all`, `attack.ranged`, `damage.melee`, `spell.attack`, `spell.dc` and `check.all`: `{ "target": "initiative", "formula": "@prof" }` is the 2024 Alert feat. An unknown target or condition is dropped on import, with a note.
 
 | Target | Effect |
 |---|---|
@@ -315,6 +315,7 @@ Examples: weapon attack `@mod+@prof`; weapon damage `1d8+@mod`; save DC `8+@prof
 | `spell.dc` | Adds to spell save DCs. |
 | `check.all` | Adds to every ability check. |
 | `crit.threshold` | The natural roll a weapon attack crits on: `value` 19 means 19-20 (the lowest value wins). |
+| `hp.perLevel` | Adds `value` to the maximum HP for every character level (Tough: 2). Applied when the entry is added to or removed from the sheet, and counted by Level-Up and the character builder. |
 | `ability.<key>.min` | Your score is at least `value` (for example `ability.str.min` with 19). `<key>` is `str`, `dex`, `con`, `int`, `wis` or `cha`. |
 
 **On a spell**, `modifiers` and `acFormula` are the spell's effect: they count only while the player has switched the effect on with the spell's **Effect** button on the sheet (never just because the spell is prepared), and show by the spell's name in the AC breakdown. A long rest switches every effect off.

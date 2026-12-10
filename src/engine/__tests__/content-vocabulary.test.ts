@@ -122,7 +122,8 @@ function ring(target: string, value: number, condition?: string): CompendiumEnti
 describe('modifier target vocabulary matches the resolver', () => {
   const baseline = JSON.stringify(sheetWith());
 
-  it.each(MODIFIER_TARGETS.map((t) => [t]))('%s changes the sheet', (target) => {
+  // hp.perLevel is not a resolver number: it moves the maximum HP when the item is added or removed (hp-bonus.test.ts)
+  it.each(MODIFIER_TARGETS.filter((t) => t !== 'hp.perLevel').map((t) => [t]))('%s changes the sheet', (target) => {
     // crit.threshold takes the lowest value, so 19 is needed to beat the default of 20; ac.min is a floor, so it must be above the AC
     const value = target === 'crit.threshold' ? 19 : target === 'speed.walk' ? 10 : target === 'ac.min' ? 18 : 2;
     expect(JSON.stringify(sheetWith(ring(target, value)))).not.toBe(baseline);

@@ -561,27 +561,31 @@ export function computeCharacterSheet(
     for (const mod of item.modifiers ?? []) {
       if (mod.condition === 'wearing_armor' && !wearingArmor) continue;
       if (mod.condition === 'unarmored_no_shield' && (wearingArmor || wearingShield)) continue;
+      // a `formula` (for example @prof) replaces the number: Alert adds your proficiency bonus to initiative
+      const amount = mod.formula
+        ? evaluateSimpleMath(resolveFormulaVariables(mod.formula, abilityModifiers, profStat.final, undefined, 0, totalLevel))
+        : mod.value;
 
       if (mod.target === 'ac.bonus') {
-        acFlatModifiers.push({ id: `mod-${item.id}-ac`, source: item.name, value: mod.value });
+        acFlatModifiers.push({ id: `mod-${item.id}-ac`, source: item.name, value: amount });
       } else if (mod.target === 'save.all') {
-        saveAllModifiers.push({ id: `mod-${item.id}-save`, source: item.name, value: mod.value });
+        saveAllModifiers.push({ id: `mod-${item.id}-save`, source: item.name, value: amount });
       } else if (mod.target === 'speed.walk') {
-        speedModifiers.push({ id: `mod-${item.id}-speed`, source: item.name, value: mod.value });
+        speedModifiers.push({ id: `mod-${item.id}-speed`, source: item.name, value: amount });
       } else if (mod.target === 'initiative') {
-        initiativeModifiers.push({ id: `mod-${item.id}-init`, source: item.name, value: mod.value });
+        initiativeModifiers.push({ id: `mod-${item.id}-init`, source: item.name, value: amount });
       } else if (mod.target === 'attack.all') {
-        attackAllBonus += mod.value;
+        attackAllBonus += amount;
       } else if (mod.target === 'attack.ranged') {
-        attackRangedBonus += mod.value;
+        attackRangedBonus += amount;
       } else if (mod.target === 'damage.melee') {
-        damageMeleeBonus += mod.value;
+        damageMeleeBonus += amount;
       } else if (mod.target === 'spell.attack') {
-        spellAttackItemBonus += mod.value;
+        spellAttackItemBonus += amount;
       } else if (mod.target === 'spell.dc') {
-        spellDcItemBonus += mod.value;
+        spellDcItemBonus += amount;
       } else if (mod.target === 'check.all') {
-        checkAllBonus += mod.value;
+        checkAllBonus += amount;
       } else if (mod.target === 'crit.threshold') {
         critThreshold = Math.min(critThreshold, mod.value);
       }

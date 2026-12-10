@@ -1,3 +1,4 @@
+import { HAND_MADE_SOURCE, SRD_PASSIVE_MODIFIERS, srdFeatData } from './srd-feat-data';
 import { CompendiumEntity, MonsterStatMeta } from '../types/compendium';
 import type { ContentPack } from './srd-packs';
 import { AbilityKey } from '../types/core';
@@ -179,12 +180,16 @@ function monster(
 }
 
 function feat(id: string, name: string, description: string): CompendiumEntity {
+  const data = srdFeatData(id);
+  const modifiers = SRD_PASSIVE_MODIFIERS[id];
   return {
     id,
     name,
-    source: 'SRD 5.1',
+    source: HAND_MADE_SOURCE,
     ruleset: '2014',
     category: 'feat',
+    ...(data ? { feat: structuredClone(data) } : {}),
+    ...(modifiers ? { modifiers: structuredClone(modifiers) } : {}),
     activities: [],
     entries: [description],
   };

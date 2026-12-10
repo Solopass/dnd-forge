@@ -5,6 +5,20 @@
     "source": "SRD 5.1",
     "ruleset": "2014",
     "category": "feat",
+    "feat": {
+      "type": "general",
+      "prerequisite": {
+        "abilities": {
+          "anyOf": [
+            {
+              "ability": "str",
+              "min": 13
+            }
+          ]
+        },
+        "text": "Strength 13 or higher"
+      }
+    },
     "entries": [
       "You’ve developed the Skills necessary to hold your own in close--quarters Grappling. You gain the following benefits:",
       "- You have advantage on Attack Rolls against a creature you are Grappling.",

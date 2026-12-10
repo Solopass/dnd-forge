@@ -11,7 +11,7 @@ import type { ImportPlan } from '../../engine/import-preview';
 import { summarizeReport, type ImportReport } from '../../engine/import-pipeline';
 import { ActiveBuffState, RollMode } from '../../types/core';
 import { computeCharacterSheet, syncSpellSlotPools } from '../../engine/rules-math';
-import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
+import { BUILTIN_CONTENT_PACKS, RETIRED_BUILTIN_IDS } from '../../engine/srd-packs';
 import { CUSTOM_REPO_CHARACTERS, loadCustomRepoEntities } from '../../engine/custom-content-loader';
 import { fetchCampaignPackFromGitHub, fetchFree5eSpellClassPatch, toInstalledPack } from '../../engine/campaign-repo-sync';
 import type { InstalledPack } from '../../types/pack';
@@ -556,6 +556,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           }
         }
         await removeFree5eIndexJunk();
+        // rebuildable built-in rows that were retired (sheet copies are untouched)
+        await db.compendium.bulkDelete([...RETIRED_BUILTIN_IDS]);
         let refreshed = await db.compendium.toArray();
         // old Free5e syncs stored names like "&#160;&#160;Dulcimer": clean them in place (same ids)
         const renamed = entitiesWithCleanNames(refreshed);

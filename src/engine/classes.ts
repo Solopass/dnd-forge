@@ -15,6 +15,7 @@ import {
   srdFeatureClass,
 } from './srd-class-features';
 import { computeSpellLimits } from './spell-limits';
+import { hasToughFeat } from './srd-feat-data';
 import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 
 export interface SubclassPreset {
@@ -38,6 +39,8 @@ export interface ClassDefinition {
   subclassPresets: SubclassPreset[];
   /** Entity ids granted when the class reaches a level (pack classes, and the hand-made feats with activities for SRD classes). */
   grantsByLevel?: Record<number, string[]>;
+  /** Levels with an Ability Score Improvement or feat; absent = 4, 8, 12, 16, 19 (see `featLevelsFor` in feats.ts). */
+  featLevels?: number[];
   /** `ruleset` picks the SRD 5.1 or 5.2 numbers where they differ; pack and Free5e classes ignore it. */
   resourcePoolsForLevel: (level: number, abilities?: Record<AbilityKey, number>, ruleset?: Ruleset) => ResourcePool[];
 }
@@ -270,6 +273,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     defaultSkills: ['athletics', 'intimidation'],
     startingEntityIds: [],
     grantsByLevel: { 1: ['srd-feat-second-wind'], 2: ['srd-feat-action-surge'] },
+    featLevels: [4, 6, 8, 12, 14, 16, 19],
     subclassPresets: [
       { name: 'Champion', summary: 'Improved Critical (19–20) & Remarkable Athlete.', bonusEntityIds: ['srd-sub-improved-critical'] },
     ],
@@ -359,6 +363,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     defaultSkills: ['acrobatics', 'sleight_of_hand', 'stealth', 'perception'],
     startingEntityIds: [],
     grantsByLevel: { 1: ['srd-feat-sneak-attack'], 2: ['srd-feat-cunning-action'] },
+    featLevels: [4, 8, 10, 12, 16, 19],
     subclassPresets: [
       { name: 'Thief', summary: 'Fast Hands bonus-action Sleight of Hand / Use Object.' },
       { name: 'Assassin', summary: 'Assassinate (advantage & auto-crit vs surprised foes).' },
@@ -464,6 +469,7 @@ export function packClassToDefinition(def: PackClassDef): ClassDefinition {
     startingEntityIds: [...(def.startingEntityIds ?? [])],
     subclassPresets: (def.subclasses ?? []).map((s) => ({ name: s.name, summary: s.summary ?? '' })),
     ...(def.grantsByLevel ? { grantsByLevel: def.grantsByLevel } : {}),
+    ...(def.featLevels ? { featLevels: def.featLevels } : {}),
     resourcePoolsForLevel: (level) =>
       rules.flatMap((rule): ResourcePool[] => {
         const max = packPoolMax(rule, level);
@@ -593,7 +599,7 @@ export function computeFixedMaxHp(
       isFirstLevel = false;
     }
   }
-  if (items?.some((i) => i.name.toLowerCase().includes('tough'))) {
+  if (hasToughFeat(items)) {
     totalHp += 2 * totalLevel;
   }
   return Math.max(1, totalHp);
@@ -624,7 +630,7 @@ export function unarmoredDefenseItem(classDef: ClassDefinition, ruleset: Ruleset
     name: classDef.unarmoredDefense.label,
     source: 'SRD 5.1',
     ruleset,
-    category: 'feat',
+    category: 'feature',
     equipped: true,
     acFormula: {
       base: 10,

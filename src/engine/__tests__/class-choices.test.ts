@@ -82,6 +82,27 @@ describe('class choice options', () => {
     expect(archery2014?.ruleset).toBe('2014');
   });
 
+  it('reads fighting styles from feat data: a feat typed fighting_style is an option under its plain name', () => {
+    const style = { id: 'p:blade-dancer', name: 'Blade Dancer', source: 'Pack', ruleset: '2024', category: 'feat', feat: { type: 'fighting_style' }, activities: [], entries: [] } as CompendiumEntity;
+    const general = { ...style, id: 'p:lucky-ish', name: 'Lucky-ish', feat: { type: 'general' } } as CompendiumEntity;
+    expect(choiceOptionKey('fighting-style', style)).toBe('bladedancer');
+    expect(choiceOptionKey('fighting-style', general)).toBeNull();
+    // the SRD 5.2 feats carry the data, no id table needed
+    const archery = pool.find((e) => e.id === 'srd24-feat-archery')!;
+    expect(choiceOptionKey('fighting-style', archery)).toBe('archery');
+    // the name prefix still works for entries without feat data
+    expect(choiceOptionKey('fighting-style', { id: 'x', name: 'Fighting Style: Dueling', category: 'feature' })).toBe('dueling');
+    const opts = choiceOptions('fighting-style', [...pool, style], { items: [], ruleset: '2024' });
+    expect(opts.map((o) => o.id)).toContain('p:blade-dancer');
+  });
+
+  it('on a 2014 sheet the hand-made style with rules data wins over the text-only SRD copy', () => {
+    const opts = choiceOptions('fighting-style', pool, { items: [], ruleset: '2014' });
+    const defense = opts.find((o) => choiceOptionKey('fighting-style', o) === 'defense')!;
+    expect(defense.ruleset).toBe('2014');
+    expect(defense.modifiers?.length).toBeGreaterThan(0);
+  });
+
   it('finds metamagic and invocations (builtin and SRD 5.1 JSON, deduped by name)', () => {
     const meta = choiceOptions('metamagic', pool, { items: [], ruleset: '2014' });
     expect(meta.length).toBeGreaterThanOrEqual(8);

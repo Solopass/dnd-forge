@@ -47,8 +47,8 @@ describe('everything pack: loose files', () => {
     await confirm(h);
 
     const mine = h.result.current.compendium.filter((e) => e.source === 'Everything Pack' || e.name === 'Storm Hound');
-    expect(h.result.current.compendium.length).toBe(before + 18);
-    expect(mine).toHaveLength(18);
+    expect(h.result.current.compendium.length).toBe(before + 19);
+    expect(mine).toHaveLength(19);
     expect(mine.every((e) => e.packId === undefined)).toBe(true);
     const byName = (name: string) => mine.find((e) => e.name === name)!;
     expect(byName('Gale Fury').rider).toMatchObject({ mode: 'toggle', appliesTo: ['melee_weapon_attack'], damageBonus: '1d6' });
@@ -87,11 +87,11 @@ describe('everything pack: backup and restore', () => {
     await importBackupBundle(bundle, 'replace');
 
     expect(await db.packs.get(PACK_ID)).toMatchObject({ version: '1.0.0', classes: [expect.objectContaining({ name: CLASS_NAME })] });
-    expect(await db.compendium.where('packId').equals(PACK_ID).count()).toBe(18);
+    expect(await db.compendium.where('packId').equals(PACK_ID).count()).toBe(19);
 
     const again = renderHook(() => useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER));
     await waitFor(() => expect(again.result.current.packs.map((p) => p.id)).toContain(PACK_ID), { timeout: 20_000 });
-    await waitFor(() => expect(again.result.current.compendium.filter((e) => e.packId === PACK_ID)).toHaveLength(18), { timeout: 20_000 });
+    await waitFor(() => expect(again.result.current.compendium.filter((e) => e.packId === PACK_ID)).toHaveLength(19), { timeout: 20_000 });
     await waitFor(() => expect(again.result.current.characterList.some((c) => c.id === charId)).toBe(true), { timeout: 20_000 });
     if (again.result.current.rawChar.id !== charId) {
       await act(async () => {

@@ -10,6 +10,7 @@ import type { Activity, CompendiumEntity } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { DAMAGE_TYPES } from './content-vocabulary';
 import { RIDER_CATEGORIES, builtinRiderFor } from './class-riders';
+import { srdFeatData } from './srd-feat-data';
 import { diceDescribedAsDamage, hasSpellAttackText, savingThrowAbilities, saysRegainsHitPoints } from './content-quality';
 import { SRD_SHIELD_AC_BONUS, isSrdShieldName, srdArmorRow } from './srd-armor-table';
 import { srdWeaponData, srdWeaponValues } from './srd-weapon-table';
@@ -452,6 +453,29 @@ export function fixRiders(entities: readonly CompendiumEntity[]): { entities: Co
     if (sameJson(e.rider, rider)) return e;
     bump(report, 'rider filled');
     return withKey(e, 'rider', rider, 'activities');
+  });
+  return { entities: out, report };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Feats: type, prerequisite, repeatable
+
+/**
+ * Gives the SRD feats their `feat` data from `SRD_FEAT_DATA` (by id), so the JSON and the hand-made entries in
+ * srd-packs.ts read the same table. Idempotent: an entry that already has exactly that data is left alone.
+ */
+export function fixFeats(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    if (e.category !== 'feat') return e;
+    const data = srdFeatData(e.id);
+    if (!data) {
+      report.unparsed.push({ id: e.id, code: 'feat-no-data', reason: 'no row in SRD_FEAT_DATA' });
+      return e;
+    }
+    if (sameJson(e.feat, data)) return e;
+    bump(report, 'feat data filled');
+    return withKey(e, 'feat', structuredClone(data), 'category');
   });
   return { entities: out, report };
 }

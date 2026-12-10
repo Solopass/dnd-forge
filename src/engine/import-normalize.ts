@@ -1,5 +1,5 @@
-import type { Activity, ActivityType, CompendiumEntity, CreatureSize, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
-import { MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isRiderTarget, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import type { Activity, ActivityType, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
+import { FEAT_PROFICIENCIES, FEAT_TYPES, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isKnownModifierTarget, isRiderTarget, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -506,6 +506,54 @@ function riderFormula(v: unknown, allowScale: boolean): string | undefined {
   return t;
 }
 
+const ABILITY_KEYS = ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const;
+
+/** Reads `feat` (see FeatMeta): type, prerequisite and repeatable. Repairs and removals are listed in `notes`. */
+function sanitizeFeat(raw: unknown, notes: string[]): FeatMeta | undefined {
+  if (!isObj(raw)) {
+    notes.push('feat is not an object: removed');
+    return undefined;
+  }
+  let type: FeatType = 'other';
+  if (isFeatType(raw.type)) type = raw.type;
+  else notes.push(`feat.type ${raw.type === undefined ? 'missing' : `"${String(raw.type).slice(0, 20)}" unknown`}: set to "other" (allowed: ${FEAT_TYPES.join(', ')})`);
+  const feat: FeatMeta = { type };
+  if (raw.repeatable === true) feat.repeatable = true;
+  if (typeof raw.repeatKey === 'string' && raw.repeatKey.trim() && feat.repeatable) feat.repeatKey = raw.repeatKey.trim().slice(0, 40);
+
+  if (raw.prerequisite !== undefined && raw.prerequisite !== null) {
+    const p = raw.prerequisite;
+    if (!isObj(p)) {
+      notes.push('feat.prerequisite is not an object: removed');
+    } else {
+      const pre: FeatPrerequisite = {};
+      if (p.level !== undefined) {
+        const n = typeof p.level === 'number' ? p.level : Number.NaN;
+        if (Number.isInteger(n) && n >= 1 && n <= 20) pre.level = n;
+        else notes.push('feat.prerequisite.level is not a whole number from 1 to 20: removed');
+      }
+      if (p.abilities !== undefined) {
+        const any = isObj(p.abilities) && Array.isArray(p.abilities.anyOf) ? p.abilities.anyOf : undefined;
+        const kept = (any ?? []).flatMap((a): { ability: AbilityKey; min: number }[] => {
+          if (!isObj(a) || typeof a.ability !== 'string' || !(ABILITY_KEYS as readonly string[]).includes(a.ability)) return [];
+          const min = typeof a.min === 'number' ? a.min : Number.NaN;
+          return Number.isInteger(min) && min >= 1 && min <= 30 ? [{ ability: a.ability as AbilityKey, min }] : [];
+        });
+        if (kept.length > 0) pre.abilities = { anyOf: kept.slice(0, 6) };
+        else notes.push('feat.prerequisite.abilities has no valid { ability, min } entry: removed');
+      }
+      if (p.spellcasting === true) pre.spellcasting = true;
+      if (p.proficiency !== undefined) {
+        if (typeof p.proficiency === 'string' && (FEAT_PROFICIENCIES as readonly string[]).includes(p.proficiency)) pre.proficiency = p.proficiency as FeatProficiency;
+        else notes.push(`feat.prerequisite.proficiency "${String(p.proficiency).slice(0, 20)}" unknown: removed (allowed: ${FEAT_PROFICIENCIES.join(', ')})`);
+      }
+      if (typeof p.text === 'string' && p.text.trim()) pre.text = oneLine(p.text).slice(0, 200);
+      if (Object.keys(pre).length > 0) feat.prerequisite = pre;
+    }
+  }
+  return feat;
+}
+
 /** Reads `rider` (see RiderDef); every repair or removal is listed in `notes`. Returns undefined when nothing usable is left. */
 function sanitizeRider(raw: unknown, entityId: string, notes: string[]): RiderDef | undefined {
   if (!isObj(raw)) {
@@ -857,6 +905,15 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
       if (rider) entity.rider = rider;
     } else {
       notes.push('rider only applies to features, feats and spells: removed');
+    }
+  }
+
+  if (raw.feat !== undefined && raw.feat !== null) {
+    if (category === 'feat') {
+      const feat = sanitizeFeat(raw.feat, notes);
+      if (feat) entity.feat = feat;
+    } else {
+      notes.push('feat only applies to feats: removed');
     }
   }
 

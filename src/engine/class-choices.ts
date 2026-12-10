@@ -91,21 +91,15 @@ export function choiceSlotsUpToLevel(className: string, level: number, ruleset: 
   return out;
 }
 
-const STYLE_FEAT_IDS: Record<string, string> = {
-  'srd24-feat-archery': 'archery',
-  'srd24-feat-defense': 'defense',
-  'srd24-feat-great-weapon-fighting': 'greatweaponfighting',
-  'srd24-feat-two-weapon-fighting': 'twoweaponfighting',
-};
-
 /** The option key an entity fills for a choice kind (e.g. "archery"), or null when it is not an option. */
-export function choiceOptionKey(kind: ChoiceKind, e: Pick<CompendiumEntity, 'id' | 'name' | 'category'>): string | null {
+export function choiceOptionKey(kind: ChoiceKind, e: Pick<CompendiumEntity, 'id' | 'name' | 'category' | 'feat'>): string | null {
   if (e.category !== 'feature' && e.category !== 'feat') return null;
   if (kind === 'fighting-style') {
-    const fromFeat = STYLE_FEAT_IDS[e.id];
-    if (fromFeat) return fromFeat;
+    // a feat typed `fighting_style` (SRD 5.2 "Archery", a pack's own style) is an option under its plain name;
+    // the "Fighting Style: X" name stays as the fallback for entries without feat data
     const m = /^fighting style:\s*(.+)$/i.exec(e.name);
-    return m ? normalizeEntityName(m[1] ?? '') : null;
+    if (m) return normalizeEntityName(m[1] ?? '');
+    return e.feat?.type === 'fighting_style' ? normalizeEntityName(e.name) : null;
   }
   if (kind === 'invocation') {
     const m = /^(?:eldritch )?invocation:\s*(.+)$/i.exec(e.name);
@@ -138,7 +132,9 @@ export function choiceOptions(
     const key = choiceOptionKey(kind, e);
     if (!key || ownedKeys.has(key) || ownedIds.has(e.id)) continue;
     const cur = best.get(key);
-    if (!cur || (cur.ruleset !== sheet.ruleset && e.ruleset === sheet.ruleset)) best.set(key, e);
+    // the sheet's ruleset wins; between two copies of that ruleset the one with rules data (modifiers) wins
+    const better = cur && cur.ruleset === e.ruleset && !cur.modifiers?.length && !!e.modifiers?.length;
+    if (!cur || (cur.ruleset !== sheet.ruleset && e.ruleset === sheet.ruleset) || better) best.set(key, e);
   }
   return Array.from(best.values()).sort((a, b) => a.name.localeCompare(b.name));
 }

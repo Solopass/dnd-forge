@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from '@testing-library/react';
 import { setupStore, useFreshDatabase, type StoreHook } from '../storeHarness';
+import { featOptions, featSlotAt, featLevelsFor } from '../../../engine/feats';
 import { buildClassIndex, buildPackSpellListIndex, spellListClassSet, spellOnClassList } from '../../../engine/classes';
 import { CLASS_NAME, CLASS_POOL, SUBCLASS_NAME, SUBCLASS_POOL, packEntityId } from '../fixtures/everything-pack';
 import { createStormcaller, installEverythingPack, lastCard, packEntity, sheetActivity } from './helpers';
@@ -153,6 +154,44 @@ describe('everything pack: a level 3 pack-class character', () => {
     expect(pool(h, 'spell_slot_1')!.max).toBe(4);
     expect(pool(h, 'spell_slot_2')!.max).toBe(3);
     expect(sheet(h).spellcasting.primaryAbility).toBe('cha');
+  });
+
+  it('Level-Up offers the pack feat only when its prerequisite holds, and a repeatable feat can be taken twice', async () => {
+    const h = await setupStore();
+    await installEverythingPack(h);
+    await createStormcaller(h, GEAR);
+    const index = buildClassIndex(h.result.current.packs);
+    // a pack class without `featLevels` gets the default slots
+    expect(featLevelsFor(CLASS_NAME, '2014', index)).toEqual([4, 8, 12, 16, 19]);
+    expect(featSlotAt(CLASS_NAME, 4, '2014', index)).toBe('asi');
+    const raw = h.result.current.rawChar;
+    const pool = h.result.current.compendium;
+
+    const options = featOptions(pool, raw, { totalLevel: 4, slot: 'asi' });
+    const names = options.map((o) => o.entity.name);
+    expect(names).toContain('Gale Adept');
+    // class features of the pack (Gale Fury) and fighting styles are not feats
+    expect(names).not.toContain('Gale Fury');
+    expect(names).not.toContain('Rage');
+    expect(options.find((o) => o.entity.name === 'Gale Adept')!.check).toEqual({ ok: true, reasons: [] });
+    // at level 3 the level prerequisite is unmet but the feat is still listed
+    const early = featOptions(pool, raw, { totalLevel: 3, slot: 'asi' }).find((o) => o.entity.name === 'Gale Adept')!;
+    expect(early.check).toEqual({ ok: false, reasons: ['Needs level 4'] });
+    // a weak DEX build is flagged with the ability reason
+    const weak = featOptions(pool, { ...raw, baseAbilities: { ...raw.baseAbilities, dex: 8 } }, { totalLevel: 4, slot: 'asi' }).find((o) => o.entity.name === 'Gale Adept')!;
+    expect(weak.check.reasons).toEqual(['Needs DEX 13']);
+
+    const adept = packEntity(h, 'Gale Adept');
+    const take = () =>
+      act(() => h.result.current.applyLevelUpPlan({ className: CLASS_NAME, hitDie: 8, casterProgression: 'full', hpGain: 5, bonusEntityIds: [adept.id] }));
+    take();
+    take();
+    const copies = h.result.current.rawChar.items.filter((i) => i.name === 'Gale Adept');
+    expect(copies.map((c) => c.id)).toEqual([adept.id, `${adept.id}#2`]);
+    // still offered while repeatable; Sure Footing (not repeatable) is gone once owned
+    const after = featOptions(pool, h.result.current.rawChar, { totalLevel: 6, slot: 'asi' }).map((o) => o.entity.name);
+    expect(after).toContain('Gale Adept');
+    expect(after).not.toContain('Sure Footing');
   });
 
   it('the pack character opens with every reference resolved and the class numbers', async () => {

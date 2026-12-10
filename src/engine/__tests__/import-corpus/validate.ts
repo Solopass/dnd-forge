@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import type { CompendiumEntity } from '../../../types/compendium';
-import { isRiderTarget, isWeaponProperty } from '../../content-vocabulary';
+import { isFeatType, isRiderTarget, isWeaponProperty } from '../../content-vocabulary';
 
 const FORMULA = /^[+-]?(?:\d*d\d+(?:k[hl]\d+)?|\d+|@\w+)(?:[+-](?:\d*d\d+(?:k[hl]\d+)?|\d+|@\w+))*$/;
 const CATEGORIES = ['weapon', 'armor', 'shield', 'gear', 'spell', 'feature', 'feat', 'infusion', 'monster', 'background', 'species'];
@@ -42,6 +42,12 @@ export function expectValidEntity(e: CompendiumEntity): void {
     if (e.rider.mode === 'toggle') expect(Boolean(e.rider.attackBonus || e.rider.damageBonus)).toBe(true);
     if (e.rider.mode === 'spend') expect(e.rider.spend).toBeDefined();
     if (e.rider.spend === undefined) expect(e.rider.mode).toBe('toggle');
+  }
+  if (e.feat) {
+    expect(e.category).toBe('feat');
+    expect(isFeatType(e.feat.type)).toBe(true);
+    for (const a of e.feat.prerequisite?.abilities?.anyOf ?? []) expect(a.min).toBeGreaterThanOrEqual(1);
+    if (e.feat.prerequisite?.level !== undefined) expect(e.feat.prerequisite.level).toBeLessThanOrEqual(20);
   }
   if (e.monsterMeta?.cr !== undefined) expect(e.monsterMeta.cr).toMatch(/^(?:1\/8|1\/4|1\/2|\d+)$/);
   const ids = new Set<string>();

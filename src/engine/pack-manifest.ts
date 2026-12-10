@@ -205,6 +205,16 @@ export function parsePackClasses(raw: unknown, errors: string[]): PackClassDef[]
         if (Object.keys(map).length > 0) grantsByLevel = map;
       }
     }
+    let featLevels: number[] | undefined;
+    if (o.featLevels !== undefined) {
+      const raw = o.featLevels;
+      const levels = Array.isArray(raw) && raw.every((n) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20) ? [...new Set(raw as number[])].sort((a, b) => a - b) : null;
+      if (levels) featLevels = levels;
+      else {
+        errors.push(`${where}: "featLevels" must be a list of levels from 1 to 20 (for example [4, 8, 12, 16, 19]).`);
+        ok = false;
+      }
+    }
     let subclasses: NonNullable<PackClassDef['subclasses']> | undefined;
     if (o.subclasses !== undefined) {
       if (!Array.isArray(o.subclasses)) {
@@ -248,6 +258,7 @@ export function parsePackClasses(raw: unknown, errors: string[]): PackClassDef[]
       ...(skills ? { skills } : {}),
       ...(startingEntityIds ? { startingEntityIds } : {}),
       ...(grantsByLevel ? { grantsByLevel } : {}),
+      ...(featLevels ? { featLevels } : {}),
       ...(subclasses ? { subclasses } : {}),
       ...(resourcePools ? { resourcePools } : {}),
     });

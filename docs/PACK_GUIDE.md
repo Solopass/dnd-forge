@@ -233,6 +233,7 @@ Markdown, CSV and text files are never edited; the command lists those with pend
 | `skills` | no | `choose` and the `from` list (keys such as `animal_handling`, `sleight_of_hand`). The first `choose` skills are ticked on a new character. |
 | `startingEntityIds` | no | Entities added to a new level-1 character. |
 | `grantsByLevel` | no | Entities added when the class reaches that level (New Character adds every level up to the starting level; Level-Up adds the level just reached). |
+| `featLevels` | no | Levels where the class gains an Ability Score Improvement or feat, e.g. `[4, 6, 8, 12, 14, 16, 19]`. Default `[4, 8, 12, 16, 19]`. In the 2024 rules the level-19 slot is an Epic Boon. |
 | `subclasses` | no | Names (and a one-line summary) offered at the subclass prompt. Full subclasses with grants and pools still go in the top-level `subclasses` with `parentClass` set to this class. |
 | `resourcePools` | no | Class pools, same fields as a subclass's `resourcePools`. |
 
@@ -442,6 +443,34 @@ Example: +1d6 lightning on melee weapon attacks while the toggle is on.
 ```
 
 Known limits: a thrown weapon (a Javelin) counts as a melee attack, because the sheet has no thrown mode. `damageType` on a rider is a note only; a second damage type is not rolled separately. Existing sheet copies do not get a new rider until the player uses "Update from compendium".
+
+### Feats (`feat`)
+
+A feat is an entry with `"category": "feat"`. Class features, subclass features, invocations and metamagic options use `"category": "feature"`: only entries that are really feats appear in the Level-Up "Take Feat" list. An optional `feat` object tells the app what kind of feat it is and who may take it:
+
+```json
+{
+  "id": "gale-adept", "name": "Gale Adept", "category": "feat", "ruleset": "2024",
+  "feat": {
+    "type": "general",
+    "repeatable": true,
+    "prerequisite": { "level": 4, "abilities": { "anyOf": [{ "ability": "dex", "min": 13 }] }, "text": "Level 4+, Dexterity 13+" }
+  },
+  "entries": ["..."], "activities": []
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `type` | `origin`, `general`, `fighting_style`, `epic_boon` or `other` (the default when missing or unknown). Epic Boons are offered first at the level-19 slot of a 2024 character; fighting styles are picked through the class's Fighting Style choice, not the feat list. |
+| `repeatable` | `true`: the feat can be taken again (its second copy gets the sheet id `<id>#2`). Optional `repeatKey` names the choice that must differ (`spellList`). |
+| `prerequisite.level` | Total character level, 1 to 20. |
+| `prerequisite.abilities` | `{ "anyOf": [{ "ability": "str", "min": 13 }, ...] }`: met when any one entry holds. |
+| `prerequisite.spellcasting` | `true`: needs at least one spellcasting class. |
+| `prerequisite.proficiency` | `light_armor`, `medium_armor`, `heavy_armor`, `shield` or `martial_weapons`. |
+| `prerequisite.text` | The prerequisite as printed. Shown as the reason when a character does not meet it. |
+
+A feat that fails its prerequisite stays in the Level-Up list, greyed out with the reason; "Show all" lists it as selectable anyway. When `feat` is missing the app treats the entry as an `other` feat with no prerequisite. `abilityIncrease` and `grants` are part of the data model but not read yet: they are removed on import for now. Pack classes may set `featLevels` (see Classes) to say where their Ability Score Improvement or feat slots are.
 
 ### Quality codes
 

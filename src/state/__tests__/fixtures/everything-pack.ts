@@ -61,9 +61,22 @@ const features = [
     ...base,
     name: 'Sure Footing',
     category: 'feat',
+    feat: { type: 'general' },
     entries: ['You gain a +1 bonus to initiative rolls.'],
     activities: [],
     modifiers: [{ target: 'initiative', value: 1 }],
+  },
+  {
+    ...base,
+    name: 'Gale Adept',
+    category: 'feat',
+    feat: {
+      type: 'general',
+      repeatable: true,
+      prerequisite: { level: 4, abilities: { anyOf: [{ ability: 'dex', min: 13 }] }, text: 'Level 4+, Dexterity 13+' },
+    },
+    entries: ['You move with the wind. You can take this feat more than once.'],
+    activities: [],
   },
 ];
 

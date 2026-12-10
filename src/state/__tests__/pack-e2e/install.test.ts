@@ -16,7 +16,7 @@ useFreshDatabase();
 afterEach(() => vi.unstubAllGlobals());
 
 const EXPECTED_NAMES = [
-  'Calm Center', 'Charged Strike', 'Cloud Mail', 'Fog Step', 'Gale Fury', 'Gale Wisp', 'Gust Bow', 'Kite Charm', 'Mending Breeze',
+  'Calm Center', 'Charged Strike', 'Cloud Mail', 'Fog Step', 'Gale Adept', 'Gale Fury', 'Gale Wisp', 'Gust Bow', 'Kite Charm', 'Mending Breeze',
   'Ring of Still Air', 'Spark Flick', 'Squall Blade', 'Static Field', 'Storm Hound', 'Sure Footing', 'Thunder Lash', 'Wind Buckler', 'Wind Sense',
 ];
 
@@ -57,6 +57,12 @@ describe('everything pack: install, update, uninstall', () => {
     expect(packEntity(h, 'Wind Buckler').acFlatBonus).toBe(2);
     expect(packEntity(h, 'Ring of Still Air')).toMatchObject({ requiresAttunement: true, modifiers: [{ target: 'ac.bonus', value: 1 }, { target: 'save.all', value: 1 }] });
     expect(packEntity(h, 'Sure Footing').modifiers).toEqual([{ target: 'initiative', value: 1 }]);
+    expect(packEntity(h, 'Sure Footing').feat).toEqual({ type: 'general' });
+    expect(packEntity(h, 'Gale Adept').feat).toEqual({
+      type: 'general',
+      repeatable: true,
+      prerequisite: { level: 4, abilities: { anyOf: [{ ability: 'dex', min: 13 }] }, text: 'Level 4+, Dexterity 13+' },
+    });
     expect(packEntity(h, 'Thunder Lash')).toMatchObject({ spellLevel: 1, classes: [CLASS_NAME] });
     expect(packEntity(h, 'Thunder Lash').activities[0]).toMatchObject({ attackBonusFormula: '@spell_atk', damageFormula: '3d8', damageType: 'thunder', upcastDicePerLevel: '1d8' });
     expect(packEntity(h, 'Spark Flick').activities[0]!.damageFormula).toBe('@cantripd8');

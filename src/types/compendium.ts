@@ -1,5 +1,5 @@
 import { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from './core';
-import type { RiderMode, RiderTarget, WeaponKind, WeaponProperty } from '../engine/content-vocabulary';
+import type { FeatProficiency, FeatType, RiderMode, RiderTarget, WeaponKind, WeaponProperty } from '../engine/content-vocabulary';
 
 export type ActivityType = 'attack' | 'save' | 'heal' | 'summon' | 'utility';
 
@@ -52,6 +52,43 @@ export interface PassiveModifierRule {
   target: string;
   value: number;
   condition?: string;
+}
+
+/** What a feat needs before a character may take it (every part present must hold). */
+export interface FeatPrerequisite {
+  /** Minimum total character level. */
+  level?: number;
+  /** Met when ANY of these holds ("Strength or Dexterity 13"). */
+  abilities?: { anyOf: { ability: AbilityKey; min: number }[] };
+  /** Needs the ability to cast at least one spell. */
+  spellcasting?: boolean;
+  /** Needs training with this armor or weapon group. */
+  proficiency?: FeatProficiency;
+  /** The rule as printed; shown as the reason when the prerequisite is not met. */
+  text?: string;
+}
+
+/**
+ * Structured data of a feat (category `feat`). Phase 1 reads `type`, `prerequisite` and `repeatable`; the other
+ * fields are part of the type so later phases (choices, granted spells) do not change it again.
+ */
+export interface FeatMeta {
+  type: FeatType;
+  prerequisite?: FeatPrerequisite;
+  /** May be taken more than once. */
+  repeatable?: boolean;
+  /** For a repeatable feat: the choice that must differ between copies (e.g. `spellList`). */
+  repeatKey?: string;
+  abilityIncrease?: { points: number; from: AbilityKey[]; maxPerAbility: number; cap: number };
+  grants?: {
+    skills?: { choose: number; from?: string[] };
+    expertise?: { choose: number };
+    saves?: { choose: number; from?: AbilityKey[] };
+    tools?: { choose: number };
+    armor?: string[];
+    weapons?: string[];
+    spells?: { lists: string[]; cantrips: number; level1: number; abilityFrom: AbilityKey[]; freeCast?: 'long_rest' };
+  };
 }
 
 export type CreatureSize = 'tiny' | 'small' | 'medium' | 'large' | 'huge' | 'gargantuan';
@@ -150,6 +187,8 @@ export interface CompendiumEntity {
   modifiers?: PassiveModifierRule[];
   /** Features, feats and spells: a sheet button that adds to attacks (see RiderDef). */
   rider?: RiderDef;
+  /** Feats: type, prerequisite and what taking it does (see FeatMeta). */
+  feat?: FeatMeta;
   activities: Activity[];
   entries: string[];
   /** Provenance: the installed pack this entry came from (absent for built-in SRD / hand-made content). */

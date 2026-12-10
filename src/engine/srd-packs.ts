@@ -4,6 +4,7 @@ import { AcFormulaRule, CompendiumEntity, CreatureSize, MonsterStatMeta, Passive
 import { AbilityKey, ActionEconomy, Ruleset } from '../types/core';
 import { SRD_EXPANSION_PACKS } from './srd-expansion';
 import { CUSTOM_REPO_CONTENT_PACK } from './custom-content-loader';
+import { srdFeatData } from './srd-feat-data';
 import { srdWeightFor } from './srd-weights';
 import { srdWeaponData } from './srd-weapon-table';
 import { srdSpellClassesFor } from './srd-spell-class-lookup';
@@ -158,6 +159,12 @@ function makeArmor(
   };
 }
 
+/** Built-in entries that no longer exist (their SRD 5.2 JSON copies replaced them); the startup load deletes these rows from old databases. */
+export const RETIRED_BUILTIN_IDS: readonly string[] = ['srd24-origin-magic-initiate', 'srd24-origin-savage-attacker', 'srd24-origin-skilled'];
+
+/** Source label of the hand-made feats that are not in the SRD (Tough, War Caster, Lucky, 2014 Alert, Musician, Healer). */
+export const HAND_MADE_SOURCE = 'Hand-made (not SRD)';
+
 function makeFeature(
   id: string,
   name: string,
@@ -174,16 +181,21 @@ function makeFeature(
     acFormula?: AcFormulaRule;
     ruleset?: Ruleset;
     source?: string;
+    /** Only real feats pass 'feat'; class and subclass features stay 'feature'. */
+    category?: 'feature' | 'feat';
   }
 ): CompendiumEntity {
   const ruleset = opts?.ruleset ?? '2014';
+  const category = opts?.category ?? 'feature';
   const rider = builtinRiderFor(name, ruleset);
+  const featData = category === 'feat' ? srdFeatData(id) : undefined;
   return {
     id,
     name,
     source: opts?.source ?? 'SRD 5.1',
     ruleset,
-    category: 'feat',
+    category,
+    ...(featData ? { feat: structuredClone(featData) } : {}),
     ...(rider ? { rider } : {}),
     equipped: true,
     acFormula: opts?.acFormula,
@@ -704,12 +716,23 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
       makeFeature('srd-feat-flurry-of-blows', 'Flurry of Blows', 'bonus_action', 'Monk: Spend 1 Ki/Focus point to make two unarmed strikes as a bonus action.', {
         resourceCost: { poolId: 'auto_class_ki', amount: 1 },
       }),
-      makeFeature('srd-feat-war-caster', 'War Caster (Feat)', 'free', 'Advantage on CON saves for concentration; cast spell as opportunity attack.'),
-      makeFeature('srd-feat-tough', 'Tough (Feat)', 'free', 'Hit point maximum increases by 2 for every level you have gained.'),
-      makeFeature('srd-feat-alert', 'Alert (Feat)', 'free', '+5 bonus to initiative; cannot be surprised while conscious.', {
-        modifiers: [{ target: 'initiative', value: 5 }],
+      makeFeature('srd-feat-war-caster', 'War Caster', 'free', 'Advantage on CON saves for concentration; cast spell as opportunity attack.', {
+        source: HAND_MADE_SOURCE,
+        category: 'feat',
       }),
-      makeFeature('srd-feat-lucky', 'Lucky (Feat)', 'free', '3 Luck points per long rest to roll an extra d20 on attack, check, or save.'),
+      makeFeature('srd-feat-tough', 'Tough', 'free', 'Hit point maximum increases by 2 for every level you have gained.', {
+        source: HAND_MADE_SOURCE,
+        category: 'feat',
+      }),
+      makeFeature('srd-feat-alert', 'Alert', 'free', '+5 bonus to initiative; cannot be surprised while conscious.', {
+        modifiers: [{ target: 'initiative', value: 5 }],
+        source: HAND_MADE_SOURCE,
+        category: 'feat',
+      }),
+      makeFeature('srd-feat-lucky', 'Lucky', 'free', '3 Luck points per long rest to roll an extra d20 on attack, check, or save.', {
+        source: HAND_MADE_SOURCE,
+        category: 'feat',
+      }),
       makeFeature('srd-sub-improved-critical', 'Improved Critical (Champion)', 'free', 'Your weapon attacks score a critical hit on a roll of 19 or 20 (18–20 at level 15).', {
         modifiers: [{ target: 'crit.threshold', value: 19 }],
       }),
@@ -1071,55 +1094,43 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
   },
   {
     id: 'pack-srd-styles-origins',
-    name: 'Fighting Styles & 2024 Origin Feats',
-    ruleset: '2024',
-    description: 'Mechanical Fighting Styles (Defense, Archery, Dueling, Great Weapon Fighting, Protection) and 2024 PHB Origin Feats (Magic Initiate, Musician, Savage Attacker, Skilled, Healer).',
+    name: 'Fighting Styles & Hand-made Origin Feats',
+    ruleset: '2014',
+    description: 'Mechanical SRD 5.1 Fighting Styles (Defense, Archery, Dueling, Great Weapon Fighting, Protection, Two-Weapon Fighting) and the hand-made (not SRD) 2024 origin feats Musician and Healer. The other 2024 origin feats come from the SRD 5.2 JSON.',
     entities: [
       makeFeature('srd-style-defense', 'Fighting Style: Defense', 'free', 'While wearing armor, you gain a +1 bonus to Armor Class.', {
         modifiers: [{ target: 'ac.bonus', value: 1, condition: 'wearing_armor' }],
-        ruleset: '2024',
-        source: 'PHB / SRD',
+        category: 'feat',
       }),
       makeFeature('srd-style-archery', 'Fighting Style: Archery', 'free', 'You gain a +2 bonus to attack rolls you make with Ranged weapons.', {
         modifiers: [{ target: 'attack.ranged', value: 2 }],
-        ruleset: '2024',
-        source: 'PHB / SRD',
+        category: 'feat',
       }),
       makeFeature('srd-style-dueling', 'Fighting Style: Dueling', 'free', 'When wielding a melee weapon in one hand and no other weapons, gain +2 bonus to damage rolls with that weapon.', {
         modifiers: [{ target: 'damage.melee', value: 2 }],
-        ruleset: '2024',
-        source: 'PHB / SRD',
+        category: 'feat',
       }),
-      makeFeature('srd-style-gwf', 'Fighting Style: Great Weapon Fighting', 'free', 'Reroll 1s and 2s on damage dice (2014) or treat 1s and 2s as 3s (2024) for two-handed melee weapons.', {
-        ruleset: '2024',
-        source: 'PHB / SRD',
+      makeFeature('srd-style-gwf', 'Fighting Style: Great Weapon Fighting', 'free', 'When you roll a 1 or 2 on a damage die for a melee weapon attack you make with two hands, you can reroll the die and must use the new roll (the weapon needs the Two-Handed or Versatile property).', {
+        category: 'feat',
       }),
       makeFeature('srd-style-protection', 'Fighting Style: Protection', 'reaction', 'Impose Disadvantage on an attack roll targeting an ally within 5 ft when wielding a shield.', {
-        ruleset: '2024',
-        source: 'PHB / SRD',
+        category: 'feat',
       }),
-      makeFeature('srd24-origin-magic-initiate', 'Magic Initiate (2024 Origin)', 'free', 'Learn two cantrips and one 1st-level spell from Cleric, Druid, or Wizard spell list (castable 1/long rest without a slot).', {
-        ruleset: '2024',
-        source: 'SRD 5.2',
+      makeFeature('srd-style-two-weapon-fighting', 'Fighting Style: Two-Weapon Fighting', 'free', 'When you engage in two-weapon fighting, you can add your ability modifier to the damage of the second attack.', {
+        category: 'feat',
       }),
-      makeFeature('srd24-origin-musician', 'Musician (2024 Origin)', 'free', 'Gain proficiency with 3 musical instruments; after a Short or Long Rest, grant Heroic Inspiration to PB allies.', {
+      makeFeature('srd24-origin-musician', 'Musician', 'free', 'Gain proficiency with 3 musical instruments; after a Short or Long Rest, grant Heroic Inspiration to PB allies.', {
         ruleset: '2024',
-        source: 'SRD 5.2',
+        source: HAND_MADE_SOURCE,
+        category: 'feat',
       }),
-      makeFeature('srd24-origin-savage-attacker', 'Savage Attacker (2024 Origin)', 'free', '1/turn when you hit with a weapon attack, roll the weapon damage dice twice and use either result.', {
-        ruleset: '2024',
-        source: 'SRD 5.2',
-      }),
-      makeFeature('srd24-origin-skilled', 'Skilled (2024 Origin)', 'free', 'Gain proficiency in any combination of three skills or tools.', {
-        ruleset: '2024',
-        source: 'SRD 5.2',
-      }),
-      makeFeature('srd24-origin-healer', 'Healer (2024 Origin)', 'action', 'Battle Medic: Use a Healer’s Kit as a Utilize action so a creature expends one Hit Die and regains rolled HP + your Proficiency Bonus.', {
+      makeFeature('srd24-origin-healer', 'Healer', 'action', 'Battle Medic: Use a Healer’s Kit as a Utilize action so a creature expends one Hit Die and regains rolled HP + your Proficiency Bonus.', {
         heal: true,
         damageFormula: '1d6 + @prof',
         damageType: 'healing',
         ruleset: '2024',
-        source: 'SRD 5.2',
+        source: HAND_MADE_SOURCE,
+        category: 'feat',
       }),
     ],
   },

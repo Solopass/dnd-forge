@@ -166,7 +166,7 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     const all = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities);
     expect(all.some((e) => e.name === 'Potion of Healing')).toBe(true);
     expect(all.some((e) => e.name === 'Flame Tongue Greatsword')).toBe(true);
-    expect(all.some((e) => e.name === 'Magic Initiate (2024 Origin)')).toBe(true);
+    expect(all.some((e) => e.name === 'Musician' && e.category === 'feat')).toBe(true);
     expect(all.some((e) => e.category === 'monster' && e.name === 'Lich')).toBe(true);
     expect(all.some((e) => e.category === 'monster' && e.name === 'Hill Giant')).toBe(true);
 

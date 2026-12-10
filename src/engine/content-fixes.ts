@@ -208,6 +208,9 @@ export function applyFixesToList(entities: readonly CompendiumEntity[], fixes: r
  */
 export function entityIdForSheetItem(itemId: string, knownIds: { has(id: string): boolean }): string | null {
   if (knownIds.has(itemId)) return itemId;
+  // a repeated feat copy on a sheet: `<id>#2`
+  const rep = /^(.+)#\d+$/.exec(itemId);
+  if (rep && knownIds.has(rep[1]!)) return rep[1]!;
   const m = /^(.+)-[a-z0-9]{6,9}$/.exec(itemId);
   return m && knownIds.has(m[1]!) ? m[1]! : null;
 }

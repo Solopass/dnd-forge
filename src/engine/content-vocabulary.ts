@@ -97,6 +97,18 @@ export function isRiderTarget(value: string): value is RiderTarget {
 export const RIDER_MODES = ['toggle', 'spend'] as const;
 export type RiderMode = (typeof RIDER_MODES)[number];
 
+/** Feat kinds (`CompendiumEntity.feat.type`). */
+export const FEAT_TYPES = ['origin', 'general', 'fighting_style', 'epic_boon', 'other'] as const;
+export type FeatType = (typeof FEAT_TYPES)[number];
+
+export function isFeatType(value: unknown): value is FeatType {
+  return typeof value === 'string' && (FEAT_TYPES as readonly string[]).includes(value);
+}
+
+/** Training a feat prerequisite may ask for (`feat.prerequisite.proficiency`). */
+export const FEAT_PROFICIENCIES = ['light_armor', 'medium_armor', 'heavy_armor', 'shield', 'martial_weapons'] as const;
+export type FeatProficiency = (typeof FEAT_PROFICIENCIES)[number];
+
 /** Caps for dice in a rider formula: pack data is untrusted and the dice roller loops once per die. */
 export const RIDER_MAX_DICE = 100;
 export const RIDER_MAX_SIDES = 1000;

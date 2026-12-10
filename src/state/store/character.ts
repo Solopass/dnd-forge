@@ -21,6 +21,7 @@ import {
 } from '../../engine/classes';
 import { summarizeLevelUp, summarizeRest } from '../../engine/change-summary';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
+import { uniqueFeatSheetId } from '../../engine/feats';
 import { playTableSound } from '../../engine/sound';
 import { db, saveCharacter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
@@ -994,8 +995,11 @@ export function useCharacterActions(core: StoreCore) {
 
         for (const eid of [...(input.bonusEntityIds ?? []), ...(input.choiceEntityIds ?? [])]) {
           const found = allPackEntities.get(eid);
-          if (!found || existingIds.has(found.id) || existingNames.has(found.name.toLowerCase())) continue;
+          // a repeatable feat may be taken again: its copy gets its own sheet id and skips the duplicate check
+          const repeatable = found?.category === 'feat' && found.feat?.repeatable === true;
+          if (!found || (!repeatable && (existingIds.has(found.id) || existingNames.has(found.name.toLowerCase())))) continue;
           const clone = structuredClone(found);
+          if (repeatable) clone.id = uniqueFeatSheetId(found.id, existingIds);
           clone.ruleset = prev.ruleset;
           clone.prepared = true;
           clone.equipped = true;

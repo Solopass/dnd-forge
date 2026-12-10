@@ -41,6 +41,8 @@ export interface PackClassDef {
   startingEntityIds?: string[];
   /** Entity ids granted when the class reaches that level (`{ "3": ["<id>"] }`). */
   grantsByLevel?: Record<number, string[]>;
+  /** Levels at which the class gains an Ability Score Improvement or feat (default 4, 8, 12, 16, 19). */
+  featLevels?: number[];
   /** Subclass names offered at the subclass prompt (full subclasses come from `subclasses`). */
   subclasses?: { name: string; summary?: string }[];
   /** Class resource pools, same rule shape as a subclass's `resourcePools`. */

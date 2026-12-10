@@ -88,7 +88,7 @@ describe('everything pack: Live Table', () => {
     expect(got.spellLists).toEqual({ stormcaller: ['Fog Step'] });
     expect(got.rollTables).toHaveLength(1);
     expect(got.decks).toHaveLength(1);
-    expect(player.result.current.compendium.filter((e) => e.packId === PACK_ID)).toHaveLength(18);
+    expect(player.result.current.compendium.filter((e) => e.packId === PACK_ID)).toHaveLength(19);
 
     await createStormcaller(host, GEAR);
     const dmNumbers = numbers(host);

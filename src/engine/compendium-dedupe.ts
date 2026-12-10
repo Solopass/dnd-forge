@@ -59,7 +59,8 @@ export function sourceTierOf(e: CompendiumEntity): SourceTier {
   if (e.packId) return e.packId === 'free5e' ? 'free5e' : 'mine';
   // old data without provenance: fall back to the source / id strings
   if (/^free5e/i.test(e.id) || /free5e/i.test(e.source)) return 'free5e';
-  const isSrdSource = /^SRD/i.test(e.source) || /^PHB \/ SRD/i.test(e.source) || /^srd/i.test(e.id);
+  // "Hand-made (not SRD)": the app's own built-in entries rank with the SRD, never as the user's own content
+  const isSrdSource = /^SRD/i.test(e.source) || /^Hand-made/i.test(e.source) || /^PHB \/ SRD/i.test(e.source) || /^srd/i.test(e.id);
   if (isSrdSource) {
     if (/5\.2|2024/.test(e.source) || /^srd24/i.test(e.id) || e.ruleset === '2024') return 'srd2024';
     return 'srd2014';

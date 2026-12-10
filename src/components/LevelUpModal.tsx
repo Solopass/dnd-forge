@@ -13,6 +13,8 @@ import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot, pickedCount } from '.
 import { InstalledPack } from '../types/pack';
 import { classFeaturesFor } from '../engine/level-up-features';
 import { dedupeCompendium, normalizeEntityName, onePerName } from '../engine/compendium-dedupe';
+import { featOptions as buildFeatOptions, featSlotAt } from '../engine/feats';
+import { hasToughFeat, TOUGH_FEAT_ID } from '../engine/srd-feat-data';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { evaluateDiceExpression } from '../engine/dice';
 import { computeAbilityModifier, computeEffectiveCasterLevel } from '../engine/rules-math';
@@ -34,14 +36,6 @@ interface LevelUpModalProps {
 
 const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
-function isAsiLevel(className: string, newLevel: number): boolean {
-  const lower = className.toLowerCase();
-  if ([4, 8, 12, 16, 19].includes(newLevel)) return true;
-  if (lower === 'fighter' && (newLevel === 6 || newLevel === 14)) return true;
-  if (lower === 'rogue' && newLevel === 10) return true;
-  return false;
-}
-
 export function LevelUpModal({
   isOpen,
   character,
@@ -61,6 +55,8 @@ export function LevelUpModal({
   const [asiSecondary, setAsiSecondary] = useState<AbilityKey>('con');
   const [selectedFeatId, setSelectedFeatId] = useState('');
   const [featFilter, setFeatFilter] = useState('');
+  /** List feats whose prerequisite is not met as selectable too. */
+  const [showAllFeats, setShowAllFeats] = useState(false);
   const [selectedSpellIds, setSelectedSpellIds] = useState<string[]>([]);
   const [selectedFeatureIds, setSelectedFeatureIds] = useState<string[]>([]);
   const [spellFilter, setSpellFilter] = useState('');
@@ -80,6 +76,7 @@ export function LevelUpModal({
     setSubclassInput('');
     setSelectedFeatId('');
     setFeatFilter('');
+    setShowAllFeats(false);
     setSelectedSpellIds([]);
     setSelectedFeatureIds([]);
     setSpellFilter('');
@@ -108,7 +105,8 @@ export function LevelUpModal({
   const casterProg = existingEntry?.casterProgression ?? classDef?.casterProgression ?? 'none';
   const spellAbility = existingEntry?.spellcastingAbility ?? classDef?.spellcastingAbility;
 
-  const showAsi = isAsiLevel(selectedClass, newClassLevel);
+  const featSlot = featSlotAt(selectedClass, newClassLevel, character.ruleset, classIndex);
+  const showAsi = featSlot !== null;
   const allPackEntities = useMemo(() => {
     const map = new Map(BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).map((e) => [e.id, e]));
     for (const e of compendiumEntities) map.set(e.id, e);
@@ -120,30 +118,23 @@ export function LevelUpModal({
     () => new Set(character.items.filter((i) => i.category === 'spell').map((i) => normalizeEntityName(i.name))),
     [character.items]
   );
-  const ownedFeatNames = useMemo(
-    () => new Set(character.items.filter((i) => i.category === 'feat').map((i) => normalizeEntityName(i.name))),
-    [character.items]
-  );
-
-  const featOptions = useMemo(() => {
+  const prevTotalLevel = character.classes.reduce((sum, c) => sum + c.level, 0);
+  const featChoices = useMemo(() => {
     const q = featFilter.trim().toLowerCase();
-    const candidates = allPackEntities.filter(
-      (e) =>
-        e.category === 'feat' &&
-        !ownedIds.has(e.id) &&
-        !ownedFeatNames.has(normalizeEntityName(e.name)) &&
-        (!matchCharRulesetOnly || e.ruleset === character.ruleset || e.ruleset === 'homebrew')
-    );
-    // the 2014 and 2024 copies share a name: show one, the sheet's ruleset first
-    return onePerName(candidates, character.ruleset)
-      .filter((e) => !q || e.name.toLowerCase().includes(q) || e.entries.join(' ').toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [allPackEntities, ownedIds, ownedFeatNames, matchCharRulesetOnly, character.ruleset, featFilter]);
+    return buildFeatOptions(allPackEntities, character, {
+      totalLevel: prevTotalLevel + 1,
+      slot: featSlot ?? 'asi',
+      rulesetOnly: matchCharRulesetOnly,
+    }).filter(({ entity: e }) => !q || e.name.toLowerCase().includes(q) || e.entries.join(' ').toLowerCase().includes(q));
+  }, [allPackEntities, character, prevTotalLevel, featSlot, matchCharRulesetOnly, featFilter]);
 
   const selectedFeat = useMemo(
-    () => featOptions.find((f) => f.id === selectedFeatId) ?? allPackEntities.find((e) => e.id === selectedFeatId && e.category === 'feat') ?? null,
-    [featOptions, allPackEntities, selectedFeatId]
+    () => featChoices.find((f) => f.entity.id === selectedFeatId)?.entity ?? null,
+    [featChoices, selectedFeatId]
   );
+  const selectedFeatCheck = featChoices.find((f) => f.entity.id === selectedFeatId)?.check;
+  /** A feat can be taken when its prerequisite holds, or when "Show all" overrides it. */
+  const selectedFeatTakeable = Boolean(selectedFeat) && (showAllFeats || selectedFeatCheck?.ok === true);
 
   const conScore = character.baseAbilities.con + character.bonusAbilities.con;
   const baseConMod = computeAbilityModifier(conScore);
@@ -163,9 +154,8 @@ export function LevelUpModal({
   const isDraconic =
     selectedClass.toLowerCase() === 'sorcerer' &&
     effectiveSub.toLowerCase().includes('draconic');
-  const hasTough = character.items.some((i) => i.name.toLowerCase().includes('tough'));
-  const gainingToughNow = !hasTough && showAsi && asiMode === 'feat' && Boolean(selectedFeat?.name.toLowerCase().includes('tough'));
-  const prevTotalLevel = character.classes.reduce((s, c) => s + c.level, 0);
+  const hasTough = hasToughFeat(character.items);
+  const gainingToughNow = !hasTough && showAsi && asiMode === 'feat' && selectedFeatTakeable && selectedFeat?.id === TOUGH_FEAT_ID;
   const retroactiveHp = prevTotalLevel * conModDelta + (gainingToughNow ? prevTotalLevel * 2 : 0);
   const effectiveTough = hasTough || gainingToughNow;
   const fixedHpGain = Math.max(1, hitDie / 2 + 1 + conMod + (isDraconic ? 1 : 0) + (effectiveTough ? 2 : 0)) + retroactiveHp;
@@ -330,7 +320,7 @@ export function LevelUpModal({
           abilityIncreases[asiPrimary] = capDelta(asiPrimary, 1);
           abilityIncreases[asiSecondary] = capDelta(asiSecondary, 1);
         }
-      } else if (asiMode === 'feat' && selectedFeatId) {
+      } else if (asiMode === 'feat' && selectedFeatTakeable) {
         bonusEntityIds.push(selectedFeatId);
       }
     }
@@ -562,22 +552,34 @@ export function LevelUpModal({
                     aria-label="Filter SRD feats"
                     type="text"
                     className="forge-input"
-                    placeholder={`Search ${featOptions.length} feats...`}
+                    placeholder={`Search ${featChoices.length} feats...`}
                     value={featFilter}
                     onChange={(e) => setFeatFilter(e.target.value)}
                   />
                 </div>
+                <label className="forge-row level-up__switch">
+                  <input
+                    type="checkbox"
+                    aria-label="Show feats whose prerequisite is not met"
+                    checked={showAllFeats}
+                    onChange={(e) => setShowAllFeats(e.target.checked)}
+                  />
+                  <span>Show all (ignore prerequisites)</span>
+                </label>
                 <label className="forge-field">
-                  <span className="forge-label">FEAT OR FIGHTING STYLE ({featOptions.length} MATCHING)</span>
+                  <span className="forge-label">
+                    {featSlot === 'epic_boon' ? 'EPIC BOON OR FEAT' : 'FEAT'} ({featChoices.length} LISTED)
+                  </span>
                   <select
                     className="forge-input"
                     value={selectedFeatId}
                     onChange={(e) => setSelectedFeatId(e.target.value)}
                   >
                     <option value="">Select feat...</option>
-                    {featOptions.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name} ({f.ruleset.toUpperCase()})
+                    {featChoices.map(({ entity: f, check }) => (
+                      <option key={f.id} value={f.id} disabled={!check.ok && !showAllFeats}>
+                        {f.name} ({f.ruleset.toUpperCase()}){f.feat?.type === 'epic_boon' ? ' · Epic Boon' : ''}
+                        {!check.ok ? ` — ${check.reasons.join('; ')}` : ''}
                       </option>
                     ))}
                   </select>
@@ -591,6 +593,12 @@ export function LevelUpModal({
                     <p className="forge-muted" style={{ fontSize: 11, margin: 0, lineHeight: 1.45 }}>
                       {selectedFeat.entries.slice(0, 2).join(' ')}
                     </p>
+                    {selectedFeatCheck && !selectedFeatCheck.ok && (
+                      <p className="forge-muted" role="status">
+                        {showAllFeats ? 'Prerequisite not met (allowed by Show all): ' : 'Prerequisite not met: '}
+                        {selectedFeatCheck.reasons.join('; ')}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

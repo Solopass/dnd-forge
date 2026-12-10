@@ -1,0 +1,82 @@
+import type { ResolvedCharacterSheet } from '../../types/character';
+import type { AbilityKey } from '../../types/core';
+import type { RollCheckInput } from '../../state/store/activities';
+
+export interface AbilitiesBlockProps {
+  sheet: ResolvedCharacterSheet;
+  onRollCheck: (input: RollCheckInput) => void;
+}
+
+const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+/** Abilities and saving throws table. Content only (the parent draws the card). */
+export function AbilitiesBlock({ sheet, onRollCheck }: AbilitiesBlockProps) {
+  const exhaustionCheckPenalty = sheet.ruleset === '2024' ? -2 * sheet.exhaustion : 0;
+  return (
+    <>
+    <div className="card-header">
+      <div className="forge-section-label">ABILITIES &amp; SAVING THROWS</div>
+      <span className="badge">★ Proficient</span>
+    </div>
+    <div className="ability-matrix" role="table" aria-label="Abilities and saving throws">
+      <div className="ability-matrix-head" role="row">
+        <span role="columnheader">ABILITY</span>
+        <span role="columnheader">SCR</span>
+        <span role="columnheader">CHECK</span>
+        <span role="columnheader">SAVE</span>
+      </div>
+      {ABILITIES.map((key) => {
+        const ab = sheet.abilities[key];
+        const checkMod = ab.modifier + exhaustionCheckPenalty;
+        const modSign = checkMod >= 0 ? '+' : '';
+        const saveSign = ab.save.final >= 0 ? '+' : '';
+        const isSaveProf = ab.save.modifiers.some((m) => m.id.startsWith('save-prof-'));
+        const fullName = key.toUpperCase();
+        return (
+          <div key={key} className="ability-matrix-row" role="row">
+            <strong role="rowheader" className="vitals__strong">
+              {fullName}
+            </strong>
+            <span role="cell" className="badge tabular vitals__badge-2">
+              {ab.score.final}
+            </span>
+            <button
+              type="button"
+              role="cell"
+              className="btn tabular"
+              onClick={() =>
+                onRollCheck({
+                  label: `${fullName} Check`,
+                  modifier: checkMod,
+                  kind: 'ability',
+                  ability: key,
+                })
+              }
+              aria-label={`Roll ${fullName} check, ${modSign}${checkMod}`}
+            >
+              {modSign}{checkMod}
+            </button>
+            <button
+              type="button"
+              role="cell"
+              className={`btn tabular ${isSaveProf ? 'btn-primary' : ''}`}
+              onClick={() =>
+                onRollCheck({
+                  label: `${fullName} Save`,
+                  modifier: ab.save.final,
+                  kind: 'save',
+                  ability: key,
+                })
+              }
+              aria-label={`Roll ${fullName} saving throw${isSaveProf ? ', proficient' : ''}, ${saveSign}${ab.save.final}`}
+            >
+              {isSaveProf ? '★ ' : ''}
+              {saveSign}{ab.save.final}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+    </>
+  );
+}

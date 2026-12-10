@@ -3,8 +3,8 @@
  * putting it back when the feat goes. Pure, and kept apart from `feats.ts` (which reads class data) so the
  * character importer and the print model can use it without pulling the class engine in.
  */
-import type { FeatChoices, RawCharacterState } from '../types/character';
-import type { FeatMeta } from '../types/compendium';
+import type { FeatChoices, RawCharacterState, ResourcePool } from '../types/character';
+import type { CompendiumEntity, FeatMeta } from '../types/compendium';
 import type { AbilityKey, SkillKey } from '../types/core';
 import { SKILL_KEYS } from './content-vocabulary';
 
@@ -16,7 +16,7 @@ const isAbility = (v: unknown): v is AbilityKey => typeof v === 'string' && (ABI
 const isSkill = (v: unknown): v is SkillKey => typeof v === 'string' && (SKILL_KEYS as readonly string[]).includes(v);
 
 /** What a feat asks the player to choose (`null` when it asks nothing). */
-export type FeatChoiceSpec = Pick<NonNullable<FeatMeta['grants']>, 'skills' | 'expertise' | 'saves' | 'tools'> & {
+export type FeatChoiceSpec = Pick<NonNullable<FeatMeta['grants']>, 'skills' | 'expertise' | 'saves' | 'tools' | 'spells'> & {
   abilities?: NonNullable<FeatMeta['abilityIncrease']>;
 };
 
@@ -28,10 +28,11 @@ export function featChoiceSpec(feat: FeatMeta | undefined): FeatChoiceSpec | nul
   if (feat.grants?.expertise) spec.expertise = feat.grants.expertise;
   if (feat.grants?.saves) spec.saves = feat.grants.saves;
   if (feat.grants?.tools) spec.tools = feat.grants.tools;
+  if (feat.grants?.spells) spec.spells = feat.grants.spells;
   return Object.keys(spec).length > 0 ? spec : null;
 }
 
-export type FeatChoiceKind = 'abilities' | 'skills' | 'expertise' | 'saves' | 'tools';
+export type FeatChoiceKind = 'abilities' | 'skills' | 'expertise' | 'saves' | 'tools' | 'spells';
 
 /** The kinds of choice the feat asks for that `choices` does not fully answer. */
 export function featChoicesMissing(feat: FeatMeta | undefined, choices: FeatChoices | undefined): FeatChoiceKind[] {
@@ -43,10 +44,34 @@ export function featChoicesMissing(feat: FeatMeta | undefined, choices: FeatChoi
   if (spec.expertise && (choices?.expertise?.length ?? 0) < spec.expertise.choose) missing.push('expertise');
   if (spec.saves && (choices?.saves?.length ?? 0) < spec.saves.choose) missing.push('saves');
   if (spec.tools && (choices?.tools?.length ?? 0) < spec.tools.choose) missing.push('tools');
+  if (spec.spells) {
+    const s = spec.spells;
+    if (!choices?.spellList || !choices.spellAbility || (choices.cantrips?.length ?? 0) < s.cantrips || (choices.spells?.length ?? 0) < s.level1) missing.push('spells');
+  }
   return missing;
 }
 
-type ChoiceSheet = Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'hp' | 'classes' | 'structuredProficiencies' | 'featChoices'>;
+type ChoiceSheet = Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'hp' | 'classes' | 'structuredProficiencies' | 'featChoices' | 'items' | 'resources'>;
+
+/** What `applyFeat` needs to hand out spells: finding a spell by id, and whether it is on a class list. */
+export interface FeatSpellContext {
+  spellById: (id: string) => CompendiumEntity | undefined;
+  onList: (spell: CompendiumEntity, list: string) => boolean;
+}
+
+/** Sheet id of a granted spell: stable per feat copy, so removing the feat finds it. */
+export const grantedSpellId = (spellId: string, featSheetId: string): string => `${spellId}~${featSheetId}`;
+
+/** The class lists the sheet's other copies of this feat already took (a repeatable Magic Initiate needs a different list). */
+export function takenSpellLists(char: Pick<RawCharacterState, 'items' | 'featChoices'>, featName: string, exceptSheetId?: string): string[] {
+  const out: string[] = [];
+  for (const item of char.items) {
+    if (item.category !== 'feat' || item.name !== featName || item.id === exceptSheetId) continue;
+    const list = char.featChoices?.[item.id]?.spellList;
+    if (list) out.push(list);
+  }
+  return out;
+}
 
 const scoreOf = (c: Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities'>, a: AbilityKey): number => c.baseAbilities[a] + c.bonusAbilities[a];
 const totalLevelOf = (c: Pick<RawCharacterState, 'classes'>): number => c.classes.reduce((n, k) => n + k.level, 0);
@@ -65,7 +90,7 @@ export function retroactiveConHp(char: Pick<RawCharacterState, 'baseAbilities' |
  * expertise, saves and tools are written into the sheet. What really changed is recorded in `featChoices` under
  * `sheetId`, so `removeFeatChoices` reverses exactly that. Picks the feat does not allow are ignored.
  */
-export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undefined, sheetId: string, choices: FeatChoices): { char: T; lines: string[] } {
+export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undefined, sheetId: string, choices: FeatChoices, ctx?: FeatSpellContext): { char: T; lines: string[] } {
   const spec = featChoiceSpec(feat);
   if (!spec) return { char, lines: [] };
   const next: T = {
@@ -74,6 +99,8 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
     saveProficiencies: [...char.saveProficiencies],
     skillProficiencies: { ...char.skillProficiencies },
     hp: { ...char.hp },
+    items: [...char.items],
+    resources: [...char.resources],
   };
   const picks: FeatChoices = {};
   const applied: NonNullable<FeatChoices['applied']> = {};
@@ -161,6 +188,55 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
     }
   }
 
+  if (spec.spells) {
+    const s = spec.spells;
+    const list = typeof choices.spellList === 'string' && s.lists.includes(choices.spellList.toLowerCase()) ? choices.spellList.toLowerCase() : undefined;
+    const ability = choices.spellAbility && s.abilityFrom.includes(choices.spellAbility) ? choices.spellAbility : undefined;
+    if (list) picks.spellList = list;
+    if (ability) picks.spellAbility = ability;
+    const pick = (ids: string[] | undefined, level: number, limit: number): CompendiumEntity[] => {
+      if (!list || !ctx) return [];
+      const seen = new Set<string>();
+      const out: CompendiumEntity[] = [];
+      for (const id of ids ?? []) {
+        const sp = ctx.spellById(id);
+        if (!sp || sp.category !== 'spell' || (sp.spellLevel ?? 0) !== level || !ctx.onList(sp, list) || seen.has(sp.id) || out.length >= limit) continue;
+        seen.add(sp.id);
+        out.push(sp);
+      }
+      return out;
+    };
+    const cantrips = pick(choices.cantrips, 0, s.cantrips);
+    const level1 = pick(choices.spells, 1, s.level1);
+    picks.cantrips = cantrips.map((c) => c.id);
+    picks.spells = level1.map((c) => c.id);
+    if (ability && (cantrips.length > 0 || level1.length > 0)) {
+      const have = new Set(next.items.map((i) => i.id));
+      const itemIds: string[] = [];
+      const poolIds: string[] = [];
+      for (const sp of [...cantrips, ...level1]) {
+        const id = grantedSpellId(sp.id, sheetId);
+        if (have.has(id)) continue;
+        const { alsoIn: _a, fixedBy: _f, ...plain } = sp;
+        const clone: CompendiumEntity = { ...structuredClone(plain), id, grantedBy: sheetId, castingAbility: ability, alwaysPrepared: true, prepared: true, equipped: true };
+        if (s.freeCast && (sp.spellLevel ?? 0) === 1) {
+          const poolId = `feat-${sheetId}-free-${sp.id}`;
+          const pool: ResourcePool = { id: poolId, name: `Free cast: ${sp.name}`, current: 1, max: 1, recovery: 'long_rest' };
+          next.resources.push(pool);
+          poolIds.push(poolId);
+          clone.freeCast = { poolId };
+        }
+        next.items.unshift(clone);
+        itemIds.push(id);
+      }
+      if (itemIds.length > 0) {
+        applied.grantedItemIds = itemIds;
+        if (poolIds.length > 0) applied.poolIds = poolIds;
+        lines.push(`spells: ${[...cantrips, ...level1].map((x) => x.name).join(', ')} (${ability.toUpperCase()})`);
+      }
+    }
+  }
+
   next.featChoices = { ...(char.featChoices ?? {}), [sheetId]: { ...picks, applied } };
   return { char: next, lines };
 }
@@ -176,6 +252,8 @@ export function removeFeatChoices<T extends ChoiceSheet>(char: T, sheetId: strin
     saveProficiencies: [...char.saveProficiencies],
     skillProficiencies: { ...char.skillProficiencies },
     hp: { ...char.hp },
+    items: [...char.items],
+    resources: [...char.resources],
   };
   const lines: string[] = [];
   for (const [a, n] of Object.entries(applied.abilities ?? {}) as Array<[AbilityKey, number]>) next.bonusAbilities[a] -= n;
@@ -190,6 +268,13 @@ export function removeFeatChoices<T extends ChoiceSheet>(char: T, sheetId: strin
   if (applied.saves?.length) next.saveProficiencies = next.saveProficiencies.filter((a) => !applied.saves!.includes(a));
   if (applied.tools?.length && char.structuredProficiencies) {
     next.structuredProficiencies = { ...char.structuredProficiencies, tools: char.structuredProficiencies.tools.filter((t) => !applied.tools!.some((x) => x.toLowerCase() === t.toLowerCase())) };
+  }
+  if (applied.grantedItemIds?.length || applied.poolIds?.length) {
+    const gone = new Set(applied.grantedItemIds ?? []);
+    const poolGone = new Set(applied.poolIds ?? []);
+    next.items = char.items.filter((i) => !gone.has(i.id));
+    next.resources = char.resources.filter((r) => !poolGone.has(r.id));
+    lines.push('granted spells removed');
   }
   const { [sheetId]: _gone, ...rest } = char.featChoices ?? {};
   if (Object.keys(rest).length > 0) next.featChoices = rest;
@@ -211,6 +296,7 @@ export function featChoiceSummary(record: FeatChoices | undefined): string {
   if (record.expertise?.length) bits.push(`expertise: ${record.expertise.map((k) => k.replace(/_/g, ' ')).join(', ')}`);
   if (record.saves?.length) bits.push(`${record.saves.map((a) => a.toUpperCase()).join(', ')} saves`);
   if (record.tools?.length) bits.push(record.tools.join(', '));
+  if (record.spellList) bits.push(`${record.spellList}${record.spellAbility ? ` list, ${record.spellAbility.toUpperCase()}` : ' list'}`);
   return bits.join('; ');
 }
 
@@ -244,6 +330,13 @@ export function sanitizeFeatChoices(raw: unknown): Record<string, FeatChoices> |
     if (skillList(r.expertise).length) clean.expertise = skillList(r.expertise);
     if (abilityList(r.saves).length) clean.saves = abilityList(r.saves);
     if (toolList(r.tools).length) clean.tools = toolList(r.tools);
+    if (typeof r.spellList === 'string' && /^[a-z][a-z' -]{0,30}$/i.test(r.spellList)) clean.spellList = r.spellList.toLowerCase();
+    if (isAbility(r.spellAbility)) clean.spellAbility = r.spellAbility;
+    const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 160)).slice(0, 12) : []);
+    if (idList(r.cantrips).length) clean.cantrips = idList(r.cantrips);
+    if (idList(r.spells).length) clean.spells = idList(r.spells);
+    if (idList(a.grantedItemIds).length) applied.grantedItemIds = idList(a.grantedItemIds);
+    if (idList(a.poolIds).length) applied.poolIds = idList(a.poolIds);
     clean.applied = applied;
     out[id.slice(0, 120)] = clean;
   }

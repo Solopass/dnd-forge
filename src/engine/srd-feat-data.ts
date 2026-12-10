@@ -17,7 +17,12 @@ export const SRD_FEAT_DATA: Readonly<Record<string, FeatMeta>> = {
   },
   // SRD 5.2 (2024) origin feats
   'srd24-feat-alert': { type: 'origin' },
-  'srd24-feat-magic-initiate': { type: 'origin', repeatable: true, repeatKey: 'spellList' },
+  'srd24-feat-magic-initiate': {
+    type: 'origin',
+    repeatable: true,
+    repeatKey: 'spellList',
+    grants: { spells: { lists: ['cleric', 'druid', 'wizard'], cantrips: 2, level1: 1, abilityFrom: ['int', 'wis', 'cha'], freeCast: 'long_rest' } },
+  },
   'srd24-feat-savage-attacker': { type: 'origin' },
   'srd24-feat-skilled': { type: 'origin', repeatable: true, grants: { skills: { choose: 3 } } },
   // SRD 5.2 general feats

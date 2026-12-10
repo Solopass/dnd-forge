@@ -32,6 +32,7 @@ import { HOMEBREW_LISTS_PACK_ID } from '../../engine/spell-list-editor';
 import { isHiddenPseudoPack } from '../../engine/table-tools';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { featChoiceSpec } from '../../engine/feat-choices';
+import { buildPackSpellListIndex, spellOnClassList } from '../../engine/classes';
 import { FeatChoicesDialog } from '../FeatChoicesDialog';
 
 const FIRST_RUN_KEY = 'sidereroll-first-run-done';
@@ -290,6 +291,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
       />
 
       {(() => {
+        const featSpellIndex = ui.featChoicesFor ? buildPackSpellListIndex(store.packs) : undefined;
         const item = ui.featChoicesFor ? store.rawChar.items.find((i) => i.id === ui.featChoicesFor) ?? null : null;
         const feat = item?.feat ?? store.compendium.find((e) => e.id === (item ? entityIdForSheetItem(item.id, new Set(store.compendium.map((c) => c.id))) : null))?.feat;
         return (
@@ -297,6 +299,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             item={item}
             sheet={store.rawChar}
             feat={feat}
+            spellPool={store.compendium}
+            onList={(sp, l) => spellOnClassList(sp, new Set([l]), featSpellIndex)}
             onApply={store.chooseFeat}
             onClose={() => ui.setFeatChoicesFor(null)}
           />

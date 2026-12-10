@@ -1,12 +1,19 @@
+import { useMemo } from 'react';
+import { onePerName } from '../engine/compendium-dedupe';
 import { featChoiceSpec } from '../engine/feat-choices';
 import { SKILL_KEYS } from '../engine/content-vocabulary';
 import type { FeatChoices, RawCharacterState } from '../types/character';
-import type { FeatMeta } from '../types/compendium';
+import type { CompendiumEntity, FeatMeta } from '../types/compendium';
 import type { AbilityKey, SkillKey } from '../types/core';
 
 interface Props {
   feat: FeatMeta;
-  sheet: Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'structuredProficiencies'>;
+  sheet: Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'structuredProficiencies'> & Partial<Pick<RawCharacterState, 'ruleset'>>;
+  /** Spells to pick granted spells from (the compendium), and whether one is on a class list. */
+  spellPool?: readonly CompendiumEntity[];
+  onList?: (spell: CompendiumEntity, list: string) => boolean;
+  /** Class lists this feat's other copies already took (a repeatable Magic Initiate needs a new one). */
+  takenLists?: readonly string[];
   value: FeatChoices;
   onChange: (next: FeatChoices) => void;
 }
@@ -21,8 +28,19 @@ function toggle<T>(list: T[] | undefined, item: T, limit: number): T[] {
 }
 
 /** The picks a feat asks for (ability points, skills, expertise, saves, tools), shared by Level-Up and the feat dialog. Returns nothing for a feat with no choices. */
-export function FeatChoicesSection({ feat, sheet, value, onChange }: Props) {
+export function FeatChoicesSection({ feat, sheet, value, onChange, spellPool, onList, takenLists }: Props) {
   const spec = featChoiceSpec(feat);
+  const list = value.spellList;
+  const options = useMemo(() => {
+    if (!spec?.spells || !list || !spellPool || !onList) return { cantrips: [] as CompendiumEntity[], level1: [] as CompendiumEntity[] };
+    const onTheList = spellPool.filter((e) => e.category === 'spell' && onList(e, list));
+    const unique = onePerName(onTheList, sheet.ruleset ?? '2024');
+    const byName = (a: CompendiumEntity, b: CompendiumEntity) => a.name.localeCompare(b.name);
+    return {
+      cantrips: unique.filter((e) => (e.spellLevel ?? 0) === 0).sort(byName),
+      level1: unique.filter((e) => e.spellLevel === 1).sort(byName),
+    };
+  }, [spec?.spells, list, spellPool, onList, sheet.ruleset]);
   if (!spec) return null;
   const abilityPicks = value.abilities ?? [];
 
@@ -91,6 +109,55 @@ export function FeatChoicesSection({ feat, sheet, value, onChange }: Props) {
           limit={spec.saves.choose}
           onToggle={(k) => onChange({ ...value, saves: toggle(value.saves as string[] | undefined, k, spec.saves!.choose) as AbilityKey[] })}
         />
+      )}
+      {spec.spells && (
+        <div className="forge-stack">
+          <span className="forge-label">SPELLS FROM A CLASS LIST</span>
+          <div className="forge-grid-2">
+            <select
+              className="forge-input"
+              aria-label="Spell list"
+              value={value.spellList ?? ''}
+              onChange={(e) => onChange({ ...value, spellList: e.target.value || undefined, cantrips: [], spells: [] })}
+            >
+              <option value="">Choose a class list...</option>
+              {spec.spells.lists.map((l) => (
+                <option key={l} value={l} disabled={takenLists?.includes(l)}>
+                  {label(l)}{takenLists?.includes(l) ? ' (already taken)' : ''}
+                </option>
+              ))}
+            </select>
+            <select
+              className="forge-input"
+              aria-label="Spellcasting ability"
+              value={value.spellAbility ?? ''}
+              onChange={(e) => onChange({ ...value, spellAbility: (e.target.value || undefined) as AbilityKey | undefined })}
+            >
+              <option value="">Casting ability...</option>
+              {spec.spells.abilityFrom.map((a) => (
+                <option key={a} value={a}>{a.toUpperCase()}</option>
+              ))}
+            </select>
+          </div>
+          {list && spec.spells.cantrips > 0 && (
+            <PickList
+              title={`CANTRIPS (CHOOSE ${spec.spells.cantrips})`}
+              options={options.cantrips.map((e) => ({ key: e.id, text: e.name }))}
+              picked={value.cantrips ?? []}
+              limit={spec.spells.cantrips}
+              onToggle={(k) => onChange({ ...value, cantrips: toggle(value.cantrips, k, spec.spells!.cantrips) })}
+            />
+          )}
+          {list && spec.spells.level1 > 0 && (
+            <PickList
+              title={`LEVEL 1 SPELLS (CHOOSE ${spec.spells.level1})${spec.spells.freeCast ? ' · ONE FREE CAST A DAY' : ''}`}
+              options={options.level1.map((e) => ({ key: e.id, text: e.name }))}
+              picked={value.spells ?? []}
+              limit={spec.spells.level1}
+              onToggle={(k) => onChange({ ...value, spells: toggle(value.spells, k, spec.spells!.level1) })}
+            />
+          )}
+        </div>
       )}
       {spec.tools && (
         <div className="forge-stack">

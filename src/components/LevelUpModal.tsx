@@ -13,7 +13,7 @@ import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot, pickedCount } from '.
 import { InstalledPack } from '../types/pack';
 import { classFeaturesFor } from '../engine/level-up-features';
 import { dedupeCompendium, normalizeEntityName, onePerName } from '../engine/compendium-dedupe';
-import { featChoiceSpec, featChoicesMissing } from '../engine/feat-choices';
+import { featChoiceSpec, featChoicesMissing, takenSpellLists } from '../engine/feat-choices';
 import { featOptions as buildFeatOptions, featSlotAt } from '../engine/feats';
 import { perLevelHpBonus, perLevelHpOf } from '../engine/hp-bonus';
 import { readStoredSourcePriority } from '../storage/source-priority';
@@ -619,7 +619,15 @@ export function LevelUpModal({
                   </select>
                 </label>
                 {selectedFeat?.feat && selectedFeatTakeable && (
-                  <FeatChoicesSection feat={selectedFeat.feat} sheet={character} value={featPicks} onChange={setFeatPicks} />
+                  <FeatChoicesSection
+                    feat={selectedFeat.feat}
+                    sheet={character}
+                    value={featPicks}
+                    onChange={setFeatPicks}
+                    spellPool={allPackEntities}
+                    onList={(sp, l) => spellOnClassList(sp, new Set([l]), packSpellIndex)}
+                    takenLists={takenSpellLists(character, selectedFeat.name)}
+                  />
                 )}
                 {selectedFeat && (
                   <div className="subpanel forge-stack" style={{ padding: '8px 10px', gap: 4 }}>

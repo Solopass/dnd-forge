@@ -249,6 +249,18 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
 
       if (asRitual && activity.ritual) {
         spentNote = ' (Ritual — 10 min, no slot spent)';
+      } else if (
+        activity.freeCastPoolId &&
+        !(slotLevelOverride && slotLevelOverride > baseSpellLevel) &&
+        (rawChar.resources.find((r) => r.id === activity.freeCastPoolId)?.current ?? 0) >= 1
+      ) {
+        // a granted spell's free cast (Magic Initiate): spent before any slot
+        spentNote = ' (free cast, no slot spent)';
+        const poolId = activity.freeCastPoolId;
+        persistCharacter((prev) => ({
+          ...prev,
+          resources: prev.resources.map((r) => (r.id === poolId ? { ...r, current: Math.max(0, r.current - 1) } : r)),
+        }));
       } else if (activity.resourceCost) {
         const requestedPoolId =
           baseSpellLevel > 0 && slotLevelOverride && slotLevelOverride > baseSpellLevel

@@ -84,7 +84,7 @@ export interface FeatMeta {
   repeatKey?: string;
   /** Ability points the player hands out when taking the feat (Grappler: 1 from STR/DEX; Epic Boons cap at 30). */
   abilityIncrease?: { points: number; from: AbilityKey[]; maxPerAbility: number; cap: number };
-  /** What the feat gives the player a choice of. Only skills, expertise, saves and tools are read; the rest is typed for later. */
+  /** What the feat gives the player a choice of. Skills, expertise, saves, tools and spells are read; armor and weapons are typed for later. */
   grants?: {
     skills?: { choose: number; from?: string[] };
     expertise?: { choose: number };
@@ -167,6 +167,12 @@ export interface CompendiumEntity {
   /** Sheet spells only: the player switched this spell's effect on (its `modifiers` / `acFormula` count while true). */
   effectActive?: boolean;
   alwaysPrepared?: boolean;
+  /** Sheet spells only: id of the sheet feat that granted this spell (it leaves the sheet with the feat). */
+  grantedBy?: string;
+  /** Sheet spells only: the ability this spell is cast with, whatever the character's classes say (Magic Initiate). */
+  castingAbility?: AbilityKey;
+  /** Sheet spells only: one free cast a day, kept in this resource pool (Magic Initiate's level 1 spell). */
+  freeCast?: { poolId: string };
   attuned?: boolean;
   requiresAttunement?: boolean;
   concentration?: boolean;

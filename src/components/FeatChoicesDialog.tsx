@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { featChoicesMissing, featChoiceSpec } from '../engine/feat-choices';
+import { featChoicesMissing, featChoiceSpec, takenSpellLists } from '../engine/feat-choices';
 import type { FeatChoices, RawCharacterState } from '../types/character';
 import type { CompendiumEntity } from '../types/compendium';
 import { FeatChoicesSection } from './FeatChoicesSection';
@@ -11,12 +11,14 @@ interface Props {
   sheet: RawCharacterState;
   /** Feat data: the sheet copy's own, else the compendium entry's. */
   feat: CompendiumEntity['feat'];
+  spellPool: readonly CompendiumEntity[];
+  onList: (spell: CompendiumEntity, list: string) => boolean;
   onApply: (itemId: string, choices: FeatChoices) => void;
   onClose: () => void;
 }
 
 /** Small dialog for the choices a feat asks for, opened after "+ Sheet" and from the "Choose" badge. */
-export function FeatChoicesDialog({ item, sheet, feat, onApply, onClose }: Props) {
+export function FeatChoicesDialog({ item, sheet, feat, spellPool, onList, onApply, onClose }: Props) {
   const [picks, setPicks] = useState<FeatChoices>({});
   const itemId = item?.id ?? null;
   useEffect(() => {
@@ -31,7 +33,7 @@ export function FeatChoicesDialog({ item, sheet, feat, onApply, onClose }: Props
     <ModalDialog isOpen={open} title={item ? `${item.name}: your choices` : 'Feat choices'} onClose={onClose}>
       {item && feat && (
         <div className="forge-stack">
-          <FeatChoicesSection feat={feat} sheet={sheet} value={picks} onChange={setPicks} />
+          <FeatChoicesSection feat={feat} sheet={sheet} value={picks} onChange={setPicks} spellPool={spellPool} onList={onList} takenLists={takenSpellLists(sheet, item.name, item.id)} />
           {missing.length > 0 && <p className="forge-muted" role="status">Still to choose: {missing.join(', ')}. You can apply now and finish later.</p>}
           <div className="forge-row gap-3">
             <button

@@ -18,18 +18,26 @@ import {
   NewCharacterPresetInput,
   planSrdClassFeatures,
   withSyncedPools,
+  buildPackSpellListIndex,
+  spellOnClassList,
 } from '../../engine/classes';
 import { summarizeLevelUp, summarizeRest } from '../../engine/change-summary';
 import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engine/magic-variants';
 import { withPerLevelHpChange } from '../../engine/hp-bonus';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
-import { applyFeat, removeFeatChoices } from '../../engine/feat-choices';
+import { applyFeat, removeFeatChoices, type FeatSpellContext } from '../../engine/feat-choices';
 import { uniqueFeatSheetId } from '../../engine/feats';
 import { playTableSound } from '../../engine/sound';
 import { db, saveCharacter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { LevelUpPlanInput } from './types';
 import type { StoreCore } from './core';
+
+/** How a granted spell is found and checked against a class list (pack `spellLists` included). */
+function featSpellContext(entities: ReadonlyMap<string, CompendiumEntity>, packs: Parameters<typeof buildPackSpellListIndex>[0]): FeatSpellContext {
+  const index = buildPackSpellListIndex(packs);
+  return { spellById: (id) => entities.get(id), onList: (spell, list) => spellOnClassList(spell, new Set([list]), index) };
+}
 
 export function useCharacterActions(core: StoreCore) {
   // when the Short Rest dialog last spent hit dice: its own healing toast already said what the rest gave
@@ -769,12 +777,13 @@ export function useCharacterActions(core: StoreCore) {
       const feat = item?.feat ?? effectiveCompendium.find((e) => e.id === entityId)?.feat;
       if (!item || !feat) return;
       const before = removeFeatChoices(rawCharRef.current, sheetId).char;
-      const { lines } = applyFeat(before, feat, sheetId, choices);
-      persistCharacter((prev) => applyFeat(removeFeatChoices(prev, sheetId).char, feat, sheetId, choices).char);
+      const ctx = featSpellContext(new Map(effectiveCompendium.map((e) => [e.id, e])), core.packs);
+      const { lines } = applyFeat(before, feat, sheetId, choices, ctx);
+      persistCharacter((prev) => applyFeat(removeFeatChoices(prev, sheetId).char, feat, sheetId, choices, ctx).char);
       appendLog(`${item.name}: ${lines.length > 0 ? lines.join('; ') : 'choices saved (nothing on the sheet changed)'}.`, 'info');
       pushUndoToast(`${item.name}: ${lines.length > 0 ? lines.join('; ') : 'choices saved'}.`);
     },
-    [rawCharRef, effectiveCompendium, persistCharacter, appendLog, pushUndoToast]
+    [rawCharRef, effectiveCompendium, persistCharacter, appendLog, pushUndoToast, core.packs]
   );
 
   const removeSheetItem = useCallback(
@@ -1091,20 +1100,21 @@ export function useCharacterActions(core: StoreCore) {
           max: prev.hp.max + hpDelta,
           current: Math.min(prev.hp.max + hpDelta, prev.hp.current + hpDelta),
         };
+        const finalItems = [...prev.items.filter((i) => !removedFeatureIds.has(i.id)), ...additions];
         // the feat's own choices (ability points, skills, ...), worked out on the sheet as it was before the new level
         const pickedFeat = input.featPick && featSheetId ? allPackEntities.get(input.featPick.entityId) : undefined;
         const fed =
           input.featPick && featSheetId && pickedFeat?.feat
-            ? applyFeat({ ...prev, bonusAbilities: nextBonusAbilities, skillProficiencies: nextSkills, hp: nextHp }, pickedFeat.feat, featSheetId, input.featPick.choices).char
+            ? applyFeat({ ...prev, bonusAbilities: nextBonusAbilities, skillProficiencies: nextSkills, hp: nextHp, items: finalItems }, pickedFeat.feat, featSheetId, input.featPick.choices, featSpellContext(allPackEntities, core.packs)).char
             : undefined;
         return {
           ...prev,
-          ...(fed ? { saveProficiencies: fed.saveProficiencies, structuredProficiencies: fed.structuredProficiencies, featChoices: fed.featChoices } : {}),
+          ...(fed ? { saveProficiencies: fed.saveProficiencies, structuredProficiencies: fed.structuredProficiencies, featChoices: fed.featChoices, resources: fed.resources } : {}),
           classes: nextClasses,
           bonusAbilities: fed?.bonusAbilities ?? nextBonusAbilities,
           skillProficiencies: fed?.skillProficiencies ?? nextSkills,
           hp: fed?.hp ?? nextHp,
-          items: [...prev.items.filter((i) => !removedFeatureIds.has(i.id)), ...additions],
+          items: fed?.items ?? finalItems,
         };
       };
 

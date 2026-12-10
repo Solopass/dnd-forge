@@ -133,3 +133,25 @@ describe('feat data', () => {
     expect(bad.entity?.feat?.grants).toBeUndefined();
   });
 });
+
+describe('granted spells helpers', () => {
+  it('lists the class lists other copies of a feat already took', async () => {
+    const { takenSpellLists } = await import('../feat-choices');
+    const c = sheet({
+      items: [
+        { id: 'mi', name: 'Magic Initiate', category: 'feat' },
+        { id: 'mi#2', name: 'Magic Initiate', category: 'feat' },
+        { id: 'x', name: 'Other', category: 'feat' },
+      ] as never,
+      featChoices: { mi: { spellList: 'wizard' }, 'mi#2': { spellList: 'cleric' }, x: { spellList: 'druid' } },
+    });
+    expect(takenSpellLists(c, 'Magic Initiate')).toEqual(['wizard', 'cleric']);
+    expect(takenSpellLists(c, 'Magic Initiate', 'mi#2')).toEqual(['wizard']);
+  });
+  it('missing choices include the spell list, ability and counts', () => {
+    const mi = SRD_FEAT_DATA['srd24-feat-magic-initiate']!;
+    expect(featChoicesMissing(mi, undefined)).toEqual(['spells']);
+    expect(featChoicesMissing(mi, { spellList: 'wizard', spellAbility: 'int', cantrips: ['a', 'b'], spells: ['c'] })).toEqual([]);
+    expect(featChoicesMissing(mi, { spellList: 'wizard', spellAbility: 'int', cantrips: ['a'], spells: ['c'] })).toEqual(['spells']);
+  });
+});

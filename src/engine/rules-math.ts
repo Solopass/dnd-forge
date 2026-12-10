@@ -696,6 +696,8 @@ export function computeCharacterSheet(
     .map((c) => ({ name: c.className.trim().toLowerCase(), ability: castingAbilityOf(c) }))
     .filter((c): c is { name: string; ability: AbilityKey } => c.ability !== null);
   const castingModForItem = (item: CompendiumEntity): number => {
+    // a spell a feat granted (Magic Initiate) is cast with the ability the player chose for it
+    if (item.category === 'spell' && item.castingAbility) return abilityModifiers[item.castingAbility];
     if (item.category !== 'spell' || classCastingAbilities.size < 2) return castingMod;
     // an older sheet copy of a hand-made SRD spell has no class list of its own: look it up by name
     const classes = item.classes?.length ? item.classes : srdSpellClassesFor(item.name, item.ruleset);
@@ -859,6 +861,7 @@ export function computeCharacterSheet(
         actionEconomy: targetEconomy,
         parentItemId: item.id,
         parentItemName: displayItemName(item),
+        ...(item.freeCast ? { freeCastPoolId: item.freeCast.poolId } : {}),
         weaponMastery: effectiveWeaponMastery === 'enabled' ? item.weaponMastery : undefined,
         concentration: Boolean(item.concentration),
         ritual: Boolean(item.ritual),

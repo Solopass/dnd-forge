@@ -614,7 +614,19 @@ function sanitizeFeatGrants(raw: unknown, notes: string[]): FeatMeta['grants'] {
     if (choose === undefined) notes.push('feat.grants.tools needs "choose" (1-18): removed');
     else grants.tools = { choose };
   }
-  // armor / weapons / spells grants are not read yet
+  if (raw.spells !== undefined) {
+    const sp = isObj(raw.spells) ? raw.spells : undefined;
+    const lists = sp && Array.isArray(sp.lists) ? [...new Set(sp.lists.filter((l): l is string => typeof l === 'string' && /^[a-z][a-z' -]{0,30}$/i.test(l.trim())).map((l) => l.trim().toLowerCase()))].slice(0, 20) : [];
+    const abilityFrom = sp && Array.isArray(sp.abilityFrom) ? [...new Set(sp.abilityFrom.filter((a): a is AbilityKey => typeof a === 'string' && (ABILITY_KEYS as readonly string[]).includes(a)))] : [];
+    const cantrips = sp && typeof sp.cantrips === 'number' && Number.isInteger(sp.cantrips) && sp.cantrips >= 0 && sp.cantrips <= 6 ? sp.cantrips : 0;
+    const level1 = sp && typeof sp.level1 === 'number' && Number.isInteger(sp.level1) && sp.level1 >= 0 && sp.level1 <= 6 ? sp.level1 : 0;
+    if (lists.length === 0 || abilityFrom.length === 0 || cantrips + level1 === 0) {
+      notes.push('feat.grants.spells needs "lists" (class names), "abilityFrom" (abilities) and "cantrips" or "level1" (0-6): removed');
+    } else {
+      grants.spells = { lists, cantrips, level1, abilityFrom, ...(sp && sp.freeCast === 'long_rest' ? { freeCast: 'long_rest' as const } : {}) };
+    }
+  }
+  // armor / weapons grants are not read yet
   return Object.keys(grants).length > 0 ? grants : undefined;
 }
 

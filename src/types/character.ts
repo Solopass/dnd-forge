@@ -72,12 +72,20 @@ export interface FeatChoices {
   expertise?: SkillKey[];
   saves?: AbilityKey[];
   tools?: string[];
+  /** Granted spells (Magic Initiate): the class list, the casting ability, and the chosen entity ids. */
+  spellList?: string;
+  spellAbility?: AbilityKey;
+  cantrips?: string[];
+  spells?: string[];
   applied?: {
     abilities?: Partial<Record<AbilityKey, number>>;
     skills?: SkillKey[];
     expertise?: SkillKey[];
     saves?: AbilityKey[];
     tools?: string[];
+    /** Sheet item ids of the granted spells and the free-cast pools made for them (removed with the feat). */
+    grantedItemIds?: string[];
+    poolIds?: string[];
     /** Maximum HP added because a CON change moved the modifier. */
     hp?: number;
   };
@@ -196,6 +204,8 @@ export interface ResolvedActivity extends Activity {
   computedAttackBonus: number | null;
   computedSaveDc: number | null;
   computedDamage: string | null;
+  /** A granted spell with a free cast a day: the pool the cast spends first (see `freeCast` on the spell). */
+  freeCastPoolId?: string;
   resolvedDescription?: string;
 }
 

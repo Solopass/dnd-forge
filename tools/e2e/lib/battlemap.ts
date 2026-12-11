@@ -48,8 +48,7 @@ export async function tokenNames(page: Page): Promise<string[]> {
 }
 
 /**
- * Press on the token, move to a cell in steps, release. The map can shift when a token gets selected (see known-bugs.json "map jumps"),
- * so the target point is measured again after the press.
+ * Press on the token, move to a cell in steps, release. To be safe the target point is measured again after the press.
  */
 export async function dragToken(page: Page, name: string, col: number, row: number): Promise<void> {
   const from = await tokenCell(page, name);

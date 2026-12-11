@@ -198,6 +198,17 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     expect(hit.map((c) => c.id)).toEqual(['g1']);
   });
 
+  it('a cone or line skips the creature on its starting cell; a sphere does not', () => {
+    const at = (id: string, x: number, y: number, size?: 'large') => ({ id, name: id, kind: 'monster' as const, x, y, size, ac: 10, hp: { current: 7, max: 7, temp: 0 }, initiative: 10, dexModifier: 2, conditions: [], turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false } });
+    const tokens = [at('caster', 5, 5), at('foe', 6, 5)];
+    const ids = (kind: 'cone' | 'line' | 'sphere') => getCombatantsInAoe({ kind, x: 5, y: 5, radiusFeet: 15, angleDeg: 0 }, tokens, 5).map((c) => c.id);
+    expect(ids('cone')).toEqual(['foe']);
+    expect(ids('line')).toEqual(['foe']);
+    expect(ids('sphere')).toEqual(['caster', 'foe']);
+    // a Large caster covers the cells next to its starting corner
+    expect(getCombatantsInAoe({ kind: 'cone', x: 5, y: 5, radiusFeet: 15, angleDeg: 0 }, [at('ogre', 5, 5, 'large'), at('foe', 7, 5)], 5).map((c) => c.id)).toEqual(['foe']);
+  });
+
   it('parses weapon/spell ranges, measures grid distance, and detects wall cover or fog obscuration', () => {
     expect(parseAttackRangeFeet({ range: '30/120 ft.' })).toEqual({ normalFeet: 30, longFeet: 120 });
     expect(parseAttackRangeFeet({ description: 'Reach 10 ft.' })).toEqual({ normalFeet: 10 });

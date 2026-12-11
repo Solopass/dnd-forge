@@ -95,6 +95,9 @@ export function getCombatantsInAoe(
       );
     }
 
+    // a cone or line starts at its caster, who is not in it: skip the token standing on the starting cell
+    if (tpl.x >= nx && tpl.x < nx + span && tpl.y >= ny && tpl.y < ny + span) return false;
+
     const dx = centerX - originX;
     const dy = centerY - originY;
     const proj = dx * dirX + dy * dirY;

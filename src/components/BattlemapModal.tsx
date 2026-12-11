@@ -1554,7 +1554,100 @@ export function BattlemapModal({
   const showActionPicker = resolvedActions.length > 0 && !dmTools;
   const fullVttContent = (
     <div className="forge-stack">
-      {!(showActionPicker || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
+      {playerView && !(showActionPicker || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
+
+      {/* Always one row of the same height for the DM, so selecting a token never moves the map. Selected Token Quick Actions, Portrait & Vision Editor */}
+      {!playerView && selectedToken && (
+        <div className="subpanel forge-row-between battlemap__token-strip">
+          <div className="forge-row gap-2">
+            <span className="badge tabular">
+              Token: <strong>{selectedToken.name}</strong> • HP {selectedToken.hp.current}/{selectedToken.hp.max} • AC {selectedToken.ac}
+            </span>
+            {onAdjustTokenHp && (
+              <div className="forge-row battlemap__row">
+                {[-5, -1, 1, 5].map((delta) => (
+                  <button
+                    key={delta}
+                    type="button"
+                    className="btn btn-sm battlemap__btn-2"
+                    onClick={() => onAdjustTokenHp(selectedToken.id, delta)}
+                  >
+                    {delta > 0 ? `+${delta}` : delta}
+                  </button>
+                ))}
+              </div>
+            )}
+            {onToggleTokenCondition && (
+              <div className="forge-row battlemap__row">
+                {['Prone', 'Poisoned', 'Stunned'].map((cond) => {
+                  const active = selectedToken.conditions.includes(cond);
+                  return (
+                    <button
+                      key={cond}
+                      type="button"
+                      className={`pill ${active ? 'active' : ''}`}
+                      onClick={() => onToggleTokenCondition(selectedToken.id, cond)}
+                    >
+                      {cond}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {onInspectToken && (
+              <button
+                type="button"
+                className="btn text-sm"
+                onClick={() => onInspectToken(selectedToken.id)}
+              >
+                Inspect
+              </button>
+            )}
+          </div>
+          <div className="forge-row">
+            <label className="btn clickable">
+              Upload Portrait
+              <input
+                type="file"
+                accept="image/*"
+                className="is-hidden"
+                onChange={(e) => {
+                  handleFileDataUrl(e.target.files?.[0], 'avatar', (url) =>
+                    onSetTokenPortrait?.(selectedToken.id, url)
+                  );
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {selectedToken.portraitUrl && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onSetTokenPortrait?.(selectedToken.id, undefined)}
+              >
+                Clear Portrait
+              </button>
+            )}
+            <label className="forge-row">
+              <span className="muted-label">Vision (ft)</span>
+              <input
+                type="number"
+                className="input input-compact battlemap__input-3"
+                min={5}
+                max={300}
+                step={5}
+                value={selectedToken.visionFeet ?? 60}
+                onChange={(e) =>
+                  onSetTokenVision?.(selectedToken.id, Number.parseInt(e.target.value, 10) || 60)
+                }
+              />
+            </label>
+          </div>
+        </div>
+      )}
+      {!playerView && !selectedToken && (
+        <div className="subpanel forge-row battlemap__token-strip muted-label">Click a token for its HP, conditions and portrait.</div>
+      )}
       {(showActionPicker || draftAoE) && (
         <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
           {showActionPicker && (
@@ -2077,96 +2170,6 @@ export function BattlemapModal({
           </div>
         </div>
       )}
-
-        {/* Selected Token Quick Actions, Portrait & Vision Editor */}
-        {selectedToken && !playerView && (
-          <div className="subpanel forge-row-between battlemap__subpanel-2">
-            <div className="forge-row wrap gap-2">
-              <span className="badge tabular">
-                Token: <strong>{selectedToken.name}</strong> • HP {selectedToken.hp.current}/{selectedToken.hp.max} • AC {selectedToken.ac}
-              </span>
-              {onAdjustTokenHp && (
-                <div className="forge-row battlemap__row">
-                  {[-5, -1, 1, 5].map((delta) => (
-                    <button
-                      key={delta}
-                      type="button"
-                      className="btn btn-sm battlemap__btn-2"
-                      onClick={() => onAdjustTokenHp(selectedToken.id, delta)}
-                    >
-                      {delta > 0 ? `+${delta}` : delta}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {onToggleTokenCondition && (
-                <div className="forge-row battlemap__row">
-                  {['Prone', 'Poisoned', 'Stunned'].map((cond) => {
-                    const active = selectedToken.conditions.includes(cond);
-                    return (
-                      <button
-                        key={cond}
-                        type="button"
-                        className={`pill ${active ? 'active' : ''}`}
-                        onClick={() => onToggleTokenCondition(selectedToken.id, cond)}
-                      >
-                        {cond}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              {onInspectToken && (
-                <button
-                  type="button"
-                  className="btn text-sm"
-                  onClick={() => onInspectToken(selectedToken.id)}
-                >
-                  Inspect
-                </button>
-              )}
-            </div>
-            <div className="forge-row wrap">
-              <label className="btn clickable">
-                Upload Portrait
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="is-hidden"
-                  onChange={(e) => {
-                    handleFileDataUrl(e.target.files?.[0], 'avatar', (url) =>
-                      onSetTokenPortrait?.(selectedToken.id, url)
-                    );
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-              {selectedToken.portraitUrl && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => onSetTokenPortrait?.(selectedToken.id, undefined)}
-                >
-                  Clear Portrait
-                </button>
-              )}
-              <label className="forge-row">
-                <span className="muted-label">Vision (ft)</span>
-                <input
-                  type="number"
-                  className="input input-compact battlemap__input-3"
-                  min={5}
-                  max={300}
-                  step={5}
-                  value={selectedToken.visionFeet ?? 60}
-                  onChange={(e) =>
-                    onSetTokenVision?.(selectedToken.id, Number.parseInt(e.target.value, 10) || 60)
-                  }
-                />
-              </label>
-            </div>
-          </div>
-        )}
 
         {showCalibrate && (
           <div className="subpanel forge-row battlemap__subpanel-3">

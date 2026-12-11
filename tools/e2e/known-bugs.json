@@ -1,18 +1,1 @@
-[
-  {
-    "id": "map-jumps-on-token-press",
-    "check": "grabbing a token does not make the map jump",
-    "note": "DM battlemap: pressing a token moves the whole map about 116 px down (the selected-token row appears above it), so a drag lands on the wrong cell.",
-    "steps": "As DM open the Battlemap from the combat drawer. Press (mouse down, no move) on any token, e.g. Armorer Artificer at cell (2,3), and read the top of the map SVG before and after.",
-    "expected": "The map stays where it is (Plan J reserved the action row's height; only checked in Player view).",
-    "actual": "The map top goes from y 167 to y 283 on mouse down (seen 4 times in a row). A real drag then drops the token about 1.6 cells below where the pointer was."
-  },
-  {
-    "id": "cone-includes-caster",
-    "check": "cone: the caster is not in its own cone",
-    "note": "Player battlemap: a cone from a spell (Burning Hands, 15 ft) starts on the caster's cell and lists the caster among its targets.",
-    "steps": "Player role, Battlemap button in the combat drawer, pick Burning Hands in 'Choose attack or spell on battlemap' with the paladin next to a foe, click a cell east to aim.",
-    "expected": "The badge lists only the creatures in the cone (Dummy, Steam Mephit): a cone that starts at the caster does not hit the caster in 5e.",
-    "actual": "'CONE 15ft • Hits 3: Dummy, Steam Mephit, Test Paladin', so Apply AoE (3) would make the caster save against and take their own spell's damage."
-  }
-]
+[]

@@ -181,7 +181,8 @@
 :root .battlemap__btn { min-width: 26px; padding: 2px 6px; }
 :root .battlemap__subpanel { padding: 10px; }
 :root .battlemap__input-2 { width: 140px; }
-:root .battlemap__subpanel-2 { padding: 6px 10px; flex-wrap: wrap; gap: 6px; }
+:root .battlemap__token-strip { height: 3.6rem; padding: 0 10px; flex-wrap: nowrap; gap: 6px; overflow: auto hidden; scrollbar-width: thin; white-space: nowrap; }
+:root .battlemap__token-strip > * { flex-shrink: 0; }
 :root .battlemap__row { gap: 3px; }
 :root .battlemap__btn-2 { padding: 1px 6px; font-size: 11px; }
 :root .battlemap__input-3 { width: 64px; }

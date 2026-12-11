@@ -1684,6 +1684,8 @@ export function BattlemapModal({
                 Clear Portrait
               </button>
             )}
+            <div className="forge-row battlemap__vision-group" role="group" aria-label="Vision">
+            <span className="muted-label">Vision</span>
             {tokenLightSelect}
             {tokenDarkvisionField}
             <label className="forge-row">
@@ -1700,6 +1702,7 @@ export function BattlemapModal({
                 }
               />
             </label>
+            </div>
           </div>
         </div>
       )}

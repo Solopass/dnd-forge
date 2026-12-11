@@ -9,6 +9,7 @@ import { BackpackIcon, BookIcon, HeartIcon, ScrollIcon, SparklesIcon, SwordsIcon
 import { InventoryHub } from './InventoryHub';
 import { CampaignRecord } from '../types/campaign';
 import { ItemCategory } from '../types/compendium';
+import { countFeatsToChoose } from '../engine/feat-choices';
 import { useActionListState } from './sheet/action-list';
 import { ActionToolbarBlock } from './sheet/ActionToolbarBlock';
 import { SpellsBlock } from './sheet/SpellsBlock';
@@ -62,6 +63,8 @@ export interface ActionEconomyBoardProps {
   macroNode?: ReactNode;
   /** "Concentrating: <spell>" chip, built once in panels.tsx; drawn first in the buff row. */
   concentrationNode?: ReactNode;
+  /** Classic: the "Actions & Sheet / Active Battlemap / Auto" pills, drawn beside the section tabs (they wrap below when there is no room). */
+  stageNode?: ReactNode;
 }
 
 /** The centre column of Classic and Unified: a composition of the shared sheet blocks (`./sheet/`). */
@@ -104,13 +107,16 @@ export function ActionEconomyBoard({
   companionsNode,
   macroNode,
   concentrationNode,
+  stageNode,
 }: ActionEconomyBoardProps) {
   const [beyondTab, setBeyondTab] = useState<'actions' | 'spells' | 'inventory' | 'features' | 'description' | 'companions'>('actions');
   const list = useActionListState(sheet.id, onLog);
+  const featsToChoose = countFeatsToChoose(rawChar?.items ?? [], rawChar?.featChoices);
 
   return (
     <main className="pane" aria-label="Action Economy Dashboard">
       {layoutVariant === 'classic' && (
+        <div className="beyond-tabbar">
         <div
           className="beyond-tabs"
           role="tablist"
@@ -134,13 +140,17 @@ export function ActionEconomyBoard({
               aria-selected={beyondTab === key}
               tabIndex={beyondTab === key ? 0 : -1}
               className={`beyond-tab ${beyondTab === key ? 'active' : ''}`}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
               onClick={() => setBeyondTab(key)}
             >
               {icon}
               <span>{label}</span>
+              {key === 'features' && featsToChoose > 0 && (
+                <span className="badge badge--warn" data-testid="feats-to-choose" title={`${featsToChoose} to choose`}>{featsToChoose}<span className="beyond-tab__words"> to choose</span></span>
+              )}
             </button>
           ))}
+        </div>
+        {stageNode}
         </div>
       )}
 
@@ -163,6 +173,7 @@ export function ActionEconomyBoard({
           onDash={onDash}
           onOpenCompendium={onOpenCompendium}
           concentrationNode={concentrationNode}
+          macroNode={macroNode}
         />
       )}
 
@@ -228,7 +239,6 @@ export function ActionEconomyBoard({
           onTriggerActivity={onTriggerActivity}
           onRollInlineExpression={onRollInlineExpression}
           onInspectItem={onInspectItem}
-          macroNode={macroNode}
         />
       )}
 

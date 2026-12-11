@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEED_CHARACTER } from '../../state/seed';
 import type { RawCharacterState } from '../../types/character';
-import { applyFeat, featChoiceSummary, featChoicesMissing, removeFeatChoices, retroactiveConHp, sanitizeFeatChoices } from '../feat-choices';
+import { applyFeat, countFeatsToChoose, featChoiceSummary, featChoicesMissing, removeFeatChoices, retroactiveConHp, sanitizeFeatChoices } from '../feat-choices';
 import { sanitizeEntity } from '../import-normalize';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import { SRD_FEAT_DATA } from '../srd-feat-data';
@@ -153,5 +153,19 @@ describe('granted spells helpers', () => {
     expect(featChoicesMissing(mi, undefined)).toEqual(['spells']);
     expect(featChoicesMissing(mi, { spellList: 'wizard', spellAbility: 'int', cantrips: ['a', 'b'], spells: ['c'] })).toEqual([]);
     expect(featChoicesMissing(mi, { spellList: 'wizard', spellAbility: 'int', cantrips: ['a'], spells: ['c'] })).toEqual(['spells']);
+  });
+});
+
+describe('countFeatsToChoose', () => {
+  it('counts feats that still ask for a choice, not feats that are answered or need none', () => {
+    const items = [
+      { id: 'a', category: 'feat', feat: asi },
+      { id: 'b', category: 'feat', feat: asi },
+      { id: 'c', category: 'feat', feat: SRD_FEAT_DATA['srd24-feat-alert'] },
+      { id: 'd', category: 'feature', feat: asi },
+    ] as never[];
+    expect(countFeatsToChoose(items, undefined)).toBe(2);
+    expect(countFeatsToChoose(items, { b: { abilities: ['str', 'str'] } })).toBe(1);
+    expect(countFeatsToChoose([], undefined)).toBe(0);
   });
 });

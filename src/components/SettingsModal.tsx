@@ -1,3 +1,4 @@
+import { UI_SIZE_DEFAULT, UI_SIZE_MAX, UI_SIZE_MIN, readUiSize, writeUiSize } from '../lib/ui-size';
 import { readBreakdownAudience, writeBreakdownAudience, type BreakdownAudience } from '../lib/breakdown-audience';
 import { useEffect, useState } from 'react';
 import { isSoundEnabled, playTableSound, setSoundEnabled } from '../engine/sound';
@@ -61,6 +62,36 @@ function readStoredContrast(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Sheet size, 80 to 120 %: zooms the sheet panels (not the battlemap, dialogs, top bar or touch screens). */
+function UiSizeCard() {
+  const [size, setSize] = useState(readUiSize);
+  return (
+    <div className="card forge-stack">
+      <div className="card-header">
+        <div className="forge-section-label">SHEET SIZE</div>
+        <span className="badge tabular">{size}%</span>
+      </div>
+      <div className="forge-row gap-2">
+        <input
+          type="range"
+          aria-label="Sheet size"
+          min={UI_SIZE_MIN}
+          max={UI_SIZE_MAX}
+          step={5}
+          value={size}
+          onChange={(e) => setSize(writeUiSize(Number(e.target.value)))}
+        />
+        <button type="button" className="btn btn-sm" disabled={size === UI_SIZE_DEFAULT} onClick={() => setSize(writeUiSize(UI_SIZE_DEFAULT))}>
+          Reset
+        </button>
+      </div>
+      <div className="forge-muted">
+        Makes the character sheet and DM panels smaller or larger on a computer with a mouse. The battlemap, dialogs and touch screens stay as they are.
+      </div>
+    </div>
+  );
 }
 
 export function SettingsModal({
@@ -219,6 +250,8 @@ export function SettingsModal({
             Classic mimics the familiar D&amp;D Beyond character sheet with modal DM/VTT tools. Unified embeds DM Studio &amp; Tactical VTT directly in the main canvas with a left workspace rail.
           </div>
         </div>
+
+        <UiSizeCard />
 
         {sourcePriority && onChangeSourcePriority && (
           <div className="card forge-stack">

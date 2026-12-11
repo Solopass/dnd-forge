@@ -523,13 +523,34 @@
   border-radius: var(--radius-md);
 }
 
+.beyond-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 12px;
+  border-bottom: 2px solid var(--border-subtle);
+}
+
 .beyond-tabs {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: nowrap;
   overflow-x: auto;
-  gap: 4px;
-  border-bottom: 2px solid var(--border-subtle);
+  gap: 2px;
+  max-inline-size: 100%;
   padding-bottom: 2px;
+}
+
+.beyond-stage {
+  flex: 0 0 auto;
+  padding-bottom: 4px;
+}
+
+.beyond-tab .badge--warn {
+  margin-inline-start: 2px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .beyond-tab {
@@ -538,13 +559,16 @@
   border-bottom: 2px solid transparent;
   margin-bottom: -4px;
   color: var(--text-secondary);
-  padding: 7px 12px;
-  font-size: 12px;
+  padding: 7px 7px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   transition: color 140ms ease, border-color 140ms ease;
 }
 
@@ -2255,4 +2279,26 @@ h1.topbar-brand-badge {
 .unified-vtt-hp {
   padding: 8px 10px;
   flex-shrink: 0;
+}
+
+/* Sheet size setting (Settings > Sheet size, `--ui-size`): zoom on the sheet regions only. Never on the battlemap, dialogs,
+   the top bar or touch screens (44 px targets). An embedded battlemap sits beside the board, so the board is zoomed, not its parent. */
+@media (pointer: fine) {
+  .beyond-hero-banner,
+  .beyond-ability-bar,
+  .workspace-grid > aside,
+  main[aria-label="Action Economy Dashboard"],
+  .unified-sheet-split > *,
+  .unified-main-with-combat > aside,
+  .modular-canvas,
+  .dm-hub-zoom {
+    zoom: var(--ui-size, 1);
+  }
+}
+.dm-hub-zoom { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; }
+
+/* Classic centre tabs: on a 1280 px laptop all six labels fit (icons off, tighter padding) */
+@media (min-width: 1081px) and (max-width: 1439px) {
+  .beyond-tab { padding-inline: 5px; font-size: 11px; gap: 0; }
+  .beyond-tab svg, .beyond-tab__words { display: none; }
 }

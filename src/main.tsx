@@ -6,6 +6,9 @@ import './styles/components.css';
 import './styles/utilities.css';
 import { App } from './App';
 import { PlayerDisplayApp } from './components/PlayerDisplayApp';
+import { applyUiSize, readUiSize } from './lib/ui-size';
+
+applyUiSize(readUiSize());
 
 const isPlayerDisplay =
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('player') === '1';

@@ -787,9 +787,9 @@ dialog.forge-dialog.forge-dialog-palette {
   color: var(--text-muted);
 }
 
-/* Beyond Classic on a laptop (viewport height <= 800 px): the hero header and the ability row shrink to thin
+/* Beyond Classic on a desktop with a mouse (any height): the hero header and the ability row shrink to thin
    lines so the actions list gets the room. Same DOM; phones and touch screens keep the roomy version. */
-@media (max-height: 800px) and (min-width: 900px) and (pointer: fine) {
+@media (min-width: 900px) and (pointer: fine) {
   .beyond-hero-banner { padding: 3px 12px; gap: 6px; flex-wrap: nowrap; }
   .beyond-hero-banner .forge-row { flex-wrap: nowrap; gap: 4px; }
   .beyond-hero-identity { gap: 8px; min-width: 0; }
@@ -925,3 +925,4 @@ button.bd-pin {
 .game-log-card__breakdown {
   opacity: 0.8;
 }
+.battlemap__vision-group { gap: 6px; padding-inline-start: 8px; border-inline-start: 1px solid var(--border-subtle); }

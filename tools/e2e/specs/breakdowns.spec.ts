@@ -155,14 +155,14 @@ check('Long Rest preview lists every spent spell slot and matches what the rest 
   await importCharacter(page, buildTestCharacter({ id: 'e2e-rest-wiz', name: 'Rest Wizard', className: 'Wizard', level: 5, ...WIZARD_BASE }));
   await setLayout(page, 'classic');
   await expectSheet(page, { pools: { '1st-Level Slots': [4, 4], '2nd-Level Slots': [3, 3], '3rd-Level Slots': [2, 2] } });
-  expect(await previewLine(page, 'Long'), 'nothing spent yet').toContain('Nothing to restore');
+  expect(await page.locator('body').innerText(), 'nothing spent yet: no rest preview at all').not.toMatch(/Long: /);
   await spend(page, '1st-Level Slots', 2);
   await spend(page, '2nd-Level Slots', 1);
   await spend(page, '3rd-Level Slots', 2);
   await expectSheet(page, { pools: { '1st-Level Slots': [2, 4], '2nd-Level Slots': [2, 3], '3rd-Level Slots': [0, 2] } });
   const long = parsePreview(await previewLine(page, 'Long'));
   expect(long).toEqual({ '1st-Level Slots': [2, 4], '2nd-Level Slots': [2, 3], '3rd-Level Slots': [0, 2] });
-  expect(await previewLine(page, 'Short'), 'a short rest gives a wizard no slots back').toContain('Nothing to restore');
+  expect(await page.locator('body').innerText(), 'a short rest gives a wizard no slots back: no Short line').not.toMatch(/Short: /);
   await page.getByRole('button', { name: 'Long Rest', exact: true }).first().click();
   // what the preview promised is what the sheet shows afterwards
   const want: Record<string, [number, number]> = {};

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeLevelUp, summarizeRest } from '../change-summary';
+import { previewBothRests, restPreviewRows, summarizeLevelUp, summarizeRest } from '../change-summary';
 import { applyRestRecovery, createBlankCharacter } from '../rules-math';
 import { withSyncedPools } from '../classes';
 import type { RawCharacterState } from '../../types/character';
@@ -97,5 +97,17 @@ describe('summarizeLevelUp', () => {
     expect(s.lines[0]).toBe('New class: Wizard 1');
     expect(s.lines.some((l) => /^New: .*1st.*\(2\)$/i.test(l))).toBe(true);
     expect(s.headline).toBe('Brenna: Wizard 1 (+4 HP).');
+  });
+});
+
+describe('restPreviewRows', () => {
+  it('lists only the rests that would restore something', () => {
+    const full = createBlankCharacter('p', 'Pip');
+    expect(restPreviewRows(previewBothRests(full))).toEqual([]);
+    const hurt = createBlankCharacter('q', 'Q');
+    hurt.hp = { current: 2, max: 9, temp: 0 };
+    const rows = restPreviewRows(previewBothRests(hurt));
+    expect(rows.map((r) => r.label)).toEqual(['Long']);
+    expect(rows[0]?.text).toContain('HP 2 → 9');
   });
 });

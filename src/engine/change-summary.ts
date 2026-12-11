@@ -87,6 +87,14 @@ export function restPreviewText(preview: ChangeSummary): string {
   return preview.lines.length > 0 ? `Will restore: ${preview.lines.join(' · ')}` : 'Nothing to restore';
 }
 
+/** The rest preview lines worth showing: only a rest that would restore something. Empty when neither would. */
+export function restPreviewRows(previews: RestPreviews): { label: 'Short' | 'Long'; text: string }[] {
+  const rows: { label: 'Short' | 'Long'; text: string }[] = [];
+  if (previews.short.lines.length > 0) rows.push({ label: 'Short', text: restPreviewText(previews.short) });
+  if (previews.long.lines.length > 0) rows.push({ label: 'Long', text: restPreviewText(previews.long) });
+  return rows;
+}
+
 /**
  * What a level-up gave. `before` is the character as it was, `after` the levelled character with its automatic
  * pools already brought in line (`withSyncedPools`), so new spell slots and class resources show. Pure.

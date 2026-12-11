@@ -18,15 +18,17 @@ HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogEle
 const noop = vi.fn();
 
 describe('Rest preview', () => {
-  it('RestBlock shows what each rest would restore, and "Nothing to restore" when empty', () => {
+  it('RestBlock shows only the rests that would restore something, and no preview box when neither would', () => {
     const hurt = createBlankCharacter('p', 'Pip');
     hurt.hp = { current: 2, max: 9, temp: 0 };
     const { rerender } = render(<RestBlock onTakeRest={noop} onSpendHitDie={noop} restPreview={previewBothRests(hurt)} />);
     expect(screen.getByText(/HP 2 → 9 \(\+7\)/)).toBeTruthy();
-    expect(screen.getByText(/Nothing to restore/)).toBeTruthy(); // the short rest gives no HP
+    expect(screen.queryByText(/Nothing to restore/)).toBeNull(); // the short rest gives no HP: no line for it
+    expect(screen.queryByText('Short:')).toBeNull();
 
     rerender(<RestBlock onTakeRest={noop} onSpendHitDie={noop} restPreview={previewBothRests(createBlankCharacter('q', 'Q'))} />);
-    expect(screen.getAllByText(/Nothing to restore/)).toHaveLength(2);
+    expect(screen.queryByTestId('rest-preview')).toBeNull();
+    expect(screen.queryByText(/Nothing to restore/)).toBeNull();
   });
 
   it('RestBlock without a preview shows only the buttons', () => {

@@ -349,3 +349,11 @@ export function sanitizeFeatChoices(raw: unknown): Record<string, FeatChoices> |
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }
+
+/** How many feats on the sheet still ask for a choice (the "N to choose" badge on the Features tab). */
+export function countFeatsToChoose(
+  items: readonly Pick<CompendiumEntity, 'id' | 'category' | 'feat'>[],
+  featChoices: RawCharacterState['featChoices'],
+): number {
+  return items.filter((it) => it.category === 'feat' && featChoicesMissing(it.feat, featChoices?.[it.id]).length > 0).length;
+}

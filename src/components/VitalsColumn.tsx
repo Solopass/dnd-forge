@@ -13,6 +13,8 @@ import { SkillsBlock } from './sheet/SkillsBlock';
 export interface VitalsColumnProps {
   sheet: ResolvedCharacterSheet;
   layoutVariant?: UiMode;
+  /** Classic with the top strip showing: the strip already has the name and AC, so this card leaves them out. */
+  identityInStrip?: boolean;
   /** Druids, Wild Shape, or a shape-changing spell (Polymorph, True Polymorph, Shapechange). */
   canWildShape?: boolean;
   onAdjustHp: (delta: number) => void;
@@ -47,9 +49,7 @@ export function VitalsColumn(props: VitalsColumnProps) {
     <aside className={`pane ${isUnified ? 'unified-vitals-pane' : ''}`} aria-label="Character Vitals">
       <div className="card">
         <HpBlock {...props} layoutVariant={layoutVariant} />
-        {!isUnified && (
-          <RestBlock onTakeRest={props.onTakeRest} onOpenShortRest={props.onOpenShortRest} onSpendHitDie={props.onSpendHitDie} restPreview={props.restPreview} />
-        )}
+        <RestBlock onTakeRest={props.onTakeRest} onOpenShortRest={props.onOpenShortRest} onSpendHitDie={props.onSpendHitDie} restPreview={props.restPreview} />
         <ConditionsBlock {...props} />
       </div>
 

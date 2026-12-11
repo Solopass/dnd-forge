@@ -30,6 +30,8 @@ export interface ActionToolbarBlockProps {
   onOpenCompendium?: (category: ItemCategory) => void;
   /** "Concentrating: <spell>" chip, built once in panels.tsx; drawn first in the buff row. */
   concentrationNode?: ReactNode;
+  /** Macro buttons (`MacroBar`), drawn last in the buff row. */
+  macroNode?: ReactNode;
 }
 
 /** Filter pills, roll mode, search box, class buttons, flanking, Dash and the auto roll note. */
@@ -51,6 +53,7 @@ export function ActionToolbarBlock({
   onDash,
   onOpenCompendium,
   concentrationNode,
+  macroNode,
 }: ActionToolbarBlockProps) {
   const { filter, setFilter, search, setSearch } = list;
   const buttons = rawChar
@@ -64,6 +67,93 @@ export function ActionToolbarBlock({
     : { riders: [], bless: !!activeBuffs?.bless, rage: !!activeBuffs?.rage, sneakDice: null, smite: false, wildShape: false };
   return (
     <div className="card forge-stack">
+      <div className="forge-row-between wrap gap-2">
+        {layoutVariant === 'unified' && onOpenCompendium && (
+          <div className="forge-row gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-primary action-economy__btn-2"
+              onClick={() => onOpenCompendium('spell')}
+            >
+              + Add Spell
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm action-economy__btn-2"
+              onClick={() => onOpenCompendium('gear')}
+            >
+              + Add Gear
+            </button>
+          </div>
+        )}
+        {(onToggleBuff || macroNode) && (
+          <div className="pill-row" aria-label="Combat buff toggles">
+            {concentrationNode}
+            {onToggleBuff && onToggleRider && (
+              <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
+            )}
+            {onToggleBuff && onToggleSpellEffect && rawChar && <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />}
+            {onToggleBuff && flankingRule !== 'off' && (
+              <button
+                type="button"
+                className={`pill ${activeBuffs?.flanking ? 'active' : ''}`}
+                title={`Optional Flanking rule (${flankingRule === 'advantage' ? 'Advantage on melee attacks' : '+2 to melee attack rolls'})`}
+                onClick={() => onToggleBuff('flanking')}
+              >
+                Flanking {flankingRule === 'advantage' ? '(ADV)' : '(+2)'}
+              </button>
+            )}
+            {onDash && (
+              <button
+                type="button"
+                className="pill"
+                onClick={onDash}
+                title="Take the Dash action (doubles your movement speed this turn)"
+              >
+                Dash (2× Move)
+              </button>
+            )}
+            {onToggleBuff && onSpendRider && (
+              <RiderSpendButtons
+                key={sheet.id}
+                riders={buttons.riders}
+                slotsLeft={(lvl) => sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0}
+                onSpend={onSpendRider}
+                selectClassName="forge-input tabular action-economy__input-2"
+                buttonClassName="pill action-economy__pill"
+              />
+            )}
+            {macroNode}
+          </div>
+        )}
+
+        {(() => {
+          const autoCond = resolveConditionRollMode(sheet.conditions, 'attack', undefined, rollMode);
+          if (autoCond.reasons.length === 0) return null;
+          return (
+            <span
+              className="badge"
+              style={{
+                borderColor:
+                  autoCond.mode === 'disadvantage'
+                    ? 'var(--accent-red-border)'
+                    : autoCond.mode === 'advantage'
+                      ? 'var(--accent-green-border)'
+                      : 'var(--border-subtle)',
+                color:
+                  autoCond.mode === 'disadvantage'
+                    ? 'var(--accent-red)'
+                    : autoCond.mode === 'advantage'
+                      ? 'var(--accent-green)'
+                      : 'var(--text-secondary)',
+              }}
+              title={`Auto condition roll state: ${autoCond.reasons.join(', ')}`}
+            >
+              {autoCond.reasons[0]}
+            </span>
+          );
+        })()}
+      </div>
       <div className="forge-row-between wrap">
         <div className="pill-row">
           {(['all', 'attack', 'save', 'heal', 'summon', 'concentration'] as const).map((pill) => (
@@ -101,92 +191,6 @@ export function ActionToolbarBlock({
         onChange={(e) => setSearch(e.target.value)}
       />
 
-      <div className="forge-row-between wrap gap-2">
-        {layoutVariant === 'unified' && onOpenCompendium && (
-          <div className="forge-row gap-2">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary action-economy__btn-2"
-              onClick={() => onOpenCompendium('spell')}
-            >
-              + Add Spell
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm action-economy__btn-2"
-              onClick={() => onOpenCompendium('gear')}
-            >
-              + Add Gear
-            </button>
-          </div>
-        )}
-        {onToggleBuff && (
-          <div className="pill-row" aria-label="Combat buff toggles">
-            {concentrationNode}
-            {onToggleRider && (
-              <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
-            )}
-            {onToggleSpellEffect && rawChar && <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />}
-            {flankingRule !== 'off' && (
-              <button
-                type="button"
-                className={`pill ${activeBuffs?.flanking ? 'active' : ''}`}
-                title={`Optional Flanking rule (${flankingRule === 'advantage' ? 'Advantage on melee attacks' : '+2 to melee attack rolls'})`}
-                onClick={() => onToggleBuff('flanking')}
-              >
-                Flanking {flankingRule === 'advantage' ? '(ADV)' : '(+2)'}
-              </button>
-            )}
-            {onDash && (
-              <button
-                type="button"
-                className="pill"
-                onClick={onDash}
-                title="Take the Dash action (doubles your movement speed this turn)"
-              >
-                Dash (2× Move)
-              </button>
-            )}
-            {onSpendRider && (
-              <RiderSpendButtons
-                key={sheet.id}
-                riders={buttons.riders}
-                slotsLeft={(lvl) => sheet.resources.find((r) => r.id === `spell_slot_${lvl}`)?.current ?? 0}
-                onSpend={onSpendRider}
-                selectClassName="forge-input tabular action-economy__input-2"
-                buttonClassName="pill action-economy__pill"
-              />
-            )}
-          </div>
-        )}
-
-        {(() => {
-          const autoCond = resolveConditionRollMode(sheet.conditions, 'attack', undefined, rollMode);
-          if (autoCond.reasons.length === 0) return null;
-          return (
-            <span
-              className="badge"
-              style={{
-                borderColor:
-                  autoCond.mode === 'disadvantage'
-                    ? 'var(--accent-red-border)'
-                    : autoCond.mode === 'advantage'
-                      ? 'var(--accent-green-border)'
-                      : 'var(--border-subtle)',
-                color:
-                  autoCond.mode === 'disadvantage'
-                    ? 'var(--accent-red)'
-                    : autoCond.mode === 'advantage'
-                      ? 'var(--accent-green)'
-                      : 'var(--text-secondary)',
-              }}
-              title={`Auto condition roll state: ${autoCond.reasons.join(', ')}`}
-            >
-              {autoCond.reasons[0]}
-            </span>
-          );
-        })()}
-      </div>
     </div>
   );
 }

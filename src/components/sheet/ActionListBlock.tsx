@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { ResolvedActivity, ResolvedCharacterSheet } from '../../types/character';
 import { ActivityRow, ECONOMY_SECTIONS, type ActionListState } from './action-list';
 
@@ -8,12 +7,10 @@ export interface ActionListBlockProps {
   onTriggerActivity: (activity: ResolvedActivity, slotLevelOverride?: number, asRitual?: boolean) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
   onInspectItem?: (itemId: string) => void;
-  /** Quick-roll macro buttons (built once in app/panels.tsx); shown at the top of the list. */
-  macroNode?: ReactNode;
 }
 
 /** Macros, pinned favorites and the Actions / Bonus Actions / Reactions / Free sections. */
-export function ActionListBlock({ sheet, list, onTriggerActivity, onRollInlineExpression, onInspectItem, macroNode }: ActionListBlockProps) {
+export function ActionListBlock({ sheet, list, onTriggerActivity, onRollInlineExpression, onInspectItem }: ActionListBlockProps) {
   const { pinnedIds, matchesFilter } = list;
   const renderActivityRow = (act: ResolvedActivity) => (
     <ActivityRow
@@ -28,7 +25,6 @@ export function ActionListBlock({ sheet, list, onTriggerActivity, onRollInlineEx
   );
   return (
     <>
-      {macroNode}
 
 {(() => {
   const allAvailable = [

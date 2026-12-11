@@ -1,4 +1,5 @@
-import { Suspense } from 'react';
+import { Suspense, cloneElement, isValidElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { BattlemapModal } from '../lazy';
 import type { AppLayoutProps } from '../types';
 
@@ -20,6 +21,28 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
     rightSlotNode,
     sharedBattlemapProps,
   } = panels;
+  // the stage pills ride in the board's tab row (they wrap below the tabs when there is no room)
+  const stageNode = (
+    <div className="pill-row beyond-stage">
+      <button type="button" className={`pill ${!showCenterBattlemap ? 'active' : ''}`} onClick={() => setCenterStage('sheet')}>
+        Actions &amp; Sheet
+      </button>
+      <button type="button" className={`pill ${showCenterBattlemap ? 'active' : ''}`} onClick={() => setCenterStage('battlemap')}>
+        Active Battlemap {isCombatActive ? '• Combat Live' : ''}
+      </button>
+      <button
+        type="button"
+        className={`pill ${centerStage === 'auto' ? 'active' : ''}`}
+        onClick={() => setCenterStage('auto')}
+        title="Automatically show Battlemap above Actions & Sheet when combat is active"
+      >
+        Auto
+      </button>
+    </div>
+  );
+  const boardWithStage = isValidElement(actionBoardNode)
+    ? cloneElement(actionBoardNode as ReactElement<{ stageNode?: ReactNode }>, { stageNode })
+    : actionBoardNode;
   return (
     <>
       <div className="mobile-tab-bar" role="tablist" aria-label="Workspace panels" ref={mobileTablistRef}>
@@ -64,32 +87,6 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
       >
         {vitalsNode}
         <div className="pane center-stage-pane" style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, gap: 10, padding: '10px 12px' }}>
-          <div className="subpanel forge-row-between" style={{ padding: '5px 10px', flexWrap: 'wrap', gap: 6, flexShrink: 0 }}>
-            <div className="pill-row">
-              <button
-                type="button"
-                className={`pill ${!showCenterBattlemap ? 'active' : ''}`}
-                onClick={() => setCenterStage('sheet')}
-              >
-                Actions &amp; Sheet
-              </button>
-              <button
-                type="button"
-                className={`pill ${showCenterBattlemap ? 'active' : ''}`}
-                onClick={() => setCenterStage('battlemap')}
-              >
-                Active Battlemap {isCombatActive ? '• Combat Live' : ''}
-              </button>
-              <button
-                type="button"
-                className={`pill ${centerStage === 'auto' ? 'active' : ''}`}
-                onClick={() => setCenterStage('auto')}
-                title="Automatically show Battlemap above Actions & Sheet when combat is active"
-              >
-                Auto
-              </button>
-            </div>
-          </div>
           {showCenterBattlemap ? (
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="center-battlemap-slot" style={{ flexShrink: 0 }}>
@@ -103,10 +100,10 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
                   />
                 </Suspense>
               </div>
-              {actionBoardNode}
+              {boardWithStage}
             </div>
           ) : (
-            actionBoardNode
+            boardWithStage
           )}
         </div>
         {showClassicCombat && rightSlotNode}

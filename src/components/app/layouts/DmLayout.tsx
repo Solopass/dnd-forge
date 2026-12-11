@@ -98,12 +98,14 @@ export function DmLayout({ store, ui, panels }: AppLayoutProps) {
           </Suspense>
         ) : (
           <Suspense fallback={null}>
+            <div className="dm-hub-zoom">
             <DmHubModal
               activeTab={dmSection}
               onTabChange={(t) => setDmSection(t)}
               onOpenCharacterSheet={(id) => void openPcSheetFromDm(id)}
               {...sharedDmHubProps}
             />
+            </div>
           </Suspense>
         )}
       </main>

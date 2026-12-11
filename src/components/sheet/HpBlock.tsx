@@ -20,6 +20,8 @@ export interface HpBlockProps {
   onUpdateSenses?: (patch: { darkvision?: number; blindsight?: number; tremorsense?: number; truesight?: number }) => void;
   /** Spell effects that change AC (Shield of Faith...), shown under the stat tiles in the Modular widget. */
   acEffectNotes?: string[];
+  /** The Classic top strip shows the name and AC: leave them out here (the AC button stays, as the way into the AC override). */
+  identityInStrip?: boolean;
   onUpdateSpeeds?: (patch: { walk?: number; fly?: number; swim?: number; climb?: number; burrow?: number }) => void;
 }
 
@@ -47,6 +49,7 @@ export function HpBlock({
   onUpdateSenses,
   onUpdateSpeeds,
   acEffectNotes,
+  identityInStrip = false,
 }: HpBlockProps) {
   const [inspectAc, setInspectAc] = useState(false);
   const [inspectSenses, setInspectSenses] = useState(false);
@@ -76,7 +79,7 @@ export function HpBlock({
     <>
     <div className="forge-row-between gap-2 wrap">
       <div>
-        <strong>{sheet.name}</strong>
+        {!identityInStrip && <strong>{sheet.name}</strong>}
         <div className="forge-muted text-sm">
           Lvl {sheet.totalLevel} • {sheet.ruleset.toUpperCase()} • Prof +{sheet.proficiencyBonus.final}
           {sheet.critThreshold < 20 ? ` • Crit ${sheet.critThreshold}–20` : ''}
@@ -90,7 +93,7 @@ export function HpBlock({
             onClick={() => setInspectAc((v) => !v)}
             title="Inspect AC formula or set manual AC override"
           >
-            AC {sheet.ac.final}
+            {identityInStrip ? 'AC override' : `AC ${sheet.ac.final}`}
           </button>
         )}
         <button

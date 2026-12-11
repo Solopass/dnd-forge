@@ -84,7 +84,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
                 </span>
                 {store.consoleLines.length > 0 && (
                   <span className="forge-muted" style={{ fontSize: 11, maxWidth: 460, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    Latest: {store.consoleLines[store.consoleLines.length - 1]?.text}
+                    Latest: {store.consoleLines[0]?.text}
                   </span>
                 )}
               </div>

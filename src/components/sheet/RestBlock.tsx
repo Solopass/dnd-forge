@@ -1,5 +1,5 @@
 import type { RestPreviews } from '../../engine/change-summary';
-import { restPreviewText } from '../../engine/change-summary';
+import { restPreviewRows, restPreviewText } from '../../engine/change-summary';
 
 export interface RestBlockProps {
   onTakeRest: (type: 'short_rest' | 'long_rest') => void;
@@ -13,6 +13,7 @@ export interface RestBlockProps {
 export function RestBlock({ onTakeRest, onOpenShortRest, onSpendHitDie, restPreview }: RestBlockProps) {
   const shortText = restPreview ? restPreviewText(restPreview.short) : undefined;
   const longText = restPreview ? restPreviewText(restPreview.long) : undefined;
+  const rows = restPreview ? restPreviewRows(restPreview) : [];
   return (
     <>
       <div className="forge-row vitals__row-2">
@@ -36,14 +37,13 @@ export function RestBlock({ onTakeRest, onOpenShortRest, onSpendHitDie, restPrev
           Long Rest
         </button>
       </div>
-      {restPreview && (
+      {rows.length > 0 && (
         <div className="rest-preview" data-testid="rest-preview">
-          <div>
-            <strong>Short:</strong> {shortText}
-          </div>
-          <div>
-            <strong>Long:</strong> {longText}
-          </div>
+          {rows.map((r) => (
+            <div key={r.label}>
+              <strong>{r.label}:</strong> {r.text}
+            </div>
+          ))}
         </div>
       )}
     </>

@@ -152,6 +152,8 @@ export function ModularCanvas({
     // the block is draggable for reordering; while a handle is held, that drag must not start
     resizingRef.current = true;
     const canvasWidth = canvasRef.current?.getBoundingClientRect().width || 1100;
+    // the size setting zooms the canvas: pointer distances are on screen, a block's `height` is in its own (zoomed) pixels
+    const zoom = Number.parseFloat(canvasRef.current ? getComputedStyle(canvasRef.current).zoom : '1') || 1;
 
     const onMove = (ev: PointerEvent) => {
       let nextSpan = startSpan;
@@ -160,7 +162,7 @@ export function ModularCanvas({
         nextSpan = spanForDrag(startSpan, ev.clientX - startX, canvasWidth);
       }
       if (axis === 'y' || axis === 'both') {
-        nextHeight = Math.max(180, Math.min(820, Math.round(startHeightPx + (ev.clientY - startY))));
+        nextHeight = Math.max(180, Math.min(820, Math.round((startHeightPx + (ev.clientY - startY)) / zoom)));
       }
       setResizingInfo({
         id: widgetId,

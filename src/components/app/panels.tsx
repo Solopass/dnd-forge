@@ -59,6 +59,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     setUnifiedView,
     setShowClassicCombat,
     isPlayerRole,
+    modularMode,
     effectivePlayerView,
     inspectedItem,
     isInDmStudio,
@@ -94,7 +95,9 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onUpdateSpeeds: store.updateSpeeds,
     onRollCheck: store.rollCheck,
   };
-  const vitalsNode = <VitalsColumn {...vitalsProps} layoutVariant={uiMode} />;
+  const vitalsNode = (
+    <VitalsColumn {...vitalsProps} layoutVariant={uiMode} identityInStrip={isPlayerRole && !modularMode && uiMode === 'classic'} />
+  );
 
   const descriptionNode = (
     <CharacterDescriptionPanel

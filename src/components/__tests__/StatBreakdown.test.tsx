@@ -71,6 +71,18 @@ describe('BreakdownTrigger', () => {
     expect(document.activeElement).toBe(btn);
   });
 
+  it('Esc closes a hover card without taking focus from where you are typing', () => {
+    render(<div><BreakdownTrigger breakdown={b}>17</BreakdownTrigger><input aria-label="typing" /></div>);
+    const box = screen.getByRole('textbox', { name: 'typing' });
+    act(() => box.focus());
+    fireEvent.pointerEnter(screen.getByRole('button', { name: '17' }));
+    act(() => void vi.advanceTimersByTime(350));
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    act(() => void document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(document.activeElement).toBe(box);
+  });
+
   it('a press outside closes a pinned card', () => {
     render(<div><BreakdownTrigger breakdown={b}>17</BreakdownTrigger><button type="button">elsewhere</button></div>);
     fireEvent.click(screen.getByRole('button', { name: '17' }));

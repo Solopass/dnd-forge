@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dnd-forge-v1.98';
+const CACHE_NAME = 'dnd-forge-v1.99';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

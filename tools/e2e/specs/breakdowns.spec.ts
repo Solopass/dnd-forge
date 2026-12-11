@@ -193,7 +193,7 @@ check('Short Rest preview lists spent short-rest pools; the Short Rest dialog re
   await expectSheet(page, { pools: { 'Second Wind': [1, 1], 'Action Surge': [1, 1] } });
 });
 
-// Esc is the documented way to close a card. A card opened by hover comes back because Esc moves focus to the trigger.
+// Esc is the documented way to close a card (KB-002, fixed in v1.99: the hover card came back because Esc moved focus to the trigger).
 check('Esc closes a hover card and it stays closed', async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await setLayout(page, 'classic');

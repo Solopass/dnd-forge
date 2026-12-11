@@ -112,11 +112,12 @@ export function BreakdownTrigger({ breakdown: given, pin = true, as = 'button', 
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // a dialog around the card must not also see this Escape
       e.preventDefault();
+      // a pinned card gives focus back; a hover card must not take it from where you are typing. Focus moves before the
+      // resets: after a key press it counts as keyboard focus, which would open the card again
+      if (pinned) anchorRef.current?.querySelector<HTMLElement>('[data-bd-trigger]')?.focus({ preventScroll: true });
       setHover(false);
       setFocus(false);
       setPinned(false);
-      const target = anchorRef.current?.querySelector<HTMLElement>('[data-bd-trigger]');
-      target?.focus({ preventScroll: true });
     };
     const onDown = (e: PointerEvent) => {
       if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) {
@@ -130,7 +131,7 @@ export function BreakdownTrigger({ breakdown: given, pin = true, as = 'button', 
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onDown);
     };
-  }, [open]);
+  }, [open, pinned]);
 
   if (!breakdown) {
     if (!pin) return <>{children}</>;

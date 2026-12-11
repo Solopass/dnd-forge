@@ -95,6 +95,8 @@
 @media print {
   :root { color-scheme: light; }
   @page { margin: 0.5in; }
+  /* three rows of poker cards are 10.5 in: US Letter (11 in) only holds them with narrow margins */
+  @page poker-cards { margin: 0.22in; }
 
   body.print-doc-mode { overflow: visible; background: #fff; color: #000; }
   /* Show only the print root: hide the app (#root), toasts and anything else on body. */
@@ -104,6 +106,7 @@
   .print-page { break-after: page; }
   .print-page:last-child { break-after: auto; }
   .print-card-page { break-after: page; }
+  .print-card-page-poker { page: poker-cards; }
   .print-card-page:last-child { break-after: auto; }
   .print-card { break-inside: avoid; }
   .print-table tr,

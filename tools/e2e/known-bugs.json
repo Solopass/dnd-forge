@@ -1,10 +1,1 @@
-[
-  {
-    "id": "print-poker-letter",
-    "check": "(poker) prints one PDF page per card page on US Letter",
-    "note": "Poker cards (9 per page, 3 rows of 3.5 in) do not fit one US Letter page, so each full page of cards prints as two pages; A4 is fine",
-    "steps": "Open Print, choose Item cards (or Spell cards), Card size \"Poker 2.5 x 3.5 in (9 per page)\", print to a PDF on US Letter paper with the default 0.5 in margins (src/styles/print.css @page)",
-    "expected": "One page per 9 cards, as the preview shows (and as A4 gives)",
-    "actual": "Three rows of 3.5 in need 10.5 in; Letter has 10 in inside the margins, so the third row moves to an extra page (7 cards print on 2 pages, 37 spell cards on 9 pages instead of 5). Reproduced in two separate runs with Chrome Page.printToPDF at Letter; the same cards on A4 give 1 page"
-  }
-]
+[]

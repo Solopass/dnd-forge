@@ -28,7 +28,7 @@ async function freePort(): Promise<number> {
 }
 
 /** Headless Chrome, debug port on 127.0.0.1 only, blank profile, no network except 127.0.0.1. */
-export async function launchChrome(profileDir: string): Promise<ChromeHandle> {
+export async function launchChrome(profileDir: string, extraArgs: string[] = []): Promise<ChromeHandle> {
   rmSync(profileDir, { recursive: true, force: true });
   mkdirSync(profileDir, { recursive: true });
   const port = await freePort();
@@ -47,6 +47,7 @@ export async function launchChrome(profileDir: string): Promise<ChromeHandle> {
       '--disable-extensions',
       '--mute-audio',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+      ...extraArgs,
       'about:blank',
     ],
     { stdout: 'ignore', stderr: 'ignore' }

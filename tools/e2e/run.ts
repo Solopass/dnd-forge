@@ -6,24 +6,24 @@ import { launchChrome, type ChromeHandle } from './lib/chrome';
 
 const E2E = import.meta.dir;
 const ROOT = resolve(E2E, '../..');
-const TMP = join(E2E, '.tmp');
+export const TMP = join(E2E, '.tmp');
 const DIST = join(TMP, 'dist');
-const LOCK = join(TMP, 'e2e.lock');
-const PORT = 5297;
-const MIN_FREE_GB = 6;
+export const LOCK = join(TMP, 'e2e.lock');
+export const PORT = 5297;
+export const MIN_FREE_GB = 6;
 // ONE SWITCH: 'prod' = the built app (what ships, the default); 'dev' = vite dev server (E2E_APP=dev).
 const APP_MODE: 'prod' | 'dev' = process.env.E2E_APP === 'dev' ? 'dev' : 'prod';
 
 interface Result { spec: string; name: string; status: 'pass' | 'fail'; ms: number; error?: string; screenshots?: string[] }
 interface KnownBug { id: string; check: string; note: string }
 
-function log(msg: string) { console.log(`[e2e] ${msg}`); }
+export function log(msg: string) { console.log(`[e2e] ${msg}`); }
 
 function pidAlive(pid: number): boolean {
   try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
-function takeLock(): void {
+export function takeLock(): void {
   mkdirSync(TMP, { recursive: true });
   if (existsSync(LOCK)) {
     const pid = Number(readFileSync(LOCK, 'utf8').trim());
@@ -33,7 +33,7 @@ function takeLock(): void {
 }
 
 /** Waits (up to 15 min) while a Vitest run is going: two heavy runs at once maxed out RAM before. */
-async function waitForVitest(): Promise<void> {
+export async function waitForVitest(): Promise<void> {
   const q = () => Bun.spawnSync(['powershell', '-NoProfile', '-Command',
     "(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vit[e]st' } | Measure-Object).Count"]).stdout.toString().trim();
   for (let i = 0; i < 90; i++) {
@@ -91,7 +91,7 @@ async function startDevServer(): Promise<{ stop(): void }> {
   return { stop: () => { Bun.spawnSync(['taskkill', '/PID', String(proc.pid), '/T', '/F'], { stdout: 'ignore', stderr: 'ignore' }); } };
 }
 
-async function startApp(): Promise<{ stop(): void }> {
+export async function startApp(): Promise<{ stop(): void }> {
   log(`app mode: ${APP_MODE}`);
   if (APP_MODE === 'dev') return startDevServer();
   buildIfStale();
@@ -183,4 +183,9 @@ async function main(): Promise<number> {
   }
 }
 
-main().then((c) => process.exit(c), (e) => { console.error(`[e2e] ${e instanceof Error ? e.message : e}`); process.exit(2); });
+if (import.meta.main) {
+  const argv = process.argv.slice(2);
+  // `bun run e2e playtests ...` is its own runner (hands-free Auto-DM playtests); it shares the lock, build and server above.
+  const entry = argv[0] === 'playtests' ? import('./playtests').then((m) => m.playtestsMain(argv.slice(1))) : main();
+  entry.then((c) => process.exit(c), (e) => { console.error(`[e2e] ${e instanceof Error ? e.message : e}`); process.exit(2); });
+}

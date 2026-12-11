@@ -53,7 +53,7 @@ export const USAGE = `Sidereroll table CLI
   bun run table join "<invite link or DFO2 code>" --character <sheet.json | DFC1 code> [options]
   bun run table seats <table.json> [options]
   bun run table review <runDir> [--dm <auto-dm-report.json>]
-  bun run table playtest --scenario <id> [--seats 2] [--model sol-fast] [--run NAME] [--base URL] [--fake-llm] [--inject-errors] [--invites-file F] [--dm F]
+  bun run table playtest --scenario <id> [--seats 2] [--model sol-fast] [--run NAME] [--base URL] [--fake-llm] [--inject-errors] [--invites-file F] [--dm F] [--seed N]
 
 join options
   --character X   a character JSON file (a Sidereroll sheet) or a DFC1 share code (required)
@@ -72,7 +72,7 @@ options for both
 playtest: seats for an Auto-DM run. Open <base>#autodm=<id> in the app (the command prints the URL), then give the invites on stdin (one per line or the pasted
   banner text; every DFO1:/DFO2: code is taken, in order: seat N gets invite N) or with --invites-file F. It prints "REPLY N: DFA2:..." per seat, plays until the
   Auto-DM ends the session, then writes <run>/report.md. --inject-errors makes each seat's first model reply a bad action (shows the rejection, retry, valid action).
-  Scenarios: skirmish, spells-and-saves, dark-dungeon, table-tools, last-stand. --seats is 1 or 2 (the two example characters).
+  --seed N seeds each seat's dice (seat K uses N+K) so a scripted run rolls the same each time. Scenarios: skirmish, spells-and-saves, dark-dungeon, table-tools, last-stand. --seats is 1 or 2 (the two example characters).
 
 review: reads <runDir>/*.jsonl and writes <runDir>/report.md (per-seat numbers, errors and anomalies, the 5 worst turns; --dm merges an Auto-DM JSON report)
 
@@ -252,6 +252,9 @@ export async function main(argv: string[]): Promise<number> {
       validateScenario(scenario);
       const seatsN = Number(flagStr(flags, 'seats') ?? '2');
       const model = flagStr(flags, 'model') ?? DEFAULT_MODEL;
+      const seedText = flagStr(flags, 'seed');
+      const seed = seedText === undefined ? undefined : Number(seedText);
+      if (seed !== undefined && !Number.isInteger(seed)) throw new Error('--seed needs a whole number.');
       const url = playtestUrl(base, scenario);
       console.log(`Open this in the app (the Auto-DM banner shows one invite per seat):
   ${url}`);
@@ -275,6 +278,7 @@ export async function main(argv: string[]): Promise<number> {
         fakeLlm: flags.has('fake-llm'),
         injectErrors: flags.has('inject-errors'),
         think: flags.has('think'),
+        ...(seed !== undefined ? { seed } : {}),
         invites,
         transport,
         runsRoot: RUNS_ROOT,

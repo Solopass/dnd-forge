@@ -56,6 +56,8 @@ export interface TabOptions {
   height?: number;
   /** Leave the first-run flag unset so the welcome dialog shows. */
   firstRun?: boolean;
+  /** Added to the URL, e.g. `#autodm=skirmish`. */
+  hash?: string;
 }
 
 /** Opens the app in a new tab. Storage keys are only set when missing, so a reload keeps whatever the app saved. */
@@ -99,7 +101,7 @@ export async function openApp(s: Session, opts: TabOptions = {}): Promise<Page> 
     s.problems.push(`console error: ${text.slice(0, 300)}`);
   });
   page.on('pageerror', (e) => s.problems.push(`uncaught error: ${String(e.message).slice(0, 300)}`));
-  await page.goto(BASE_URL);
+  await page.goto(BASE_URL + (opts.hash ?? ''));
   return page;
 }
 

@@ -18,6 +18,7 @@ import { reviewRun } from './review';
 import { TableSeat } from './seat';
 import { Tracer, createFileSink, defaultRunId, runDirFor, safeName } from './trace';
 import type { Rng } from '../../../src/engine/dice';
+import { createSeededRng } from '../../../src/engine/encounter-math';
 
 /** The synthetic example characters, one per seat (a fighter, then a wizard). */
 export const EXAMPLE_CHARACTER_FILES = ['brenna-fighter.json', 'pip-wizard.json'] as const;
@@ -93,6 +94,8 @@ export interface PlaytestOptions {
   fakeLlm: boolean;
   injectErrors: boolean;
   think: boolean;
+  /** Seeds each seat's dice (seat N uses seed + N) so a scripted run rolls the same every time. Default: random. */
+  seed?: number;
   /** One invite per seat, in order. */
   invites: string[];
   transport: LiveTransport;
@@ -147,7 +150,7 @@ export async function runPlaytest(opts: PlaytestOptions): Promise<{ runDir: stri
       name: label,
       out: opts.out,
       ...(t.stepDelayMs !== undefined ? { stepDelayMs: t.stepDelayMs } : {}),
-      ...(t.rng ? { rng: t.rng } : {}),
+      ...(t.rng ? { rng: t.rng } : opts.seed !== undefined ? { rng: createSeededRng(opts.seed + i) } : {}),
     });
     seats.push(seat);
     alive.add(seat);

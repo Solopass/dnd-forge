@@ -98,9 +98,17 @@ export async function startApp(): Promise<{ stop(): void }> {
   return serveDist();
 }
 
+export const WEBRTC_CHROME_ARGS = [
+  '--disable-features=WebRtcHideLocalIpsWithMdns',
+  '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows',
+];
+
 // Named groups: `bun run e2e characters` runs these specs one after another.
 const GROUPS: Record<string, string[]> = {
   characters: ['new-character', 'level-up', 'feats', 'breakdowns'],
+  live: ['live-table'],
 };
 
 function listSpecs(rawArgs: string[]): string[] {
@@ -115,6 +123,20 @@ function listSpecs(rawArgs: string[]): string[] {
 
 function loadKnownBugs(): KnownBug[] {
   try { return JSON.parse(readFileSync(join(E2E, 'known-bugs.json'), 'utf8')) as KnownBug[]; } catch { return []; }
+}
+
+/** Samples the memory of this run only (the runner, its spec processes, our Chrome and their children) every 3 s; `peakMb()` is the highest total. */
+export function startMemorySampler(rootPids: number[]): { peakMb(): number; stop(): void } {
+  let peak = 0;
+  const ps = `$all = Get-CimInstance Win32_Process; $ids = @(${rootPids.join(',')}); do { $n = $ids.Count; $ids = @($ids + ($all | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object { $_.ProcessId }) | Sort-Object -Unique) } while ($ids.Count -gt $n); ($all | Where-Object { $ids -contains $_.ProcessId } | Measure-Object WorkingSetSize -Sum).Sum`;
+  const sample = () => {
+    const out = Bun.spawnSync(['powershell', '-NoProfile', '-Command', ps], { stdout: 'pipe', stderr: 'ignore' }).stdout.toString().trim();
+    const mb = Number(out) / 1024 ** 2;
+    if (Number.isFinite(mb) && mb > peak) peak = mb;
+  };
+  sample();
+  const timer = setInterval(sample, 3000);
+  return { peakMb: () => Math.round(peak), stop: () => clearInterval(timer) };
 }
 
 async function main(): Promise<number> {
@@ -134,11 +156,14 @@ async function main(): Promise<number> {
   try {
     await waitForVitest();
     server = await startApp();
-    chrome = await launchChrome(join(TMP, 'profile'));
+    // Live Table over WebRTC needs host candidates without mDNS names (DNS is blocked) and timers that run in background tabs
+    const webrtc = specs.includes('live-table.spec.ts');
+    chrome = await launchChrome(join(TMP, 'profile'), webrtc ? WEBRTC_CHROME_ARGS : []);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const runDir = join(E2E, 'runs', stamp);
     mkdirSync(runDir, { recursive: true });
     const t0 = Date.now();
+    const mem = startMemorySampler([process.pid, chrome.pid]);
     const crashed: string[] = [];
     for (const spec of specs) {
       const name = spec.replace('.spec.ts', '');
@@ -152,6 +177,7 @@ async function main(): Promise<number> {
       const code = await p.exited;
       if (code !== 0) crashed.push(name);
     }
+    mem.stop();
     // report
     const results: Result[] = [];
     const rdir = join(runDir, 'results');
@@ -166,7 +192,7 @@ async function main(): Promise<number> {
     const noResults = specs.filter((s) => !results.some((r) => r.spec === s.replace('.spec.ts', '')));
     const lines = [
       `# e2e report ${stamp}`, '',
-      `App: ${APP_MODE}${APP_MODE === 'dev' ? ' (PROVISIONAL: not the production build)' : ''}  |  Specs: ${specs.join(', ')}  |  ${results.length} checks, ${results.filter((r) => r.status === 'pass').length} passed, ${fails.length} failed, ${knownFails.length} known  |  ${((Date.now() - t0) / 1000).toFixed(0)} s`, '',
+      `App: ${APP_MODE}${APP_MODE === 'dev' ? ' (PROVISIONAL: not the production build)' : ''}  |  Specs: ${specs.join(', ')}  |  ${results.length} checks, ${results.filter((r) => r.status === 'pass').length} passed, ${fails.length} failed, ${knownFails.length} known  |  ${((Date.now() - t0) / 1000).toFixed(0)} s  |  peak RAM (this run: runner, specs, Chrome) ${mem.peakMb()} MB`, '',
     ];
     for (const r of results) {
       const k = isKnown(r);

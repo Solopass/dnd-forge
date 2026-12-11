@@ -30,6 +30,12 @@ export function useSession(s: Session): void {
   current = s;
 }
 
+/** Makes `secondary` report its console errors and blocked requests into `primary`'s lists, so `check` (which watches the primary) fails on either. */
+export function linkSessions(primary: Session, secondary: Session): void {
+  secondary.problems = primary.problems;
+  secondary.net.blocked = primary.net.blocked;
+}
+
 let tabCounter = 0;
 let current: Session | undefined;
 

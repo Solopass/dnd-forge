@@ -8,6 +8,7 @@ bun run e2e           # every spec in specs/
 E2E_APP=dev bun run e2e smoke    # against the vite dev server instead
 bun run e2e playtests [--scenario skirmish] [--real]   # hands-free Auto-DM playtests (see below)
 bun run e2e characters   # the four character specs (see below)
+bun run e2e combat | battlemap | live   # combat, battlemap, Live Table (see below)
 ```
 
 ## How it works
@@ -35,3 +36,12 @@ Runs `specs/new-character`, `level-up`, `feats` and `breakdowns` one after anoth
 - **Breakdown cards** (`lib/cards.ts`): hover (tooltip) or click (pinned dialog) a number, read the `.bd-row` rows, check that they add up to the card total (`sumSection`) and that the total is the number printed on the sheet; also at 375 px (card inside the window, Esc closes a pinned card) and for multiclass spell DC (one section per casting ability). A tap on the AC button in Unified / Modular opens the AC inspector by design, so those use hover.
 - Rests: the "Short:" / "Long:" preview line is parsed (`Pool a → b`) and compared with the hand-worked values and with what the sheet shows after the rest; the Short Rest dialog repeats it. Unified Command has no rest buttons by design (asserted).
 - Known app bugs found while building this are in `known-bugs.json`.
+
+## Combat, battlemap, Live Table (`combat`, `battlemap`, `live`)
+Each name runs one spec (`live` = `live-table`). The report header shows **peak RAM** of this run only (runner, spec processes, our Chrome and their children; sampled every 3 s).
+- **Forced dice:** the app rolls with `Math.random`, so `setRandom(page, v)` (`lib/combat.ts`) pins it (0.5 -> d20 11, d6 4, d8 5; 0.999 -> d20 20; 0 -> every die 1) and every expected number is worked out by hand in the spec. It lasts until the tab reloads.
+- **Test paladin and encounter** (`lib/combat.ts`): `testPaladin()` (level 5, AC 18, HP 44, javelin +6 / 1d6+3, Shield of Faith added from the SRD JSON), `setupCombat` (import as a player, then as DM add "Dummy" AC 14 HP 40, a Steam Mephit and the party). The foe is 55 ft away: melee is refused, the javelin is at long range.
+- **Combat:** hit, miss, crit, range refusal, Bless, Divine Smite, Shield of Faith pill and concentration (passed and failed CON save), death saves, Long Rest + Undo toast, the mephit's DEX-save breath on two targets, and attack + effect pill in Unified and Modular. Unified has no rest buttons by design, so the Undo toast is checked in Classic.
+- **Battlemap** (`lib/battlemap.ts`): the map is an SVG of 50 px cells; tokens are found by their `<title>`, drags use real mouse events. The "Map tools" popover covers the top right of the map: close it (`closeMapTools`) before clicking there. Covers drag, ruler (stays until Esc, first Esc does not close the map), box select, walls and doors, reload, darkness + torch in the player preview, and a Burning Hands cone picked in the player's map.
+- **Live Table** (`lib/live.ts`): Part 1 is a "Same computer" room with three tabs (DM and two players; the tabs share IndexedDB and localStorage, so only protocol effects are judged: whisper privacy, read-only rows, breakdown line to the DM only, End turn). Part 2 is two separate contexts linked over a scripted WebRTC handshake (the run starts Chrome with `--disable-features=WebRtcHideLocalIpsWithMdns` and no-throttling flags only for this spec): claim, a hidden foe never on the player's page, console or IndexedDB (it is hidden before the player connects, because replay frames keep what a player once saw), breakdown line, read-only foe row, tab close and Rejoin invite. Invite and reply codes only move between the two pages in memory; they are never logged.
+- Known app bugs found: see `known-bugs.json` (map jumps when a token is pressed; a cone includes its caster).

@@ -98,9 +98,15 @@ export async function startApp(): Promise<{ stop(): void }> {
   return serveDist();
 }
 
-function listSpecs(args: string[]): string[] {
+// Named groups: `bun run e2e characters` runs these specs one after another.
+const GROUPS: Record<string, string[]> = {
+  characters: ['new-character', 'level-up', 'feats', 'breakdowns'],
+};
+
+function listSpecs(rawArgs: string[]): string[] {
   const all = readdirSync(join(E2E, 'specs')).filter((f) => f.endsWith('.spec.ts')).sort();
-  if (!args.length) return all;
+  if (!rawArgs.length) return all;
+  const args = rawArgs.flatMap((a) => GROUPS[a] ?? [a]);
   const picked = args.map((a) => all.find((f) => f === a || f === `${a}.spec.ts`));
   const bad = args.filter((_, i) => !picked[i]);
   if (bad.length) throw new Error(`no such spec: ${bad.join(', ')} (have: ${all.map((f) => f.replace('.spec.ts', '')).join(', ')})`);

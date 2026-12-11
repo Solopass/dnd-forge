@@ -7,6 +7,7 @@ bun run e2e smoke     # from the repo root
 bun run e2e           # every spec in specs/
 E2E_APP=dev bun run e2e smoke    # against the vite dev server instead
 bun run e2e playtests [--scenario skirmish] [--real]   # hands-free Auto-DM playtests (see below)
+bun run e2e characters   # the four character specs (see below)
 ```
 
 ## How it works
@@ -25,3 +26,12 @@ bun run e2e playtests [--scenario skirmish] [--real]   # hands-free Auto-DM play
 - Chrome gets `--disable-features=WebRtcHideLocalIpsWithMdns` (the CLI cannot resolve mDNS candidate names with DNS blocked) and the no-throttling flags for headless timers.
 - Output: `runs/<time>-playtests/report.md` (one row per scenario: end reason, rounds, broken rules, timeouts, errors, dodge fallbacks, anomalies) plus each scenario's `.auto-dm.json`, `.review.md`, `.cli.log`. Seat traces are in `tools/table-cli/runs/e2e-<time>-<id>/`. A broken rule, timeout or error (Auto-DM or seat trace) fails the run; anomalies are listed but do not fail it.
 - `--seed` seeds the seats' dice, not the Auto-DM or the network timing, so round counts can differ by a round between runs. Invite and reply codes are never printed or logged.
+
+## Characters (`bun run e2e characters`)
+Runs `specs/new-character`, `level-up`, `feats` and `breakdowns` one after another (about 3 min). Each spec file gets a fresh browser context.
+- **New Character, Level-Up and the sheet are driven through their visible controls** (role, label, visible text; `data-testid="feat-choices"` and `data-levelup-unpicked` already existed). `lib/characters.ts` has `createCharacterViaUi` (the + New dialog), `openLevelUp`, `readSheet` / `expectSheet` (AC, INIT, spell DC, HP, resource pools from the visible text) and `skillBonus`.
+- **Test characters** for the other specs are built with the app's own `buildCharacterFromPreset` (`src/engine/classes.ts`, imported by relative path like the table CLI does) and loaded through the real Character Manager > Import JSON (`buildTestCharacter` + `importCharacter`).
+- **Expected numbers are written by hand from the SRD** (HP per level, slot tables, spell DC = 8 + proficiency + ability, Epic Boons list, ...). The comment above each check shows the arithmetic. Do not copy a number from a failing run: work it out. Note the New Character dialog's standard array is per class (Wizard 8 14 13 15 12 10, Fighter 15 13 14 8 12 10); `importCharacter` characters get the scores the spec passes.
+- **Breakdown cards** (`lib/cards.ts`): hover (tooltip) or click (pinned dialog) a number, read the `.bd-row` rows, check that they add up to the card total (`sumSection`) and that the total is the number printed on the sheet; also at 375 px (card inside the window, Esc closes a pinned card) and for multiclass spell DC (one section per casting ability). A tap on the AC button in Unified / Modular opens the AC inspector by design, so those use hover.
+- Rests: the "Short:" / "Long:" preview line is parsed (`Pool a → b`) and compared with the hand-worked values and with what the sheet shows after the rest; the Short Rest dialog repeats it. Unified Command has no rest buttons by design (asserted).
+- Known app bugs found while building this are in `known-bugs.json`.

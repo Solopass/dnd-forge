@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "id": "KB-002",
+    "check": "Esc closes a hover card and it stays closed",
+    "note": "Hover a number (breakdown card opens as a tooltip), press Esc: the card stays open (expected: it closes). Esc closes it, then moves focus to the trigger; that focus counts as :focus-visible after a keypress, so the card reopens and stays open even after the mouse leaves. A pinned card (click) closes fine. Steps: Beyond Classic, hover any ability score ~0.5 s, press Esc. Seen in 5 runs. Fix idea: in StatBreakdown.tsx onKey, do not call focus() when the trigger is not already focused."
+  }
+]

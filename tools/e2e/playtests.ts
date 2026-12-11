@@ -163,6 +163,16 @@ async function runOnce(opts: {
       row.ok = false;
       if (s.problems.length) row.note = `page problems: ${s.problems[0]}`;
     }
+    // a missing report or seat trace must never look like a clean run
+    const missing: string[] = [];
+    if (dm.scenario !== id || !dm.endReason || !Array.isArray(dm.invariantFailures) || !Array.isArray(dm.errors)) missing.push('the Auto-DM report is missing or incomplete');
+    if (dm.endReason === 'no_combatants') missing.push('nobody was in the fight');
+    const seatSections = [...reviewText.matchAll(/- anomalies: \d+, errors: \d+/g)].length;
+    if (rev.exitCode !== 0 || seatSections < SEATS) missing.push(`the review covers ${seatSections} of ${SEATS} seats`);
+    if (missing.length) {
+      row.ok = false;
+      row.note = [row.note, ...missing].filter(Boolean).join('; ');
+    }
     return row;
   } finally {
     child?.kill();

@@ -11,9 +11,8 @@ const DIST = join(TMP, 'dist');
 const LOCK = join(TMP, 'e2e.lock');
 const PORT = 5297;
 const MIN_FREE_GB = 6;
-// ONE SWITCH: 'prod' = the built app (what ships); 'dev' = vite dev server. Default is 'dev' only while the production
-// build is blank (known-bugs.json KB-001, circular chunk import). Set the default back to 'prod' when that is fixed.
-const APP_MODE: 'prod' | 'dev' = process.env.E2E_APP === 'prod' ? 'prod' : process.env.E2E_APP === 'dev' ? 'dev' : 'dev';
+// ONE SWITCH: 'prod' = the built app (what ships, the default); 'dev' = vite dev server (E2E_APP=dev).
+const APP_MODE: 'prod' | 'dev' = process.env.E2E_APP === 'dev' ? 'dev' : 'prod';
 
 interface Result { spec: string; name: string; status: 'pass' | 'fail'; ms: number; error?: string; screenshots?: string[] }
 interface KnownBug { id: string; check: string; note: string }

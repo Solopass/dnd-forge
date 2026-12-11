@@ -80,11 +80,83 @@ check('Unified: rail icons and a block moved to the right', async () => {
   expect(await page.locator('aside[aria-label="Sheet blocks, right column"]').count()).toBe(0);
 });
 
-check('Modular: Customize opens the existing block editor', async () => {
+const sections = () => page.locator('.modular-canvas > [data-widget-id]');
+const visibleIds = () => sections().evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.widgetId));
+/** Biggest vertical hole under any block: distance to the nearest block below it with the same left edge (screen px; gap is 10 plus up to 8 of row rounding). */
+const biggestHole = () =>
+  sections().evaluateAll((els) => {
+    const rects = els.map((e) => e.getBoundingClientRect());
+    let worst = 0;
+    for (const a of rects) {
+      let best = Infinity;
+      for (const b of rects) if (b !== a && Math.abs(b.left - a.left) < 2 && b.top >= a.bottom - 1) best = Math.min(best, b.top - a.bottom);
+      if (best !== Infinity) worst = Math.max(worst, best);
+    }
+    return worst;
+  });
+const sizeOf = (id: string) => page.locator(`.modular-canvas > [data-widget-id="${id}"]`).evaluate((el) => ({ attr: (el as HTMLElement).dataset.blockSize ?? '', zoom: getComputedStyle(el).zoom }));
+
+check('Modular: shared Customize bar, no holes, per-block size, hide, Cancel restores, Done and reload keep it', async () => {
   await setLayout(page, 'modular');
+  await sections().first().waitFor({ state: 'visible', timeout: 10_000 });
+  await page.waitForTimeout(400);
+  const before = await visibleIds();
+  // packed: every block reserves rows for its own height (a 4 + 6 wide pair cannot share a row, so holes are only checked on a clean layout below)
+  const fits = await sections().evaluateAll((els) =>
+    els.every((e) => {
+      const rows = Number((e as HTMLElement).style.gridRow.replace('span ', ''));
+      return rows * 8 >= e.getBoundingClientRect().height;
+    })
+  );
+  expect(fits).toBe(true);
   await customize().click();
-  await page.locator('.topbar-customize', { hasText: 'Done editing' }).waitFor({ state: 'visible', timeout: 10_000 });
-  await page.locator('.topbar-customize', { hasText: 'Done editing' }).click();
+  await bar().waitFor({ state: 'visible', timeout: 10_000 });
+  expect(await page.locator('[aria-label="Layout editor toolbar"]').count()).toBe(0);
+  await page.getByLabel('HP, AC, Init & Speed size', { exact: true }).selectOption('large');
+  expect((await sizeOf('vitals')).attr).toBe('large');
+  expect(Number.parseFloat((await sizeOf('vitals')).zoom)).toBeCloseTo(1.15, 2);
+  await page.getByRole('button', { name: 'Hide' }).first().click();
+  expect((await visibleIds()).length).toBe(before.length - 1);
+  await bar().getByRole('button', { name: 'Cancel' }).click();
+  await bar().waitFor({ state: 'hidden', timeout: 10_000 });
+  expect(await visibleIds()).toEqual(before);
+  expect((await sizeOf('vitals')).attr).toBe('');
+  // Done keeps it across a reload
+  await customize().click();
+  await page.getByLabel('HP, AC, Init & Speed size', { exact: true }).selectOption('small');
+  await bar().getByRole('button', { name: 'Done' }).click();
+  await bar().waitFor({ state: 'hidden', timeout: 10_000 });
+  await page.reload();
+  await waitForStartup(page);
+  await sections().first().waitFor({ state: 'visible', timeout: 10_000 });
+  expect((await sizeOf('vitals')).attr).toBe('small');
+  expect(await visibleIds()).toEqual(before);
+});
+
+check('Modular: an old saved layout loads with the same blocks and order, and the packing holds at 85% sheet size', async () => {
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'dnd-forge-active-layout',
+      JSON.stringify({ id: 'layout-user-old', name: 'Old', gap: 'tight', widgets: [
+        { id: 'spells', label: 'x', colSpan: 8, heightPreset: 'tall', visible: true },
+        { id: 'vitals', label: 'x', colSpan: 4, heightPreset: 'auto', visible: true },
+        { id: 'skills', label: 'x', colSpan: 4, heightPreset: 'compact', visible: true },
+      ] })
+    );
+    localStorage.setItem('sidereroll-ui-size', '85');
+  });
+  await page.reload();
+  await waitForStartup(page);
+  await sections().first().waitFor({ state: 'visible', timeout: 10_000 });
+  await page.waitForTimeout(400);
+  expect(await visibleIds()).toEqual(['spells', 'vitals', 'skills']);
+  expect(await biggestHole()).toBeLessThanOrEqual(6 + 8 + 2);
+  await page.evaluate(() => {
+    localStorage.removeItem('dnd-forge-active-layout');
+    localStorage.removeItem('sidereroll-ui-size');
+  });
+  await page.reload();
+  await waitForStartup(page);
   await setLayout(page, 'classic');
 });
 

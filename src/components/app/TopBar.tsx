@@ -16,9 +16,8 @@ export function TopBar({ store, ui }: AppSectionProps) {
     setRulesetOpen,
     setThemeStudioOpen,
     modularMode,
-    isEditingLayout,
+    modularEdit,
     columns,
-    setIsEditingLayout,
     setLevelUpOpen,
     setCharManagerOpen,
     setLiveTableOpen,
@@ -69,9 +68,9 @@ export function TopBar({ store, ui }: AppSectionProps) {
       ? [
           {
             key: 'edit-blocks',
-            label: isEditingLayout ? 'Done Editing Blocks' : 'Edit Blocks',
+            label: modularEdit.editing ? 'Done Editing Blocks' : 'Edit Blocks',
             title: 'Reorder, resize, hide, or restore workspace blocks',
-            onSelect: () => setIsEditingLayout((v) => !v),
+            onSelect: () => (modularEdit.editing ? modularEdit.done() : modularEdit.start()),
           },
         ]
       : []),
@@ -249,16 +248,16 @@ export function TopBar({ store, ui }: AppSectionProps) {
         {isPlayerRole && (modularMode || columns.canCustomize) && (
           <button
             type="button"
-            className={`btn topbar-customize ${modularMode ? (isEditingLayout ? 'active' : '') : columns.editing ? 'active' : ''}`}
-            aria-pressed={modularMode ? isEditingLayout : columns.editing}
+            className={`btn topbar-customize ${modularMode ? (modularEdit.editing ? 'active' : '') : columns.editing ? 'active' : ''}`}
+            aria-pressed={modularMode ? modularEdit.editing : columns.editing}
             title={modularMode ? 'Reorder, resize, hide, or restore workspace blocks' : 'Resize columns, move, hide and resize blocks'}
             onClick={() => {
-              if (modularMode) setIsEditingLayout((v) => !v);
+              if (modularMode) (modularEdit.editing ? modularEdit.done() : modularEdit.start());
               else if (columns.editing) columns.done();
               else columns.start();
             }}
           >
-            {modularMode ? (isEditingLayout ? 'Done editing' : 'Customize') : columns.editing ? 'Customizing…' : 'Customize'}
+            {modularMode ? (modularEdit.editing ? 'Customizing…' : 'Customize') : columns.editing ? 'Customizing…' : 'Customize'}
           </button>
         )}
       </div>

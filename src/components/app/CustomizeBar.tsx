@@ -15,6 +15,9 @@ import {
   setRail,
   setStrip,
 } from '../../engine/column-layout';
+import { BUILTIN_LAYOUT_PRESETS, readStoredSavedLayouts, saveCustomLayoutPreset, toggleWidgetVisibility } from '../../engine/layout-engine';
+import type { WorkspaceLayoutConfig } from '../../types/layout';
+import { useState } from 'react';
 import type { BlockSize, ColumnLayoutConfig, ColumnLayoutKind, ColumnSide } from '../../types/column-layout';
 
 interface Props {
@@ -168,6 +171,57 @@ export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset
           </ul>
         </div>
       </div>
+    </section>
+  );
+}
+
+interface ModularBarProps {
+  layout: WorkspaceLayoutConfig;
+  onChange: (next: WorkspaceLayoutConfig) => void;
+  onDone: () => void;
+  onCancel: () => void;
+  onReset: () => void;
+  onOpenThemeStudio: () => void;
+}
+
+/** The edit bar of Customize mode for Modular Grid: same Reset / Cancel / Done as the column layouts, plus loading and saving whole arrangements and restoring hidden blocks. */
+export function ModularCustomizeBar({ layout, onChange, onDone, onCancel, onReset, onOpenThemeStudio }: ModularBarProps) {
+  const [savedPresets, setSavedPresets] = useState<WorkspaceLayoutConfig[]>(() => readStoredSavedLayouts());
+  const [presetName, setPresetName] = useState('');
+  const hidden = layout.widgets.filter((w) => !w.visible);
+  const all = [...BUILTIN_LAYOUT_PRESETS, ...savedPresets];
+  return (
+    <section className="customize-bar" role="region" aria-label="Customize layout">
+      <div className="customize-bar__head">
+        <strong>Customize Modular Grid</strong>
+        <span className="forge-muted text-sm">Drag blocks to reorder, drag their edges to resize. Nothing is saved until you press Done.</span>
+        <span className="customize-bar__spacer" />
+        <select aria-label="Load layout preset" className="forge-input" value={layout.id} onChange={(e) => { const p = all.find((x) => x.id === e.target.value); if (p) onChange(structuredClone(p)); }}>
+          {BUILTIN_LAYOUT_PRESETS.map((p) => <option key={p.id} value={p.id}>Preset: {p.name}</option>)}
+          {savedPresets.map((p) => <option key={p.id} value={p.id}>Saved: {p.name}</option>)}
+          {!all.some((p) => p.id === layout.id) && <option value={layout.id}>{layout.name}</option>}
+        </select>
+        <input aria-label="Save custom layout preset name" type="text" className="forge-input customize-bar__name" placeholder="Save preset as..." value={presetName} onChange={(e) => setPresetName(e.target.value)} />
+        <button type="button" className="btn" onClick={() => {
+          if (!presetName.trim()) return;
+          const updated = saveCustomLayoutPreset(layout, presetName);
+          setSavedPresets(updated);
+          if (updated[0]) onChange(structuredClone(updated[0]));
+          setPresetName('');
+        }}>Save Preset</button>
+        <button type="button" className="btn" onClick={onOpenThemeStudio}>Theme &amp; Share...</button>
+        <button type="button" className="btn" onClick={onReset} title="Back to the default arrangement (Cancel still undoes it)">Reset</button>
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-primary" onClick={onDone}>Done</button>
+      </div>
+      {hidden.length > 0 && (
+        <div className="pill-row">
+          <span className="muted-label">Hidden blocks (click to restore):</span>
+          {hidden.map((hw) => (
+            <button key={hw.id} type="button" className="pill" onClick={() => onChange(toggleWidgetVisibility(layout, hw.id))}>+ {hw.label}</button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

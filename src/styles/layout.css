@@ -1672,22 +1672,13 @@ h1.topbar-brand-badge {
   gap: 10px;
 }
 
-.modular-edit-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  background: color-mix(in oklab, var(--accent-brand) 10%, var(--bg-surface));
-  border: 1px solid color-mix(in oklab, var(--accent-brand) 45%, var(--border-subtle));
-  border-radius: var(--radius-md);
-}
-
 .modular-canvas {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--card-gap, 10px);
+  /* small rows + a measured span per block (ModularCanvas) = no holes under short blocks */
+  grid-auto-rows: 8px;
+  row-gap: 0;
+  column-gap: var(--card-gap, 10px);
   align-items: start;
 }
 
@@ -2492,3 +2483,12 @@ h1.topbar-brand-badge {
 .unified-sheet-split > .column-edge {
   zoom: 1;
 }
+
+/* Modular block toolbar in Customize mode: one short row, rarely used options behind the more menu */
+.widget-toolbar__tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.widget-toolbar__select { padding: 1px 4px; font-size: 11px; min-height: 26px; }
+.widget-more { position: relative; }
+.widget-more > summary { cursor: pointer; list-style: none; padding: 0 6px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); line-height: 24px; }
+.widget-more > summary::-webkit-details-marker { display: none; }
+.widget-more__menu { position: absolute; inset-inline-end: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+.customize-bar__name { inline-size: 160px; }

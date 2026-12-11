@@ -4,10 +4,7 @@ import type { AppLayoutProps } from '../types';
 
 export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
   const {
-    setThemeStudioOpen,
-    isEditingLayout,
-    setIsEditingLayout,
-    activeLayout,
+    modularEdit,
     isPlayerRole,
     handleChangeLayout,
     setGearOpen,
@@ -24,11 +21,9 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
   return (
     <Suspense fallback={null}>
       <ModularCanvas
-        layout={activeLayout}
-        onChangeLayout={handleChangeLayout}
-        isEditing={isEditingLayout}
-        onToggleEditing={setIsEditingLayout}
-        onOpenThemeStudio={() => setThemeStudioOpen(true)}
+        layout={modularEdit.layout}
+        onChangeLayout={modularEdit.editing ? modularEdit.update : handleChangeLayout}
+        isEditing={modularEdit.editing}
         sheet={store.resolvedSheet}
         rawChar={store.rawChar}
         sheetBlocks={sheetBlocks}

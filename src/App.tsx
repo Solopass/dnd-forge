@@ -17,7 +17,7 @@ import { ClassicLayout } from './components/app/layouts/ClassicLayout';
 import { UnifiedLayout } from './components/app/layouts/UnifiedLayout';
 import { FeatChoicesProvider } from './components/FeatChoicesContext';
 import { SheetRefreshProvider } from './components/SheetRefreshContext';
-import { CustomizeBar } from './components/app/CustomizeBar';
+import { CustomizeBar, ModularCustomizeBar } from './components/app/CustomizeBar';
 
 export function App() {
   const store = useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER);
@@ -43,6 +43,17 @@ export function App() {
           onDone={ui.columns.done}
           onCancel={ui.columns.cancel}
           onReset={ui.columns.reset}
+        />
+      )}
+
+      {ui.modularEdit.editing && (
+        <ModularCustomizeBar
+          layout={ui.modularEdit.layout}
+          onChange={ui.modularEdit.update}
+          onDone={ui.modularEdit.done}
+          onCancel={ui.modularEdit.cancel}
+          onReset={ui.modularEdit.reset}
+          onOpenThemeStudio={() => ui.setThemeStudioOpen(true)}
         />
       )}
 

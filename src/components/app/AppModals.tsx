@@ -77,7 +77,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setRulesetOpen,
     themeStudioOpen,
     setThemeStudioOpen,
-    setIsEditingLayout,
+    modularEdit,
     customThemes,
     activeTheme,
     activeLayout,
@@ -744,7 +744,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onApplyLayout={handleChangeLayout}
           onEnterLayoutEditor={() => {
             setModularEnabled(true);
-            setIsEditingLayout(true);
+            modularEdit.start();
           }}
           houseRules={store.houseRules}
           onUpdateHouseRules={store.updateHouseRules}

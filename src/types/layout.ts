@@ -21,6 +21,8 @@ export type WidgetId =
 export type WidgetColSpan = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12;
 export type WidgetHeightPreset = 'auto' | 'compact' | 'tall';
 export type WidgetAccent = 'default' | 'brand' | 'gold';
+/** Per-block size: Small and Large are CSS zoom (mouse screens only); normal is stored as no value. */
+export type WidgetSize = 'small' | 'normal' | 'large';
 
 export interface WidgetLayoutItem {
   id: WidgetId;
@@ -29,6 +31,8 @@ export interface WidgetLayoutItem {
   heightPreset: WidgetHeightPreset;
   heightPx?: number;
   accent?: WidgetAccent;
+  /** Small / Large only; absent = Normal. */
+  size?: Exclude<WidgetSize, 'normal'>;
   visible: boolean;
 }
 

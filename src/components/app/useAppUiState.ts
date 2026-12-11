@@ -4,6 +4,7 @@ import type { DmHubTab } from '../DmHubModal';
 import { CUSTOM_REPO_THEMES } from '../../engine/custom-content-loader';
 import { readStoredLayout, saveStoredLayout } from '../../engine/layout-engine';
 import { useColumnLayout } from './useColumnLayout';
+import { useModularLayoutEdit } from './useModularLayoutEdit';
 import {
   applyThemeToDocument,
   BUILTIN_THEMES,
@@ -54,7 +55,6 @@ export function useAppUiState(store: SheetStore) {
       return false;
     }
   });
-  const [isEditingLayout, setIsEditingLayout] = useState(false);
   const [customThemes, setCustomThemes] = useState<ThemeDefinition[]>(() => readStoredCustomThemes());
   const [activeTheme, setActiveTheme] = useState<ThemeDefinition>(() => {
     const storedId = readStoredActiveThemeId();
@@ -203,6 +203,8 @@ export function useAppUiState(store: SheetStore) {
     saveStoredLayout(next);
   };
 
+  const modularEdit = useModularLayoutEdit({ saved: activeLayout, save: handleChangeLayout, active: isPlayerRole && modularMode });
+
   const setModularEnabled = (enabled: boolean) => {
     setModularMode(enabled);
     try {
@@ -309,8 +311,7 @@ export function useAppUiState(store: SheetStore) {
     setThemeStudioOpen,
     modularMode,
     setModularMode,
-    isEditingLayout,
-    setIsEditingLayout,
+    modularEdit,
     customThemes,
     setCustomThemes,
     activeTheme,

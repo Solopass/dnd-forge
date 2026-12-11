@@ -4,6 +4,7 @@ import {
   WidgetHeightPreset,
   WidgetId,
   WidgetLayoutItem,
+  WidgetSize,
   WorkspaceLayoutConfig,
 } from '../types/layout';
 
@@ -137,6 +138,52 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
   },
 ];
 
+/** Height of one row of the Modular grid. Blocks span as many rows as they are tall, so short blocks leave no holes. */
+export const GRID_ROW_PX = 8;
+
+/** Rows a block must span: its height plus the gap below it, in grid rows (never less than 1). Heights are in the canvas's own CSS pixels. */
+export function rowSpanFor(heightPx: number, gapPx: number, rowPx: number = GRID_ROW_PX): number {
+  const h = Number.isFinite(heightPx) && heightPx > 0 ? heightPx : 0;
+  const g = Number.isFinite(gapPx) && gapPx > 0 ? gapPx : 0;
+  return Math.max(1, Math.ceil((h + g) / rowPx));
+}
+
+export function gapPxFor(gap: WorkspaceLayoutConfig['gap']): number {
+  return gap === 'tight' ? 6 : gap === 'wide' ? 16 : 10;
+}
+
+/** New stored height after a vertical drag. Pointer distances are on screen; a block's height is in its own pixels, so divide by every zoom above it. */
+export function heightFromDrag(startScreenPx: number, deltaScreenPx: number, zoom: number): number {
+  const z = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  return Math.max(180, Math.min(820, Math.round((startScreenPx + deltaScreenPx) / z)));
+}
+
+/** Small / Large are kept; anything else (incl. 'normal') means no size. */
+export function cleanWidgetSize(raw: unknown): WidgetLayoutItem['size'] {
+  return raw === 'small' || raw === 'large' ? raw : undefined;
+}
+
+export function setWidgetSize(
+  layout: WorkspaceLayoutConfig,
+  widgetId: WidgetId,
+  size: WidgetSize
+): WorkspaceLayoutConfig {
+  return {
+    ...layout,
+    widgets: layout.widgets.map((w) => {
+      if (w.id !== widgetId) return w;
+      const { size: _old, ...rest } = w;
+      const next = cleanWidgetSize(size);
+      return next ? { ...rest, size: next } : rest;
+    }),
+  };
+}
+
+/** The newest console lines. `consoleLines` is newest first, so this is the head of the list (not the tail). */
+export function newestLines<T>(lines: readonly T[], count: number): T[] {
+  return lines.slice(0, Math.max(0, count));
+}
+
 export const ALL_COL_SPANS: WidgetColSpan[] = [3, 4, 5, 6, 7, 8, 9, 10, 12];
 
 /** Span after dragging a width handle by deltaPx: whole columns, clamped, snapped to an allowed span. */
@@ -254,6 +301,7 @@ export function normalizeLayoutConfig(raw: Partial<WorkspaceLayoutConfig>): Work
         : undefined;
     const accent: WidgetAccent =
       w.accent === 'brand' || w.accent === 'gold' ? w.accent : 'default';
+    const size = cleanWidgetSize((w as { size?: unknown }).size);
     normalized.push({
       id,
       label: WIDGET_LABELS[id],
@@ -261,6 +309,7 @@ export function normalizeLayoutConfig(raw: Partial<WorkspaceLayoutConfig>): Work
       heightPreset,
       heightPx,
       accent,
+      ...(size ? { size } : {}),
       visible: typeof w.visible === 'boolean' ? w.visible : true,
     });
   }

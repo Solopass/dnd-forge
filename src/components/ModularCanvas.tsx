@@ -1,13 +1,16 @@
-import { ReactNode, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import {
-  BUILTIN_LAYOUT_PRESETS,
+  ALL_COL_SPANS,
+  gapPxFor,
+  heightFromDrag,
   moveWidgetById,
-  readStoredSavedLayouts,
+  newestLines,
   reorderWidget,
   resizeWidget,
-  spanForDrag,
-  saveCustomLayoutPreset,
+  rowSpanFor,
   setWidgetAccent,
+  setWidgetSize,
+  spanForDrag,
   toggleWidgetVisibility,
 } from '../engine/layout-engine';
 import {
@@ -15,6 +18,7 @@ import {
   WidgetColSpan,
   WidgetHeightPreset,
   WidgetId,
+  WidgetSize,
   WorkspaceLayoutConfig,
 } from '../types/layout';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
@@ -31,8 +35,6 @@ interface ModularCanvasProps {
   layout: WorkspaceLayoutConfig;
   onChangeLayout: (next: WorkspaceLayoutConfig) => void;
   isEditing: boolean;
-  onToggleEditing: (editing: boolean) => void;
-  onOpenThemeStudio: () => void;
   sheet: ResolvedCharacterSheet;
   rawChar: RawCharacterState;
   /** Shared sheet blocks (vitals, abilities, skills, conditions, actions, spells, features), built once in app/panels.tsx. */
@@ -65,14 +67,11 @@ interface ModularCanvasProps {
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
 }
 
-const QUICK_SPANS: WidgetColSpan[] = [3, 4, 6, 8, 12];
 
 export function ModularCanvas({
   layout,
   onChangeLayout,
   isEditing,
-  onToggleEditing,
-  onOpenThemeStudio,
   sheet,
   rawChar,
   sheetBlocks,
@@ -106,8 +105,8 @@ export function ModularCanvas({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [resizingInfo, setResizingInfo] = useState<{ id: WidgetId; text: string } | null>(null);
-  const [savedPresets, setSavedPresets] = useState<WorkspaceLayoutConfig[]>(() => readStoredSavedLayouts());
-  const [presetNameInput, setPresetNameInput] = useState('');
+  /** Grid rows each block spans (measured height), so short blocks leave no gap under them. */
+  const [rowSpans, setRowSpans] = useState<Record<string, number>>({});
   const [lootTargetId, setLootTargetId] = useState('');
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     try {
@@ -131,7 +130,6 @@ export function ModularCanvas({
     });
   };
 
-  const hiddenWidgets = layout.widgets.filter((w) => !w.visible);
   const allActivities: ResolvedActivity[] = [
     ...sheet.actionsByEconomy.action,
     ...sheet.actionsByEconomy.bonus_action,
@@ -145,6 +143,7 @@ export function ModularCanvas({
     widgetId: WidgetId,
     startSpan: WidgetColSpan,
     startHeightPx: number,
+    blockEl: HTMLElement | null,
     startX: number,
     startY: number,
     axis: 'x' | 'y' | 'both'
@@ -153,7 +152,9 @@ export function ModularCanvas({
     resizingRef.current = true;
     const canvasWidth = canvasRef.current?.getBoundingClientRect().width || 1100;
     // the size setting zooms the canvas: pointer distances are on screen, a block's `height` is in its own (zoomed) pixels
-    const zoom = Number.parseFloat(canvasRef.current ? getComputedStyle(canvasRef.current).zoom : '1') || 1;
+    // (the block's own Small / Large zoom counts too)
+    const zoomOf = (el: HTMLElement | null) => Number.parseFloat(el ? getComputedStyle(el).zoom : '1') || 1;
+    const zoom = zoomOf(canvasRef.current) * zoomOf(blockEl);
 
     const onMove = (ev: PointerEvent) => {
       let nextSpan = startSpan;
@@ -162,7 +163,7 @@ export function ModularCanvas({
         nextSpan = spanForDrag(startSpan, ev.clientX - startX, canvasWidth);
       }
       if (axis === 'y' || axis === 'both') {
-        nextHeight = Math.max(180, Math.min(820, Math.round((startHeightPx + (ev.clientY - startY)) / zoom)));
+        nextHeight = heightFromDrag(startHeightPx, ev.clientY - startY, zoom);
       }
       setResizingInfo({
         id: widgetId,
@@ -183,6 +184,29 @@ export function ModularCanvas({
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
   };
+
+  const gapPx = gapPxFor(layout.gap);
+  // pack: measure every block and give it as many small grid rows as it is tall. A ResizeObserver keeps it right when content changes.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const measure = () => {
+      const zoom = Number.parseFloat(getComputedStyle(canvas).zoom) || 1;
+      const next: Record<string, number> = {};
+      canvas.querySelectorAll<HTMLElement>(':scope > [data-widget-id]').forEach((el) => {
+        next[el.dataset.widgetId ?? ''] = rowSpanFor(el.getBoundingClientRect().height / zoom, gapPx);
+      });
+      setRowSpans((prev) => {
+        const keys = Object.keys(next);
+        return keys.length === Object.keys(prev).length && keys.every((k) => prev[k] === next[k]) ? prev : next;
+      });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    canvas.querySelectorAll(':scope > [data-widget-id]').forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  });
 
   const renderActivityCompact = (act: ResolvedActivity) => {
     const dmg = act.computedDamage;
@@ -355,7 +379,7 @@ export function ModularCanvas({
               ))}
             </div>
             <div className="forge-stack modular-canvas__stack-2">
-              {consoleLines.slice(-8).reverse().map((line) => (
+              {newestLines(consoleLines, 8).map((line) => (
                 <div key={line.id} className="forge-muted tabular text-sm">
                   {line.text}
                 </div>
@@ -474,96 +498,10 @@ export function ModularCanvas({
             </button>
           </div>
         )}
-      {isEditing && (
-        <div className="modular-edit-bar" role="region" aria-label="Layout editor toolbar">
-          <div className="forge-row wrap gap-3">
-            <strong>Customize Blocks</strong>
-            <select
-              aria-label="Load layout preset"
-              className="forge-input"
-              value={layout.id}
-              onChange={(e) => {
-                const preset = [...BUILTIN_LAYOUT_PRESETS, ...savedPresets].find(
-                  (p) => p.id === e.target.value
-                );
-                if (preset) onChangeLayout(structuredClone(preset));
-              }}
-            >
-              {BUILTIN_LAYOUT_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Preset: {p.name}
-                </option>
-              ))}
-              {savedPresets.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Saved: {p.name}
-                </option>
-              ))}
-              {![...BUILTIN_LAYOUT_PRESETS, ...savedPresets].some((p) => p.id === layout.id) && (
-                <option value={layout.id}>{layout.name}</option>
-              )}
-            </select>
-            <input
-              aria-label="Save custom layout preset name"
-              type="text"
-              className="forge-input modular-canvas__input-3"
-              placeholder="Save preset as..."
-              value={presetNameInput}
-              onChange={(e) => setPresetNameInput(e.target.value)}
-            />
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                if (!presetNameInput.trim()) return;
-                const updated = saveCustomLayoutPreset(layout, presetNameInput);
-                setSavedPresets(updated);
-                if (updated[0]) onChangeLayout(structuredClone(updated[0]));
-                setPresetNameInput('');
-              }}
-            >
-              Save Preset
-            </button>
-            <button type="button" className="btn" onClick={onOpenThemeStudio}>
-              Theme &amp; Share...
-            </button>
-          </div>
-          <div className="forge-row wrap gap-2">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => onChangeLayout(structuredClone(BUILTIN_LAYOUT_PRESETS[0]!))}
-            >
-              Reset Default
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => onToggleEditing(false)}>
-              Done Editing
-            </button>
-          </div>
-          {hiddenWidgets.length > 0 && (
-            <div className="pill-row modular-canvas__pill-row">
-              <span className="muted-label">Hidden blocks (click to restore):</span>
-              {hiddenWidgets.map((hw) => (
-                <button
-                  key={hw.id}
-                  type="button"
-                  className="pill"
-                  onClick={() => onChangeLayout(toggleWidgetVisibility(layout, hw.id))}
-                >
-                  + {hw.label}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
       <div
         ref={canvasRef}
         className={`modular-canvas ${isEditing ? 'editing' : ''}`}
-        style={{
-          gap: layout.gap === 'tight' ? 6 : layout.gap === 'wide' ? 16 : 10,
-        }}
+        style={{ columnGap: gapPx }}
       >
         {layout.widgets.map((w, idx) => {
           if (!w.visible) return null;
@@ -571,12 +509,15 @@ export function ModularCanvas({
           return (
             <section
               key={w.id}
+              data-widget-id={w.id}
               data-accent={w.accent ?? 'default'}
+              data-block-size={w.size}
               className={`widget-frame height-${w.heightPreset} ${isEditing ? 'editing' : ''} ${
                 dragOverIndex === idx ? 'drag-over' : ''
               }`}
               style={{
                 gridColumn: `span ${w.colSpan}`,
+                gridRow: `span ${rowSpans[w.id] ?? 1}`,
                 ...(w.heightPx ? { height: w.heightPx } : {}),
               }}
               draggable={isEditing}
@@ -608,67 +549,55 @@ export function ModularCanvas({
                   <span>{w.label.toUpperCase()}</span>
                 </div>
                 {isEditing && (
-                  <div className="forge-row wrap gap-1">
-                    <button
-                      type="button"
-                      className="btn"
-                      title="Move earlier"
-                      onClick={() => onChangeLayout(moveWidgetById(layout, w.id, -1))}
-                    >
-                      ←
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      title="Move later"
-                      onClick={() => onChangeLayout(moveWidgetById(layout, w.id, 1))}
-                    >
-                      →
-                    </button>
-                    {QUICK_SPANS.map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        className={`pill ${w.colSpan === sp ? 'active' : ''}`}
-                        style={{ padding: '1px 5px', fontSize: 10 }}
-                        onClick={() => onChangeLayout(resizeWidget(layout, w.id, sp))}
-                      >
-                        {sp === 12 ? 'Full' : `${sp}/12`}
-                      </button>
-                    ))}
+                  <div className="widget-toolbar__tools">
+                    <button type="button" className="btn customize-btn" title="Move earlier" aria-label={`Move ${w.label} earlier`} onClick={() => onChangeLayout(moveWidgetById(layout, w.id, -1))}>←</button>
+                    <button type="button" className="btn customize-btn" title="Move later" aria-label={`Move ${w.label} later`} onClick={() => onChangeLayout(moveWidgetById(layout, w.id, 1))}>→</button>
                     <select
-                      aria-label={`${w.label} height`}
-                      className="forge-input modular-canvas__input-4"
-                      value={w.heightPreset}
-                      onChange={(e) =>
-                        onChangeLayout(
-                          resizeWidget(layout, w.id, w.colSpan, e.target.value as WidgetHeightPreset, null)
-                        )
-                      }
+                      aria-label={`${w.label} width`}
+                      className="forge-input widget-toolbar__select"
+                      value={w.colSpan}
+                      onChange={(e) => onChangeLayout(resizeWidget(layout, w.id, Number(e.target.value) as WidgetColSpan))}
                     >
-                      <option value="auto">Auto H</option>
-                      <option value="compact">Compact H</option>
-                      <option value="tall">Tall H</option>
+                      {ALL_COL_SPANS.map((sp) => (
+                        <option key={sp} value={sp}>{sp === 12 ? 'Full' : `${sp}/12`}</option>
+                      ))}
                     </select>
                     <select
-                      aria-label={`${w.label} accent`}
-                      className="forge-input modular-canvas__input-4"
-                      value={w.accent ?? 'default'}
-                      onChange={(e) =>
-                        onChangeLayout(setWidgetAccent(layout, w.id, e.target.value as WidgetAccent))
-                      }
+                      aria-label={`${w.label} size`}
+                      className="forge-input widget-toolbar__select"
+                      value={w.size ?? 'normal'}
+                      onChange={(e) => onChangeLayout(setWidgetSize(layout, w.id, e.target.value as WidgetSize))}
                     >
-                      <option value="default">Standard</option>
-                      <option value="brand">Brand Tint</option>
-                      <option value="gold">Gold Tint</option>
+                      <option value="small">Small</option>
+                      <option value="normal">Normal</option>
+                      <option value="large">Large</option>
                     </select>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => onChangeLayout(toggleWidgetVisibility(layout, w.id))}
-                    >
-                      Hide
-                    </button>
+                    <button type="button" className="btn customize-btn" onClick={() => onChangeLayout(toggleWidgetVisibility(layout, w.id))}>Hide</button>
+                    <details className="widget-more">
+                      <summary aria-label={`More options for ${w.label}`}>⋯</summary>
+                      <div className="widget-more__menu">
+                        <select
+                          aria-label={`${w.label} height`}
+                          className="forge-input widget-toolbar__select"
+                          value={w.heightPreset}
+                          onChange={(e) => onChangeLayout(resizeWidget(layout, w.id, w.colSpan, e.target.value as WidgetHeightPreset, null))}
+                        >
+                          <option value="auto">Auto H</option>
+                          <option value="compact">Compact H</option>
+                          <option value="tall">Tall H</option>
+                        </select>
+                        <select
+                          aria-label={`${w.label} accent`}
+                          className="forge-input widget-toolbar__select"
+                          value={w.accent ?? 'default'}
+                          onChange={(e) => onChangeLayout(setWidgetAccent(layout, w.id, e.target.value as WidgetAccent))}
+                        >
+                          <option value="default">Standard</option>
+                          <option value="brand">Brand Tint</option>
+                          <option value="gold">Gold Tint</option>
+                        </select>
+                      </div>
+                    </details>
                   </div>
                 )}
               </div>
@@ -692,7 +621,7 @@ export function ModularCanvas({
                       e.stopPropagation();
                       const cardEl = e.currentTarget.parentElement;
                       const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
-                      startResizePointer(w.id, w.colSpan, h, e.clientX, e.clientY, 'x');
+                      startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'x');
                     }}
                   />
                   <div
@@ -706,7 +635,7 @@ export function ModularCanvas({
                       e.stopPropagation();
                       const cardEl = e.currentTarget.parentElement;
                       const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
-                      startResizePointer(w.id, w.colSpan, h, e.clientX, e.clientY, 'y');
+                      startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'y');
                     }}
                   />
                   <div
@@ -717,7 +646,7 @@ export function ModularCanvas({
                       e.stopPropagation();
                       const cardEl = e.currentTarget.parentElement;
                       const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
-                      startResizePointer(w.id, w.colSpan, h, e.clientX, e.clientY, 'both');
+                      startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'both');
                     }}
                   />
                 </>

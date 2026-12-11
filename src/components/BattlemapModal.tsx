@@ -1552,6 +1552,62 @@ export function BattlemapModal({
 
   // the DM does not play the active character on the map: the attack picker is for players
   const showActionPicker = resolvedActions.length > 0 && !dmTools;
+  // the token's light and darkvision: the DM's token row shows both, a player's action row shows the light of their own token
+  const tokenLightSelect = onSetCombatantLight && selectedToken && (!playerView || selectedToken.id === ownedCharacterId) ? (
+    <select
+      aria-label="Token light emitter"
+      className="forge-input battlemap__input"
+      value={
+        !selectedToken.lightBrightFeet
+          ? 'none'
+          : showEquipmentLight &&
+              equipmentLight &&
+              selectedToken.lightBrightFeet === equipmentLight.brightFeet &&
+              (selectedToken.lightDimFeet ?? 0) === equipmentLight.dimFeet
+            ? 'equipment'
+            : selectedToken.lightBrightFeet >= 60
+              ? 'daylight'
+              : 'torch'
+      }
+      onChange={(e) => {
+        const v = e.target.value;
+        if (v === 'equipment' && equipmentLight) onSetCombatantLight(selectedToken.id, equipmentLight.brightFeet, equipmentLight.dimFeet);
+        else if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
+        else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
+        else onSetCombatantLight(selectedToken.id, 0, 0);
+      }}
+    >
+      <option value="none">Light: Off</option>
+      <option value="torch">Light: Torch (20/40 ft)</option>
+      <option value="daylight">Light: Daylight (60/120 ft)</option>
+      {showEquipmentLight && equipmentLight && (
+        <option value="equipment">
+          {`Light: ${equipmentLight.label} (${equipmentLight.brightFeet}/${equipmentLight.brightFeet + equipmentLight.dimFeet} ft, from equipment)`}
+        </option>
+      )}
+    </select>
+  ) : null;
+  const tokenDarkvisionField = onSetCombatantDarkvision && selectedToken && !playerView ? (
+    <label className="forge-label battlemap__input">
+      Darkvision (ft){' '}
+      <input
+        key={`${selectedToken.id}-${darkvisionOf(selectedToken)}`}
+        type="number"
+        min={0}
+        max={300}
+        step={5}
+        className="forge-input tabular"
+        defaultValue={darkvisionOf(selectedToken)}
+        onBlur={(e) => {
+          const feet = Number(e.target.value);
+          if (Number.isFinite(feet) && feet !== darkvisionOf(selectedToken)) onSetCombatantDarkvision(selectedToken.id, feet);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+    </label>
+  ) : null;
   const fullVttContent = (
     <div className="forge-stack">
       {playerView && !(showActionPicker || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
@@ -1628,6 +1684,8 @@ export function BattlemapModal({
                 Clear Portrait
               </button>
             )}
+            {tokenLightSelect}
+            {tokenDarkvisionField}
             <label className="forge-row">
               <span className="muted-label">Vision (ft)</span>
               <input
@@ -1723,61 +1781,7 @@ export function BattlemapModal({
                   Dash (2× Move)
                 </button>
               )}
-              {onSetCombatantLight && selectedToken && (!playerView || selectedToken.id === ownedCharacterId) && (
-                <select
-                  aria-label="Token light emitter"
-                  className="forge-input battlemap__input"
-                  value={
-                    !selectedToken.lightBrightFeet
-                      ? 'none'
-                      : showEquipmentLight &&
-                          equipmentLight &&
-                          selectedToken.lightBrightFeet === equipmentLight.brightFeet &&
-                          (selectedToken.lightDimFeet ?? 0) === equipmentLight.dimFeet
-                        ? 'equipment'
-                        : selectedToken.lightBrightFeet >= 60
-                          ? 'daylight'
-                          : 'torch'
-                  }
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === 'equipment' && equipmentLight) onSetCombatantLight(selectedToken.id, equipmentLight.brightFeet, equipmentLight.dimFeet);
-                    else if (v === 'torch') onSetCombatantLight(selectedToken.id, 20, 20);
-                    else if (v === 'daylight') onSetCombatantLight(selectedToken.id, 60, 60);
-                    else onSetCombatantLight(selectedToken.id, 0, 0);
-                  }}
-                >
-                  <option value="none">Light: Off</option>
-                  <option value="torch">Light: Torch (20/40 ft)</option>
-                  <option value="daylight">Light: Daylight (60/120 ft)</option>
-                  {showEquipmentLight && equipmentLight && (
-                    <option value="equipment">
-                      {`Light: ${equipmentLight.label} (${equipmentLight.brightFeet}/${equipmentLight.brightFeet + equipmentLight.dimFeet} ft, from equipment)`}
-                    </option>
-                  )}
-                </select>
-              )}
-              {onSetCombatantDarkvision && selectedToken && !playerView && (
-                <label className="forge-label battlemap__input">
-                  Darkvision (ft){' '}
-                  <input
-                    key={`${selectedToken.id}-${darkvisionOf(selectedToken)}`}
-                    type="number"
-                    min={0}
-                    max={300}
-                    step={5}
-                    className="forge-input tabular"
-                    defaultValue={darkvisionOf(selectedToken)}
-                    onBlur={(e) => {
-                      const feet = Number(e.target.value);
-                      if (Number.isFinite(feet) && feet !== darkvisionOf(selectedToken)) onSetCombatantDarkvision(selectedToken.id, feet);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') e.currentTarget.blur();
-                    }}
-                  />
-                </label>
-              )}
+              {playerView && tokenLightSelect}
             </div>
           )}
           {draftAoE && (

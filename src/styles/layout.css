@@ -317,12 +317,27 @@
   grid-template-columns: minmax(300px, 350px) minmax(420px, 1fr);
 }
 
-/* Desktop: keep the header on one row (the 1080px query below stacks it). */
+/* Desktop: keep the header on one row (the 1080px query below stacks it). When the three groups do not fit, the last one
+   drops to a second row: they must never lie on top of each other. */
 @media (min-width: 1081px) {
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
   .topbar-brand,
-  .topbar-center,
-  .topbar-actions {
+  .topbar-center {
     flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .topbar-center {
+    flex-grow: 1;
+  }
+
+  .topbar-actions {
+    margin-inline-start: auto;
   }
 
   .topbar-brand > *,
@@ -2204,20 +2219,28 @@ h1.topbar-brand-badge {
   }
 }
 
-/* Layout switch: pills on wide screens, one select at <= 1440px so the header stays on one row. */
+/* Layout switch: pills on wide screens, one select at <= 1700px so the header stays on one row. */
 .topbar-layout-select {
   display: none;
   inline-size: auto;
   max-inline-size: 220px;
 }
 
-@media (max-width: 1440px) {
+@media (max-width: 1700px) {
   .topbar-layout-select {
     display: inline-block;
   }
 
   .mode-switcher--layout {
     display: none;
+  }
+
+  .topbar-brand select {
+    inline-size: 150px;
+  }
+
+  .topbar-layout-select {
+    max-inline-size: 150px;
   }
 }
 

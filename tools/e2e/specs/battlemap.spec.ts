@@ -43,6 +43,14 @@ check('grabbing a token does not make the map jump', async () => {
   expect(Math.round(during!.y), 'the map top moved when a token was pressed').toBe(Math.round(before!.y));
 });
 
+check('a selected token shows its light and darkvision settings to the DM', async () => {
+  await page.getByLabel('Token light emitter').selectOption('torch');
+  await page.waitForTimeout(300);
+  expect(await page.getByLabel('Token light emitter').inputValue()).toBe('torch');
+  await page.getByLabel('Token light emitter').selectOption('none');
+  expect(await page.getByLabel(/^Darkvision \(ft\)/).isVisible()).toBe(true);
+});
+
 check('drag the paladin next to the foe: it lands on the cell and the foe stays put', async () => {
   await dragToken(page, 'Test Paladin', 11, 2);
   await page.waitForTimeout(300);

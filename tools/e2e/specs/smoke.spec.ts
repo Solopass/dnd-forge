@@ -148,3 +148,35 @@ check('reload keeps the active character', async () => {
   expect(await after.inputValue()).toBe(before);
   await page.close();
 });
+
+check('top bar: nothing lies on top of anything else, in both roles, while recording', async () => {
+  const page = await openApp(s, { role: 'dm' });
+  await waitForStartup(page);
+  try {
+    if (await page.getByRole('button', { name: 'Start session' }).isVisible()) await page.getByRole('button', { name: 'Start session' }).click();
+    for (const role of ['dm', 'player'] as const) {
+      await setRole(page, role);
+      for (const width of [1100, 1280, 1366, 1500, 1920]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(150);
+        const r = await page.evaluate(() => {
+          const els = [...document.querySelectorAll<HTMLElement>('.topbar button, .topbar select')].filter((e) => e.getClientRects().length > 0);
+          const bad: string[] = [];
+          const label = (e: HTMLElement) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim();
+          els.forEach((a, i) => {
+            const p = a.getBoundingClientRect();
+            if (p.right > innerWidth + 1) bad.push(label(a) + ' is off the screen');
+            for (const b of els.slice(i + 1)) {
+              const q = b.getBoundingClientRect();
+              if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(label(a) + ' x ' + label(b));
+            }
+          });
+          return bad;
+        });
+        expect(r, role + ' at ' + width).toEqual([]);
+      }
+    }
+  } finally {
+    await page.close();
+  }
+});

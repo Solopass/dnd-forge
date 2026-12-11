@@ -11,3 +11,7 @@ HANDOFF.md
 
 # Table CLI run traces
 /tools/table-cli/runs/
+
+# Browser test runner (tools/e2e): build, profile, run reports
+/tools/e2e/.tmp/
+/tools/e2e/runs/

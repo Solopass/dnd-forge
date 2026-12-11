@@ -1,0 +1,7 @@
+{
+  "name": "dnd-forge-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": { "e2e": "bun run run.ts" },
+  "dependencies": { "playwright-core": "^1.66.0" }
+}

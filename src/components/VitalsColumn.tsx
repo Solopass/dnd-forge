@@ -9,10 +9,15 @@ import { ConditionsBlock } from './sheet/ConditionsBlock';
 import { AbilitiesBlock } from './sheet/AbilitiesBlock';
 import { ResourcesBlock } from './sheet/ResourcesBlock';
 import { SkillsBlock } from './sheet/SkillsBlock';
+import type { BlockSize, SheetBlockId } from '../types/column-layout';
 
 export interface VitalsColumnProps {
   sheet: ResolvedCharacterSheet;
   layoutVariant?: UiMode;
+  /** Which blocks to show, in order (from the column layout). Default: the whole sheet in the usual order. */
+  blocks?: ReadonlyArray<{ id: SheetBlockId; size?: BlockSize }>;
+  /** Accessible name of the column; the right-hand column has its own. */
+  ariaLabel?: string;
   /** Classic with the top strip showing: the strip already has the name and AC, so this card leaves them out. */
   identityInStrip?: boolean;
   /** Druids, Wild Shape, or a shape-changing spell (Polymorph, True Polymorph, Shapechange). */
@@ -41,36 +46,46 @@ export interface VitalsColumnProps {
   onUpdateSpeeds?: (patch: { walk?: number; fly?: number; swim?: number; climb?: number; burrow?: number }) => void;
 }
 
-/** The left column of Classic and Unified: a composition of the shared sheet blocks (`./sheet/`). */
+const DEFAULT_BLOCKS = (variant: UiMode): Array<{ id: SheetBlockId; size?: BlockSize }> =>
+  (['hp', 'abilities', 'resources', 'skills'] as const).filter((id) => !(variant === 'classic' && id === 'abilities')).map((id) => ({ id }));
+
+/** A column of the sheet blocks (`./sheet/`): Classic and Unified use one on the left and, when the player moves blocks over, one on the right. */
 export function VitalsColumn(props: VitalsColumnProps) {
   const { sheet, layoutVariant = 'classic' } = props;
   const isUnified = layoutVariant === 'unified';
+  const entries = props.blocks ?? DEFAULT_BLOCKS(layoutVariant);
+  const render = (id: SheetBlockId) => {
+    switch (id) {
+      case 'hp':
+        return (
+          <>
+            <HpBlock {...props} layoutVariant={layoutVariant} />
+            <RestBlock onTakeRest={props.onTakeRest} onOpenShortRest={props.onOpenShortRest} onSpendHitDie={props.onSpendHitDie} restPreview={props.restPreview} />
+            <ConditionsBlock {...props} />
+          </>
+        );
+      case 'abilities':
+        return <AbilitiesBlock sheet={sheet} onRollCheck={props.onRollCheck} />;
+      case 'resources':
+        return (
+          <ResourcesBlock
+            sheet={sheet}
+            layoutVariant={layoutVariant}
+            onAdjustResource={props.onAdjustResource}
+            onAddResource={props.onAddResource}
+          />
+        );
+      case 'skills':
+        return <SkillsBlock sheet={sheet} layoutVariant={layoutVariant} onRollCheck={props.onRollCheck} />;
+    }
+  };
   return (
-    <aside className={`pane ${isUnified ? 'unified-vitals-pane' : ''}`} aria-label="Character Vitals">
-      <div className="card">
-        <HpBlock {...props} layoutVariant={layoutVariant} />
-        <RestBlock onTakeRest={props.onTakeRest} onOpenShortRest={props.onOpenShortRest} onSpendHitDie={props.onSpendHitDie} restPreview={props.restPreview} />
-        <ConditionsBlock {...props} />
-      </div>
-
-      {layoutVariant !== 'classic' && (
-        <div className="card">
-          <AbilitiesBlock sheet={sheet} onRollCheck={props.onRollCheck} />
+    <aside className={`pane ${isUnified ? 'unified-vitals-pane' : ''}`} aria-label={props.ariaLabel ?? 'Character Vitals'}>
+      {entries.map((e) => (
+        <div key={e.id} className="card" data-sheet-block={e.id} data-block-size={e.size && e.size !== 'normal' ? e.size : undefined}>
+          {render(e.id)}
         </div>
-      )}
-
-      <div className="card">
-        <ResourcesBlock
-          sheet={sheet}
-          layoutVariant={layoutVariant}
-          onAdjustResource={props.onAdjustResource}
-          onAddResource={props.onAddResource}
-        />
-      </div>
-
-      <div className="card">
-        <SkillsBlock sheet={sheet} layoutVariant={layoutVariant} onRollCheck={props.onRollCheck} />
-      </div>
+      ))}
     </aside>
   );
 }

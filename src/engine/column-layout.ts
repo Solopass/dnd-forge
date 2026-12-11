@@ -1,0 +1,230 @@
+import type {
+  BlockSize,
+  CenterSectionEntry,
+  CenterSectionId,
+  ColumnLayoutConfig,
+  ColumnLayoutKind,
+  ColumnSide,
+  RailMode,
+  SheetBlockEntry,
+  SheetBlockId,
+  StripMode,
+} from '../types/column-layout';
+
+/** Pure helpers for the Classic / Unified column layout: defaults, move, hide, resize, and one cleaner for unknown input. */
+
+export const BLOCK_IDS: readonly SheetBlockId[] = ['hp', 'abilities', 'resources', 'skills'];
+export const BLOCK_SIZES: readonly BlockSize[] = ['small', 'normal', 'large'];
+export const STRIP_MODES: readonly StripMode[] = ['slim', 'big', 'hidden'];
+export const RAIL_MODES: readonly RailMode[] = ['full', 'icons'];
+
+export const BLOCK_LABELS: Record<SheetBlockId, string> = {
+  hp: 'Health, rests & conditions',
+  abilities: 'Abilities',
+  resources: 'Resources & slots',
+  skills: 'Skills',
+};
+
+export const CENTER_LABELS: Record<CenterSectionId, string> = {
+  actions: 'Actions',
+  spells: 'Spells',
+  inventory: 'Inventory',
+  features: 'Features & Notes',
+  description: 'Description',
+  companions: 'Companions',
+};
+
+export const CENTER_IDS: Record<ColumnLayoutKind, readonly CenterSectionId[]> = {
+  classic: ['actions', 'spells', 'inventory', 'features', 'description', 'companions'],
+  unified: ['actions', 'companions', 'description'],
+};
+
+export const LEFT_WIDTH_RANGE = { min: 240, max: 560 } as const;
+export const RIGHT_WIDTH_RANGE = { min: 260, max: 620 } as const;
+
+export function widthRange(side: ColumnSide) {
+  return side === 'left' ? LEFT_WIDTH_RANGE : RIGHT_WIDTH_RANGE;
+}
+
+export function clampWidth(side: ColumnSide, value: unknown): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const { min, max } = widthRange(side);
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+export function defaultColumnLayout(kind: ColumnLayoutKind): ColumnLayoutConfig {
+  return {
+    v: 1,
+    leftWidth: null,
+    rightWidth: null,
+    blocks: BLOCK_IDS.map((id) => ({ id, side: 'left', hidden: false, size: 'normal' })),
+    center: CENTER_IDS[kind].map((id) => ({ id, hidden: false, size: 'normal' })),
+    strip: 'slim',
+    rail: 'full',
+  };
+}
+
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return typeof x === 'object' && x !== null && !Array.isArray(x);
+}
+
+function oneOf<T extends string>(list: readonly T[], value: unknown, fallback: T): T {
+  return typeof value === 'string' && (list as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+/** Known ids only (first mention wins), clamped numbers, missing entries added at the end. Never throws. */
+export function normalizeColumnLayout(kind: ColumnLayoutKind, input: unknown): ColumnLayoutConfig {
+  const base = defaultColumnLayout(kind);
+  if (!isRecord(input)) return base;
+
+  const blocks: SheetBlockEntry[] = [];
+  const seenBlocks = new Set<string>();
+  if (Array.isArray(input.blocks)) {
+    for (const raw of input.blocks.slice(0, 40)) {
+      if (!isRecord(raw)) continue;
+      const id = oneOf(BLOCK_IDS, raw.id, 'hp' as SheetBlockId);
+      if (typeof raw.id !== 'string' || raw.id !== id || seenBlocks.has(id)) continue;
+      seenBlocks.add(id);
+      blocks.push({ id, side: oneOf(['left', 'right'] as const, raw.side, 'left'), hidden: raw.hidden === true, size: oneOf(BLOCK_SIZES, raw.size, 'normal') });
+    }
+  }
+  for (const b of base.blocks) if (!seenBlocks.has(b.id)) blocks.push(b);
+
+  const centerIds = CENTER_IDS[kind];
+  const center: CenterSectionEntry[] = [];
+  const seenCenter = new Set<string>();
+  if (Array.isArray(input.center)) {
+    for (const raw of input.center.slice(0, 40)) {
+      if (!isRecord(raw) || typeof raw.id !== 'string') continue;
+      if (!(centerIds as readonly string[]).includes(raw.id) || seenCenter.has(raw.id)) continue;
+      seenCenter.add(raw.id);
+      center.push({ id: raw.id as CenterSectionId, hidden: raw.hidden === true, size: oneOf(BLOCK_SIZES, raw.size, 'normal') });
+    }
+  }
+  for (const c of base.center) if (!seenCenter.has(c.id)) center.push(c);
+
+  const cfg: ColumnLayoutConfig = {
+    v: 1,
+    leftWidth: clampWidth('left', input.leftWidth),
+    rightWidth: clampWidth('right', input.rightWidth),
+    blocks,
+    center,
+    strip: kind === 'classic' ? oneOf(STRIP_MODES, input.strip, 'slim') : 'slim',
+    rail: kind === 'unified' ? oneOf(RAIL_MODES, input.rail, 'full') : 'full',
+  };
+  return ensureVisible(kind, cfg);
+}
+
+/** At least one sheet block and one centre section stay visible. */
+function ensureVisible(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig): ColumnLayoutConfig {
+  let next = cfg;
+  if (!availableBlocks(kind, cfg).some((b) => !b.hidden)) {
+    next = { ...next, blocks: next.blocks.map((b, i) => (i === 0 ? { ...b, hidden: false } : b)) };
+  }
+  if (!next.center.some((c) => !c.hidden)) {
+    next = { ...next, center: next.center.map((c, i) => (i === 0 ? { ...c, hidden: false } : c)) };
+  }
+  return next;
+}
+
+/** Blocks that exist in this layout right now. In Classic the Abilities block is the top strip's job while the strip shows. */
+export function availableBlocks(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig): SheetBlockEntry[] {
+  return cfg.blocks.filter((b) => !(kind === 'classic' && b.id === 'abilities' && cfg.strip !== 'hidden'));
+}
+
+/** Visible blocks of one side, in order. `flat` ignores sides (narrow screens): all go to the left list, left side first. */
+export function visibleBlocks(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig, side: ColumnSide, flat = false): SheetBlockEntry[] {
+  const list = availableBlocks(kind, cfg).filter((b) => !b.hidden);
+  if (flat) {
+    if (side === 'right') return [];
+    return [...list.filter((b) => b.side === 'left'), ...list.filter((b) => b.side === 'right')];
+  }
+  return list.filter((b) => b.side === side);
+}
+
+export function visibleCenter(cfg: ColumnLayoutConfig): CenterSectionEntry[] {
+  return cfg.center.filter((c) => !c.hidden);
+}
+
+/** Moves one step up or down among the entries of the same side (blocks) or among all entries (centre). */
+export function moveBlock(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig, id: SheetBlockId, dir: -1 | 1): ColumnLayoutConfig {
+  const idx = cfg.blocks.findIndex((b) => b.id === id);
+  const entry = cfg.blocks[idx];
+  if (!entry) return cfg;
+  const avail = availableBlocks(kind, cfg);
+  let j = idx + dir;
+  while (j >= 0 && j < cfg.blocks.length) {
+    const other = cfg.blocks[j]!;
+    if (other.side === entry.side && avail.includes(other)) break;
+    j += dir;
+  }
+  if (j < 0 || j >= cfg.blocks.length) return cfg;
+  const blocks = cfg.blocks.slice();
+  blocks[idx] = blocks[j]!;
+  blocks[j] = entry;
+  return { ...cfg, blocks };
+}
+
+/** Sends a block to the other side (end of that column). */
+export function moveBlockToSide(cfg: ColumnLayoutConfig, id: SheetBlockId, side: ColumnSide): ColumnLayoutConfig {
+  const entry = cfg.blocks.find((b) => b.id === id);
+  if (!entry || entry.side === side) return cfg;
+  return { ...cfg, blocks: [...cfg.blocks.filter((b) => b.id !== id), { ...entry, side }] };
+}
+
+export function setBlockHidden(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig, id: SheetBlockId, hidden: boolean): ColumnLayoutConfig {
+  const blocks = cfg.blocks.map((b) => (b.id === id ? { ...b, hidden } : b));
+  const next = { ...cfg, blocks };
+  if (hidden && !availableBlocks(kind, next).some((b) => !b.hidden)) return cfg;
+  return next;
+}
+
+export function setBlockSize(cfg: ColumnLayoutConfig, id: SheetBlockId, size: BlockSize): ColumnLayoutConfig {
+  return { ...cfg, blocks: cfg.blocks.map((b) => (b.id === id ? { ...b, size } : b)) };
+}
+
+export function moveCenter(cfg: ColumnLayoutConfig, id: CenterSectionId, dir: -1 | 1): ColumnLayoutConfig {
+  const idx = cfg.center.findIndex((c) => c.id === id);
+  const j = idx + dir;
+  if (idx < 0 || j < 0 || j >= cfg.center.length) return cfg;
+  const center = cfg.center.slice();
+  const tmp = center[idx]!;
+  center[idx] = center[j]!;
+  center[j] = tmp;
+  return { ...cfg, center };
+}
+
+export function setCenterHidden(cfg: ColumnLayoutConfig, id: CenterSectionId, hidden: boolean): ColumnLayoutConfig {
+  const center = cfg.center.map((c) => (c.id === id ? { ...c, hidden } : c));
+  if (hidden && !center.some((c) => !c.hidden)) return cfg;
+  return { ...cfg, center };
+}
+
+export function setCenterSize(cfg: ColumnLayoutConfig, id: CenterSectionId, size: BlockSize): ColumnLayoutConfig {
+  return { ...cfg, center: cfg.center.map((c) => (c.id === id ? { ...c, size } : c)) };
+}
+
+/** Sets a column width (clamped). `null` goes back to the default width. */
+export function resizeColumn(cfg: ColumnLayoutConfig, side: ColumnSide, px: number | null): ColumnLayoutConfig {
+  const value = px === null ? null : clampWidth(side, px);
+  return side === 'left' ? { ...cfg, leftWidth: value } : { ...cfg, rightWidth: value };
+}
+
+export function setStrip(cfg: ColumnLayoutConfig, strip: StripMode): ColumnLayoutConfig {
+  return { ...cfg, strip: oneOf(STRIP_MODES, strip, 'slim') };
+}
+
+export function setRail(cfg: ColumnLayoutConfig, rail: RailMode): ColumnLayoutConfig {
+  return { ...cfg, rail: oneOf(RAIL_MODES, rail, 'full') };
+}
+
+export function isDefaultColumnLayout(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig): boolean {
+  return JSON.stringify(normalizeColumnLayout(kind, cfg)) === JSON.stringify(defaultColumnLayout(kind));
+}
+
+/** Which grid columns exist: sheet blocks on the left, the centre, and the right (blocks moved there, or the combat panel). */
+export function columnShape(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig, opts: { combatRail: boolean; flat: boolean }): 'lcr' | 'lc' | 'cr' | 'c' {
+  const left = visibleBlocks(kind, cfg, 'left', opts.flat).length > 0;
+  const right = opts.combatRail || visibleBlocks(kind, cfg, 'right', opts.flat).length > 0;
+  return `${left ? 'l' : ''}c${right ? 'r' : ''}` as 'lcr' | 'lc' | 'cr' | 'c';
+}

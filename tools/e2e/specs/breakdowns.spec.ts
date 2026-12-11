@@ -206,14 +206,14 @@ check('Esc closes a hover card and it stays closed', async () => {
   expect(await page.locator('.bd-card').count(), 'the card stays closed').toBe(0);
 });
 
-// By design: Unified Command has no rest buttons (the Classic strip and the Modular rest widget have them).
-check('Unified Command has no rest buttons, Classic and Modular do', async () => {
+// Rest buttons are in the left card of Classic and Unified (the Rest block, v2.03) and in the Modular rest widget.
+check('Classic, Unified Command and Modular all have rest buttons', async () => {
   const count = () => page.getByRole('button', { name: /^(Short|Long) Rest$/ }).count();
   await setLayout(page, 'classic');
   expect(await count(), 'classic').toBeGreaterThan(0);
   await setLayout(page, 'unified');
   await page.waitForTimeout(300);
-  expect(await count(), 'unified').toBe(0);
+  expect(await count(), 'unified').toBeGreaterThan(0);
   await setLayout(page, 'modular');
   await page.waitForTimeout(300);
   expect(await count(), 'modular').toBeGreaterThan(0);

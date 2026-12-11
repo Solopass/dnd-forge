@@ -1,0 +1,173 @@
+import {
+  BLOCK_LABELS,
+  BLOCK_SIZES,
+  CENTER_LABELS,
+  RAIL_MODES,
+  STRIP_MODES,
+  availableBlocks,
+  moveBlock,
+  moveBlockToSide,
+  moveCenter,
+  setBlockHidden,
+  setBlockSize,
+  setCenterHidden,
+  setCenterSize,
+  setRail,
+  setStrip,
+} from '../../engine/column-layout';
+import type { BlockSize, ColumnLayoutConfig, ColumnLayoutKind, ColumnSide } from '../../types/column-layout';
+
+interface Props {
+  kind: ColumnLayoutKind;
+  config: ColumnLayoutConfig;
+  onChange: (fn: (cfg: ColumnLayoutConfig) => ColumnLayoutConfig) => void;
+  onDone: () => void;
+  onCancel: () => void;
+  onReset: () => void;
+}
+
+const SIZE_LABEL: Record<BlockSize, string> = { small: 'Small', normal: 'Normal', large: 'Large' };
+const STRIP_LABEL = { slim: 'Slim', big: 'Big', hidden: 'Hidden' } as const;
+const RAIL_LABEL = { full: 'Full', icons: 'Icons' } as const;
+
+interface RowProps {
+  label: string;
+  hidden: boolean;
+  size: BlockSize;
+  canHide: boolean;
+  canUp: boolean;
+  canDown: boolean;
+  /** Blocks can change side, centre sections cannot. */
+  otherSide?: ColumnSide;
+  onUp: () => void;
+  onDown: () => void;
+  onSide?: () => void;
+  onHidden: (hidden: boolean) => void;
+  onSize: (size: BlockSize) => void;
+}
+
+function Row(p: RowProps) {
+  return (
+    <li className={`customize-row ${p.hidden ? 'customize-row--hidden' : ''}`} data-hidden={p.hidden || undefined}>
+      <span className="customize-row__name">{p.label}</span>
+      <button type="button" className="btn customize-btn" disabled={!p.canUp} aria-label={`Move ${p.label} up`} onClick={p.onUp}>↑</button>
+      <button type="button" className="btn customize-btn" disabled={!p.canDown} aria-label={`Move ${p.label} down`} onClick={p.onDown}>↓</button>
+      {p.otherSide && p.onSide && (
+        <button type="button" className="btn customize-btn" aria-label={`Move ${p.label} to the ${p.otherSide} column`} title={`Move to the ${p.otherSide} column`} onClick={p.onSide}>
+          {p.otherSide === 'right' ? '→' : '←'}
+        </button>
+      )}
+      <button
+        type="button"
+        className="btn customize-btn"
+        aria-label={`${p.hidden ? 'Show' : 'Hide'} ${p.label}`}
+        aria-pressed={p.hidden}
+        disabled={!p.hidden && !p.canHide}
+        title={!p.hidden && !p.canHide ? 'At least one stays visible' : undefined}
+        onClick={() => p.onHidden(!p.hidden)}
+      >
+        {p.hidden ? 'Show' : 'Hide'}
+      </button>
+      <select className="forge-input customize-size" aria-label={`${p.label} size`} value={p.size} onChange={(e) => p.onSize(e.target.value as BlockSize)}>
+        {BLOCK_SIZES.map((s) => (
+          <option key={s} value={s}>{SIZE_LABEL[s]}</option>
+        ))}
+      </select>
+    </li>
+  );
+}
+
+/** The edit bar of Customize mode for Beyond Classic and Unified Command. Edits a draft: Done saves it, Cancel drops it, Reset goes back to this layout's defaults. */
+export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset }: Props) {
+  const blocks = availableBlocks(kind, config);
+  const visibleCount = blocks.filter((b) => !b.hidden).length;
+  const centerVisible = config.center.filter((c) => !c.hidden).length;
+
+  const blockGroup = (side: ColumnSide) => {
+    const group = blocks.filter((b) => b.side === side);
+    return (
+      <div className="customize-group" role="group" aria-label={`${side === 'left' ? 'Left' : 'Right'} column blocks`}>
+        <h3 className="customize-group__title">{side === 'left' ? 'Left column' : 'Right column'}</h3>
+        {group.length === 0 ? (
+          <p className="forge-muted text-sm">Empty. Move a block here with the arrow button.</p>
+        ) : (
+          <ul className="customize-list">
+            {group.map((b, i) => (
+              <Row
+                key={b.id}
+                label={BLOCK_LABELS[b.id]}
+                hidden={b.hidden}
+                size={b.size}
+                canHide={visibleCount > 1}
+                canUp={i > 0}
+                canDown={i < group.length - 1}
+                otherSide={side === 'left' ? 'right' : 'left'}
+                onUp={() => onChange((c) => moveBlock(kind, c, b.id, -1))}
+                onDown={() => onChange((c) => moveBlock(kind, c, b.id, 1))}
+                onSide={() => onChange((c) => moveBlockToSide(c, b.id, side === 'left' ? 'right' : 'left'))}
+                onHidden={(h) => onChange((c) => setBlockHidden(kind, c, b.id, h))}
+                onSize={(s) => onChange((c) => setBlockSize(c, b.id, s))}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section className="customize-bar" role="region" aria-label="Customize layout">
+      <div className="customize-bar__head">
+        <strong>Customize {kind === 'classic' ? 'Beyond Classic' : 'Unified Command'}</strong>
+        <span className="forge-muted text-sm">Drag the column edges, or use the buttons. Nothing is saved until you press Done.</span>
+        <span className="customize-bar__spacer" />
+        {kind === 'classic' ? (
+          <div className="customize-choice" role="group" aria-label="Top stats strip">
+            <span className="text-sm">Top strip</span>
+            {STRIP_MODES.map((m) => (
+              <button key={m} type="button" className={`pill ${config.strip === m ? 'active' : ''}`} aria-pressed={config.strip === m} onClick={() => onChange((c) => setStrip(c, m))}>
+                {STRIP_LABEL[m]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="customize-choice" role="group" aria-label="Left rail">
+            <span className="text-sm">Left rail</span>
+            {RAIL_MODES.map((m) => (
+              <button key={m} type="button" className={`pill ${config.rail === m ? 'active' : ''}`} aria-pressed={config.rail === m} onClick={() => onChange((c) => setRail(c, m))}>
+                {RAIL_LABEL[m]}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" className="btn" onClick={onReset} title="Back to this layout's defaults (Cancel still undoes it)">Reset</button>
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-primary" onClick={onDone}>Done</button>
+      </div>
+      <div className="customize-bar__groups">
+        {blockGroup('left')}
+        {blockGroup('right')}
+        <div className="customize-group" role="group" aria-label="Centre sections">
+          <h3 className="customize-group__title">{kind === 'classic' ? 'Centre tabs' : 'Centre sections'}</h3>
+          <ul className="customize-list">
+            {config.center.map((c, i) => (
+              <Row
+                key={c.id}
+                label={CENTER_LABELS[c.id]}
+                hidden={c.hidden}
+                size={c.size}
+                canHide={centerVisible > 1}
+                canUp={i > 0}
+                canDown={i < config.center.length - 1}
+                onUp={() => onChange((cfg) => moveCenter(cfg, c.id, -1))}
+                onDown={() => onChange((cfg) => moveCenter(cfg, c.id, 1))}
+                onHidden={(h) => onChange((cfg) => setCenterHidden(cfg, c.id, h))}
+                onSize={(s) => onChange((cfg) => setCenterSize(cfg, c.id, s))}
+              />
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}

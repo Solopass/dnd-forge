@@ -17,6 +17,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
     setThemeStudioOpen,
     modularMode,
     isEditingLayout,
+    columns,
     setIsEditingLayout,
     setLevelUpOpen,
     setCharManagerOpen,
@@ -245,39 +246,20 @@ export function TopBar({ store, ui }: AppSectionProps) {
             <option value="modular">Layout: Modular Grid</option>
           </select>
         )}
-        {isPlayerRole && (
-          <div className="mode-switcher mode-switcher--layout" role="group" aria-label="Interface layout mode">
-            <button
-              type="button"
-              className={`mode-switcher-btn ${!modularMode && uiMode === 'classic' ? 'active' : ''}`}
-              aria-pressed={!modularMode && uiMode === 'classic'}
-              onClick={() => {
-                setModularEnabled(false);
-                setUiMode('classic');
-              }}
-            >
-              Beyond Classic
-            </button>
-            <button
-              type="button"
-              className={`mode-switcher-btn ${!modularMode && uiMode === 'unified' ? 'active' : ''}`}
-              aria-pressed={!modularMode && uiMode === 'unified'}
-              onClick={() => {
-                setModularEnabled(false);
-                setUiMode('unified');
-              }}
-            >
-              Unified Command
-            </button>
-            <button
-              type="button"
-              className={`mode-switcher-btn ${modularMode ? 'active' : ''}`}
-              aria-pressed={modularMode}
-              onClick={() => setModularEnabled(true)}
-            >
-              Modular Grid
-            </button>
-          </div>
+        {isPlayerRole && (modularMode || columns.canCustomize) && (
+          <button
+            type="button"
+            className={`btn topbar-customize ${modularMode ? (isEditingLayout ? 'active' : '') : columns.editing ? 'active' : ''}`}
+            aria-pressed={modularMode ? isEditingLayout : columns.editing}
+            title={modularMode ? 'Reorder, resize, hide, or restore workspace blocks' : 'Resize columns, move, hide and resize blocks'}
+            onClick={() => {
+              if (modularMode) setIsEditingLayout((v) => !v);
+              else if (columns.editing) columns.done();
+              else columns.start();
+            }}
+          >
+            {modularMode ? (isEditingLayout ? 'Done editing' : 'Customize') : columns.editing ? 'Customizing…' : 'Customize'}
+          </button>
         )}
       </div>
 

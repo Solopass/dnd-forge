@@ -16,7 +16,15 @@ import { SpellsBlock } from './sheet/SpellsBlock';
 import { ActionListBlock } from './sheet/ActionListBlock';
 import { FeaturesBlock } from './sheet/FeaturesBlock';
 
+import type { BlockSize, CenterSectionId } from '../types/column-layout';
+import { CENTER_IDS, CENTER_LABELS } from '../engine/column-layout';
+
 export { useButtonName } from './sheet/action-list';
+
+const DEFAULT_SECTIONS: Record<UiMode, ReadonlyArray<{ id: CenterSectionId; size?: BlockSize }>> = {
+  classic: CENTER_IDS.classic.map((id) => ({ id })),
+  unified: CENTER_IDS.unified.map((id) => ({ id })),
+};
 
 export interface ActionEconomyBoardProps {
   sheet: ResolvedCharacterSheet;
@@ -65,6 +73,8 @@ export interface ActionEconomyBoardProps {
   concentrationNode?: ReactNode;
   /** Classic: the "Actions & Sheet / Active Battlemap / Auto" pills, drawn beside the section tabs (they wrap below when there is no room). */
   stageNode?: ReactNode;
+  /** The centre sections to show, in order (from the column layout). Default: all of them in the usual order. */
+  centerSections?: ReadonlyArray<{ id: CenterSectionId; size?: BlockSize }>;
 }
 
 /** The centre column of Classic and Unified: a composition of the shared sheet blocks (`./sheet/`). */
@@ -108,10 +118,135 @@ export function ActionEconomyBoard({
   macroNode,
   concentrationNode,
   stageNode,
+  centerSections,
 }: ActionEconomyBoardProps) {
-  const [beyondTab, setBeyondTab] = useState<'actions' | 'spells' | 'inventory' | 'features' | 'description' | 'companions'>('actions');
+  const [chosenTab, setBeyondTab] = useState<CenterSectionId>('actions');
   const list = useActionListState(sheet.id, onLog);
   const featsToChoose = countFeatsToChoose(rawChar?.items ?? [], rawChar?.featChoices);
+
+  const sections = centerSections ?? DEFAULT_SECTIONS[layoutVariant];
+  const sizeOf = (id: CenterSectionId) => sections.find((s) => s.id === id)?.size ?? 'normal';
+  // a tab that was hidden in Customize falls back to the first one that is left
+  const beyondTab: CenterSectionId = sections.some((s) => s.id === chosenTab) ? chosenTab : (sections[0]?.id ?? 'actions');
+  /** Small / Large sections get a wrapper that carries the zoom; Normal adds nothing to the page. */
+  const sized = (id: CenterSectionId, node: ReactNode) =>
+    sizeOf(id) === 'normal' ? node : (
+      <div key={id} className="center-section" data-block-size={sizeOf(id)}>
+        {node}
+      </div>
+    );
+
+  const toolbar = (
+    <ActionToolbarBlock
+      sheet={sheet}
+      rawChar={rawChar}
+      list={list}
+      layoutVariant={layoutVariant}
+      rollMode={rollMode}
+      onChangeRollMode={onChangeRollMode}
+      activeBuffs={activeBuffs}
+      activeEffects={activeEffects}
+      flankingRule={flankingRule}
+      onToggleBuff={onToggleBuff}
+      activeRiders={activeRiders}
+      onToggleRider={onToggleRider}
+      onToggleSpellEffect={onToggleSpellEffect}
+      onSpendRider={onSpendRider}
+      onDash={onDash}
+      onOpenCompendium={onOpenCompendium}
+      concentrationNode={concentrationNode}
+      macroNode={macroNode}
+    />
+  );
+  const actionList = (
+    <ActionListBlock
+      sheet={sheet}
+      list={list}
+      onTriggerActivity={onTriggerActivity}
+      onRollInlineExpression={onRollInlineExpression}
+      onInspectItem={onInspectItem}
+    />
+  );
+
+  const tabIcons: Record<CenterSectionId, ReactNode> = {
+    actions: <SwordsIcon size={13} />,
+    spells: <SparklesIcon size={13} />,
+    inventory: <BackpackIcon size={13} />,
+    features: <ScrollIcon size={13} />,
+    description: <BookIcon size={13} />,
+    companions: <HeartIcon size={13} />,
+  };
+
+  const classicBody = (): ReactNode => {
+    switch (beyondTab) {
+      case 'actions':
+        return (
+          <>
+            {toolbar}
+            {actionList}
+          </>
+        );
+      case 'spells':
+        return (
+          <>
+            {toolbar}
+            <SpellsBlock
+              sheet={sheet}
+              rawChar={rawChar}
+              list={list}
+              onTriggerActivity={onTriggerActivity}
+              onRollInlineExpression={onRollInlineExpression}
+              onTogglePrepared={onTogglePrepared}
+              onAdjustResource={onAdjustResource}
+              onInspectItem={onInspectItem}
+              onOpenCompendium={onOpenCompendium}
+            />
+          </>
+        );
+      case 'inventory':
+        return rawChar ? (
+          <section className="card forge-stack">
+            <InventoryHub
+              mode="both"
+              characterName={rawChar.name}
+              items={rawChar.items}
+              currency={rawChar.currency}
+              attunementCount={sheet.attunementCount}
+              carry={sheet.carry}
+              carryBreakdown={sheet.breakdowns['carry.capacity']}
+              campaign={campaign ?? null}
+              onToggleEquipped={onToggleEquipped ?? (() => {})}
+              onToggleAttuned={onToggleAttuned ?? (() => {})}
+              onUpdateQuantity={onUpdateQuantity ?? (() => {})}
+              onUpdateContainer={onUpdateContainer}
+              onUpdateCurrency={onUpdateCurrency}
+              onSimplifyCurrency={onSimplifyCurrency}
+              onDepositToPartyStash={onDepositToPartyStash}
+              onClaimPartyStashItem={onClaimPartyStashItem}
+              onAddPartyStashItem={onAddPartyStashItem}
+              onOpenGearDrawer={onOpenGearDrawer}
+              onInspectItem={onInspectItem}
+              onOpenCompendium={onOpenCompendium}
+            />
+          </section>
+        ) : null;
+      case 'features':
+        return (
+          <FeaturesBlock
+            sheet={sheet}
+            rawChar={rawChar}
+            onRollCheck={onRollCheck}
+            onRollInlineExpression={onRollInlineExpression}
+            onInspectItem={onInspectItem}
+            onOpenBuilderDrawer={onOpenBuilderDrawer}
+          />
+        );
+      case 'description':
+        return descriptionNode;
+      case 'companions':
+        return companionsNode;
+    }
+  };
 
   return (
     <main className="pane" aria-label="Action Economy Dashboard">
@@ -123,16 +258,7 @@ export function ActionEconomyBoard({
           aria-label="Character sheet sections"
           onKeyDown={(e) => handleRovingKeys(e, '[role="tab"]', { activate: true })}
         >
-          {(
-            [
-              ['actions', 'Actions', <SwordsIcon key="i-a" size={13} />],
-              ['spells', 'Spells', <SparklesIcon key="i-s" size={13} />],
-              ['inventory', 'Inventory', <BackpackIcon key="i-i" size={13} />],
-              ['features', 'Features & Notes', <ScrollIcon key="i-f" size={13} />],
-              ['description', 'Description', <BookIcon key="i-d" size={13} />],
-              ['companions', 'Companions', <HeartIcon key="i-c" size={13} />],
-            ] as const
-          ).map(([key, label, icon]) => (
+          {sections.map(({ id: key }) => (
             <button
               key={key}
               type="button"
@@ -142,8 +268,8 @@ export function ActionEconomyBoard({
               className={`beyond-tab ${beyondTab === key ? 'active' : ''}`}
               onClick={() => setBeyondTab(key)}
             >
-              {icon}
-              <span>{label}</span>
+              {tabIcons[key]}
+              <span>{CENTER_LABELS[key]}</span>
               {key === 'features' && featsToChoose > 0 && (
                 <span className="badge badge--warn" data-testid="feats-to-choose" title={`${featsToChoose} to choose`}>{featsToChoose}<span className="beyond-tab__words"> to choose</span></span>
               )}
@@ -154,106 +280,39 @@ export function ActionEconomyBoard({
         </div>
       )}
 
-      {(layoutVariant === 'unified' || beyondTab === 'actions' || beyondTab === 'spells') && (
-        <ActionToolbarBlock
-          sheet={sheet}
-          rawChar={rawChar}
-          list={list}
-          layoutVariant={layoutVariant}
-          rollMode={rollMode}
-          onChangeRollMode={onChangeRollMode}
-          activeBuffs={activeBuffs}
-          activeEffects={activeEffects}
-          flankingRule={flankingRule}
-          onToggleBuff={onToggleBuff}
-          activeRiders={activeRiders}
-          onToggleRider={onToggleRider}
-          onToggleSpellEffect={onToggleSpellEffect}
-          onSpendRider={onSpendRider}
-          onDash={onDash}
-          onOpenCompendium={onOpenCompendium}
-          concentrationNode={concentrationNode}
-          macroNode={macroNode}
-        />
-      )}
+      {layoutVariant === 'classic' && sized(beyondTab, classicBody())}
 
-      {layoutVariant === 'classic' && beyondTab === 'spells' && (
-        <SpellsBlock
-          sheet={sheet}
-          rawChar={rawChar}
-          list={list}
-          onTriggerActivity={onTriggerActivity}
-          onRollInlineExpression={onRollInlineExpression}
-          onTogglePrepared={onTogglePrepared}
-          onAdjustResource={onAdjustResource}
-          onInspectItem={onInspectItem}
-          onOpenCompendium={onOpenCompendium}
-        />
-      )}
-
-      {layoutVariant === 'classic' && beyondTab === 'inventory' && rawChar && (
-        <section className="card forge-stack">
-          <InventoryHub
-            mode="both"
-            characterName={rawChar.name}
-            items={rawChar.items}
-            currency={rawChar.currency}
-            attunementCount={sheet.attunementCount}
-            carry={sheet.carry}
-            carryBreakdown={sheet.breakdowns['carry.capacity']}
-            campaign={campaign ?? null}
-            onToggleEquipped={onToggleEquipped ?? (() => {})}
-            onToggleAttuned={onToggleAttuned ?? (() => {})}
-            onUpdateQuantity={onUpdateQuantity ?? (() => {})}
-            onUpdateContainer={onUpdateContainer}
-            onUpdateCurrency={onUpdateCurrency}
-            onSimplifyCurrency={onSimplifyCurrency}
-            onDepositToPartyStash={onDepositToPartyStash}
-            onClaimPartyStashItem={onClaimPartyStashItem}
-            onAddPartyStashItem={onAddPartyStashItem}
-            onOpenGearDrawer={onOpenGearDrawer}
-            onInspectItem={onInspectItem}
-            onOpenCompendium={onOpenCompendium}
-          />
-        </section>
-      )}
-
-      {layoutVariant === 'classic' && beyondTab === 'features' && (
-        <FeaturesBlock
-          sheet={sheet}
-          rawChar={rawChar}
-          onRollCheck={onRollCheck}
-          onRollInlineExpression={onRollInlineExpression}
-          onInspectItem={onInspectItem}
-          onOpenBuilderDrawer={onOpenBuilderDrawer}
-        />
-      )}
-
-      {layoutVariant === 'classic' && beyondTab === 'description' && descriptionNode}
-      {layoutVariant === 'classic' && beyondTab === 'companions' && companionsNode}
-
-      {(layoutVariant === 'unified' || beyondTab === 'actions') && (
-        <ActionListBlock
-          sheet={sheet}
-          list={list}
-          onTriggerActivity={onTriggerActivity}
-          onRollInlineExpression={onRollInlineExpression}
-          onInspectItem={onInspectItem}
-        />
-      )}
-
-      {layoutVariant === 'unified' && companionsNode && (
-        <details className="card unified-extra">
-          <summary className="forge-section-label clickable">COMPANIONS &amp; FAMILIARS</summary>
-          {companionsNode}
-        </details>
-      )}
-      {layoutVariant === 'unified' && descriptionNode && (
-        <details className="card unified-extra">
-          <summary className="forge-section-label clickable">DESCRIPTION</summary>
-          {descriptionNode}
-        </details>
-      )}
+      {layoutVariant === 'unified' &&
+        sections.map(({ id }) => {
+          if (id === 'actions') {
+            return sized(
+              id,
+              <>
+                {toolbar}
+                {actionList}
+              </>
+            );
+          }
+          if (id === 'companions' && companionsNode) {
+            return sized(
+              id,
+              <details key={id} className="card unified-extra">
+                <summary className="forge-section-label clickable">COMPANIONS &amp; FAMILIARS</summary>
+                {companionsNode}
+              </details>
+            );
+          }
+          if (id === 'description' && descriptionNode) {
+            return sized(
+              id,
+              <details key={id} className="card unified-extra">
+                <summary className="forge-section-label clickable">DESCRIPTION</summary>
+                {descriptionNode}
+              </details>
+            );
+          }
+          return null;
+        })}
     </main>
   );
 }

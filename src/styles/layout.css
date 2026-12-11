@@ -288,7 +288,7 @@
 
 .unified-main-with-combat {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(305px, 365px);
+  grid-template-columns: minmax(0, 1fr) var(--col-right, minmax(305px, 365px));
   gap: 1px;
   background: var(--border-subtle);
   overflow: hidden;
@@ -297,7 +297,7 @@
 
 .unified-sheet-split {
   display: grid;
-  grid-template-columns: minmax(280px, 330px) minmax(340px, 1fr);
+  grid-template-columns: var(--col-left, minmax(280px, 330px)) minmax(340px, 1fr);
   gap: 1px;
   background: var(--border-subtle);
   overflow: hidden;
@@ -306,16 +306,13 @@
 
 .workspace-grid {
   display: grid;
-  grid-template-columns: minmax(290px, 335px) minmax(340px, 1fr) minmax(310px, 375px);
+  grid-template-columns: var(--col-left, minmax(290px, 335px)) minmax(340px, 1fr) var(--col-right, minmax(310px, 375px));
   gap: 1px;
   background: var(--border-subtle);
   overflow: hidden;
   min-height: 0;
 }
 
-.workspace-grid.classic-no-combat {
-  grid-template-columns: minmax(300px, 350px) minmax(420px, 1fr);
-}
 
 /* Desktop: keep the header on one row (the 1080px query below stacks it). When the three groups do not fit, the last one
    drops to a second row: they must never lie on top of each other. */
@@ -2243,29 +2240,15 @@ h1.topbar-brand-badge {
   }
 }
 
-/* Layout switch: pills on wide screens, one select at <= 1700px so the header stays on one row. */
+/* Layout switch: one select at every width (it replaced the pills), with the Customize button beside it. */
 .topbar-layout-select {
-  display: none;
+  display: inline-block;
   inline-size: auto;
-  max-inline-size: 220px;
+  max-inline-size: 200px;
 }
-
-@media (max-width: 1700px) {
-  .topbar-layout-select {
-    display: inline-block;
-  }
-
-  .mode-switcher--layout {
-    display: none;
-  }
-
-  .topbar-brand select {
-    inline-size: 150px;
-  }
-
-  .topbar-layout-select {
-    max-inline-size: 150px;
-  }
+.topbar-customize.active {
+  background: var(--accent-brand);
+  color: #ffffff;
 }
 
 /* Sheet blocks inside a Modular widget: the widget frame is the card, so a block's own card goes flat. */
@@ -2301,4 +2284,211 @@ h1.topbar-brand-badge {
 @media (min-width: 1081px) and (max-width: 1439px) {
   .beyond-tab { padding-inline: 5px; font-size: 11px; gap: 0; }
   .beyond-tab svg, .beyond-tab__words { display: none; }
+}
+
+/* ============================================================================
+   CUSTOMIZE MODE (Beyond Classic and Unified Command): column shapes, edges, blocks, the edit bar
+   ============================================================================ */
+
+/* Which columns exist (data-cols): sheet blocks on the left, the centre, a right column (combat panel or moved blocks).
+   Desktop only: at 1080 px and narrower the sheet is one column at a time and ignores widths and sides. */
+@media (min-width: 1081px) {
+  .workspace-grid[data-cols="lc"] {
+    grid-template-columns: var(--col-left, minmax(300px, 350px)) minmax(420px, 1fr);
+  }
+  .workspace-grid[data-cols="cr"] {
+    grid-template-columns: minmax(340px, 1fr) var(--col-right, minmax(310px, 375px));
+  }
+  .workspace-grid[data-cols="c"],
+  .unified-sheet-split[data-cols="c"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .unified-shell--icons {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+}
+
+.workspace-grid,
+.unified-sheet-split,
+.unified-main-with-combat {
+  position: relative;
+}
+
+/* Sheet blocks moved to the right: above the combat panel, with their own scroll when tall */
+.right-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.right-column__blocks {
+  flex: 0 1 auto;
+  max-height: 55%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.right-column__blocks > aside {
+  overflow: visible;
+}
+.right-column > .right-slot {
+  flex: 1 1 0;
+}
+
+/* Unified left rail, icons only */
+.unified-rail-btn__label,
+.unified-rail-btn__badge {
+  white-space: nowrap;
+}
+.unified-rail-rule {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 4px 0;
+}
+.unified-shell--icons .unified-rail-btn__label,
+.unified-shell--icons .unified-rail-btn__badge {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.unified-shell--icons .unified-rail-btn {
+  justify-content: center;
+  padding-inline: 4px;
+}
+
+/* Classic with the top strip hidden: the three buttons it carried stay on a thin row */
+.beyond-tools-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Per-block size: Small / Large are CSS zoom, like the sheet size setting. Never on touch screens (44 px targets). */
+@media (pointer: fine) {
+  [data-block-size="small"] {
+    zoom: 0.88;
+  }
+  [data-block-size="large"] {
+    zoom: 1.15;
+  }
+  .right-column__blocks > aside {
+    zoom: var(--ui-size, 1);
+  }
+}
+.center-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Column edges (drag handles) */
+.column-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inline-size: 8px;
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.column-edge::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 3px;
+  background: var(--accent-brand);
+  opacity: 0.55;
+}
+.column-edge:hover::after,
+.column-edge:focus-visible::after {
+  opacity: 1;
+  inset-inline: 2px;
+}
+
+/* The edit bar */
+.customize-bar {
+  background: var(--bg-surface);
+  border-bottom: 2px solid var(--accent-brand);
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+.customize-bar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.customize-bar__spacer {
+  flex: 1 1 auto;
+}
+.customize-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.customize-bar__groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.customize-group__title {
+  margin: 0 0 3px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.customize-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.customize-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.customize-row--hidden .customize-row__name {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.customize-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.customize-btn {
+  padding: 1px 6px;
+  min-height: 22px;
+  font-size: 12px;
+}
+.customize-size {
+  inline-size: auto;
+  min-height: 22px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+/* the edge sits in the grid in plain pixels, not inside the zoom of the sheet size setting */
+.unified-sheet-split > .column-edge {
+  zoom: 1;
 }

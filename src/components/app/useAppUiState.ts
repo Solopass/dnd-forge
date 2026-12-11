@@ -3,6 +3,7 @@ import { readConsoleSize, saveConsoleSize, type ConsoleSize } from '../../lib/co
 import type { DmHubTab } from '../DmHubModal';
 import { CUSTOM_REPO_THEMES } from '../../engine/custom-content-loader';
 import { readStoredLayout, saveStoredLayout } from '../../engine/layout-engine';
+import { useColumnLayout } from './useColumnLayout';
 import {
   applyThemeToDocument,
   BUILTIN_THEMES,
@@ -135,6 +136,7 @@ export function useAppUiState(store: SheetStore) {
     setInspectedPcId(characterId);
   };
   const effectivePlayerView = isPlayerRole ? true : playerView;
+  const columns = useColumnLayout({ kind: uiMode === 'unified' ? 'unified' : 'classic', active: isPlayerRole && !modularMode, appendLog: store.appendLog });
   const isCombatActive = store.encounter.combatants.length > 1 || store.encounter.round > 1;
   const showCenterBattlemap =
     centerStage === 'battlemap' || (centerStage === 'auto' && isCombatActive);
@@ -388,6 +390,7 @@ export function useAppUiState(store: SheetStore) {
     handleExportActiveCharacter,
     handleExport,
     shellClass,
+    columns,
     charLevel,
     classSummary,
     inspectedItem,

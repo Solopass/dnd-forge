@@ -17,6 +17,7 @@ import { ClassicLayout } from './components/app/layouts/ClassicLayout';
 import { UnifiedLayout } from './components/app/layouts/UnifiedLayout';
 import { FeatChoicesProvider } from './components/FeatChoicesContext';
 import { SheetRefreshProvider } from './components/SheetRefreshContext';
+import { CustomizeBar } from './components/app/CustomizeBar';
 
 export function App() {
   const store = useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER);
@@ -27,12 +28,23 @@ export function App() {
   return (
     <SheetRefreshProvider updates={store.sheetItemUpdates} refresh={store.refreshSheetItems}>
     <FeatChoicesProvider open={ui.setFeatChoicesFor}>
-    <div className={shellClass}>
+    <div className={shellClass} data-strip={isPlayerRole && !modularMode && uiMode === 'classic' ? ui.columns.config.strip : undefined}>
       <TopBar store={store} ui={ui} />
 
       <AppBanners store={store} ui={ui} />
 
       {panels.turnStripNode}
+
+      {ui.columns.editing && (
+        <CustomizeBar
+          kind={ui.columns.kind}
+          config={ui.columns.config}
+          onChange={ui.columns.update}
+          onDone={ui.columns.done}
+          onCancel={ui.columns.cancel}
+          onReset={ui.columns.reset}
+        />
+      )}
 
       {!isPlayerRole ? (
         <DmLayout store={store} ui={ui} panels={panels} />

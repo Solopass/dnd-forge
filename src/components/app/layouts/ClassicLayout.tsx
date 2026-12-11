@@ -1,4 +1,6 @@
-import { Suspense, cloneElement, isValidElement } from 'react';
+import { Suspense, cloneElement, isValidElement, useRef } from 'react';
+import { columnShape, resizeColumn } from '../../../engine/column-layout';
+import { ColumnEdge, RightColumn, columnVars, useEdgeTarget } from '../ColumnLayout';
 import type { ReactElement, ReactNode } from 'react';
 import { BattlemapModal } from '../lazy';
 import type { AppLayoutProps } from '../types';
@@ -17,10 +19,18 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
   } = ui;
   const {
     vitalsNode,
+    vitalsRightNode,
     actionBoardNode,
     rightSlotNode,
     sharedBattlemapProps,
   } = panels;
+  const { columns } = ui;
+  const cfg = columns.config;
+  const flat = columns.narrow;
+  const shape = columnShape('classic', cfg, { combatRail: showClassicCombat, flat });
+  const gridRef = useRef<HTMLDivElement>(null);
+  const findLeft = useEdgeTarget(gridRef, 'aside[aria-label="Character Vitals"]');
+  const findRight = useEdgeTarget(gridRef, '.right-column, .right-slot');
   // the stage pills ride in the board's tab row (they wrap below the tabs when there is no room)
   const stageNode = (
     <div className="pill-row beyond-stage">
@@ -82,8 +92,11 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
       </div>
 
       <div
-        className={`workspace-grid ${!showClassicCombat ? 'classic-no-combat' : ''}`}
+        ref={gridRef}
+        className="workspace-grid"
         data-active-tab={mobileTab}
+        data-cols={shape}
+        style={columnVars(cfg, flat)}
       >
         {vitalsNode}
         <div className="pane center-stage-pane" style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, gap: 10, padding: '10px 12px' }}>
@@ -106,7 +119,15 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
             boardWithStage
           )}
         </div>
-        {showClassicCombat && rightSlotNode}
+        {shape.endsWith('r') && (
+          <RightColumn blocksNode={vitalsRightNode} combatNode={showClassicCombat ? rightSlotNode : null} />
+        )}
+        {columns.editing && !flat && shape.startsWith('l') && (
+          <ColumnEdge side="left" containerRef={gridRef} findTarget={findLeft} onResize={(px) => columns.update((c) => resizeColumn(c, 'left', px))} onReset={() => columns.update((c) => resizeColumn(c, 'left', null))} />
+        )}
+        {columns.editing && !flat && shape.endsWith('r') && (
+          <ColumnEdge side="right" containerRef={gridRef} findTarget={findRight} onResize={(px) => columns.update((c) => resizeColumn(c, 'right', px))} onReset={() => columns.update((c) => resizeColumn(c, 'right', null))} />
+        )}
       </div>
     </>
   );

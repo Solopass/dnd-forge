@@ -4,6 +4,7 @@ import { classButtonsFor } from '../../engine/class-buttons';
 import { activeSpellEffectNotes } from '../../engine/spell-effects';
 import { makePrintRequest } from '../../engine/print-model';
 import { isHiddenPseudoPack } from '../../engine/table-tools';
+import { defaultColumnLayout, visibleBlocks, visibleCenter } from '../../engine/column-layout';
 import { VitalsColumn, type VitalsColumnProps } from '../VitalsColumn';
 import { ActionEconomyBoard } from '../ActionEconomyBoard';
 import { HpBlock } from '../sheet/HpBlock';
@@ -95,9 +96,33 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onUpdateSpeeds: store.updateSpeeds,
     onRollCheck: store.rollCheck,
   };
-  const vitalsNode = (
-    <VitalsColumn {...vitalsProps} layoutVariant={uiMode} identityInStrip={isPlayerRole && !modularMode && uiMode === 'classic'} />
-  );
+  const colKind = uiMode === 'unified' ? 'unified' : 'classic';
+  const colConfig = isPlayerRole && !modularMode ? ui.columns.config : defaultColumnLayout(colKind);
+  const colFlat = ui.columns.narrow;
+  const stripHidden = colKind === 'classic' && colConfig.strip === 'hidden';
+  const blockEntries = (side: 'left' | 'right') => visibleBlocks(colKind, colConfig, side, colFlat).map((b) => ({ id: b.id, size: b.size }));
+  const leftBlocks = blockEntries('left');
+  const rightBlocks = blockEntries('right');
+  const vitalsNode =
+    leftBlocks.length > 0 ? (
+      <VitalsColumn
+        {...vitalsProps}
+        layoutVariant={uiMode}
+        blocks={leftBlocks}
+        identityInStrip={isPlayerRole && !modularMode && uiMode === 'classic' && !stripHidden}
+      />
+    ) : null;
+  /** Sheet blocks the player moved to the right-hand column (drawn above the combat panel). */
+  const vitalsRightNode =
+    rightBlocks.length > 0 ? (
+      <VitalsColumn
+        {...vitalsProps}
+        layoutVariant={uiMode}
+        blocks={rightBlocks}
+        ariaLabel="Sheet blocks, right column"
+        identityInStrip={isPlayerRole && !modularMode && uiMode === 'classic' && !stripHidden}
+      />
+    ) : null;
 
   const descriptionNode = (
     <CharacterDescriptionPanel
@@ -161,6 +186,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   );
 
   const boardProps: SheetBoardProps = {
+    centerSections: visibleCenter(colConfig),
     macroNode,
     concentrationNode: concentrationChipNode,
     descriptionNode,
@@ -513,6 +539,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     triggerActivity,
     rollCheck: store.rollCheck,
     vitalsNode,
+    vitalsRightNode,
     descriptionNode,
     companionsNode,
     concentrationChipNode,

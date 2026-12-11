@@ -61,7 +61,7 @@ describe('App layouts render', () => {
     const { container } = await renderApp({ role: 'player', uiMode: 'classic', modular: true }, async () => {
       await waitFor(() => expect(document.querySelector('.modular-shell')).not.toBeNull());
     });
-    expect(screen.getByRole('button', { name: 'Modular Grid' }).getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText('Interface layout') as HTMLSelectElement).value).toBe('modular');
     expect(normalize(container.innerHTML)).toMatchSnapshot();
   });
 

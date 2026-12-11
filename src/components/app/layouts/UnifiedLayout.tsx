@@ -1,6 +1,8 @@
-import { Suspense } from 'react';
-import { BackpackIcon, MapIcon, SwordsIcon } from '../../Icons';
+import { Suspense, useRef } from 'react';
+import { resizeColumn } from '../../../engine/column-layout';
+import { BackpackIcon, BookIcon, DiceIcon, MapIcon, SettingsIcon, SwordsIcon } from '../../Icons';
 import { BattlemapModal } from '../lazy';
+import { ColumnEdge, RightColumn, columnVars, useEdgeTarget } from '../ColumnLayout';
 import type { AppLayoutProps } from '../types';
 
 export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
@@ -15,56 +17,68 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
     effectivePlayerView,
     isCombatActive,
     charLevel,
+    columns,
   } = ui;
   const {
     vitalsNode,
+    vitalsRightNode,
     actionBoardNode,
     rightSlotNode,
     sheetBlocks,
     sharedBattlemapProps,
   } = panels;
+  const cfg = columns.config;
+  const flat = columns.narrow;
+  const icons = cfg.rail === 'icons' && !flat;
+  const splitRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const findLeft = useEdgeTarget(splitRef, 'aside[aria-label="Character Vitals"]');
+  const findRight = useEdgeTarget(mainRef, '.right-column, .right-slot');
+  const onSheet = unifiedView === 'sheet';
   return (
-    <div className="unified-shell">
+    <div className={`unified-shell ${icons ? 'unified-shell--icons' : ''}`} style={columnVars(cfg, flat)}>
       <nav className="unified-rail" aria-label="Unified workspace navigation">
         <button
           type="button"
           className={`unified-rail-btn ${unifiedView === 'sheet' ? 'active' : ''}`}
           aria-label="Play Sheet"
+          title="Play Sheet"
           aria-current={unifiedView === 'sheet' ? 'page' : undefined}
           onClick={() => setUnifiedView('sheet')}
         >
-          <span className="forge-row gap-2"><SwordsIcon size={14} /> Play Sheet</span>
-          <span className="badge">Lvl {charLevel}</span>
+          <span className="forge-row gap-2"><SwordsIcon size={14} /> <span className="unified-rail-btn__label">Play Sheet</span></span>
+          <span className="badge unified-rail-btn__badge">Lvl {charLevel}</span>
         </button>
         <button
           type="button"
           className={`unified-rail-btn ${unifiedView === 'vtt' ? 'active' : ''}`}
           aria-label="Tactical VTT"
+          title="Tactical VTT"
           aria-current={unifiedView === 'vtt' ? 'page' : undefined}
           onClick={() => setUnifiedView('vtt')}
         >
-          <span className="forge-row gap-2"><MapIcon size={14} /> Tactical VTT</span>
-          <span className="badge">{isCombatActive ? `Live R${store.encounter.round}` : `Rnd ${store.encounter.round}`}</span>
+          <span className="forge-row gap-2"><MapIcon size={14} /> <span className="unified-rail-btn__label">Tactical VTT</span></span>
+          <span className="badge unified-rail-btn__badge">{isCombatActive ? `Live R${store.encounter.round}` : `Rnd ${store.encounter.round}`}</span>
         </button>
-            <hr style={{ width: '100%', border: 0, borderTop: '1px solid var(--border-subtle)', margin: '4px 0' }} />
-            <button type="button" className="unified-rail-btn" onClick={() => setBuilderOpen(true)}>
-              <span>Build &amp; Stats</span>
-            </button>
-            <button type="button" className="unified-rail-btn" onClick={() => setGearOpen(true)}>
-              <span className="forge-row gap-2"><BackpackIcon size={14} /> Gear &amp; Spells</span>
-              <span className="badge">{store.resolvedSheet.attunementCount}/3</span>
-            </button>
+        <hr className="unified-rail-rule" />
+        <button type="button" className="unified-rail-btn" title="Build & Stats" aria-label="Build & Stats" onClick={() => setBuilderOpen(true)}>
+          <span className="forge-row gap-2"><SettingsIcon size={14} /> <span className="unified-rail-btn__label">Build &amp; Stats</span></span>
+        </button>
+        <button type="button" className="unified-rail-btn" title="Gear & Spells" aria-label="Gear & Spells" onClick={() => setGearOpen(true)}>
+          <span className="forge-row gap-2"><BackpackIcon size={14} /> <span className="unified-rail-btn__label">Gear &amp; Spells</span></span>
+          <span className="badge unified-rail-btn__badge">{store.resolvedSheet.attunementCount}/3</span>
+        </button>
         {!isPlayerRole && (
-          <button type="button" className="unified-rail-btn" onClick={() => setEncounterBuilderOpen(true)}>
-            <span>Encounter Forge</span>
+          <button type="button" className="unified-rail-btn" title="Encounter Forge" aria-label="Encounter Forge" onClick={() => setEncounterBuilderOpen(true)}>
+            <span className="forge-row gap-2"><DiceIcon size={14} /> <span className="unified-rail-btn__label">Encounter Forge</span></span>
           </button>
         )}
-        <button type="button" className="unified-rail-btn" onClick={() => setPaletteOpen(true)}>
-          <span>Compendium</span>
+        <button type="button" className="unified-rail-btn" title="Compendium" aria-label="Compendium" onClick={() => setPaletteOpen(true)}>
+          <span className="forge-row gap-2"><BookIcon size={14} /> <span className="unified-rail-btn__label">Compendium</span></span>
         </button>
       </nav>
 
-      <div className="unified-main-with-combat">
+      <div className="unified-main-with-combat" ref={mainRef}>
         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, height: '100%', overflow: 'hidden' }}>
           {unifiedView !== 'sheet' && (
             <div
@@ -94,9 +108,12 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
             </div>
           )}
           {unifiedView === 'sheet' && (
-            <div className="unified-sheet-split" style={{ flex: 1, minHeight: 0 }}>
+            <div className="unified-sheet-split" ref={splitRef} data-cols={vitalsNode ? "lc" : "c"} style={{ flex: 1, minHeight: 0 }}>
               {vitalsNode}
               {actionBoardNode}
+              {columns.editing && !flat && vitalsNode && (
+                <ColumnEdge side="left" reserve={0} containerRef={splitRef} findTarget={findLeft} onResize={(px) => columns.update((c) => resizeColumn(c, "left", px))} onReset={() => columns.update((c) => resizeColumn(c, "left", null))} />
+              )}
             </div>
           )}
           {unifiedView === 'vtt' && (
@@ -117,7 +134,10 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
             </div>
           )}
         </div>
-        {rightSlotNode}
+        <RightColumn blocksNode={onSheet ? vitalsRightNode : null} combatNode={rightSlotNode} />
+        {columns.editing && !flat && (
+          <ColumnEdge side="right" reserve={300} containerRef={mainRef} findTarget={findRight} onResize={(px) => columns.update((c) => resizeColumn(c, "right", px))} onReset={() => columns.update((c) => resizeColumn(c, "right", null))} />
+        )}
       </div>
     </div>
   );

@@ -790,21 +790,21 @@ dialog.forge-dialog.forge-dialog-palette {
 /* Beyond Classic on a desktop with a mouse (any height): the hero header and the ability row shrink to thin
    lines so the actions list gets the room. Same DOM; phones and touch screens keep the roomy version. */
 @media (min-width: 900px) and (pointer: fine) {
-  .beyond-hero-banner { padding: 3px 12px; gap: 6px; flex-wrap: nowrap; }
-  .beyond-hero-banner .forge-row { flex-wrap: nowrap; gap: 4px; }
-  .beyond-hero-identity { gap: 8px; min-width: 0; }
-  .beyond-hero-identity > div { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-  .beyond-crest { width: 24px; height: 24px; font-size: 11px; }
-  .beyond-hero-name { font-size: 14px; }
-  .beyond-hero-banner .btn, .beyond-hero-banner .pill { min-height: 24px; padding: 2px 8px; font-size: 12px; }
-  .beyond-ability-bar { padding: 3px 12px; gap: 6px; flex-wrap: nowrap; align-items: center; }
-  .beyond-ability-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; flex: 1 1 auto; }
-  .ability-tile { flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 2px 5px; }
-  .ability-tile-head { width: auto; gap: 3px; }
-  .ability-tile-mod-btn { width: auto; font-size: 15px; min-height: 22px; padding: 0 2px; }
-  .ability-tile-save-btn { width: auto; min-height: 20px; padding: 0 4px; }
-  .beyond-combat-strip { flex-wrap: nowrap; gap: 4px; }
-  .beyond-stat-box { flex-direction: row; gap: 5px; padding: 2px 8px; min-width: 0; }
+  .app-shell:not([data-strip="big"]) .beyond-hero-banner { padding: 3px 12px; gap: 6px; flex-wrap: nowrap; }
+  .app-shell:not([data-strip="big"]) .beyond-hero-banner .forge-row { flex-wrap: nowrap; gap: 4px; }
+  .app-shell:not([data-strip="big"]) .beyond-hero-identity { gap: 8px; min-width: 0; }
+  .app-shell:not([data-strip="big"]) .beyond-hero-identity > div { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .app-shell:not([data-strip="big"]) .beyond-crest { width: 24px; height: 24px; font-size: 11px; }
+  .app-shell:not([data-strip="big"]) .beyond-hero-name { font-size: 14px; }
+  .app-shell:not([data-strip="big"]) .beyond-hero-banner .btn, .beyond-hero-banner .pill { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+  .app-shell:not([data-strip="big"]) .beyond-ability-bar { padding: 3px 12px; gap: 6px; flex-wrap: nowrap; align-items: center; }
+  .app-shell:not([data-strip="big"]) .beyond-ability-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; flex: 1 1 auto; }
+  .app-shell:not([data-strip="big"]) .ability-tile { flex-direction: row; align-items: center; justify-content: center; gap: 5px; padding: 2px 5px; }
+  .app-shell:not([data-strip="big"]) .ability-tile-head { width: auto; gap: 3px; }
+  .app-shell:not([data-strip="big"]) .ability-tile-mod-btn { width: auto; font-size: 15px; min-height: 22px; padding: 0 2px; }
+  .app-shell:not([data-strip="big"]) .ability-tile-save-btn { width: auto; min-height: 20px; padding: 0 4px; }
+  .app-shell:not([data-strip="big"]) .beyond-combat-strip { flex-wrap: nowrap; gap: 4px; }
+  .app-shell:not([data-strip="big"]) .beyond-stat-box { flex-direction: row; gap: 5px; padding: 2px 8px; min-width: 0; }
 }
 /* the expanded card keeps long names on one line and gives long notes and action lists a scroll box */
 .combat-drawer .combat-drawer__span { display: flex; align-items: center; gap: 6px; }

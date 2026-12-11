@@ -19,7 +19,9 @@ export function AppBanners({ store, ui }: AppSectionProps) {
     isPlayerRole,
     charLevel,
     classSummary,
+    columns,
   } = ui;
+  const stripMode = columns.config.strip;
   // the alert is for players, and it goes away once my own token has an initiative in this fight
   const myId = store.claimedTokenId ?? store.rawChar.id;
   const myCombatant = store.encounter.combatants.find((c) => c.id === myId);
@@ -29,7 +31,29 @@ export function AppBanners({ store, ui }: AppSectionProps) {
       <BackupBanner store={store} />
       <AutoDmBanner store={store} />
 
-      {isPlayerRole && !modularMode && uiMode === 'classic' && (
+      {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode === 'hidden' && (
+        <div className="beyond-tools-bar" aria-label="Sheet tools">
+          <span className="forge-muted text-sm">{classSummary} • Level {charLevel}</span>
+          <div className="forge-row wrap">
+            <button type="button" className="btn" onClick={() => setBuilderOpen(true)}>
+              Build / Stats
+            </button>
+            <button type="button" className="btn" onClick={() => setGearOpen(true)} title="Gear & Spells: equipment, spells and attunement (attuned items out of 3)">
+              Attuned {store.resolvedSheet.attunementCount}/3
+            </button>
+            <button
+              type="button"
+              className={`pill ${showClassicCombat ? 'active' : ''}`}
+              aria-pressed={showClassicCombat}
+              onClick={() => setShowClassicCombat((v) => !v)}
+            >
+              Combat Rail {showClassicCombat ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden' && (
         <div className="beyond-hero-banner">
           <div className="beyond-hero-identity">
             <label
@@ -85,7 +109,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
         </div>
       )}
 
-      {isPlayerRole && !modularMode && uiMode === 'classic' && (
+      {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden' && (
         <div className="beyond-ability-bar" aria-label="Ability scores and combat vitals">
           <div className="beyond-ability-strip">
             {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((key) => {

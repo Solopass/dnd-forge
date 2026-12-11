@@ -150,14 +150,9 @@ export async function waitForStartup(page: Page, timeoutMs = 90_000): Promise<nu
   throw new Error(`startup load did not settle within ${timeoutMs / 1000} s (last count ${last})`);
 }
 
-/** Switches the player layout through the visible control (buttons on wide screens, a select on narrow ones). */
+/** Switches the player layout through the layout select (the same control at every width). */
 export async function setLayout(page: Page, layout: Layout): Promise<void> {
-  const select = page.getByLabel('Interface layout', { exact: true });
-  if (await select.isVisible().catch(() => false)) {
-    await select.selectOption(layout);
-  } else {
-    await page.getByRole('button', { name: LAYOUT_NAMES[layout], exact: true }).click();
-  }
+  await page.getByLabel('Interface layout', { exact: true }).selectOption(layout);
 }
 
 export async function setRole(page: Page, role: Role): Promise<void> {

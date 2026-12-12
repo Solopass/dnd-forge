@@ -3,6 +3,7 @@ import { CompendiumEntity, MonsterStatMeta } from '../types/compendium';
 import type { ContentPack } from './srd-packs';
 import { AbilityKey } from '../types/core';
 import { srdWeightFor } from './srd-weights';
+import { withDefenses } from './srd-monster-defenses';
 import { srdWeaponData } from './srd-weapon-table';
 
 function wpn(
@@ -168,13 +169,13 @@ function monster(
       damageFormula: a.damageFormula,
       damageType: a.damageType,
     })),
-    monsterMeta: {
+    monsterMeta: withDefenses(id, {
       ac,
       hp,
       dexModifier,
       cr,
       ...meta,
-    },
+    }),
     entries: [notes],
   };
 }

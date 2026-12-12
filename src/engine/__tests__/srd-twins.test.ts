@@ -10,6 +10,7 @@ import spells14 from '../../custom-content/spells/srd-2014-spells.json';
 import spells24 from '../../custom-content/spells/srd-2024-spells.json';
 import equipment14 from '../../custom-content/items/srd-2014-equipment.json';
 import equipment24 from '../../custom-content/items/srd-2024-equipment.json';
+import monsters14 from '../../custom-content/monsters/srd-2014-monsters.json';
 
 /**
  * The hand-made `srd-*` spells, weapons, armor and shields fold with a built-in JSON copy of the same
@@ -134,5 +135,21 @@ describe('riders (class buttons) on the built-in entries', () => {
       expect(out.notes).toEqual([]);
       expect(out.entity.rider).toEqual(rule.rider);
     }
+  });
+});
+
+describe('hand-made monsters and their JSON copies', () => {
+  it('keep every plain damage resistance, immunity and vulnerability of the JSON copy', () => {
+    const copies = monsters14 as unknown as CompendiumEntity[];
+    const missing: string[] = [];
+    for (const hand of BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) => e.category === 'monster')) {
+      const twin = copies.find((e) => e.name === hand.name);
+      for (const key of ['resistances', 'immunities', 'vulnerabilities'] as const) {
+        for (const type of twin?.monsterMeta?.[key] ?? []) {
+          if (/^[a-z]+$/.test(type) && !hand.monsterMeta?.[key]?.includes(type)) missing.push(`${hand.id}: ${key} ${type}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });

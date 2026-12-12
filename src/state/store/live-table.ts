@@ -34,7 +34,7 @@ export function getOrCreateLivePlayerId(): string {
   }
 }
 
-export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks' | 'uninstallPack'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants'>;
+export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks' | 'uninstallPack'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants' | 'healCombatants'>;
 
 export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   /** Player: the claim this browser last told the host about (session sender id + token), so it is sent once. */
@@ -73,7 +73,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     campaign,
     sharedHandoutRef,
   } = core;
-  const { importSingleCharacter, syncTablePacks, uninstallPack, targetAttackCombatants, targetSaveCombatants } = deps;
+  const { importSingleCharacter, syncTablePacks, uninstallPack, targetAttackCombatants, targetSaveCombatants, healCombatants } = deps;
 
   /** Host: tells the table which packs (enabled and pinned only) this campaign uses. Players' own packs are never sent. */
   const sendCampaignPacks = (onlyIfAny: boolean) => {
@@ -562,14 +562,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       const healedNames = encounterRef.current.combatants
         .filter((c) => msg.targetIds.includes(c.id))
         .map((c) => c.name);
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) =>
-          msg.targetIds.includes(c.id)
-            ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + msg.amount) } }
-            : c
-        ),
-      }));
+      healCombatants(msg.targetIds, msg.amount);
       if (healedNames.length > 0) {
         appendLog(`[LIVE] ${msg.senderName} healed ${healedNames.join(', ')} (+${msg.amount} HP via ${msg.sourceName}).`, 'info');
       }

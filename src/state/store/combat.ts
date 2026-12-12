@@ -214,6 +214,28 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounter.combatants, rawChar.id, core]
   );
 
+  /** Heals tokens and the saved sheets behind them together: a sheet left behind writes its old number back on the next hit. */
+  const healCombatants = useCallback(
+    (targetIds: string[], amount: number) => {
+      const current = core.encounterRef.current ?? encounter;
+      if (current.combatants.some((c) => targetIds.includes(c.id))) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            targetIds.includes(c.id) ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + amount) } } : c
+          ),
+        }));
+      }
+      for (const id of targetIds) {
+        syncSavedPcFromCombatant(id, (prevChar) => {
+          const next = Math.min(prevChar.hp.max, prevChar.hp.current + amount);
+          return { ...prevChar, hp: { ...prevChar.hp, current: next }, deathSaves: next > 0 ? { successes: 0, failures: 0 } : prevChar.deathSaves };
+        });
+      }
+    },
+    [core.encounterRef, encounter, persistEncounter, syncSavedPcFromCombatant]
+  );
+
   const adjustCombatantHp = useCallback(
     (combatantId: string, delta: number) => {
       const node = encounter.combatants.find((c) => c.id === combatantId);
@@ -1066,6 +1088,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     addMonsterToEncounter,
     spawnMonsterFromCompendium,
     stepCombatTurn,
+    healCombatants,
     adjustCombatantHp,
     setCombatantInitiative,
     toggleCombatantCondition,

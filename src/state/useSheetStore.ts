@@ -26,10 +26,10 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
   const core = useStoreCore(initialCharacter, initialEncounter);
   const character = useCharacterActions(core);
   const combat = useCombatActions(core, { adjustHp: character.adjustHp, toggleCondition: character.toggleCondition });
-  const activities = useActivitiesActions(core, { targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants });
+  const activities = useActivitiesActions(core, { targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants, healCombatants: combat.healCombatants });
   const contentImport = useContentImportActions(core, { addMonsterToEncounter: combat.addMonsterToEncounter });
   const contentFixActions = useContentFixActions(core);
-  const liveTable = useLiveTableActions(core, { importSingleCharacter: contentImport.importSingleCharacter, syncTablePacks: contentImport.syncTablePacks, uninstallPack: contentImport.uninstallPack, targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants });
+  const liveTable = useLiveTableActions(core, { importSingleCharacter: contentImport.importSingleCharacter, syncTablePacks: contentImport.syncTablePacks, uninstallPack: contentImport.uninstallPack, targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants, healCombatants: combat.healCombatants });
   const battlemap = useBattlemapActions(core);
   const campaign = useCampaignActions(core);
   const campaignPacks = useCampaignPackActions(core, { updatePack: contentImport.updatePack });

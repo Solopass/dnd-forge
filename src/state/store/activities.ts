@@ -36,7 +36,7 @@ export interface RollCheckInput {
 
 export type ActivitiesDeps = Pick<
   ReturnType<typeof useCombatActions>,
-  'targetAttackCombatants' | 'targetSaveCombatants'
+  'targetAttackCombatants' | 'targetSaveCombatants' | 'healCombatants'
 >;
 
 export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
@@ -441,20 +441,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             const healedNames = (core.encounterRef.current ?? encounter).combatants
               .filter((c) => targetIds.includes(c.id))
               .map((c) => c.name);
-            persistEncounter((prev) => ({
-              ...prev,
-              combatants: prev.combatants.map((c) =>
-                targetIds.includes(c.id)
-                  ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + healAmount) } }
-                  : c
-              ),
-            }));
-            if (targetIds.includes(rawChar.id)) {
-              persistCharacter((prev) => ({
-                ...prev,
-                hp: { ...prev.hp, current: Math.min(prev.hp.max, prev.hp.current + healAmount) },
-              }));
-            }
+            deps.healCombatants(targetIds, healAmount);
             if (healedNames.length > 0) {
               appendLog(`Applied +${healAmount} HP healing to: ${healedNames.join(', ')}.`, 'info');
             }
@@ -469,10 +456,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
               });
             }
           } else {
-            persistCharacter((prev) => ({
-              ...prev,
-              hp: { ...prev.hp, current: Math.min(prev.hp.max, prev.hp.current + healAmount) },
-            }));
+            deps.healCombatants([rawChar.id], healAmount);
           }
         }
       } else if (
@@ -598,6 +582,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       encounter.combatants,
       deps.targetAttackCombatants,
       deps.targetSaveCombatants,
+      deps.healCombatants,
     ]
   );
 

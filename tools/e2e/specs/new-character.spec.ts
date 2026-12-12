@@ -92,6 +92,10 @@ check('2014 creation feat: Human Fighter 4 takes Alert in the level 4 slot (init
     slotFeats: { 4: 'Alert' },
   });
   await expectSheet(page, { initiative: '+7', hpMax: 36, hpCurrent: 36 });
+  // the action rows say where a class feature came from (Second Wind comes at Fighter 1, Action Surge at Fighter 2)
+  await page.getByRole('tab', { name: /actions/i }).first().click().catch(() => undefined);
+  await page.getByText('from Fighter 2').first().waitFor({ state: 'attached', timeout: 8_000 });
+  await page.getByText('from Fighter 1').first().waitFor({ state: 'attached', timeout: 8_000 });
 });
 
 // 2024 Human gets no ability points from the species; the Sage background gives +2 / +1 among CON, INT, WIS and the

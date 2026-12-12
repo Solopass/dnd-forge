@@ -1,3 +1,4 @@
+import { presetsForBackup, restorePresetsFromBackup } from './layout-presets';
 import Dexie, { Table } from 'dexie';
 import { CampaignRecord } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
@@ -33,6 +34,8 @@ export interface BackupBundle {
   /** Session replay: encounter frames and the pictures they refer to (by hash). Left out when a backup is made without replays. */
   replayFrames?: ReplayFrame[];
   replayAssets?: ReplayAsset[];
+  /** Saved layout presets (layout only, no character data). A bundle without this key leaves the local presets alone. */
+  layoutPresets?: unknown[];
 }
 
 export function normalizeSearchQuery(raw: string): string {
@@ -481,6 +484,7 @@ export async function exportFullBundle(options: { includeReplays?: boolean } = {
     gameLog,
     ...(replayFrames ? { replayFrames } : {}),
     ...(replayAssets ? { replayAssets } : {}),
+    layoutPresets: presetsForBackup(),
   };
 }
 
@@ -654,6 +658,7 @@ export async function importBackupBundle(
       }
     }
   });
+  if (Array.isArray(candidate.layoutPresets)) restorePresetsFromBackup(candidate.layoutPresets, mode);
   noteDataChanged();
 
   return {

@@ -54,7 +54,7 @@ check('Cancel restores the saved layout, Reset goes to the defaults', async () =
   await bar().getByRole('button', { name: 'Cancel' }).click();
   expect(await leftBlocks()).toEqual(['hp']);
   await customize().click();
-  await bar().getByRole('button', { name: 'Reset' }).click();
+  await bar().getByRole('button', { name: 'Reset', exact: true }).click();
   expect(await leftBlocks()).toEqual(['hp', 'resources', 'skills']);
   await bar().getByRole('button', { name: 'Hidden' }).click();
   // the strip is gone: name and AC are back in the left card, the abilities block shows, the tools row keeps Build / Stats
@@ -74,7 +74,7 @@ check('Unified: rail icons and a block moved to the right', async () => {
   await page.locator('aside[aria-label="Sheet blocks, right column"]').waitFor({ state: 'visible', timeout: 10_000 });
   const rail = await page.locator('.unified-shell').evaluate((el) => getComputedStyle(el).gridTemplateColumns);
   expect(rail.startsWith('56px')).toBe(true);
-  await bar().getByRole('button', { name: 'Reset' }).click();
+  await bar().getByRole('button', { name: 'Reset', exact: true }).click();
   await bar().getByRole('button', { name: 'Done' }).click();
   await page.waitForTimeout(200);
   expect(await page.locator('aside[aria-label="Sheet blocks, right column"]').count()).toBe(0);
@@ -169,4 +169,73 @@ check('1280 x 720 has no sideways scroll while customizing; 375 px has no Custom
   await page.waitForTimeout(200);
   expect(await customize().count()).toBe(0);
   expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+});
+
+// ---- Presets: save, use, share, import, delete with Undo ----
+const dialog = () => page.getByRole('dialog', { name: 'Layout presets' });
+const openPresets = async () => {
+  await page.getByLabel('Interface layout', { exact: true }).selectOption('__manage');
+  await dialog().waitFor({ state: 'visible', timeout: 10_000 });
+};
+const storedPresets = () => page.evaluate(() => JSON.parse(localStorage.getItem('sidereroll-layout-presets') ?? '[]') as Array<{ name: string; id: string }>);
+
+check('presets: save the layout in use, it survives a reload and the select lists it', async () => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.reload();
+  await waitForStartup(page);
+  await setLayout(page, 'classic');
+  await openPresets();
+  await dialog().getByLabel('Preset name').fill('E2E night');
+  await dialog().getByRole('button', { name: 'Save preset' }).click();
+  expect((await storedPresets()).map((p) => p.name)).toEqual(['E2E night']);
+  await page.keyboard.press('Escape');
+  await dialog().waitFor({ state: 'hidden', timeout: 10_000 });
+  await page.reload();
+  await waitForStartup(page);
+  expect(await page.getByLabel('Interface layout', { exact: true }).locator('option', { hasText: 'Saved: E2E night' }).count()).toBe(1);
+});
+
+check('presets: using a built-in and a saved preset switches the layout', async () => {
+  await page.getByLabel('Interface layout', { exact: true }).selectOption({ label: 'Unified Command: Map first' });
+  await page.waitForFunction(() => document.documentElement.dataset.uiMode === 'unified', undefined, { timeout: 10_000 });
+  await page.getByLabel('Interface layout', { exact: true }).selectOption({ label: 'Saved: E2E night' });
+  await page.waitForFunction(() => document.documentElement.dataset.uiMode === 'classic', undefined, { timeout: 10_000 });
+});
+
+check('presets: import only previews; Save and use applies; a bad code changes nothing', async () => {
+  await openPresets();
+  await dialog().getByRole('button', { name: 'Copy code' }).first().click();
+  const code = await dialog().getByLabel('Layout code', { exact: true }).inputValue();
+  expect(code.startsWith('SRL1:')).toBe(true);
+  const before = (await storedPresets()).length;
+  await dialog().getByLabel('Layout code or file text').fill('SRL1:!!!');
+  await dialog().getByRole('button', { name: 'Preview' }).click();
+  await dialog().getByRole('alert').waitFor({ state: 'visible', timeout: 10_000 });
+  await dialog().getByLabel('Layout code or file text').fill(code);
+  await dialog().getByRole('button', { name: 'Preview' }).click();
+  await dialog().getByLabel('Import preview').waitFor({ state: 'visible', timeout: 10_000 });
+  expect((await storedPresets()).length).toBe(before); // a preview saves nothing
+  await dialog().getByRole('button', { name: 'Save and use' }).click();
+  expect((await storedPresets()).length).toBe(before + 1);
+  const ids = (await storedPresets()).map((p) => p.id);
+  expect(new Set(ids).size).toBe(ids.length); // the import got its own id
+});
+
+check('presets: delete offers Undo', async () => {
+  const before = (await storedPresets()).length;
+  await dialog().getByRole('region', { name: 'Your presets' }).getByRole('button', { name: 'Delete' }).first().click();
+  expect((await storedPresets()).length).toBe(before - 1);
+  await dialog().getByRole('button', { name: 'Undo' }).click();
+  expect((await storedPresets()).length).toBe(before);
+  await page.keyboard.press('Escape');
+});
+
+check('presets: the dialog fits a 375 px screen', async () => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openPresets();
+  expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    localStorage.removeItem('sidereroll-layout-presets');
+  });
 });

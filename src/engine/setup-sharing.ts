@@ -1,6 +1,6 @@
 import { ThemeDefinition } from '../types/theme';
 import { WorkspaceLayoutConfig } from '../types/layout';
-import { HouseRulesConfig } from './ruleset-config';
+import { HouseRulesConfig, RULE_DEFINITIONS, RULESET_2024_DEFAULTS } from './ruleset-config';
 import { BUILTIN_THEMES } from './themes';
 import { normalizeLayoutConfig } from './layout-engine';
 
@@ -40,6 +40,23 @@ function sanitizeColor(val: unknown, fallback: string): string {
   return /^#[0-9a-fA-F]{3,8}$/.test(trimmed) ? trimmed : fallback;
 }
 
+function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+/** Only known rule keys with one of their listed values; missing keys take the 2024 defaults (as stored rules do); undefined when nothing valid is left. Never copies unknown keys. */
+export function sanitizeHouseRules(raw: unknown): HouseRulesConfig | undefined {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+  const src = raw as Record<string, unknown>;
+  const out: Partial<Record<keyof HouseRulesConfig, string>> = {};
+  for (const def of RULE_DEFINITIONS) {
+    const allowed = def.options.map((o) => String(o.value));
+    const v = src[def.key];
+    if (typeof v === 'string' && allowed.includes(v)) out[def.key] = v;
+  }
+  return Object.keys(out).length > 0 ? ({ ...RULESET_2024_DEFAULTS, ...out } as HouseRulesConfig) : undefined;
+}
+
 export function sanitizeThemeDefinition(raw: Partial<ThemeDefinition>): ThemeDefinition {
   const base = BUILTIN_THEMES[0]!;
   const t = raw.tokens ?? ({} as Partial<ThemeDefinition['tokens']>);
@@ -71,19 +88,19 @@ export function sanitizeThemeDefinition(raw: Partial<ThemeDefinition>): ThemeDef
       accentWarning: sanitizeColor(t.accentWarning, base.tokens.accentWarning),
     },
     typography: {
-      displayFont: typo.displayFont ?? 'Inter',
-      bodyFont: typo.bodyFont ?? 'Inter',
-      monoFont: typo.monoFont ?? 'JetBrains Mono',
+      displayFont: pick(['Inter', 'Cinzel', 'Fraunces', 'Space Grotesk', 'System'] as const, typo.displayFont, 'Inter'),
+      bodyFont: pick(['Inter', 'Fraunces', 'System'] as const, typo.bodyFont, 'Inter'),
+      monoFont: pick(['JetBrains Mono', 'Fira Code', 'System Monospace'] as const, typo.monoFont, 'JetBrains Mono'),
       fontScale:
         typeof typo.fontScale === 'number' && Number.isFinite(typo.fontScale)
           ? Math.max(0.85, Math.min(1.25, typo.fontScale))
           : 1,
     },
     surface: {
-      radiusScale: surf.radiusScale ?? 'balanced',
-      elevation: surf.elevation ?? 'subtle',
-      texture: surf.texture ?? 'none',
-      density: surf.density ?? 'comfortable',
+      radiusScale: pick(['sharp', 'balanced', 'rounded', 'pill'] as const, surf.radiusScale, 'balanced'),
+      elevation: pick(['flat', 'subtle', 'elevated', 'glass'] as const, surf.elevation, 'subtle'),
+      texture: pick(['none', 'parchment', 'grid', 'noise'] as const, surf.texture, 'none'),
+      density: pick(['compact', 'comfortable', 'spacious'] as const, surf.density, 'comfortable'),
     },
   };
 }
@@ -114,7 +131,7 @@ export function decodeSetupShareCode(rawInput: string): DndForgeSetupBundle {
     exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
     theme: sanitizeThemeDefinition(parsed.theme),
     layout: normalizeLayoutConfig(parsed.layout),
-    houseRules: parsed.houseRules,
+    houseRules: sanitizeHouseRules(parsed.houseRules),
   };
 }
 

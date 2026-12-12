@@ -62,7 +62,7 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
       ['conditions', 4],
       ['inventory', 4, 'compact'],
       ['party_inventory', 4, 'compact'],
-      ['features_notes', 6, 'compact'],
+      ['features_notes', 4, 'compact'],
       ['mini_vtt', 6, 'compact', false],
       ['dice_console', 12, 'compact', false],
       ['description', 6, 'compact', false],
@@ -285,7 +285,7 @@ export function normalizeLayoutConfig(raw: Partial<WorkspaceLayoutConfig>): Work
   const normalized: WidgetLayoutItem[] = [];
 
   for (const w of incomingWidgets) {
-    if (!w || typeof w.id !== 'string' || !(w.id in WIDGET_LABELS) || seen.has(w.id as WidgetId)) {
+    if (!w || typeof w.id !== 'string' || !Object.prototype.hasOwnProperty.call(WIDGET_LABELS, w.id) || seen.has(w.id as WidgetId)) {
       continue;
     }
     const id = w.id as WidgetId;

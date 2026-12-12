@@ -32,6 +32,8 @@ export interface ColumnLayoutState {
   done: () => void;
   cancel: () => void;
   reset: () => void;
+  /** Saves a whole layout for one kind at once (a preset was used) and ends any customize session. */
+  applySaved: (kind: ColumnLayoutKind, cfg: ColumnLayoutConfig) => void;
   update: (fn: (cfg: ColumnLayoutConfig) => ColumnLayoutConfig) => void;
 }
 
@@ -69,9 +71,18 @@ export function useColumnLayout(opts: {
     setDraft(null);
   }, [draft, kind, appendLog]);
   const reset = useCallback(() => setDraft(defaultColumnLayout(kind)), [kind]);
+  const applySaved = useCallback(
+    (k: ColumnLayoutKind, cfg: ColumnLayoutConfig) => {
+      const error = writeColumnLayout(k, cfg);
+      if (error) appendLog(`Could not save the ${k === 'classic' ? 'Beyond Classic' : 'Unified Command'} layout in this browser (${error}). It stays until you close the page.`, 'warn');
+      setSaved((s) => ({ ...s, [k]: cfg }));
+      setDraft(null);
+    },
+    [appendLog]
+  );
   const update = useCallback((fn: (cfg: ColumnLayoutConfig) => ColumnLayoutConfig) => {
     setDraft((d) => (d ? fn(d) : d));
   }, []);
 
-  return { kind, config: editing && draft ? draft : saved[kind], editing, narrow, canCustomize, start, done, cancel, reset, update };
+  return { kind, config: editing && draft ? draft : saved[kind], editing, narrow, canCustomize, start, done, cancel, reset, applySaved, update };
 }

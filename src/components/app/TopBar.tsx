@@ -4,6 +4,7 @@ import { RedoIcon, UndoIcon } from '../Icons';
 import { RecButton } from './RecButton';
 import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 import { detectRulesetPreset } from '../../engine/ruleset-config';
+import { BUILTIN_PRESETS, standardPreset, BASE_LABELS } from '../../engine/layout-preset';
 import type { AppSectionProps } from './types';
 
 export function TopBar({ store, ui }: AppSectionProps) {
@@ -31,7 +32,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
     isPlayerRole,
     setTableRolePersisted,
     setModularEnabled,
+    setLayoutPresetsOpen,
+    layoutPresets,
+    applyLayoutPreset,
   } = ui;
+  const standardIds = new Set((['classic', 'unified', 'modular'] as const).map((b) => standardPreset(b).id));
+  const listedBuiltIns = BUILTIN_PRESETS.filter((p) => !standardIds.has(p.id));
   const rulesetPreset = detectRulesetPreset(store.houseRules);
   const moreItems: MoreMenuItem[] = [
     { key: 'group-character', group: 'Character' },
@@ -232,7 +238,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
             value={modularMode ? 'modular' : uiMode}
             onChange={(e) => {
               const v = e.target.value;
-              if (v === 'modular') {
+              if (v === '__manage') {
+                setLayoutPresetsOpen(true);
+              } else if (v.startsWith('preset:')) {
+                const p = [...listedBuiltIns, ...layoutPresets.presets].find((x) => `preset:${x.id}` === v);
+                if (p) applyLayoutPreset(p);
+              } else if (v === 'modular') {
                 setModularEnabled(true);
               } else {
                 setModularEnabled(false);
@@ -243,6 +254,11 @@ export function TopBar({ store, ui }: AppSectionProps) {
             <option value="classic">Layout: Beyond Classic</option>
             <option value="unified">Layout: Unified Command</option>
             <option value="modular">Layout: Modular Grid</option>
+            <optgroup label="Presets">
+              {listedBuiltIns.map((p) => <option key={p.id} value={`preset:${p.id}`}>{BASE_LABELS[p.base]}: {p.name}</option>)}
+              {layoutPresets.presets.map((p) => <option key={p.id} value={`preset:${p.id}`}>Saved: {p.name}</option>)}
+              <option value="__manage">Manage presets…</option>
+            </optgroup>
           </select>
         )}
         {isPlayerRole && (modularMode || columns.canCustomize) && (

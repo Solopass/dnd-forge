@@ -69,6 +69,10 @@ export const ShortRestModal = lazy(() =>
   import('../ShortRestModal').then((m) => ({ default: m.ShortRestModal }))
 );
 
+export const LayoutPresetsDialog = lazy(() =>
+  import('../LayoutPresetsDialog').then((m) => ({ default: m.LayoutPresetsDialog }))
+);
+
 export const ThemeStudioModal = lazy(() =>
   import('../ThemeStudioModal').then((m) => ({ default: m.ThemeStudioModal }))
 );

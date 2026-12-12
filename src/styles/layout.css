@@ -2492,3 +2492,9 @@ h1.topbar-brand-badge {
 .widget-more > summary::-webkit-details-marker { display: none; }
 .widget-more__menu { position: absolute; inset-inline-end: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
 .customize-bar__name { inline-size: 160px; }
+
+/* Layout presets dialog */
+.layout-preset-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.layout-preset-row { display: grid; gap: 6px; padding-block-end: 8px; border-block-end: 1px solid var(--border-subtle, #30363d); }
+.layout-preset-row:last-child { border-block-end: 0; }
+.layout-preset-code { inline-size: 100%; font-family: var(--font-mono, monospace); font-size: 12px; }

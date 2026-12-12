@@ -5,6 +5,10 @@ import { CUSTOM_REPO_THEMES } from '../../engine/custom-content-loader';
 import { readStoredLayout, saveStoredLayout } from '../../engine/layout-engine';
 import { useColumnLayout } from './useColumnLayout';
 import { useModularLayoutEdit } from './useModularLayoutEdit';
+import { useLayoutPresets } from './useLayoutPresets';
+import { defaultColumnLayout } from '../../engine/column-layout';
+import { cleanPreset, cleanPresetName, newPresetId, type LayoutPreset, type PresetBase } from '../../engine/layout-preset';
+import { readUiSize, writeUiSize } from '../../lib/ui-size';
 import {
   applyThemeToDocument,
   BUILTIN_THEMES,
@@ -48,6 +52,7 @@ export function useAppUiState(store: SheetStore) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [rulesetOpen, setRulesetOpen] = useState(false);
   const [themeStudioOpen, setThemeStudioOpen] = useState(false);
+  const [layoutPresetsOpen, setLayoutPresetsOpen] = useState(false);
   const [modularMode, setModularMode] = useState<boolean>(() => {
     try {
       return localStorage.getItem('dnd-forge-modular-mode') === '1';
@@ -214,6 +219,33 @@ export function useAppUiState(store: SheetStore) {
     }
   };
 
+  // Layout presets: the saved list, plus capturing the layout in use and putting a preset into use.
+  const layoutPresets = useLayoutPresets(store.appendLog);
+  const currentPresetBase: PresetBase = modularMode ? 'modular' : uiMode === 'unified' ? 'unified' : 'classic';
+  const captureLayoutPreset = (name: string): LayoutPreset | null => {
+    const id = newPresetId();
+    const clean = cleanPresetName(name, 'My layout');
+    return cleanPreset(
+      currentPresetBase === 'modular'
+        ? { id, name: clean, base: 'modular', size: readUiSize(), modular: modularEdit.layout }
+        : { id, name: clean, base: currentPresetBase, size: readUiSize(), columns: columns.config },
+      { keepId: true }
+    );
+  };
+  const applyLayoutPreset = (p: LayoutPreset) => {
+    modularEdit.cancel();
+    if (p.base === 'modular') {
+      if (p.modular) handleChangeLayout(structuredClone(p.modular));
+      setModularEnabled(true);
+    } else {
+      columns.applySaved(p.base, p.columns ?? defaultColumnLayout(p.base));
+      setModularEnabled(false);
+      setUiMode(p.base);
+    }
+    writeUiSize(p.size);
+    store.appendLog(`Layout "${p.name}" is in use.`, 'info');
+  };
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -309,6 +341,12 @@ export function useAppUiState(store: SheetStore) {
     setRulesetOpen,
     themeStudioOpen,
     setThemeStudioOpen,
+    layoutPresetsOpen,
+    setLayoutPresetsOpen,
+    layoutPresets,
+    currentPresetBase,
+    captureLayoutPreset,
+    applyLayoutPreset,
     modularMode,
     setModularMode,
     modularEdit,

@@ -72,3 +72,26 @@ describe('ModularCustomizeBar', () => {
     expect((changed as WorkspaceLayoutConfig | null)?.widgets.find((w) => w.id === 'vitals')?.visible).toBe(true);
   });
 });
+
+describe('a layout chosen in Theme Studio while customizing', () => {
+  it('goes into the draft, so Cancel undoes it', () => {
+    const saves: WorkspaceLayoutConfig[] = [];
+    const base = saved();
+    const chosen = structuredClone(BUILTIN_LAYOUT_PRESETS[2]!);
+    const { result } = renderHook(() => useModularLayoutEdit({ saved: base, save: (l) => saves.push(l), active: true }));
+    act(() => result.current.start());
+    act(() => result.current.change(chosen));
+    expect(result.current.layout.id).toBe(chosen.id);
+    expect(saves).toHaveLength(0);
+    act(() => result.current.cancel());
+    expect(result.current.layout).toEqual(base);
+    expect(saves).toHaveLength(0);
+  });
+
+  it('saves at once when not customizing', () => {
+    const saves: WorkspaceLayoutConfig[] = [];
+    const { result } = renderHook(() => useModularLayoutEdit({ saved: saved(), save: (l) => saves.push(l), active: true }));
+    act(() => result.current.change(structuredClone(BUILTIN_LAYOUT_PRESETS[2]!)));
+    expect(saves).toHaveLength(1);
+  });
+});

@@ -12,6 +12,8 @@ export interface ModularEditState {
   reset: () => void;
   /** Replace the draft (the canvas and the bar call this for every edit). No-op when not editing. */
   update: (next: WorkspaceLayoutConfig) => void;
+  /** A layout chosen somewhere else (Theme Studio): goes into the draft while customizing (Cancel undoes it), else is saved at once. */
+  change: (next: WorkspaceLayoutConfig) => void;
 }
 
 /** Customize session for Modular Grid: edits go to a draft, Done saves it, Cancel drops it (the arrangement from before editing stays), Reset loads the default arrangement into the draft. */
@@ -38,5 +40,7 @@ export function useModularLayoutEdit(opts: {
   const reset = useCallback(() => setDraft(structuredClone(BUILTIN_LAYOUT_PRESETS[0]!)), []);
   const update = useCallback((next: WorkspaceLayoutConfig) => setDraft((d) => (d ? next : d)), []);
 
-  return { layout: editing && draft ? draft : saved, editing, start, done, cancel, reset, update };
+  const change = useCallback((next: WorkspaceLayoutConfig) => (editing ? setDraft(next) : save(next)), [editing, save]);
+
+  return { layout: editing && draft ? draft : saved, editing, start, done, cancel, reset, update, change };
 }

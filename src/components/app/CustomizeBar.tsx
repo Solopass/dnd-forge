@@ -15,7 +15,9 @@ import {
   setRail,
   setStrip,
 } from '../../engine/column-layout';
-import { BUILTIN_LAYOUT_PRESETS, readStoredSavedLayouts, saveCustomLayoutPreset, toggleWidgetVisibility } from '../../engine/layout-engine';
+import { BUILTIN_LAYOUT_PRESETS, toggleWidgetVisibility } from '../../engine/layout-engine';
+import { cleanPreset, newPresetId, cleanPresetName, type LayoutPreset } from '../../engine/layout-preset';
+import { readPresets, writePresets } from '../../storage/layout-presets';
 import type { WorkspaceLayoutConfig } from '../../types/layout';
 import { useState } from 'react';
 import type { BlockSize, ColumnLayoutConfig, ColumnLayoutKind, ColumnSide } from '../../types/column-layout';
@@ -27,6 +29,7 @@ interface Props {
   onDone: () => void;
   onCancel: () => void;
   onReset: () => void;
+  onOpenPresets?: () => void;
 }
 
 const SIZE_LABEL: Record<BlockSize, string> = { small: 'Small', normal: 'Normal', large: 'Large' };
@@ -81,7 +84,7 @@ function Row(p: RowProps) {
 }
 
 /** The edit bar of Customize mode for Beyond Classic and Unified Command. Edits a draft: Done saves it, Cancel drops it, Reset goes back to this layout's defaults. */
-export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset }: Props) {
+export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset, onOpenPresets }: Props) {
   const blocks = availableBlocks(kind, config);
   const visibleCount = blocks.filter((b) => !b.hidden).length;
   const centerVisible = config.center.filter((c) => !c.hidden).length;
@@ -143,6 +146,7 @@ export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset
             ))}
           </div>
         )}
+        {onOpenPresets && <button type="button" className="btn" onClick={onOpenPresets}>Presets…</button>}
         <button type="button" className="btn" onClick={onReset} title="Back to this layout's defaults (Cancel still undoes it)">Reset</button>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         <button type="button" className="btn btn-primary" onClick={onDone}>Done</button>
@@ -182,14 +186,15 @@ interface ModularBarProps {
   onCancel: () => void;
   onReset: () => void;
   onOpenThemeStudio: () => void;
+  onOpenPresets?: () => void;
 }
 
 /** The edit bar of Customize mode for Modular Grid: same Reset / Cancel / Done as the column layouts, plus loading and saving whole arrangements and restoring hidden blocks. */
-export function ModularCustomizeBar({ layout, onChange, onDone, onCancel, onReset, onOpenThemeStudio }: ModularBarProps) {
-  const [savedPresets, setSavedPresets] = useState<WorkspaceLayoutConfig[]>(() => readStoredSavedLayouts());
+export function ModularCustomizeBar({ layout, onChange, onDone, onCancel, onReset, onOpenThemeStudio, onOpenPresets }: ModularBarProps) {
+  const [savedPresets, setSavedPresets] = useState<LayoutPreset[]>(() => readPresets().filter((p) => p.base === 'modular'));
   const [presetName, setPresetName] = useState('');
   const hidden = layout.widgets.filter((w) => !w.visible);
-  const all = [...BUILTIN_LAYOUT_PRESETS, ...savedPresets];
+  const all = [...BUILTIN_LAYOUT_PRESETS, ...savedPresets.flatMap((p) => (p.modular ? [p.modular] : []))];
   return (
     <section className="customize-bar" role="region" aria-label="Customize layout">
       <div className="customize-bar__head">
@@ -204,11 +209,17 @@ export function ModularCustomizeBar({ layout, onChange, onDone, onCancel, onRese
         <input aria-label="Save custom layout preset name" type="text" className="forge-input customize-bar__name" placeholder="Save preset as..." value={presetName} onChange={(e) => setPresetName(e.target.value)} />
         <button type="button" className="btn" onClick={() => {
           if (!presetName.trim()) return;
-          const updated = saveCustomLayoutPreset(layout, presetName);
-          setSavedPresets(updated);
-          if (updated[0]) onChange(structuredClone(updated[0]));
+          const id = newPresetId();
+          const fresh = cleanPreset({ id, name: cleanPresetName(presetName, 'My layout'), base: 'modular', modular: layout }, { keepId: true });
+          if (!fresh) return;
+          const rest = readPresets().filter((p) => p.name !== fresh.name);
+          if (writePresets([fresh, ...rest]) === null) {
+            setSavedPresets([fresh, ...rest].filter((p) => p.base === 'modular'));
+            if (fresh.modular) onChange(structuredClone(fresh.modular));
+          }
           setPresetName('');
         }}>Save Preset</button>
+        {onOpenPresets && <button type="button" className="btn" onClick={onOpenPresets}>Presets…</button>}
         <button type="button" className="btn" onClick={onOpenThemeStudio}>Theme &amp; Share...</button>
         <button type="button" className="btn" onClick={onReset} title="Back to the default arrangement (Cancel still undoes it)">Reset</button>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>

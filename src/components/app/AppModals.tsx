@@ -23,6 +23,7 @@ import {
   SettingsModal,
   ShortRestModal,
   ThemeStudioModal,
+  LayoutPresetsDialog,
   WelcomeDialog,
 } from './lazy';
 import type { AppLayoutProps } from './types';
@@ -77,6 +78,12 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setRulesetOpen,
     themeStudioOpen,
     setThemeStudioOpen,
+    layoutPresetsOpen,
+    setLayoutPresetsOpen,
+    layoutPresets,
+    currentPresetBase,
+    captureLayoutPreset,
+    applyLayoutPreset,
     modularEdit,
     customThemes,
     activeTheme,
@@ -128,7 +135,6 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     handleApplyTheme,
     handleSaveCustomTheme,
     handleDeleteCustomTheme,
-    handleChangeLayout,
     setModularEnabled,
     handleExportActiveCharacter,
     handleExport,
@@ -732,6 +738,19 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onUpdateHouseRules={store.updateHouseRules}
         />
 
+        <LayoutPresetsDialog
+          isOpen={layoutPresetsOpen}
+          onClose={() => setLayoutPresetsOpen(false)}
+          presets={layoutPresets.presets}
+          currentBase={currentPresetBase}
+          onCapture={captureLayoutPreset}
+          onAdd={layoutPresets.add}
+          onRename={layoutPresets.rename}
+          onRemove={layoutPresets.remove}
+          onRestore={layoutPresets.restore}
+          onUse={applyLayoutPreset}
+        />
+
         <ThemeStudioModal
           isOpen={themeStudioOpen}
           onClose={() => setThemeStudioOpen(false)}
@@ -741,7 +760,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onSaveCustomTheme={handleSaveCustomTheme}
           onDeleteCustomTheme={handleDeleteCustomTheme}
           activeLayout={activeLayout}
-          onApplyLayout={handleChangeLayout}
+          onApplyLayout={modularEdit.change}
           onEnterLayoutEditor={() => {
             setModularEnabled(true);
             modularEdit.start();

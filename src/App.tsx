@@ -43,6 +43,7 @@ export function App() {
           onDone={ui.columns.done}
           onCancel={ui.columns.cancel}
           onReset={ui.columns.reset}
+          onOpenPresets={() => ui.setLayoutPresetsOpen(true)}
         />
       )}
 
@@ -54,6 +55,7 @@ export function App() {
           onCancel={ui.modularEdit.cancel}
           onReset={ui.modularEdit.reset}
           onOpenThemeStudio={() => ui.setThemeStudioOpen(true)}
+          onOpenPresets={() => ui.setLayoutPresetsOpen(true)}
         />
       )}
 

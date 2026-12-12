@@ -377,6 +377,8 @@ Armor (`category: "armor"`) has `acFormula`: `{ "base": 14, "dexCap": 2 }` is 14
 | `summon` | The effect creates a creature. | |
 | `utility` | Anything else (no roll, or a roll with no damage). | |
 
+A `utility` activity with `damageFormula` and `"autoHit": true` hits every chosen target without an attack roll or a save (Magic Missile). `NdS+K` with K divisible by N is dealt as N darts of `1dS+K/N`, one at a time across the targets; any other formula is rolled once and divided between them.
+
 A spell that deals damage and names a saving throw or a spell attack should not be `utility`. A `heal` whose text never says a creature regains hit points is reported as `activity-type-mismatch`.
 
 ### Resource pool ids (`resourceCost.poolId`)

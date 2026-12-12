@@ -252,12 +252,15 @@ check('duplicates: a group can be kept as two entries and then leaves the list',
   const n = await countOf();
   expect(n).toBeGreaterThan(0);
   await dlg.getByRole('button', { name: 'Keep both' }).first().click();
-  await page.waitForFunction(
-    (m) => Number(document.body.innerText.match(/(\d+) possible duplicate/)?.[1] ?? m) < m || /No possible duplicates/.test(document.body.innerText),
-    n,
-    { timeout: 15_000 }
-  );
-  const after = await heading.innerText().then((t) => Number(t.match(/(\d+) possible/)?.[1] ?? 0)).catch(() => 0);
+  // read the dialog's own heading: the page text also holds older "N possible duplicates" lines from the console
+  const after = await (async () => {
+    for (let i = 0; i < 75; i++) {
+      const left = (await heading.count()) === 0 ? 0 : await countOf();
+      if (left < n) return left;
+      await page.waitForTimeout(200);
+    }
+    return n;
+  })();
   expect(after).toBe(n - 1);
   // "Show resolved" lists the decision
   await dlg.getByRole('button', { name: 'Show resolved' }).click();

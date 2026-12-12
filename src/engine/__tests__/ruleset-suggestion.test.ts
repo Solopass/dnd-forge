@@ -6,14 +6,23 @@ import {
   suggestRulesetFromDdbFields,
 } from '../ruleset-suggestion';
 
-// Synthetic field data only. No real D&D Beyond PDF was available to check these keys against.
+// Synthetic field data only. The keys were checked once against one real 2014 sheet; no real 2024 sheet was available.
 const base = { CharacterName: 'Synth', ClassLevel: 'Fighter 3', Race: 'Elf', 'Wpn Name': 'Longsword' };
 
 describe('suggestRulesetFromDdbFields', () => {
-  it('a weapon mastery in the weapon notes means 2024', () => {
+  it('a weapon mastery in the weapon notes is only a weak sign (D&D Beyond prints it on 2014 sheets too)', () => {
     const s = suggestRulesetFromDdbFields({ ...base, 'Wpn Notes 1': 'Martial, Versatile, Sap' });
-    expect(s.ruleset).toBe('2024');
-    expect(s.reason).toMatch(/mastery "Sap"/);
+    expect(s.ruleset).toBeNull();
+    expect(s.reason).toMatch(/weak.*mastery "Sap"/);
+  });
+
+  it('a 2014 sheet whose weapons list masteries is still 2014', () => {
+    const s = suggestRulesetFromDdbFields({ ...base, 'Wpn Notes 1': 'Vex', FeaturesTraits1: '* Ability Score Increase • PHB 23\nDex +2.' });
+    expect(s.ruleset).toBe('2014');
+  });
+
+  it('Savage Attacker is a feat in both editions: no clear sign', () => {
+    expect(suggestRulesetFromDdbFields({ ...base, FeaturesTraits1: '* Savage Attacker\nReroll damage.' }).ruleset).toBeNull();
   });
 
   it('the Weapon Mastery class feature means 2024', () => {
@@ -37,7 +46,7 @@ describe('suggestRulesetFromDdbFields', () => {
   });
 
   it('signs for both editions disagree: no clear sign', () => {
-    const s = suggestRulesetFromDdbFields({ ...base, 'Wpn Notes 1': 'Vex', FeaturesTraits1: '* Ability Score Increase • Elf\nDex +2.' });
+    const s = suggestRulesetFromDdbFields({ ...base, FeaturesTraits1: '* Ability Score Increase • Elf\nDex +2.', FeaturesTraits2: '* Weapon Mastery • Fighter 1\nThree weapons.' });
     expect(s.ruleset).toBeNull();
     expect(s.reason).toMatch(/disagree/);
   });
@@ -51,7 +60,7 @@ describe('suggestRulesetFromDdbFields', () => {
   });
 
   it('a 2024 sign beats a weak older-book label (2024 sheets can use older books)', () => {
-    const s = suggestRulesetFromDdbFields({ ...base, 'Wpn Notes 1': 'Graze', FeaturesTraits1: "* Fey Ancestry • Xanathar's Guide\nText." });
+    const s = suggestRulesetFromDdbFields({ ...base, FeaturesTraits1: "* Fey Ancestry • Xanathar's Guide\nText.\n* Weapon Mastery • Fighter 1\nThree weapons." });
     expect(s.ruleset).toBe('2024');
   });
 
@@ -71,12 +80,12 @@ describe('suggestRulesetFromCharacterJson', () => {
     expect(suggestRulesetFromCharacterJson({ name: 'A', rules: '2014 rules' }).ruleset).toBe('2014');
   });
 
-  it('items that are all one edition, or have a mastery, count', () => {
+  it('items that are all one edition count, a mastery alone does not', () => {
     const items = [{ ruleset: '2024' }, { ruleset: '2024' }];
     expect(suggestRulesetFromCharacterJson({ name: 'A', items }).ruleset).toBe('2024');
     expect(suggestRulesetFromCharacterJson({ name: 'A', items: [{ ruleset: '2014' }, { ruleset: '2014' }] }).ruleset).toBe('2014');
     expect(suggestRulesetFromCharacterJson({ name: 'A', items: [{ ruleset: '2024' }, { ruleset: '2014' }] }).ruleset).toBeNull();
-    expect(suggestRulesetFromCharacterJson({ name: 'A', items: [{ name: 'Axe', weaponMastery: 'Cleave' }] }).ruleset).toBe('2024');
+    expect(suggestRulesetFromCharacterJson({ name: 'A', items: [{ name: 'Axe', weaponMastery: 'Cleave' }] }).ruleset).toBeNull();
   });
 
   it('a single item or nothing is no clear sign', () => {

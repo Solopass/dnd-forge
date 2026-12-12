@@ -109,9 +109,9 @@ describe('import preview: 2014 / 2024 choice', () => {
     expect(hasSlots(h)).toBe(true);
   });
 
-  it('a D&D Beyond sheet with a weapon mastery starts on 2024', async () => {
+  it('a D&D Beyond sheet with the Weapon Mastery feature starts on 2024', async () => {
     const h = await setupStore();
-    act(() => h.result.current.importDdbFields({ CharacterName: 'Synth', ClassLevel: 'Fighter 1', 'Wpn Name': 'Greatsword', 'Wpn Notes 1': 'Graze' }, 'x.pdf'));
+    act(() => h.result.current.importDdbFields({ CharacterName: 'Synth', ClassLevel: 'Fighter 1', 'Wpn Name': 'Greatsword', FeaturesTraits1: '* Weapon Mastery • Fighter 1\nThree weapons.' }, 'x.pdf'));
     expect(h.result.current.pendingImport?.rulesetChoice).toMatchObject({ suggested: '2024', selected: '2024' });
   });
 

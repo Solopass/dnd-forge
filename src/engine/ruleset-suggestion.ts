@@ -22,8 +22,8 @@ const emptySignals = (): RulesetSignals => ({ strong2024: [], strong2014: [], we
 
 export const MASTERY_WORDS = ['Cleave', 'Graze', 'Nick', 'Push', 'Sap', 'Slow', 'Topple', 'Vex'] as const;
 
-/** Class features and feats that exist only in the 2024 rules. */
-const FEATURES_2024 = [/^weapon mastery\b/i, /^savage attacker\b/i];
+/** Class features that exist only in the 2024 rules (feats are no proof: Savage Attacker and others exist in both). */
+const FEATURES_2024 = [/^weapon mastery\b/i];
 /** A racial trait line "Ability Score Increase" exists only in the 2014 rules (2024 species have none). */
 const FEATURES_2014 = [/^ability score increase$/i];
 
@@ -78,7 +78,8 @@ export function signalsFromDdbFields(fields: Record<string, string>): RulesetSig
     }
     if (/^wpn\s*notes\s*\d+$|^wpn\d+\s*notes$|^wpnnotes\d+$/.test(key)) {
       const m = masteryIn(v);
-      if (m) note(signals.strong2024, `a weapon lists the mastery "${m}", which only exists in the 2024 rules`);
+      // weak: D&D Beyond prints mastery names on 2014 sheets too (seen on a real one)
+      if (m) note(signals.weak2024, `a weapon lists the mastery "${m}", but D&D Beyond prints those on 2014 sheets too`);
     }
     if (/^spellsource\d+$/.test(key)) classifySourceLabel(v, signals);
     if (/^featurestraits\d$|^actions\d$/.test(key)) {
@@ -114,7 +115,7 @@ export function signalsFromCharacterJson(raw: Obj): RulesetSignals {
   if (withRuleset.length >= 2 && n2024 === withRuleset.length) note(signals.strong2024, `all ${n2024} of its items are 2024 entries`);
   if (withRuleset.length >= 2 && n2014 === withRuleset.length) note(signals.strong2014, `all ${n2014} of its items are 2014 entries`);
   const mastered = items.find((i) => typeof i.weaponMastery === 'string' && i.weaponMastery);
-  if (mastered) note(signals.strong2024, `a weapon has the mastery "${String(mastered.weaponMastery)}", which only exists in the 2024 rules`);
+  if (mastered) note(signals.weak2024, `a weapon has the mastery "${String(mastered.weaponMastery)}", which 2014 sheets can show too`);
   for (const i of items) {
     if (typeof i.name === 'string' && (i.category === 'feature' || i.category === 'feat')) classifyFeatureName(i.name, signals);
     if (typeof i.source === 'string') classifySourceLabel(i.source, signals);

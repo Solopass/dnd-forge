@@ -6,9 +6,9 @@ import { readStoredLayout, saveStoredLayout } from '../../engine/layout-engine';
 import { useColumnLayout } from './useColumnLayout';
 import { useModularLayoutEdit } from './useModularLayoutEdit';
 import { useLayoutPresets } from './useLayoutPresets';
-import { defaultColumnLayout } from '../../engine/column-layout';
+import { useApplyLayoutPreset } from './useApplyLayoutPreset';
 import { cleanPreset, cleanPresetName, newPresetId, type LayoutPreset, type PresetBase } from '../../engine/layout-preset';
-import { readUiSize, writeUiSize } from '../../lib/ui-size';
+import { readUiSize } from '../../lib/ui-size';
 import {
   applyThemeToDocument,
   BUILTIN_THEMES,
@@ -232,19 +232,18 @@ export function useAppUiState(store: SheetStore) {
       { keepId: true }
     );
   };
-  const applyLayoutPreset = (p: LayoutPreset) => {
-    modularEdit.cancel();
-    if (p.base === 'modular') {
-      if (p.modular) handleChangeLayout(structuredClone(p.modular));
-      setModularEnabled(true);
-    } else {
-      columns.applySaved(p.base, p.columns ?? defaultColumnLayout(p.base));
-      setModularEnabled(false);
-      setUiMode(p.base);
-    }
-    writeUiSize(p.size);
-    store.appendLog(`Layout "${p.name}" is in use.`, 'info');
-  };
+  const applyLayoutPreset = useApplyLayoutPreset({
+    modularMode,
+    uiMode,
+    activeLayout,
+    savedColumns: columns.saved,
+    applyColumns: columns.applySaved,
+    changeModular: handleChangeLayout,
+    cancelModularEdit: modularEdit.cancel,
+    setModularEnabled,
+    setUiMode,
+    pushToast: store.pushToast,
+  });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

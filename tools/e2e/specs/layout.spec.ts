@@ -239,3 +239,36 @@ check('presets: the dialog fits a 375 px screen', async () => {
     localStorage.removeItem('sidereroll-layout-presets');
   });
 });
+
+check('presets: using one offers Undo that restores the arrangement and size; a later change withdraws it', async () => {
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await page.evaluate(() => {
+    localStorage.removeItem('sidereroll-layout-presets');
+    localStorage.removeItem('sidereroll-ui-size');
+    localStorage.removeItem('sidereroll-column-layout-classic');
+  });
+  await page.reload();
+  await waitForStartup(page);
+  await setLayout(page, 'classic');
+  // an arrangement that was never saved as a preset
+  await customize().click();
+  await bar().getByRole('button', { name: 'Hide Skills' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await bar().waitFor({ state: 'hidden', timeout: 10_000 });
+  const arranged = await page.evaluate(() => localStorage.getItem('sidereroll-column-layout-classic'));
+  await page.getByLabel('Interface layout', { exact: true }).selectOption({ label: 'Beyond Classic: Big text' });
+  await page.waitForFunction(() => localStorage.getItem('sidereroll-ui-size') === '115', undefined, { timeout: 10_000 });
+  await page.locator('[data-toast-undo]').click();
+  await page.waitForFunction(() => localStorage.getItem('sidereroll-ui-size') === null, undefined, { timeout: 10_000 });
+  expect(await page.evaluate(() => localStorage.getItem('sidereroll-column-layout-classic'))).toBe(arranged);
+  // a later change: the old offer must not undo it
+  await page.getByLabel('Interface layout', { exact: true }).selectOption({ label: 'Beyond Classic: Big text' });
+  await page.waitForFunction(() => localStorage.getItem('sidereroll-ui-size') === '115', undefined, { timeout: 10_000 });
+  await page.evaluate(() => localStorage.setItem('sidereroll-ui-size', '90'));
+  await page.locator('[data-toast-undo]').click();
+  expect(await page.evaluate(() => localStorage.getItem('sidereroll-ui-size'))).toBe('90');
+  await page.evaluate(() => {
+    localStorage.removeItem('sidereroll-ui-size');
+    localStorage.removeItem('sidereroll-column-layout-classic');
+  });
+});

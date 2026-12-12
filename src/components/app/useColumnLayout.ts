@@ -24,6 +24,8 @@ export interface ColumnLayoutState {
   kind: ColumnLayoutKind;
   /** What to render: the draft while customizing, else the saved layout. */
   config: ColumnLayoutConfig;
+  /** The saved layouts (never the draft). */
+  saved: Record<ColumnLayoutKind, ColumnLayoutConfig>;
   editing: boolean;
   narrow: boolean;
   /** Customize is offered for Classic and Unified in the player view, above 1080 px. */
@@ -84,5 +86,5 @@ export function useColumnLayout(opts: {
     setDraft((d) => (d ? fn(d) : d));
   }, []);
 
-  return { kind, config: editing && draft ? draft : saved[kind], editing, narrow, canCustomize, start, done, cancel, reset, applySaved, update };
+  return { kind, config: editing && draft ? draft : saved[kind], saved, editing, narrow, canCustomize, start, done, cancel, reset, applySaved, update };
 }

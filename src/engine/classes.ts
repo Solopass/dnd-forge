@@ -15,11 +15,13 @@ import {
   isSrdClassFeatureId,
   srdClassFeatureIds,
   srdFeatureClass,
+  srdFeatureLevel,
 } from './srd-class-features';
 import { computeSpellLimits } from './spell-limits';
 import { perLevelHpBonus } from './hp-bonus';
 import { explainFixedMaxHp } from './max-hp';
 import { applyFeat } from './feat-choices';
+import type { ItemSource } from './item-sources';
 import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 
 export interface SubclassPreset {
@@ -1191,6 +1193,7 @@ export function buildCharacterFromPreset(
     });
   }
 
+  const subGrantIds = new Set<string>();
   if (input.subclassName?.trim()) {
     const subGrants = buildSubclassGrantEntities(
       classDef.className,
@@ -1203,6 +1206,7 @@ export function buildCharacterFromPreset(
     for (const g of subGrants) {
       if (!items.some((it) => it.id === g.id)) {
         items.push({ ...g, ruleset: input.ruleset });
+        subGrantIds.add(g.id);
       }
     }
   }
@@ -1222,6 +1226,18 @@ export function buildCharacterFromPreset(
   }
 
   char.items = items;
+  // where the class / subclass / species items came from (explains only; names them on the action rows)
+  const itemSources: ItemSource[] = [];
+  const grantLevel = (id: string) => Object.entries(classDef.grantsByLevel ?? {}).find(([, ids]) => ids.includes(id))?.[0];
+  for (const it of items) {
+    const srdLvl = srdFeatures.add.some((f) => f.id === it.id) ? srdFeatureLevel(classDef.className, input.ruleset, it.id) : undefined;
+    const grantLvl = grantLevel(it.id);
+    if (srdLvl !== undefined) itemSources.push({ itemId: it.id, kind: 'class', label: classDef.className, level: srdLvl });
+    else if (grantLvl !== undefined) itemSources.push({ itemId: it.id, kind: 'class', label: classDef.className, level: Number(grantLvl) });
+    else if (it.id.startsWith('trait-')) itemSources.push({ itemId: it.id, kind: 'species', label: species.name });
+    else if (subGrantIds.has(it.id)) itemSources.push({ itemId: it.id, kind: 'subclass', label: input.subclassName?.trim() ?? '' });
+  }
+  if (itemSources.length > 0) char.itemSources = itemSources.filter((s) => s.label);
 
   // feats taken at creation (origin feat, feat slots): the same path as Level-Up and the Choose dialog
   if (input.feats?.length) {

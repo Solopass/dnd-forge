@@ -20,6 +20,7 @@ import { proficiencySourceFor } from './proficiency-ledger';
 import { computeSpellLimits, explainPreparedLimit } from './spell-limits';
 import { carryLevelLabel, computeCarryLoad, sizeCapacityMultiplier } from './encumbrance';
 import { explainFixedMaxHp } from './max-hp';
+import { itemSourceText } from './item-sources';
 import {
   AcFormulaRule,
   Activity,
@@ -1054,6 +1055,7 @@ export function computeCharacterSheet(
         actionEconomy: targetEconomy,
         parentItemId: item.id,
         parentItemName: displayItemName(item),
+        ...(itemSourceText(item, raw.items, raw.itemSources) ? { sourceNote: itemSourceText(item, raw.items, raw.itemSources) } : {}),
         ...(item.freeCast ? { freeCastPoolId: item.freeCast.poolId } : {}),
         weaponMastery: effectiveWeaponMastery === 'enabled' ? item.weaponMastery : undefined,
         concentration: Boolean(item.concentration),

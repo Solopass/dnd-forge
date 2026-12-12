@@ -7,8 +7,8 @@ import { diffEntities, entityIdForSheetItem, type FieldChange } from './content-
  * keeps the old values until the player asks. Pure helpers: no React, DOM or IndexedDB.
  */
 
-/** Sheet-only state the player owns: never overwritten, never shown as a difference. */
-export const PLAYER_FIELDS = ['equipped', 'prepared', 'effectActive', 'attuned', 'quantity', 'container', 'magicBonus', 'customName'] as const;
+/** Sheet-only state the player owns (and `grantedBy`, the record of which feat gave a spell, which the row label reads): never overwritten, never shown as a difference. */
+export const PLAYER_FIELDS = ['equipped', 'prepared', 'effectActive', 'attuned', 'quantity', 'container', 'magicBonus', 'customName', 'grantedBy'] as const;
 
 /** Bookkeeping that changes with every pack update without changing what the item does. */
 const IGNORED_PATHS = new Set(['ruleset', 'packId', 'packVersion', 'packRef', 'packFile', 'searchTokens']);

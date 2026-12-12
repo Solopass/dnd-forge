@@ -27,6 +27,7 @@ import { withPerLevelHpChange } from '../../engine/hp-bonus';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { ledgerEntries, withLedger } from '../../engine/ability-ledger';
 import { proficiencyEntries, withProficiencyLedger } from '../../engine/proficiency-ledger';
+import { itemSourcesPatch, withoutItemSources, type ItemSource } from '../../engine/item-sources';
 import { applyFeat, removeFeatChoices, type FeatSpellContext } from '../../engine/feat-choices';
 import { uniqueFeatSheetId } from '../../engine/feats';
 import { playTableSound } from '../../engine/sound';
@@ -794,7 +795,8 @@ export function useCharacterActions(core: StoreCore) {
       persistCharacter((prev) => {
         // a feat's choices (ability points, skills, ...) go back with it
         const back = removeFeatChoices(prev, itemId).char;
-        return withPerLevelHpChange(back, back.items.filter((it) => it.id !== itemId));
+        const left = withPerLevelHpChange(back, back.items.filter((it) => it.id !== itemId));
+        return back.itemSources ? { ...left, itemSources: withoutItemSources(back.itemSources, new Set([itemId])) } : left;
       });
       appendLog(gone ? `Removed ${gone.name} from the character sheet.` : 'Removed item/spell from character sheet.', 'info');
       if (gone) pushUndoToast(`Removed ${gone.name}.`);
@@ -1023,6 +1025,9 @@ export function useCharacterActions(core: StoreCore) {
         const existingNames = new Set(prev.items.map((i) => i.name.toLowerCase()));
         const additions: CompendiumEntity[] = [];
         const removedFeatureIds = new Set<string>();
+        // where the new items came from (explains only): this class at the level just reached, or the subclass
+        const newSources: ItemSource[] = [];
+        const levelNow = nextClasses.find((c) => c.className.toLowerCase() === input.className.toLowerCase())?.level;
         let featSheetId: string | undefined;
 
         for (const eid of [...(input.bonusEntityIds ?? []), ...(input.choiceEntityIds ?? [])]) {
@@ -1039,6 +1044,7 @@ export function useCharacterActions(core: StoreCore) {
           existingIds.add(clone.id);
           existingNames.add(clone.name.toLowerCase());
           if (input.featPick && eid === input.featPick.entityId) featSheetId = clone.id;
+          else if (clone.category !== 'feat') newSources.push({ itemId: clone.id, kind: 'class', label: input.className, ...(levelNow ? { level: levelNow } : {}) });
         }
 
         // features a pack class grants at the level just reached
@@ -1051,6 +1057,7 @@ export function useCharacterActions(core: StoreCore) {
           clone.ruleset = prev.ruleset;
           if (clone.category === 'spell') clone.prepared = true;
           else clone.equipped = true;
+          newSources.push({ itemId: clone.id, kind: 'class', label: input.className, level: reachedLevel });
           additions.push(clone);
           existingIds.add(clone.id);
           existingNames.add(clone.name.toLowerCase());
@@ -1068,6 +1075,7 @@ export function useCharacterActions(core: StoreCore) {
         for (const rid of srdPlan.removeIds) removedFeatureIds.add(rid);
         for (const f of srdPlan.add) {
           const clone = { ...f, ruleset: prev.ruleset, equipped: true };
+          newSources.push({ itemId: clone.id, kind: 'class', label: input.className, level: reachedLevel });
           additions.push(clone);
           existingIds.add(clone.id);
           existingNames.add(clone.name.toLowerCase());
@@ -1087,6 +1095,7 @@ export function useCharacterActions(core: StoreCore) {
           );
           for (const g of grants) {
             if (existingIds.has(g.id) || existingNames.has(g.name.toLowerCase())) continue;
+            newSources.push({ itemId: g.id, kind: 'subclass', label: input.subclassName });
             additions.push(g);
             existingIds.add(g.id);
             existingNames.add(g.name.toLowerCase());
@@ -1135,6 +1144,7 @@ export function useCharacterActions(core: StoreCore) {
           skillProficiencies: fed?.skillProficiencies ?? nextSkills,
           hp: fed?.hp ?? nextHp,
           items: fed?.items ?? finalItems,
+          ...itemSourcesPatch(prev.itemSources, newSources, removedFeatureIds),
         };
       };
 

@@ -194,6 +194,8 @@ export interface RawCharacterState {
   abilityBonusSources?: AbilityBonusSource[];
   /** Where skill, save, tool, armor and weapon proficiencies came from. Missing on old sheets: the card says "not recorded". */
   proficiencySources?: ProficiencySource[];
+  /** Where class / subclass / species items on the sheet came from (names them on the action rows; explains only). Missing on old sheets: nothing is shown. */
+  itemSources?: import('../engine/item-sources').ItemSource[];
   /** One-click dice rolls shown in the Actions tab (see `engine/character-macros.ts`). */
   macros?: import('../engine/character-macros').CharacterMacro[];
   details?: {
@@ -219,6 +221,8 @@ export interface RawCharacterState {
 export interface ResolvedActivity extends Activity {
   parentItemId: string;
   parentItemName: string;
+  /** Where the parent item came from ("from Fighter 2", "granted by Magic Initiate"); absent when not recorded. */
+  sourceNote?: string;
   weaponMastery?: WeaponMastery;
   /** True when the parent item is a ranged weapon (from `item.weapon`, else a name/text guess). */
   weaponRanged?: boolean;

@@ -4,6 +4,7 @@ import type { AbilityKey, RecoveryTrigger, Ruleset, SkillKey } from '../types/co
 import { sanitizeMacros } from './character-macros';
 import { sanitizeAbilityBonusSources } from './ability-ledger';
 import { sanitizeProficiencySources } from './proficiency-ledger';
+import { sanitizeItemSources } from './item-sources';
 import { applyFeat, sanitizeFeatChoices, type FeatSpellContext } from './feat-choices';
 import { sanitizeCompanions } from './companions';
 
@@ -152,6 +153,9 @@ export function normalizeIncomingCharacter(
     const profLedger = sanitizeProficiencySources(raw.proficiencySources);
     if (profLedger) character.proficiencySources = profLedger;
     else delete character.proficiencySources;
+    const itemSrc = sanitizeItemSources(raw.itemSources);
+    if (itemSrc) character.itemSources = itemSrc;
+    else delete character.itemSources;
     const macros = sanitizeMacros(raw.macros);
     if (macros) character.macros = macros;
     else delete character.macros;

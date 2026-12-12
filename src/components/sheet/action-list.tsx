@@ -231,6 +231,7 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
         )}{' '}
         <span className="forge-muted text-sm">
           ({act.parentItemName})
+          {act.sourceNote ? <span className="action-source"> · {act.sourceNote}</span> : null}
         </span>
         {act.concentration && <span className="conc-badge">CONC</span>}
         {act.ritual && <span className="ritual-badge">RITUAL</span>}

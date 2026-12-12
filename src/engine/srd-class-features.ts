@@ -377,3 +377,13 @@ const PER_CLASS_KEYS = new Set(['spellcasting', 'fighting style', 'expertise']);
 export function featurePerClass(name: string): boolean {
   return PER_CLASS_KEYS.has(featureKey(name));
 }
+
+/** The class level at which an SRD base class feature (full entity id) is gained, or undefined when the table does not list it. */
+export function srdFeatureLevel(className: string, ruleset: Ruleset, entityId: string): number | undefined {
+  const levels = table(className, ruleset);
+  if (!levels || (ruleset !== '2014' && ruleset !== '2024')) return undefined;
+  for (const lvl of Object.keys(levels).map(Number)) {
+    if ((levels[lvl] ?? []).some((suffix) => `${ID_PREFIX[ruleset]}${suffix}` === entityId)) return lvl;
+  }
+  return undefined;
+}

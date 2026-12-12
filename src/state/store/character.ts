@@ -244,6 +244,11 @@ export function useCharacterActions(core: StoreCore) {
         };
       }
 
+      // at 0 HP concentration simply ends (no save), also for a sheet that has no token
+      const fell = prevChar.hp.current > 0 && resolvedNextHp.current <= 0;
+      if (fell) nextChar = { ...nextChar, conditions: nextChar.conditions.filter((x) => x.toLowerCase() !== 'concentrating') };
+      const fallenSheets = fell ? [{ id: prevChar.id, name: prevChar.name }] : undefined;
+
       persistCharacter(() => nextChar);
 
       if (wildShapeOutcome) {
@@ -260,7 +265,7 @@ export function useCharacterActions(core: StoreCore) {
           curEnc.activeEffects.some(
             (e) => e.sourceCombatantId === prevChar.id && e.isConcentration
           ) || prevChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
-        if (hasActiveConc) {
+        if (hasActiveConc && resolvedNextHp.current > 0) {
           setPendingConcDc(dc);
           appendLog(
             `Concentration Check required: DC ${dc} CON save! (took ${wildShapeOutcome.dmgOrHeal} damage)`,
@@ -289,7 +294,7 @@ export function useCharacterActions(core: StoreCore) {
             ? { ...c, hp: { ...c.hp, current: resolvedNextHp.current, temp: resolvedNextHp.temp } }
             : c
         ),
-      }));
+      }), fallenSheets);
 
       if (delta < 0) {
         const dc = Math.max(10, Math.floor(Math.abs(delta) / 2));
@@ -297,7 +302,7 @@ export function useCharacterActions(core: StoreCore) {
           curEnc.activeEffects.some(
             (e) => e.sourceCombatantId === prevChar.id && e.isConcentration
           ) || prevChar.conditions.some((c) => c.toLowerCase() === 'concentrating');
-        if (hasActiveConc) {
+        if (hasActiveConc && resolvedNextHp.current > 0) {
           setPendingConcDc(dc);
           appendLog(
             `Concentration Check required: DC ${dc} CON save! (took ${Math.abs(delta)} damage)`,

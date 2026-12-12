@@ -41,6 +41,7 @@ import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builti
 import type { ConsoleLine, LogOptions, ToastMessage } from './types';
 import type { SessionRecord } from '../../engine/replay';
 import { readBreakdownAudience } from '../../lib/breakdown-audience';
+import { endConcentrationOfFallen } from '../../engine/combat-machine';
 import { visibilityForCombatRoll, withoutBreakdown, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
 
 export const DM_ROLL_VISIBILITY_KEY = 'sidereroll-dm-rolls-hidden';
@@ -716,11 +717,25 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     [recordUndoSnapshot]
   );
 
+  /** Said outside the state updater (React may run that twice): the set keeps one of each. */
+  const fallenRef = useRef(new Map<string, string>());
+
   const persistEncounter = useCallback(
-    (updater: (prev: CombatEncounterState) => CombatEncounterState) => {
+    (updater: (prev: CombatEncounterState) => CombatEncounterState, fallenSheets?: ReadonlyArray<{ id: string; name: string }>) => {
       recordUndoSnapshot();
       setEncounter((prev) => {
-        const next = updater(prev);
+        // falling to 0 HP ends concentration on every path, in the same undo step as the damage
+        const { state: next, lines, ids } = endConcentrationOfFallen(prev, updater(prev), fallenSheets);
+        if (lines.length > 0) {
+          lines.forEach((line, i) => fallenRef.current.set(line, ids[i] ?? ''));
+          queueMicrotask(() => {
+            for (const [line, id] of fallenRef.current) {
+              appendLog(line, 'warn');
+              if (id === rawCharRef.current.id) setPendingConcDc(null);
+            }
+            fallenRef.current.clear();
+          });
+        }
         encounterRef.current = next;
         void saveEncounter(next);
         setEncounterList((list) =>
@@ -731,7 +746,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         return next;
       });
     },
-    [recordUndoSnapshot]
+    [recordUndoSnapshot, appendLog]
   );
 
   const undo = useCallback(() => {

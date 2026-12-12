@@ -158,6 +158,35 @@ export function dropConcentrationForCombatant(
   };
 }
 
+/**
+ * Ends the concentration of every combatant that this change took to 0 hit points, whatever did it (and of the
+ * `sheets` that fell without having a token). One line per caster for the console. Pure.
+ */
+export function endConcentrationOfFallen(
+  prev: CombatEncounterState,
+  next: CombatEncounterState,
+  sheets: ReadonlyArray<{ id: string; name: string }> = []
+): { state: CombatEncounterState; lines: string[]; ids: string[] } {
+  const fallen = new Map<string, string>(sheets.map((s) => [s.id, s.name]));
+  for (const c of next.combatants) {
+    const before = prev.combatants.find((p) => p.id === c.id);
+    if (before && before.hp.current > 0 && c.hp.current <= 0) fallen.set(c.id, c.name);
+  }
+  let state = next;
+  const lines: string[] = [];
+  const ids: string[] = [];
+  for (const [id, name] of fallen) {
+    const marked = state.combatants.find((c) => c.id === id)?.conditions.some((x) => x.toLowerCase() === 'concentrating') ?? false;
+    const spells = [...new Set(state.activeEffects.filter((e) => e.sourceCombatantId === id && e.isConcentration).map((e) => e.name))];
+    if (spells.length === 0 && !marked) continue;
+    state = dropConcentrationForCombatant(state, id, `${name} fell to 0 HP`);
+    if (marked) state = { ...state, combatants: state.combatants.map((c) => (c.id === id ? { ...c, conditions: c.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : c)) };
+    lines.push(`${name} fell to 0 HP: concentration${spells.length > 0 ? ` on ${spells.join(', ')}` : ''} ended.`);
+    ids.push(id);
+  }
+  return { state, lines, ids };
+}
+
 export function applyEffectWithConcentrationCheck(
   state: CombatEncounterState,
   newEffect: ActiveEffect

@@ -206,7 +206,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }
       const saved = core.characterList.find((c) => c.id === targetCharId);
       if (saved) {
-        const nextChar = updater(saved);
+        const updated = updater(saved);
+        const nextChar = updated.hp.current <= 0 ? { ...updated, conditions: updated.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : updated;
         core.setCharacterList((list) => list.map((c) => (c.id === targetCharId ? nextChar : c)));
         void saveCharacter(nextChar);
       }

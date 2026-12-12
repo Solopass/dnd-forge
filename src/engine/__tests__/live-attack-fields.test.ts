@@ -16,24 +16,40 @@ describe('target_attack carries the player\'s roll details', () => {
     expect(m).toBeTruthy();
     for (const k of ['rollModeOverride', 'extraAttackBonusExpr', 'critThreshold', 'modeCauses']) expect(k in m).toBe(false);
   });
-  it('a bad value drops the whole message (mode, bonus expression, crit range, causes)', () => {
-    const bad: Array<Record<string, unknown>> = [
-      { rollModeOverride: 'sideways' },
-      { rollModeOverride: 3 },
-      { extraAttackBonusExpr: '+1d4; alert(1)' },
-      { extraAttackBonusExpr: '+@prof' },
-      { extraAttackBonusExpr: '+999d999' },
-      { extraAttackBonusExpr: '+1d4'.repeat(10) },
-      { extraAttackBonusExpr: 5 },
-      { critThreshold: 17 },
-      { critThreshold: 21 },
-      { critThreshold: 19.5 },
-      { critThreshold: '19' },
-      { modeCauses: 'x' },
-      { modeCauses: { advantage: ['y'.repeat(200)], disadvantage: [] } },
-      { modeCauses: { advantage: [] } },
+  it('a bad value is left out and the attack still arrives', () => {
+    const bad: Array<[string, unknown]> = [
+      ['rollModeOverride', 'sideways'],
+      ['rollModeOverride', 3],
+      ['extraAttackBonusExpr', '+1d4; alert(1)'],
+      ['extraAttackBonusExpr', '+@prof'],
+      ['extraAttackBonusExpr', '+999d999'],
+      ['extraAttackBonusExpr', '+1d4'.repeat(13)],
+      ['extraAttackBonusExpr', ''],
+      ['extraAttackBonusExpr', 5],
+      ['critThreshold', 17],
+      ['critThreshold', 21],
+      ['critThreshold', 19.5],
+      ['critThreshold', '19'],
+      ['modeCauses', 'x'],
+      ['modeCauses', { advantage: ['y'.repeat(200)], disadvantage: [] }],
+      ['modeCauses', {}],
     ];
-    for (const extra of bad) expect(parseLiveTableMessage({ ...base, ...extra }), JSON.stringify(extra)).toBeNull();
+    for (const [key, value] of bad) {
+      const m = parseLiveTableMessage({ ...base, [key]: value });
+      expect(m, `${key} ${JSON.stringify(value)}`).toMatchObject({ type: 'target_attack', targetIds: ['m1'] });
+      expect(key in (m as object), `${key} ${JSON.stringify(value)}`).toBe(false);
+    }
+  });
+  it('reads every bonus form a pack rider may use', () => {
+    const read = (v: string) => (parseLiveTableMessage({ ...base, extraAttackBonusExpr: v }) as { extraAttackBonusExpr?: string }).extraAttackBonusExpr;
+    expect(read('+d6')).toBe('+d6');
+    expect(read('+1d4 + 2')).toBe('+1d4+2');
+    expect(read('+1d4+d6-1+2+1d8+1+1d4+2')).toBe('+1d4+d6-1+2+1d8+1+1d4+2');
+  });
+  it('keeps the first six causes of a side', () => {
+    const many = Array.from({ length: 9 }, (_, i) => `Cause ${i}`);
+    const m = parseLiveTableMessage({ ...base, modeCauses: { advantage: [], disadvantage: many } });
+    expect(m).toMatchObject({ modeCauses: { advantage: [], disadvantage: many.slice(0, 6) } });
   });
 });
 

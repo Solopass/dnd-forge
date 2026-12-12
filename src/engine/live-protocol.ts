@@ -174,8 +174,23 @@ function cleanPacks(v: unknown): Array<{ owner: string; repo: string; sha: strin
 }
 
 const CARD_ROLLS_MAX = 20;
-/** A player's attack bonus add-on: up to six terms like +1d4 or +2 (dice counts to 99, sides to 999). Nothing else is rolled from a message. */
-const ATTACK_BONUS_EXPR = /^(?:[+-]\d{1,2}(?:d\d{1,3})?){0,6}$/;
+/** A player's attack bonus add-on: up to 12 terms like +1d4, +d6 or +2 (dice counts to 99, sides to 999). Nothing else is rolled from a message. */
+const ATTACK_BONUS_EXPR = /^(?:[+-](?:\d{1,2}|\d{0,2}d\d{1,3})){1,12}$/i;
+/** The add-on without spaces (a pack may write "1d4 + 2"), or undefined when it is not plain dice math. */
+function cleanAttackBonus(v: unknown): string | undefined {
+  if (typeof v !== 'string' || v.length > 200) return undefined;
+  const expr = v.replace(/\s+/g, '');
+  return ATTACK_BONUS_EXPR.test(expr) ? expr : undefined;
+}
+/** Cause names for a card: short strings only, at most six a side. */
+function cleanModeCauses(v: unknown): { advantage: string[]; disadvantage: string[] } | undefined {
+  if (!isObj(v)) return undefined;
+  const side = (list: unknown): string[] =>
+    Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 60).slice(0, 6) : [];
+  const advantage = side(v['advantage']);
+  const disadvantage = side(v['disadvantage']);
+  return advantage.length + disadvantage.length > 0 ? { advantage, disadvantage } : undefined;
+}
 const isMode = (v: unknown): v is RollCard['mode'] => v === 'normal' || v === 'advantage' || v === 'disadvantage';
 const intList = (v: unknown): number[] | null => {
   if (!Array.isArray(v) || v.length > CARD_ROLLS_MAX) return null;
@@ -449,22 +464,12 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || attackerName === null || !targetIds || !isActivityShape(raw['activity'])) return null;
       if (customBonus === null || attackerAbilityMod === null) return null;
       if (mastery !== undefined && typeof mastery !== 'string') return null;
-      // Optional roll details from the player's sheet. A bad value drops the whole message (an honest client never sends one).
-      const mode = raw['rollModeOverride'];
-      if (mode !== undefined && !isMode(mode)) return null;
-      const bonusExpr = raw['extraAttackBonusExpr'];
-      if (bonusExpr !== undefined && (typeof bonusExpr !== 'string' || !ATTACK_BONUS_EXPR.test(bonusExpr))) return null;
-      const crit = raw['critThreshold'];
-      if (crit !== undefined && (typeof crit !== 'number' || !Number.isInteger(crit) || crit < 18 || crit > 20)) return null;
-      let modeCauses: { advantage: string[]; disadvantage: string[] } | undefined;
-      if (raw['modeCauses'] !== undefined) {
-        const mc = raw['modeCauses'];
-        if (!isObj(mc)) return null;
-        const advantage = strList(mc['advantage'], 6, 60);
-        const disadvantage = strList(mc['disadvantage'], 6, 60);
-        if (!advantage || !disadvantage) return null;
-        modeCauses = { advantage, disadvantage };
-      }
+      // Optional roll details from the player's sheet. A value the host cannot use is left out: the attack itself must never vanish.
+      const mode = isMode(raw['rollModeOverride']) ? raw['rollModeOverride'] : undefined;
+      const bonusExpr = cleanAttackBonus(raw['extraAttackBonusExpr']);
+      const rawCrit = raw['critThreshold'];
+      const crit = typeof rawCrit === 'number' && Number.isInteger(rawCrit) && rawCrit >= 18 && rawCrit <= 20 ? rawCrit : undefined;
+      const modeCauses = cleanModeCauses(raw['modeCauses']);
       return {
         type,
         ...base,

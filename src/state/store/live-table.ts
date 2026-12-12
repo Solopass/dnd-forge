@@ -498,9 +498,13 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         msg.customBonus,
         msg.weaponMastery,
         msg.attackerAbilityMod,
-        msg.rollModeOverride || msg.extraAttackBonusExpr
-          ? { rollModeOverride: msg.rollModeOverride, extraAttackBonusExpr: msg.extraAttackBonusExpr }
-          : undefined
+        // A player's attack is rolled as the player sent it: with no mode in the message it is a normal roll, never the DM's own switch.
+        {
+          rollModeOverride: msg.rollModeOverride ?? 'normal',
+          extraAttackBonusExpr: msg.extraAttackBonusExpr,
+          critThreshold: msg.critThreshold,
+          modeCauses: msg.modeCauses,
+        }
       );
       return;
     }

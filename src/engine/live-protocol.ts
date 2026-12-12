@@ -174,6 +174,8 @@ function cleanPacks(v: unknown): Array<{ owner: string; repo: string; sha: strin
 }
 
 const CARD_ROLLS_MAX = 20;
+/** A player's attack bonus add-on: up to six terms like +1d4 or +2 (dice counts to 99, sides to 999). Nothing else is rolled from a message. */
+const ATTACK_BONUS_EXPR = /^(?:[+-]\d{1,2}(?:d\d{1,3})?){0,6}$/;
 const isMode = (v: unknown): v is RollCard['mode'] => v === 'normal' || v === 'advantage' || v === 'disadvantage';
 const intList = (v: unknown): number[] | null => {
   if (!Array.isArray(v) || v.length > CARD_ROLLS_MAX) return null;
@@ -447,6 +449,22 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || attackerName === null || !targetIds || !isActivityShape(raw['activity'])) return null;
       if (customBonus === null || attackerAbilityMod === null) return null;
       if (mastery !== undefined && typeof mastery !== 'string') return null;
+      // Optional roll details from the player's sheet. A bad value drops the whole message (an honest client never sends one).
+      const mode = raw['rollModeOverride'];
+      if (mode !== undefined && !isMode(mode)) return null;
+      const bonusExpr = raw['extraAttackBonusExpr'];
+      if (bonusExpr !== undefined && (typeof bonusExpr !== 'string' || !ATTACK_BONUS_EXPR.test(bonusExpr))) return null;
+      const crit = raw['critThreshold'];
+      if (crit !== undefined && (typeof crit !== 'number' || !Number.isInteger(crit) || crit < 18 || crit > 20)) return null;
+      let modeCauses: { advantage: string[]; disadvantage: string[] } | undefined;
+      if (raw['modeCauses'] !== undefined) {
+        const mc = raw['modeCauses'];
+        if (!isObj(mc)) return null;
+        const advantage = strList(mc['advantage'], 6, 60);
+        const disadvantage = strList(mc['disadvantage'], 6, 60);
+        if (!advantage || !disadvantage) return null;
+        modeCauses = { advantage, disadvantage };
+      }
       return {
         type,
         ...base,
@@ -457,6 +475,10 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
         ...(customBonus !== undefined ? { customBonus } : {}),
         ...(mastery !== undefined ? { weaponMastery: mastery as never } : {}),
         ...(attackerAbilityMod !== undefined ? { attackerAbilityMod } : {}),
+        ...(mode !== undefined ? { rollModeOverride: mode } : {}),
+        ...(bonusExpr !== undefined ? { extraAttackBonusExpr: bonusExpr } : {}),
+        ...(crit !== undefined ? { critThreshold: crit } : {}),
+        ...(modeCauses ? { modeCauses } : {}),
       };
     }
     case 'target_save': {

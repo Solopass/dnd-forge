@@ -267,6 +267,10 @@ export type LiveTableMessageBody =
       attackerAbilityMod?: number;
       rollModeOverride?: RollMode;
       extraAttackBonusExpr?: string;
+      /** Natural d20 value that crits (a Champion's 19); the host accepts 18-20 only. */
+      critThreshold?: number;
+      /** Why the roll mode is what it is (names only, shown on the host's card). */
+      modeCauses?: { advantage: string[]; disadvantage: string[] };
     }
   | {
       type: 'target_save';

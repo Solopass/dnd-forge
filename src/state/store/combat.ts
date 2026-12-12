@@ -740,6 +740,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             attackerAbilityMod,
             rollModeOverride: opts?.rollModeOverride,
             extraAttackBonusExpr: opts?.extraAttackBonusExpr,
+            ...(opts?.critThreshold !== undefined && opts.critThreshold >= 18 && opts.critThreshold <= 20 ? { critThreshold: opts.critThreshold } : {}),
+            ...(opts?.modeCauses ? { modeCauses: opts.modeCauses } : {}),
           });
         }
         return;
@@ -809,7 +811,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
         }
         // The card names why (own conditions, hand switch, flanking, cover or range); the mode itself is unchanged.
-        const base = opts?.modeCauses ?? causesOf(effectiveRollMode === 'normal' ? [] : [{ kind: effectiveRollMode, cause: HAND_CAUSE }]);
+        // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
+        const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
         const causes: ModeCauses = disReason ? { ...base, disadvantage: [...base.disadvantage, disReason] } : base;
         cardInfo.set(t.id, { mode: perTargetMode, notes: rollModeNotes(causes, perTargetMode) });
         return outcome;

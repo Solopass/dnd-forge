@@ -1077,6 +1077,10 @@ export function buildCharacterFromPreset(
   if (ledger.length > 0) char.abilityBonusSources = ledger;
   char.saveProficiencies = [...classDef.saveProficiencies];
 
+  // createBlankCharacter pre-ticks Athletics and Perception; a new hero only keeps what the class or background gives.
+  for (const sk of Object.keys(char.skillProficiencies) as SkillKey[]) {
+    char.skillProficiencies[sk] = 0;
+  }
   for (const sk of classDef.defaultSkills) {
     char.skillProficiencies[sk] = 1;
   }

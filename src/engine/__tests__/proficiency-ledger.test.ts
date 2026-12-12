@@ -28,14 +28,21 @@ describe('written at creation', () => {
     expect(partOf(c, `skill.${bgSkill}`, 'Proficiency')!.source!.name).toContain('Sage');
   });
 
-  it('every proficient skill and save the sheet has is explained, except the default-sheet leftovers', () => {
-    // buildCharacterFromPreset starts from the default Fighter sheet, which has Athletics and Perception on; the ledger does not invent a source for them
+  it('every proficient skill the sheet has is explained, and a new hero has only what its class and background give', () => {
     const c = buildCharacterFromPreset({ ...base, ruleset: '2024', backgroundName: 'Sage' }, pool);
     const sheet = computeCharacterSheet(c);
     for (const [k, rank] of Object.entries(c.skillProficiencies)) {
       if (rank === 0) continue;
-      expect(sheet.breakdowns[`skill.${k}`]!.parts.filter((p) => p.source?.name.includes('not recorded')).map(() => k).filter((x) => x !== 'athletics' && x !== 'perception')).toEqual([]);
+      expect(sheet.breakdowns[`skill.${k}`]!.parts.some((p) => p.source?.name.includes('not recorded'))).toBe(false);
     }
+  });
+
+  it('a 2024 Wizard / Elf / Sage gets no Athletics or Perception; a class that grants one keeps it', () => {
+    const wiz = buildCharacterFromPreset({ id: 'w', name: 'W', className: 'Wizard', level: 1, speciesName: 'Elf', backgroundName: 'Sage', ruleset: '2024' }, pool);
+    expect(wiz.skillProficiencies.athletics).toBe(0);
+    expect(wiz.skillProficiencies.perception).toBe(0);
+    const ftr = buildCharacterFromPreset({ id: 'f', name: 'F', className: 'Fighter', level: 1, speciesName: 'Human', backgroundName: 'Sage', ruleset: '2024' }, pool);
+    expect(ftr.skillProficiencies.athletics).toBe(1);
   });
 
   it('tool, armor and weapon sources are recorded for what the sheet lists', () => {

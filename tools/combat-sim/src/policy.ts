@@ -63,6 +63,7 @@ export function average(formula: string): number {
 const isAttack = (a: ResolvedActivity) => a.computedAttackBonus !== null && Boolean(a.computedDamage ?? a.damageFormula);
 const isSave = (a: ResolvedActivity) => a.computedAttackBonus === null && a.computedSaveDc !== null && Boolean(a.damageFormula);
 const isHeal = (a: ResolvedActivity) => a.type === 'heal';
+const isAutoHit = (a: ResolvedActivity) => a.autoHit === true && Boolean(a.damageFormula);
 
 function standAt(me: CombatantNode, at: Cell): CombatantNode {
   return { ...me, x: at.x, y: at.y };
@@ -135,14 +136,18 @@ export function decideHeroTurn(view: HeroView, rng: Rng): HeroDecision {
   // 4. the strongest thing that reaches a foe
   let best: { score: number; decision: HeroDecision }[] = [];
   const all: typeof best = [];
-  for (const o of usable.filter((x) => isAttack(x.a) || isSave(x.a))) {
+  for (const o of usable.filter((x) => isAttack(x.a) || isSave(x.a) || isAutoHit(x.a))) {
     // don't drop a spell that is being held for another one
     if (view.concentratingOn && o.a.concentration) continue;
     const dmg = average(o.a.computedDamage ?? o.a.damageFormula ?? '');
     const range = activityRangeFeet(o.a);
     const area = isSave(o.a) ? areaCatch(me, o.a, foes, enc) : null;
     const options: Array<{ targetIds: string[]; move?: Cell; aim: string }> = [];
-    if (area) options.push({ targetIds: area.caught.map((c) => c.id), aim: area.caught.map((c) => c.name).join(', ') });
+    if (isAutoHit(o.a)) {
+      // darts are spread over the two weakest foes in range
+      const near = foes.filter((f) => (distanceFeet(me, f, enc) ?? 999) <= range && clearShot(me, f, enc)).sort((x, y) => x.hp.current - y.hp.current).slice(0, 2);
+      if (near.length > 0) options.push({ targetIds: near.map((c) => c.id), aim: near.map((c) => c.name).join(', ') });
+    } else if (area) options.push({ targetIds: area.caught.map((c) => c.id), aim: area.caught.map((c) => c.name).join(', ') });
     else {
       for (const f of foes) {
         const at = reachTo(view, f, range);
@@ -154,7 +159,8 @@ export function decideHeroTurn(view: HeroView, rng: Rng): HeroDecision {
       // what gets through: a player stops throwing fire at a creature that is immune to it
       const through = opt.targetIds.reduce((n, id) => {
         const foe = foes.find((f) => f.id === id);
-        return n + (foe ? throughDefenses(Math.floor(dmg), o.a.damageType, foe) : 0);
+        // automatic hits are divided between the targets, not dealt to each
+        return n + (foe ? throughDefenses(Math.floor(isAutoHit(o.a) ? dmg / opt.targetIds.length : dmg), o.a.damageType, foe) : 0);
       }, 0);
       const score = through - (opt.move ? 0.1 : 0);
       const decision = use(o, opt.targetIds, opt.move, `${spellName(o.a)} on ${opt.aim}`);

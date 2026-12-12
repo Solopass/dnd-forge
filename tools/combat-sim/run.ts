@@ -5,6 +5,7 @@ import { installDom } from './src/env';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const loader = fileURLToPath(new URL('./src/loader.ts', import.meta.url));
+const diceTap = fileURLToPath(new URL('./src/dice-tap.ts', import.meta.url));
 
 installDom();
 const server = await createServer({
@@ -14,7 +15,13 @@ const server = await createServer({
   logLevel: 'error',
   server: { middlewareMode: true, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true, include: [] },
-  resolve: { alias: [{ find: /^(\.{1,2}\/)+(engine\/)?custom-content-loader$/, replacement: loader }] },
+  resolve: {
+    alias: [
+      { find: /^(\.{1,2}\/)+(engine\/)?custom-content-loader$/, replacement: loader },
+      // every roll goes through a recorder (the recorder itself imports `dice.ts` with its extension)
+      { find: /^(\.{1,2}\/)+(src\/)?(engine\/)?dice$/, replacement: diceTap },
+    ],
+  },
 });
 let code = 1;
 try {

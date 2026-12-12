@@ -7,6 +7,8 @@ export interface PartySpec {
   level: number;
   /** Spells added to the class's starting ones (SRD 5.1 entity ids). */
   extra?: string[];
+  /** Damage resistances written on the sheet. */
+  resists?: string[];
 }
 
 export interface MonsterSpec {
@@ -121,9 +123,20 @@ const simOnly: SimScenario[] = [
     upcastHigh: true,
   },
   {
+    id: 'resistances',
+    description: 'A raging barbarian and allies with sheet resistances against imps whose sting mixes piercing and poison.',
+    party: [member('Barbarian', 8), { ...member('Wizard', 8), resists: ['poison'] }, { ...member('Cleric', 8), resists: ['piercing', 'poison'] }],
+    monsters: [{ name: 'Mixed Imp', count: 6, at: { x: 7, y: 3 } }],
+    map: openMap(),
+    seatLights: [],
+    beats: [],
+    maxRounds: 25,
+    mixActions: true,
+  },
+  {
     id: 'high-level',
     description: 'A level 11 party of four against a young red dragon (fire breath, saves, recharge) and two ogres.',
-    party: [member('Fighter', 11), member('Cleric', 11), member('Wizard', 11), member('Rogue', 11)],
+    party: [{ ...member('Fighter', 11), resists: ['fire'] }, member('Cleric', 11), member('Wizard', 11), member('Rogue', 11)],
     monsters: [
       { name: 'Young Red Dragon', count: 1, at: { x: 9, y: 4 } },
       { name: 'Ogre', count: 2, at: { x: 9, y: 8 } },

@@ -11,8 +11,8 @@ export function playByPlay(r: FightResult): string {
   const body = r.events.map((e) => {
     if (e.type === 'round') return `\n== ${e.text}`;
     if (e.type === 'turn') return `\n${e.text}`;
+    if (e.type === 'dice') return `     ${e.text}`;
     if (e.type === 'broken') return `  !! BROKEN ${e.text}`;
-    if (e.type === 'gap') return `  ?? app gap ${e.text}`;
     if (e.type === 'error') return `  !! ERROR ${e.text}`;
     return `  ${e.text.replace(/\n/g, '\n  ')}`;
   });
@@ -31,7 +31,6 @@ export interface ScenarioTotals {
   errored: number;
   avgRounds: number;
   broken: number;
-  gaps: number;
   errors: number;
   damagePerFight: Record<string, number>;
 }
@@ -50,15 +49,14 @@ export function totals(scenarioId: string, results: FightResult[]): ScenarioTota
     errored: count('error'),
     avgRounds: sum((r) => r.rounds) / Math.max(1, results.length),
     broken: sum((r) => r.broken.length),
-    gaps: sum((r) => r.gaps.length),
     errors: sum((r) => r.errors.length),
     damagePerFight: Object.fromEntries(Object.entries(damage).map(([k, v]) => [k, Math.round((v / Math.max(1, results.length)) * 10) / 10])),
   };
 }
 
 export function consoleTable(rows: ScenarioTotals[]): string {
-  const head = ['scenario', 'fights', 'win%', 'loss', 'unfin', 'rounds', 'broken', 'errors', 'gaps'];
-  const cells = rows.map((t) => [t.scenarioId, t.fights, Math.round((100 * t.wins) / Math.max(1, t.fights)), t.losses, t.unfinished, t.avgRounds.toFixed(1), t.broken, t.errors, t.gaps].map(String));
+  const head = ['scenario', 'fights', 'win%', 'loss', 'unfin', 'rounds', 'broken', 'errors'];
+  const cells = rows.map((t) => [t.scenarioId, t.fights, Math.round((100 * t.wins) / Math.max(1, t.fights)), t.losses, t.unfinished, t.avgRounds.toFixed(1), t.broken, t.errors].map(String));
   const width = head.map((h, i) => Math.max(h.length, ...cells.map((c) => c[i]?.length ?? 0)));
   return [head, ...cells].map((c) => c.map((v, i) => v.padEnd(width[i] ?? 0)).join('  ').trimEnd()).join('\n');
 }
@@ -86,6 +84,5 @@ export function summary(rows: ScenarioTotals[], results: FightResult[], customAr
   };
   section('Broken rules', (r) => r.broken.map((f) => ({ rule: f.rule, text: f.message })));
   section('Errors', (r) => r.errors.map((e) => ({ rule: 'error', text: e })));
-  section('Known app gaps (reported, not failing)', (r) => r.gaps.map((f) => ({ rule: f.rule, text: f.message })));
   return out.join('\n') + '\n';
 }

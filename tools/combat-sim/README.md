@@ -18,25 +18,26 @@ The same seed gives the same fight and the same log: `Math.random` and `Date.now
 In `tools/combat-sim/runs/<time>/` (git-ignored), or `--out`:
 
 - `fight-<scenario>-<seed>.log` (play by play) and `.jsonl` (one event per line). Kept for failed fights and the first 2 per scenario; `--keep-all` keeps every one.
-- `summary.md`: the table, damage per character, broken rules, errors and known app gaps, each with a seed and the command that replays it.
+- `summary.md`: the table, damage per character, broken rules and errors, each with a seed and the command that replays it.
 
-## Broken rules and known app gaps
+## Broken rules
 
-- **broken**: a check failed. The run exits 1.
-- **gap**: something the app is known not to do (for example, falling to 0 HP does not end concentration). It is reported with its seed and does not fail the run.
+A failed check is a broken rule and the run exits 1.
 
-After every action (`src/checks.ts`): HP stays between 0 and max, sheet and token agree, the damage applied matches the roll card after monster defences, nobody untargeted loses HP, healing never lowers HP, slots and uses are spent exactly once, conditions change the roll mode, turn order and round count are right, the downed do not act, one concentration at a time, and every attack makes a card. A failed check may also be a simulator mistake: read the fight log before calling it an app bug.
+After every action (`src/checks.ts`): HP stays between 0 and max, sheet and token agree, the damage applied matches the roll card after monster defences, nobody untargeted loses HP, healing never lowers HP, slots and uses are spent exactly once, conditions change the roll mode, a character saves with the bonus on their sheet, an automatic hit leaves no effect, concentration ends at 0 HP and a hit asks for its check, turn order and round count are right, the downed do not act, one concentration at a time, and every attack makes a card. A failed check may also be a simulator mistake: read the fight log before calling it an app bug.
+
+Every roll is logged with its d20, modifiers and damage dice (`dice` events). The simulator records them by wrapping `dice.ts` in its own build; the app is unchanged.
 
 ## Who plays
 
 - Monsters: the Auto-DM's `decideMonsterTurn` and death saves (`src/engine/auto-dm.ts`). Monsters with a save ability use it when it recharges.
-- Heroes: `src/policy.ts`, seeded: heal a dying ally, else the best attack or save spell by expected damage, else walk closer, else Dodge. Extra Attack is used.
+- Heroes: `src/policy.ts`, seeded: heal a dying ally, else the best attack, save spell or automatic hit by expected damage, else walk closer, else Dodge. Extra Attack is used, and a barbarian switches Rage on.
 - Party: synthetic SRD characters (`src/party.ts`).
 
-Scenarios are in `src/scenarios.ts`: the five Auto-DM ones (beats that need a live seat are logged as skipped) plus simulator-only ones.
+Scenarios are in `src/scenarios.ts`: the five Auto-DM ones (beats that need a live seat are logged as skipped) plus simulator-only ones. The built-in JSON monsters have one damage type per attack, so `resistances` fights a "Mixed Imp" (the hand-made Imp under its own name, added only inside the simulator).
 
 ## Not covered
 
-Opportunity attacks, multiattack, reactions, class buttons (Rage, Sneak Attack), Warlock pact slots, Magic Missile, Ready and Dodge, Live Table and anything the browser draws. Save areas are taken as 30 ft. A win rate says how this simple policy does, not how hard the fight is for players.
+Opportunity attacks, multiattack, reactions, class buttons other than Rage, Warlock pact slots, Ready and Dodge, Live Table and anything the browser draws. Save areas are taken as 30 ft. A win rate says how this simple policy does, not how hard the fight is for players.
 
 The test is `src/state/__tests__/combat-sim.test.ts`.

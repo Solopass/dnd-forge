@@ -7,15 +7,18 @@ import { scaleDiceForUpcast } from '../../../src/engine/dice';
 import { createSeededRng } from '../../../src/engine/encounter-math';
 import { computeCharacterSheet } from '../../../src/engine/rules-math';
 import { distanceFeet } from '../../table-cli/src/movement';
+import type { AbilityKey } from '../../../src/types/core';
 import type { ConsoleLine } from '../../../src/state/useSheetStore';
 import type { RawCharacterState, ResolvedActivity } from '../../../src/types/character';
 import type { CombatEncounterState, CombatantNode } from '../../../src/types/combat';
 import { checkAction, concentrationNames, damageByTarget, totalHp, type ActionInfo, type Failure, type Snapshot } from './checks';
 import { mountStore, type Mounted } from './harness';
+import { describeRoll, takeRolls } from './dice-tap';
 import { attacksPerAction, decideHeroTurn, isWeaponAttack } from './policy';
+import { RAGE_RESISTANCES } from '../../../src/engine/class-riders';
 import type { SimBeat, SimScenario } from './scenarios';
 
-export type SimEventType = 'round' | 'turn' | 'decision' | 'roll' | 'log' | 'hp' | 'resource' | 'conditions' | 'effects' | 'beat' | 'gap' | 'broken' | 'error' | 'end';
+export type SimEventType = 'round' | 'turn' | 'decision' | 'roll' | 'log' | 'hp' | 'resource' | 'conditions' | 'effects' | 'beat' | 'dice' | 'broken' | 'error' | 'end';
 
 export interface SimEvent {
   round: number;
@@ -39,7 +42,6 @@ export interface FightResult {
   actions: number;
   events: SimEvent[];
   broken: Finding[];
-  gaps: Finding[];
   errors: string[];
   damageBy: Record<string, number>;
 }
@@ -69,7 +71,7 @@ function pinRandomAndClock(seed: number): () => void {
 }
 
 export async function runFight(scenario: SimScenario, seed: number, party: RawCharacterState[], options: FightOptions = {}): Promise<FightResult> {
-  const result: FightResult = { scenarioId: scenario.id, seed, outcome: 'error', rounds: 1, actions: 0, events: [], broken: [], gaps: [], errors: [], damageBy: {} };
+  const result: FightResult = { scenarioId: scenario.id, seed, outcome: 'error', rounds: 1, actions: 0, events: [], broken: [], errors: [], damageBy: {} };
   const maxRounds = options.maxRounds ?? scenario.maxRounds;
   const policy = createSeededRng(seed * 7919 + 17);
   const tallies: Record<string, DeathSaves> = {};
@@ -112,13 +114,12 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
       return fresh;
     };
 
-    const found = (list: Finding[], type: 'broken' | 'gap', f: Failure) => {
+    const found = (f: Failure) => {
       // the same thing seen again after every later action says nothing new
-      if (list.some((x) => x.rule === f.rule && x.message === f.message)) return;
-      list.push({ ...f, round });
-      emit(type, `${f.rule}: ${f.message}`);
+      if (result.broken.some((x) => x.rule === f.rule && x.message === f.message)) return;
+      result.broken.push({ ...f, round });
+      emit('broken', `${f.rule}: ${f.message}`);
     };
-    const gap = (rule: string, message: string) => found(result.gaps, 'gap', { rule, message });
 
     const describeChanges = (before: Snapshot, after: Snapshot) => {
       for (const b of before.encounter.combatants) {
@@ -140,9 +141,12 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
     /** One store action, its log lines, its checks. */
     const act = async (info: Omit<ActionInfo, 'lines'>, action: Parameters<Mounted['run']>[0]): Promise<{ before: Snapshot; after: Snapshot; lines: ConsoleLine[] }> => {
       const before = snapshot();
+      takeRolls();
       await m.run(action);
       result.actions += 1;
-      const full: ActionInfo = { ...info, lines: [] };
+      const rolls = takeRolls();
+      const full: ActionInfo = { ...info, lines: [], rolls };
+      for (const r of rolls) emit('dice', `dice ${describeRoll(r)}`, undefined, { expression: r.expression, mode: r.mode, terms: r.terms, modifier: r.flatModifier, total: r.total });
       await options.afterAction?.(m, full);
       const lines = newLines();
       full.lines = lines;
@@ -155,9 +159,9 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
         emit(l.card ? 'roll' : 'log', `${l.text}${mode}${d20}${notes}`, undefined, l.card ? { mode: l.card.mode, total: l.card.total, notes: l.card.notes ?? [] } : undefined);
       }
       describeChanges(before, after);
-      for (const f of checkAction(before, after, full)) found(result.broken, 'broken', f);
+      for (const f of checkAction(before, after, full)) found(f);
       const actorName = before.encounter.combatants.find((c) => c.id === info.actorId)?.name;
-      if (actorName && (info.kind === 'attack' || info.kind === 'save')) {
+      if (actorName && (info.kind === 'attack' || info.kind === 'save' || info.kind === 'auto')) {
         for (const b of before.encounter.combatants) {
           const a = after.encounter.combatants.find((c) => c.id === b.id);
           const dealt = a ? totalHp(b) - totalHp(a) : 0;
@@ -167,7 +171,23 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
       return { before, after, lines };
     };
 
-    /** Damage to a creature that concentrates: the save the player would make (or the gap when the app asks for none). */
+    /** What each character target should save and defend with, from their sheet as it is before the action. */
+    const sheetFacts = (targetIds: string[], ability?: AbilityKey): Pick<ActionInfo, 'defenses' | 'saveBonus'> => {
+      const defenses: NonNullable<ActionInfo['defenses']> = {};
+      const saveBonus: Record<string, number> = {};
+      const sheets = snapshot().sheets;
+      for (const id of targetIds) {
+        const sheet = sheets[id];
+        if (!sheet) continue;
+        const resolved = computeCharacterSheet(sheet);
+        const raging = m.get().rawChar.id === id && m.get().activeBuffs.rage;
+        defenses[id] = raging ? { ...resolved.defenses, resistances: [...resolved.defenses.resistances, ...RAGE_RESISTANCES] } : resolved.defenses;
+        if (ability) saveBonus[id] = resolved.abilities[ability].save.final;
+      }
+      return { defenses, saveBonus };
+    };
+
+    /** Damage to a creature that concentrates: the check the app must ask for, and the save the player would then make. */
     const afterHarm = async (before: Snapshot, lines: ConsoleLine[], targetIds: string[]) => {
       const said = damageByTarget(lines);
       for (const id of targetIds) {
@@ -175,25 +195,18 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
         if (!t || t.kind !== 'pc') continue;
         const damage = said.get(t.name) ?? 0;
         if (damage <= 0 || concentrationNames(before.encounter, id).length === 0) continue;
-        if (t.hp.current === 0) {
-          if (concentrationNames(enc(), id).length > 0) {
-            gap('concentration_survives_0_hp', `${t.name} fell to 0 hp and the app kept their concentration`);
-            await act({ kind: 'concentration', actorId: id }, (s) => s.dropConcentration(id));
-          }
-          continue;
-        }
+        // at 0 hp it simply ends (checked after every action)
+        if (t.hp.current === 0) continue;
         const dc = Math.max(10, Math.floor(damage / 2));
-        if (m.get().rawChar.id === id) {
-          if (m.get().pendingConcDc !== dc) found(result.broken, 'broken', { rule: 'concentration_prompt', message: `${t.name} took ${damage}: expected a DC ${dc} concentration prompt, got ${m.get().pendingConcDc}` });
-        } else {
-          gap('no_concentration_prompt', `${t.name} concentrates and took damage while another sheet was active: no concentration check was asked for`);
-          await act({ kind: 'concentration', actorId: id }, (s) => s.switchCharacter(id));
-        }
+        const asked = lines.some((l) => l.text.startsWith('Concentration Check') && l.text.includes(`DC ${dc}`));
+        if (!asked) found({ rule: 'concentration_prompt', message: `${t.name} took ${damage} while concentrating: no DC ${dc} check was asked for` });
+        if (m.get().rawChar.id !== id) await act({ kind: 'concentration', actorId: id }, (s) => s.switchCharacter(id));
+        if (m.get().pendingConcDc !== dc) found({ rule: 'concentration_prompt', message: `${t.name}'s sheet shows a check of DC ${m.get().pendingConcDc}, expected ${dc}` });
         const held = concentrationNames(enc(), id);
         const save = await act({ kind: 'concentration', actorId: id }, (s) => s.rollConcentrationSave(dc));
         const failed = save.lines.some((l) => l.text.includes('FAILED'));
         const now = concentrationNames(enc(), id);
-        if (failed ? now.length > 0 : now.join() !== held.join()) found(result.broken, 'broken', { rule: 'concentration_save', message: `${t.name} ${failed ? 'failed' : 'passed'} the save and holds [${now.join(', ')}], before it [${held.join(', ')}]` });
+        if (failed ? now.length > 0 : now.join() !== held.join()) found({ rule: 'concentration_save', message: `${t.name} ${failed ? 'failed' : 'passed'} the save and holds [${now.join(', ')}], before it [${held.join(', ')}]` });
       }
     };
 
@@ -251,6 +264,10 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
       const id = me.id;
       if (m.get().rawChar.id !== id) await act({ kind: 'beat' }, (s) => s.switchCharacter(id));
       const sheet = m.get().rawChar;
+      if (!followUp && sheet.classes.some((c) => c.className === 'Barbarian') && !m.get().activeBuffs.rage) {
+        emit('decision', `${me.name}: Rage on`, me.name);
+        await act({ kind: 'beat' }, (s) => s.toggleRider('rage'));
+      }
       const resolved = m.get().resolvedSheet;
       const all: ResolvedActivity[] = Object.values(resolved.actionsByEconomy).flat();
       const activities = followUp ? all.filter(isWeaponAttack) : all;
@@ -278,7 +295,7 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
       }
       if (decision.kind !== 'use' || (followUp && decision.move)) return false;
       const a = m.get().resolvedSheet.actionsByEconomy[decision.activity.actionEconomy].find((x) => x.id === decision.activity.id && x.parentItemId === decision.activity.parentItemId) ?? decision.activity;
-      const kind: ActionInfo['kind'] = a.type === 'heal' ? 'heal' : a.computedAttackBonus !== null && decision.targetIds[0] !== id ? 'attack' : a.computedSaveDc !== null && a.damageFormula ? 'save' : 'cast';
+      const kind: ActionInfo['kind'] = a.type === 'heal' ? 'heal' : a.autoHit && decision.targetIds[0] !== id ? 'auto' : a.computedAttackBonus !== null && decision.targetIds[0] !== id ? 'attack' : a.computedSaveDc !== null && a.damageFormula ? 'save' : 'cast';
       const slot = /^spell_slot_(\d)$/.exec(a.resourceCost?.poolId ?? '');
       const spend = a.resourceCost ? { poolId: slot && decision.slotLevel ? `spell_slot_${decision.slotLevel}` : a.resourceCost.poolId, amount: a.resourceCost.amount ?? 1 } : null;
       const done = await act(
@@ -292,7 +309,7 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
         },
         (s) => s.triggerActivity(a, decision.slotLevel, false, decision.targetIds)
       );
-      if (kind === 'attack' || kind === 'save') await afterHarm(done.before, done.lines, decision.targetIds);
+      if (kind === 'attack' || kind === 'save' || kind === 'auto') await afterHarm(done.before, done.lines, decision.targetIds);
       // a healed ally starts their death saves over
       if (kind === 'heal') for (const t of decision.targetIds) if ((node(t)?.hp.current ?? 0) > 0) delete tallies[t];
       return kind === 'attack' && isWeaponAttack(a);
@@ -309,15 +326,7 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
       const ids = targets.map((c) => c.id);
       emit('decision', `${me.name}: ${a.name} on ${targets.map((c) => c.name).join(', ')}`, me.name);
       if (recharge) await act({ kind: 'cast', actorId: me.id }, (s) => s.toggleOrRollRecharge(me.id, a.name, true));
-      // the app adds only the Dex modifier (nothing for other saves) to a hero's targeted save
-      const sheets = snapshot().sheets;
-      for (const t of targets) {
-        const sheet = sheets[t.id];
-        const own = sheet ? computeCharacterSheet(sheet).abilities[a.saveAbility].save.final : undefined;
-        const used = a.saveAbility === 'dex' ? t.dexModifier : 0;
-        if (own !== undefined && own !== used) gap('pc_save_ignores_sheet', `${t.name} ${a.saveAbility} save: the sheet says ${own}, the targeted save rolls with ${used}`);
-      }
-      const done = await act({ kind: 'save', actorId: me.id, targetIds: ids, activity: a }, (s) => s.triggerCombatantActivity(me.id, a, ids));
+      const done = await act({ kind: 'save', actorId: me.id, targetIds: ids, activity: a, ...sheetFacts(ids, a.saveAbility) }, (s) => s.triggerCombatantActivity(me.id, a, ids));
       await afterHarm(done.before, done.lines, ids);
       return true;
     };
@@ -333,8 +342,8 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
       if (decision.kind !== 'attack') return;
       const a = decision.activity;
       const kind = !a.attackBonusFormula && a.saveAbility ? 'save' : 'attack';
-      const done = await act({ kind, actorId: me.id, targetIds: [decision.targetId], activity: a }, (s) => s.triggerCombatantActivity(me.id, a, [decision.targetId]));
-      if (done.lines.some((l) => l.text.includes('Out of range'))) found(result.broken, 'broken', { rule: 'attack_refused', message: `${me.name}'s ${a.name} was refused as out of range after the reach check allowed it` });
+      const done = await act({ kind, actorId: me.id, targetIds: [decision.targetId], activity: a, ...sheetFacts([decision.targetId], kind === 'save' ? a.saveAbility : undefined) }, (s) => s.triggerCombatantActivity(me.id, a, [decision.targetId]));
+      if (done.lines.some((l) => l.text.includes('Out of range'))) found({ rule: 'attack_refused', message: `${me.name}'s ${a.name} was refused as out of range after the reach check allowed it` });
       await afterHarm(done.before, done.lines, [decision.targetId]);
     };
 

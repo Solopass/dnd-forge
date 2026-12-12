@@ -10,7 +10,7 @@ export function buildParty(specs: readonly PartySpec[], library: CompendiumEntit
     const n = (count.get(spec.className) ?? 0) + 1;
     count.set(spec.className, n);
     const name = n > 1 ? `${spec.className} ${n}` : spec.className;
-    return buildCharacterFromPreset(
+    const built = buildCharacterFromPreset(
       {
         id: `sim-${name.toLowerCase().replace(/\s+/g, '-')}`,
         name,
@@ -23,5 +23,6 @@ export function buildParty(specs: readonly PartySpec[], library: CompendiumEntit
       },
       library
     );
+    return spec.resists ? { ...built, defenses: { resistances: spec.resists, immunities: [], vulnerabilities: [] } } : built;
   });
 }

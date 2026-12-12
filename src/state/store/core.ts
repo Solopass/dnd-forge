@@ -8,6 +8,7 @@ import type { DuplicateDecision, SourceTier } from '../../engine/compendium-dedu
 import type { ContentFix } from '../../types/content-fix';
 import { applyFixesToList } from '../../engine/content-fixes';
 import type { ImportPlan } from '../../engine/import-preview';
+import type { ChoosableRuleset } from '../../engine/ruleset-suggestion';
 import { summarizeReport, type ImportReport } from '../../engine/import-pipeline';
 import { ActiveBuffState, RollMode } from '../../types/core';
 import { computeCharacterSheet, syncSpellSlotPools } from '../../engine/rules-math';
@@ -956,6 +957,20 @@ export interface PendingImport {
   /** What the import pipeline repaired / rejected (shown, expandable, in the preview). */
   report?: ImportReport;
   commit: () => Promise<void>;
+  /** A character import whose file names no rules: the player picks 2014 or 2024 in the preview. */
+  rulesetChoice?: RulesetChoice;
+  /** Builds the preview again for the picked rules (from the file that is already read). */
+  reStage?: (ruleset: ChoosableRuleset) => void;
+}
+
+export interface RulesetChoice {
+  /** What the file's content suggests (null = no clear sign) and why. */
+  suggested: ChoosableRuleset | null;
+  reason: string;
+  /** The pick; null = nothing picked yet (Import waits). */
+  selected: ChoosableRuleset | null;
+  /** How many characters this one answer covers. */
+  characters: number;
 }
 
 export type StoreCore = ReturnType<typeof useStoreCore>;

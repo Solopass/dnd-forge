@@ -19,7 +19,7 @@ describe('import preview: pack doctor report', () => {
     );
     const report = buildImportReport(piped);
     const plan = planEntityImport(piped.accepted, []);
-    render(<ImportPreviewModal pending={{ label: 'test', plan, report, commit: async () => undefined }} onImport={vi.fn()} onCancel={vi.fn()} />);
+    render(<ImportPreviewModal pending={{ label: 'test', plan, report, commit: async () => undefined }} onChooseRuleset={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />);
 
     expect(screen.getByTestId('import-report-summary').textContent).toBe('2 accepted (1 repaired), 1 rejected');
     const repaired = screen.getByTestId('import-repaired');
@@ -33,7 +33,7 @@ describe('import preview: pack doctor report', () => {
   it('lists unreadable files and how many entries were kept', () => {
     const piped = runImportPipeline(JSON.stringify([{ name: 'Kept Lamp', category: 'gear' }]));
     const report = { ...buildImportReport(piped), unreadable: ['items/broken.json'], keptEntries: 3 };
-    render(<ImportPreviewModal pending={{ label: 'update', plan: planEntityImport(piped.accepted, []), report, commit: async () => undefined }} onImport={vi.fn()} onCancel={vi.fn()} />);
+    render(<ImportPreviewModal pending={{ label: 'update', plan: planEntityImport(piped.accepted, []), report, commit: async () => undefined }} onChooseRuleset={vi.fn()} onImport={vi.fn()} onCancel={vi.fn()} />);
     const box = screen.getByTestId('import-unreadable');
     expect(box.textContent).toContain('1 file unreadable');
     expect(box.textContent).toContain('3 entries kept as they were');

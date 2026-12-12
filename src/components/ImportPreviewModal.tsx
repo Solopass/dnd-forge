@@ -1,23 +1,55 @@
 import type { PendingImport } from '../state/store/core';
 import { summarizeReport } from '../engine/import-pipeline';
+import type { ChoosableRuleset } from '../engine/ruleset-suggestion';
 import { ModalDialog } from './ModalDialog';
 
 interface ImportPreviewModalProps {
   pending: PendingImport | null;
   onImport: () => void;
+  onChooseRuleset: (ruleset: ChoosableRuleset) => void;
   onCancel: () => void;
 }
 
 /** Shown before any import writes to the database: counts of new, exact-duplicate and possible-duplicate entries. */
-export function ImportPreviewModal({ pending, onImport, onCancel }: ImportPreviewModalProps) {
+export function ImportPreviewModal({ pending, onImport, onChooseRuleset, onCancel }: ImportPreviewModalProps) {
   const plan = pending?.plan;
   const report = pending?.report;
+  const choice = pending?.rulesetChoice;
   const LIST_CAP = 100;
   return (
     <ModalDialog isOpen={pending !== null} onClose={onCancel} title={`Import preview: ${pending?.label ?? ''}`}>
       {plan && (
         <div className="forge-stack">
           <p data-testid="import-summary">{plan.summary}</p>
+          {choice && (
+            <fieldset className="card forge-stack ruleset-choice" data-testid="import-ruleset">
+              <legend className="forge-section-label">WHICH RULES DOES THIS CHARACTER USE?</legend>
+              <p className="forge-muted" data-testid="import-ruleset-reason">
+                {choice.suggested ? `Suggested: ${choice.suggested}. ` : ''}
+                {choice.reason}
+                {choice.characters > 1 ? ` One answer covers all ${choice.characters} characters that do not say.` : ''}
+              </p>
+              <div className="forge-row gap-2 ruleset-choice__options" role="radiogroup" aria-label="Rules edition">
+                {(['2014', '2024'] as const).map((r) => (
+                  <label key={r} className="ruleset-choice__option">
+                    <input
+                      type="radio"
+                      name="import-ruleset"
+                      value={r}
+                      checked={choice.selected === r}
+                      onChange={() => onChooseRuleset(r)}
+                    />{' '}
+                    {r === '2014' ? '2014 rules (5e)' : '2024 rules (5.5e)'}
+                  </label>
+                ))}
+              </div>
+              {choice.selected === null && (
+                <p role="status" id="import-ruleset-needed" data-testid="import-ruleset-needed">
+                  Pick one to continue. The weapons and spells below are shown with 2014 matching until you do.
+                </p>
+              )}
+            </fieldset>
+          )}
           {report && (
             <div className="card forge-stack" data-testid="import-report">
               <div className="forge-section-label">PACK DOCTOR</div>
@@ -99,7 +131,13 @@ export function ImportPreviewModal({ pending, onImport, onCancel }: ImportPrevie
             </div>
           )}
           <div className="forge-row gap-2">
-            <button type="button" className="btn btn-primary" onClick={onImport}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={onImport}
+              disabled={choice !== undefined && choice.selected === null}
+              aria-describedby={choice && choice.selected === null ? 'import-ruleset-needed' : undefined}
+            >
               Import
             </button>
             <button type="button" className="btn" onClick={onCancel}>

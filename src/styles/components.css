@@ -926,3 +926,8 @@ button.bd-pin {
   opacity: 0.8;
 }
 .battlemap__vision-group { gap: 6px; padding-inline-start: 8px; border-inline-start: 1px solid var(--border-subtle); }
+
+/* Import preview: 2014 / 2024 choice for a character whose file names no rules */
+.ruleset-choice { border: 1px solid var(--border, #30363d); margin: 0; min-width: 0; }
+.ruleset-choice__options { flex-wrap: wrap; }
+.ruleset-choice__option { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }

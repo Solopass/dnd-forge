@@ -10,7 +10,8 @@ import {
   type ImportReport,
   type PipelineResult,
 } from '../../engine/import-pipeline';
-import { parseDndBeyondPdfBuffer } from '../../engine/ddb-pdf-importer';
+import { buildCharacterFromPdfFields, readDdbPdfFields } from '../../engine/ddb-pdf-importer';
+import { combineSuggestions, suggestRulesetFromDdbFields, type ChoosableRuleset } from '../../engine/ruleset-suggestion';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import {
   applyDuplicateDecisions,
@@ -21,6 +22,7 @@ import {
   normalizeEntityName,
 } from '../../engine/compendium-dedupe';
 import { foldMagicVariants } from '../../engine/magic-variants';
+import { sourceTierOf } from '../../engine/compendium-dedupe';
 import { planEntityImport } from '../../engine/import-preview';
 import { buildClassIndex, getClassDefinition, prepareImportedCharacter } from '../../engine/classes';
 import { parseCharacterJson } from '../../engine/character-json';
@@ -52,13 +54,30 @@ import {
   upsertCompendiumEntities,
 } from '../../storage/db';
 import { perLevelHpOf, withPerLevelHpChange } from '../../engine/hp-bonus';
-import type { StoreCore } from './core';
+import type { RulesetChoice, StoreCore } from './core';
 import type { useCombatActions } from './combat';
 
 export type PackActionResult = { ok: true; pack?: InstalledPack } | { ok: false; error: string };
 export type PackUpdateStatus = 'current' | 'available' | 'unknown';
 
 export type ContentImportDeps = Pick<ReturnType<typeof useCombatActions>, 'addMonsterToEncounter'>;
+
+/**
+ * Runs the pipeline for a text that may hold characters with no ruleset. The pick (or, first time, the
+ * suggestion when it is clear) is passed back into the pipeline; the answer is one for all such characters.
+ */
+function runWithRuleset(
+  run: (characterRuleset: ChoosableRuleset) => PipelineResult,
+  chosen: ChoosableRuleset | undefined
+): { piped: PipelineResult; choice: RulesetChoice | undefined } {
+  let piped = run(chosen ?? '2014');
+  const unnamed = piped.unnamedRuleset ?? [];
+  if (unnamed.length === 0 || piped.format === 'app-bundle') return { piped, choice: undefined };
+  const suggestion = combineSuggestions(unnamed);
+  const selected = chosen ?? suggestion.ruleset;
+  if (selected && selected !== (chosen ?? '2014')) piped = run(selected);
+  return { piped, choice: { suggested: suggestion.ruleset, reason: suggestion.reason, selected, characters: unnamed.length } };
+}
 
 export function useContentImportActions(core: StoreCore, deps: ContentImportDeps) {
   const {
@@ -107,7 +126,16 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       entities: CompendiumEntity[],
       characters: number,
       commit: () => Promise<void>,
-      opts: { replacePackId?: string; report?: ImportReport; excludeIds?: ReadonlySet<string>; silent?: boolean } = {}
+      opts: {
+        replacePackId?: string;
+        report?: ImportReport;
+        excludeIds?: ReadonlySet<string>;
+        silent?: boolean;
+        rulesetChoice?: RulesetChoice;
+        reStage?: (ruleset: ChoosableRuleset) => void;
+        /** The preview is rebuilt after a rules pick: no second log line. */
+        quiet?: boolean;
+      } = {}
     ): Promise<void> | void => {
       // updating a pack: its current copies are about to be replaced, so they are not "duplicates" of the new ones
       const existing = compendium.filter(
@@ -116,7 +144,15 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       const plan = planEntityImport(entities, existing, sourcePriority, characters);
       // a DM-linked pack synced at the Live Table is written straight away (no dialog)
       if (opts.silent) return commit();
-      setPendingImport({ label, plan, ...(opts.report ? { report: opts.report } : {}), commit });
+      setPendingImport({
+        label,
+        plan,
+        ...(opts.report ? { report: opts.report } : {}),
+        commit,
+        ...(opts.rulesetChoice ? { rulesetChoice: opts.rulesetChoice } : {}),
+        ...(opts.reStage ? { reStage: opts.reStage } : {}),
+      });
+      if (opts.quiet) return;
       appendLog(`Import preview for ${label}: ${plan.summary}${opts.report ? ` (${summarizeReport(opts.report)})` : ''}.`, 'info');
     },
     [compendium, sourcePriority, appendLog]
@@ -153,6 +189,8 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   const confirmPendingImport = useCallback(async () => {
     const pending = pendingImport;
     if (!pending) return;
+    // nothing picked yet: the preview stays open until the player chooses 2014 or 2024
+    if (pending.rulesetChoice && pending.rulesetChoice.selected === null) return;
     setPendingImport(null);
     await pending.commit();
   }, [pendingImport]);
@@ -161,6 +199,14 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     if (pendingImport) appendLog(`Import of ${pendingImport.label} cancelled; nothing was written.`, 'info');
     setPendingImport(null);
   }, [pendingImport, appendLog]);
+
+  /** The player picked 2014 or 2024 in the import preview: the preview is built again for that choice. */
+  const chooseImportRuleset = useCallback(
+    (ruleset: ChoosableRuleset) => {
+      pendingImport?.reStage?.(ruleset);
+    },
+    [pendingImport]
+  );
 
   const addCompendiumItemToSheet = useCallback(
     (entity: CompendiumEntity): string | undefined => {
@@ -219,29 +265,43 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     [appendLog, logPipelineIssues]
   );
 
-  const importDdbPdfFile = useCallback(
-    async (file: File) => {
+  /** Fields of a D&D Beyond sheet (already read from the PDF) -> import preview with the 2014 / 2024 choice. */
+  const importDdbFields = useCallback(
+    (fields: Record<string, string>, fileName: string) => {
       try {
-        const buffer = await file.arrayBuffer();
-        const result = await parseDndBeyondPdfBuffer(buffer, file.name);
-        const piped = resultFromCharacter(result.character, result.warnings);
-        const character = piped.characters[0] ?? result.character;
-        logPipelineIssues({ ...piped, warnings: [] });
-        stageImport(`D&D Beyond PDF "${character.name}"`, character.items, 1, async () => {
-          await saveCharacter(character);
-          if (character.items.length > 0) {
-            await upsertCompendiumEntities(character.items);
-            const refreshed = await db.compendium.toArray();
-            setCompendium(refreshed);
-          }
-          setCharacterList((prev) => [...prev, character]);
-          setRawChar(character);
-          appendLog(
-            `Imported D&D Beyond PDF "${character.name}" (${result.extractedFieldsCount} PDF form fields read, ${character.items.length} weapons/spells).`,
-            result.warnings.length > 0 ? 'warn' : 'info'
-          );
-          result.warnings.forEach((w) => appendLog(`  PDF Warning: ${w}`, 'warn'));
-        }, { report: buildImportReport(piped) });
+        const suggestion = suggestRulesetFromDdbFields(fields);
+        // the SRD entries in the compendium (2014 and 2024 copies) extend the hand-made ones the importer knows
+        const srdPool = compendiumLiveRef.current.filter((e) => {
+          const tier = sourceTierOf(e);
+          return tier === 'srd2014' || tier === 'srd2024';
+        });
+        const stage = (selected: ChoosableRuleset | null, quiet: boolean) => {
+          const result = buildCharacterFromPdfFields(fields, fileName, selected ?? '2014', srdPool);
+          const piped = resultFromCharacter(result.character, result.warnings);
+          const character = piped.characters[0] ?? result.character;
+          if (!quiet) logPipelineIssues({ ...piped, warnings: [] });
+          stageImport(`D&D Beyond PDF "${character.name}"`, character.items, 1, async () => {
+            await saveCharacter(character);
+            if (character.items.length > 0) {
+              await upsertCompendiumEntities(character.items);
+              const refreshed = await db.compendium.toArray();
+              setCompendium(refreshed);
+            }
+            setCharacterList((prev) => [...prev, character]);
+            setRawChar(character);
+            appendLog(
+              `Imported D&D Beyond PDF "${character.name}" as ${character.ruleset} rules (${result.extractedFieldsCount} PDF form fields read, ${character.items.length} weapons/spells).`,
+              result.warnings.length > 0 ? 'warn' : 'info'
+            );
+            result.warnings.forEach((w) => appendLog(`  PDF Warning: ${w}`, 'warn'));
+          }, {
+            report: buildImportReport(piped),
+            rulesetChoice: { suggested: suggestion.ruleset, reason: suggestion.reason, selected, characters: 1 },
+            reStage: (r) => stage(r, true),
+            quiet,
+          });
+        };
+        stage(suggestion.ruleset, false);
       } catch (err) {
         appendLog(`PDF import failed: ${String(err)}`, 'warn');
       }
@@ -249,12 +309,28 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     [appendLog, stageImport, logPipelineIssues]
   );
 
+  const importDdbPdfFile = useCallback(
+    async (file: File) => {
+      try {
+        // the file is read once; picking 2014 / 2024 in the preview only rebuilds the character from these fields
+        importDdbFields(await readDdbPdfFields(await file.arrayBuffer()), file.name);
+      } catch (err) {
+        appendLog(`PDF import failed: ${String(err)}`, 'warn');
+      }
+    },
+    [appendLog, importDdbFields]
+  );
+
   /** Pasted text of any kind (Markdown statblock, Free5e page, JSON, CSV): the pipeline works out what it is. */
   const importMarkdownHomebrew = useCallback(
     async (rawMarkdown: string) => {
       const byId = new Map(compendium.map((e) => [e.id, e]));
-      const piped = runImportPipeline(rawMarkdown, { name: 'pasted text', resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) });
-      logPipelineIssues(piped);
+      const attempt = (chosen: ChoosableRuleset | undefined, quiet: boolean): void => {
+      const { piped, choice } = runWithRuleset(
+        (characterRuleset) => runImportPipeline(rawMarkdown, { name: 'pasted text', characterRuleset, resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) }),
+        chosen
+      );
+      if (!quiet) logPipelineIssues(piped);
       if (piped.accepted.length === 0 && piped.characters.length === 0) {
         appendLog(`Nothing was imported from the pasted text (${piped.rejected[0]?.reason ?? 'no entries found'}).`, 'warn');
         return;
@@ -284,7 +360,9 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             : `Imported ${piped.accepted.length} entities and ${piped.characters.length} character(s) from pasted text (${summarizeReport(buildImportReport(piped))}).`,
           piped.repaired.length > 0 ? 'warn' : 'info'
         );
-      }, { report: buildImportReport(piped) });
+      }, { report: buildImportReport(piped), ...(choice ? { rulesetChoice: choice, reStage: (r: ChoosableRuleset) => attempt(r, true), quiet } : {}) });
+      };
+      attempt(undefined, false);
     },
     [compendium, persistCharacter, addMonsterToEncounter, appendLog, stageImport, logPipelineIssues, commitPipelineResult]
   );
@@ -294,8 +372,12 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     async (rawText: string, fileName?: string) => {
       try {
         const byId = new Map(compendium.map((e) => [e.id, e]));
-        const piped = runImportPipeline(rawText, { ...(fileName ? { name: fileName } : {}), resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) });
-        logPipelineIssues(piped);
+        const attempt = (chosen: ChoosableRuleset | undefined, quiet: boolean): void => {
+        const { piped, choice } = runWithRuleset(
+          (characterRuleset) => runImportPipeline(rawText, { ...(fileName ? { name: fileName } : {}), characterRuleset, resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) }),
+          chosen
+        );
+        if (!quiet) logPipelineIssues(piped);
         const report = buildImportReport(piped);
 
         if (piped.format === 'app-bundle' && piped.bundle !== undefined) {
@@ -343,7 +425,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
               `Imported ${piped.accepted.length} ${piped.format === 'five-tools' ? '5e.tools ' : 'custom '}entity(s) and ${piped.characters.length} character(s) (${summarizeReport(report)}).`,
               'info'
             );
-          }, { report });
+          }, { report, ...(choice ? { rulesetChoice: choice, reStage: (r: ChoosableRuleset) => attempt(r, true), quiet } : {}) });
         } else {
           appendLog(
             piped.rejected.length === 1
@@ -354,6 +436,8 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             'warn'
           );
         }
+        };
+        attempt(undefined, false);
       } catch (err) {
         appendLog(`Import failed: ${String(err)}`, 'warn');
       }
@@ -467,27 +551,54 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     async (text: string, fileName = 'the file'): Promise<boolean> => {
       const pool = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...compendiumLiveRef.current];
       const byId = new Map(pool.map((e) => [e.id, e]));
-      const byName = new Map<string, CompendiumEntity>();
-      for (const e of searchableCompendium) if (!byName.has(normalizeEntityName(e.name))) byName.set(normalizeEntityName(e.name), e);
-      const result = parseCharacterJson(text, {
-        resolveEntity: (ref) => byId.get(ref) ?? byName.get(normalizeEntityName(ref)),
-        classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)),
-      });
-      if (!result.ok) {
-        appendLog(`Could not import ${fileName}: ${result.reason}.`, 'warn');
-        pushToast(`Could not import ${fileName}: ${result.reason}.`, 'warn');
+      const byName = new Map<string, CompendiumEntity[]>();
+      for (const e of searchableCompendium) {
+        const key = normalizeEntityName(e.name);
+        byName.set(key, [...(byName.get(key) ?? []), e]);
+      }
+      const parse = (fallbackRuleset: ChoosableRuleset, preferEdition?: ChoosableRuleset) =>
+        parseCharacterJson(text, {
+          // a name that exists in both editions is matched in the edition the character uses (first in priority order otherwise)
+          resolveEntity: (ref) => {
+            const named = byName.get(normalizeEntityName(ref));
+            return byId.get(ref) ?? (preferEdition ? named?.find((e) => e.ruleset === preferEdition) : undefined) ?? named?.[0];
+          },
+          classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)),
+          fallbackRuleset,
+        });
+      const saveParsed = async (result: Extract<ReturnType<typeof parseCharacterJson>, { ok: true }>) => {
+        await importSingleCharacter(result.character);
+        if (result.warnings.length > 0) {
+          for (const w of result.warnings.slice(0, 20)) appendLog(`${result.character.name}: ${w}.`, 'warn');
+          pushToast(`${result.character.name}: ${result.warnings.length} thing(s) in the file were not found and were left out. See the log.`, 'warn');
+        }
+      };
+      const first = parse('2014');
+      if (!first.ok) {
+        appendLog(`Could not import ${fileName}: ${first.reason}.`, 'warn');
+        pushToast(`Could not import ${fileName}: ${first.reason}.`, 'warn');
         return false;
       }
-      await importSingleCharacter(result.character);
-      if (result.warnings.length > 0) {
-        for (const w of result.warnings.slice(0, 20)) appendLog(`${result.character.name}: ${w}.`, 'warn');
-        pushToast(`${result.character.name}: ${result.warnings.length} thing(s) in the file were not found and were left out. See the log.`, 'warn');
+      // a file that names its rules (our own exports) is imported as it always was: no question
+      if (first.rulesetNamed) {
+        await saveParsed(first);
+        return true;
       }
+      const suggestion = first.suggestion ?? { ruleset: null, reason: 'No clear sign of which rules this sheet uses.' };
+      const stage = (selected: ChoosableRuleset | null, quiet: boolean) => {
+        const result = parse(selected ?? '2014', selected ?? undefined);
+        if (!result.ok) return;
+        stageImport(`character "${result.character.name}" from ${fileName}`, result.character.items, 1, () => saveParsed(result), {
+          rulesetChoice: { suggested: suggestion.ruleset, reason: suggestion.reason, selected, characters: 1 },
+          reStage: (r) => stage(r, true),
+          quiet,
+        });
+      };
+      stage(suggestion.ruleset, false);
       return true;
     },
-    [searchableCompendium, importSingleCharacter, appendLog, pushToast]
+    [searchableCompendium, importSingleCharacter, stageImport, appendLog, pushToast]
   );
-
 
   /**
    * Reads a GitHub repo as a pack and stages it behind the import preview. Used by installPack, updatePack
@@ -885,10 +996,12 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     addCompendiumItemToSheet,
     installContentPack,
     importDdbPdfFile,
+    importDdbFields,
     importMarkdownHomebrew,
     importJsonFilePayload,
     confirmPendingImport,
     cancelPendingImport,
+    chooseImportRuleset,
     resolveDuplicateGroup,
     undoDuplicateDecision,
     createHomebrewEntity,

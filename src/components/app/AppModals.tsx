@@ -331,6 +331,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           <ImportPreviewModal
             pending={store.pendingImport}
             onImport={() => void store.confirmPendingImport()}
+            onChooseRuleset={store.chooseImportRuleset}
             onCancel={store.cancelPendingImport}
           />
         </Suspense>

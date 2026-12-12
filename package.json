@@ -1,7 +1,7 @@
 {
   "name": "dnd-forge",
   "private": true,
-  "version": "2.06.0",
+  "version": "2.07.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

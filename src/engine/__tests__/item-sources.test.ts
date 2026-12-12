@@ -88,3 +88,22 @@ describe('refresh from the compendium', () => {
     expect(refreshSheetItem(copy, source)).toMatchObject({ name: 'Fire Bolt', grantedBy: 'feat-1' });
   });
 });
+
+describe('refresh of a feat-granted spell', () => {
+  const granted = item({ id: 'spl', name: 'Magic Missile', category: 'spell', spellLevel: 1, grantedBy: 'feat-1', castingAbility: 'cha', alwaysPrepared: true, freeCast: { poolId: 'free-1' }, prepared: true });
+  it('keeps castingAbility, freeCast and alwaysPrepared and does not list them as differences', async () => {
+    const { refreshSheetItem, computeSheetUpdates } = await import('../sheet-refresh');
+    const entry = item({ id: 'spl', name: 'Magic Missile', category: 'spell', spellLevel: 1 });
+    expect(computeSheetUpdates([granted], [entry])).toEqual([]);
+    const renamed = { ...entry, name: 'Magic Missile (rev)' };
+    expect(computeSheetUpdates([granted], [renamed])[0]?.changes.map((c) => c.path)).toEqual(['name']);
+    expect(refreshSheetItem(granted, renamed)).toMatchObject({ name: 'Magic Missile (rev)', grantedBy: 'feat-1', castingAbility: 'cha', alwaysPrepared: true, freeCast: { poolId: 'free-1' } });
+  });
+  it('a normal spell whose entry really has such a field still updates', async () => {
+    const { refreshSheetItem, computeSheetUpdates } = await import('../sheet-refresh');
+    const copy = item({ id: 'n', name: 'N', category: 'spell', alwaysPrepared: false });
+    const entry = item({ id: 'n', name: 'N', category: 'spell', alwaysPrepared: true, castingAbility: 'int' });
+    expect(computeSheetUpdates([copy], [entry])[0]?.changes.map((c) => c.path).sort()).toEqual(['alwaysPrepared', 'castingAbility']);
+    expect(refreshSheetItem(copy, entry)).toMatchObject({ alwaysPrepared: true, castingAbility: 'int' });
+  });
+});

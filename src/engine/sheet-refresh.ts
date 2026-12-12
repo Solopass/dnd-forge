@@ -10,6 +10,10 @@ import { diffEntities, entityIdForSheetItem, type FieldChange } from './content-
 /** Sheet-only state the player owns (and `grantedBy`, the record of which feat gave a spell, which the row label reads): never overwritten, never shown as a difference. */
 export const PLAYER_FIELDS = ['equipped', 'prepared', 'effectActive', 'attuned', 'quantity', 'container', 'magicBonus', 'customName', 'grantedBy'] as const;
 
+/** What a feat's grant sets on a spell copy (see `applyFeat`): kept, and never a difference, while the copy has `grantedBy`. The compendium entry has none of these. */
+const GRANT_FIELDS = ['grantedBy', 'castingAbility', 'freeCast', 'alwaysPrepared'] as const;
+const isGrantPath = (path: string) => GRANT_FIELDS.some((k) => path === k || path.startsWith(`${k}.`));
+
 /** Bookkeeping that changes with every pack update without changing what the item does. */
 const IGNORED_PATHS = new Set(['ruleset', 'packId', 'packVersion', 'packRef', 'packFile', 'searchTokens']);
 
@@ -35,7 +39,8 @@ const LEVEL_SCALED_ENTRY_IDS = new Set(['srd-feat-sneak-attack']);
 /** Field-level differences between a sheet copy and its source (empty when they match). */
 export function diffSheetItem(item: CompendiumEntity, source: CompendiumEntity): FieldChange[] {
   if (LEVEL_SCALED_ENTRY_IDS.has(source.id)) return [];
-  return diffEntities(item, source).filter((c) => !IGNORED_PATHS.has(c.path));
+  const granted = Boolean(item.grantedBy);
+  return diffEntities(item, source).filter((c) => !IGNORED_PATHS.has(c.path) && !(granted && isGrantPath(c.path)));
 }
 
 /** The sheet copy brought up to the entry's values; the player's own fields and the sheet id stay. */
@@ -47,6 +52,12 @@ export function refreshSheetItem(item: CompendiumEntity, source: CompendiumEntit
   for (const k of PLAYER_FIELDS) {
     if (from[k] !== undefined) out[k] = from[k];
     else delete out[k];
+  }
+  // a feat-granted spell keeps what the grant set; a normal item takes whatever the entry says
+  if (item.grantedBy) {
+    for (const k of GRANT_FIELDS) {
+      if (from[k] !== undefined) out[k] = from[k];
+    }
   }
   return next;
 }

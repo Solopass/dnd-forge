@@ -10,6 +10,7 @@ import { extractStatblocksFromText } from './statblock-extractor';
 import { splitMarkdownBlocks } from './content-converter';
 import { normalizeIncomingCharacter, type ClassLookup } from './character-adapter';
 import { buildCharacterFromDdbFields } from './ddb-pdf-importer';
+import { suggestRulesetFromCharacterJson, type ChoosableRuleset, type RulesetSuggestion } from './ruleset-suggestion';
 import { assignPackIdentity, convertLegacyManifest, expandGlobs, guessCategoryFromPath, isGlob, parsePackManifest } from './pack-manifest';
 import { parseRollTables } from './roll-tables';
 import { isVocabularyNote, unknownPoolUses } from './content-vocabulary';
@@ -53,6 +54,8 @@ export interface PipelineOptions {
   categoryHint?: ItemCategory;
   sourceLabel?: string;
   defaultRuleset?: Ruleset;
+  /** Ruleset for a character the file gives none (the player's answer); default 2014. Entities keep `defaultRuleset`. */
+  characterRuleset?: ChoosableRuleset;
   /** Parser-made ids (Markdown) are stable and kept as they are (the Free5e pack); otherwise they count as made up. */
   stableIds?: boolean;
   /** Treat the text as the text of a PDF (statblocks) instead of guessing. */
@@ -90,6 +93,8 @@ export interface PipelineResult {
   generatedIds: ReadonlySet<string>;
   /** For a backup bundle: the bundle with its compendium replaced by the cleaned entities. */
   bundle?: unknown;
+  /** One suggestion per character whose file named no ruleset (it got `characterRuleset`, default 2014). */
+  unnamedRuleset?: RulesetSuggestion[];
 }
 
 function makeResult(
@@ -412,15 +417,18 @@ function parseEntityJson(value: unknown, ctx: Ctx, format: DetectedFormat = 'ent
   const local = new Map(unique.map((i) => [i.entity.id, i.entity]));
   const characters: RawCharacterState[] = [];
   const warnings: string[] = [];
+  const unnamed: RulesetSuggestion[] = [];
   for (const obj of collected.characters) {
-    const res = normalizeIncomingCharacter(obj, (id) => local.get(id) ?? ctx.opts.resolveEntity?.(id), ctx.opts.classLookup, ctx.opts.quietMissing);
+    const res = normalizeIncomingCharacter(obj, (id) => local.get(id) ?? ctx.opts.resolveEntity?.(id), ctx.opts.classLookup, ctx.opts.quietMissing, ctx.opts.characterRuleset ?? '2014');
     const label = typeof obj.name === 'string' && obj.name ? obj.name : 'unnamed character';
     if (res.character) {
       characters.push(res.character);
+      if (res.rulesetNamed === false) unnamed.push(suggestRulesetFromCharacterJson(obj));
       res.warnings.forEach((w) => warnings.push(`${label}: ${w}`));
     } else rejected.push({ source: label, reason: res.problems.join('; ') });
   }
-  return makeResult(format, unique, rejected, warnings, characters);
+  const result = makeResult(format, unique, rejected, warnings, characters);
+  return unnamed.length > 0 ? { ...result, unnamedRuleset: unnamed } : result;
 }
 
 // ---------------------------------------------------------------- the other formats
@@ -514,7 +522,8 @@ function finalize(result: PipelineResult, opts: PipelineOptions): PipelineResult
     const mapped = opts.mapEntity ? opts.mapEntity(i.entity) : i.entity;
     return { ...i, entity: opts.packFile ? { ...mapped, packFile: opts.packFile } : mapped };
   });
-  return makeResult(result.format, items, result.rejected, result.warnings, result.characters, result.bundle, result.identicalMerged);
+  const rebuilt = makeResult(result.format, items, result.rejected, result.warnings, result.characters, result.bundle, result.identicalMerged);
+  return result.unnamedRuleset ? { ...rebuilt, unnamedRuleset: result.unnamedRuleset } : rebuilt;
 }
 
 /** Detects the format of `rawText`, parses it with the matching adapter and cleans every entity. Never throws. */
@@ -587,7 +596,7 @@ export function runImportPipeline(rawText: string, opts: PipelineOptions = {}): 
 /** Text extracted from a PDF: form fields (a D&D Beyond character sheet) or running text (statblocks). */
 export function importPdfExtract(fields: Record<string, string>, pagesText: string, name: string, opts: PipelineOptions = {}): PipelineResult {
   if (Object.keys(fields).length >= 5) {
-    const summary = buildCharacterFromDdbFields(fields, name.replace(/\.pdf$/i, ''));
+    const summary = buildCharacterFromDdbFields(fields, name.replace(/\.pdf$/i, ''), opts.characterRuleset ?? '2014');
     return resultFromCharacter(summary.character, summary.warnings);
   }
   return runImportPipeline(pagesText, { ...opts, name, assumeFormat: 'pdf-text' });

@@ -3,6 +3,7 @@ import { AbilityKey, ActionEconomy, Ruleset, SkillKey, WeaponMastery } from '../
 import { CompendiumEntity, ItemCategory } from '../types/compendium';
 import { createBlankCharacter, syncSpellSlotPools } from './rules-math';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
+import type { ChoosableRuleset } from './ruleset-suggestion';
 
 function normalizeLookupName(name: string): string {
   return name
@@ -17,11 +18,13 @@ function normalizeLookupName(name: string): string {
 function findSrdEntityMatch(
   rawName: string,
   categories: ItemCategory[],
-  ruleset: Ruleset
+  ruleset: Ruleset,
+  extraPool: readonly CompendiumEntity[] = []
 ): CompendiumEntity | undefined {
   const exact = rawName.trim().toLowerCase();
   const norm = normalizeLookupName(rawName);
-  const allEntities = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) =>
+  // the app's own hand-made entries first (as always), then the extra pool (the SRD copies of the other edition)
+  const allEntities = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...extraPool].filter((e) =>
     categories.includes(e.category)
   );
 
@@ -119,10 +122,15 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
  */
 export function buildCharacterFromDdbFields(
   fields: Record<string, string>,
-  fallbackName = 'Imported D&D Beyond Hero'
+  fallbackName = 'Imported D&D Beyond Hero',
+  /** Which rules the sheet uses: decides which weapon / spell entries match and how slots are worked out. */
+  ruleset: ChoosableRuleset = '2014',
+  /** Extra SRD entries to match against (the built-in JSON content, e.g. the 2024 spells); the hand-made ones win ties. */
+  extraPool: readonly CompendiumEntity[] = []
 ): PdfImportSummary {
   const warnings: string[] = [];
   const char = createBlankCharacter(`ddb-${Date.now().toString(36)}`, fallbackName);
+  char.ruleset = ruleset;
   char.bonusAbilities = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   char.saveProficiencies = [];
   (Object.keys(char.skillProficiencies) as SkillKey[]).forEach((k) => {
@@ -331,7 +339,7 @@ export function buildCharacterFromDdbFields(
     const parsedDmgFormula = (dmgTypeMatch ? dmgTypeMatch[1] ?? '' : dmgTrimmed).replace(/\s+/g, '');
     const parsedDmgType = dmgTypeMatch?.[2]?.toLowerCase();
 
-    const srdWpn = findSrdEntityMatch(wpnName, ['weapon', 'gear'], char.ruleset);
+    const srdWpn = findSrdEntityMatch(wpnName, ['weapon', 'gear'], char.ruleset, extraPool);
     if (srdWpn) {
       const clone = structuredClone(srdWpn);
       clone.id = `ddb-wpn-${i}-${srdWpn.id}`;
@@ -376,7 +384,7 @@ export function buildCharacterFromDdbFields(
       id: `ddb-wpn-${i}-${Date.now().toString(36)}`,
       name: wpnName,
       source: 'D&D Beyond PDF',
-      ruleset: '2014',
+      ruleset: char.ruleset,
       category: 'weapon',
       equipped: true,
       weaponMastery: detectedMastery,
@@ -446,7 +454,7 @@ export function buildCharacterFromDdbFields(
       chargeResourceCost = { poolId, amount: 1 };
     }
 
-    const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset);
+    const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset, extraPool);
     if (srdSpell) {
       const clone = structuredClone(srdSpell);
       const sourceSuffix = sourceLabel
@@ -505,7 +513,7 @@ export function buildCharacterFromDdbFields(
       id: `ddb-spell-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
       name: spellName,
       source: sourceLabel || 'D&D Beyond PDF',
-      ruleset: '2014',
+      ruleset: char.ruleset,
       category: 'spell',
       equipped: true,
       prepared,
@@ -636,7 +644,7 @@ export function buildCharacterFromDdbFields(
       continue;
     }
 
-    const srdEq = findSrdEntityMatch(eqName, ['armor', 'shield', 'gear', 'weapon'], char.ruleset);
+    const srdEq = findSrdEntityMatch(eqName, ['armor', 'shield', 'gear', 'weapon'], char.ruleset, extraPool);
     if (srdEq) {
       const clone = structuredClone(srdEq);
       clone.id = `ddb-eq-${i}-${srdEq.id}`;
@@ -847,11 +855,8 @@ export function buildCharacterFromDdbFields(
   };
 }
 
-/**
- * Reads a D&D Beyond exported character sheet PDF in the browser using pdfjs-dist,
- * extracts all AcroForm annotations + text items, and returns a populated RawCharacterState.
- */
-export async function parseDndBeyondPdfBuffer(arrayBuffer: ArrayBuffer, fileName?: string): Promise<PdfImportSummary> {
+/** Reads every filled form field of a D&D Beyond character sheet PDF (once; the rules choice can change afterwards). */
+export async function readDdbPdfFields(arrayBuffer: ArrayBuffer): Promise<Record<string, string>> {
   const pdfjsLib = await import('pdfjs-dist');
   const { default: pdfWorkerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -873,15 +878,31 @@ export async function parseDndBeyondPdfBuffer(arrayBuffer: ArrayBuffer, fileName
       }
     }
   }
+  return fields;
+}
 
+/** Fields (already read) -> character, for the chosen rules. */
+export function buildCharacterFromPdfFields(
+  fields: Record<string, string>,
+  fileName: string | undefined,
+  ruleset: ChoosableRuleset = '2014',
+  extraPool: readonly CompendiumEntity[] = []
+): PdfImportSummary {
   const baseTitle = fileName ? fileName.replace(/\.pdf$/i, '') : 'Imported D&D Beyond Hero';
-  const summary = buildCharacterFromDdbFields(fields, baseTitle);
-
+  const summary = buildCharacterFromDdbFields(fields, baseTitle, ruleset, extraPool);
   if (summary.extractedFieldsCount === 0) {
     summary.warnings.push(
       'No fillable AcroForm fields detected (PDF may be flattened). Created baseline sheet—use Ctrl+K Markdown/JSON import or Build/Level Up to customize.'
     );
   }
-
   return summary;
+}
+
+/** Reads a D&D Beyond exported character sheet PDF in the browser (pdfjs-dist) into a character. */
+export async function parseDndBeyondPdfBuffer(
+  arrayBuffer: ArrayBuffer,
+  fileName?: string,
+  ruleset: ChoosableRuleset = '2014'
+): Promise<PdfImportSummary> {
+  return buildCharacterFromPdfFields(await readDdbPdfFields(arrayBuffer), fileName, ruleset);
 }

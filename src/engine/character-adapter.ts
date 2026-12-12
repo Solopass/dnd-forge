@@ -28,6 +28,8 @@ export interface IncomingCharacterResult {
   problems: string[];
   /** Things that were dropped or guessed while accepting it. */
   warnings: string[];
+  /** True when the file itself said 2014, 2024 or homebrew; false = the ruleset was filled in from `fallbackRuleset`. */
+  rulesetNamed?: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -69,7 +71,9 @@ export function normalizeIncomingCharacter(
   resolve: (id: string) => CompendiumEntity | undefined = () => undefined,
   getClassDefinition: ClassLookup = () => undefined,
   /** Ids that are missing on purpose (they belong to a required pack that is not installed): skipped without a warning of their own. */
-  isQuietlyMissing: (id: string) => boolean = () => false
+  isQuietlyMissing: (id: string) => boolean = () => false,
+  /** Used when the file names no (or an unknown) ruleset: the import asks the player and passes the answer. */
+  fallbackRuleset: Ruleset = '2014'
 ): IncomingCharacterResult {
   const problems: string[] = [];
   const warnings: string[] = [];
@@ -115,7 +119,8 @@ export function normalizeIncomingCharacter(
   if (problems.length > 0 || !base || !hp) return { character: null, problems, warnings };
 
   const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `custom-char-${slug(name)}`;
-  const ruleset: Ruleset = raw.ruleset === '2024' || raw.ruleset === 'homebrew' ? raw.ruleset : '2014';
+  const rulesetNamed = raw.ruleset === '2014' || raw.ruleset === '2024' || raw.ruleset === 'homebrew';
+  const ruleset: Ruleset = rulesetNamed ? (raw.ruleset as Ruleset) : fallbackRuleset;
 
   if (native) {
     const skillProficiencies = Object.fromEntries(SKILLS.map((s) => [s, 0])) as RawCharacterState['skillProficiencies'];
@@ -161,7 +166,7 @@ export function normalizeIncomingCharacter(
     else delete character.macros;
     if (character.details && typeof character.details.appearance !== 'string') delete character.details.appearance;
     else if (character.details?.appearance) character.details.appearance = character.details.appearance.slice(0, 6000);
-    return { character, problems, warnings };
+    return { character, problems, warnings, rulesetNamed };
   }
 
   // simple shape
@@ -247,5 +252,5 @@ export function normalizeIncomingCharacter(
       built = applyFeat(built, pick.entity.feat, pick.sheetId, choices, ctx).char;
     }
   }
-  return { character: built, problems, warnings };
+  return { character: built, problems, warnings, rulesetNamed };
 }

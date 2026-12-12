@@ -1,3 +1,4 @@
+import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
 import type { CombatantNode } from '../../types/combat';
 import { useCallback } from 'react';
@@ -730,6 +731,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounter.combatants, persistEncounter, appendLog, rollVisibility]
   );
 
+  /** The resolved sheet behind a character's token (open or saved); undefined for monsters and tokens without one. */
+  const sheetOf = useCallback(
+    (t: CombatantNode): ResolvedCharacterSheet | undefined => {
+      if (t.kind !== 'pc') return undefined;
+      const id = t.characterId ?? t.id;
+      if (id === rawChar.id) return resolvedSheet;
+      const saved = characterList.find((c) => c.id === id);
+      return saved ? computeCharacterSheet(saved, houseRules) : undefined;
+    },
+    [rawChar.id, resolvedSheet, characterList, houseRules]
+  );
+
   /** A hit on a concentrating creature whose sheet is not open (the open sheet asks in `adjustHp`). One line per hit. */
   const askConcentration = useCallback(
     (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
@@ -873,7 +886,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         if (o.hit && weaponMastery === 'Topple') {
           const tNode = targets.find((t) => t.id === o.targetId);
           const conMatch = tNode?.monsterMeta?.saves?.match(/Con\s*([+-]\d+)/i);
-          const conBonus = conMatch?.[1] ? Number.parseInt(conMatch[1], 10) : 0;
+          const conBonus = (tNode && sheetOf(tNode)?.abilities.con.save.final) ?? (conMatch?.[1] ? Number.parseInt(conMatch[1], 10) : 0);
           const conSign = conBonus >= 0 ? '+' : '';
           const saveRoll = evaluateDiceExpression(`1d20${conSign}${conBonus}`, 'normal');
           if (saveRoll.total < toppleDc) {
@@ -961,7 +974,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf]
   );
 
   const targetSaveCombatants = useCallback(
@@ -991,7 +1004,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, targets);
-      const outcomes = resolveTargetSaves(activity, targets, explicitDc);
+      const ability = activity.saveAbility;
+      const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined));
       const hpUpdates = new Map(
         outcomes
           .filter((o) => o.targetId !== rawChar.id)
@@ -1032,7 +1046,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, sheetOf]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

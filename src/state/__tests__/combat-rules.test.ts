@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Combat rules the store applies to a fight: concentration, saves, automatic hits and damage defences.
 import { act, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
 import type { RawCharacterState, ResolvedActivity } from '../../types/character';
 import type { Activity } from '../../types/compendium';
@@ -75,6 +75,22 @@ describe('a hit on a concentrating character whose sheet is not open', () => {
     await open(h, mate);
     await act(async () => h.result.current.rollConcentrationSave(12));
     expect(h.result.current.pendingConcDc).toBeNull();
+  });
+});
+
+describe('a targeted save uses the character’s own save bonus', () => {
+  it('for the open sheet and a saved one', async () => {
+    const tough = { baseAbilities: { str: 10, dex: 18, con: 18, int: 10, wis: 10, cha: 10 } };
+    const { h, me, mate, goblin } = await table({ me: tough, mate: { ...tough, hp: { current: 100, max: 100, temp: 0 } } });
+    const conSave: Activity = { ...BLAST, saveDcFormula: '15', damageFormula: '4' };
+    vi.spyOn(Math, 'random').mockReturnValue(0.52); // every d20 shows 11
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, conSave, [me, mate]));
+    // 11 + the sheet's CON save; without the sheet the token gives +0
+    const saves = logTexts(h).filter((t) => t.includes('(Blast DC 15)'));
+    expect(saves).toHaveLength(2);
+    const own = h.result.current.resolvedSheet.abilities.con.save.final;
+    expect(own).toBeGreaterThan(0);
+    expect(saves.every((t) => t.includes(`Save ${11 + own} (PASS`))).toBe(true);
   });
 });
 

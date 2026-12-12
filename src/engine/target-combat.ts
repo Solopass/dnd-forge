@@ -176,7 +176,9 @@ export function resolveTargetSaves(
   activity: Activity,
   targets: CombatantNode[],
   explicitDc?: number,
-  diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression
+  diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression,
+  /** A character's own save bonus (from their sheet); undefined keeps the token's numbers. */
+  saveBonusOf?: (target: CombatantNode) => number | undefined
 ): TargetSaveOutcome[] {
   const computedDc =
     'computedSaveDc' in activity && typeof activity.computedSaveDc === 'number'
@@ -190,7 +192,8 @@ export function resolveTargetSaves(
   const baseDmg = activity.damageFormula ? Math.max(0, diceRoller(activity.damageFormula, 'normal').total) : 0;
 
   return targets.map((target) => {
-    const saveMod = resolveTargetSaveModifier(target, activity.saveAbility);
+    const ownBonus = activity.saveAbility ? saveBonusOf?.(target) : undefined;
+    const saveMod = ownBonus ?? resolveTargetSaveModifier(target, activity.saveAbility);
     const modStr = saveMod >= 0 ? `+${saveMod}` : `${saveMod}`;
     const saveRoll = diceRoller(`1d20${modStr}`, 'normal').total;
     const passed = saveRoll >= saveDc;

@@ -52,6 +52,8 @@ check('javelin hit: d20 11 +6 = 17 vs AC 14, 1d6 4 + 3 = 7 damage (disadvantage 
   await setRandom(page, 0.5);
   await useButton(page, JAVELIN).click();
   await seeText(page, 'Test Paladin → Dummy (Javelin): HIT (17) for 7 dmg [Long Range DIS] (HP -> 33)');
+  // the roll card names the cause, not just the mode
+  await seeText(page, /disadvantage: long range/i);
   expect(await hpAsDm(page, 'Dummy')).toEqual([33, 40]);
 });
 

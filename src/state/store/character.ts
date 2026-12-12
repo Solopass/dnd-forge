@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { ClassLevel, FeatChoices, RawCharacterState, WildShapeForm } from '../../types/character';
 import { CombatEncounterState } from '../../types/combat';
 import { CompendiumEntity } from '../../types/compendium';
-import { AbilityKey, RecoveryTrigger } from '../../types/core';
+import { AbilityKey, RecoveryTrigger, SkillKey } from '../../types/core';
 import { applyRestRecovery, createBlankCharacter } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { describeSpellEffect, spellEffectOf } from '../../engine/spell-effects';
@@ -26,6 +26,7 @@ import { canHaveMagicBonus, clampMagicBonus, type MagicBonus } from '../../engin
 import { withPerLevelHpChange } from '../../engine/hp-bonus';
 import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { ledgerEntries, withLedger } from '../../engine/ability-ledger';
+import { proficiencyEntries, withProficiencyLedger } from '../../engine/proficiency-ledger';
 import { applyFeat, removeFeatChoices, type FeatSpellContext } from '../../engine/feat-choices';
 import { uniqueFeatSheetId } from '../../engine/feats';
 import { playTableSound } from '../../engine/sound';
@@ -1093,8 +1094,12 @@ export function useCharacterActions(core: StoreCore) {
         }
 
         const nextSkills = { ...prev.skillProficiencies };
+        const expertiseGiven: SkillKey[] = [];
         for (const sk of input.expertiseSkills ?? []) {
-          if (nextSkills[sk] === 1) nextSkills[sk] = 2;
+          if (nextSkills[sk] === 1) {
+            nextSkills[sk] = 2;
+            expertiseGiven.push(sk);
+          }
         }
 
         const hpDelta = Math.max(1, Math.round(input.hpGain));
@@ -1112,6 +1117,17 @@ export function useCharacterActions(core: StoreCore) {
             : undefined;
         return {
           ...prev,
+          ...(expertiseGiven.length > 0 || fed?.proficiencySources
+            ? {
+                proficiencySources: withProficiencyLedger(
+                  fed?.proficiencySources ?? prev.proficiencySources,
+                  proficiencyEntries('class', input.className, expertiseGiven.map((sk) => ({ type: 'skill' as const, target: sk, grants: 'expertise' as const })), {
+                    level: nextClasses.reduce((n, c) => n + c.level, 0),
+                    idPrefix: `class:${input.className}:L${nextClasses.reduce((n, c) => n + c.level, 0)}`,
+                  })
+                ),
+              }
+            : {}),
           abilityBonusSources: withLedger(fed?.abilityBonusSources ?? prev.abilityBonusSources, ledgerEntries('asi', 'Ability Score Improvement', asiGains, { level: nextClasses.reduce((n, c) => n + c.level, 0), idPrefix: `asi-L${nextClasses.reduce((n, c) => n + c.level, 0)}` })),
           ...(fed ? { saveProficiencies: fed.saveProficiencies, structuredProficiencies: fed.structuredProficiencies, featChoices: fed.featChoices, resources: fed.resources } : {}),
           classes: nextClasses,

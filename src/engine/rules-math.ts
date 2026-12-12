@@ -16,6 +16,7 @@ import { srdSpellClassesFor } from './srd-spell-class-lookup';
 import { spellEffectOf } from './spell-effects';
 import type { HouseRulesConfig } from './ruleset-config';
 import { isProficientWithWeapon } from './weapon-proficiency';
+import { proficiencySourceFor } from './proficiency-ledger';
 import { computeSpellLimits, explainPreparedLimit } from './spell-limits';
 import { carryLevelLabel, computeCarryLoad, sizeCapacityMultiplier } from './encumbrance';
 import { explainFixedMaxHp } from './max-hp';
@@ -758,7 +759,7 @@ export function computeCharacterSheet(
     const sv = startBreakdown(`${label} save`, { kind: 'base', label, value: abilityModifiers[key], detail: 'modifier' });
     for (const part of saveAllParts) sv.add(part);
     if (raw.saveProficiencies.includes(key)) {
-      sv.add({ kind: 'add', label: 'Proficiency', value: profStat.final, detail: 'proficiency bonus', modId: `save-prof-${key}` });
+      sv.add({ kind: 'add', label: 'Proficiency', value: profStat.final, detail: 'proficiency bonus', source: proficiencySourceFor(raw.proficiencySources, 'save', key, 1), modId: `save-prof-${key}` });
     }
     if (exhaustion2024Penalty !== 0) sv.add(exhaustionPart());
     sv.applyOverride(raw.overrides.saves?.[key]);
@@ -780,6 +781,7 @@ export function computeCharacterSheet(
         label: word,
         value: Math.floor(profStat.final * profMultiplier),
         detail: profMultiplier === 1 ? 'proficiency bonus' : `proficiency bonus × ${profMultiplier}`,
+        ...(profMultiplier === 1 || profMultiplier === 2 ? { source: proficiencySourceFor(raw.proficiencySources, 'skill', skillKey, profMultiplier) } : {}),
         modId: `skill-prof-${skillKey}`,
       });
     }

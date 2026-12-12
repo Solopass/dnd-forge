@@ -5,6 +5,7 @@ import { SKILL_ABILITY_MAP } from '../engine/rules-math';
 import { ClassLevel, RawCharacterState } from '../types/character';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
 import { ModalDialog } from './ModalDialog';
+import { withoutProficiencyTarget } from '../engine/proficiency-ledger';
 
 interface CharacterBuilderDrawerProps {
   isOpen: boolean;
@@ -127,6 +128,7 @@ export function CharacterBuilderDrawer({
       const has = prev.saveProficiencies.includes(key);
       return {
         ...prev,
+        proficiencySources: withoutProficiencyTarget(prev.proficiencySources, 'save', key),
         saveProficiencies: has
           ? prev.saveProficiencies.filter((s) => s !== key)
           : [...prev.saveProficiencies, key],
@@ -140,6 +142,7 @@ export function CharacterBuilderDrawer({
       const next: 0 | 0.5 | 1 | 2 = cur === 0 ? 0.5 : cur === 0.5 ? 1 : cur === 1 ? 2 : 0;
       return {
         ...prev,
+        proficiencySources: withoutProficiencyTarget(prev.proficiencySources, 'skill', skill),
         skillProficiencies: { ...prev.skillProficiencies, [skill]: next },
       };
     });

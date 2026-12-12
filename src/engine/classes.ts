@@ -1,4 +1,5 @@
 import { ledgerEntries } from './ability-ledger';
+import { proficiencyEntries } from './proficiency-ledger';
 import { ClassLevel, FeatChoices, RawCharacterState, ResourcePool } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
@@ -1083,9 +1084,34 @@ export function buildCharacterFromPreset(
     char.skillProficiencies[sk] = 1;
   }
 
+  const className = classDef.className;
+  const expertiseGiven: SkillKey[] = [];
   for (const sk of input.expertiseSkills ?? []) {
-    if (char.skillProficiencies[sk] === 1) char.skillProficiencies[sk] = 2;
+    if (char.skillProficiencies[sk] === 1) {
+      char.skillProficiencies[sk] = 2;
+      expertiseGiven.push(sk);
+    }
   }
+  // where the proficiencies came from (explains only; the sheet's own lists decide what is true)
+  const classKit = classKitFor(className, input.ruleset);
+  const bgKit = backgroundKitFor(background.name, input.ruleset);
+  const profLedger = [
+    ...proficiencyEntries('class', className, [
+      ...classDef.saveProficiencies.map((a) => ({ type: 'save' as const, target: a })),
+      ...classDef.defaultSkills.filter((sk) => !background.skills.includes(sk)).map((sk) => ({ type: 'skill' as const, target: sk })),
+      ...(classKit?.armor ?? []).map((t) => ({ type: 'armor' as const, target: t })),
+      ...(classKit?.weapons ?? []).map((t) => ({ type: 'weapon' as const, target: t })),
+      ...(classKit?.tools ?? []).map((t) => ({ type: 'tool' as const, target: t })),
+    ], { level: 1 }),
+    ...proficiencyEntries('background', background.name, [
+      ...background.skills.map((sk) => ({ type: 'skill' as const, target: sk })),
+      ...(classKit && bgKit ? bgKit.tools : []).map((t) => ({ type: 'tool' as const, target: t })),
+    ]),
+    // a skill both the class list and the background give: both are recorded
+    ...proficiencyEntries('class', className, classDef.defaultSkills.filter((sk) => background.skills.includes(sk)).map((sk) => ({ type: 'skill' as const, target: sk })), { level: 1 }),
+    ...proficiencyEntries('class', className, expertiseGiven.map((sk) => ({ type: 'skill' as const, target: sk, grants: 'expertise' as const })), { level: level, idPrefix: `class:${className}:expertise` }),
+  ];
+  if (profLedger.length > 0) char.proficiencySources = profLedger;
 
   const totalCon = char.baseAbilities.con + char.bonusAbilities.con;
   const maxHp = computeFixedMaxHp(char.classes, totalCon);

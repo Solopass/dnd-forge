@@ -26,6 +26,21 @@ export interface AbilityBonusSource {
   level?: number;
 }
 
+/** One recorded source of a proficiency or expertise. Explains only: the sheet's own numbers decide what is true. */
+export interface ProficiencySource {
+  id: string;
+  type: 'skill' | 'save' | 'tool' | 'armor' | 'weapon';
+  /** Skill key, ability key (saves) or the proficiency text (tools, armor, weapons). */
+  target: string;
+  grants: 'proficiency' | 'expertise';
+  kind: 'class' | 'species' | 'background' | 'feat' | 'manual';
+  label: string;
+  /** The feat's sheet item id (feat entries): removing the feat drops its entries. */
+  itemId?: string;
+  /** Class level the grant came with. */
+  level?: number;
+}
+
 export interface ClassLevel {
   className: string;
   subclassName?: string;
@@ -177,6 +192,8 @@ export interface RawCharacterState {
   featChoices?: Record<string, FeatChoices>;
   /** Where `bonusAbilities` came from (species, background, level-up ASI, feats). Missing on old sheets: the rest shows as "Other bonus (not recorded)". */
   abilityBonusSources?: AbilityBonusSource[];
+  /** Where skill, save, tool, armor and weapon proficiencies came from. Missing on old sheets: the card says "not recorded". */
+  proficiencySources?: ProficiencySource[];
   /** One-click dice rolls shown in the Actions tab (see `engine/character-macros.ts`). */
   macros?: import('../engine/character-macros').CharacterMacro[];
   details?: {

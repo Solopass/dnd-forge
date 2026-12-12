@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { act } from '@testing-library/react';
+import { computeCharacterSheet } from '../../engine/rules-math';
 import { setupStore, useFreshDatabase } from './storeHarness';
 
 useFreshDatabase();
@@ -25,6 +26,9 @@ describe('level-up class choices', () => {
     expect(raw.classes.find((c) => c.className === 'Fighter')?.level).toBe(1);
     expect(raw.items.some((i) => i.id === style.id)).toBe(true);
     expect(raw.skillProficiencies.history).toBe(2);
+    // the ledger names the class for the new expertise, and does not credit a skill that was already expertise
+    const exp = raw.proficiencySources!.filter((e) => e.grants === 'expertise');
+    expect(exp).toEqual([expect.objectContaining({ type: 'skill', target: 'history', kind: 'class', label: 'Fighter', level: 10 })]);
     // arcana was already expertise: stays 2; a non-proficient skill is never promoted
     expect(raw.skillProficiencies.arcana).toBe(2);
     act(() =>
@@ -33,6 +37,18 @@ describe('level-up class choices', () => {
       })
     );
     expect(h.result.current.rawChar.skillProficiencies.athletics).toBe(0);
+  });
+});
+
+describe('proficiency ledger on level-up', () => {
+  it('a multiclass level with expertise is recorded under the class that gave it, and the numbers do not depend on it', async () => {
+    const h = await setupStore();
+    act(() => h.result.current.applyLevelUpPlan({ className: 'Rogue', hitDie: 8, casterProgression: 'none', hpGain: 5, expertiseSkills: ['history'] }));
+    const raw = h.result.current.rawChar;
+    expect(raw.proficiencySources).toContainEqual(expect.objectContaining({ target: 'history', grants: 'expertise', label: 'Rogue' }));
+    expect(raw.skillProficiencies.history).toBe(2);
+    const { proficiencySources: _p, ...without } = raw;
+    expect(computeCharacterSheet(raw).skills.history.final).toBe(computeCharacterSheet(without).skills.history.final);
   });
 });
 

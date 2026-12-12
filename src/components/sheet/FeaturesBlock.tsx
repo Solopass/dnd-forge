@@ -1,3 +1,4 @@
+import { listProficiencySources } from '../../engine/proficiency-ledger';
 import type { RawCharacterState, ResolvedCharacterSheet } from '../../types/character';
 import type { RollCheckInput } from '../../state/store/activities';
 import { featChoiceSummary, featChoicesMissing } from '../../engine/feat-choices';
@@ -16,6 +17,8 @@ export interface FeaturesBlockProps {
 /** Features, feats, proficiencies, details and notes. */
 export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpression, onInspectItem, onOpenBuilderDrawer }: FeaturesBlockProps) {
   const openFeatChoices = useOpenFeatChoices();
+  const sourceTitle = (type: 'armor' | 'weapon' | 'tool', name: string): string =>
+    `Source: ${listProficiencySources(rawChar?.proficiencySources, type, name) ?? 'not recorded'}`;
   const featItems = (rawChar?.items ?? []).filter(
     (i) => i.category === 'feature' || i.category === 'feat' || i.category === 'infusion'
   );
@@ -50,7 +53,7 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
             <div className="forge-row wrap gap-1">
               <span className="forge-muted text-sm">Armor:</span>
               {rawChar.structuredProficiencies.armor.map((a) => (
-                <span key={a} className="badge">{a}</span>
+                <span key={a} className="badge" title={sourceTitle('armor', a)}>{a}</span>
               ))}
             </div>
           )}
@@ -58,7 +61,7 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
             <div className="forge-row wrap gap-1">
               <span className="forge-muted text-sm">Weapons:</span>
               {rawChar.structuredProficiencies.weapons.map((w) => (
-                <span key={w} className="badge">{w}</span>
+                <span key={w} className="badge" title={sourceTitle('weapon', w)}>{w}</span>
               ))}
             </div>
           )}
@@ -70,7 +73,7 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
                   key={t}
                   type="button"
                   className="pill"
-                  title={`Roll ${t} check (+${sheet.proficiencyBonus.final} Prof + DEX)`}
+                  title={`Roll ${t} check (+${sheet.proficiencyBonus.final} Prof + DEX). ${sourceTitle('tool', t)}`}
                   onClick={() =>
                     onRollCheck?.({
                       label: `${t} (Tool)`,

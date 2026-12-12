@@ -8,6 +8,7 @@ import type { CompendiumEntity, FeatMeta } from '../types/compendium';
 import type { AbilityKey, SkillKey } from '../types/core';
 import { SKILL_KEYS } from './content-vocabulary';
 import { ledgerEntries, withLedger, withoutFeatLedger } from './ability-ledger';
+import { proficiencyEntries, withProficiencyLedger, withoutFeatProficiencies, type ProficiencyGrant } from './proficiency-ledger';
 
 const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
 
@@ -52,7 +53,7 @@ export function featChoicesMissing(feat: FeatMeta | undefined, choices: FeatChoi
   return missing;
 }
 
-type ChoiceSheet = Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'hp' | 'classes' | 'structuredProficiencies' | 'featChoices' | 'items' | 'resources' | 'abilityBonusSources'>;
+type ChoiceSheet = Pick<RawCharacterState, 'baseAbilities' | 'bonusAbilities' | 'saveProficiencies' | 'skillProficiencies' | 'hp' | 'classes' | 'structuredProficiencies' | 'featChoices' | 'items' | 'resources' | 'abilityBonusSources' | 'proficiencySources'>;
 
 /** What `applyFeat` needs to hand out spells: finding a spell by id, and whether it is on a class list. */
 export interface FeatSpellContext {
@@ -106,6 +107,7 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
   const picks: FeatChoices = {};
   const applied: NonNullable<FeatChoices['applied']> = {};
   const lines: string[] = [];
+  const featGave: ProficiencyGrant[] = [];
 
   if (spec.abilities) {
     const spent: Partial<Record<AbilityKey, number>> = {};
@@ -148,6 +150,7 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
     const newly = kept.filter((k) => (next.skillProficiencies[k] ?? 0) === 0);
     for (const k of newly) next.skillProficiencies[k] = 1;
     if (newly.length > 0) {
+      featGave.push(...newly.map((k) => ({ type: 'skill' as const, target: k })));
       applied.skills = newly;
       lines.push(`skills: ${newly.join(', ')}`);
     }
@@ -158,6 +161,7 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
     const newly = kept.filter((k) => next.skillProficiencies[k] === 1);
     for (const k of newly) next.skillProficiencies[k] = 2;
     if (newly.length > 0) {
+      featGave.push(...newly.map((k) => ({ type: 'skill' as const, target: k, grants: 'expertise' as const })));
       applied.expertise = newly;
       lines.push(`expertise: ${newly.join(', ')}`);
     }
@@ -169,6 +173,7 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
     const newly = kept.filter((a) => !next.saveProficiencies.includes(a));
     next.saveProficiencies.push(...newly);
     if (newly.length > 0) {
+      featGave.push(...newly.map((a) => ({ type: 'save' as const, target: a })));
       applied.saves = newly;
       lines.push(`saves: ${newly.map((a) => a.toUpperCase()).join(', ')}`);
     }
@@ -185,6 +190,7 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
         languages: char.structuredProficiencies?.languages ?? [],
         tools: [...(char.structuredProficiencies?.tools ?? []), ...newly],
       };
+      featGave.push(...newly.map((t) => ({ type: 'tool' as const, target: t })));
       applied.tools = newly;
       lines.push(`tools: ${newly.join(', ')}`);
     }
@@ -239,6 +245,10 @@ export function applyFeat<T extends ChoiceSheet>(char: T, feat: FeatMeta | undef
     }
   }
 
+  if (featGave.length > 0) {
+    const featName = char.items.find((i) => i.id === sheetId)?.name ?? sheetId;
+    next.proficiencySources = withProficiencyLedger(char.proficiencySources, proficiencyEntries('feat', featName, featGave, { itemId: sheetId, idPrefix: `feat:${sheetId}` }));
+  }
   next.featChoices = { ...(char.featChoices ?? {}), [sheetId]: { ...picks, applied } };
   return { char: next, lines };
 }
@@ -263,6 +273,11 @@ export function removeFeatChoices<T extends ChoiceSheet>(char: T, sheetId: strin
     const left = withoutFeatLedger(next.abilityBonusSources, sheetId);
     if (left) next.abilityBonusSources = left;
     else delete next.abilityBonusSources;
+  }
+  if (next.proficiencySources) {
+    const left = withoutFeatProficiencies(next.proficiencySources, sheetId);
+    if (left) next.proficiencySources = left;
+    else delete next.proficiencySources;
   }
   if (applied.abilities) lines.push(Object.entries(applied.abilities).map(([a, n]) => `-${n} ${a.toUpperCase()}`).join(', '));
   if (applied.hp) {

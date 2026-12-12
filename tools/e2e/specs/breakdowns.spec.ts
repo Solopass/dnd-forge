@@ -218,3 +218,47 @@ check('Classic, Unified Command and Modular all have rest buttons', async () => 
   await page.waitForTimeout(300);
   expect(await count(), 'modular').toBeGreaterThan(0);
 });
+
+// ---- where a proficiency came from -------------------------------------------------------------------------------
+
+// Wizard 5 (2014): INT save = INT +3, proficiency +3 = +6, proficiency from the class at level 1 (SRD 5.1).
+// The same sheet without the ledger shows the same total and says "not recorded".
+for (const withLedger of [true, false]) {
+  check(`INT save card ${withLedger ? 'names the class' : 'says "not recorded" on an old sheet'} and adds up to 6`, async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await importCharacter(
+      page,
+      buildTestCharacter({ id: `e2e-bd-src-${withLedger}`, name: `Source ${withLedger}`, className: 'Wizard', level: 5, ...WIZARD_BASE }, (c) => {
+        if (!withLedger) delete c.proficiencySources;
+      })
+    );
+    await setLayout(page, 'classic');
+    const trigger = page.locator('.ability-tile-save-btn').nth(3) // STR, DEX, CON, INT;
+    await trigger.waitFor({ state: 'visible', timeout: 8_000 });
+    const card = await openCard(page, trigger, 'hover');
+    const sec = (await readCard(card))[0]!;
+    expect(sec.total, 'the card total').toBe(6);
+    expect(sumSection(sec), 'the rows add up').toBe(6);
+    const prof = sec.rows.find((r) => r.label.toLowerCase().startsWith('proficiency'))!;
+    expect(prof.label).toContain(withLedger ? 'Wizard (level 1)' : 'not recorded');
+    await page.mouse.move(0, 0);
+    await card.waitFor({ state: 'detached', timeout: 3_000 });
+  });
+}
+
+for (const layout of ['unified', 'modular'] as const) {
+  check(`INT save card names the class, ${layout} layout`, async () => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await importCharacter(page, buildTestCharacter({ id: `e2e-bd-src-${layout}`, name: `Source ${layout}`, className: 'Wizard', level: 5, ...WIZARD_BASE }));
+    await setLayout(page, layout);
+    const trigger = visible(page.locator('button[aria-label^="Roll INT saving throw"]'));
+    await trigger.waitFor({ state: 'visible', timeout: 8_000 });
+    const card = await openCard(page, trigger, 'hover');
+    const sec = (await readCard(card))[0]!;
+    expect(sec.total).toBe(6);
+    expect(sumSection(sec)).toBe(6);
+    expect(sec.rows.find((r) => r.label.toLowerCase().startsWith('proficiency'))!.label).toContain('Wizard (level 1)');
+    await page.mouse.move(0, 0);
+    await card.waitFor({ state: 'detached', timeout: 3_000 });
+  });
+}

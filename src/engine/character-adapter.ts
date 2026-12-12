@@ -3,6 +3,7 @@ import type { CompendiumEntity } from '../types/compendium';
 import type { AbilityKey, RecoveryTrigger, Ruleset, SkillKey } from '../types/core';
 import { sanitizeMacros } from './character-macros';
 import { sanitizeAbilityBonusSources } from './ability-ledger';
+import { sanitizeProficiencySources } from './proficiency-ledger';
 import { applyFeat, sanitizeFeatChoices, type FeatSpellContext } from './feat-choices';
 import { sanitizeCompanions } from './companions';
 
@@ -148,6 +149,9 @@ export function normalizeIncomingCharacter(
     const ledger = sanitizeAbilityBonusSources(raw.abilityBonusSources);
     if (ledger) character.abilityBonusSources = ledger;
     else delete character.abilityBonusSources;
+    const profLedger = sanitizeProficiencySources(raw.proficiencySources);
+    if (profLedger) character.proficiencySources = profLedger;
+    else delete character.proficiencySources;
     const macros = sanitizeMacros(raw.macros);
     if (macros) character.macros = macros;
     else delete character.macros;

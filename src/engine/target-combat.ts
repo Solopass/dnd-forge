@@ -34,15 +34,23 @@ export interface TargetSaveOutcome {
   concentrationDc: number | null;
 }
 
+/** Damage defences: a monster's stat block, or a character's own sheet. */
+export interface Defenses {
+  resistances?: string[];
+  immunities?: string[];
+  vulnerabilities?: string[];
+}
+
 export function adjustDamageForTargetDefenses(
   rawDamage: number,
   damageType: string | undefined,
-  target: CombatantNode
+  target: CombatantNode,
+  defenses: Defenses | undefined = target.monsterMeta
 ): { appliedDamage: number; note: string } {
   const cleanType = (damageType ?? '').toLowerCase().trim();
-  const immunities = target.monsterMeta?.immunities ?? [];
-  const resistances = target.monsterMeta?.resistances ?? [];
-  const vulnerabilities = target.monsterMeta?.vulnerabilities ?? [];
+  const immunities = defenses?.immunities ?? [];
+  const resistances = defenses?.resistances ?? [];
+  const vulnerabilities = defenses?.vulnerabilities ?? [];
 
   const matches = (list: string[]) =>
     cleanType.length > 0 &&
@@ -91,7 +99,9 @@ export function resolveTargetAttack(
   attackerAbilityMod = 3,
   critRule: 'standard' | 'crunchy' = 'standard',
   extraAttackBonusExpr = '',
-  critThreshold = 20
+  critThreshold = 20,
+  /** A character's own defences (from their sheet); left out, the token's stat block counts. */
+  defenses?: Defenses
 ): TargetAttackOutcome {
   const computedAtk =
     'computedAttackBonus' in activity && typeof activity.computedAttackBonus === 'number'
@@ -116,7 +126,7 @@ export function resolveTargetAttack(
       ? doubleDiceForCrit(activity.damageFormula, critRule)
       : activity.damageFormula;
     rawDamage = Math.max(0, diceRoller(dmgExpr, 'normal').total);
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target);
+    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses);
     appliedDamage = adjusted.appliedDamage;
     modifierNote = adjusted.note;
     if (weaponMastery && weaponMastery !== 'Graze') {
@@ -124,7 +134,7 @@ export function resolveTargetAttack(
     }
   } else if (!hit && weaponMastery === 'Graze') {
     rawDamage = Math.max(1, attackerAbilityMod);
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target);
+    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses);
     appliedDamage = adjusted.appliedDamage;
     modifierNote = adjusted.note;
     masteryNote = `Graze: Dealt ${appliedDamage} miss dmg`;
@@ -170,12 +180,13 @@ export interface TargetAutoOutcome {
 export function resolveTargetAuto(
   activity: Activity,
   targets: CombatantNode[],
-  diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression
+  diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression,
+  defensesOf?: (target: CombatantNode) => Defenses | undefined
 ): TargetAutoOutcome[] {
   const shares = splitAutoHit(activity.damageFormula ?? '', targets.length, (expr) => diceRoller(expr, 'normal').total);
   return targets.map((target, i) => {
     const share = shares[i]!;
-    const adjusted = adjustDamageForTargetDefenses(share.damage, activity.damageType, target);
+    const adjusted = adjustDamageForTargetDefenses(share.damage, activity.damageType, target, defensesOf?.(target));
     const hpRes =
       adjusted.appliedDamage > 0
         ? applyDamageToHp(target.hp, adjusted.appliedDamage)
@@ -219,7 +230,8 @@ export function resolveTargetSaves(
   explicitDc?: number,
   diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression,
   /** A character's own save bonus (from their sheet); undefined keeps the token's numbers. */
-  saveBonusOf?: (target: CombatantNode) => number | undefined
+  saveBonusOf?: (target: CombatantNode) => number | undefined,
+  defensesOf?: (target: CombatantNode) => Defenses | undefined
 ): TargetSaveOutcome[] {
   const computedDc =
     'computedSaveDc' in activity && typeof activity.computedSaveDc === 'number'
@@ -242,7 +254,7 @@ export function resolveTargetSaves(
       activity.spellLevel === 0 ||
       /\bno damage\b|\btakes? no\b/i.test(activity.description ?? '');
     const rawDamage = passed ? (noDamageOnSave ? 0 : Math.floor(baseDmg / 2)) : baseDmg;
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target);
+    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defensesOf?.(target));
     const hpRes =
       adjusted.appliedDamage > 0
         ? applyDamageToHp(target.hp, adjusted.appliedDamage)

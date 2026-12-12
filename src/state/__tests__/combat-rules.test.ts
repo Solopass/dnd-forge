@@ -95,6 +95,25 @@ describe('a targeted save uses the character’s own save bonus', () => {
   });
 });
 
+describe('damage from a targeted hit respects a character’s own defences', () => {
+  it('sheet resistances and Rage, each once; damage typed in by hand stays as typed', async () => {
+    const hardy = { hp: { current: 100, max: 100, temp: 0 }, defenses: { resistances: ['Fire'], immunities: [], vulnerabilities: [] } };
+    const { h, me, mate, goblin } = await table({ me: hardy, mate: hardy });
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, { ...BLAST, damageFormula: '20' }, [me, mate]));
+    expect(node(h, me)?.hp.current).toBe(90);
+    expect(node(h, mate)?.hp.current).toBe(90);
+    expect(h.result.current.rawChar.hp.current).toBe(90);
+
+    act(() => h.result.current.toggleRider('rage'));
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, BITE, [me, mate]));
+    expect(node(h, me)?.hp.current).toBe(86); // 8 piercing halved while raging
+    expect(node(h, mate)?.hp.current).toBe(82); // the switch belongs to the open sheet
+
+    await act(async () => h.result.current.adjustCombatantHp(me, -8));
+    expect(node(h, me)?.hp.current).toBe(78);
+  });
+});
+
 describe('Magic Missile', () => {
   it('deals one dart to each target in turn, never the whole casting to each, and leaves no effect', async () => {
     const { h, me, mate, goblin } = await table({ mate: { hp: { current: 100, max: 100, temp: 0 } } });

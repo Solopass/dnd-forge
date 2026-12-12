@@ -148,6 +148,9 @@ export interface ResolvedRider {
 }
 
 /** Riders that keep their on/off state in `ActiveBuffState` (older saved layouts and the table CLI use those keys). */
+/** Damage types a raging barbarian resists (both rulesets). */
+export const RAGE_RESISTANCES: readonly string[] = ['bludgeoning', 'piercing', 'slashing'];
+
 export const LEGACY_RIDER_BUFFS: Readonly<Record<string, 'bless' | 'rage' | 'sneakAttack'>> = {
   bless: 'bless',
   rage: 'rage',

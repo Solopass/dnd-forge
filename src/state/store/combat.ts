@@ -1,3 +1,5 @@
+import type { Defenses } from '../../engine/target-combat';
+import { RAGE_RESISTANCES } from '../../engine/class-riders';
 import { resolveTargetAuto } from '../../engine/target-combat';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
@@ -71,6 +73,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     rawChar,
     setPendingConcDc,
     clearConcChecks,
+    activeBuffs,
     pendingConcDc,
     resolvedSheet,
     encounterList,
@@ -744,6 +747,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [rawChar.id, resolvedSheet, characterList, houseRules]
   );
 
+  /** A character's resistances, immunities and vulnerabilities, with Rage while the open sheet has it switched on. */
+  const defensesOf = useCallback(
+    (t: CombatantNode): Defenses | undefined => {
+      const sheet = sheetOf(t);
+      if (!sheet) return undefined;
+      // the Rage switch exists for the open sheet only
+      const raging = (t.characterId ?? t.id) === rawChar.id && activeBuffs.rage;
+      return raging ? { ...sheet.defenses, resistances: [...sheet.defenses.resistances, ...RAGE_RESISTANCES] } : sheet.defenses;
+    },
+    [sheetOf, rawChar.id, activeBuffs.rage]
+  );
+
   /** A hit on a concentrating creature whose sheet is not open (the open sheet asks in `adjustHp`). One line per hit. */
   const askConcentration = useCallback(
     (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
@@ -859,7 +874,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           attackerAbilityMod,
           houseRules.critRule,
           opts?.extraAttackBonusExpr ?? '',
-          opts?.critThreshold ?? 20
+          opts?.critThreshold ?? 20,
+          defensesOf(t)
         );
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
@@ -975,7 +991,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf]
   );
 
   const targetSaveCombatants = useCallback(
@@ -1006,7 +1022,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, targets);
       const ability = activity.saveAbility;
-      const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined));
+      const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined), defensesOf);
       const hpUpdates = new Map(
         outcomes
           .filter((o) => o.targetId !== rawChar.id)
@@ -1047,7 +1063,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, sheetOf]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, sheetOf, defensesOf]
   );
 
   /** Magic Missile and the like: no attack roll, no save, no effect left behind. */
@@ -1065,7 +1081,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, targets);
-      const outcomes = resolveTargetAuto(activity, targets);
+      const outcomes = resolveTargetAuto(activity, targets, undefined, defensesOf);
       const hpUpdates = new Map(outcomes.filter((o) => o.targetId !== rawChar.id && o.appliedDamage > 0).map((o) => [o.targetId, o]));
       if (hpUpdates.size > 0) {
         persistEncounter((prev) => ({
@@ -1102,7 +1118,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         askConcentration(o, node, vis);
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, defensesOf]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

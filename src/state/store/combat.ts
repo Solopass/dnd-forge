@@ -1,3 +1,5 @@
+import type { LogVisibility } from '../../engine/game-log';
+import type { CombatantNode } from '../../types/combat';
 import { useCallback } from 'react';
 import { CombatEncounterState } from '../../types/combat';
 import { resolveTargetAttack, resolveTargetSaves, type TargetAttackOutcome } from '../../engine/target-combat';
@@ -66,6 +68,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     encounter,
     rawChar,
     setPendingConcDc,
+    clearConcChecks,
     pendingConcDc,
     resolvedSheet,
     encounterList,
@@ -411,7 +414,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     (sourceId: string) => {
       const held = encounterRef.current.activeEffects.find((e) => e.sourceCombatantId === sourceId && e.isConcentration);
       persistEncounter((prev) => dropConcentrationForCombatant(prev, sourceId, 'Dropped concentration'));
-      setPendingConcDc(null);
+      setPendingConcDc(null, sourceId);
       appendLog('Concentration dropped and linked summons dismissed.', 'warn');
       if (held) pushUndoToast(`Dropped concentration on ${held.name}.`);
     },
@@ -456,7 +459,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         log: [],
       };
     });
-    setPendingConcDc(null);
+    clearConcChecks();
     appendLog('Reset encounter to Round 1 (kept PCs).', 'info');
     pushUndoToast('Encounter reset to Round 1 (monsters and effects cleared).');
   }, [persistEncounter, appendLog, pushUndoToast]);
@@ -466,7 +469,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const found = encounterList.find((e) => e.id === encounterId);
       if (found) {
         setEncounter(found);
-        setPendingConcDc(null);
+        clearConcChecks();
         appendLog(`Switched encounter to "${found.name}".`, 'info');
       }
     },
@@ -489,7 +492,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       await saveEncounter(fresh);
       setEncounterList((prev) => [...prev, fresh]);
       setEncounter(fresh);
-      setPendingConcDc(null);
+      clearConcChecks();
       appendLog(`Created encounter "${fresh.name}".`, 'info');
     },
     [encounterList.length, appendLog]
@@ -504,7 +507,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     await saveEncounter(copy);
     setEncounterList((prev) => [...prev, copy]);
     setEncounter(copy);
-    setPendingConcDc(null);
+    clearConcChecks();
     appendLog(`Duplicated encounter as "${copy.name}".`, 'info');
   }, [encounter, appendLog]);
 
@@ -520,7 +523,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       setEncounterList(remaining);
       if (encounter.id === encounterId && remaining[0]) {
         setEncounter(remaining[0]);
-        setPendingConcDc(null);
+        clearConcChecks();
       }
       appendLog('Deleted encounter from local storage.', 'warn');
     },
@@ -727,6 +730,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounter.combatants, persistEncounter, appendLog, rollVisibility]
   );
 
+  /** A hit on a concentrating creature whose sheet is not open (the open sheet asks in `adjustHp`). One line per hit. */
+  const askConcentration = useCallback(
+    (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
+      if (!node || !o.concentrationDc || o.nextHp <= 0 || o.targetId === rawChar.id) return;
+      const concentrating =
+        node.conditions.some((c) => c.toLowerCase() === 'concentrating') ||
+        encounter.activeEffects.some((e) => e.sourceCombatantId === o.targetId && e.isConcentration);
+      if (!concentrating) return;
+      const isPc = node.kind === 'pc';
+      appendLog(`Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`, 'warn', isPc ? {} : { visibility: vis });
+      if (isPc) setPendingConcDc(o.concentrationDc, node.characterId ?? node.id);
+    },
+    [encounter.activeEffects, rawChar.id, appendLog, setPendingConcDc]
+  );
+
   const targetAttackCombatants = useCallback(
     (
       attackerName: string,
@@ -910,6 +928,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
                   hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
                 }));
               }
+              askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
             }
           } else {
             appendLog(
@@ -936,22 +955,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
                 ...prevChar,
                 hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
               }));
-            } else if (
-              o.concentrationDc &&
-              encounter.activeEffects.some(
-                (eff) => eff.sourceCombatantId === o.targetId && eff.isConcentration
-              )
-            ) {
-              appendLog(
-                `Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`,
-                'warn'
-              );
             }
+            askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
           }
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration]
   );
 
   const targetSaveCombatants = useCallback(
@@ -1017,21 +1027,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
               ...prevChar,
               hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
             }));
-          } else if (
-            o.concentrationDc &&
-            encounter.activeEffects.some(
-              (eff) => eff.sourceCombatantId === o.targetId && eff.isConcentration
-            )
-          ) {
-            appendLog(
-              `Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`,
-              'warn'
-            );
           }
+          askConcentration(o, targets.find((t) => t.id === o.targetId), vis);
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

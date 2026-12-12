@@ -163,7 +163,17 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const effectiveCompendium = useMemo(() => applyFixesToList(compendium, contentFixes), [compendium, contentFixes]);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
 
-  const [pendingConcDc, setPendingConcDc] = useState<number | null>(null);
+  /** Concentration checks still to be rolled, per character: a hit can land on a sheet that is not open. */
+  const [concChecks, setConcChecks] = useState<Readonly<Record<string, number>>>({});
+  const setPendingConcDc = useCallback((dc: number | null, characterId: string = rawCharRef.current.id) => {
+    setConcChecks((prev) => {
+      if (dc !== null) return { ...prev, [characterId]: dc };
+      if (!(characterId in prev)) return prev;
+      const { [characterId]: _done, ...rest } = prev;
+      return rest;
+    });
+  }, []);
+  const clearConcChecks = useCallback(() => setConcChecks({}), []);
 
   /** Host: the player whose token is active said their turn is over (the turn strip shows it for that round only). */
   const [lastTurnDone, setLastTurnDone] = useState<{ combatantId: string; round: number } | null>(null);
@@ -731,7 +741,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           queueMicrotask(() => {
             for (const [line, id] of fallenRef.current) {
               appendLog(line, 'warn');
-              if (id === rawCharRef.current.id) setPendingConcDc(null);
+              setPendingConcDc(null, id);
             }
             fallenRef.current.clear();
           });
@@ -746,7 +756,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         return next;
       });
     },
-    [recordUndoSnapshot, appendLog]
+    [recordUndoSnapshot, appendLog, setPendingConcDc]
   );
 
   const undo = useCallback(() => {
@@ -900,8 +910,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     effectiveCompendium,
     pendingImport,
     setPendingImport,
-    pendingConcDc,
+    pendingConcDc: concChecks[rawChar.id] ?? null,
     setPendingConcDc,
+    clearConcChecks,
     lastTurnDone,
     setLastTurnDone,
     initiativeAlert,

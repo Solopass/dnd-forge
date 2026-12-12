@@ -4,6 +4,7 @@ import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
 import type { RawCharacterState, ResolvedActivity } from '../../types/character';
+import type { Activity } from '../../types/compendium';
 
 useFreshDatabase();
 
@@ -41,10 +42,41 @@ async function table(patch: { me?: Partial<RawCharacterState>; mate?: Partial<Ra
   await act(async () => {
     goblin = h.result.current.spawnMonsterFromCompendium('Goblin', 1)[0] ?? '';
   });
+  act(() => h.result.current.moveCombatantToken(goblin, 2, 2));
+  act(() => h.result.current.moveCombatantToken(mate, 1, 2));
+  act(() => h.result.current.moveCombatantToken(me, 3, 2));
   return { h, me, mate, goblin };
 }
 
 const open = async (h: StoreHook, id: string) => act(async () => h.result.current.switchCharacter(id));
+
+/** A monster attack that always hits and does 8 damage, or a save nobody makes. */
+const BITE: Activity = { id: 'bite', name: 'Bite', type: 'attack', actionEconomy: 'action', attackBonusFormula: '+100', damageFormula: '8', damageType: 'piercing' };
+const BLAST: Activity = { id: 'blast', name: 'Blast', type: 'save', actionEconomy: 'action', saveDcFormula: '99', saveAbility: 'con', damageFormula: '24', damageType: 'fire' };
+
+describe('a hit on a concentrating character whose sheet is not open', () => {
+  it('asks for the check, and the banner waits on that sheet', async () => {
+    const { h, me, mate, goblin } = await table({ mate: { hp: { current: 100, max: 100, temp: 0 } } });
+    await open(h, mate);
+    act(() => h.result.current.triggerActivity(BLESS));
+    await open(h, me);
+    const prompts = () => logTexts(h).filter((t) => t.startsWith('Concentration Check'));
+
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, BITE, [mate]));
+    expect(prompts()).toEqual(['Concentration Check: Mate (DC 10 CON save).']);
+    expect(h.result.current.pendingConcDc).toBeNull();
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, BLAST, [mate]));
+    expect(prompts()).toHaveLength(2);
+
+    await open(h, mate);
+    expect(h.result.current.pendingConcDc).toBe(12);
+    await open(h, me);
+    expect(h.result.current.pendingConcDc).toBeNull();
+    await open(h, mate);
+    await act(async () => h.result.current.rollConcentrationSave(12));
+    expect(h.result.current.pendingConcDc).toBeNull();
+  });
+});
 
 describe('concentration ends at 0 HP', () => {
   it('on the open sheet: one line, no save asked, and undo brings it back', async () => {

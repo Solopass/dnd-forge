@@ -68,7 +68,6 @@ export function useCharacterActions(core: StoreCore) {
       const found = characterList.find((c) => c.id === characterId) ?? (await db.characters.get(characterId));
       if (found) {
         setRawChar(found);
-        setPendingConcDc(null);
         appendLog(`Switched active sheet to ${found.name}.`, 'info');
       }
     },
@@ -82,7 +81,6 @@ export function useCharacterActions(core: StoreCore) {
       await saveCharacter(fresh);
       setCharacterList((prev) => [...prev, fresh]);
       setRawChar(fresh);
-      setPendingConcDc(null);
       appendLog(`Created new character "${fresh.name}".`, 'info');
     },
     [appendLog]
@@ -95,7 +93,6 @@ export function useCharacterActions(core: StoreCore) {
       await saveCharacter(fresh);
       setCharacterList((prev) => [...prev, fresh]);
       setRawChar(fresh);
-      setPendingConcDc(null);
       appendLog(
         `Created Lvl ${input.level} ${input.speciesName} ${input.className} "${fresh.name}".`,
         'info'
@@ -118,7 +115,6 @@ export function useCharacterActions(core: StoreCore) {
     await saveCharacter(copy);
     setCharacterList((prev) => [...prev, copy]);
     setRawChar(copy);
-    setPendingConcDc(null);
     appendLog(`Duplicated character as "${copy.name}".`, 'info');
   }, [characterList, rawChar, appendLog]);
 
@@ -134,7 +130,6 @@ export function useCharacterActions(core: StoreCore) {
       setCharacterList(remaining);
       if (rawChar.id === characterId && remaining[0]) {
         setRawChar(remaining[0]);
-        setPendingConcDc(null);
       }
       appendLog('Deleted character from local storage.', 'warn');
     },

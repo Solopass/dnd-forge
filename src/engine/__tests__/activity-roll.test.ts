@@ -4,6 +4,7 @@ import type { ResolvedRider } from '../class-riders';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast, type Rng } from '../dice';
 import { mergeAttackDamage, rollCardFromResult, type RollCard } from '../game-log';
 import { resolveConditionRollMode } from '../conditions';
+import { explainRollMode } from '../roll-reasons';
 import { computeCharacterSheet } from '../rules-math';
 import { SEED_CHARACTER } from '../../state/seed';
 import type { ResolvedActivity } from '../../types/character';
@@ -66,7 +67,7 @@ function legacy(activity: ResolvedActivity, o: LegacyOpts, rng: Rng): { text: st
     const blessTag = o.bless ? ' [+Bless 1d4]' : '';
     pending = {
       text: `${activity.name}${o.spentNote} Attack (${atk.mode}): ${atk.total}${tag}${condTag}${blessTag} [${atk.terms.map((t) => t.kept.join(',')).join('+')}]`,
-      card: rollCardFromResult(`${activity.name} Attack`, atk, [...condRoll.reasons, ...(o.bless ? ['Bless +1d4'] : [])]),
+      card: rollCardFromResult(`${activity.name} Attack`, atk, [...explainRollMode(condRoll.sources, condRoll.mode), ...(o.bless ? ['Bless +1d4'] : [])]),
     };
   }
   if (activity.computedDamage && !fumbled) {

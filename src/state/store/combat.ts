@@ -9,6 +9,8 @@ import {
 } from '../../engine/vtt-aoe';
 import { Activity, CreatureSize, MonsterStatMeta } from '../../types/compendium';
 import { ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
+import { HAND_CAUSE } from '../../engine/conditions';
+import { causesOf, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
@@ -23,10 +25,11 @@ import type { StoreCore } from './core';
 import type { useCharacterActions } from './character';
 
 /** One card for a targeted attack: the d20 total against the target's AC, and the damage when it hit. */
-function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string): RollCard {
+function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string, mode: RollMode = 'normal', notes: string[] = []): RollCard {
   return {
     label: `${attackerName}: ${activityName}`,
-    mode: 'normal',
+    mode,
+    ...(notes.length > 0 ? { notes } : {}),
     total: o.attackTotal,
     ...(o.isCrit ? { crit: true } : {}),
     ...(o.isFumble ? { fumble: true } : {}),
@@ -400,11 +403,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const hasWarCaster = rawChar.items.some((i) => i.name.toLowerCase().includes('war caster'));
       const saveRollMode: RollMode = hasWarCaster ? 'advantage' : 'normal';
       const res = evaluateDiceExpression(`1d20${sign}${conSaveMod}`, saveRollMode);
+      const modeNotes = hasWarCaster ? rollModeNotes({ advantage: ['War Caster'], disadvantage: [] }, saveRollMode) : [];
       const passed = res.total >= targetDc;
       appendLog(
         `Concentration Save vs DC ${targetDc} (${saveRollMode}): ${res.total} -> ${passed ? 'MAINTAINED' : 'FAILED'}`,
         passed ? 'crit' : 'warn',
-        { kind: 'roll', card: rollCardFromResult('Concentration Save', res, [`DC ${targetDc}`, passed ? 'Maintained' : 'Failed']) }
+        { kind: 'roll', card: rollCardFromResult('Concentration Save', res, [...modeNotes, `DC ${targetDc}`, passed ? 'Maintained' : 'Failed']) }
       );
       if (!passed) {
         persistEncounter((prev) =>
@@ -708,7 +712,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       customBonus?: number,
       weaponMastery?: WeaponMastery,
       attackerAbilityMod = 3,
-      opts?: { rollModeOverride?: RollMode; extraAttackBonusExpr?: string; critThreshold?: number }
+      opts?: { rollModeOverride?: RollMode; extraAttackBonusExpr?: string; critThreshold?: number; modeCauses?: ModeCauses }
     ) => {
       if (targetIds.length === 0) {
         appendLog('Select one or more targets first.', 'warn');
@@ -781,6 +785,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }
       if (inRangeTargets.length === 0) return;
 
+      const cardInfo = new Map<string, { mode: RollMode; notes: string[] }>();
       const outcomes = inRangeTargets.map((t) => {
         const disReason = targetDisadvantageReason.get(t.id);
         const perTargetMode: RollMode = disReason
@@ -803,6 +808,10 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
         }
+        // The card names why (own conditions, hand switch, flanking, cover or range); the mode itself is unchanged.
+        const base = opts?.modeCauses ?? causesOf(effectiveRollMode === 'normal' ? [] : [{ kind: effectiveRollMode, cause: HAND_CAUSE }]);
+        const causes: ModeCauses = disReason ? { ...base, disadvantage: [...base.disadvantage, disReason] } : base;
+        cardInfo.set(t.id, { mode: perTargetMode, notes: rollModeNotes(causes, perTargetMode) });
         return outcome;
       });
       const hpUpdates = new Map(
@@ -866,7 +875,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             appendLog(missText, 'roll', {
               visibility: vis,
               publicText: publicOf(missText, o.targetId, o.nextHp),
-              card: targetAttackCard(attackerName, o, activity.name),
+              card: targetAttackCard(attackerName, o, activity.name, undefined, cardInfo.get(o.targetId)?.mode, cardInfo.get(o.targetId)?.notes),
             });
             if (o.targetId === rawChar.id) {
               adjustHp(-o.appliedDamage);
@@ -883,7 +892,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             appendLog(
               `${attackerName} → ${o.targetName} (${activity.name}): Rolled ${o.attackTotal} vs AC — MISS${o.isFumble ? ' [FUMBLE]' : ''}.`,
               'info',
-              { visibility: vis, kind: 'roll', card: targetAttackCard(attackerName, o, activity.name) }
+              { visibility: vis, kind: 'roll', card: targetAttackCard(attackerName, o, activity.name, undefined, cardInfo.get(o.targetId)?.mode, cardInfo.get(o.targetId)?.notes) }
             );
           }
         } else {
@@ -893,7 +902,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           appendLog(hitText, o.isCrit ? 'crit' : 'roll', {
             visibility: vis,
             publicText: publicOf(hitText, o.targetId, o.nextHp),
-            card: targetAttackCard(attackerName, o, activity.name, activity.damageType),
+            card: targetAttackCard(attackerName, o, activity.name, activity.damageType, cardInfo.get(o.targetId)?.mode, cardInfo.get(o.targetId)?.notes),
           });
           if (o.targetId === rawChar.id) {
             adjustHp(-o.appliedDamage);

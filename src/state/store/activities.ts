@@ -3,6 +3,7 @@ import type { StatBreakdown } from '../../types/breakdown';
 import { useCallback } from 'react';
 import { ResolvedActivity } from '../../types/character';
 import { resolveConditionRollMode } from '../../engine/conditions';
+import { causesOf, explainRollMode, handSources } from '../../engine/roll-reasons';
 import { Activity } from '../../types/compendium';
 import { AbilityKey, ActiveBuffState, SkillKey } from '../../types/core';
 import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
@@ -92,7 +93,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           ];
       return { ...prev, combatants: sortInitiativeOrder(updated) };
     });
-    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: withLine(rollCardFromResult(`${rawChar.name} Initiative`, roll), resolvedSheet.breakdowns.initiative, resolvedSheet.initiative.final) });
+    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: withLine(rollCardFromResult(`${rawChar.name} Initiative`, roll, explainRollMode(handSources(rollMode), roll.mode)), resolvedSheet.breakdowns.initiative, resolvedSheet.initiative.final) });
   }, [rawChar, resolvedSheet, rollMode, persistEncounter, appendLog]);
 
   const rollCheck = useCallback(
@@ -112,15 +113,18 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       const sign = input.modifier >= 0 ? '+' : '';
       const res = evaluateDiceExpression(`1d20${sign}${input.modifier}`, condRoll.mode);
       const tag = res.isCrit ? ' [CRIT!]' : res.isFumble ? ' [FUMBLE]' : '';
+      // Card notes name the cause of any advantage / disadvantage ("Disadvantage: Poisoned"); the log tag keeps the short form.
       const condReasons = [...condRoll.reasons];
+      const cardNotes = explainRollMode(condRoll.sources, res.mode);
       if (rawChar.exhaustion > 0) {
         condReasons.push(`Exhaustion ${rawChar.exhaustion}`);
+        cardNotes.push(`Exhaustion ${rawChar.exhaustion}`);
       }
       const condTag = condReasons.length > 0 ? ` [${condReasons.join(', ')}]` : '';
       appendLog(
         `${input.label} (${res.mode}): ${res.total}${tag}${condTag} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
         res.isCrit ? 'crit' : 'roll',
-        { card: withLine(rollCardFromResult(input.label, res, condReasons), resolvedSheet.breakdowns[checkKey(input, abilityKey)], input.modifier) }
+        { card: withLine(rollCardFromResult(input.label, res, cardNotes), resolvedSheet.breakdowns[checkKey(input, abilityKey)], input.modifier) }
       );
       // A plain CON save that meets a pending concentration check settles it (a failed one leaves the banner for the player to decide).
       if (input.kind === 'save' && input.ability === 'con' && pendingConcDc !== null && res.total >= pendingConcDc) {
@@ -142,7 +146,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       appendLog(
         `${label} (${expression}, ${res.mode}): ${res.total}${tag} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
         res.isCrit ? 'crit' : 'roll',
-        { card: rollCardFromResult(label, res) }
+        { card: rollCardFromResult(label, res, explainRollMode(handSources(rollMode), res.mode)) }
       );
     },
     [rollMode, appendLog]
@@ -165,7 +169,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             undefined,
             undefined,
             3,
-            { rollModeOverride: condRoll.mode }
+            { rollModeOverride: condRoll.mode, modeCauses: causesOf(condRoll.sources) }
           );
           return;
         }
@@ -190,7 +194,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         pendingAttack = {
           text: `${combatantName} — ${act.name} Attack (${atk.mode}): ${atk.total}${tag}${condTag}`,
           tone: atk.isCrit ? 'crit' : 'roll',
-          card: rollCardFromResult(`${combatantName} — ${act.name}`, atk, condRoll.reasons),
+          card: rollCardFromResult(`${combatantName} — ${act.name}`, atk, explainRollMode(condRoll.sources, atk.mode)),
         };
       }
       if (act.damageFormula && !attackFumbled) {
@@ -402,6 +406,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           plan.targetAttack.abilityMod,
           {
             rollModeOverride: plan.targetAttack.rollModeOverride,
+            modeCauses: plan.attackModeCauses,
             extraAttackBonusExpr: plan.targetAttack.extraAttackBonusExpr,
             critThreshold: resolvedSheet.critThreshold,
           }

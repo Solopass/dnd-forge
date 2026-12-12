@@ -19,16 +19,28 @@ export const CONDITION_RULES: Record<string, string> = {
   Unconscious: "Incapacitated, drops held items, falls Prone; auto-fails STR/DEX saves; melee hits within 5 ft are crits.",
 };
 
+/** One thing that gave a roll advantage or disadvantage ("Poisoned", "Flanking", or the hand switch). */
+export interface ModeSource {
+  kind: 'advantage' | 'disadvantage';
+  cause: string;
+}
+
+/** The cause named for a roll mode the player set by hand with the sheet's switch. */
+export const HAND_CAUSE = 'chosen by hand';
+
 export function resolveConditionRollMode(
   conditions: string[],
   kind: 'attack' | 'check' | 'save',
   saveAbility?: AbilityKey,
   baseMode: RollMode = 'normal'
-): { mode: RollMode; reasons: string[]; autoFail: boolean } {
+): { mode: RollMode; reasons: string[]; autoFail: boolean; sources: ModeSource[] } {
   let adv = baseMode === 'advantage' ? 1 : 0;
   let dis = baseMode === 'disadvantage' ? 1 : 0;
   let autoFail = false;
   const reasons: string[] = [];
+  // Why each count went up: read only by the roll card (roll-reasons.ts), never by the math.
+  const sources: ModeSource[] = [];
+  if (baseMode !== 'normal') sources.push({ kind: baseMode, cause: HAND_CAUSE });
 
   for (const raw of conditions) {
     const c = raw.toLowerCase();
@@ -36,20 +48,24 @@ export function resolveConditionRollMode(
       if (c === 'invisible') {
         adv += 1;
         reasons.push('ADV: Invisible');
+        sources.push({ kind: 'advantage', cause: raw });
       }
       if (c === 'blinded' || c === 'frightened' || c === 'poisoned' || c === 'prone' || c === 'restrained') {
         dis += 1;
         reasons.push(`DIS: ${raw}`);
+        sources.push({ kind: 'disadvantage', cause: raw });
       }
     } else if (kind === 'check') {
       if (c === 'frightened' || c === 'poisoned') {
         dis += 1;
         reasons.push(`DIS: ${raw}`);
+        sources.push({ kind: 'disadvantage', cause: raw });
       }
     } else if (kind === 'save') {
       if (saveAbility === 'dex' && c === 'restrained') {
         dis += 1;
         reasons.push(`DIS: ${raw}`);
+        sources.push({ kind: 'disadvantage', cause: raw });
       }
       if (
         (saveAbility === 'str' || saveAbility === 'dex') &&
@@ -65,5 +81,6 @@ export function resolveConditionRollMode(
     mode: resolveRollMode(adv, dis),
     reasons,
     autoFail,
+    sources,
   };
 }

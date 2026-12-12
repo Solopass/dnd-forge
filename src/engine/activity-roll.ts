@@ -4,6 +4,7 @@
  * Randomness comes only from the `rng` argument.
  */
 import { resolveConditionRollMode } from './conditions';
+import { causesOf, rollModeNotes, type ModeCauses } from './roll-reasons';
 import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast, type DiceRollResult, type Rng } from './dice';
 import {
   builtinResolvedById,
@@ -61,6 +62,8 @@ export interface ActivityRollPlan {
   attackMode: RollMode;
   conditionReasons: string[];
   attackNotes: string[];
+  /** What gave the attack its advantage / disadvantage (names only; the mode above is what is rolled). */
+  attackModeCauses: ModeCauses;
   /** `bless` holds the tags of every attack-bonus rider (" [+Bless 1d4]"). */
   attackTags: { cond: string; flank: string; mastery: string; bless: string };
   critThreshold: number;
@@ -144,6 +147,10 @@ export function planActivityRoll(
   const flankBonus = opts.flanking === true && flankingRule === 'plus2' ? '+2' : '';
   const attackMode: RollMode =
     flankAdv && condRoll.mode === 'disadvantage' ? 'normal' : flankAdv ? 'advantage' : condRoll.mode;
+  const attackModeCauses = causesOf([
+    ...condRoll.sources,
+    ...(flankAdv ? [{ kind: 'advantage' as const, cause: 'Flanking' }] : []),
+  ]);
   const hasAttackRoll = activity.computedAttackBonus !== null;
   const attackBonusRiders = hasAttackRoll ? attackRiders : [];
   for (const r of attackBonusRiders) used.add(r.id);
@@ -158,11 +165,12 @@ export function planActivityRoll(
     handledTargetSave,
     attackMode,
     conditionReasons: condRoll.reasons,
+    attackModeCauses,
     attackNotes: [
-      ...condRoll.reasons,
+      ...rollModeNotes(attackModeCauses, attackMode),
       ...attackBonusRiders.map((r) => `${r.label} +${r.attackBonus}`),
       ...(opts.flanking && flankingRule !== 'off'
-        ? [flankingRule === 'advantage' ? 'Flanking (advantage)' : 'Flanking +2']
+        ? flankingRule === 'advantage' ? [] : ['Flanking +2']
         : []),
       ...(activity.weaponMastery ? [`Mastery: ${activity.weaponMastery}`] : []),
       ...(activity.notProficient ? ['Not proficient'] : []),

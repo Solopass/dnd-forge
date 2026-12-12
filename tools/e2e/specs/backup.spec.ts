@@ -16,6 +16,11 @@ beforeAll(async () => {
   await useOpfsFolderPicker(s.ctx);
   page = await openApp(s);
   await waitForStartup(page);
+  // the app names the file by the browser's local date; `bun test` runs in UTC, so take the date from the page
+  pageToday = await page.evaluate(() => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()] as [number, number, number];
+  });
 });
 afterAll(async () => {
   await closeSession(s);
@@ -51,10 +56,10 @@ async function charNames(): Promise<string[]> {
   );
 }
 
+let pageToday: [number, number, number] = [0, 0, 0];
 const todayFile = () => {
-  const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
-  return `sidereroll-backup-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.json`;
+  return `sidereroll-backup-${pageToday[0]}-${p(pageToday[1])}-${p(pageToday[2])}.json`;
 };
 
 async function backupNow(dlg: Locator): Promise<Record<string, unknown>> {

@@ -17,6 +17,7 @@
     "srd:class-tables": "bun run scripts/srd-class-tables.ts",
     "srd:spell-classes": "bun run scripts/srd-spell-classes.ts",
     "table": "bun run tools/table-cli/src/cli.ts",
+    "sim": "bun run tools/combat-sim/run.ts",
     "e2e": "bun run tools/e2e/run.ts",
     "free5e:feat-data": "bun run scripts/free5e-feat-data.ts"
   },

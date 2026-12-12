@@ -333,3 +333,43 @@ check('character export and re-import: the JSON file loads back as the same char
   expect(again.items?.length).toBe(original.items?.length);
   await closeAllDialogs(page);
 });
+
+// ---- rules choice on import --------------------------------------------------------------------------------------
+
+check('character import: a file with no ruleset asks 2014 or 2024 in the preview; Import waits for a pick', async () => {
+  await closeAllDialogs(page);
+  await page.getByRole('button', { name: /^Party \(\d+\)$/ }).click();
+  const roster = page.locator('dialog[open]').last();
+  await roster.waitFor({ state: 'visible', timeout: 10_000 });
+  const sheet = {
+    name: 'Choice Paladin',
+    classes: [{ className: 'Paladin', level: 1, hitDie: 10, casterProgression: 'half' }],
+    abilities: { str: 16, dex: 10, con: 14, int: 8, wis: 10, cha: 14 },
+    hp: { current: 12, max: 12 },
+  };
+  await roster.locator('input[type="file"][accept*="json"]').setInputFiles({
+    name: 'choice.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(sheet)),
+  });
+  const prev = previewDialog(page);
+  await prev.waitFor({ state: 'visible', timeout: 15_000 });
+  const group = prev.getByRole('radiogroup', { name: 'Rules edition' });
+  expect(await group.count()).toBe(1);
+  const r2014 = prev.getByLabel(/2014 rules/);
+  const r2024 = prev.getByLabel(/2024 rules/);
+  expect(await r2014.isChecked()).toBe(false);
+  expect(await r2024.isChecked()).toBe(false);
+  const importBtn = prev.getByRole('button', { name: 'Import', exact: true });
+  expect(await importBtn.isDisabled()).toBe(true);
+  // keyboard: focus a radio and press Space
+  await r2024.focus();
+  await page.keyboard.press('Space');
+  expect(await r2024.isChecked()).toBe(true);
+  expect(await importBtn.isDisabled()).toBe(false);
+  await confirmPreview(page);
+  await page.getByText('Imported character: Choice Paladin').first().waitFor({ timeout: 15_000 });
+  await closeAllDialogs(page);
+  expect(await dbCount(page, 'characters', { field: 'name', equals: 'Choice Paladin' })).toBe(1);
+  expect(await dbCount(page, 'characters', { field: 'ruleset', equals: '2024' })).toBeGreaterThanOrEqual(1);
+});

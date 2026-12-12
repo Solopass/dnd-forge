@@ -45,7 +45,7 @@ export function ImportPreviewModal({ pending, onImport, onChooseRuleset, onCance
               </div>
               {choice.selected === null && (
                 <p role="status" id="import-ruleset-needed" data-testid="import-ruleset-needed">
-                  Pick one to continue. The weapons and spells below are shown with 2014 matching until you do.
+                  Pick one to continue. Until you do, the preview matches items as 2014.
                 </p>
               )}
             </fieldset>

@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
 import type { RawCharacterState, ResolvedActivity } from '../../types/character';
 import type { Activity } from '../../types/compendium';
+import type { CombatantNode } from '../../types/combat';
+import { adjustDamageForTargetDefenses, resolveTargetAttack, splitDamageFormula } from '../../engine/target-combat';
 import { SRD_AUTO_HIT_IDS, splitAutoHit } from '../../engine/auto-hit';
 
 useFreshDatabase();
@@ -111,6 +113,26 @@ describe('damage from a targeted hit respects a character’s own defences', () 
 
     await act(async () => h.result.current.adjustCombatantHp(me, -8));
     expect(node(h, me)?.hp.current).toBe(78);
+  });
+});
+
+describe('mixed damage types', () => {
+  const goblinLike = { id: 'm', name: 'M', kind: 'monster', ac: 1, hp: { current: 99, max: 99, temp: 0 }, dexModifier: 0, conditions: [], monsterMeta: { resistances: ['fire'] } } as unknown as CombatantNode;
+  const rolls = (expr: string) => ({ total: expr === '1d20+5' ? 15 : expr.startsWith('2d10') ? 20 : expr === '4d6' ? 12 : 32, isCrit: false, isFumble: false });
+  const bite: Activity = { id: 'b', name: 'Bite', type: 'attack', actionEconomy: 'action', attackBonusFormula: '5', damageFormula: '2d10+10+4d6', damageType: 'piercing + fire' };
+
+  it('halves only the fire part when the formula keeps the parts apart', () => {
+    expect(resolveTargetAttack(bite, goblinLike, 'normal', 5, rolls).appliedDamage).toBe(26);
+    expect(splitDamageFormula('20d6 + 20d6', ['fire', 'bludgeoning'])).toEqual(['20d6', '20d6']);
+  });
+
+  it('deals full damage with a note when the split is unknown, and halves a mix that is resisted throughout', () => {
+    expect(splitDamageFormula('1d8+1d6+3', ['piercing', 'fire'])).toBeUndefined();
+    expect(splitDamageFormula('6d6', ['piercing', 'fire'])).toBeUndefined();
+    const whole = resolveTargetAttack({ ...bite, damageFormula: '6d6' }, goblinLike, 'normal', 5, rolls);
+    expect(whole.appliedDamage).toBe(32);
+    expect(whole.defenseNote).toBe('Full damage, split unknown (resists fire)');
+    expect(adjustDamageForTargetDefenses(20, 'piercing + fire', goblinLike, { resistances: ['fire', 'piercing'] }).appliedDamage).toBe(10);
   });
 });
 

@@ -31,7 +31,8 @@ import type { StoreCore } from './core';
 import type { useCharacterActions } from './character';
 
 /** One card for a targeted attack: the d20 total against the target's AC, and the damage when it hit. */
-function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string, mode: RollMode = 'normal', notes: string[] = []): RollCard {
+function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string, mode: RollMode = 'normal', reasons: string[] = []): RollCard {
+  const notes = o.defenseNote ? [...reasons, o.defenseNote] : reasons;
   return {
     label: `${attackerName}: ${activityName}`,
     mode,

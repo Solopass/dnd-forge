@@ -14,6 +14,8 @@ export interface TargetAttackOutcome {
   rawDamage: number;
   appliedDamage: number;
   modifierNote: string;
+  /** What the target's defences did, for the roll card. */
+  defenseNote?: string;
   masteryNote: string;
   nextHp: number;
   tempRemaining: number;
@@ -41,12 +43,83 @@ export interface Defenses {
   vulnerabilities?: string[];
 }
 
+/** "piercing + fire" -> ['piercing', 'fire']. */
+export function damageTypesOf(damageType: string | undefined): string[] {
+  return (damageType ?? '')
+    .toLowerCase()
+    .split(/\s*(?:\+|,|\band\b)\s*/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/**
+ * One dice group per damage type, when the formula is plainly written that way: `2d10+10+4d6` for "piercing + fire" is
+ * `2d10+10` piercing and `4d6` fire (flat bonuses belong to the first part). Anything else: undefined, never a guess.
+ */
+export function splitDamageFormula(formula: string, types: readonly string[]): string[] | undefined {
+  if (types.length < 2) return undefined;
+  const m = /^(\d*d\d+(?:\+\d+)*)((?:\+\d*d\d+)*)$/i.exec(formula.replace(/\s+/g, ''));
+  if (!m) return undefined;
+  const parts = [m[1]!, ...m[2]!.split('+').filter(Boolean)];
+  return parts.length === types.length ? parts : undefined;
+}
+
+export interface DamagePart {
+  amount: number;
+  type: string;
+}
+
+/** Rolls the damage, part by part when the split between its types is known (the dice and the total are the same). */
+function rollDamageParts(
+  formula: string,
+  damageType: string | undefined,
+  roll: (expr: string) => number,
+  asCrit: (expr: string) => string = (expr) => expr
+): { total: number; parts?: DamagePart[] } {
+  const types = damageTypesOf(damageType);
+  const split = splitDamageFormula(formula, types);
+  if (!split) return { total: Math.max(0, roll(asCrit(formula))) };
+  const parts = split.map((expr, i) => ({ amount: Math.max(0, roll(asCrit(expr))), type: types[i]! }));
+  return { total: parts.reduce((sum, p) => sum + p.amount, 0), parts };
+}
+
+/** Half damage on a passed save, keeping the parts adding up to half the total. */
+function halveParts(parts: DamagePart[], half: number): DamagePart[] {
+  const halved = parts.map((p) => ({ ...p, amount: Math.floor(p.amount / 2) }));
+  if (halved[0]) halved[0].amount += half - halved.reduce((sum, p) => sum + p.amount, 0);
+  return halved;
+}
+
+const listsType = (list: string[] | undefined, type: string) =>
+  type.length > 0 &&
+  (list ?? []).some((item) => {
+    const norm = item.trim().toLowerCase();
+    return norm.length > 0 && (type.includes(norm) || norm.includes(type));
+  });
+
 export function adjustDamageForTargetDefenses(
   rawDamage: number,
   damageType: string | undefined,
   target: CombatantNode,
-  defenses: Defenses | undefined = target.monsterMeta
+  defenses: Defenses | undefined = target.monsterMeta,
+  parts?: DamagePart[]
 ): { appliedDamage: number; note: string } {
+  const types = damageTypesOf(damageType);
+  if (types.length > 1) {
+    if (parts) {
+      const each = parts.map((p) => adjustDamageForTargetDefenses(p.amount, p.type, target, defenses));
+      return { appliedDamage: each.reduce((sum, a) => sum + a.appliedDamage, 0), note: each.map((a) => a.note).filter(Boolean).join(' • ') };
+    }
+    // the split is unknown: a defence counts only when it covers every type in the mix
+    const immune = (t: string) => listsType(defenses?.immunities, t);
+    const resists = (t: string) => listsType(defenses?.resistances, t);
+    const weak = (t: string) => listsType(defenses?.vulnerabilities, t);
+    if (types.every(immune)) return { appliedDamage: 0, note: `Immune (${damageType})` };
+    if (types.every((t) => immune(t) || resists(t))) return { appliedDamage: Math.floor(rawDamage / 2), note: `Resistant (${damageType}) ½` };
+    if (types.every(weak)) return { appliedDamage: rawDamage * 2, note: `Vulnerable (${damageType}) ×2` };
+    const partly = types.flatMap((t) => (immune(t) ? [`immune to ${t}`] : resists(t) ? [`resists ${t}`] : weak(t) ? [`weak to ${t}`] : []));
+    return { appliedDamage: rawDamage, note: partly.length > 0 ? `Full damage, split unknown (${partly.join(', ')})` : '' };
+  }
   const cleanType = (damageType ?? '').toLowerCase().trim();
   const immunities = defenses?.immunities ?? [];
   const resistances = defenses?.resistances ?? [];
@@ -121,14 +194,20 @@ export function resolveTargetAttack(
   let modifierNote = '';
   let masteryNote = '';
 
+  let defenseNote = '';
+
   if (hit && activity.damageFormula) {
-    const dmgExpr = atkRes.isCrit
-      ? doubleDiceForCrit(activity.damageFormula, critRule)
-      : activity.damageFormula;
-    rawDamage = Math.max(0, diceRoller(dmgExpr, 'normal').total);
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses);
+    const rolled = rollDamageParts(
+      activity.damageFormula,
+      activity.damageType,
+      (expr) => diceRoller(expr, 'normal').total,
+      (expr) => (atkRes.isCrit ? doubleDiceForCrit(expr, critRule) : expr)
+    );
+    rawDamage = rolled.total;
+    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses, rolled.parts);
     appliedDamage = adjusted.appliedDamage;
     modifierNote = adjusted.note;
+    defenseNote = adjusted.note;
     if (weaponMastery && weaponMastery !== 'Graze') {
       masteryNote = MASTERY_HIT_NOTES[weaponMastery];
     }
@@ -137,6 +216,7 @@ export function resolveTargetAttack(
     const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses);
     appliedDamage = adjusted.appliedDamage;
     modifierNote = adjusted.note;
+    defenseNote = adjusted.note;
     masteryNote = `Graze: Dealt ${appliedDamage} miss dmg`;
   }
 
@@ -157,6 +237,7 @@ export function resolveTargetAttack(
     rawDamage,
     appliedDamage,
     modifierNote,
+    ...(defenseNote ? { defenseNote } : {}),
     masteryNote,
     nextHp: hpRes.nextHp,
     tempRemaining: hpRes.tempRemaining,
@@ -242,7 +323,10 @@ export function resolveTargetSaves(
     ? Number.parseInt(dcFormulaTrimmed, 10)
     : undefined;
   const saveDc = explicitDc ?? computedDc ?? parsedDc ?? 13;
-  const baseDmg = activity.damageFormula ? Math.max(0, diceRoller(activity.damageFormula, 'normal').total) : 0;
+  const base = activity.damageFormula
+    ? rollDamageParts(activity.damageFormula, activity.damageType, (expr) => diceRoller(expr, 'normal').total)
+    : { total: 0 };
+  const baseDmg = base.total;
 
   return targets.map((target) => {
     const ownBonus = activity.saveAbility ? saveBonusOf?.(target) : undefined;
@@ -254,7 +338,8 @@ export function resolveTargetSaves(
       activity.spellLevel === 0 ||
       /\bno damage\b|\btakes? no\b/i.test(activity.description ?? '');
     const rawDamage = passed ? (noDamageOnSave ? 0 : Math.floor(baseDmg / 2)) : baseDmg;
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defensesOf?.(target));
+    const parts = base.parts && (rawDamage === baseDmg ? base.parts : rawDamage === 0 ? undefined : halveParts(base.parts, rawDamage));
+    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defensesOf?.(target), parts);
     const hpRes =
       adjusted.appliedDamage > 0
         ? applyDamageToHp(target.hp, adjusted.appliedDamage)

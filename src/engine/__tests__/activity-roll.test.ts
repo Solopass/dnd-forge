@@ -38,6 +38,8 @@ const act = (extra: Partial<ResolvedActivity>): ResolvedActivity => ({
   ...extra,
 });
 
+// Note: this legacy copy has no flanking. The rule "any advantage + any disadvantage = normal" changed only the flanking
+// branch of planActivityRoll (see roll-reasons.test.ts), so nothing in this file had to change for it.
 interface LegacyOpts {
   mode: RollMode;
   conditions: string[];

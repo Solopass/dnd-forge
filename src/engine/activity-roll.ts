@@ -5,7 +5,7 @@
  */
 import { resolveConditionRollMode } from './conditions';
 import { causesOf, rollModeNotes, type ModeCauses } from './roll-reasons';
-import { doubleDiceForCrit, evaluateDiceExpression, scaleDiceForUpcast, type DiceRollResult, type Rng } from './dice';
+import { doubleDiceForCrit, evaluateDiceExpression, resolveRollMode, scaleDiceForUpcast, type DiceRollResult, type Rng } from './dice';
 import {
   builtinResolvedById,
   riderApplies,
@@ -145,8 +145,13 @@ export function planActivityRoll(
   const condRoll = resolveConditionRollMode(opts.conditions ?? sheet.conditions, 'attack', undefined, baseMode);
   const flankAdv = opts.flanking === true && flankingRule === 'advantage';
   const flankBonus = opts.flanking === true && flankingRule === 'plus2' ? '+2' : '';
-  const attackMode: RollMode =
-    flankAdv && condRoll.mode === 'disadvantage' ? 'normal' : flankAdv ? 'advantage' : condRoll.mode;
+  // flanking is one more advantage: any advantage plus any disadvantage is a normal roll
+  const attackMode: RollMode = flankAdv
+    ? resolveRollMode(
+        condRoll.sources.filter((x) => x.kind === 'advantage').length + 1,
+        condRoll.sources.filter((x) => x.kind === 'disadvantage').length
+      )
+    : condRoll.mode;
   const attackModeCauses = causesOf([
     ...condRoll.sources,
     ...(flankAdv ? [{ kind: 'advantage' as const, cause: 'Flanking' }] : []),

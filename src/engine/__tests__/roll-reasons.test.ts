@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planActivityRoll } from '../activity-roll';
 import { resolveConditionRollMode } from '../conditions';
 import { cleanRollCard } from '../live-protocol';
-import { causesOf, explainRollMode, handSources, rollModeNotes } from '../roll-reasons';
+import { causesOf, explainRollMode, handSources, modeWithExtraDisadvantage, rollModeNotes } from '../roll-reasons';
 import { computeCharacterSheet } from '../rules-math';
 import { rollCardFromResult } from '../game-log';
 import { evaluateDiceExpression } from '../dice';
@@ -76,6 +76,26 @@ describe('attack plans', () => {
     const plan = planActivityRoll(sheet, attack, { flanking: true, flankingRule: 'plus2' });
     expect(plan.attackNotes).toContain('Flanking +2');
     expect(plan.attackModeCauses).toEqual({ advantage: [], disadvantage: [] });
+  });
+});
+
+describe('flanking never turns a cancelled roll into advantage (any advantage + any disadvantage = normal)', () => {
+  it('hand advantage + Poisoned (cancelled) + flanking stays normal', () => {
+    const plan = planActivityRoll(sheet, attack, { mode: 'advantage', conditions: ['Poisoned'], flanking: true, flankingRule: 'advantage' });
+    expect(plan.attackMode).toBe('normal');
+  });
+  it('Invisible + Poisoned (cancelled) + flanking stays normal; Invisible + flanking is advantage', () => {
+    expect(planActivityRoll(sheet, attack, { conditions: ['Invisible', 'Poisoned'], flanking: true, flankingRule: 'advantage' }).attackMode).toBe('normal');
+    expect(planActivityRoll(sheet, attack, { conditions: ['Invisible'], flanking: true, flankingRule: 'advantage' }).attackMode).toBe('advantage');
+  });
+  it('cover / long range on an already cancelled roll stays normal', () => {
+    const cancelled = causesOf([{ kind: 'advantage', cause: 'Invisible' }, { kind: 'disadvantage', cause: 'Poisoned' }]);
+    expect(modeWithExtraDisadvantage(cancelled, 'normal')).toBe('normal');
+    expect(modeWithExtraDisadvantage(causesOf([{ kind: 'advantage', cause: 'Invisible' }]), 'advantage')).toBe('normal');
+    expect(modeWithExtraDisadvantage(causesOf([]), 'normal')).toBe('disadvantage');
+    expect(modeWithExtraDisadvantage(causesOf([{ kind: 'disadvantage', cause: 'Poisoned' }]), 'disadvantage')).toBe('disadvantage');
+    // a mode that came without causes counts as one cause
+    expect(modeWithExtraDisadvantage({ advantage: [], disadvantage: [] }, 'advantage')).toBe('normal');
   });
 });
 

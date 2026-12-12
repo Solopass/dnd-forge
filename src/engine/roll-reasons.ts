@@ -1,4 +1,5 @@
 import type { RollMode } from '../types/core';
+import { resolveRollMode } from './dice';
 import { HAND_CAUSE, type ModeSource } from './conditions';
 
 /**
@@ -37,6 +38,21 @@ export function rollModeNotes(causes: ModeCauses, finalMode: RollMode): string[]
     notes.push(finalMode === 'normal' ? 'Cancel out: rolled normally' : `Net: ${finalMode}`);
   }
   return notes;
+}
+
+/**
+ * The mode after one more cause is added to a roll that already has some (cover or long range: one extra disadvantage).
+ * Any advantage plus any disadvantage is a normal roll, however many of each. With no causes named (a mode that came
+ * without them) the mode itself counts as one cause.
+ */
+export function modeWithExtraDisadvantage(causes: ModeCauses, currentMode: RollMode): RollMode {
+  let adv = causes.advantage.length;
+  let dis = causes.disadvantage.length;
+  if (adv + dis === 0) {
+    if (currentMode === 'advantage') adv = 1;
+    if (currentMode === 'disadvantage') dis = 1;
+  }
+  return resolveRollMode(adv, dis + 1);
 }
 
 /** Shortcut for the common case: the sources a roll counted plus its final mode. */

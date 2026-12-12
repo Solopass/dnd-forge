@@ -10,7 +10,7 @@ import {
 import { Activity, CreatureSize, MonsterStatMeta } from '../../types/compendium';
 import { ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
 import { HAND_CAUSE } from '../../engine/conditions';
-import { causesOf, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
+import { causesOf, modeWithExtraDisadvantage, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
@@ -790,11 +790,10 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const cardInfo = new Map<string, { mode: RollMode; notes: string[] }>();
       const outcomes = inRangeTargets.map((t) => {
         const disReason = targetDisadvantageReason.get(t.id);
-        const perTargetMode: RollMode = disReason
-          ? effectiveRollMode === 'advantage'
-            ? 'normal'
-            : 'disadvantage'
-          : effectiveRollMode;
+        // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
+        const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
+        // cover / long range is one more disadvantage: any advantage plus any disadvantage is a normal roll
+        const perTargetMode: RollMode = disReason ? modeWithExtraDisadvantage(base, effectiveRollMode) : effectiveRollMode;
         const outcome = resolveTargetAttack(
           activity,
           t,
@@ -811,8 +810,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
         }
         // The card names why (own conditions, hand switch, flanking, cover or range); the mode itself is unchanged.
-        // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
-        const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
         const causes: ModeCauses = disReason ? { ...base, disadvantage: [...base.disadvantage, disReason] } : base;
         cardInfo.set(t.id, { mode: perTargetMode, notes: rollModeNotes(causes, perTargetMode) });
         return outcome;

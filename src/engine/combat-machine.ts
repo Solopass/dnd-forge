@@ -182,7 +182,8 @@ export function endConcentrationOfFallen(
     state = dropConcentrationForCombatant(state, id, `${name} fell to 0 HP`);
     if (marked) state = { ...state, combatants: state.combatants.map((c) => (c.id === id ? { ...c, conditions: c.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : c)) };
     lines.push(`${name} fell to 0 HP: concentration${spells.length > 0 ? ` on ${spells.join(', ')}` : ''} ended.`);
-    ids.push(id);
+    // the pending check is kept per character, and a token can have an id of its own
+    ids.push(state.combatants.find((c) => c.id === id)?.characterId ?? id);
   }
   return { state, lines, ids };
 }

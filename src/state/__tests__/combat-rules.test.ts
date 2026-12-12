@@ -5,8 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
 import type { RawCharacterState, ResolvedActivity } from '../../types/character';
 import type { Activity } from '../../types/compendium';
-import type { CombatantNode } from '../../types/combat';
+import type { CombatantNode, CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses, resolveTargetAttack, splitDamageFormula } from '../../engine/target-combat';
+import { endConcentrationOfFallen } from '../../engine/combat-machine';
 import { SRD_AUTO_HIT_IDS, splitAutoHit } from '../../engine/auto-hit';
 
 useFreshDatabase();
@@ -190,4 +191,17 @@ describe('concentration ends at 0 HP', () => {
     expect(node(h, goblin)?.conditions).not.toContain('Concentrating');
     await waitFor(() => expect(logTexts(h).filter((t) => t.includes('fell to 0 HP'))).toHaveLength(2));
   });
+});
+
+it('a fallen token with an id of its own clears the check of the character behind it', () => {
+  const caster = { id: 'tok-1', characterId: 'char-1', name: 'Mate', kind: 'pc', hp: { current: 5, max: 5, temp: 0 }, conditions: [] } as unknown as CombatantNode;
+  const before = {
+    combatants: [caster],
+    activeEffects: [{ id: 'e', name: 'Bless', sourceCombatantId: 'tok-1', targetCombatantId: 'tok-1', isConcentration: true, expiration: 'concentration' }],
+    log: [],
+  } as unknown as CombatEncounterState;
+  const after = { ...before, combatants: [{ ...caster, hp: { ...caster.hp, current: 0 } }] };
+  const { state, ids } = endConcentrationOfFallen(before, after);
+  expect(ids).toEqual(['char-1']);
+  expect(state.activeEffects).toEqual([]);
 });

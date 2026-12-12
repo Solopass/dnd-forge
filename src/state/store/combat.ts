@@ -420,7 +420,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     (sourceId: string) => {
       const held = encounterRef.current.activeEffects.find((e) => e.sourceCombatantId === sourceId && e.isConcentration);
       persistEncounter((prev) => dropConcentrationForCombatant(prev, sourceId, 'Dropped concentration'));
-      setPendingConcDc(null, sourceId);
+      setPendingConcDc(null, encounterRef.current.combatants.find((c) => c.id === sourceId)?.characterId ?? sourceId);
       appendLog('Concentration dropped and linked summons dismissed.', 'warn');
       if (held) pushUndoToast(`Dropped concentration on ${held.name}.`);
     },

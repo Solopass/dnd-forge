@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
 import type { RawCharacterState, ResolvedActivity } from '../../types/character';
 import type { Activity } from '../../types/compendium';
+import { SRD_AUTO_HIT_IDS, splitAutoHit } from '../../engine/auto-hit';
 
 useFreshDatabase();
 
@@ -91,6 +92,28 @@ describe('a targeted save uses the character’s own save bonus', () => {
     const own = h.result.current.resolvedSheet.abilities.con.save.final;
     expect(own).toBeGreaterThan(0);
     expect(saves.every((t) => t.includes(`Save ${11 + own} (PASS`))).toBe(true);
+  });
+});
+
+describe('Magic Missile', () => {
+  it('deals one dart to each target in turn, never the whole casting to each, and leaves no effect', async () => {
+    const { h, me, mate, goblin } = await table({ mate: { hp: { current: 100, max: 100, temp: 0 } } });
+    vi.spyOn(Math, 'random').mockReturnValue(0); // every d4 shows 1: each dart does 2
+    const missile = activity({ name: 'Magic Missile', actionEconomy: 'action', autoHit: true, damageFormula: '3d4 + 3', computedDamage: '3d4 + 3', damageType: 'force' });
+    await act(async () => h.result.current.triggerActivity(missile, undefined, false, [goblin, mate]));
+    expect(node(h, goblin)?.hp.current).toBe(3); // two darts
+    expect(node(h, mate)?.hp.current).toBe(98); // one
+    expect(h.result.current.encounter.activeEffects.filter((e) => e.sourceCombatantId === me)).toEqual([]);
+    expect(logTexts(h).filter((t) => t.includes('hit automatically'))).toHaveLength(2);
+  });
+
+  it('is marked on the built-in entries, and other utility spells with dice are not', async () => {
+    const h = await setupStore();
+    const all = h.result.current.compendium;
+    for (const e of all.filter((x) => SRD_AUTO_HIT_IDS.has(x.id))) expect(e.activities?.[0]?.autoHit).toBe(true);
+    expect(all.filter((e) => e.activities?.some((a) => a.autoHit)).every((e) => SRD_AUTO_HIT_IDS.has(e.id))).toBe(true);
+    expect(splitAutoHit('4d4 + 3 + 1', 2, () => 3)).toEqual([{ damage: 6, darts: 2 }, { damage: 6, darts: 2 }]);
+    expect(splitAutoHit('2d6', 3, () => 7).map((s) => s.damage)).toEqual([3, 2, 2]);
   });
 });
 

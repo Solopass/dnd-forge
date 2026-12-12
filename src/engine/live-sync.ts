@@ -282,6 +282,15 @@ export type LiveTableMessageBody =
       explicitDc?: number;
     }
   | {
+      /** A player's automatic hit (Magic Missile): the host divides the damage over the targets. */
+      type: 'target_auto';
+      senderId: string;
+      senderName: string;
+      attackerName: string;
+      targetIds: string[];
+      activity: Activity;
+    }
+  | {
       /** A player's proposed content fix, sent to the host's review queue (arrives as "proposed"). */
       type: 'content_fix_proposed';
       senderId: string;
@@ -733,7 +742,7 @@ export class LiveTableSession {
         this.notifySeat(seat, 'move_refused', claimed === null ? 'The move was ignored: you have not claimed a token yet.' : `The move was ignored: your claimed token is "${claimed}", not "${msg.combatantId}".`);
         return;
       }
-      if ((msg.type === 'target_attack' || msg.type === 'target_save' || msg.type === 'target_heal') && claimed === null) {
+      if ((msg.type === 'target_attack' || msg.type === 'target_save' || msg.type === 'target_auto' || msg.type === 'target_heal') && claimed === null) {
         this.notifySeat(seat, 'action_refused', 'The action was ignored: you have not claimed a token yet.');
         return;
       }

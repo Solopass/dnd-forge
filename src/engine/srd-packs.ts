@@ -1,3 +1,4 @@
+import { SRD_AUTO_HIT_IDS } from './auto-hit';
 import { builtinRiderFor } from './class-riders';
 import { WildShapeForm } from '../types/character';
 import { AcFormulaRule, CompendiumEntity, CreatureSize, MonsterStatMeta, PassiveModifierRule } from '../types/compendium';
@@ -62,6 +63,7 @@ function makeSpell(
     acFormula: opts.acFormula,
     activities: [
       {
+        ...autoHitOf(id),
         id: `act-${id}`,
         name: spellLevel === 0 ? name : `Cast ${name} (${spellLevel})`,
         type: opts.heal
@@ -290,6 +292,9 @@ function makeMonster(
   };
 }
 
+/** The marker for the entries that hit without a roll (see auto-hit.ts). */
+const autoHitOf = (id: string) => (SRD_AUTO_HIT_IDS.has(id) ? { autoHit: true } : {});
+
 function makeGear(
   id: string,
   name: string,
@@ -336,6 +341,7 @@ function makeGear(
             damageFormula: opts.activity.damageFormula,
             damageType: opts.activity.damageType,
             description: notes,
+            ...autoHitOf(id),
           },
         ]
       : [],

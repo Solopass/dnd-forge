@@ -1,3 +1,4 @@
+import { isSrdAutoHitItem } from './auto-hit';
 import { formulaParts, type FormulaTokenInfo } from './formula-parts';
 import {
   AbilityKey,
@@ -1051,6 +1052,7 @@ export function computeCharacterSheet(
         ...(attackAbility ? { attackAbility } : {}),
         ...(item.weapon && isWeaponAttack ? { weaponRanged: item.weapon.ranged, weaponProperties: [...item.weapon.properties] } : {}),
         ...(notProficient ? { notProficient: true } : {}),
+        ...(act.autoHit === undefined && act.damageFormula && isSrdAutoHitItem(item.id) ? { autoHit: true } : {}),
         ...(item.weapon?.versatileDamage && isWeaponAttack ? { versatileDamage: item.weapon.versatileDamage } : {}),
         actionEconomy: targetEconomy,
         parentItemId: item.id,

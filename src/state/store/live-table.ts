@@ -34,7 +34,7 @@ export function getOrCreateLivePlayerId(): string {
   }
 }
 
-export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks' | 'uninstallPack'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants' | 'healCombatants'>;
+export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks' | 'uninstallPack'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants' | 'targetAutoCombatants' | 'healCombatants'>;
 
 export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   /** Player: the claim this browser last told the host about (session sender id + token), so it is sent once. */
@@ -73,7 +73,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     campaign,
     sharedHandoutRef,
   } = core;
-  const { importSingleCharacter, syncTablePacks, uninstallPack, targetAttackCombatants, targetSaveCombatants, healCombatants } = deps;
+  const { importSingleCharacter, syncTablePacks, uninstallPack, targetAttackCombatants, targetSaveCombatants, targetAutoCombatants, healCombatants } = deps;
 
   /** Host: tells the table which packs (enabled and pinned only) this campaign uses. Players' own packs are never sent. */
   const sendCampaignPacks = (onlyIfAny: boolean) => {
@@ -511,6 +511,11 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
 
     if (msg.type === 'target_save' && role === 'host') {
       targetSaveCombatants(msg.attackerName, msg.targetIds, msg.activity, msg.explicitDc);
+      return;
+    }
+
+    if (msg.type === 'target_auto' && role === 'host') {
+      targetAutoCombatants(msg.attackerName, msg.targetIds, msg.activity);
       return;
     }
 

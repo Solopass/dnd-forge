@@ -24,6 +24,8 @@ export interface Activity {
   spellLevel?: number;
   summonTemplateId?: string;
   description?: string;
+  /** Hits without an attack roll or a save (Magic Missile): the damage goes straight to the chosen targets. */
+  autoHit?: boolean;
 }
 
 export type ItemCategory =

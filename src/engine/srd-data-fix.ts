@@ -6,6 +6,7 @@
  * spell's own text; what is not cleanly parseable is returned in `unparsed` and left untouched.
  * Weapon and armor values come from `srd-weapon-table.ts` / `srd-armor-table.ts` (SRD 5.1 / 5.2, CC-BY 4.0).
  */
+import { SRD_AUTO_HIT_IDS } from './auto-hit';
 import type { Activity, CompendiumEntity } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { DAMAGE_TYPES } from './content-vocabulary';
@@ -453,6 +454,17 @@ export function fixRiders(entities: readonly CompendiumEntity[]): { entities: Co
     if (sameJson(e.rider, rider)) return e;
     bump(report, 'rider filled');
     return withKey(e, 'rider', rider, 'activities');
+  });
+  return { entities: out, report };
+}
+
+/** Marks the activities that hit automatically (`SRD_AUTO_HIT_IDS`, by id). Idempotent. */
+export function fixAutoHit(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    if (!SRD_AUTO_HIT_IDS.has(e.id) || !e.activities?.some((a) => a.damageFormula && !a.autoHit)) return e;
+    bump(report, 'automatic hit marked');
+    return { ...e, activities: e.activities.map((a) => (a.damageFormula ? { ...a, autoHit: true } : a)) };
   });
   return { entities: out, report };
 }

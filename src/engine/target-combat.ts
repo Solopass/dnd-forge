@@ -1,6 +1,7 @@
 import { Activity } from '../types/compendium';
 import { CombatantNode } from '../types/combat';
 import { AbilityKey, RollMode, WeaponMastery } from '../types/core';
+import { splitAutoHit } from './auto-hit';
 import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
 
 export interface TargetAttackOutcome {
@@ -151,6 +152,46 @@ export function resolveTargetAttack(
     tempRemaining: hpRes.tempRemaining,
     concentrationDc,
   };
+}
+
+export interface TargetAutoOutcome {
+  targetId: string;
+  targetName: string;
+  darts: number;
+  rawDamage: number;
+  appliedDamage: number;
+  modifierNote: string;
+  nextHp: number;
+  tempRemaining: number;
+  concentrationDc: number | null;
+}
+
+/** Automatic hits: the casting is divided over the targets (see `splitAutoHit`), then each one's defences apply. */
+export function resolveTargetAuto(
+  activity: Activity,
+  targets: CombatantNode[],
+  diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression
+): TargetAutoOutcome[] {
+  const shares = splitAutoHit(activity.damageFormula ?? '', targets.length, (expr) => diceRoller(expr, 'normal').total);
+  return targets.map((target, i) => {
+    const share = shares[i]!;
+    const adjusted = adjustDamageForTargetDefenses(share.damage, activity.damageType, target);
+    const hpRes =
+      adjusted.appliedDamage > 0
+        ? applyDamageToHp(target.hp, adjusted.appliedDamage)
+        : { nextHp: target.hp.current, tempRemaining: target.hp.temp };
+    return {
+      targetId: target.id,
+      targetName: target.name,
+      darts: share.darts,
+      rawDamage: share.damage,
+      appliedDamage: adjusted.appliedDamage,
+      modifierNote: share.damage > 0 ? adjusted.note : '',
+      nextHp: hpRes.nextHp,
+      tempRemaining: hpRes.tempRemaining,
+      concentrationDc: adjusted.appliedDamage > 0 ? Math.max(10, Math.floor(adjusted.appliedDamage / 2)) : null,
+    };
+  });
 }
 
 export function resolveTargetSaveModifier(

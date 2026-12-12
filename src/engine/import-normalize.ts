@@ -368,6 +368,7 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
   }
 
   const act: Activity = { id, name, type, actionEconomy };
+  if (raw.autoHit === true) act.autoHit = true;
   for (const key of ['attackBonusFormula', 'saveDcFormula', 'damageFormula', 'upcastDicePerLevel'] as const) {
     const value = raw[key];
     if (value === undefined || value === null || value === '') continue;

@@ -36,7 +36,7 @@ export interface RollCheckInput {
 
 export type ActivitiesDeps = Pick<
   ReturnType<typeof useCombatActions>,
-  'targetAttackCombatants' | 'targetSaveCombatants' | 'healCombatants'
+  'targetAttackCombatants' | 'targetSaveCombatants' | 'targetAutoCombatants' | 'healCombatants'
 >;
 
 export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
@@ -363,6 +363,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         targeted: hasTargets,
       });
       const { handledTargetAttack, handledTargetSave } = plan;
+      // a marked automatic hit goes straight to its targets: no self-rolled card and no lingering effect
+      const handledTargetAuto = hasTargets && !handledTargetAttack && !handledTargetSave && activity.autoHit === true && Boolean(plan.targetDamageFormula);
       // A once-per-turn rider (Sneak Attack) switches off after an attack roll that used it: the hit is not known here.
       if (plan.usedOncePerTurnIds.length > 0) {
         const legacyOff = plan.usedOncePerTurnIds.flatMap((id) => (LEGACY_RIDER_BUFFS[id] ? [LEGACY_RIDER_BUFFS[id]] : []));
@@ -424,7 +426,10 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
 
       let pendingAttack: { text: string; tone: 'roll' | 'crit'; card: RollCard } | null = null;
       let rolled: ActivityRollResult | null = null;
-      if ((plan.attackExpr !== undefined && !handledTargetAttack) || plan.damageParts.length > 0) {
+      if (handledTargetAuto) {
+        if (spentNote) appendLog(`Cast ${activity.name}${spentNote}`, 'info');
+        deps.targetAutoCombatants(rawChar.name, targetIds, resolvedActivityForTarget);
+      } else if ((plan.attackExpr !== undefined && !handledTargetAttack) || plan.damageParts.length > 0) {
         rolled = rollActivity(plan, Math.random, { spentNote });
         if (rolled.attack) pendingAttack = { text: rolled.attack.text, tone: rolled.attack.tone, card: rolled.attack.card };
       }
@@ -486,7 +491,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         );
       }
 
-      if (activity.concentration || activity.type === 'summon' || (activity.type === 'utility' && targetIds.length > 0)) {
+      if (activity.concentration || activity.type === 'summon' || (activity.type === 'utility' && targetIds.length > 0 && !handledTargetAuto)) {
         const concId = `eff-${Date.now()}`;
         const durLow = activity.spellMeta?.duration?.toLowerCase() ?? '';
         let durationRounds: number | undefined;
@@ -582,6 +587,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       encounter.combatants,
       deps.targetAttackCombatants,
       deps.targetSaveCombatants,
+      deps.targetAutoCombatants,
       deps.healCombatants,
     ]
   );

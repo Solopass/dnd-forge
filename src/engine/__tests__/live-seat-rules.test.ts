@@ -74,12 +74,13 @@ describe('host seat rules for non-DM links', () => {
     const msgs = (): LiveTableMessage[] => [
       { type: 'target_attack', senderId: ann.session.senderId, senderName: 'Ann', attackerName: 'Ann', targetIds: ['m1'], activity },
       { type: 'target_save', senderId: ann.session.senderId, senderName: 'Ann', attackerName: 'Ann', targetIds: ['m1'], activity, explicitDc: 12 },
+      { type: 'target_auto', senderId: ann.session.senderId, senderName: 'Ann', attackerName: 'Ann', targetIds: ['m1'], activity: { ...activity, damageFormula: '3d4 + 3' } },
       { type: 'target_heal', senderId: ann.session.senderId, senderName: 'Ann', targetIds: ['m1'], amount: 5, sourceName: 'Cure' },
       { type: 'target_buff', senderId: ann.session.senderId, senderName: 'Ann', targetIds: ['m1'], effectName: 'Bless', sourceCombatantId: 'pc-ann', isConcentration: true },
     ];
     for (const m of msgs()) ann.session.broadcast(m);
     await flush(20);
-    for (const t of ['target_attack', 'target_save', 'target_heal', 'target_buff'] as const) expect(count(host, t)).toBe(0);
+    for (const t of ['target_attack', 'target_save', 'target_auto', 'target_heal', 'target_buff'] as const) expect(count(host, t)).toBe(0);
 
     ann.session.broadcast(claim(ann, 'pc-ann'));
     await flush(10);
@@ -87,7 +88,7 @@ describe('host seat rules for non-DM links', () => {
     // a buff that names someone else's token as its source is still dropped
     ann.session.broadcast({ type: 'target_buff', senderId: ann.session.senderId, senderName: 'Ann', targetIds: ['m1'], effectName: 'Bless', sourceCombatantId: 'pc-bob', isConcentration: true });
     await flush(20);
-    for (const t of ['target_attack', 'target_save', 'target_heal', 'target_buff'] as const) expect(count(host, t)).toBe(1);
+    for (const t of ['target_attack', 'target_save', 'target_auto', 'target_heal', 'target_buff'] as const) expect(count(host, t)).toBe(1);
   });
 
   it('the DM (host) is unrestricted: its own broadcasts reach players unchanged', async () => {

@@ -51,6 +51,8 @@ export function runActivity(seat: TableSeat, view: TurnView, activityId: string,
     });
   } else if (plan.handledTargetSave && targetId && activity.computedSaveDc !== null) {
     seat.targetSave({ targetIds, activity: activityForTarget(activity, plan.targetDamageFormula), explicitDc: activity.computedSaveDc });
+  } else if (activity.autoHit && targetId !== undefined && plan.targetDamageFormula) {
+    seat.targetAuto({ targetIds, activity: activityForTarget(activity, plan.targetDamageFormula) });
   } else {
     const rolled = rollActivity(plan, seat.rng);
     seat.roll(rolled.text, rolled.tone, rolled.card);

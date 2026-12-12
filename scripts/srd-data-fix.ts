@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CompendiumEntity } from '../src/types/compendium';
 import { detectFormat, serializeJson } from '../src/engine/pack-patch';
-import { fixEquipment, fixFeats, fixMagicItems, fixPassiveModifiers, fixRiders, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
+import { fixAutoHit, fixEquipment, fixFeats, fixMagicItems, fixPassiveModifiers, fixRiders, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
 
 type Fixer = (e: CompendiumEntity[]) => { entities: CompendiumEntity[]; report: SrdFixReport };
 /** Runs the fixers one after the other and adds up their reports. */
@@ -33,8 +33,8 @@ const FILES: Array<{ path: string; fix: Fixer }> = [
   { path: 'src/custom-content/items/srd-2024-equipment.json', fix: fixEquipment },
   { path: 'src/custom-content/items/srd-2014-magic-items.json', fix: fixMagicItems },
   { path: 'src/custom-content/items/srd-2024-magic-items.json', fix: fixMagicItems },
-  { path: 'src/custom-content/spells/srd-2014-spells.json', fix: chain(fixSpells, fixRiders) },
-  { path: 'src/custom-content/spells/srd-2024-spells.json', fix: chain(fixSpells, fixRiders) },
+  { path: 'src/custom-content/spells/srd-2014-spells.json', fix: chain(fixSpells, fixRiders, fixAutoHit) },
+  { path: 'src/custom-content/spells/srd-2024-spells.json', fix: chain(fixSpells, fixRiders, fixAutoHit) },
   { path: 'src/custom-content/features/srd-2014-feats.json', fix: fixFeats },
   { path: 'src/custom-content/features/srd-2024-feats.json', fix: chain(fixFeats, fixPassiveModifiers) },
   { path: 'src/custom-content/features/srd-2014-traits.json', fix: fixPassiveModifiers },

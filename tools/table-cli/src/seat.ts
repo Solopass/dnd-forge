@@ -249,6 +249,11 @@ export class TableSeat extends EventEmitter {
     });
   }
 
+  targetAuto(p: { targetIds: string[]; activity: Activity }) {
+    const me = this.state.me();
+    this.send({ type: 'target_auto', senderId: this.session.senderId, senderName: this.name, attackerName: me?.name ?? this.name, targetIds: p.targetIds, activity: p.activity });
+  }
+
   targetHeal(targetIds: string[], amount: number, sourceName: string) {
     this.send({ type: 'target_heal', senderId: this.session.senderId, senderName: this.name, targetIds, amount, sourceName });
   }

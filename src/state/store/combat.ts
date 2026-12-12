@@ -1,3 +1,4 @@
+import { resolveTargetAuto } from '../../engine/target-combat';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
 import type { CombatantNode } from '../../types/combat';
@@ -1049,6 +1050,61 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, sheetOf]
   );
 
+  /** Magic Missile and the like: no attack roll, no save, no effect left behind. */
+  const targetAutoCombatants = useCallback(
+    (attackerName: string, targetIds: string[], activity: Activity) => {
+      // in the order chosen: that is the order the darts are dealt in
+      const targets = targetIds.flatMap((id) => encounter.combatants.find((c) => c.id === id) ?? []);
+      if (targets.length === 0) return;
+
+      if (liveStatus.role === 'player') {
+        const session = liveSessionRef.current;
+        session?.broadcast({ type: 'target_auto', senderId: session.senderId, senderName: rawChar.name, attackerName, targetIds, activity });
+        return;
+      }
+
+      const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
+      const vis = rollVisibility(attackerNode, targets);
+      const outcomes = resolveTargetAuto(activity, targets);
+      const hpUpdates = new Map(outcomes.filter((o) => o.targetId !== rawChar.id && o.appliedDamage > 0).map((o) => [o.targetId, o]));
+      if (hpUpdates.size > 0) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            const o = hpUpdates.get(c.id);
+            return o ? { ...c, hp: { ...c.hp, current: o.nextHp, temp: o.tempRemaining } } : c;
+          }),
+        }));
+      }
+
+      for (const o of outcomes) {
+        const node = targets.find((t) => t.id === o.targetId);
+        const darts = o.darts > 0 ? `${o.darts} dart${o.darts === 1 ? '' : 's'} ` : '';
+        const noteStr = o.modifierNote ? ` [${o.modifierNote}]` : '';
+        const text = `${attackerName} → ${o.targetName} (${activity.name}): ${darts}hit automatically for ${o.appliedDamage} dmg${noteStr} (HP -> ${o.nextHp}).`;
+        appendLog(text, 'roll', {
+          visibility: vis,
+          publicText: node?.kind === 'pc' ? text : text.replace(` (HP -> ${o.nextHp})`, ''),
+          card: {
+            label: `${attackerName}: ${activity.name}`,
+            mode: 'normal',
+            total: o.appliedDamage,
+            notes: ['Hits automatically', ...(o.modifierNote ? [o.modifierNote] : [])],
+            damage: [{ formula: o.targetName, total: o.appliedDamage, ...(activity.damageType ? { type: activity.damageType } : {}) }],
+          },
+        });
+        if (o.appliedDamage <= 0) continue;
+        if (o.targetId === rawChar.id) {
+          adjustHp(-o.appliedDamage);
+        } else if (node?.kind === 'pc') {
+          syncSavedPcFromCombatant(o.targetId, (prevChar) => ({ ...prevChar, hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining } }));
+        }
+        askConcentration(o, node, vis);
+      }
+    },
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration]
+  );
+
   const dismissInitiativeAlert = useCallback(() => {
     setInitiativeAlert(null);
   }, []);
@@ -1127,6 +1183,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     toggleOrRollRecharge,
     targetAttackCombatants,
     targetSaveCombatants,
+    targetAutoCombatants,
     dismissInitiativeAlert,
     startEncounterAlert,
   };

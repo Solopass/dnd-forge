@@ -493,6 +493,16 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || attackerName === null || !targetIds || !isActivityShape(raw['activity']) || explicitDc === null) return null;
       return { type, ...base, senderName, attackerName, targetIds, activity: raw['activity'] as never, ...(explicitDc !== undefined ? { explicitDc } : {}) };
     }
+    case 'target_auto': {
+      const attackerName = str(raw['attackerName'], NAME_MAX);
+      const targetIds = strList(raw['targetIds'], 100, ID_MAX);
+      const activity = raw['activity'];
+      if (senderName === null || attackerName === null || !targetIds || !isActivityShape(activity)) return null;
+      // the host rolls this formula: a short string only
+      const formula = (activity as { damageFormula?: unknown }).damageFormula;
+      if (typeof formula !== 'string' || formula.length > 60) return null;
+      return { type, ...base, senderName, attackerName, targetIds, activity: activity as never };
+    }
     case 'content_fix_proposed': {
       const fix = raw['fix'];
       if (senderName === null || !isObj(fix) || typeof fix['id'] !== 'string' || typeof fix['entityId'] !== 'string') return null;

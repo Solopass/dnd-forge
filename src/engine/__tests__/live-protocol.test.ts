@@ -31,6 +31,15 @@ describe('parseLiveTableMessage', () => {
     expect(parseLiveTableMessage({ type: 'roll', ...base, text: 't'.repeat(9000), tone: 'roll', timestamp: 1 })).toBeNull();
   });
 
+  it('checks an automatic hit: names, targets and a short damage formula', () => {
+    const activity = { id: 'mm', name: 'Magic Missile', type: 'utility', damageFormula: '3d4 + 3' };
+    const msg = { type: 'target_auto', ...base, attackerName: 'Ann', targetIds: ['m1', 'm2'], activity };
+    expect(parseLiveTableMessage({ ...msg, extra: 1 })).toEqual(msg);
+    expect(parseLiveTableMessage({ ...msg, targetIds: 'm1' })).toBeNull();
+    expect(parseLiveTableMessage({ ...msg, activity: { ...activity, damageFormula: undefined } })).toBeNull();
+    expect(parseLiveTableMessage({ ...msg, activity: { ...activity, damageFormula: '1d4+'.repeat(40) } })).toBeNull();
+  });
+
   it('only lets image data URLs through as a handout image', () => {
     const handout = { type: 'handout_show', ...base, id: 'h', title: 'Map', summary: '', body: 'b' };
     expect(parseLiveTableMessage({ ...handout, imageDataUrl: 'data:image/png;base64,AAAA' })).not.toBeNull();

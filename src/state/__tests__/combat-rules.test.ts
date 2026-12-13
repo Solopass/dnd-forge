@@ -54,13 +54,17 @@ async function table(patch: { me?: Partial<RawCharacterState>; mate?: Partial<Ra
 
 const open = async (h: StoreHook, id: string) => act(async () => h.result.current.switchCharacter(id));
 
-/** A monster attack that always hits and does 8 damage, or a save nobody makes. */
+/** Every d20 shows 11 from here on (a natural 1 misses even with +100). Call it after `table()`, which makes the ids. */
+const steadyDice = () => vi.spyOn(Math, 'random').mockReturnValue(0.52);
+
+/** With `steadyDice`: a monster attack that hits and does 8 damage, and a save nobody makes. */
 const BITE: Activity = { id: 'bite', name: 'Bite', type: 'attack', actionEconomy: 'action', attackBonusFormula: '+100', damageFormula: '8', damageType: 'piercing' };
 const BLAST: Activity = { id: 'blast', name: 'Blast', type: 'save', actionEconomy: 'action', saveDcFormula: '99', saveAbility: 'con', damageFormula: '24', damageType: 'fire' };
 
 describe('a hit on a concentrating character whose sheet is not open', () => {
   it('asks for the check, and the banner waits on that sheet', async () => {
     const { h, me, mate, goblin } = await table({ mate: { hp: { current: 100, max: 100, temp: 0 } } });
+    steadyDice();
     await open(h, mate);
     act(() => h.result.current.triggerActivity(BLESS));
     await open(h, me);
@@ -102,6 +106,7 @@ describe('damage from a targeted hit respects a character’s own defences', () 
   it('sheet resistances and Rage, each once; damage typed in by hand stays as typed', async () => {
     const hardy = { hp: { current: 100, max: 100, temp: 0 }, defenses: { resistances: ['Fire'], immunities: [], vulnerabilities: [] } };
     const { h, me, mate, goblin } = await table({ me: hardy, mate: hardy });
+    steadyDice();
     await act(async () => h.result.current.triggerCombatantActivity(goblin, { ...BLAST, damageFormula: '20' }, [me, mate]));
     expect(node(h, me)?.hp.current).toBe(90);
     expect(node(h, mate)?.hp.current).toBe(90);

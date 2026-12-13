@@ -129,8 +129,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d10+6",
-        "damageType": "piercing",
+        "damageFormula": "2d10+6+1d8",
+        "damageType": "piercing + acid",
         "description": "Melee Weapon Attack: +11 to hit, reach 10 ft., one target. Hit: 17 (2d10 + 6) piercing damage plus 4 (1d8) acid damage."
       },
       {
@@ -217,8 +217,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "12",
-        "damageFormula": "2d10+7",
-        "damageType": "piercing",
+        "damageFormula": "2d10+7+1d10",
+        "damageType": "piercing + lightning",
         "description": "Melee Weapon Attack: +12 to hit, reach 10 ft., one target. Hit: 18 (2d10 + 7) piercing damage plus 5 (1d10) lightning damage."
       },
       {
@@ -638,8 +638,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d10+6",
-        "damageType": "piercing",
+        "damageFormula": "2d10+6+2d6",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +11 to hit, reach 10 ft., one target. Hit: 17 (2d10 + 6) piercing damage plus 7 (2d6) poison damage."
       },
       {
@@ -726,8 +726,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d10+8",
-        "damageType": "piercing",
+        "damageFormula": "2d10+8+2d6",
+        "damageType": "piercing + fire",
         "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 19 (2d10 + 8) piercing damage plus 7 (2d6) fire damage."
       },
       {
@@ -896,8 +896,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d10+6",
-        "damageType": "piercing",
+        "damageFormula": "2d10+6+1d8",
+        "damageType": "piercing + cold",
         "description": "Melee Weapon Attack: +11 to hit, reach 10 ft., one target. Hit: 17 (2d10 + 6) piercing damage plus 4 (1d8) cold damage."
       },
       {
@@ -1042,8 +1042,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "15",
-        "damageFormula": "2d10+8",
-        "damageType": "piercing",
+        "damageFormula": "2d10+8+2d8",
+        "damageType": "piercing + acid",
         "description": "Melee Weapon Attack: +15 to hit, reach 15 ft., one target. Hit: 19 (2d10 + 8) piercing damage plus 9 (2d8) acid damage."
       },
       {
@@ -1130,8 +1130,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "16",
-        "damageFormula": "2d10+9",
-        "damageType": "piercing",
+        "damageFormula": "2d10+9+2d10",
+        "damageType": "piercing + lightning",
         "description": "Melee Weapon Attack: +16 to hit, reach 15 ft., one target. Hit: 20 (2d10 + 9) piercing damage plus 11 (2d10) lightning damage."
       },
       {
@@ -1579,8 +1579,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "15",
-        "damageFormula": "2d10+8",
-        "damageType": "piercing",
+        "damageFormula": "2d10+8+3d6",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +15 to hit, reach 15 ft., one target. Hit: 19 (2d10 + 8) piercing damage plus 10 (3d6) poison damage."
       },
       {
@@ -1667,8 +1667,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "17",
-        "damageFormula": "2d10+10",
-        "damageType": "piercing",
+        "damageFormula": "2d10+10+4d6",
+        "damageType": "piercing + fire",
         "description": "Melee Weapon Attack: +17 to hit, reach 15 ft., one target. Hit: 21 (2d10 + 10) piercing damage plus 14 (4d6) fire damage."
       },
       {
@@ -1844,8 +1844,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d10+8",
-        "damageType": "piercing",
+        "damageFormula": "2d10+8+2d8",
+        "damageType": "piercing + cold",
         "description": "Melee Weapon Attack: +14 to hit, reach 15 ft., one target. Hit: 19 (2d10 + 8) piercing damage plus 9 (2d8) cold damage."
       },
       {
@@ -2031,8 +2031,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "2d6+3",
-        "damageType": "slashing",
+        "damageFormula": "2d6+3+1d6",
+        "damageType": "slashing + acid",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 10 (2d6 + 3) slashing damage plus 3 (1d6) acid damage. If the target is a Large or smaller creature, it is grappled (escape DC 13). Until this grapple ends, the ankheg can bite only the grappled creature and has advantage on attack rolls to do so."
       },
       {
@@ -2350,8 +2350,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d8+3+1d6",
+        "damageType": "bludgeoning + fire",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) bludgeoning damage, or 8 (1d10 + 3) bludgeoning damage if used with two hands to make a melee attack, plus 3 (1d6) fire damage."
       }
     ],
@@ -2476,8 +2476,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "3d8+8",
-        "damageType": "slashing",
+        "damageFormula": "3d8+8+3d8",
+        "damageType": "slashing + lightning",
         "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 21 (3d8 + 8) slashing damage plus 13 (3d8) lightning damage. If the balor scores a critical hit, it rolls damage dice three times, instead of twice."
       },
       {
@@ -2486,8 +2486,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d6+8",
-        "damageType": "slashing",
+        "damageFormula": "2d6+8+3d6",
+        "damageType": "slashing + fire",
         "description": "Melee Weapon Attack: +14 to hit, reach 30 ft., one target. Hit: 15 (2d6 + 8) slashing damage plus 10 (3d6) fire damage, and the target must succeed on a DC 20 Strength saving throw or be pulled up to 25 feet toward the balor."
       },
       {
@@ -2711,8 +2711,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "2d6+3",
-        "damageType": "piercing",
+        "damageFormula": "2d6+3+2d6",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 10 (2d6 + 3) piercing damage plus 7 (2d6) poison damage."
       }
     ],
@@ -2868,8 +2868,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d10+6",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d10+6+2d10+6",
+        "damageType": "bludgeoning + slashing",
         "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one Large or smaller creature. Hit: 17 (2d10 + 6) bludgeoning damage plus 17 (2d10 + 6) slashing damage. The target is grappled (escape DC 16) if the behir isn't already constricting a creature, and the target is restrained until this grapple ends."
       },
       {
@@ -3018,8 +3018,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d10+2",
-        "damageType": "piercing",
+        "damageFormula": "1d10+2+1d4",
+        "damageType": "piercing + acid",
         "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (1d10 + 2) piercing damage plus 2 (1d4) acid damage."
       },
       {
@@ -3069,8 +3069,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d6+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+3+4d8",
+        "damageType": "bludgeoning + acid",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 6 (1d6 + 3) bludgeoning damage plus 18 (4d8) acid damage. In addition, nonmagical armor worn by the target is partly dissolved and takes a permanent and cumulative -1 penalty to the AC it offers. The armor is destroyed if the penalty reduces its AC to 10."
       }
     ],
@@ -3198,8 +3198,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d10+3",
-        "damageType": "piercing",
+        "damageFormula": "1d10+3+1d6",
+        "damageType": "piercing + lightning",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 8 (1d10 + 3) piercing damage plus 3 (1d6) lightning damage."
       },
       {
@@ -3302,8 +3302,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "damageFormula": "2d8+4",
-        "damageType": "piercing",
+        "damageFormula": "2d8+4+5d6",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +8 to hit, reach 10 ft., one target. Hit: 13 (2d8 + 4) piercing damage plus 17 (5d6) poison damage, and the target must succeed on a DC 14 Constitution saving throw or become poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
       }
     ],
@@ -4668,8 +4668,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "damageFormula": "1d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+4+4d8",
+        "damageType": "bludgeoning + radiant",
         "description": "Melee Weapon Attack: +8 to hit, reach 5 ft., one target. Hit: 7 (1d6 + 4) bludgeoning damage plus 18 (4d8) radiant damage."
       },
       {
@@ -5063,8 +5063,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d4",
-        "damageType": "piercing",
+        "damageFormula": "1d4+2d8",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one creature. Hit: 2 (1d4) piercing damage plus 9 (2d8) poison damage."
       },
       {
@@ -5083,8 +5083,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+1d8",
+        "damageType": "piercing + poison",
         "description": "Ranged Weapon Attack: +6 to hit, range 150/600 ft., one target. Hit: 7 (1d8 + 3) piercing damage plus 4 (1d8) poison damage."
       }
     ],
@@ -5477,8 +5477,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d6+6",
-        "damageType": "slashing",
+        "damageFormula": "2d6+6+2d6",
+        "damageType": "slashing + fire",
         "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 13 (2d6 + 6) slashing damage plus 7 (2d6) fire damage."
       },
       {
@@ -5632,8 +5632,8 @@
         "actionEconomy": "action",
         "attackBonusFormula": "8",
         "description": "Melee Weapon Attack: +8 to hit, reach 5 ft., one target. Hit: 8 (1d8 + 4) slashing damage, or 9 (1d10 + 4) slashing damage if used with two hands, plus 13 (3d8) poison damage.",
-        "damageFormula": "1d8+4",
-        "damageType": "slashing"
+        "damageFormula": "1d8+4+3d8",
+        "damageType": "slashing + poison"
       },
       {
         "id": "act-srd14-mob-erinyes-2",
@@ -5641,8 +5641,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+3d8",
+        "damageType": "piercing + poison",
         "description": "Ranged Weapon Attack: +7 to hit, range 150/600 ft., one target. Hit: 7 (1d8 + 3) piercing damage plus 13 (3d8) poison damage, and the target must succeed on a DC 14 Constitution saving throw or be poisoned. The poison lasts until it is removed by the lesser restoration spell or similar magic."
       }
     ],
@@ -5693,8 +5693,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d8+2",
-        "damageType": "piercing",
+        "damageFormula": "1d8+2+1d8",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 6 (1d8 + 2) piercing damage plus 4 (1d8) poison damage. The target must succeed on a DC 11 Constitution saving throw or be poisoned for 1 minute. The creature can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
       },
       {
@@ -5967,8 +5967,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1",
-        "damageType": "piercing",
+        "damageFormula": "1+3d4",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 1 piercing damage plus 7 (3d4) poison damage."
       }
     ],
@@ -7446,8 +7446,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d10+2",
-        "damageType": "piercing",
+        "damageFormula": "1d10+2+1d10",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (1d10 + 2) piercing damage plus 5 (1d10) poison damage, and the target is grappled (escape DC 13). Until this grapple ends, the target is restrained, and the toad can't bite another target."
       },
       {
@@ -8084,8 +8084,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "damageFormula": "1d6+1",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+1+2d6",
+        "damageType": "bludgeoning + acid",
         "description": "Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 4 (1d6 + 1) bludgeoning damage plus 7 (2d6) acid damage, and if the target is wearing nonmagical metal armor, its armor is partly corroded and takes a permanent and cumulative -1 penalty to the AC it offers. The armor is destroyed if the penalty reduces its AC to 10."
       }
     ],
@@ -8128,8 +8128,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d10+2",
-        "damageType": "piercing",
+        "damageFormula": "1d10+2+1d6",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (1d10 + 2) piercing damage plus 3 (1d6) poison damage."
       },
       {
@@ -8345,8 +8345,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d4+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d4+3+1d4",
+        "damageType": "bludgeoning + piercing",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) bludgeoning damage plus 2 (1d4) piercing damage."
       }
     ],
@@ -8694,8 +8694,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+2d6",
+        "damageType": "piercing + fire",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) piercing damage plus 7 (2d6) fire damage."
       },
       {
@@ -9208,8 +9208,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d6+5",
-        "damageType": "piercing",
+        "damageFormula": "2d6+5+3d6",
+        "damageType": "piercing + cold",
         "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 12 (2d6 + 5) piercing damage plus 10 (3d6) cold damage."
       },
       {
@@ -9218,8 +9218,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d4+5",
-        "damageType": "slashing",
+        "damageFormula": "2d4+5+3d6",
+        "damageType": "slashing + cold",
         "description": "Melee Weapon Attack: +10 to hit, reach 5 ft., one target. Hit: 10 (2d4 + 5) slashing damage plus 10 (3d6) cold damage."
       },
       {
@@ -9228,8 +9228,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d6+5",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d6+5+3d6",
+        "damageType": "bludgeoning + cold",
         "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 12 (2d6 + 5) bludgeoning damage plus 10 (3d6) cold damage."
       },
       {
@@ -9279,8 +9279,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "damageFormula": "1d4+1",
-        "damageType": "slashing",
+        "damageFormula": "1d4+1+1d4",
+        "damageType": "slashing + cold",
         "description": "Melee Weapon Attack: +3 to hit, reach 5 ft., one creature. Hit: 3 (1d4 + 1) slashing damage plus 2 (1d4) cold damage."
       },
       {
@@ -10135,8 +10135,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "damageFormula": "1d4+1",
-        "damageType": "slashing",
+        "damageFormula": "1d4+1+1d4",
+        "damageType": "slashing + fire",
         "description": "Melee Weapon Attack: +3 to hit, reach 5 ft., one creature. Hit: 3 (1d4 + 1) slashing damage plus 2 (1d4) fire damage."
       },
       {
@@ -10463,8 +10463,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d4+2",
-        "damageType": "piercing",
+        "damageFormula": "1d4+2+4d6",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one creature. Hit: 4 (1d4 + 2) piercing damage plus 14 (4d6) poison damage."
       },
       {
@@ -10483,8 +10483,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+2",
-        "damageType": "piercing",
+        "damageFormula": "1d8+2+2d6",
+        "damageType": "piercing + poison",
         "description": "Ranged Weapon Attack: +5 to hit, range 150/600 ft., one target. Hit: 6 (1d8 + 2) piercing damage plus 7 (2d6) poison damage."
       }
     ],
@@ -10634,8 +10634,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+1d8",
+        "damageType": "piercing + acid",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) piercing damage plus 4 (1d8) acid damage."
       }
     ],
@@ -10825,8 +10825,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "2d6+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d6+3+3d6",
+        "damageType": "bludgeoning + necrotic",
         "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 10 (2d6 + 3) bludgeoning damage plus 10 (3d6) necrotic damage. If the target is a creature, it must succeed on a DC 12 Constitution saving throw or be cursed with mummy rot. The cursed target can't regain hit points, and its hit point maximum decreases by 10 (3d6) for every 24 hours that elapse. If the curse reduces the target's hit point maximum to 0, the target dies, and its body turns to dust. The curse lasts until removed by the remove curse spell or other magic."
       },
       {
@@ -10883,8 +10883,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "3d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "3d6+4+6d6",
+        "damageType": "bludgeoning + necrotic",
         "description": "Melee Weapon Attack: +9 to hit, reach 5 ft., one target. Hit: 14 (3d6 + 4) bludgeoning damage plus 21 (6d6) necrotic damage. If the target is a creature, it must succeed on a DC 16 Constitution saving throw or be cursed with mummy rot. The cursed target can't regain hit points, and its hit point maximum decreases by 10 (3d6) for every 24 hours that elapse. If the curse reduces the target's hit point maximum to 0, the target dies, and its body turns to dust. The curse lasts until removed by the remove curse spell or other magic."
       },
       {
@@ -11081,8 +11081,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "2d8+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d8+4+2d6",
+        "damageType": "bludgeoning + fire",
         "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 13 (2d8 + 4) bludgeoning damage plus 7 (2d6) fire damage."
       },
       {
@@ -11164,8 +11164,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "2d6+2",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d6+2+1d6",
+        "damageType": "bludgeoning + acid",
         "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 9 (2d6 + 2) bludgeoning damage plus 3 (1d6) acid damage."
       }
     ],
@@ -11470,8 +11470,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d8+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d8+3+1d8",
+        "damageType": "bludgeoning + piercing",
         "description": "Melee Weapon Attack: +6 to hit, reach 10 ft., one target. Hit: 7 (1d8 + 3) bludgeoning damage plus 4 (1d8) piercing damage. If the target is Medium or smaller, it is grappled (escape DC 13) and restrained until the grapple ends. The otyugh has two tentacles, each of which can grapple one target."
       },
       {
@@ -11762,8 +11762,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d6+8",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d6+8+6d6",
+        "damageType": "bludgeoning + fire",
         "description": "Melee Weapon Attack: +14 to hit, reach 10 ft., one target. Hit: 15 (2d6 + 8) bludgeoning damage plus 21 (6d6) fire damage."
       },
       {
@@ -11826,8 +11826,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "12",
-        "damageFormula": "4d6+7",
-        "damageType": "slashing",
+        "damageFormula": "4d6+7+5d8",
+        "damageType": "slashing + radiant",
         "description": "Melee Weapon Attack: +12 to hit, reach 5 ft., one target. Hit: 21 (4d6 + 7) slashing damage plus 22 (5d8) radiant damage."
       },
       {
@@ -12411,8 +12411,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d10+4",
-        "damageType": "piercing",
+        "damageFormula": "1d10+4+1d6",
+        "damageType": "piercing + fire",
         "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 9 (1d10 + 4) piercing damage plus 3 (1d6) fire damage."
       },
       {
@@ -12498,8 +12498,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "6d10+7",
-        "damageType": "piercing",
+        "damageFormula": "6d10+7+3d6",
+        "damageType": "piercing + fire",
         "description": "Melee Weapon Attack: +11 to hit, reach 10 ft., one target. Hit: 40 (6d10 + 7) piercing damage plus 10 (3d6) fire damage. If the target is a creature, it is grappled (escape DC 17). Until this grapple ends, the target is restrained, and the remorhaz can't bite another target."
       },
       {
@@ -12947,8 +12947,8 @@
         "actionEconomy": "action",
         "attackBonusFormula": "7",
         "description": "Melee or Ranged Weapon Attack: +7 to hit, reach 5 ft. or range 20/60 ft., one target. Hit: 11 (2d6 + 4) piercing damage, or 13 (2d8 + 4) piercing damage if used with two hands to make a melee attack, plus 3 (1d6) fire damage.",
-        "damageFormula": "2d6+4",
-        "damageType": "piercing"
+        "damageFormula": "2d6+4+1d6",
+        "damageType": "piercing + fire"
       },
       {
         "id": "act-srd14-mob-salamander-2",
@@ -12956,8 +12956,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d6+4+2d6",
+        "damageType": "bludgeoning + fire",
         "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one target. Hit: 11 (2d6 + 4) bludgeoning damage plus 7 (2d6) fire damage, and the target is grappled (escape DC 14). Until this grapple ends, the target is restrained, the salamander can automatically hit the target with its tail, and the salamander can't make tail attacks against other targets."
       }
     ],
@@ -13516,8 +13516,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "15",
-        "damageFormula": "4d6+8",
-        "damageType": "slashing",
+        "damageFormula": "4d6+8+6d8",
+        "damageType": "slashing + radiant",
         "description": "Melee Weapon Attack: +15 to hit, reach 5 ft., one target. Hit: 22 (4d6 + 8) slashing damage plus 27 (6d8) radiant damage."
       },
       {
@@ -13526,8 +13526,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "13",
-        "damageFormula": "2d8+6",
-        "damageType": "piercing",
+        "damageFormula": "2d8+6+6d8",
+        "damageType": "piercing + radiant",
         "description": "Ranged Weapon Attack: +13 to hit, range 150/600 ft., one target. Hit: 15 (2d8 + 6) piercing damage plus 27 (6d8) radiant damage. If the target is a creature that has 190 hit points or fewer, it must succeed on a DC 15 Constitution saving throw or die."
       },
       {
@@ -13834,8 +13834,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "damageFormula": "1d4",
-        "damageType": "slashing",
+        "damageFormula": "1d4+1d4",
+        "damageType": "slashing + fire",
         "description": "Melee Weapon Attack: +2 to hit, reach 5 ft., one creature. Hit: 2 (1d4) slashing damage plus 2 (1d4) fire damage."
       },
       {
@@ -15162,8 +15162,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "1d6+4",
-        "damageType": "piercing",
+        "damageFormula": "1d6+4+3d6",
+        "damageType": "piercing + necrotic",
         "description": "Melee Weapon Attack: +9 to hit, reach 5 ft., one willing creature, or a creature that is grappled by the vampire, incapacitated, or restrained. Hit: 7 (1d6 + 4) piercing damage plus 10 (3d6) necrotic damage. The target's hit point maximum is reduced by an amount equal to the necrotic damage taken, and the vampire regains hit points equal to that amount. The reduction lasts until the target finishes a long rest. The target dies if this effect reduces its hit point maximum to 0. A humanoid slain in this way and then buried in the ground rises the following night as a vampire spawn under the vampire's control."
       },
       {
@@ -15224,8 +15224,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "1d6+4",
-        "damageType": "piercing",
+        "damageFormula": "1d6+4+3d6",
+        "damageType": "piercing + necrotic",
         "description": "Melee Weapon Attack: +9 to hit, reach 5 ft., one willing creature, or a creature that is grappled by the vampire, incapacitated, or restrained. Hit: 7 (1d6 + 4) piercing damage plus 10 (3d6) necrotic damage. The target's hit point maximum is reduced by an amount equal to the necrotic damage taken, and the vampire regains hit points equal to that amount. The reduction lasts until the target finishes a long rest. The target dies if this effect reduces its hit point maximum to 0. A humanoid slain in this way and then buried in the ground rises the following night as a vampire spawn under the vampire's control."
       },
       {
@@ -15328,8 +15328,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d6+3",
-        "damageType": "piercing",
+        "damageFormula": "1d6+3+2d6",
+        "damageType": "piercing + necrotic",
         "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one willing creature, or a creature that is grappled by the vampire, incapacitated, or restrained. Hit: 6 (1d6 + 3) piercing damage plus 7 (2d6) necrotic damage. The target's hit point maximum is reduced by an amount equal to the necrotic damage taken, and the vampire regains hit points equal to that amount. The reduction lasts until the target finishes a long rest. The target dies if this effect reduces its hit point maximum to 0."
       },
       {
@@ -16610,8 +16610,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d10+2",
-        "damageType": "piercing",
+        "damageFormula": "1d10+2+1d4",
+        "damageType": "piercing + cold",
         "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (1d10 + 2) piercing damage plus 2 (1d4) cold damage."
       },
       {
@@ -17100,8 +17100,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d10+4",
-        "damageType": "piercing",
+        "damageFormula": "2d10+4+1d8",
+        "damageType": "piercing + acid",
         "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one target. Hit: 15 (2d10 + 4) piercing damage plus 4 (1d8) acid damage."
       },
       {
@@ -17168,8 +17168,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "2d10+5",
-        "damageType": "piercing",
+        "damageFormula": "2d10+5+1d10",
+        "damageType": "piercing + lightning",
         "description": "Melee Weapon Attack: +9 to hit, reach 10 ft., one target. Hit: 16 (2d10 + 5) piercing damage plus 5 (1d10) lightning damage."
       },
       {
@@ -17483,8 +17483,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d10+4",
-        "damageType": "piercing",
+        "damageFormula": "2d10+4+2d6",
+        "damageType": "piercing + poison",
         "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one target. Hit: 15 (2d10 + 4) piercing damage plus 7 (2d6) poison damage."
       },
       {
@@ -17551,8 +17551,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d10+6",
-        "damageType": "piercing",
+        "damageFormula": "2d10+6+1d6",
+        "damageType": "piercing + fire",
         "description": "Melee Weapon Attack: +10 to hit, reach 10 ft., one target. Hit: 17 (2d10 + 6) piercing damage plus 3 (1d6) fire damage."
       },
       {
@@ -17677,8 +17677,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d10+4",
-        "damageType": "piercing",
+        "damageFormula": "2d10+4+1d8",
+        "damageType": "piercing + cold",
         "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one target. Hit: 15 (2d10 + 4) piercing damage plus 4 (1d8) cold damage."
       },
       {

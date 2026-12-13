@@ -506,3 +506,93 @@ export function fixPassiveModifiers(entities: readonly CompendiumEntity[]): { en
   });
   return { entities: out, report };
 }
+
+// ---------------------------------------------------------------------------------------------------
+// Monster attacks: the damage a hit always deals, in every type
+
+export interface AttackDamagePart {
+  /** "2d10+6", "1d6" or a flat number. */
+  formula: string;
+  type: string;
+}
+
+/** `13 (2d10 + 6) piercing damage` or `1 piercing damage`: dice or flat number, then the type. */
+const DAMAGE_CLAUSE = String.raw`(?:\d+\s*\((\d*d\d+(?:\s*[+\-–−]\s*\d+)?)\)|(\d+))\s+(${DAMAGE_TYPES.join('|')})\s+damage`;
+const HIT_CLAUSE = new RegExp(String.raw`Hit:\s*${DAMAGE_CLAUSE}`, 'i');
+const PLUS_CLAUSE = new RegExp(String.raw`^,?\s*plus\s+${DAMAGE_CLAUSE}`, 'i');
+/** An "or ..." alternative (two hands, bloodied) between the first damage and a "plus" that goes with both. */
+const ALTERNATIVE = /^(?:,\s*or\s+\d+\s*\([^)]*\)\s+\w+\s+damage[^,.]*(?=,\s*plus\b)|\s*—\s*or\s[^—]*—\s*(?=plus\b))/i;
+/** Damage that depends on something ("... if the attack roll had Advantage") is not dealt by every hit. */
+const CONDITIONAL = /^\s+(?:if|when|while|unless|against)\b/i;
+
+const clausePart = (m: RegExpExecArray): AttackDamagePart => ({
+  formula: (m[1] ?? m[2]!).replace(/\s+/g, '').replace(/[–−]/g, '-'),
+  type: m[3]!.toLowerCase(),
+});
+
+/**
+ * The damage an attack's own text says every hit deals: the "Hit:" damage and each "plus" damage right after it. Saves,
+ * alternatives, conditions and later turns are not part of it. `leftover` says there is a "plus" the parser did not take.
+ */
+export function parseAttackDamage(text: string): { parts: AttackDamagePart[]; leftover: boolean } {
+  const first = HIT_CLAUSE.exec(text);
+  if (!first) return { parts: [], leftover: false };
+  const parts = [clausePart(first)];
+  let rest = text.slice(first.index + first[0].length).replace(ALTERNATIVE, '');
+  for (;;) {
+    const m = PLUS_CLAUSE.exec(rest);
+    if (!m || CONDITIONAL.test(rest.slice(m[0].length))) break;
+    parts.push(clausePart(m));
+    rest = rest.slice(m[0].length);
+  }
+  return { parts, leftover: /\bplus\s+\d/i.test(rest) };
+}
+
+/**
+ * One formula and one type text for several parts, in the shape `splitDamageFormula` takes apart again:
+ * `2d10+6+1d6` "piercing + fire". A flat part goes first (`1+2d4` "piercing + poison"). Undefined when the shape
+ * cannot keep each part with its own type.
+ */
+export function joinDamageParts(parts: readonly AttackDamagePart[]): { damageFormula: string; damageType: string } | undefined {
+  const flat = parts.filter((p) => /^\d+$/.test(p.formula));
+  const diced = parts.filter((p) => !/^\d+$/.test(p.formula));
+  if (flat.length > 1 || diced.length === 0) return undefined;
+  // only the first dice part may carry a flat bonus, unless every part has one; beside a flat part there is one dice part
+  const eachHasFlat = diced.every((p) => /^\d*d\d+\+\d+$/.test(p.formula));
+  if (!eachHasFlat && diced.slice(1).some((p) => !/^\d*d\d+$/.test(p.formula))) return undefined;
+  if (flat.length === 1 && diced.length > 1) return undefined;
+  const ordered = [...flat, ...diced];
+  return { damageFormula: ordered.map((p) => p.formula).join('+'), damageType: ordered.map((p) => p.type).join(' + ') };
+}
+
+/**
+ * Monster attacks whose text adds a second damage ("piercing damage plus 3 (1d6) fire damage") get both in the data.
+ * Only an attack that still holds one of the parts (or already all of them) is touched. Idempotent.
+ */
+export function fixMonsterDamage(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    if (e.category !== 'monster') return e;
+    let changed = false;
+    const activities = (e.activities ?? []).map((a) => {
+      if (a.type !== 'attack' || !a.description) return a;
+      const { parts, leftover } = parseAttackDamage(a.description);
+      const skip = (code: string, reason: string) => {
+        report.unparsed.push({ id: e.id, code, reason: `"${a.name}": ${reason}` });
+        return a;
+      };
+      if (parts.length < 2) return leftover ? skip('monster-damage-not-folded', 'a "plus" damage that not every hit deals, or with no single type') : a;
+      const want = joinDamageParts(parts);
+      if (!want) return skip('monster-damage-shape', 'the parts cannot be written as one formula');
+      if (a.damageFormula === want.damageFormula && a.damageType === want.damageType) return a;
+      if (!parts.some((p) => compact(a.damageFormula) === p.formula && a.damageType === p.type)) {
+        return skip('monster-damage-mismatch', `the data says "${a.damageFormula} ${a.damageType}", the text says "${want.damageFormula} ${want.damageType}"`);
+      }
+      changed = true;
+      bump(report, 'monster attack damage completed');
+      return { ...a, ...want };
+    });
+    return changed ? { ...e, activities } : e;
+  });
+  return { entities: out, report };
+}

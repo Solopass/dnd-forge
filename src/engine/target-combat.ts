@@ -54,11 +54,20 @@ export function damageTypesOf(damageType: string | undefined): string[] {
 
 /**
  * One dice group per damage type, when the formula is plainly written that way: `2d10+10+4d6` for "piercing + fire" is
- * `2d10+10` piercing and `4d6` fire (flat bonuses belong to the first part). Anything else: undefined, never a guess.
+ * `2d10+10` piercing and `4d6` fire (flat bonuses belong to the first part). A formula that starts with a flat number
+ * and has one dice group after it is that number and that group (`1+2d4`). When every group has its own flat bonus
+ * (`2d10+6+2d10+6`), each keeps it. Anything else: undefined, never a guess.
  */
 export function splitDamageFormula(formula: string, types: readonly string[]): string[] | undefined {
   if (types.length < 2) return undefined;
-  const m = /^(\d*d\d+(?:\+\d+)*)((?:\+\d*d\d+)*)$/i.exec(formula.replace(/\s+/g, ''));
+  const compact = formula.replace(/\s+/g, '');
+  const flatFirst = /^(\d+)\+(\d*d\d+(?:\+\d+)*)$/i.exec(compact);
+  if (flatFirst) return types.length === 2 ? [flatFirst[1]!, flatFirst[2]!] : undefined;
+  if (/^\d*d\d+\+\d+(?:\+\d*d\d+\+\d+)+$/i.test(compact)) {
+    const groups = compact.match(/\d*d\d+\+\d+/gi)!;
+    return groups.length === types.length ? [...groups] : undefined;
+  }
+  const m = /^(\d*d\d+(?:\+\d+)*)((?:\+\d*d\d+)*)$/i.exec(compact);
   if (!m) return undefined;
   const parts = [m[1]!, ...m[2]!.split('+').filter(Boolean)];
   return parts.length === types.length ? parts : undefined;

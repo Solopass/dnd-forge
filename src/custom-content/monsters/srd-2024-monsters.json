@@ -276,8 +276,8 @@
         "attackBonusFormula": "5",
         "saveAbility": "str",
         "saveDcFormula": "13",
-        "damageFormula": "2d6+3",
-        "damageType": "slashing",
+        "damageFormula": "2d6+3+1d6",
+        "damageType": "slashing + acid",
         "description": "Melee Attack Roll: +5 (with Advantage if the target is Grappled by the ankheg), reach 5 ft. Hit: 10 (2d6 + 3) Slashing damage plus 3 (1d6) Acid damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 13)."
       },
       {
@@ -332,8 +332,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "1d6+4",
-        "damageType": "piercing",
+        "damageFormula": "1d6+4+5d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +7, reach 5 ft. Hit: 7 (1d6 + 4) Piercing damage plus 17 (5d6) Poison damage, and the target has the Poisoned condition until the start of the assassin’s next turn."
       },
       {
@@ -342,8 +342,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "1d8+4",
-        "damageType": "piercing",
+        "damageFormula": "1d8+4+6d6",
+        "damageType": "piercing + poison",
         "description": "Ranged Attack Roll: +7, range 80/320 ft. Hit: 8 (1d8 + 4) Piercing damage plus 21 (6d6) Poison damage."
       }
     ],
@@ -496,8 +496,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d10+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d10+3+1d6",
+        "damageType": "bludgeoning + fire",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 3 (1d6) Fire damage."
       }
     ],
@@ -545,8 +545,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "3d6+8",
-        "damageType": "force",
+        "damageFormula": "3d6+8+5d6",
+        "damageType": "force + fire",
         "description": "Melee Attack Roll: +14, reach 30 ft. Hit: 18 (3d6 + 8) Force damage plus 17 (5d6) Fire damage. If the target is a Huge or smaller creature, the balor pulls the target up to 25 feet straight toward itself, and the target has the Prone condition."
       },
       {
@@ -555,8 +555,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "3d8+8",
-        "damageType": "force",
+        "damageFormula": "3d8+8+4d10",
+        "damageType": "force + lightning",
         "description": "Melee Attack Roll: +14, reach 10 ft. Hit: 21 (3d8 + 8) Force damage plus 22 (4d10) Lightning damage, and the target can’t take Reactions until the start of the balor’s next turn."
       }
     ],
@@ -773,8 +773,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "2d6+3",
-        "damageType": "piercing",
+        "damageFormula": "2d6+3+2d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 10 (2d6 + 3) Piercing damage plus 7 (2d6) Poison damage."
       }
     ],
@@ -877,8 +877,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d12+6",
-        "damageType": "piercing",
+        "damageFormula": "2d12+6+2d10",
+        "damageType": "piercing + lightning",
         "description": "Melee Attack Roll: +10, reach 10 ft. Hit: 19 (2d12 + 6) Piercing damage plus 11 (2d10) Lightning damage."
       },
       {
@@ -981,8 +981,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d6+2",
-        "damageType": "slashing",
+        "damageFormula": "1d6+2+1d4",
+        "damageType": "slashing + acid",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Slashing damage plus 2 (1d4) Acid damage."
       },
       {
@@ -1039,8 +1039,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d4+4",
-        "damageType": "slashing",
+        "damageFormula": "2d4+4+1d6",
+        "damageType": "slashing + acid",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 9 (2d4 + 4) Slashing damage plus 3 (1d6) Acid damage."
       },
       {
@@ -1097,8 +1097,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d6+6",
-        "damageType": "slashing",
+        "damageFormula": "2d6+6+1d8",
+        "damageType": "slashing + acid",
         "description": "Melee Attack Roll: +11, reach 10 ft. Hit: 13 (2d6 + 6) Slashing damage plus 4 (1d8) Acid damage."
       },
       {
@@ -1163,8 +1163,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "15",
-        "damageFormula": "2d8+8",
-        "damageType": "slashing",
+        "damageFormula": "2d8+8+2d8",
+        "damageType": "slashing + acid",
         "description": "Melee Attack Roll: +15, reach 15 ft. Hit: 17 (2d8 + 8) Slashing damage plus 9 (2d8) Acid damage."
       },
       {
@@ -1309,8 +1309,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d10+3",
-        "damageType": "slashing",
+        "damageFormula": "1d10+3+1d6",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Slashing damage plus 3 (1d6) Lightning damage."
       },
       {
@@ -1364,8 +1364,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "2d6+5",
-        "damageType": "slashing",
+        "damageFormula": "2d6+5+1d10",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +9, reach 10 ft. Hit: 12 (2d6 + 5) Slashing damage plus 5 (1d10) Lightning damage."
       },
       {
@@ -1419,8 +1419,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "12",
-        "damageFormula": "2d8+7",
-        "damageType": "slashing",
+        "damageFormula": "2d8+7+1d10",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +12, reach 10 ft. Hit: 16 (2d8 + 7) Slashing damage plus 5 (1d10) Lightning damage."
       },
       {
@@ -1484,8 +1484,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "16",
-        "damageFormula": "2d8+9",
-        "damageType": "slashing",
+        "damageFormula": "2d8+9+2d10",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +16, reach 15 ft. Hit: 18 (2d8 + 9) Slashing damage plus 11 (2d10) Lightning damage."
       },
       {
@@ -1559,8 +1559,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "damageFormula": "2d10+4",
-        "damageType": "piercing",
+        "damageFormula": "2d10+4+4d8",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +8, reach 10 ft. Hit: 15 (2d10 + 4) Piercing damage plus 18 (4d8) Poison damage, and the target has the Poisoned condition until the start of the devil’s next turn. While Poisoned, the target can’t regain Hit Points."
       }
     ],
@@ -1731,8 +1731,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d10+6",
-        "damageType": "slashing",
+        "damageFormula": "2d10+6+1d8",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +11, reach 10 ft. Hit: 17 (2d10 + 6) Slashing damage plus 4 (1d8) Fire damage."
       },
       {
@@ -1805,8 +1805,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d10+8",
-        "damageType": "slashing",
+        "damageFormula": "2d10+8+2d6",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +14, reach 15 ft. Hit: 19 (2d10 + 8) Slashing damage plus 7 (2d6) Fire damage."
       },
       {
@@ -2013,8 +2013,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "12",
-        "damageFormula": "2d8+7",
-        "damageType": "slashing",
+        "damageFormula": "2d8+7+1d10",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +12, reach 10 ft. Hit: 16 (2d8 + 7) Slashing damage plus 5 (1d10) Lightning damage."
       },
       {
@@ -2088,8 +2088,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "16",
-        "damageFormula": "2d8+9",
-        "damageType": "slashing",
+        "damageFormula": "2d8+9+2d8",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +16, reach 15 ft. Hit: 18 (2d8 + 9) Slashing damage plus 9 (2d8) Lightning damage."
       },
       {
@@ -2572,8 +2572,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "1d10+5",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d10+5+1d12",
+        "damageType": "bludgeoning + acid",
         "description": "Melee Attack Roll: +9, reach 5 ft. Hit: 10 (1d10 + 5) Bludgeoning damage plus 6 (1d12) Acid damage, and the target’s Hit Point maximum decreases by an amount equal to the Acid damage taken."
       }
     ],
@@ -2685,8 +2685,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "12",
-        "damageFormula": "3d8+8",
-        "damageType": "bludgeoning",
+        "damageFormula": "3d8+8+2d6",
+        "damageType": "bludgeoning + thunder",
         "description": "Melee Attack Roll: +12, reach 10 ft. Hit: 21 (3d8 + 8) Bludgeoning damage plus 7 (2d6) Thunder damage."
       },
       {
@@ -2940,8 +2940,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d10+6",
-        "damageType": "slashing",
+        "damageFormula": "2d10+6+1d8",
+        "damageType": "slashing + acid",
         "description": "Melee Attack Roll: +11, reach 10 ft. Hit: 17 (2d10 + 6) Slashing damage plus 4 (1d8) Acid damage."
       },
       {
@@ -3014,8 +3014,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "15",
-        "damageFormula": "2d10+8",
-        "damageType": "slashing",
+        "damageFormula": "2d10+8+2d8",
+        "damageType": "slashing + acid",
         "description": "Melee Attack Roll: +15, reach 15 ft. Hit: 19 (2d10 + 8) Slashing damage plus 9 (2d8) Acid damage."
       },
       {
@@ -3189,8 +3189,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "damageFormula": "1d4+1",
-        "damageType": "slashing",
+        "damageFormula": "1+1d4+1",
+        "damageType": "necrotic + slashing",
         "description": "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Slashing damage plus 1 Necrotic damage."
       }
     ],
@@ -3224,8 +3224,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d8+2",
-        "damageType": "slashing",
+        "damageFormula": "1d8+2+2d6",
+        "damageType": "slashing + necrotic",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Slashing damage plus 7 (2d6) Necrotic damage."
       },
       {
@@ -3361,8 +3361,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "damageFormula": "1d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+4+4d8",
+        "damageType": "bludgeoning + radiant",
         "description": "Melee Attack Roll: +8, reach 5 ft. Hit: 7 (1d6 + 4) Bludgeoning damage plus 18 (4d8) Radiant damage."
       },
       {
@@ -3416,8 +3416,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "2d6+5",
-        "damageType": "slashing",
+        "damageFormula": "2d6+5+2d6",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +9, reach 5 feet. Hit: 12 (2d6 + 5) Slashing damage plus 7 (2d6) Lightning damage."
       },
       {
@@ -3552,8 +3552,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "13",
-        "damageFormula": "3d10+7",
-        "damageType": "piercing",
+        "damageFormula": "3d10+7+2d6",
+        "damageType": "piercing + fire",
         "description": "Melee Attack Roll: +13, reach 15 ft. Hit: 23 (3d10 + 7) Piercing damage plus 7 (2d6) Fire damage. Being underwater doesn’t grant Resistance to this Fire damage."
       },
       {
@@ -3727,8 +3727,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d8+3+1d4",
+        "damageType": "bludgeoning + poison",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Bludgeoning damage plus 2 (1d4) Poison damage."
       },
       {
@@ -3909,8 +3909,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d6+6",
-        "damageType": "slashing",
+        "damageFormula": "2d6+6+2d12",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +10, reach 5 ft. Hit: 13 (2d6 + 6) Slashing damage plus 13 (2d12) Fire damage."
       },
       {
@@ -3975,8 +3975,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "damageFormula": "2d8+4",
-        "damageType": "slashing",
+        "damageFormula": "2d8+4+2d10",
+        "damageType": "slashing + necrotic",
         "description": "Melee Attack Roll: +8, reach 5 ft. Hit: 13 (2d8 + 4) Slashing damage plus 11 (2d10) Necrotic damage."
       },
       {
@@ -4038,8 +4038,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d6+2",
-        "damageType": "piercing",
+        "damageFormula": "1d6+2+1d4",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage plus 2 (1d4) Poison damage, and the target has the Poisoned condition until the start of the ettercap’s next turn."
       },
       {
@@ -4210,8 +4210,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "4d6+7",
-        "damageType": "slashing",
+        "damageFormula": "4d6+7+3d6",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +11, reach 10 ft. Hit: 21 (4d6 + 7) Slashing damage plus 10 (3d6) Fire damage."
       },
       {
@@ -4220,8 +4220,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "3d10+7",
-        "damageType": "bludgeoning",
+        "damageFormula": "3d10+7+1d8",
+        "damageType": "bludgeoning + fire",
         "description": "Ranged Attack Roll: +11, range 60/240 ft. Hit: 23 (3d10 + 7) Bludgeoning damage plus 4 (1d8) Fire damage, and the target is pushed up to 15 feet straight away from the giant and has Disadvantage on the next attack roll it makes before the end of its next turn."
       }
     ],
@@ -4264,8 +4264,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d8+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d8+4+1d8",
+        "damageType": "bludgeoning + lightning",
         "description": "Melee Attack Roll: +7, reach 5 ft. Hit: 13 (2d8 + 4) Bludgeoning damage plus 4 (1d8) Lightning damage."
       }
     ],
@@ -4316,8 +4316,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "2d12+6",
-        "damageType": "slashing",
+        "damageFormula": "2d12+6+2d8",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +9, reach 10 ft. Hit: 19 (2d12 + 6) Slashing damage plus 9 (2d8) Cold damage."
       },
       {
@@ -4326,8 +4326,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "2d10+6",
-        "damageType": "piercing",
+        "damageFormula": "2d10+6+2d6",
+        "damageType": "piercing + cold",
         "description": "Ranged Attack Roll: +9, range 150/600 ft. Hit: 17 (2d10 + 6) Piercing damage plus 7 (2d6) Cold damage, and the target’s Speed decreases by 10 feet until the end of its next turn."
       }
     ],
@@ -4528,8 +4528,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+2d8",
+        "damageType": "piercing + necrotic",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 9 (2d8) Necrotic damage."
       },
       {
@@ -4674,8 +4674,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d6+2",
-        "damageType": "piercing",
+        "damageFormula": "1d6+2+1d6",
+        "damageType": "piercing + necrotic",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage plus 3 (1d6) Necrotic damage."
       },
       {
@@ -5216,8 +5216,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d8+8",
-        "damageType": "slashing",
+        "damageFormula": "2d8+8+1d8",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +14, reach 10 ft. Hit: 17 (2d8 + 8) Slashing damage plus 4 (1d8) Fire damage."
       },
       {
@@ -5291,8 +5291,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "17",
-        "damageFormula": "2d8+10",
-        "damageType": "slashing",
+        "damageFormula": "2d8+10+2d8",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +17 to hit, reach 15 ft. Hit: 19 (2d8 + 10) Slashing damage plus 9 (2d8) Fire damage."
       },
       {
@@ -5453,8 +5453,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d10+2",
-        "damageType": "slashing",
+        "damageFormula": "1d10+2+1d6",
+        "damageType": "slashing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 7 (1d10 + 2) Slashing damage plus 3 (1d6) Poison damage."
       },
       {
@@ -5511,8 +5511,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d6+4",
-        "damageType": "slashing",
+        "damageFormula": "2d6+4+2d6",
+        "damageType": "slashing + poison",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 11 (2d6 + 4) Slashing damage plus 7 (2d6) Poison damage."
       },
       {
@@ -5569,8 +5569,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d8+6",
-        "damageType": "slashing",
+        "damageFormula": "2d8+6+2d6",
+        "damageType": "slashing + poison",
         "description": "Melee Attack Roll: +11, reach 10 ft. Hit: 15 (2d8 + 6) Slashing damage plus 7 (2d6) Poison damage."
       },
       {
@@ -5635,8 +5635,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "15",
-        "damageFormula": "2d8+8",
-        "damageType": "slashing",
+        "damageFormula": "2d8+8+3d6",
+        "damageType": "slashing + poison",
         "description": "Melee Attack Roll: +15, reach 15 ft. Hit: 17 (2d8 + 8) Slashing damage plus 10 (3d6) Poison damage."
       },
       {
@@ -5701,8 +5701,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d8+4",
-        "damageType": "slashing",
+        "damageFormula": "1d8+4+1d6",
+        "damageType": "slashing + poison",
         "description": "Melee Attack Roll: +6, reach 5 ft. Hit: 8 (1d8 + 4) Slashing damage plus 3 (1d6) Poison damage."
       },
       {
@@ -5846,8 +5846,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d6+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+3+1d4",
+        "damageType": "bludgeoning + psychic",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 6 (1d6 + 3) Bludgeoning damage plus 2 (1d4) Psychic damage."
       }
     ],
@@ -5888,8 +5888,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "8",
-        "damageFormula": "2d12+4",
-        "damageType": "piercing",
+        "damageFormula": "2d12+4+4d10",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +8, reach 10 ft. Hit: 17 (2d12 + 4) Piercing damage plus 22 (4d10) Poison damage."
       },
       {
@@ -6140,8 +6140,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+1d6",
+        "damageType": "piercing + fire",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 3 (1d6) Fire damage."
       },
       {
@@ -6198,8 +6198,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "1d4+4",
-        "damageType": "slashing",
+        "damageFormula": "1d4+4+2d8",
+        "damageType": "slashing + poison",
         "description": "Melee Attack Roll: +7, reach 5 ft. Hit: 6 (1d4 + 4) Slashing damage plus 9 (2d8) Poison damage."
       }
     ],
@@ -6351,8 +6351,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "damageFormula": "1d8+1",
-        "damageType": "piercing",
+        "damageFormula": "1d8+1+3d4",
+        "damageType": "piercing + poison",
         "description": "Ranged Attack Roll: +3, range 150/600 ft. Hit: 5 (1d8 + 1) Piercing damage plus 7 (3d4) Poison damage."
       }
     ],
@@ -6396,8 +6396,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "2d6+2",
-        "damageType": "slashing",
+        "damageFormula": "2d6+2+1d6",
+        "damageType": "slashing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 9 (2d6 + 2) Slashing damage plus 3 (1d6) Poison damage."
       },
       {
@@ -6406,8 +6406,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d8+2",
-        "damageType": "piercing",
+        "damageFormula": "1d8+2+2d4",
+        "damageType": "piercing + poison",
         "description": "Ranged Attack Roll: +4, range 150/600 ft. Hit: 6 (1d8 + 2) Piercing damage plus 5 (2d4) Poison damage."
       }
     ],
@@ -6493,8 +6493,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d8+6",
-        "damageType": "piercing",
+        "damageFormula": "2d8+6+2d8",
+        "damageType": "piercing + fire",
         "description": "Melee Attack Roll: +10, reach 10 ft. Hit: 15 (2d8 + 6) Piercing damage plus 9 (2d8) Fire damage."
       },
       {
@@ -6612,8 +6612,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d8+5",
-        "damageType": "piercing",
+        "damageFormula": "2d8+5+3d6",
+        "damageType": "piercing + cold",
         "description": "Melee or Ranged Attack Roll: +10, reach 5 ft. or range 30/120 ft. Hit: 14 (2d8 + 5) Piercing damage plus 10 (3d6) Cold damage. Until the end of its next turn, the target can’t take a Bonus Action or Reaction, its Speed decreases by 10 feet, and it can move or take one action on its turn, not both. Hit or Miss: The spear magically returns to the devil’s hand immediately after a ranged attack."
       },
       {
@@ -6622,8 +6622,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "3d6+5",
-        "damageType": "bludgeoning",
+        "damageFormula": "3d6+5+4d8",
+        "damageType": "bludgeoning + cold",
         "description": "Melee Attack Roll: +10, reach 10 ft. Hit: 15 (3d6 + 5) Bludgeoning damage plus 18 (4d8) Cold damage."
       },
       {
@@ -6672,8 +6672,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d6+3",
-        "damageType": "piercing",
+        "damageFormula": "1d6+3+2d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 6 (1d6 + 3) Piercing damage plus 7 (2d6) Poison damage."
       },
       {
@@ -6856,8 +6856,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "12",
-        "damageFormula": "3d8+7",
-        "damageType": "slashing",
+        "damageFormula": "3d8+7+3d6",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +12, reach 10 ft. Hit: 20 (3d8 + 7) Slashing damage plus 10 (3d6) Fire damage."
       },
       {
@@ -6928,8 +6928,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "2d6+3",
-        "damageType": "slashing",
+        "damageFormula": "2d6+3+1d8",
+        "damageType": "slashing + radiant",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 10 (2d6 + 3) Slashing damage plus 4 (1d8) Radiant damage."
       },
       {
@@ -6938,8 +6938,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "damageFormula": "2d10",
-        "damageType": "piercing",
+        "damageFormula": "2d10+1d8",
+        "damageType": "piercing + radiant",
         "description": "Ranged Attack Roll: +2, range 100/400 ft. Hit: 11 (2d10) Piercing damage plus 4 (1d8) Radiant damage."
       }
     ],
@@ -7104,8 +7104,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "slashing",
+        "damageFormula": "1d8+3+2d6",
+        "damageType": "slashing + psychic",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Slashing damage plus 7 (2d6) Psychic damage."
       },
       {
@@ -7471,8 +7471,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "1d10+5",
-        "damageType": "slashing",
+        "damageFormula": "1d10+5+2d6",
+        "damageType": "slashing + necrotic",
         "description": "Melee Attack Roll: +10, reach 5 ft. Hit: 10 (1d10 + 5) Slashing damage plus 7 (2d6) Necrotic damage."
       },
       {
@@ -7545,8 +7545,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d4+3",
-        "damageType": "piercing",
+        "damageFormula": "1d4+3+4d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +6, reach 5 ft. Hit: 5 (1d4 + 3) Piercing damage plus 14 (4d6) Poison damage."
       },
       {
@@ -7648,8 +7648,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "damageFormula": "1d4+1",
-        "damageType": "slashing",
+        "damageFormula": "1d4+1+1d4",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Slashing damage plus 2 (1d4) Cold damage."
       },
       {
@@ -7709,8 +7709,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "3",
-        "damageFormula": "1d4+1",
-        "damageType": "slashing",
+        "damageFormula": "1d4+1+1d6",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Slashing damage plus 3 (1d6) Fire damage."
       },
       {
@@ -7763,8 +7763,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "damageFormula": "1d4",
-        "damageType": "slashing",
+        "damageFormula": "1d4+1d4",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 2 (1d4) Slashing damage plus 2 (1d4) Fire damage."
       },
       {
@@ -7816,8 +7816,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "damageFormula": "1d6",
-        "damageType": "piercing",
+        "damageFormula": "1d6+1d4",
+        "damageType": "piercing + cold",
         "description": "Melee or Ranged Attack Roll: +2, reach 5 ft. or range 20/60 ft. Hit: 3 (1d6) Piercing damage plus 2 (1d4) Cold damage. If the target is a creature, its Speed decreases by 10 feet until the end of its next turn. Hit or Miss: The spear magically returns to the merfolk’s hand immediately after a ranged attack."
       }
     ],
@@ -7919,8 +7919,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+1d8",
+        "damageType": "piercing + acid",
         "description": "Melee Attack Roll: +5 (with Advantage if the target is Grappled by the mimic), reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage—or 12 (2d8 + 3) Piercing damage if the target is Grappled by the mimic—plus 4 (1d8) Acid damage."
       },
       {
@@ -7931,8 +7931,8 @@
         "attackBonusFormula": "5",
         "saveAbility": "str",
         "saveDcFormula": "13",
-        "damageFormula": "1d8+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d8+3+1d8",
+        "damageType": "bludgeoning + acid",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Bludgeoning damage plus 4 (1d8) Acid damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 13). Ability checks made to escape this grapple have Disadvantage."
       }
     ],
@@ -7971,8 +7971,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d12+4",
-        "damageType": "slashing",
+        "damageFormula": "1d12+4+3d6",
+        "damageType": "slashing + necrotic",
         "description": "Melee Attack Roll: +6, reach 10 ft. Hit: 10 (1d12 + 4) Slashing damage plus 10 (3d6) Necrotic damage."
       },
       {
@@ -8023,8 +8023,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d10+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d10+3+3d6",
+        "damageType": "bludgeoning + necrotic",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can’t regain Hit Points, its Hit Point maximum doesn’t return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
       },
       {
@@ -8079,8 +8079,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "9",
-        "damageFormula": "2d10+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d10+4+3d6",
+        "damageType": "bludgeoning + necrotic",
         "description": "Melee Attack Roll: +9, reach 5 ft. Hit: 15 (2d10 + 4) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can’t regain Hit Points, it gains no benefit from finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack."
       },
       {
@@ -8159,8 +8159,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d10+5",
-        "damageType": "slashing",
+        "damageFormula": "2d10+5+2d10",
+        "damageType": "slashing + force",
         "description": "Melee Attack Roll: +10, reach 10 ft. Hit: 16 (2d10 + 5) Slashing damage plus 11 (2d10) Force damage."
       },
       {
@@ -8275,8 +8275,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "2d8+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d8+4+3d6",
+        "damageType": "bludgeoning + fire",
         "description": "Melee Attack Roll: +6, reach 5 ft. Hit: 13 (2d8 + 4) Bludgeoning damage plus 10 (3d6) Fire damage."
       },
       {
@@ -8454,8 +8454,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "1d12+4",
-        "damageType": "slashing",
+        "damageFormula": "1d12+4+2d8",
+        "damageType": "slashing + necrotic",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 10 (1d12 + 4) Slashing damage plus 9 (2d8) Necrotic damage."
       },
       {
@@ -8627,8 +8627,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+4+2d4",
+        "damageType": "bludgeoning + radiant",
         "description": "Melee Attack Roll: +6, reach 5 ft. Hit: 7 (1d6 + 4) Bludgeoning damage plus 5 (2d4) Radiant damage."
       }
     ],
@@ -8669,8 +8669,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d10+3",
-        "damageType": "piercing",
+        "damageFormula": "1d10+3+2d8",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Piercing damage plus 9 (2d8) Poison damage. If this damage reduces the target to 0 Hit Points, the target becomes Stable, and it has the Poisoned condition for 1 hour. While Poisoned, the target also has the Paralyzed condition."
       }
     ],
@@ -8841,8 +8841,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "4d6+8",
-        "damageType": "force",
+        "damageFormula": "4d6+8+6d6",
+        "damageType": "force + fire",
         "description": "Melee Attack Roll: +14, reach 10 ft. Hit: 22 (4d6 + 8) Force damage plus 21 (6d6) Fire damage."
       },
       {
@@ -8901,8 +8901,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "12",
-        "damageFormula": "2d6+7",
-        "damageType": "slashing",
+        "damageFormula": "2d6+7+4d8",
+        "damageType": "slashing + radiant",
         "description": "Melee Attack Roll: +12, reach 10 ft. Hit: 14 (2d6 + 7) Slashing damage plus 18 (4d8) Radiant damage."
       },
       {
@@ -8961,8 +8961,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d6+2",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+2+1d4",
+        "damageType": "bludgeoning + radiant",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Bludgeoning damage plus 2 (1d4) Radiant damage."
       },
       {
@@ -9020,8 +9020,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d6+3",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+3+2d4",
+        "damageType": "bludgeoning + radiant",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 6 (1d6 + 3) Bludgeoning damage plus 5 (2d4) Radiant damage."
       },
       {
@@ -9147,8 +9147,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d6+9",
-        "damageType": "piercing",
+        "damageFormula": "2d6+9+10d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +14, reach 10 ft. Hit: 16 (2d6 + 9) Piercing damage plus 35 (10d6) Poison damage."
       }
     ],
@@ -9259,8 +9259,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d6+5",
-        "damageType": "slashing",
+        "damageFormula": "2d6+5+3d12",
+        "damageType": "slashing + necrotic",
         "description": "Melee Attack Roll: +10, reach 5 ft. Hit: 12 (2d6 + 5) Slashing damage plus 19 (3d12) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target gains no benefit from finishing a Short or Long Rest."
       },
       {
@@ -9325,8 +9325,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d10+4",
-        "damageType": "slashing",
+        "damageFormula": "1d10+4+1d6",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +6, reach 5 ft. Hit: 9 (1d10 + 4) Slashing damage plus 3 (1d6) Fire damage."
       },
       {
@@ -9380,8 +9380,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d6+6",
-        "damageType": "slashing",
+        "damageFormula": "2d6+6+1d6",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +10, reach 10 ft. Hit: 13 (2d6 + 6) Slashing damage plus 3 (1d6) Fire damage."
       },
       {
@@ -9435,8 +9435,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "1d10+8",
-        "damageType": "slashing",
+        "damageFormula": "1d10+8+2d4",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +14, reach 10 ft. Hit: 13 (1d10 + 8) Slashing damage plus 5 (2d4) Fire damage."
       },
       {
@@ -9500,8 +9500,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "17",
-        "damageFormula": "2d8+10",
-        "damageType": "slashing",
+        "damageFormula": "2d8+10+3d6",
+        "damageType": "slashing + fire",
         "description": "Melee Attack Roll: +17, reach 15 ft. Hit: 19 (2d8 + 10) Slashing damage plus 10 (3d6) Fire damage."
       },
       {
@@ -9560,8 +9560,8 @@
         "attackBonusFormula": "11",
         "saveAbility": "str",
         "saveDcFormula": "17",
-        "damageFormula": "2d10+7",
-        "damageType": "piercing",
+        "damageFormula": "2d10+7+4d6",
+        "damageType": "piercing + fire",
         "description": "Melee Attack Roll: +11, reach 10 ft. Hit: 18 (2d10 + 7) Piercing damage plus 14 (4d6) Fire damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 17), and it has the Restrained condition until the grapple ends."
       }
     ],
@@ -9835,8 +9835,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d8+4",
-        "damageType": "piercing",
+        "damageFormula": "2d8+4+2d6",
+        "damageType": "piercing + fire",
         "description": "Melee or Ranged Attack Roll: +7, reach 5 ft. or range 20/60 ft. Hit: 13 (2d8 + 4) Piercing damage plus 7 (2d6) Fire damage. Hit or Miss: The spear magically returns to the salamander’s hand immediately after a ranged attack."
       },
       {
@@ -10104,8 +10104,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "1d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d6+4+2d4",
+        "damageType": "bludgeoning + lightning",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 7 (1d6 + 4) Bludgeoning damage plus 5 (2d4) Lightning damage. If the target is a Medium or smaller creature, the shambling mound pulls the target 5 feet straight toward itself."
       },
       {
@@ -10165,8 +10165,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d6+4+2d6",
+        "damageType": "bludgeoning + force",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 11 (2d6 + 4) Bludgeoning damage plus 7 (2d6) Force damage."
       }
     ],
@@ -10342,8 +10342,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "13",
-        "damageFormula": "2d8+8",
-        "damageType": "slashing",
+        "damageFormula": "2d8+8+1d8",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +13, reach 10 ft. Hit: 17 (2d8 + 8) Slashing damage plus 4 (1d8) Cold damage."
       },
       {
@@ -10416,8 +10416,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "17",
-        "damageFormula": "2d8+10",
-        "damageType": "slashing",
+        "damageFormula": "2d8+10+2d8",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +17, reach 15 ft. Hit: 19 (2d8 + 10) Slashing damage plus 9 (2d8) Cold damage."
       },
       {
@@ -10627,8 +10627,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "15",
-        "damageFormula": "4d6+8",
-        "damageType": "slashing",
+        "damageFormula": "4d6+8+8d8",
+        "damageType": "slashing + radiant",
         "description": "Melee or Ranged Attack Roll: +15, reach 10 ft. or range 120 ft. Hit: 22 (4d6 + 8) Slashing damage plus 36 (8d8) Radiant damage. Hit or Miss: The sword magically returns to the solar’s hand or hovers within 5 feet of the solar immediately after a ranged attack."
       },
       {
@@ -10740,8 +10740,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d4+3",
-        "damageType": "slashing",
+        "damageFormula": "1d4+3+2d6",
+        "damageType": "slashing + radiant",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 5 (1d4 + 3) Slashing damage plus 7 (2d6) Radiant damage."
       }
     ],
@@ -10952,8 +10952,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "1d6+4",
-        "damageType": "piercing",
+        "damageFormula": "1d6+4+4d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 7 (1d6 + 4) Piercing damage plus 14 (4d6) Poison damage."
       },
       {
@@ -11070,8 +11070,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d6+2",
-        "damageType": "piercing",
+        "damageFormula": "1d6+2+2d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage plus 7 (2d6) Poison damage."
       },
       {
@@ -11080,8 +11080,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d6+2",
-        "damageType": "piercing",
+        "damageFormula": "1d6+2+2d6",
+        "damageType": "piercing + poison",
         "description": "Ranged Attack Roll: +4, range 30/120 ft. Hit: 5 (1d6 + 2) Piercing damage plus 7 (2d6) Poison damage."
       }
     ],
@@ -11209,8 +11209,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "10",
-        "damageFormula": "2d8+6",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d8+6+2d8",
+        "damageType": "bludgeoning + force",
         "description": "Melee Attack Roll: +10, reach 5 ft. Hit: 15 (2d8 + 6) Bludgeoning damage plus 9 (2d8) Force damage."
       },
       {
@@ -11268,8 +11268,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "4d6+9",
-        "damageType": "slashing",
+        "damageFormula": "4d6+9+3d8",
+        "damageType": "slashing + lightning",
         "description": "Melee Attack Roll: +14, reach 10 ft. Hit: 23 (4d6 + 9) Slashing damage plus 13 (3d8) Lightning damage."
       },
       {
@@ -11822,8 +11822,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d4+3",
-        "damageType": "piercing",
+        "damageFormula": "1d4+3+3d4",
+        "damageType": "piercing + necrotic",
         "description": "Melee or Ranged Attack Roll: +5, reach 5 ft. or range 20/60 ft. Hit: 5 (1d4 + 3) Piercing damage plus 7 (3d4) Necrotic damage. If the target is reduced to 0 Hit Points by this attack, the target becomes Stable but has the Poisoned condition for 1 hour. While it has the Poisoned condition, the target has the Paralyzed condition."
       }
     ],
@@ -11936,8 +11936,8 @@
         "attackBonusFormula": "9",
         "saveAbility": "str",
         "saveDcFormula": "14",
-        "damageFormula": "1d8+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "1d8+4+2d6",
+        "damageType": "bludgeoning + necrotic",
         "description": "Melee Attack Roll: +9, reach 5 ft. Hit: 8 (1d8 + 4) Bludgeoning damage plus 7 (2d6) Necrotic damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 14) from one of two hands."
       },
       {
@@ -12085,8 +12085,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "2d6+3",
-        "damageType": "piercing",
+        "damageFormula": "2d6+3+3d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +6, reach 5 ft. Hit: 10 (2d6 + 3) Piercing damage plus 10 (3d6) Poison damage."
       },
       {
@@ -13150,8 +13150,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d8+2",
-        "damageType": "slashing",
+        "damageFormula": "1d8+2+1d4",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Slashing damage plus 2 (1d4) Cold damage."
       },
       {
@@ -13208,8 +13208,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d4+4",
-        "damageType": "slashing",
+        "damageFormula": "2d4+4+1d4",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 9 (2d4 + 4) Slashing damage plus 2 (1d4) Cold damage."
       },
       {
@@ -13266,8 +13266,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "11",
-        "damageFormula": "2d6+6",
-        "damageType": "slashing",
+        "damageFormula": "2d6+6+1d8",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +11, reach 10 ft. Hit: 13 (2d6 + 6) Slashing damage plus 4 (1d8) Cold damage."
       },
       {
@@ -13325,8 +13325,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "14",
-        "damageFormula": "2d8+8",
-        "damageType": "slashing",
+        "damageFormula": "2d8+8+2d6",
+        "damageType": "slashing + cold",
         "description": "Melee Attack Roll: +14, reach 15 ft. Hit: 17 (2d8 + 8) Slashing damage plus 7 (2d6) Cold damage."
       },
       {
@@ -13384,8 +13384,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d8+2",
-        "damageType": "slashing",
+        "damageFormula": "1d8+2+1d8",
+        "damageType": "slashing + necrotic",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Slashing damage plus 4 (1d8) Necrotic damage."
       },
       {
@@ -13394,8 +13394,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d8+2",
-        "damageType": "piercing",
+        "damageFormula": "1d8+2+1d8",
+        "damageType": "piercing + necrotic",
         "description": "Ranged Attack Roll: +4, range 150/600 ft. Hit: 6 (1d8 + 2) Piercing damage plus 4 (1d8) Necrotic damage."
       },
       {
@@ -13657,8 +13657,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "7",
-        "damageFormula": "2d6+4",
-        "damageType": "piercing",
+        "damageFormula": "2d6+4+7d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +7, reach 10 ft. Hit: 11 (2d6 + 4) Piercing damage plus 24 (7d6) Poison damage, and the target has the Poisoned condition until the start of the wyvern’s next turn."
       }
     ],
@@ -14714,8 +14714,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "2d4",
-        "damageType": "poison",
+        "damageFormula": "1+2d4",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage plus 5 (2d4) Poison damage."
       }
     ],
@@ -15146,8 +15146,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d4+3",
-        "damageType": "slashing",
+        "damageFormula": "1d4+3+1d6",
+        "damageType": "slashing + radiant",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 5 (1d4 + 3) Slashing damage plus 3 (1d6) Radiant damage."
       }
     ],
@@ -15184,8 +15184,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "2d6+4",
-        "damageType": "bludgeoning",
+        "damageFormula": "2d6+4+2d4",
+        "damageType": "bludgeoning + radiant",
         "description": "Melee Attack Roll: +6, reach 10 ft. Hit: 11 (2d6 + 4) Bludgeoning damage plus 5 (2d4) Radiant damage. If the target is a Huge or smaller creature and the elk moved 20+ feet straight toward it immediately before the hit, the target takes an extra 5 (2d4) Bludgeoning damage and has the Prone condition."
       }
     ],
@@ -15565,8 +15565,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+2d10",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 11 (2d10) Poison damage."
       }
     ],
@@ -15683,8 +15683,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d8+3",
-        "damageType": "piercing",
+        "damageFormula": "1d8+3+2d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 7 (2d6) Poison damage."
       },
       {
@@ -15733,8 +15733,8 @@
         "attackBonusFormula": "4",
         "saveAbility": "str",
         "saveDcFormula": "12",
-        "damageFormula": "1d6+2",
-        "damageType": "piercing",
+        "damageFormula": "1d6+2+2d4",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage plus 5 (2d4) Poison damage. If the target is a Medium or smaller creature, it has the Grappled condition (escape DC 12)."
       },
       {
@@ -15781,8 +15781,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d4+4",
-        "damageType": "piercing",
+        "damageFormula": "1d4+4+1d8",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +6, reach 10 ft. Hit: 6 (1d4 + 4) Piercing damage plus 4 (1d8) Poison damage."
       }
     ],
@@ -15856,8 +15856,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d6+2",
-        "damageType": "piercing",
+        "damageFormula": "1d6+2+2d4",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage plus 5 (2d4) Poison damage."
       }
     ],
@@ -15929,8 +15929,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "5",
-        "damageFormula": "1d4+3",
-        "damageType": "piercing",
+        "damageFormula": "1d4+3+2d4",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +5, reach 5 ft. Hit: 5 (1d4 + 3) Piercing damage plus 5 (2d4) Poison damage."
       }
     ],
@@ -16935,8 +16935,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "2",
-        "damageFormula": "1d6",
-        "damageType": "poison",
+        "damageFormula": "1+1d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +2, reach 5 ft. Hit: 1 Piercing damage plus 3 (1d6) Poison damage."
       }
     ],
@@ -17005,8 +17005,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d4",
-        "damageType": "poison",
+        "damageFormula": "1+1d4",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 1 Piercing damage plus 2 (1d4) Poison damage."
       }
     ],
@@ -17265,8 +17265,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "6",
-        "damageFormula": "1d8+4",
-        "damageType": "piercing",
+        "damageFormula": "1d8+4+3d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +6, reach 5 ft. Hit: 8 (1d8 + 4) Piercing damage—or 6 (1d4 + 4) Piercing damage if the swarm is Bloodied—plus 10 (3d6) Poison damage."
       }
     ],
@@ -17438,8 +17438,8 @@
         "type": "attack",
         "actionEconomy": "action",
         "attackBonusFormula": "4",
-        "damageFormula": "1d4+2",
-        "damageType": "piercing",
+        "damageFormula": "1d4+2+1d6",
+        "damageType": "piercing + poison",
         "description": "Melee Attack Roll: +4, reach 5 ft. Hit: 4 (1d4 + 2) Piercing damage plus 3 (1d6) Poison damage."
       }
     ],

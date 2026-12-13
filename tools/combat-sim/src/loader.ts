@@ -16,7 +16,7 @@ export function needMonsters(names: readonly string[]): void {
 }
 
 /**
- * The JSON monsters carry one damage type each and win over their hand-made twins, so mixed damage is fought through a
+ * The JSON Imp's sting is piercing only (its poison needs a save) and wins over the hand-made twin, so that mix is fought through a
  * renamed copy of the hand-made Imp (piercing + poison).
  */
 const MIXED = 'Mixed Imp';

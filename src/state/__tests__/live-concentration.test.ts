@@ -154,6 +154,23 @@ describe('the DM side', () => {
   });
 });
 
+describe('death saves at the table', () => {
+  it('reads only a well formed count', () => {
+    const hit = { type: 'death_hit', senderId: 'dm', to: 'seat', combatantId: 'pc', failures: 2 };
+    expect(parseLiveTableMessage(hit)).toMatchObject({ failures: 2 });
+    for (const failures of [0, 4, 1.5, '1']) expect(parseLiveTableMessage({ ...hit, failures })).toBeNull();
+  });
+
+  it('the DM tells only the player whose character was hit at 0 HP', async () => {
+    const { h, id, ann, bob } = await hostTable();
+    await step(() => h.result.current.adjustCombatantHp(id, -100));
+    expect(of(ann, 'death_hit')).toHaveLength(0);
+    await step(() => h.result.current.adjustCombatantHp(id, -5));
+    expect(of(ann, 'death_hit')).toEqual([expect.objectContaining({ combatantId: id, failures: 1 })]);
+    expect(of(bob, 'death_hit')).toHaveLength(0);
+  });
+});
+
 describe('the player side', () => {
   async function playerTable() {
     const net = new FakeNetwork();
@@ -225,5 +242,15 @@ describe('the player side', () => {
     await sync(0);
     expect(h.result.current.pendingConcDc).toBeNull();
     expect(concentrating(h, id)).toBe(false);
+  });
+
+  it('adds the failures the DM sends, and starts over when healed', async () => {
+    const { h, id, dm, sync } = await playerTable();
+    await sync(0);
+    const to = dm.session.holderOfToken(id)!;
+    await step(() => dm.session.sendTo(to, { type: 'death_hit', senderId: dm.session.senderId, to, combatantId: id, failures: 2 }));
+    expect(h.result.current.rawChar.deathSaves.failures).toBe(2);
+    await sync(7);
+    expect(h.result.current.rawChar.deathSaves).toEqual({ successes: 0, failures: 0 });
   });
 });

@@ -30,16 +30,40 @@ export interface HpChange {
 
 const NO_DEATH_SAVES = { successes: 0, failures: 0 };
 
+/**
+ * Death save failures a hit gives: one at 0 hit points (two from a critical hit), and all three when the damage left
+ * over at 0 is at least the hit point maximum.
+ */
+export function deathFailuresFrom(hp: HpSheet['hp'], damage: number, crit = false): number {
+  const through = damage - hp.temp;
+  if (through <= 0 || hp.max <= 0) return 0;
+  if (through - hp.current >= hp.max) return 3;
+  return hp.current > 0 ? 0 : crit ? 2 : 1;
+}
+
+/** Damage also ends being stable: the count starts again. */
+export function addDeathFailures(saves: HpSheet['deathSaves'], count: number): HpSheet['deathSaves'] {
+  if (count <= 0 || saves.failures >= 3) return saves;
+  const from = saves.successes >= 3 ? NO_DEATH_SAVES : saves;
+  return { successes: from.successes, failures: Math.min(3, from.failures + count) };
+}
+
+/** The log line for it. */
+export function deathFailureLine(name: string, count: number, total?: number): string {
+  if (count >= 3 || (total ?? 0) >= 3) return `${name} is dead (${count >= 3 ? 'massive damage' : 'third failed death save'}).`;
+  return `${name} was hit at 0 HP: ${count} failed death save${count === 1 ? '' : 's'}${total === undefined ? '' : ` (${total}/3)`}.`;
+}
+
 function damageOwn(hp: HpSheet['hp'], damage: number): HpSheet['hp'] {
   const absorbed = Math.min(hp.temp, damage);
   return { ...hp, temp: hp.temp - absorbed, current: Math.max(0, hp.current - (damage - absorbed)) };
 }
 
-export function applyHpDelta(sheet: HpSheet, delta: number): HpChange {
+export function applyHpDelta(sheet: HpSheet, delta: number, crit = false): HpChange {
   const beast = sheet.wildShapeForm;
   if (!beast) {
     const hp = delta < 0 ? damageOwn(sheet.hp, -delta) : { ...sheet.hp, current: Math.min(sheet.hp.max, sheet.hp.current + delta) };
-    return { sheet: { hp, wildShapeForm: sheet.wildShapeForm, deathSaves: hp.current > 0 ? { ...NO_DEATH_SAVES } : sheet.deathSaves } };
+    return { sheet: { hp, wildShapeForm: sheet.wildShapeForm, deathSaves: hp.current > 0 ? { ...NO_DEATH_SAVES } : addDeathFailures(sheet.deathSaves, delta < 0 ? deathFailuresFrom(sheet.hp, -delta, crit) : 0) } };
   }
 
   const shape = { beastName: beast.name, amount: Math.abs(delta), beastMaxHp: beast.hp.max };
@@ -60,7 +84,7 @@ export function applyHpDelta(sheet: HpSheet, delta: number): HpChange {
     sheet: {
       hp,
       wildShapeForm: reverted ? null : { ...beast, hp: { ...beast.hp, current: nextBeastHp } },
-      deathSaves: reverted && hp.current > 0 ? { ...NO_DEATH_SAVES } : sheet.deathSaves,
+      deathSaves: reverted && hp.current > 0 ? { ...NO_DEATH_SAVES } : addDeathFailures(sheet.deathSaves, reverted ? deathFailuresFrom(sheet.hp, leftover, crit) : 0),
     },
     shape: { ...shape, kind: 'damage', nextBeastHp, reverted, leftover },
   };

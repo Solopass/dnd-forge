@@ -116,11 +116,31 @@ export function getCombatantsInAoe(
   });
 }
 
+/** The range an entry states for itself; undefined when the text names none. */
+function statedRange(text: string | undefined): { normalFeet: number; longFeet?: number } | undefined {
+  if (!text) return undefined;
+  if (/^\s*(self|sight|unlimited|special)\b/i.test(text)) return { normalFeet: Number.POSITIVE_INFINITY };
+  if (/^\s*touch\b/i.test(text)) return { normalFeet: 5 };
+  const pair = /(\d+)\s*\/\s*(\d+)/.exec(text);
+  if (pair) return { normalFeet: Math.max(5, Number(pair[1])), longFeet: Math.max(5, Number(pair[2])) };
+  const miles = /(\d+)\s*miles?\b/i.exec(text);
+  if (miles) return { normalFeet: Number(miles[1]) * 5280 };
+  const feet = /(\d+)\s*(?:ft\.?|feet|foot)/i.exec(text);
+  return feet ? { normalFeet: Math.max(5, Number(feet[1])) } : undefined;
+}
+
 export function parseAttackRangeFeet(act: {
   name?: string;
   description?: string;
   range?: string;
+  /** From the entry's own data (`attackRangeOf`): it comes before anything read out of the description. */
+  attackRange?: string;
 }): { normalFeet: number; longFeet?: number } {
+  const stated = statedRange(act.attackRange);
+  if (stated) return stated;
+  // "reach 5 ft. or range 120 ft.": the longer one
+  const either = /reach\s*\d+\s*(?:ft\.?|feet)?,?\s*or\s*range\s*(\d+(?:\s*\/\s*\d+)?\s*(?:ft\.?|feet))/i.exec(act.description ?? '');
+  if (either) return statedRange(either[1]) ?? { normalFeet: 5 };
   const rangeStr = act.range ?? '';
   const descStr = act.description ?? '';
   if (/\bself\b/i.test(rangeStr)) {
@@ -223,7 +243,7 @@ export function computeRangeAndCover(
   attacker: Pick<CombatantNode, 'x' | 'y' | 'size'>,
   target: Pick<CombatantNode, 'x' | 'y' | 'size'>,
   encounter: CombatEncounterState,
-  activity?: { name?: string; description?: string; range?: string }
+  activity?: { name?: string; description?: string; range?: string; attackRange?: string }
 ): RangeAndCoverInfo {
   const gridFeet = encounter.map?.gridFeet ?? 5;
   const distanceFeet = measureGridDistanceFeet(attacker, target, gridFeet);
@@ -332,4 +352,18 @@ export function computeDragMovementAndOa(
     overBudget: moveCostFeet > maxSpeedFeet,
     oaThreats,
   };
+}
+
+/** "Out of range (65 ft > 60 ft)" when the target is too far for the activity; undefined when in range or not on the map. */
+export function outOfRange(
+  attacker: CombatantNode | undefined,
+  target: CombatantNode,
+  activity: { name?: string; description?: string; attackRange?: string },
+  gridFeet = 5
+): string | undefined {
+  if (!attacker || attacker.x === undefined || attacker.y === undefined || target.x === undefined || target.y === undefined) return undefined;
+  const spec = parseAttackRangeFeet(activity);
+  const max = spec.longFeet ?? spec.normalFeet;
+  const dist = measureGridDistanceFeet(attacker, target, gridFeet);
+  return dist > max ? `Out of range (${dist} ft > ${max} ft)` : undefined;
 }

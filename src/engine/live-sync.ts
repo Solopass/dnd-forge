@@ -173,6 +173,8 @@ export type LiveTableMessageBody =
       ac: number;
       conditions: string[];
       initiative?: number;
+      /** The Shield spell is up on their sheet. */
+      shielded?: boolean;
     }
   | {
       type: 'character_share';
@@ -254,6 +256,14 @@ export type LiveTableMessageBody =
       to: string;
       combatantId: string;
       dc: number;
+    }
+  | {
+      /** Host only, to one seat: your character was hit at 0 HP (or killed outright); add this many death save failures (1 to 3). */
+      type: 'death_hit';
+      senderId: string;
+      to: string;
+      combatantId: string;
+      failures: number;
     }
   | {
       /** Host only, to one seat: the DM settled that check (`passed: false` ends the concentration). */
@@ -851,7 +861,7 @@ export class LiveTableSession {
       if (peer) peer.claimedTokenId = msg.combatantId;
     }
     if (msg.type === 'conc_result' && this.role !== 'host') return;
-    if ((msg.type === 'conc_check' || msg.type === 'conc_settled') && !this.aiMessageIsForMe(msg.to, linkId !== undefined)) return;
+    if ((msg.type === 'conc_check' || msg.type === 'conc_settled' || msg.type === 'death_hit') && !this.aiMessageIsForMe(msg.to, linkId !== undefined)) return;
 
     // a whisper is only ever handed to the browser it is addressed to (BroadcastChannel rooms deliver everything to every tab)
     if (msg.type === 'whisper' && !whisperIsForMe(msg.to, { isHost: this.role === 'host', ids: [this.playerId, this.senderId] })) return;

@@ -373,6 +373,26 @@ export function advanceTurn(
   };
 }
 
+/** A monster or summon at 0 HP has no turn any more (one that regenerates still does). Characters and NPCs may be saved. */
+export function isDefeated(c: CombatantNode): boolean {
+  return (c.kind === 'monster' || c.kind === 'summon') && c.hp.current <= 0 && !(c.actions ?? []).some((a) => /regenerat/i.test(`${a.name} ${a.description ?? ''}`));
+}
+
+/** The next turn of someone who is still in the fight. The turns passed over still end and start effects. */
+export function advanceToNextTurn(state: CombatEncounterState): CombatEncounterState {
+  let next = advanceTurn(state);
+  if (next.combatants.every(isDefeated)) return next;
+  const silent = new Set<CombatEncounterState['log'][number]>();
+  for (let i = next.combatants.length; i > 0; i--) {
+    const active = next.combatants[next.activeTurnIndex];
+    if (!active || !isDefeated(active)) break;
+    const started = next.log[next.log.length - 1];
+    if (started) silent.add(started);
+    next = advanceTurn(next);
+  }
+  return silent.size > 0 ? { ...next, log: next.log.filter((l) => !silent.has(l)) } : next;
+}
+
 /** "Goblin (Disadvantage: Poisoned)" for each combatant `rollAllInitiativeOrder` rolls with a cause; hidden ones are left out, since players read this line. */
 export function initiativeModeNotes(
   combatants: readonly CombatantNode[],

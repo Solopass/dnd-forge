@@ -41,18 +41,18 @@ export function rollModeNotes(causes: ModeCauses, finalMode: RollMode): string[]
 }
 
 /**
- * The mode after one more cause is added to a roll that already has some (cover or long range: one extra disadvantage).
+ * The mode after more causes are added to a roll that already has some (the target's conditions, cover, long range).
  * Any advantage plus any disadvantage is a normal roll, however many of each. With no causes named (a mode that came
  * without them) the mode itself counts as one cause.
  */
-export function modeWithExtraDisadvantage(causes: ModeCauses, currentMode: RollMode): RollMode {
+export function modeWithExtraCauses(causes: ModeCauses, currentMode: RollMode, extra: ModeCauses): RollMode {
   let adv = causes.advantage.length;
   let dis = causes.disadvantage.length;
   if (adv + dis === 0) {
     if (currentMode === 'advantage') adv = 1;
     if (currentMode === 'disadvantage') dis = 1;
   }
-  return resolveRollMode(adv, dis + 1);
+  return resolveRollMode(adv + extra.advantage.length, dis + extra.disadvantage.length);
 }
 
 /** Shortcut for the common case: the sources a roll counted plus its final mode. */

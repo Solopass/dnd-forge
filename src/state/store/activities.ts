@@ -12,6 +12,9 @@ import { doubleDiceForCrit, evaluateDiceExpression, isRollableExpression } from 
 import { planActivityRoll, rollActivity, type ActivityRollResult } from '../../engine/activity-roll';
 import { LEGACY_RIDER_BUFFS, activeRiderIds, builtinResolvedById, ridersFor, spendDice } from '../../engine/class-riders';
 import { dropConcentrationForCombatant, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
+import { describeSpellEffect, endSpellEffects, spellEffectOf } from '../../engine/spell-effects';
+import { outOfRange } from '../../engine/vtt-aoe';
+import { isMagicMissile } from '../../engine/auto-hit';
 import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
@@ -182,6 +185,10 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           deps.targetSaveCombatants(combatantName, targetIds, act);
           return;
         }
+        if (act.damageFormula && (act.autoHit || isMagicMissile(act.name))) {
+          deps.targetAutoCombatants(combatantName, targetIds, act);
+          return;
+        }
       }
 
       const vis = rollVisibility(node);
@@ -257,6 +264,18 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
 
   const triggerActivity = useCallback(
     (activity: ResolvedActivity, slotLevelOverride?: number, asRitual = false, targetIds: string[] = []) => {
+      // everyone chosen is too far away: say so before a slot or the action is spent
+      const enc = core.encounterRef.current ?? encounter;
+      const me = enc.combatants.find((c) => c.id === rawChar.id) ?? enc.combatants.find((c) => c.name === rawChar.name);
+      if (targetIds.length > 0 && (activity.computedAttackBonus !== null || (activity.autoHit && activity.attackRange))) {
+        const chosen = enc.combatants.filter((c) => targetIds.includes(c.id));
+        const far = chosen.map((t) => outOfRange(me, t, activity, enc.map?.gridFeet ?? 5));
+        if (chosen.length > 0 && far.every(Boolean)) {
+          chosen.forEach((t, i) => appendLog(`${rawChar.name} → ${t.name} (${activity.name}): ${far[i]}. Nothing was spent.`, 'warn'));
+          core.pushToast(`${activity.name}: out of range. Nothing was spent.`, 'warn');
+          return;
+        }
+      }
       // Wild Shape needs a beast: the charge is spent when a form is picked (Wild Shape button in Vitals),
       // not by this button, which used to spend it and change nothing.
       if (activity.resourceCost?.poolId === 'auto_class_wild_shape' && !activity.computedDamage && activity.computedAttackBonus === null) {
@@ -356,6 +375,20 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
               : c
           ),
         }));
+      }
+
+      // Casting switches the spell's effect on (Shield of Faith, Mage Armor) when it is on the caster, and a new
+      // concentration spell ends the effect of the one before.
+      const cast = rawChar.items.find((i) => i.id === activity.parentItemId && i.category === 'spell');
+      const effect = cast ? spellEffectOf(cast) : undefined;
+      const onSelf = targetIds.length === 0 || /^\s*self/i.test(cast?.range ?? '') || targetIds.includes(me?.id ?? rawChar.id);
+      const switchOn = Boolean(cast && effect && onSelf);
+      if (switchOn || activity.concentration) {
+        persistCharacter((prev) => {
+          const items = activity.concentration ? endSpellEffects(prev.items, 'concentration') : prev.items;
+          return { ...prev, items: switchOn ? items.map((i) => (i.category === 'spell' && i.name === cast?.name ? { ...i, effectActive: true } : i)) : items };
+        });
+        if (cast && effect && switchOn) appendLog(`${cast.name} effect on (${describeSpellEffect(effect)}).`, 'info');
       }
 
       const hasTargets = targetIds.length > 0;

@@ -19,7 +19,7 @@ import {
   type Scenario,
 } from '../auto-dm';
 import { AUTO_DM_SCENARIOS, findScenario } from '../auto-dm-scenarios';
-import { advanceTurn, sortInitiativeOrder } from '../combat-machine';
+import { advanceToNextTurn, sortInitiativeOrder } from '../combat-machine';
 import { createSeededRng } from '../encounter-math';
 import type { CombatEncounterState, CombatantNode } from '../../types/combat';
 import type { Activity } from '../../types/compendium';
@@ -370,7 +370,7 @@ function playScenario(sc: Scenario, opts: { sabotage?: 'extra_damage' } = {}) {
       }
       case 'advance': {
         const before = world;
-        world = advanceTurn(world, () => 3);
+        world = advanceToNextTurn(world);
         note(before, world, { type: 'advance' });
         state = reduceAutoDm(state, { type: 'advanced' });
         break;

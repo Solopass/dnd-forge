@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
+import { addDeathFailures, deathFailureLine } from '../../engine/hp-change';
+import { endSpellEffects, shieldIsUp } from '../../engine/spell-effects';
 import { readLiveFragment } from '../../engine/live-signal';
 import { readAutoDmFragment } from '../../engine/auto-dm';
 import { buildIceServers, createWebRtcTransport } from '../../engine/live-transport';
@@ -124,6 +126,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     isApplyingRemoteRef.current = true;
     try {
       const remote = withOwnConcentration(received, core.claimedTokenId ?? restoredClaim);
+      const turnOf = (e: CombatEncounterState) => `${e.round}:${e.combatants[e.activeTurnIndex]?.id}`;
+      const newTurn = Boolean(remote.initiativeRolled) && turnOf(encounterRef.current) !== turnOf(remote);
       // the DM took this player's raging token off the map: the switch stays with the character
       const held = encounterRef.current.combatants.find((c) => c.id === core.claimedTokenId);
       if (held?.raging && !remote.combatants.some((c) => c.id === held.id)) core.setRagingSheets((prev) => ({ ...prev, [rawCharRef.current.id]: true }));
@@ -168,9 +172,15 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           const condChanged =
             prevChar.conditions.length !== matched.conditions.length ||
             prevChar.conditions.some((cond, idx) => matched.conditions[idx] !== cond);
-          if (!hpChanged && !condChanged) return prevChar;
+          // Shield lasts until their own turn starts; concentration is over at 0 HP
+          let items = newTurn && remote.combatants[remote.activeTurnIndex]?.id === matched.id ? endSpellEffects(prevChar.items, 'turn') : prevChar.items;
+          if (prevChar.hp.current > 0 && matched.hp.current <= 0) items = endSpellEffects(items, 'concentration');
+          if (!hpChanged && !condChanged) return items === prevChar.items ? prevChar : { ...prevChar, items };
           return {
             ...prevChar,
+            items,
+            // healed by the DM: the count starts over
+            ...(prevChar.hp.current <= 0 && matched.hp.current > 0 ? { deathSaves: { successes: 0, failures: 0 } } : {}),
             hp: { ...prevChar.hp, current: matched.hp.current, temp: matched.hp.temp },
             conditions: [...matched.conditions],
           };
@@ -191,7 +201,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       const ended = dropConcentrationForCombatant(dropConcentrationForCombatant(prev, combatantId, 'Failed concentration save'), characterId, 'Failed concentration save');
       return { ...ended, combatants: ended.combatants.map((c) => (c.id === combatantId ? { ...c, conditions: unmarked(c.conditions) } : c)) };
     });
-    const clean = (c: typeof rawChar) => ({ ...c, conditions: unmarked(c.conditions) });
+    const clean = (c: typeof rawChar) => ({ ...c, conditions: unmarked(c.conditions), items: endSpellEffects(c.items, 'concentration') });
     if (rawCharRef.current.id === characterId) core.persistCharacter(clean);
     else core.persistSavedCharacter(characterId, clean);
   };
@@ -357,7 +367,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           ...prev,
           combatants: prev.combatants.map((c) =>
             c.id === msg.characterId
-              ? { ...c, hp: msg.hp, ac: msg.ac, conditions: msg.conditions }
+              ? { ...c, hp: msg.hp, ac: msg.ac, conditions: msg.conditions, shielded: msg.shielded }
               : c
           ),
         };
@@ -499,6 +509,14 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       core.hostCheckRef.current.set(characterId, msg.combatantId);
       core.setPendingConcDc(msg.dc, characterId);
       appendLog(`Concentration Check required: DC ${msg.dc} CON save!`, 'warn');
+      return;
+    }
+
+    if (msg.type === 'death_hit' && role === 'player') {
+      if (msg.combatantId !== core.claimedTokenId) return;
+      const total = addDeathFailures(rawCharRef.current.deathSaves, msg.failures).failures;
+      core.persistCharacter((prev) => ({ ...prev, deathSaves: addDeathFailures(prev.deathSaves, msg.failures) }));
+      appendLog(deathFailureLine(rawCharRef.current.name, msg.failures, total), 'warn');
       return;
     }
 
@@ -1033,7 +1051,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         });
       }
     } else if (liveStatus.role === 'player') {
-      const digest = JSON.stringify({ id: rawChar.id, hp: rawChar.hp, ac: resolvedSheet.ac.final, cond: rawChar.conditions });
+      const digest = JSON.stringify({ id: rawChar.id, hp: rawChar.hp, ac: resolvedSheet.ac.final, cond: rawChar.conditions, shielded: shieldIsUp(rawChar.items) });
       if (digest !== lastBroadcastDigestRef.current) {
         lastBroadcastDigestRef.current = digest;
         session.broadcast({
@@ -1044,6 +1062,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           hp: rawChar.hp,
           ac: resolvedSheet.ac.final,
           conditions: rawChar.conditions,
+          ...(shieldIsUp(rawChar.items) ? { shielded: true } : {}),
         });
       }
     }

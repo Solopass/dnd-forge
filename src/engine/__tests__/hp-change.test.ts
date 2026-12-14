@@ -9,7 +9,9 @@ describe('one rule for damage and healing', () => {
   it('takes temporary hit points first and caps healing', () => {
     expect(applyHpDelta(own, -5).sheet.hp).toEqual({ current: 28, max: 40, temp: 0 });
     expect(applyHpDelta(own, 50).sheet.hp.current).toBe(40);
-    expect(applyHpDelta(own, -100).sheet).toMatchObject({ hp: { current: 0 }, deathSaves: { successes: 1, failures: 2 } });
+    expect(applyHpDelta(own, -50).sheet).toMatchObject({ hp: { current: 0 }, deathSaves: { successes: 1, failures: 2 } });
+    // what is left over at 0 is at least the maximum: dead at once
+    expect(applyHpDelta(own, -100).sheet).toMatchObject({ hp: { current: 0 }, deathSaves: { failures: 3 } });
   });
 
   it('gives a beast form the damage and the healing, and leaves the own HP alone', () => {

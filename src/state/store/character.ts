@@ -5,10 +5,10 @@ import { CompendiumEntity } from '../../types/compendium';
 import { AbilityKey, RecoveryTrigger, SkillKey } from '../../types/core';
 import { applyRestRecovery, createBlankCharacter } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
-import { applyHpDelta, shapeLine } from '../../engine/hp-change';
+import { applyHpDelta, deathFailureLine, deathFailuresFrom, shapeLine } from '../../engine/hp-change';
 import { resolveConditionRollMode } from '../../engine/conditions';
 import { explainRollMode } from '../../engine/roll-reasons';
-import { describeSpellEffect, spellEffectOf } from '../../engine/spell-effects';
+import { describeSpellEffect, endSpellEffects, spellEffectOf } from '../../engine/spell-effects';
 import { rollCardFromResult } from '../../engine/game-log';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
@@ -156,17 +156,18 @@ export function useCharacterActions(core: StoreCore) {
   );
 
   const adjustHp = useCallback(
-    (delta: number) => {
+    (delta: number, opts?: { crit?: boolean }) => {
       const prevChar = rawCharRef.current ?? rawChar;
       const curEnc = encounterRef.current ?? encounter;
       // one rule for every path (beast form first, then temporary HP): engine/hp-change.ts
-      const { sheet: after, shape } = applyHpDelta(prevChar, delta);
+      const { sheet: after, shape } = applyHpDelta(prevChar, delta, opts?.crit);
       const resolvedNextHp = after.hp;
       let nextChar: RawCharacterState = { ...prevChar, hp: after.hp, wildShapeForm: after.wildShapeForm, deathSaves: after.deathSaves };
 
       // at 0 HP concentration simply ends (no save), also for a sheet that has no token
       const fell = prevChar.hp.current > 0 && resolvedNextHp.current <= 0;
-      if (fell) nextChar = { ...nextChar, conditions: nextChar.conditions.filter((x) => x.toLowerCase() !== 'concentrating') };
+      if (fell) nextChar = { ...nextChar, items: endSpellEffects(nextChar.items, 'concentration'), conditions: nextChar.conditions.filter((x) => x.toLowerCase() !== 'concentrating') };
+      const failures = delta < 0 && prevChar.deathSaves.failures < 3 && !prevChar.wildShapeForm ? deathFailuresFrom(prevChar.hp, -delta, opts?.crit) : 0;
       const fallenSheets = fell ? [{ id: prevChar.id, name: prevChar.name }] : undefined;
       if (fell) core.setRage(false, prevChar.id);
       // the DM damaging a player's character: that player is asked too (nothing happens without a Live Table seat)
@@ -174,9 +175,11 @@ export function useCharacterActions(core: StoreCore) {
         const token = curEnc.combatants.find((c) => c.kind === 'pc' && (c.characterId ?? c.id) === prevChar.id);
         if (token && resolvedNextHp.current > 0) core.promptSeatConcentration(token.id, Math.max(10, Math.floor(-delta / 2)));
         else if (token) core.seatChecksRef.current.delete(token.id);
+        if (token) core.sendSeatDeathHit(token.id, failures);
       }
 
       persistCharacter(() => nextChar);
+      if (failures > 0) appendLog(deathFailureLine(prevChar.name, failures, after.deathSaves.failures), 'warn');
 
       if (shape) {
         if (shape.kind === 'heal') {
@@ -480,17 +483,18 @@ export function useCharacterActions(core: StoreCore) {
         ? [...prevChar.conditions, condition]
         : prevChar.conditions.filter((c) => c !== condition);
 
-      persistCharacter((prev) => ({
-        ...prev,
-        conditions: resolvedConditions,
-      }));
-
       const breaksConc =
         adding &&
         (condition === 'Incapacitated' ||
           condition === 'Paralyzed' ||
           condition === 'Stunned' ||
           condition === 'Unconscious');
+      persistCharacter((prev) => ({
+        ...prev,
+        conditions: resolvedConditions,
+        ...(breaksConc ? { items: endSpellEffects(prev.items, 'concentration') } : {}),
+      }));
+
       const hadConc = curEnc.activeEffects.some(
         (e) => e.sourceCombatantId === prevChar.id && e.isConcentration
       );

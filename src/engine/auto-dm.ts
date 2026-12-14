@@ -8,6 +8,7 @@
  * - `checkInvariants`: DM-side checks run before/after a step.
  * - `buildAutoDmReport`: the JSON the playtest loop reads.
  */
+import { isDefeated } from './combat-machine';
 import type { AmbientLight, CombatEncounterState, CombatantNode, TerrainCell } from '../types/combat';
 import type { Activity } from '../types/compendium';
 import type { Rng } from './dice';
@@ -416,8 +417,8 @@ export function nextAutoDmStep(state: AutoDmState): AutoDmStep {
   const k = turnKey(enc);
   const turn = state.turn && state.turn.key === k ? state.turn : null;
 
-  // scripted beats of this round run before anyone acts in it (at the top of the round)
-  if (enc.activeTurnIndex === 0 && !turn) {
+  // scripted beats of this round run before anyone acts in it (its first turn need not be index 0: the dead are passed over)
+  if (!turn) {
     for (let i = 0; i < sc.beats.length; i++) {
       const sb = sc.beats[i];
       if (!sb || sb.round !== enc.round) continue;
@@ -600,9 +601,12 @@ export function checkInvariants(before: CombatEncounterState, after: CombatEncou
     case 'advance': {
       const n = before.combatants.length;
       if (after.combatants.length !== n || n === 0) break; // summons expiring change the list; nothing to compare
-      const wrap = before.activeTurnIndex + 1 >= n;
-      const expectedIndex = wrap ? 0 : before.activeTurnIndex + 1;
-      const expectedRound = before.round + (wrap ? 1 : 0);
+      // the next one still in the fight: dead monsters are passed over (advanceToNextTurn)
+      let steps = 1;
+      while (steps < n && isDefeated(before.combatants[(before.activeTurnIndex + steps) % n]!)) steps += 1;
+      if (before.combatants.every(isDefeated)) steps = 1;
+      const expectedIndex = (before.activeTurnIndex + steps) % n;
+      const expectedRound = before.round + (before.activeTurnIndex + steps >= n ? 1 : 0);
       if (after.activeTurnIndex !== expectedIndex || after.round !== expectedRound) {
         out.push({
           invariant: 'turn_advanced_once',

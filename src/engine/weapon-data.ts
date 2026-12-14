@@ -1,4 +1,4 @@
-import type { WeaponData } from '../types/compendium';
+import type { CompendiumEntity, WeaponData } from '../types/compendium';
 import { WEAPON_PROPERTIES, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 
 /**
@@ -75,4 +75,15 @@ export function guessRangedWeapon(name: string, text: string): boolean {
       ` ${name.toLowerCase().replace(/[^a-z]+/g, ' ')} `.includes(` ${kw} `)
     )
   );
+}
+
+/** How far a spell or weapon reaches, from its own data: "120 feet", "reach 10 ft.", "reach 5 ft. or range 20/60 ft.". */
+export function attackRangeOf(item: Pick<CompendiumEntity, 'category' | 'range' | 'weapon'>): string | undefined {
+  if (item.category === 'spell') return item.range;
+  const w = item.weapon;
+  if (!w) return undefined;
+  const reach = `reach ${w.properties.includes('reach') ? 10 : 5} ft.`;
+  if (!w.range) return w.ranged ? undefined : reach;
+  const range = `range ${w.range.normal}/${w.range.long} ft.`;
+  return w.ranged ? range : `${reach} or ${range}`;
 }

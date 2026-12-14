@@ -1,3 +1,5 @@
+import { normalizeEntityName } from './compendium-dedupe';
+
 /**
  * Activities that hit without an attack roll or a save (Magic Missile). No rule over the data separates them from
  * riders, healing pools and weather, so they are marked: `autoHit: true` on the activity.
@@ -45,4 +47,14 @@ export function splitAutoHit(formula: string, targets: number, roll: (expr: stri
   const total = Math.max(0, roll(formula));
   shares.forEach((s, i) => (s.damage = Math.floor(total / targets) + (i < total % targets ? 1 : 0)));
   return shares;
+}
+
+/** A spell called Magic Missile from any pack (Free5e included) follows the same rule, marked or not. */
+export function isAutoHitItem(item: { id: string; name: string; category: string }): boolean {
+  return isSrdAutoHitItem(item.id) || (item.category === 'spell' && normalizeEntityName(item.name) === 'magicmissile');
+}
+
+/** Also the one thing the Shield spell stops: other automatic hits go through it. */
+export function isMagicMissile(activityName: string): boolean {
+  return /magic missile/i.test(activityName);
 }

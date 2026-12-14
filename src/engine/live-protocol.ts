@@ -396,7 +396,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const conditions = strList(raw['conditions'], 60, 80);
       const initiative = optNum(raw['initiative']);
       if (senderName === null || characterId === null || ac === null || !conditions || !isHpShape(raw['hp']) || initiative === null) return null;
-      return { type, ...base, senderName, characterId, hp: raw['hp'] as never, ac, conditions, ...(initiative !== undefined ? { initiative } : {}) };
+      return { type, ...base, senderName, characterId, hp: raw['hp'] as never, ac, conditions, ...(initiative !== undefined ? { initiative } : {}), ...(raw['shielded'] === true ? { shielded: true } : {}) };
     }
     case 'character_share': {
       if (senderName === null || !isValidRawCharacter(raw['character'])) return null;
@@ -464,6 +464,13 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const dc = num(raw['dc']);
       if (to === null || combatantId === null || dc === null || !Number.isInteger(dc) || dc < 1 || dc > 999) return null;
       return { type, ...base, to, combatantId, dc };
+    }
+    case 'death_hit': {
+      const to = str(raw['to'], ID_MAX);
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      const failures = num(raw['failures']);
+      if (to === null || combatantId === null || failures === null || !Number.isInteger(failures) || failures < 1 || failures > 3) return null;
+      return { type, ...base, to, combatantId, failures };
     }
     case 'conc_settled': {
       const to = str(raw['to'], ID_MAX);
@@ -681,6 +688,7 @@ export class ChunkReassembler {
 export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'conc_check',
   'conc_settled',
+  'death_hit',
   'encounter_state',
   'campaign_packs',
   'handout_show',

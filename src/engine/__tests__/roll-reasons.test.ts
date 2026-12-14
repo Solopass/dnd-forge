@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { planActivityRoll } from '../activity-roll';
 import { resolveConditionRollMode } from '../conditions';
 import { cleanRollCard } from '../live-protocol';
-import { causesOf, explainRollMode, handSources, modeWithExtraDisadvantage, rollModeNotes } from '../roll-reasons';
+import { causesOf, explainRollMode, handSources, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../roll-reasons';
+import type { RollMode } from '../../types/core';
+
+const modeWithExtraDisadvantage = (causes: ModeCauses, mode: RollMode) => modeWithExtraCauses(causes, mode, { advantage: [], disadvantage: ['Long Range'] });
 import { computeCharacterSheet } from '../rules-math';
 import { rollCardFromResult } from '../game-log';
 import { evaluateDiceExpression } from '../dice';

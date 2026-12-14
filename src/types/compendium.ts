@@ -36,6 +36,8 @@ export interface Activity {
   description?: string;
   /** Hits without an attack roll or a save (Magic Missile): the damage goes straight to the chosen targets. */
   autoHit?: boolean;
+  /** Filled by the resolver from the entry it belongs to: how far it reaches ("120 feet", "reach 5 ft. or range 20/60 ft."). */
+  attackRange?: string;
   /** Attacks only. */
   hitSave?: HitSave;
 }

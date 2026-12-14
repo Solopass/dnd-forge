@@ -1,27 +1,30 @@
 import type { Defenses } from '../../engine/target-combat';
+import { isMagicMissile } from '../../engine/auto-hit';
+import { endSpellEffects, shieldIsUp } from '../../engine/spell-effects';
 import { RAGE_RESISTANCES } from '../../engine/class-riders';
 import { resolveTargetAuto } from '../../engine/target-combat';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
 import type { CombatantNode } from '../../types/combat';
 import { useCallback } from 'react';
-import { applyHpDelta, shapeLine, type HpChange } from '../../engine/hp-change';
+import { addDeathFailures, applyHpDelta, deathFailureLine, deathFailuresFrom, shapeLine, type HpChange } from '../../engine/hp-change';
 import { CombatEncounterState } from '../../types/combat';
 import { resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
 import { rollCardFromResult, type RollCard } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
   measureGridDistanceFeet,
+  outOfRange,
   parseAttackRangeFeet,
 } from '../../engine/vtt-aoe';
 import { Activity, CreatureSize, MonsterStatMeta } from '../../types/compendium';
 import { ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
-import { HAND_CAUSE, exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } from '../../engine/conditions';
-import { causesOf, modeWithExtraDisadvantage, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
+import { HAND_CAUSE, attackedConditionSources, critCondition, exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } from '../../engine/conditions';
+import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
-import { advanceTurn, dropConcentrationForCombatant, initiativeModeNotes, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
+import { advanceToNextTurn, dropConcentrationForCombatant, initiativeModeNotes, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
 import { db, saveEncounter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
@@ -203,20 +206,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [core.effectiveCompendium, core.encounterRef, encounter, addMonsterToEncounter, appendLog]
   );
 
-  const stepCombatTurn = useCallback(() => {
-    const current = core.encounterRef.current ?? encounter;
-    const prevLogLen = current.log.length;
-    const next = advanceTurn(current);
-    persistEncounter(() => next);
-    const added = next.log.slice(prevLogLen);
-    for (const entry of added) {
-      appendLog(
-        `[Round ${next.round}] ${entry.message}`,
-        entry.severity === 'warning' ? 'warn' : entry.severity === 'crit' ? 'crit' : 'info'
-      );
-    }
-  }, [core.encounterRef, encounter, persistEncounter, appendLog]);
-
   const syncSavedPcFromCombatant = useCallback(
     (combatantId: string, updater: (prevChar: StoreCore['rawChar']) => StoreCore['rawChar']) => {
       const node = encounter.combatants.find((c) => c.id === combatantId);
@@ -227,9 +216,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }
       let ownAc: number | undefined;
       core.persistSavedCharacter(targetCharId, (saved) => {
-        const updated = updater(saved);
+        const changed = updater(saved);
+        const updated = saved.hp.current > 0 && changed.hp.current <= 0 ? { ...changed, items: endSpellEffects(changed.items, 'concentration') } : changed;
         // out of the beast form: the token gets the character's own AC back (the open sheet does this by itself)
-        if (saved.wildShapeForm && !updated.wildShapeForm) ownAc = computeCharacterSheet(updated, houseRules).ac.final;
+        // or the AC without a spell that has ended
+        if ((saved.wildShapeForm && !updated.wildShapeForm) || saved.items.some((i, n) => i.effectActive && updated.items[n]?.effectActive === false)) ownAc = computeCharacterSheet(updated, houseRules).ac.final;
         return updated.hp.current <= 0 ? { ...updated, conditions: updated.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : updated;
       });
       if (ownAc !== undefined) {
@@ -239,6 +230,27 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     },
     [encounter.combatants, rawChar.id, core, houseRules, persistEncounter]
   );
+
+  const stepCombatTurn = useCallback(() => {
+    const current = core.encounterRef.current ?? encounter;
+    const before = new Set(current.log);
+    const next = advanceToNextTurn(current);
+    persistEncounter(() => next);
+    // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
+    const starter = next.combatants[next.activeTurnIndex];
+    const starterId = starter?.characterId ?? starter?.id;
+    const sheet = starter?.kind !== 'pc' ? undefined : starterId === rawChar.id ? core.rawCharRef.current : core.characterList.find((ch) => ch.id === starterId);
+    if (starter && sheet && endSpellEffects(sheet.items, 'turn') !== sheet.items) {
+      syncSavedPcFromCombatant(starter.id, (ch) => ({ ...ch, items: endSpellEffects(ch.items, 'turn') }));
+    }
+    const added = next.log.filter((l) => !before.has(l));
+    for (const entry of added) {
+      appendLog(
+        `[Round ${next.round}] ${entry.message}`,
+        entry.severity === 'warning' ? 'warn' : entry.severity === 'crit' ? 'crit' : 'info'
+      );
+    }
+  }, [core.encounterRef, core.rawCharRef, core.characterList, rawChar.id, encounter, syncSavedPcFromCombatant, persistEncounter, appendLog]);
 
   /** The sheet behind a token while that character is in beast form. */
   const shapedSheet = useCallback(
@@ -288,15 +300,31 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [shapedSheet]
   );
 
+  /** Damage on a character at 0 HP: the line, and the player's own count when they sit at the table. */
+  const reportDeathHit = useCallback(
+    (combatantId: string, name: string, failures: number) => {
+      if (failures <= 0) return;
+      const id = encounter.combatants.find((c) => c.id === combatantId)?.characterId ?? combatantId;
+      const saves = core.characterList.find((c) => c.id === id)?.deathSaves;
+      core.sendSeatDeathHit(combatantId, failures);
+      if (saves && saves.failures >= 3) return;
+      appendLog(deathFailureLine(name, failures, saves && addDeathFailures(saves, failures).failures), 'warn');
+    },
+    [encounter.combatants, core.characterList, core.sendSeatDeathHit, appendLog]
+  );
+
   /** Writes a targeted hit to the sheet of a character who is not the open one. */
   const hitSavedSheet = useCallback(
-    (o: { targetId: string; targetName: string; nextHp: number; tempRemaining: number }, change: HpChange | undefined) => {
+    (o: { targetId: string; targetName: string; appliedDamage: number; nextHp: number; tempRemaining: number; isCrit?: boolean }, change: HpChange | undefined) => {
+      const before = encounter.combatants.find((c) => c.id === o.targetId);
+      const failures = before && !change ? deathFailuresFrom(before.hp, o.appliedDamage, o.isCrit) : 0;
       syncSavedPcFromCombatant(o.targetId, (prevChar) =>
-        change ? { ...prevChar, ...change.sheet } : { ...prevChar, hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining } }
+        change ? { ...prevChar, ...change.sheet } : { ...prevChar, hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining }, deathSaves: addDeathFailures(prevChar.deathSaves, failures) }
       );
+      reportDeathHit(o.targetId, o.targetName, failures);
       if (change?.shape) appendLog(shapeLine(change.shape, o.targetName), change.shape.reverted ? 'warn' : 'info');
     },
-    [syncSavedPcFromCombatant, appendLog]
+    [encounter.combatants, syncSavedPcFromCombatant, reportDeathHit, appendLog]
   );
 
   /** Heals tokens and the saved sheets behind them together: a sheet left behind writes its old number back on the next hit. */
@@ -341,6 +369,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const after = applyHpDelta({ hp: { ...(sheet?.hp ?? node.hp), current: node.hp.current, temp: node.hp.temp, max: node.hp.max }, wildShapeForm: sheet?.wildShapeForm, deathSaves: sheet?.deathSaves ?? { successes: 0, failures: 0 } }, delta);
       if (node.kind === 'pc') {
         if (after.shape) appendLog(shapeLine(after.shape, node.name), after.shape.reverted ? 'warn' : 'info');
+        else if (delta < 0) reportDeathHit(combatantId, node.name, deathFailuresFrom(node.hp, -delta));
         syncSavedPcFromCombatant(combatantId, (prevChar) => ({ ...prevChar, ...applyHpDelta(prevChar, delta).sheet }));
       }
       if (after.sheet.hp.current !== node.hp.current || after.sheet.hp.temp !== node.hp.temp) {
@@ -353,7 +382,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         askConcentration({ targetId: combatantId, targetName: node.name, concentrationDc: Math.max(10, Math.floor(-delta / 2)), nextHp: after.sheet.hp.current }, node, 'public');
       }
     },
-    [rawChar.id, encounter.combatants, adjustHp, persistEncounter, syncSavedPcFromCombatant, shapedSheet, askConcentration, core.characterList, appendLog]
+    [rawChar.id, encounter.combatants, adjustHp, persistEncounter, syncSavedPcFromCombatant, shapedSheet, askConcentration, reportDeathHit, core.characterList, appendLog]
   );
 
   const setCombatantInitiative = useCallback(
@@ -388,6 +417,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             conditions: has
               ? prevChar.conditions.filter((x) => x !== condition)
               : [...prevChar.conditions, condition],
+            ...(!has && ['Incapacitated', 'Paralyzed', 'Stunned', 'Unconscious'].includes(condition) ? { items: endSpellEffects(prevChar.items, 'concentration') } : {}),
           };
         });
       }
@@ -472,17 +502,30 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [persistEncounter, appendLog, pushUndoToast, encounterRef, core.setRagingSheets]
   );
 
+  /** The sheet side of lost concentration: Shield of Faith, Haste and the like stop counting. */
+  const endHeldEffects = useCallback(
+    (combatantId: string) => {
+      const node = encounter.combatants.find((c) => c.id === combatantId);
+      const id = node?.characterId ?? combatantId;
+      const sheet = id === rawChar.id ? core.rawCharRef.current : core.characterList.find((c) => c.id === id);
+      if (!sheet || endSpellEffects(sheet.items, 'concentration') === sheet.items) return;
+      syncSavedPcFromCombatant(combatantId, (c) => ({ ...c, items: endSpellEffects(c.items, 'concentration') }));
+    },
+    [encounter.combatants, rawChar.id, core.rawCharRef, core.characterList, syncSavedPcFromCombatant]
+  );
+
   const dropConcentration = useCallback(
     (sourceId: string) => {
       const held = encounterRef.current.activeEffects.find((e) => e.sourceCombatantId === sourceId && e.isConcentration);
       persistEncounter((prev) => dropConcentrationForCombatant(prev, sourceId, 'Dropped concentration'));
+      endHeldEffects(sourceId);
       const characterId = encounterRef.current.combatants.find((c) => c.id === sourceId)?.characterId ?? sourceId;
       setPendingConcDc(null, characterId);
       core.settleConcentration(characterId, false);
       appendLog('Concentration dropped and linked summons dismissed.', 'warn');
       if (held) pushUndoToast(`Dropped concentration on ${held.name}.`);
     },
-    [persistEncounter, appendLog, pushUndoToast, encounterRef]
+    [persistEncounter, appendLog, pushUndoToast, encounterRef, endHeldEffects]
   );
 
   const rollConcentrationSave = useCallback(
@@ -507,11 +550,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         persistEncounter((prev) =>
           dropConcentrationForCombatant(prev, rawChar.id, 'Failed concentration save')
         );
+        endHeldEffects(rawChar.id);
       }
       setPendingConcDc(null);
       core.settleConcentration(rawChar.id, passed);
     },
-    [core.settleConcentration, pendingConcDc, resolvedSheet, rawChar.items, rawChar.id, persistEncounter, appendLog]
+    [endHeldEffects, core.settleConcentration, pendingConcDc, resolvedSheet, rawChar.items, rawChar.id, persistEncounter, appendLog]
   );
 
   const resetEncounter = useCallback(() => {
@@ -925,10 +969,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const cardInfo = new Map<string, { mode: RollMode; notes: string[] }>();
       const outcomes = inRangeTargets.map((t) => {
         const disReason = targetDisadvantageReason.get(t.id);
+        // no map position: a melee attack is taken to be made from within 5 feet
+        const placed = attackerNode?.x !== undefined && attackerNode.y !== undefined && t.x !== undefined && t.y !== undefined;
+        const within5 = placed ? measureGridDistanceFeet(attackerNode, t, gridFeet) <= 5 : maxRangeFeet <= 10 || /\b(reach|melee)\b/i.test(activity.attackRange ?? activity.description ?? '');
+        const own = conditionsOf(t);
+        const state = t.kind === 'pc' && t.hp.current <= 0 ? [...new Set([...own, 'Unconscious'])] : own;
+        const critCause = critCondition(state, within5);
+        const onTarget = causesOf(attackedConditionSources(state, within5));
+        const extra: ModeCauses = disReason ? { ...onTarget, disadvantage: [...onTarget.disadvantage, disReason] } : onTarget;
         // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
         const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
-        // cover / long range is one more disadvantage: any advantage plus any disadvantage is a normal roll
-        const perTargetMode: RollMode = disReason ? modeWithExtraDisadvantage(base, effectiveRollMode) : effectiveRollMode;
+        // the target's conditions, cover and long range are further causes: any advantage plus any disadvantage is a normal roll
+        const perTargetMode: RollMode = extra.advantage.length + extra.disadvantage.length > 0 ? modeWithExtraCauses(base, effectiveRollMode, extra) : effectiveRollMode;
         const outcome = resolveTargetAttack(
           activity,
           t,
@@ -942,18 +994,19 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           opts?.critThreshold ?? 20,
           defensesOf(t),
           activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined,
-          conditionsOf(t)
+          conditionsOf(t),
+          critCause
         );
         if (outcome.hitSave) {
-          const extra = exhaustionNote(t);
-          if (extra.length > 0) outcome.hitSave.notes = [...(outcome.hitSave.notes ?? []), ...extra];
+          const tired = exhaustionNote(t);
+          if (tired.length > 0) outcome.hitSave.notes = [...(outcome.hitSave.notes ?? []), ...tired];
         }
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
         }
         // The card names why (own conditions, hand switch, flanking, cover or range); the mode itself is unchanged.
-        const causes: ModeCauses = disReason ? { ...base, disadvantage: [...base.disadvantage, disReason] } : base;
-        cardInfo.set(t.id, { mode: perTargetMode, notes: rollModeNotes(causes, perTargetMode) });
+        const causes: ModeCauses = { advantage: [...base.advantage, ...extra.advantage], disadvantage: [...base.disadvantage, ...extra.disadvantage] };
+        cardInfo.set(t.id, { mode: perTargetMode, notes: [...rollModeNotes(causes, perTargetMode), ...(critCause && outcome.hit ? [`Critical: target ${critCause}, within 5 ft`] : [])] });
         return outcome;
       });
       const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, inRangeTargets.find((t) => t.id === o.targetId))]));
@@ -1051,7 +1104,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             card: targetAttackCard(attackerName, o, activity.name, activity.damageType, cardInfo.get(o.targetId)?.mode, cardInfo.get(o.targetId)?.notes),
           });
           if (o.targetId === rawChar.id) {
-            adjustHp(-o.appliedDamage);
+            adjustHp(-o.appliedDamage, { crit: o.isCrit });
           } else {
             const pcNode = inRangeTargets.find((t) => t.id === o.targetId && t.kind === 'pc');
             if (pcNode && o.appliedDamage > 0) hitSavedSheet(o, shapeChanges.get(o.targetId));
@@ -1146,12 +1199,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote]
   );
 
+  const shieldUpOn = useCallback(
+    (t: CombatantNode): boolean => {
+      if (t.kind !== 'pc') return false;
+      const id = t.characterId ?? t.id;
+      return Boolean(t.shielded) || shieldIsUp(id === rawChar.id ? rawChar.items : characterList.find((c) => c.id === id)?.items ?? []);
+    },
+    [rawChar.id, rawChar.items, characterList]
+  );
+
   /** Magic Missile and the like: no attack roll, no save, no effect left behind. */
   const targetAutoCombatants = useCallback(
     (attackerName: string, targetIds: string[], activity: Activity) => {
       // in the order chosen: that is the order the darts are dealt in
-      const targets = targetIds.flatMap((id) => encounter.combatants.find((c) => c.id === id) ?? []);
-      if (targets.length === 0) return;
+      const chosen = targetIds.flatMap((id) => encounter.combatants.find((c) => c.id === id) ?? []);
+      if (chosen.length === 0) return;
 
       if (liveStatus.role === 'player') {
         const session = liveSessionRef.current;
@@ -1160,8 +1222,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }
 
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
-      const vis = rollVisibility(attackerNode, targets);
-      const outcomes = resolveTargetAuto(activity, targets, undefined, defensesOf);
+      const vis = rollVisibility(attackerNode, chosen);
+      // the darts go to those within range (an activity that names no range is not checked)
+      const targets = chosen.filter((t) => {
+        const far = activity.attackRange ? outOfRange(attackerNode, t, activity, encounter.map?.gridFeet ?? 5) : undefined;
+        if (far) appendLog(`${attackerName} → ${t.name} (${activity.name}): ${far}.`, 'warn', { visibility: vis });
+        return !far;
+      });
+      if (targets.length === 0) return;
+      const stopped = new Set(isMagicMissile(activity.name) ? targets.filter(shieldUpOn).map((t) => t.id) : []);
+      const outcomes = resolveTargetAuto(activity, targets, undefined, defensesOf).map((o) => {
+        const node = targets.find((t) => t.id === o.targetId);
+        return stopped.has(o.targetId) && node
+          ? { ...o, appliedDamage: 0, modifierNote: 'stopped by Shield', nextHp: node.hp.current, tempRemaining: node.hp.temp, concentrationDc: null }
+          : o;
+      });
       const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
       const hpUpdates = new Map(outcomes.filter((o) => o.targetId !== rawChar.id && o.appliedDamage > 0).map((o) => [o.targetId, o]));
       if (hpUpdates.size > 0) {
@@ -1199,7 +1274,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         askConcentration(o, node, vis);
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf, encounter.map?.gridFeet, shieldUpOn]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

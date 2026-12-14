@@ -232,7 +232,9 @@ export function resolveTargetAttack(
   /** A character's own bonus to the save a hit forces (from their sheet); undefined keeps the token's numbers. */
   hitSaveBonus?: number,
   /** The target's conditions for the save a hit forces; a character's sheet may know more than the token. */
-  targetConditions: readonly string[] = target.conditions
+  targetConditions: readonly string[] = target.conditions,
+  /** The condition that makes any hit a critical one (Paralyzed, Unconscious, from within 5 feet). */
+  critCause?: string
 ): TargetAttackOutcome {
   const computedAtk =
     'computedAttackBonus' in activity && typeof activity.computedAttackBonus === 'number'
@@ -244,8 +246,9 @@ export function resolveTargetAttack(
     : undefined;
   const bonus = customAttackBonus ?? computedAtk ?? parsedAtk ?? 0;
   const signStr = bonus >= 0 ? `+${bonus}` : `${bonus}`;
-  const atkRes = diceRoller(`1d20${signStr}${extraAttackBonusExpr}`, rollMode, critThreshold);
-  const hit = !atkRes.isFumble && (atkRes.isCrit || atkRes.total >= target.ac);
+  const d20 = diceRoller(`1d20${signStr}${extraAttackBonusExpr}`, rollMode, critThreshold);
+  const hit = !d20.isFumble && (d20.isCrit || d20.total >= target.ac);
+  const atkRes = { ...d20, isCrit: d20.isCrit || (hit && critCause !== undefined) };
 
   let rawDamage = 0;
   let appliedDamage = 0;

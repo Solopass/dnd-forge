@@ -1,3 +1,4 @@
+import { isDefeated } from './combat-machine';
 import type { CombatEncounterState, CombatantNode } from '../types/combat';
 
 /** Who is looking at the turn strip. */
@@ -98,7 +99,8 @@ export function turnStripModel(encounter: CombatEncounterState, viewer: TurnStri
     };
   }
 
-  const next = count > 1 ? encounter.combatants[(encounter.activeTurnIndex + 1) % count] : undefined;
+  const after = encounter.combatants.map((_, i) => encounter.combatants[(encounter.activeTurnIndex + 1 + i) % count]!);
+  const next = count > 1 ? after.find((c) => !isDefeated(c)) : undefined;
   return {
     ...base,
     mode: 'other',

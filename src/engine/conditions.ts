@@ -127,3 +127,23 @@ export function initiativeRollMode(
   const count = (kind: ModeSource['kind']) => sources.filter((x) => x.kind === kind).length;
   return { mode: resolveRollMode(count('advantage'), count('disadvantage')), sources };
 }
+
+/**
+ * What the target's own conditions do to an attack against it. Prone helps an attacker within 5 feet and hinders one
+ * further away; an unconscious creature lies prone too.
+ */
+export function attackedConditionSources(conditions: readonly string[], within5: boolean): ModeSource[] {
+  const has = new Set(conditions.map((c) => c.toLowerCase()));
+  const sources: ModeSource[] = [];
+  for (const c of ['Blinded', 'Paralyzed', 'Petrified', 'Restrained', 'Stunned', 'Unconscious']) {
+    if (has.has(c.toLowerCase())) sources.push({ kind: 'advantage', cause: `target ${c}` });
+  }
+  if (has.has('invisible')) sources.push({ kind: 'disadvantage', cause: 'target Invisible' });
+  if (has.has('prone') || (has.has('unconscious') && !within5)) sources.push({ kind: within5 ? 'advantage' : 'disadvantage', cause: 'target Prone' });
+  return sources;
+}
+
+/** The condition that turns any hit from within 5 feet into a critical hit, if the target has one. */
+export function critCondition(conditions: readonly string[], within5: boolean): string | undefined {
+  return within5 ? conditions.find((c) => ['paralyzed', 'unconscious'].includes(c.toLowerCase())) : undefined;
+}

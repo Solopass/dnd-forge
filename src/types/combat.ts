@@ -58,6 +58,8 @@ export interface CombatantNode {
   conditions: string[];
   /** A character who is raging: their Bludgeoning, Piercing and Slashing resistance counts for every attacker. */
   raging?: boolean;
+  /** A Live Table player's Shield spell is up (their sheet is in their own browser): it stops Magic Missile. */
+  shielded?: boolean;
   actions?: Activity[];
   legendaryActions?: { current: number; max: number };
   rechargeStates?: Array<{ name: string; minRoll: number; available: boolean }>;

@@ -64,3 +64,22 @@ export function activeSpellEffectNotes(items: readonly CompendiumEntity[]): stri
   }
   return notes;
 }
+
+/** Why a switched-on spell effect ends by itself: the caster's concentration is over, or their next turn starts (Shield). */
+export type SpellEffectEnd = 'concentration' | 'turn';
+
+function endsWith(item: CompendiumEntity, why: SpellEffectEnd): boolean {
+  if (why === 'concentration') return Boolean(item.concentration) || /concentration/i.test(item.duration ?? '');
+  return normalizeEntityName(item.name) === 'shield' || /^\s*1 round\s*$/i.test(item.duration ?? '');
+}
+
+/** Switches those effects off. Returns the same list when there is nothing to end. */
+export function endSpellEffects(items: CompendiumEntity[], why: SpellEffectEnd): CompendiumEntity[] {
+  const ends = (i: CompendiumEntity) => Boolean(i.effectActive) && i.category === 'spell' && endsWith(i, why);
+  return items.some(ends) ? items.map((i) => (ends(i) ? { ...i, effectActive: false } : i)) : items;
+}
+
+/** True while the Shield spell is up on a sheet. */
+export function shieldIsUp(items: readonly CompendiumEntity[]): boolean {
+  return items.some((i) => i.effectActive && i.category === 'spell' && normalizeEntityName(i.name) === 'shield');
+}

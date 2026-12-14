@@ -1,5 +1,6 @@
+import { attackRangeOf } from './weapon-data';
 import { rollConditionsOf } from './conditions';
-import { isSrdAutoHitItem } from './auto-hit';
+import { isAutoHitItem } from './auto-hit';
 import { formulaParts, type FormulaTokenInfo } from './formula-parts';
 import {
   AbilityKey,
@@ -1053,9 +1054,10 @@ export function computeCharacterSheet(
         ...(attackAbility ? { attackAbility } : {}),
         ...(item.weapon && isWeaponAttack ? { weaponRanged: item.weapon.ranged, weaponProperties: [...item.weapon.properties] } : {}),
         ...(notProficient ? { notProficient: true } : {}),
-        ...(act.autoHit === undefined && act.damageFormula && isSrdAutoHitItem(item.id) ? { autoHit: true } : {}),
+        ...(act.autoHit === undefined && act.damageFormula && isAutoHitItem(item) ? { autoHit: true } : {}),
         ...(item.weapon?.versatileDamage && isWeaponAttack ? { versatileDamage: item.weapon.versatileDamage } : {}),
         actionEconomy: targetEconomy,
+        ...(attackRangeOf(item) ? { attackRange: attackRangeOf(item) } : {}),
         parentItemId: item.id,
         parentItemName: displayItemName(item),
         ...(itemSourceText(item, raw.items, raw.itemSources) ? { sourceNote: itemSourceText(item, raw.items, raw.itemSources) } : {}),

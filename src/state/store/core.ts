@@ -884,6 +884,14 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     session.sendTo(holder, { type: 'conc_check', senderId: session.senderId, to: holder, combatantId, dc });
   }, []);
 
+  /** The same for death saves: the count is on the player's own sheet. Nothing happens without a seat on the token. */
+  const sendSeatDeathHit = useCallback((combatantId: string, failures: number) => {
+    const session = liveSessionRef.current;
+    if (!session || failures <= 0 || session.getState().role !== 'host') return;
+    const holder = session.holderOfToken(combatantId);
+    if (holder) session.sendTo(holder, { type: 'death_hit', senderId: session.senderId, to: holder, combatantId, failures });
+  }, []);
+
   /** A check was rolled or given up on this side: tell the other one, so only one roll counts. */
   const settleConcentration = useCallback((characterId: string, passed: boolean) => {
     const session = liveSessionRef.current;
@@ -1033,6 +1041,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     seatChecksRef,
     hostCheckRef,
     promptSeatConcentration,
+    sendSeatDeathHit,
     settleConcentration,
     ragingSheetsRef,
     setRagingSheets,

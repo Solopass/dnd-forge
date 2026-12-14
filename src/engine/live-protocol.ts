@@ -458,6 +458,24 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || x === null || y === null || typeof raw['doorOpen'] !== 'boolean') return null;
       return { type, ...base, senderName, x, y, doorOpen: raw['doorOpen'] };
     }
+    case 'conc_check': {
+      const to = str(raw['to'], ID_MAX);
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      const dc = num(raw['dc']);
+      if (to === null || combatantId === null || dc === null || !Number.isInteger(dc) || dc < 1 || dc > 999) return null;
+      return { type, ...base, to, combatantId, dc };
+    }
+    case 'conc_settled': {
+      const to = str(raw['to'], ID_MAX);
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      if (to === null || combatantId === null || typeof raw['passed'] !== 'boolean') return null;
+      return { type, ...base, to, combatantId, passed: raw['passed'] };
+    }
+    case 'conc_result': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      if (senderName === null || combatantId === null || typeof raw['passed'] !== 'boolean') return null;
+      return { type, ...base, senderName, combatantId, passed: raw['passed'] };
+    }
     case 'token_rage': {
       const combatantId = str(raw['combatantId'], ID_MAX);
       if (senderName === null || combatantId === null || typeof raw['on'] !== 'boolean') return null;
@@ -661,6 +679,8 @@ export class ChunkReassembler {
 
 /** Message types only the host may originate. The host drops them when a player sends one, and never forwards them. */
 export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
+  'conc_check',
+  'conc_settled',
   'encounter_state',
   'campaign_packs',
   'handout_show',

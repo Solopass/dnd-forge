@@ -130,10 +130,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       // A plain CON save that meets a pending concentration check settles it (a failed one leaves the banner for the player to decide).
       if (input.kind === 'save' && input.ability === 'con' && pendingConcDc !== null && res.total >= pendingConcDc) {
         setPendingConcDc(null);
+        core.settleConcentration(rawChar.id, true);
         appendLog(`Concentration maintained: CON save ${res.total} met DC ${pendingConcDc}.`, 'info');
       }
     },
-    [rawChar.conditions, rawChar.exhaustion, rollMode, appendLog, pendingConcDc, setPendingConcDc, resolvedSheet]
+    [rawChar.id, rawChar.conditions, rawChar.exhaustion, rollMode, appendLog, pendingConcDc, setPendingConcDc, core.settleConcentration, resolvedSheet]
   );
 
   const rollInlineExpression = useCallback(
@@ -524,6 +525,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             isConcentration: activity.concentration,
             expiration: (activity.concentration ? 'concentration' : durationRounds ? 'rounds_remaining' : 'indefinite') as ActiveEffect['expiration'],
             roundsRemaining: durationRounds,
+            ...(liveStatus.role === 'player' && activity.concentration ? { localOnly: true } : {}),
           }));
           updated = {
             ...updated,

@@ -248,6 +248,30 @@ export type LiveTableMessageBody =
       doorOpen: boolean;
     }
   | {
+      /** Host only, to one seat: your character took damage; roll a CON save if you are concentrating. */
+      type: 'conc_check';
+      senderId: string;
+      to: string;
+      combatantId: string;
+      dc: number;
+    }
+  | {
+      /** Host only, to one seat: the DM settled that check (`passed: false` ends the concentration). */
+      type: 'conc_settled';
+      senderId: string;
+      to: string;
+      combatantId: string;
+      passed: boolean;
+    }
+  | {
+      /** Player to DM: the result of their own check, for the token they claimed. */
+      type: 'conc_result';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
+      passed: boolean;
+    }
+  | {
       /** A player's Rage switch for the token they claimed; the host puts it on the token. */
       type: 'token_rage';
       senderId: string;
@@ -754,6 +778,13 @@ export class LiveTableSession {
         this.notifySeat(seat, 'action_refused', 'The Rage switch was ignored: it only works for your claimed token.');
         return;
       }
+      if (msg.type === 'conc_result') {
+        // only the seat whose token it is; the DM gets it stamped with the seat id
+        if (!seat || claimed !== msg.combatantId) return;
+        seat.lastSeen = Date.now();
+        this.onMessageCb({ ...msg, senderId: seat.seatId });
+        return;
+      }
       if ((msg.type === 'target_attack' || msg.type === 'target_save' || msg.type === 'target_auto' || msg.type === 'target_heal') && claimed === null) {
         this.notifySeat(seat, 'action_refused', 'The action was ignored: you have not claimed a token yet.');
         return;
@@ -813,6 +844,14 @@ export class LiveTableSession {
         }
       }
     }
+
+    // a same-computer tab's claim is kept too, so the DM can address that player (a direct link keeps it on the seat)
+    if (!linkId && this.role === 'host' && msg.type === 'claim_token') {
+      const peer = this.localPeers.get(msg.senderId);
+      if (peer) peer.claimedTokenId = msg.combatantId;
+    }
+    if (msg.type === 'conc_result' && this.role !== 'host') return;
+    if ((msg.type === 'conc_check' || msg.type === 'conc_settled') && !this.aiMessageIsForMe(msg.to, linkId !== undefined)) return;
 
     // a whisper is only ever handed to the browser it is addressed to (BroadcastChannel rooms deliver everything to every tab)
     if (msg.type === 'whisper' && !whisperIsForMe(msg.to, { isHost: this.role === 'host', ids: [this.playerId, this.senderId] })) return;
@@ -1204,6 +1243,15 @@ export class LiveTableSession {
     for (const entry of this.links.values()) {
       if (entry.id !== originLinkId) this.writeTo(entry, serialized);
     }
+  }
+
+  /** Host: who to address about a token: the connected seat that claimed it, or a same-computer tab. */
+  holderOfToken(combatantId: string): string | null {
+    for (const seat of this.seats.values()) {
+      if (seat.claimedTokenId === combatantId && seat.linkId && this.links.get(seat.linkId)?.link.isOpen) return seat.seatId;
+    }
+    for (const peer of this.localPeers.values()) if (peer.claimedTokenId === combatantId) return peer.id;
+    return null;
   }
 
   /** Sends to one person: a seat id or link id for a WebRTC peer. Same-computer peers share one channel, so they all get it. */

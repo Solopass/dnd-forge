@@ -16,6 +16,8 @@ export interface ActiveEffect {
   sourceCombatantId: string;
   targetCombatantId: string;
   isConcentration: boolean;
+  /** Set on a Live Table player's own browser for an effect the DM may not know of; kept when the DM's state arrives. */
+  localOnly?: boolean;
   expiration: ExpirationTrigger;
   roundsRemaining?: number;
   linkedSummonIds?: string[];

@@ -247,7 +247,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   /** A hit on a concentrating creature whose sheet is not open (the open sheet asks in `adjustHp`). One line per hit. */
   const askConcentration = useCallback(
     (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
-      if (!node || !o.concentrationDc || o.nextHp <= 0 || o.targetId === rawChar.id) return;
+      // the open sheet asks in `adjustHp`, its player included
+      if (!node || !o.concentrationDc || o.targetId === rawChar.id) return;
+      if (o.nextHp <= 0) {
+        core.seatChecksRef.current.delete(o.targetId);
+        return;
+      }
+      core.promptSeatConcentration(o.targetId, o.concentrationDc);
       const concentrating =
         node.conditions.some((c) => c.toLowerCase() === 'concentrating') ||
         encounter.activeEffects.some((e) => e.sourceCombatantId === o.targetId && e.isConcentration);
@@ -461,7 +467,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     (sourceId: string) => {
       const held = encounterRef.current.activeEffects.find((e) => e.sourceCombatantId === sourceId && e.isConcentration);
       persistEncounter((prev) => dropConcentrationForCombatant(prev, sourceId, 'Dropped concentration'));
-      setPendingConcDc(null, encounterRef.current.combatants.find((c) => c.id === sourceId)?.characterId ?? sourceId);
+      const characterId = encounterRef.current.combatants.find((c) => c.id === sourceId)?.characterId ?? sourceId;
+      setPendingConcDc(null, characterId);
+      core.settleConcentration(characterId, false);
       appendLog('Concentration dropped and linked summons dismissed.', 'warn');
       if (held) pushUndoToast(`Dropped concentration on ${held.name}.`);
     },
@@ -489,8 +497,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         );
       }
       setPendingConcDc(null);
+      core.settleConcentration(rawChar.id, passed);
     },
-    [pendingConcDc, resolvedSheet.abilities.con.save.final, rawChar.items, rawChar.id, persistEncounter, appendLog]
+    [core.settleConcentration, pendingConcDc, resolvedSheet.abilities.con.save.final, rawChar.items, rawChar.id, persistEncounter, appendLog]
   );
 
   const resetEncounter = useCallback(() => {

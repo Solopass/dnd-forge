@@ -167,6 +167,12 @@ export function useCharacterActions(core: StoreCore) {
       if (fell) nextChar = { ...nextChar, conditions: nextChar.conditions.filter((x) => x.toLowerCase() !== 'concentrating') };
       const fallenSheets = fell ? [{ id: prevChar.id, name: prevChar.name }] : undefined;
       if (fell) core.setRage(false, prevChar.id);
+      // the DM damaging a player's character: that player is asked too (nothing happens without a Live Table seat)
+      if (delta < 0) {
+        const token = curEnc.combatants.find((c) => c.kind === 'pc' && (c.characterId ?? c.id) === prevChar.id);
+        if (token && resolvedNextHp.current > 0) core.promptSeatConcentration(token.id, Math.max(10, Math.floor(-delta / 2)));
+        else if (token) core.seatChecksRef.current.delete(token.id);
+      }
 
       persistCharacter(() => nextChar);
 

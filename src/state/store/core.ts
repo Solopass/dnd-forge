@@ -849,6 +849,37 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     [persistEncounter, rageTokenOf]
   );
 
+  /** Host: checks handed to players and not yet settled, by token. Player: the check the DM asked for, by character. */
+  const seatChecksRef = useRef(new Map<string, { holder: string; characterId: string }>());
+  const hostCheckRef = useRef(new Map<string, string>());
+
+  /** Host: a damaged character who has a player gets the check in that player's browser, concentrating or not (only they know). */
+  const promptSeatConcentration = useCallback((combatantId: string, dc: number) => {
+    const session = liveSessionRef.current;
+    if (!session || session.getState().role !== 'host') return;
+    const holder = session.holderOfToken(combatantId);
+    const node = encounterRef.current.combatants.find((c) => c.id === combatantId);
+    if (!holder || !node || node.kind !== 'pc') return;
+    seatChecksRef.current.set(combatantId, { holder, characterId: node.characterId ?? node.id });
+    session.sendTo(holder, { type: 'conc_check', senderId: session.senderId, to: holder, combatantId, dc });
+  }, []);
+
+  /** A check was rolled or given up on this side: tell the other one, so only one roll counts. */
+  const settleConcentration = useCallback((characterId: string, passed: boolean) => {
+    const session = liveSessionRef.current;
+    if (!session) return;
+    const asked = hostCheckRef.current.get(characterId);
+    if (asked !== undefined) {
+      hostCheckRef.current.delete(characterId);
+      session.broadcast({ type: 'conc_result', senderId: session.senderId, senderName: rawCharRef.current.name, combatantId: asked, passed });
+    }
+    for (const [combatantId, check] of seatChecksRef.current) {
+      if (check.characterId !== characterId) continue;
+      seatChecksRef.current.delete(combatantId);
+      session.sendTo(check.holder, { type: 'conc_settled', senderId: session.senderId, to: check.holder, combatantId, passed });
+    }
+  }, []);
+
   const rageToken = rageTokenOf(encounter, rawChar.id, liveStatus.role === 'player' ? claimedTokenId : null);
   const raging = rageToken ? Boolean(rageToken.raging) : Boolean(ragingSheets[rawChar.id]);
   const shownBuffs = useMemo(() => ({ ...activeBuffs, rage: raging }), [activeBuffs, raging]);
@@ -979,6 +1010,10 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     activeBuffs: shownBuffs,
     setActiveBuffs,
     setRage,
+    seatChecksRef,
+    hostCheckRef,
+    promptSeatConcentration,
+    settleConcentration,
     ragingSheetsRef,
     setRagingSheets,
     activeRiders,

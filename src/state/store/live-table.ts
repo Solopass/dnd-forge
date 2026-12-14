@@ -101,9 +101,30 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   };
 
   /** Player: takes the DM's encounter as the table's state (and finds or restores this player's token). */
-  const applyRemoteEncounter = (remote: CombatEncounterState, fromName: string, restoredClaim: string | null) => {
+  /**
+   * A player's own concentration that the DM may never have heard of (a spell on themselves) stays when the DM's
+   * state arrives, unless the DM knows of a concentration of theirs or their token is down.
+   */
+  const withOwnConcentration = (remote: CombatEncounterState, claim: string | null): CombatEncounterState => {
+    const local = encounterRef.current;
+    if (local.id !== remote.id) return remote;
+    const own = new Set([rawCharRef.current.id, claim].filter(Boolean) as string[]);
+    const token = remote.combatants.find((c) => own.has(c.id));
+    if (token && token.hp.current <= 0) {
+      core.hostCheckRef.current.delete(rawCharRef.current.id);
+      core.setPendingConcDc(null, rawCharRef.current.id);
+      return remote;
+    }
+    const kept = local.activeEffects.filter((e) => e.localOnly && e.isConcentration && own.has(e.sourceCombatantId));
+    if (kept.length === 0 || remote.activeEffects.some((e) => e.isConcentration && own.has(e.sourceCombatantId))) return remote;
+    return { ...remote, activeEffects: [...remote.activeEffects, ...kept] };
+  };
+
+  const applyRemoteEncounter = (received: CombatEncounterState, fromName: string, restoredClaim: string | null) => {
     isApplyingRemoteRef.current = true;
     try {
+      const remote = withOwnConcentration(received, core.claimedTokenId ?? restoredClaim);
+      encounterRef.current = remote;
       setEncounter(remote);
       void saveEncounter(remote);
       setEncounterList((list) =>
@@ -158,6 +179,18 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         isApplyingRemoteRef.current = false;
       }, 40);
     }
+  };
+
+  /** Ends one character's concentration here: its effects, and the hand-set condition on token and sheet. */
+  const endConcentration = (combatantId: string, characterId: string) => {
+    const unmarked = (conditions: string[]) => conditions.filter((c) => c.toLowerCase() !== 'concentrating');
+    persistEncounter((prev) => {
+      const ended = dropConcentrationForCombatant(dropConcentrationForCombatant(prev, combatantId, 'Failed concentration save'), characterId, 'Failed concentration save');
+      return { ...ended, combatants: ended.combatants.map((c) => (c.id === combatantId ? { ...c, conditions: unmarked(c.conditions) } : c)) };
+    });
+    const clean = (c: typeof rawChar) => ({ ...c, conditions: unmarked(c.conditions) });
+    if (rawCharRef.current.id === characterId) core.persistCharacter(clean);
+    else core.persistSavedCharacter(characterId, clean);
   };
 
   /** Host: everything a player needs to be level with the table (the claim is that player's own seat). */
@@ -448,6 +481,46 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         }
         return { ...prev, map: nextMap };
       });
+      return;
+    }
+
+    if (msg.type === 'conc_check' && role === 'player') {
+      // prompt only if this character is concentrating, which may be known to this browser alone
+      if (msg.combatantId !== core.claimedTokenId) return;
+      const token = encounterRef.current.combatants.find((c) => c.id === msg.combatantId);
+      const characterId = rawCharRef.current.id;
+      const concentrating =
+        encounterRef.current.activeEffects.some((e) => e.isConcentration && (e.sourceCombatantId === msg.combatantId || e.sourceCombatantId === characterId)) ||
+        [...rawCharRef.current.conditions, ...(token?.conditions ?? [])].some((c) => c.toLowerCase() === 'concentrating');
+      if (!concentrating) return;
+      core.hostCheckRef.current.set(characterId, msg.combatantId);
+      core.setPendingConcDc(msg.dc, characterId);
+      appendLog(`Concentration Check required: DC ${msg.dc} CON save!`, 'warn');
+      return;
+    }
+
+    if (msg.type === 'conc_settled' && role === 'player') {
+      if (msg.combatantId !== core.claimedTokenId) return;
+      const characterId = rawCharRef.current.id;
+      const wasAsked = core.hostCheckRef.current.delete(characterId);
+      core.setPendingConcDc(null, characterId);
+      if (!msg.passed) endConcentration(msg.combatantId, characterId);
+      if (wasAsked) appendLog(`The DM rolled your concentration check: ${msg.passed ? 'maintained' : 'lost'}.`, msg.passed ? 'info' : 'warn');
+      return;
+    }
+
+    if (msg.type === 'conc_result' && role === 'host') {
+      // accepted once, from the player the check was sent to
+      const check = core.seatChecksRef.current.get(msg.combatantId);
+      if (!check || check.holder !== msg.senderId) return;
+      core.seatChecksRef.current.delete(msg.combatantId);
+      core.setPendingConcDc(null, check.characterId);
+      const name = encounterRef.current.combatants.find((c) => c.id === msg.combatantId)?.name ?? msg.senderName;
+      if (msg.passed) appendLog(`${name} kept concentration (their own save).`, 'info');
+      else {
+        endConcentration(msg.combatantId, check.characterId);
+        appendLog(`${name} lost concentration (failed save).`, 'warn');
+      }
       return;
     }
 

@@ -11,8 +11,9 @@ import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from
 import { doubleDiceForCrit, evaluateDiceExpression, isRollableExpression } from '../../engine/dice';
 import { planActivityRoll, rollActivity, type ActivityRollResult } from '../../engine/activity-roll';
 import { LEGACY_RIDER_BUFFS, activeRiderIds, builtinResolvedById, ridersFor, spendDice } from '../../engine/class-riders';
-import { dropConcentrationForCombatant, sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
+import { sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
 import { describeSpellEffect, endSpellEffects, spellEffectOf } from '../../engine/spell-effects';
+import { replaceConcentration } from '../../engine/effect-conditions';
 import { outOfRange } from '../../engine/vtt-aoe';
 import { isMagicMissile } from '../../engine/auto-hit';
 import type { ActiveEffect } from '../../types/combat';
@@ -544,14 +545,15 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         else if (durLow.includes('1 round')) durationRounds = 1;
 
         const effectTargets =
-          targetIds.length > 0 && activity.type !== 'summon' ? targetIds : [rawChar.id];
+          // a spell that puts conditions on those who fail: each has an effect of its own, the spell itself stays with the caster
+          targetIds.length > 0 && activity.type !== 'summon' && !activity.inflicts ? targetIds : [rawChar.id];
         const targetNames = encounter.combatants
           .filter((c) => effectTargets.includes(c.id))
           .map((c) => c.name);
 
         persistEncounter((prev) => {
           let updated = activity.concentration
-            ? dropConcentrationForCombatant(prev, rawChar.id, 'Cast new concentration spell')
+            ? replaceConcentration(prev, rawChar.id, 'Cast new concentration spell')
             : prev;
           const newEffects = effectTargets.map((tid, idx) => ({
             id: `${concId}-${idx}`,
@@ -596,7 +598,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           }
           return updated;
         });
-        if (targetIds.length > 0 && activity.type !== 'summon' && targetNames.length > 0) {
+        if (targetIds.length > 0 && activity.type !== 'summon' && targetNames.length > 0 && !activity.inflicts) {
           appendLog(`Applied ${activity.parentItemName || activity.name} to: ${targetNames.join(', ')}.`, 'info');
         }
         if (liveStatus.role === 'player' && targetIds.length > 0 && activity.type !== 'summon' && liveSessionRef.current) {
@@ -604,7 +606,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             type: 'target_buff',
             senderId: liveSessionRef.current.senderId,
             senderName: rawChar.name,
-            targetIds,
+            targetIds: effectTargets,
             effectName: activity.parentItemName || activity.name,
             sourceCombatantId: rawChar.id,
             isConcentration: activity.concentration,

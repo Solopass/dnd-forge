@@ -259,7 +259,7 @@ export function buildMonsterCards(combatants: CombatantNode[]): PrintCard[] {
       if (meta?.senses) stats.push({ label: 'Senses', value: meta.senses });
       const resist = [
         meta?.resistances?.length ? `Resist ${meta.resistances.join(', ')}` : '',
-        meta?.immunities?.length ? `Immune ${meta.immunities.join(', ')}` : '',
+        meta?.immunities?.length || meta?.conditionImmunities?.length ? `Immune ${[...(meta.immunities ?? []), ...(meta.conditionImmunities ?? [])].join(', ')}` : '',
         meta?.vulnerabilities?.length ? `Vulnerable ${meta.vulnerabilities.join(', ')}` : '',
       ].filter(Boolean);
       if (resist.length) stats.push({ label: 'Defenses', value: resist.join('; ') });

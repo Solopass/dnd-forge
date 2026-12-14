@@ -1,4 +1,5 @@
 import { ActionEconomy } from './core';
+import type { AbilityKey } from './core';
 import { Activity, CreatureSize, MonsterStatMeta } from './compendium';
 
 export type ExpirationTrigger =
@@ -22,6 +23,15 @@ export interface ActiveEffect {
   roundsRemaining?: number;
   linkedSummonIds?: string[];
   notes?: string;
+  /** Conditions this effect puts on its target; they go when it ends (`engine/effect-conditions.ts`). */
+  conditions?: string[];
+  /** The target saves again on each of its turns and ends the effect with a success. */
+  repeatSave?: { ability: AbilityKey; dc: number; when: 'start' | 'end'; spell?: boolean };
+  endsOnDamage?: boolean;
+  /** Passes over the first end of turn ("the end of your next turn", set during that turn). */
+  skipNext?: boolean;
+  /** Put there by the cast that is still being worked out: the concentration it starts does not end it. */
+  justCast?: boolean;
 }
 
 /** Coarse health shown to players for monsters and NPCs (their HP numbers are never sent). */

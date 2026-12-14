@@ -4,7 +4,7 @@ import { AbilityKey, RollMode, WeaponMastery } from '../types/core';
 import { splitAutoHit } from './auto-hit';
 import { resolveConditionRollMode } from './conditions';
 import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
-import { explainRollMode } from './roll-reasons';
+import { causesOf, explainRollMode, modeWithExtraCauses, rollModeNotes } from './roll-reasons';
 import { monsterSaveBonus } from './monster-abilities';
 
 export interface TargetAttackOutcome {
@@ -35,14 +35,23 @@ export interface TargetSaveState {
   notes: string[];
 }
 
-export function targetSaveState(conditions: readonly string[], ability: AbilityKey | undefined): TargetSaveState {
+export function targetSaveState(conditions: readonly string[], ability: AbilityKey | undefined, magicResistance = false): TargetSaveState {
   if (!ability) return { mode: 'normal', autoFail: false, notes: [] };
   const r = resolveConditionRollMode([...conditions], 'save', ability);
   if (r.autoFail) {
     const causes = r.reasons.filter((x) => x.startsWith('AUTO-FAIL: ')).map((x) => x.slice('AUTO-FAIL: '.length));
     return { mode: r.mode, autoFail: true, notes: [`Automatic failure: ${[...new Set(causes)].join(', ')}`] };
   }
-  return { mode: r.mode, autoFail: false, notes: explainRollMode(r.sources, r.mode) };
+  if (!magicResistance) return { mode: r.mode, autoFail: false, notes: explainRollMode(r.sources, r.mode) };
+  const extra = causesOf([{ kind: 'advantage', cause: 'Magic Resistance' }]);
+  const own = causesOf(r.sources);
+  const mode = modeWithExtraCauses(own, r.mode, extra);
+  return { mode, autoFail: false, notes: rollModeNotes({ advantage: [...own.advantage, ...extra.advantage], disadvantage: own.disadvantage }, mode) };
+}
+
+/** The Magic Resistance trait: advantage on saves against spells. */
+export function hasMagicResistance(target: CombatantNode): boolean {
+  return (target.monsterMeta?.traits ?? []).some((t) => /^magic resistance\b/i.test(t));
 }
 
 export interface HitSaveOutcome {
@@ -424,7 +433,7 @@ export function resolveTargetSaves(
     const ownBonus = activity.saveAbility ? saveBonusOf?.(target) : undefined;
     const saveMod = ownBonus ?? resolveTargetSaveModifier(target, activity.saveAbility);
     const modStr = saveMod >= 0 ? `+${saveMod}` : `${saveMod}`;
-    const state = targetSaveState(conditionsOf(target), activity.saveAbility);
+    const state = targetSaveState(conditionsOf(target), activity.saveAbility, activity.spellLevel !== undefined && hasMagicResistance(target));
     const saveRoll = state.autoFail ? 0 : diceRoller(`1d20${modStr}`, state.mode).total;
     const passed = !state.autoFail && saveRoll >= saveDc;
     const noDamageOnSave =

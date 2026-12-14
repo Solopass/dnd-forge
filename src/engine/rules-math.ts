@@ -1,4 +1,5 @@
 import { attackRangeOf } from './weapon-data';
+import { inflictsOfItem } from './save-conditions';
 import { rollConditionsOf } from './conditions';
 import { isAutoHitItem } from './auto-hit';
 import { formulaParts, type FormulaTokenInfo } from './formula-parts';
@@ -1058,6 +1059,7 @@ export function computeCharacterSheet(
         ...(item.weapon?.versatileDamage && isWeaponAttack ? { versatileDamage: item.weapon.versatileDamage } : {}),
         actionEconomy: targetEconomy,
         ...(attackRangeOf(item) ? { attackRange: attackRangeOf(item) } : {}),
+        ...(inflictsOfItem(item, act) ? { inflicts: inflictsOfItem(item, act)! } : {}),
         parentItemId: item.id,
         parentItemName: displayItemName(item),
         ...(itemSourceText(item, raw.items, raw.itemSources) ? { sourceNote: itemSourceText(item, raw.items, raw.itemSources) } : {}),

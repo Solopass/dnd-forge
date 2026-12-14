@@ -192,8 +192,10 @@
       {
         "id": "act-srd24-spl-animal-friendship",
         "name": "Animal Friendship",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -785,9 +787,10 @@
       {
         "id": "act-srd24-spl-bane",
         "name": "Bane",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
-        "damageFormula": "1d4",
+        "saveAbility": "cha",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -822,8 +825,10 @@
       {
         "id": "act-srd24-spl-banishment",
         "name": "Banishment",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "cha",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -1168,8 +1173,10 @@
       {
         "id": "act-srd24-spl-blindness-deafness",
         "name": "Blindness/Deafness",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -1352,8 +1359,10 @@
       {
         "id": "act-srd24-spl-calm-emotions",
         "name": "Calm Emotions",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "cha",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -1426,8 +1435,10 @@
       {
         "id": "act-srd24-spl-charm-monster",
         "name": "Charm Monster",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -1464,8 +1475,10 @@
       {
         "id": "act-srd24-spl-charm-person",
         "name": "Charm Person",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -1723,8 +1736,10 @@
       {
         "id": "act-srd24-spl-color-spray",
         "name": "Color Spray",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -1759,8 +1774,10 @@
       {
         "id": "act-srd24-spl-command",
         "name": "Command",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -1897,8 +1914,10 @@
       {
         "id": "act-srd24-spl-compulsion",
         "name": "Compulsion",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -1972,9 +1991,10 @@
       {
         "id": "act-srd24-spl-confusion",
         "name": "Confusion",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
-        "damageFormula": "1d10",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -2458,8 +2478,10 @@
       {
         "id": "act-srd24-spl-counterspell",
         "name": "Counterspell",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "reaction",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -3397,8 +3419,10 @@
       {
         "id": "act-srd24-spl-divine-word",
         "name": "Divine Word",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "bonus_action",
+        "saveAbility": "cha",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_7",
           "amount": 1
@@ -3431,8 +3455,10 @@
       {
         "id": "act-srd24-spl-dominate-beast",
         "name": "Dominate Beast",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -3467,8 +3493,10 @@
       {
         "id": "act-srd24-spl-dominate-monster",
         "name": "Dominate Monster",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_8",
           "amount": 1
@@ -3504,8 +3532,10 @@
       {
         "id": "act-srd24-spl-dominate-person",
         "name": "Dominate Person",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -3862,8 +3892,10 @@
       {
         "id": "act-srd24-spl-entangle",
         "name": "Entangle",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "str",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -3896,8 +3928,10 @@
       {
         "id": "act-srd24-spl-enthrall",
         "name": "Enthrall",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -4003,8 +4037,10 @@
       {
         "id": "act-srd24-spl-eyebite",
         "name": "Eyebite",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -4072,8 +4108,10 @@
       {
         "id": "act-srd24-spl-faerie-fire",
         "name": "Faerie Fire",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -4179,8 +4217,10 @@
       {
         "id": "act-srd24-spl-fear",
         "name": "Fear",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -4694,8 +4734,10 @@
       {
         "id": "act-srd24-spl-flesh-to-stone",
         "name": "Flesh to Stone",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -5346,8 +5388,10 @@
       {
         "id": "act-srd24-spl-grease",
         "name": "Grease",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -5587,8 +5631,10 @@
       {
         "id": "act-srd24-spl-gust-of-wind",
         "name": "Gust of Wind",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "str",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -6033,8 +6079,10 @@
       {
         "id": "act-srd24-spl-hideous-laughter",
         "name": "Hideous Laughter",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -6069,8 +6117,10 @@
       {
         "id": "act-srd24-spl-hold-monster",
         "name": "Hold Monster",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -6106,8 +6156,10 @@
       {
         "id": "act-srd24-spl-hold-person",
         "name": "Hold Person",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -6223,8 +6275,10 @@
       {
         "id": "act-srd24-spl-hypnotic-pattern",
         "name": "Hypnotic Pattern",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -6409,8 +6463,10 @@
       {
         "id": "act-srd24-spl-imprisonment",
         "name": "Imprisonment",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_9",
           "amount": 1
@@ -6595,8 +6651,10 @@
       {
         "id": "act-srd24-spl-irresistible-dance",
         "name": "Irresistible Dance",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -7490,8 +7548,10 @@
       {
         "id": "act-srd24-spl-mass-suggestion",
         "name": "Mass Suggestion",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -7947,8 +8007,10 @@
       {
         "id": "act-srd24-spl-modify-memory",
         "name": "Modify Memory",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -8303,8 +8365,10 @@
       {
         "id": "act-srd24-spl-planar-binding",
         "name": "Planar Binding",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "cha",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -9044,9 +9108,10 @@
       {
         "id": "act-srd24-spl-ray-of-enfeeblement",
         "name": "Ray of Enfeeblement",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
-        "damageFormula": "1d8",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -9256,8 +9321,10 @@
       {
         "id": "act-srd24-spl-resilient-sphere",
         "name": "Resilient Sphere",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_4",
           "amount": 1
@@ -9562,8 +9629,10 @@
       {
         "id": "act-srd24-spl-scrying",
         "name": "Scrying",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_5",
           "amount": 1
@@ -10153,8 +10222,10 @@
       {
         "id": "act-srd24-spl-sleep",
         "name": "Sleep",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_1",
           "amount": 1
@@ -10188,8 +10259,10 @@
       {
         "id": "act-srd24-spl-sleet-storm",
         "name": "Sleet Storm",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "dex",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -10223,8 +10296,10 @@
       {
         "id": "act-srd24-spl-slow",
         "name": "Slow",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -10606,8 +10681,10 @@
       {
         "id": "act-srd24-spl-stinking-cloud",
         "name": "Stinking Cloud",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "con",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_3",
           "amount": 1
@@ -10747,8 +10824,10 @@
       {
         "id": "act-srd24-spl-suggestion",
         "name": "Suggestion",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "wis",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1
@@ -12153,8 +12232,10 @@
       {
         "id": "act-srd24-spl-zone-of-truth",
         "name": "Zone of Truth",
-        "type": "utility",
+        "type": "save",
         "actionEconomy": "action",
+        "saveAbility": "cha",
+        "saveDcFormula": "8+@prof+@spell",
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1

@@ -397,7 +397,27 @@ An `attack` whose hit also forces a saving throw for more damage (a spider's poi
 | `damageType` | One of the damage types above (one only). The target's defences apply to this damage by this type. |
 | `onSuccess` | `half` or `none`. |
 
-On a targeted hit each target rolls its own save, and the attack and this damage are one hit (one HP change, one concentration check). Rolled without a target, the DC and the extra damage are shown on their own line. Conditions from a failed save are not applied: keep them in `description`. A `hitSave` that does not fit these rules is removed with a note and the attack stays.
+On a targeted hit each target rolls its own save, and the attack and this damage are one hit (one HP change, one concentration check). Rolled without a target, the DC and the extra damage are shown on their own line. A condition that comes with the hit goes in `inflicts` (below). A `hitSave` that does not fit these rules is removed with a note and the attack stays.
+
+An activity that puts conditions on its targets can say so in `inflicts`. For a `save` it lands on everyone who fails; for an `attack`, on a hit (after its own save when there is one). Without the field the app reads the usual SRD wording of spells and monster attacks ("or be paralyzed for 1 minute", "has the Prone condition"), so most entries need nothing.
+
+```json
+{ "type": "attack", "attackBonusFormula": "+4", "damageFormula": "2d4+2", "damageType": "slashing",
+  "inflicts": { "conditions": ["Paralyzed"], "save": { "ability": "con", "dc": 10 }, "rounds": 10, "repeat": "end" } }
+```
+
+| Field | Meaning |
+|---|---|
+| `conditions` | One or more of Blinded, Charmed, Deafened, Frightened, Grappled, Incapacitated, Paralyzed, Petrified, Poisoned, Prone, Restrained, Stunned, Unconscious. |
+| `save` | Attacks only: `ability` and `dc` (1 to 40) of the save after the hit. Left out, the hit alone is enough. |
+| `rounds` | How long it lasts (10 = 1 minute). |
+| `until` | `end_of_target_turn`, `start_of_target_turn`, `end_of_source_turn` or `start_of_source_turn` instead of `rounds`. |
+| `repeat` | `end` or `start`: the target saves again on each of its turns. |
+| `endsOnDamage` | `true`: any damage ends it. |
+| `maxSize` | The largest size it works on (`large`). |
+| `concentration` | `true`: it ends with the caster's concentration. |
+
+A monster's `monsterMeta.conditionImmunities` (`["charmed", "poisoned"]`) keeps those conditions off it. An `inflicts` that names no known condition is removed with a note. Weapons on a character sheet never put conditions on by themselves: their masteries are the player's choice.
 
 A spell that deals damage and names a saving throw or a spell attack should not be `utility`. A `heal` whose text never says a creature regains hit points is reported as `activity-type-mismatch`.
 

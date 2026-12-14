@@ -4,6 +4,7 @@
  * Pure engine file: no React, no storage, no network.
  */
 import { cleanHitSave } from './hit-save';
+import { cleanInflicts } from './save-conditions';
 import { AI_ACTION_TYPES, AI_MODES, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
 import type { AiMode, AiProposalAction, LiveTableMessage } from './live-sync';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
@@ -138,12 +139,13 @@ function isActivityShape(v: unknown): boolean {
   return isObj(v) && typeof v['id'] === 'string' && typeof v['name'] === 'string' && typeof v['type'] === 'string';
 }
 
-/** The host rolls a hit save, so a player's attack carries it only when it is well formed; the attack always passes. */
+/** The host rolls a hit save and applies conditions, so a player's attack or spell carries them only when well formed; the attack always passes. */
 function withCleanHitSave(activity: unknown): unknown {
-  if (!isObj(activity) || activity['hitSave'] === undefined) return activity;
-  const { hitSave, ...rest } = activity;
-  const cleaned = cleanHitSave(hitSave);
-  return 'value' in cleaned ? { ...rest, hitSave: cleaned.value } : rest;
+  if (!isObj(activity) || (activity['hitSave'] === undefined && activity['inflicts'] === undefined)) return activity;
+  const { hitSave, inflicts, ...rest } = activity;
+  const save = cleanHitSave(hitSave);
+  const conditions = cleanInflicts(inflicts);
+  return { ...rest, ...('value' in save ? { hitSave: save.value } : {}), ...('value' in conditions ? { inflicts: conditions.value } : {}) };
 }
 
 function isStashShape(v: unknown): boolean {
@@ -394,9 +396,10 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const characterId = str(raw['characterId'], ID_MAX);
       const ac = num(raw['ac']);
       const conditions = strList(raw['conditions'], 60, 80);
+      const knownConditions = strList(raw['knownConditions'], 60, 80);
       const initiative = optNum(raw['initiative']);
       if (senderName === null || characterId === null || ac === null || !conditions || !isHpShape(raw['hp']) || initiative === null) return null;
-      return { type, ...base, senderName, characterId, hp: raw['hp'] as never, ac, conditions, ...(initiative !== undefined ? { initiative } : {}), ...(raw['shielded'] === true ? { shielded: true } : {}) };
+      return { type, ...base, senderName, characterId, hp: raw['hp'] as never, ac, conditions, ...(knownConditions ? { knownConditions } : {}), ...(initiative !== undefined ? { initiative } : {}), ...(raw['shielded'] === true ? { shielded: true } : {}) };
     }
     case 'character_share': {
       if (senderName === null || !isValidRawCharacter(raw['character'])) return null;
@@ -531,7 +534,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const targetIds = strList(raw['targetIds'], 100, ID_MAX);
       const explicitDc = optNum(raw['explicitDc']);
       if (senderName === null || attackerName === null || !targetIds || !isActivityShape(raw['activity']) || explicitDc === null) return null;
-      return { type, ...base, senderName, attackerName, targetIds, activity: raw['activity'] as never, ...(explicitDc !== undefined ? { explicitDc } : {}) };
+      return { type, ...base, senderName, attackerName, targetIds, activity: withCleanHitSave(raw['activity']) as never, ...(explicitDc !== undefined ? { explicitDc } : {}) };
     }
     case 'target_auto': {
       const attackerName = str(raw['attackerName'], NAME_MAX);

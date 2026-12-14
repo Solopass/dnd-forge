@@ -229,17 +229,21 @@ export function advanceTurn(
   const expiredSummons = new Set<string>();
 
   if (endingCombatant) {
-    nextEffects = nextEffects.filter((eff) => {
+    nextEffects = nextEffects.flatMap((eff) => {
       const expiresNow =
         (eff.expiration === 'end_of_source_turn' && eff.sourceCombatantId === endingCombatant.id) ||
         (eff.expiration === 'end_of_target_turn' && eff.targetCombatantId === endingCombatant.id);
 
+      if (expiresNow && eff.skipNext) {
+        const { skipNext: _passed, ...rest } = eff;
+        return [rest];
+      }
       if (expiresNow) {
         nextLog.push(makeLog(state.round, `Effect expired: ${eff.name}`));
         eff.linkedSummonIds?.forEach((id) => expiredSummons.add(id));
-        return false;
+        return [];
       }
-      return true;
+      return [eff];
     });
   }
 

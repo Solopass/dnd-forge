@@ -2,7 +2,7 @@
  * Rules that must hold after every action. Pure: snapshots in, failures out. A failure is either `broken` (fails the run)
  * or a `gap`: a rule the app is known not to apply, reported with its seed but not failing (see README).
  */
-import { measureGridDistanceFeet } from '../../../src/engine/vtt-aoe';
+import { isRangedAttack, measureGridDistanceFeet } from '../../../src/engine/vtt-aoe';
 import { checkInvariants } from '../../../src/engine/auto-dm';
 import { resolveConditionRollMode } from '../../../src/engine/conditions';
 import type { ConsoleLine } from '../../../src/state/useSheetStore';
@@ -43,7 +43,7 @@ export interface ActionInfo {
 }
 
 /** The rule written out here on its own: the attacker's conditions, and what the target's do for an attack from near or far. */
-function expectedAttackMode(actor: CombatantNode, target: CombatantNode | undefined, gridFeet: number): 'advantage' | 'disadvantage' | 'normal' {
+function expectedAttackMode(actor: CombatantNode, target: CombatantNode | undefined, gridFeet: number, all: readonly CombatantNode[], activity?: { name?: string; description?: string; attackRange?: string }): 'advantage' | 'disadvantage' | 'normal' {
   const kinds = new Set(resolveConditionRollMode(actor.conditions, 'attack', undefined, 'normal').sources.map((s) => s.kind));
   if (target) {
     const near = measureGridDistanceFeet(actor, target, gridFeet) <= 5;
@@ -51,6 +51,10 @@ function expectedAttackMode(actor: CombatantNode, target: CombatantNode | undefi
     if (down || target.conditions.some((c) => /^(blinded|paralyzed|petrified|restrained|stunned|unconscious)$/i.test(c))) kinds.add('advantage');
     if (target.conditions.some((c) => /^invisible$/i.test(c))) kinds.add('disadvantage');
     if (target.conditions.some((c) => /^prone$/i.test(c))) kinds.add(near ? 'advantage' : 'disadvantage');
+    // a shot with an enemy beside the shooter who can act
+    const foe = (c: CombatantNode) => (c.kind === 'monster') !== (actor.kind === 'monster') && c.hp.current > 0 && !c.hidden && !c.conditions.some((x) => /^(blinded|incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(x));
+    const crowded = all.some((c) => c.id !== actor.id && foe(c) && measureGridDistanceFeet(actor, c, gridFeet) <= 5);
+    if (crowded && activity && isRangedAttack(activity, measureGridDistanceFeet(actor, target, gridFeet))) kinds.add('disadvantage');
     if (!near && (down || target.conditions.some((c) => /^unconscious$/i.test(c)))) kinds.add('disadvantage');
   }
   return kinds.size === 1 ? [...kinds][0]! : 'normal';
@@ -242,7 +246,7 @@ export function checkAction(before: Snapshot, after: Snapshot, a: ActionInfo): F
     if (a.kind === 'attack') {
       for (const l of mine) {
         const target = enc0.combatants.find((c) => l.text.startsWith(`${actor.name} → ${c.name} (`));
-        const want = expectedAttackMode(actor, target, enc0.map?.gridFeet ?? 5);
+        const want = expectedAttackMode(actor, target, enc0.map?.gridFeet ?? 5, enc0.combatants, a.activity);
         const cover = l.card?.notes?.some((n) => /cover|obscured|long range|wall|door/i.test(n));
         if (l.card && !cover && l.card.mode !== want) bad('condition_roll_mode', `${actor.name} [${actor.conditions.join(', ')}] on ${target?.name} [${target?.conditions.join(', ')}] rolled ${l.card.mode}, expected ${want}`);
       }

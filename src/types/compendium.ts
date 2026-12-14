@@ -18,6 +18,24 @@ export interface HitSave {
   onSuccess: 'half' | 'none';
 }
 
+/** Conditions a failed save, or a hit, puts on a target (`engine/save-conditions.ts` reads them from the text when this is missing). */
+export interface Inflicts {
+  conditions: string[];
+  /** Attacks only: the save a hit forces. Left out, the hit alone does it. */
+  save?: { ability: AbilityKey; dc: number };
+  /** How long, in rounds. Left out with no `until`: until someone ends it. */
+  rounds?: number;
+  until?: 'end_of_target_turn' | 'start_of_target_turn' | 'end_of_source_turn' | 'start_of_source_turn';
+  /** The target saves again at the end (or start) of each of its turns. */
+  repeat?: 'end' | 'start';
+  /** Any damage ends it (Hypnotic Pattern). */
+  endsOnDamage?: boolean;
+  /** Nothing happens to a larger target. */
+  maxSize?: string;
+  /** Lasts only as long as the caster concentrates. */
+  concentration?: boolean;
+}
+
 export interface Activity {
   id: string;
   name: string;
@@ -40,6 +58,8 @@ export interface Activity {
   attackRange?: string;
   /** Attacks only. */
   hitSave?: HitSave;
+  /** Conditions on a failed save or a hit. */
+  inflicts?: Inflicts;
 }
 
 export type ItemCategory =
@@ -128,6 +148,8 @@ export interface MonsterStatMeta {
   skills?: string;
   resistances?: string[];
   immunities?: string[];
+  /** Conditions it cannot have: "poisoned", "charmed". */
+  conditionImmunities?: string[];
   vulnerabilities?: string[];
   senses?: string;
   legendaryActionsMax?: number;

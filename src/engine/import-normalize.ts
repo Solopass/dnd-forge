@@ -3,6 +3,7 @@ import { featTypeFromText, findPrerequisiteLine, parseFeatPrerequisiteText } fro
 import { FEAT_MAX_ABILITY_POINTS, FEAT_MAX_CHOOSE, FEAT_PROFICIENCIES, FEAT_TYPES, SKILL_KEYS, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isFormulaModifierTarget, isKnownModifierTarget, isRiderTarget, isModifierFormula, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { cleanHitSave } from './hit-save';
 import { abilityScoresFromText, cleanAbilityScores } from './monster-abilities';
+import { cleanInflicts } from './save-conditions';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -416,6 +417,11 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
     if ('value' in cleaned) act.hitSave = cleaned.value;
     else notes.push(`activity "${name}": ${cleaned.error}: removed`);
   }
+  if (raw.inflicts !== undefined && raw.inflicts !== null) {
+    const cleaned = cleanInflicts(raw.inflicts);
+    if ('value' in cleaned) act.inflicts = cleaned.value;
+    else notes.push(`activity "${name}": ${cleaned.error}: removed`);
+  }
   if (isObj(raw.resourceCost)) {
     const amount = toNumber(raw.resourceCost.amount);
     const poolId = str(raw.resourceCost.poolId, 100);
@@ -788,7 +794,7 @@ function sanitizeMonsterMeta(raw: unknown, notes: string[]): { meta: MonsterStat
     const t = str(raw[key], 300);
     if (t) meta[key] = t;
   }
-  for (const key of ['resistances', 'immunities', 'vulnerabilities', 'traits'] as const) {
+  for (const key of ['resistances', 'immunities', 'conditionImmunities', 'vulnerabilities', 'traits'] as const) {
     const list = strList(raw[key], `monsterMeta.${key}`, notes, key === 'traits' ? 2000 : 100);
     if (list) meta[key] = list;
   }

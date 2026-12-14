@@ -328,6 +328,32 @@ function retypedActivity(e: CompendiumEntity, a: Activity, text: string, report:
   return out;
 }
 
+/** Spells without damage that ask their targets for a save when cast; the SRD 5.2 file had them as plain utilities. */
+const SAVE_ON_CAST: Readonly<Record<string, string>> = {
+  'Animal Friendship': 'wis', Bane: 'cha', Banishment: 'cha', 'Blindness/Deafness': 'con', 'Calm Emotions': 'cha', 'Charm Monster': 'wis', 'Charm Person': 'wis',
+  'Color Spray': 'con', Command: 'wis', Compulsion: 'wis', Confusion: 'wis', Counterspell: 'con', 'Divine Word': 'cha', 'Dominate Beast': 'wis', 'Dominate Monster': 'wis',
+  'Dominate Person': 'wis', Entangle: 'str', Enthrall: 'wis', Eyebite: 'wis', 'Faerie Fire': 'dex', Fear: 'wis', 'Flesh to Stone': 'con', Grease: 'dex', 'Gust of Wind': 'str',
+  'Hideous Laughter': 'wis', 'Hold Monster': 'wis', 'Hold Person': 'wis', 'Hypnotic Pattern': 'wis', Imprisonment: 'wis', 'Irresistible Dance': 'wis', 'Mass Suggestion': 'wis',
+  'Modify Memory': 'wis', 'Planar Binding': 'cha', 'Ray of Enfeeblement': 'con', 'Resilient Sphere': 'dex', Scrying: 'wis', Sleep: 'wis', 'Sleet Storm': 'dex', Slow: 'wis',
+  'Stinking Cloud': 'con', Suggestion: 'wis', 'Zone of Truth': 'cha',
+};
+
+function castSave(e: CompendiumEntity, a: Activity, text: string, report: SrdFixReport): Activity | undefined {
+  const ability = SAVE_ON_CAST[e.name];
+  if (!ability || a.type !== 'utility' || e.ruleset !== '2024') return undefined;
+  if (!savingThrowAbilities(text).includes(ability as never)) {
+    report.unparsed.push({ id: e.id, code: 'cast-save', reason: `the text names no ${ability} save` });
+    return undefined;
+  }
+  // the dice of Bane or Confusion are not damage: as a save they would take hit points
+  const { damageFormula, damageType: _type, upcastDicePerLevel: _upcast, ...rest } = a;
+  const base: Activity = damageFormula && diceDescribedAsDamage(text, damageFormula) ? a : (rest as Activity);
+  let out = withKey({ ...base, type: 'save' } as Activity, 'saveAbility', ability as never, 'actionEconomy');
+  if (isBlank(out.saveDcFormula)) out = withKey(out, 'saveDcFormula', '8+@prof+@spell', 'saveAbility');
+  bump(report, 'save on cast');
+  return out;
+}
+
 function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
   const text = spellText(e);
   let activities = e.activities;
@@ -339,7 +365,7 @@ function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
 
   // 0. activity type from the spell's own text (save, attack, heal, utility)
   activities.forEach((a, i) => {
-    const next = retypedActivity(e, a, text, report);
+    const next = castSave(e, a, text, report) ?? retypedActivity(e, a, text, report);
     if (next) replaceActivity(i, next);
   });
 

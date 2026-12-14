@@ -86,7 +86,7 @@ export function MonsterStatblock({
         </div>
       )}
 
-      {!hideStats && meta && ((meta.saves && abilities.length === 0) || meta.skills || meta.senses || meta.resistances?.length || meta.immunities?.length) && (
+      {!hideStats && meta && ((meta.saves && abilities.length === 0) || meta.skills || meta.senses || meta.resistances?.length || meta.immunities?.length || meta.conditionImmunities?.length) && (
         <div className="card forge-stack text-md">
           {meta.saves && abilities.length === 0 && <div><strong>Saving Throws:</strong> {meta.saves}</div>}
           {meta.skills && <div><strong>Skills:</strong> {meta.skills}</div>}
@@ -96,6 +96,9 @@ export function MonsterStatblock({
           )}
           {meta.immunities && meta.immunities.length > 0 && (
             <div><strong>Damage Immunities:</strong> {meta.immunities.join(', ')}</div>
+          )}
+          {meta.conditionImmunities && meta.conditionImmunities.length > 0 && (
+            <div><strong>Condition Immunities:</strong> {meta.conditionImmunities.join(', ')}</div>
           )}
           {meta.vulnerabilities && meta.vulnerabilities.length > 0 && (
             <div><strong>Damage Vulnerabilities:</strong> {meta.vulnerabilities.join(', ')}</div>

@@ -254,3 +254,23 @@ describe('the player side', () => {
     expect(h.result.current.rawChar.deathSaves).toEqual({ successes: 0, failures: 0 });
   });
 });
+
+describe('conditions from the DM and the player at the same moment', () => {
+  const claws = { id: 'c', name: 'Claws', type: 'attack' as const, actionEconomy: 'action' as const, attackBonusFormula: '+100', damageFormula: '1', damageType: 'slashing', inflicts: { conditions: ['Paralyzed'], rounds: 10 } };
+
+  it('an answer to the damage does not take the new condition off; a real change does', async () => {
+    const { h, id, ann } = await hostTable();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    await step(() => void h.result.current.triggerCombatantActivity('Ghoul', claws, [id]));
+    const token = () => h.result.current.encounter.combatants.find((c) => c.id === id)!;
+    expect(token().conditions).toEqual(['Paralyzed']);
+    const sync = (conditions: string[], knownConditions: string[]): LiveTableMessage => ({ type: 'player_sync', senderId: ann.session.senderId, senderName: 'Ann', characterId: id, hp: { current: 99, max: 100, temp: 0 }, ac: 15, conditions, knownConditions });
+    await step(() => ann.session.broadcast(sync([], [])));
+    expect(token()).toMatchObject({ conditions: ['Paralyzed'], hp: { current: 99 } });
+    await step(() => ann.session.broadcast(sync(['Prone'], [])));
+    expect(token().conditions).toEqual(['Paralyzed', 'Prone']);
+    await step(() => ann.session.broadcast(sync(['Prone'], ['Paralyzed', 'Prone'])));
+    expect(token().conditions).toEqual(['Prone']);
+    expect(h.result.current.encounter.activeEffects.filter((e) => e.conditions)).toEqual([]);
+  });
+});

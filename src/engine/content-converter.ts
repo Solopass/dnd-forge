@@ -444,6 +444,7 @@ export function convertRawEntityToSidereroll(
         speeds: formatObjectMap(raw.speed),
         resistances: asCommaOrArray(raw.resist ?? raw.damage_resistances),
         immunities: asCommaOrArray(raw.immune ?? raw.damage_immunities),
+        conditionImmunities: asCommaOrArray(raw.conditionImmune ?? raw.condition_immunities),
         vulnerabilities: asCommaOrArray(raw.vulnerable ?? raw.damage_vulnerabilities),
         senses: formatObjectMap(raw.senses),
         traits: traitsList && traitsList.length > 0 ? traitsList : undefined,

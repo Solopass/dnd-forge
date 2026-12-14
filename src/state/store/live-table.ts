@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
+import { isIncapacitating, mergePlayerConditions, replaceConcentration } from '../../engine/effect-conditions';
+import { needsDeathSave } from '../../engine/hp-change';
 import { addDeathFailures, deathFailureLine } from '../../engine/hp-change';
 import { endSpellEffects, shieldIsUp } from '../../engine/spell-effects';
 import { readLiveFragment } from '../../engine/live-signal';
@@ -41,6 +43,8 @@ export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'im
 export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   /** Player: the claim this browser last told the host about (session sender id + token), so it is sent once. */
   const announcedClaimRef = useRef<{ session: string; tokenId: string } | null>(null);
+  /** Player: the conditions of the own token as the DM last sent them (or as last told to the DM). */
+  const knownConditionsRef = useRef<string[] | undefined>(undefined);
   const {
     onRemoteMessageRef,
     onLiveEventRef,
@@ -112,7 +116,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     if (local.id !== remote.id) return remote;
     const own = new Set([rawCharRef.current.id, claim].filter(Boolean) as string[]);
     const token = remote.combatants.find((c) => own.has(c.id));
-    if (token && token.hp.current <= 0) {
+    if (token && (token.hp.current <= 0 || token.conditions.some(isIncapacitating))) {
       core.hostCheckRef.current.delete(rawCharRef.current.id);
       core.setPendingConcDc(null, rawCharRef.current.id);
       return remote;
@@ -155,6 +159,9 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
               c.name.toLowerCase() === curChar.name.toLowerCase())
         );
       if (matched) {
+        if (newTurn && remote.combatants[remote.activeTurnIndex]?.id === matched.id && matched.hp.current <= 0 && needsDeathSave(curChar.deathSaves)) {
+          pushToast('You are at 0 HP: roll a death save.', 'warn');
+        }
         if (matched.id !== curClaim) setClaimedTokenId(matched.id);
         // the host only accepts moves and attacks through the token a seat claimed, so tell it about a token found by id or name
         const live = liveSessionRef.current;
@@ -165,6 +172,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             live.broadcast({ type: 'claim_token', senderId: live.senderId, senderName: curChar.name, combatantId: matched.id });
           }
         }
+        knownConditionsRef.current = [...matched.conditions];
         core.persistCharacter((prevChar) => {
           const hpChanged =
             prevChar.hp.current !== matched.hp.current ||
@@ -174,7 +182,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             prevChar.conditions.some((cond, idx) => matched.conditions[idx] !== cond);
           // Shield lasts until their own turn starts; concentration is over at 0 HP
           let items = newTurn && remote.combatants[remote.activeTurnIndex]?.id === matched.id ? endSpellEffects(prevChar.items, 'turn') : prevChar.items;
-          if (prevChar.hp.current > 0 && matched.hp.current <= 0) items = endSpellEffects(items, 'concentration');
+          if ((prevChar.hp.current > 0 && matched.hp.current <= 0) || matched.conditions.some((x) => isIncapacitating(x) && !prevChar.conditions.includes(x))) items = endSpellEffects(items, 'concentration');
           if (!hpChanged && !condChanged) return items === prevChar.items ? prevChar : { ...prevChar, items };
           return {
             ...prevChar,
@@ -367,7 +375,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           ...prev,
           combatants: prev.combatants.map((c) =>
             c.id === msg.characterId
-              ? { ...c, hp: msg.hp, ac: msg.ac, conditions: msg.conditions, shielded: msg.shielded }
+              ? { ...c, hp: msg.hp, ac: msg.ac, conditions: mergePlayerConditions(c.conditions, msg.conditions, msg.knownConditions), shielded: msg.shielded }
               : c
           ),
         };
@@ -680,7 +688,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     if (msg.type === 'target_buff' && role === 'host') {
       persistEncounter((prev) => {
         const base = msg.isConcentration
-          ? dropConcentrationForCombatant(prev, msg.sourceCombatantId, 'Cast new concentration spell')
+          ? replaceConcentration(prev, msg.sourceCombatantId, 'Cast new concentration spell')
           : prev;
         const newEffects = msg.targetIds.map((tid, idx) => ({
           id: `eff-live-${Date.now()}-${idx}`,
@@ -1062,8 +1070,10 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           hp: rawChar.hp,
           ac: resolvedSheet.ac.final,
           conditions: rawChar.conditions,
+          ...(knownConditionsRef.current ? { knownConditions: knownConditionsRef.current } : {}),
           ...(shieldIsUp(rawChar.items) ? { shielded: true } : {}),
         });
+        knownConditionsRef.current = [...rawChar.conditions];
       }
     }
   }, [liveStatus.role, encounter, rawChar, resolvedSheet.ac.final]);

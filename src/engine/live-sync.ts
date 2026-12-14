@@ -172,6 +172,8 @@ export type LiveTableMessageBody =
       hp: RawCharacterState['hp'];
       ac: number;
       conditions: string[];
+      /** The conditions this player last had from the DM: only the difference is the player's own change. */
+      knownConditions?: string[];
       initiative?: number;
       /** The Shield spell is up on their sheet. */
       shielded?: boolean;

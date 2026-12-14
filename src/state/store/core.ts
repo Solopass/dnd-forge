@@ -43,6 +43,9 @@ import type { ConsoleLine, LogOptions, ToastMessage } from './types';
 import type { SessionRecord } from '../../engine/replay';
 import { readBreakdownAudience } from '../../lib/breakdown-audience';
 import { endConcentrationOfFallen, endRageOfFallen } from '../../engine/combat-machine';
+import { isIncapacitating, settleEffectConditions } from '../../engine/effect-conditions';
+import { fightWonLine } from '../../engine/encounter-math';
+import { endSpellEffects } from '../../engine/spell-effects';
 import { visibilityForCombatRoll, withoutBreakdown, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
 
 export const DM_ROLL_VISIBILITY_KEY = 'sidereroll-dm-rolls-hidden';
@@ -750,6 +753,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   /** Said outside the state updater (React may run that twice): the set keeps one of each. */
   const fallenRef = useRef(new Map<string, string>());
+  const wonRef = useRef<string | null>(null);
 
   const persistEncounter = useCallback(
     (updater: (prev: CombatEncounterState) => CombatEncounterState, fallenSheets?: ReadonlyArray<{ id: string; name: string }>) => {
@@ -757,7 +761,16 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       setEncounter((prev) => {
         // falling to 0 HP ends concentration on every path, in the same undo step as the damage
         const { state: fallen, lines, ids } = endConcentrationOfFallen(prev, updater(prev), fallenSheets);
-        const next = endRageOfFallen(fallen);
+        // conditions come and go with the effects that own them; a player's copy is the DM's, already settled
+        const next = isApplyingRemoteRef.current ? endRageOfFallen(fallen) : settleEffectConditions(prev, endRageOfFallen(fallen));
+        const won = livePlayerRef.current ? null : fightWonLine(prev, next);
+        if (won) {
+          wonRef.current = won;
+          queueMicrotask(() => {
+            if (wonRef.current) appendLog(wonRef.current, 'crit');
+            wonRef.current = null;
+          });
+        }
         if (lines.length > 0) {
           lines.forEach((line, i) => fallenRef.current.set(line, ids[i] ?? ''));
           queueMicrotask(() => {
@@ -802,6 +815,30 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     },
     [recordUndoSnapshot]
   );
+
+  /**
+   * The sheet behind a token takes over the conditions an effect put on the token or took off it. Part of the token's
+   * change, so it is no undo step of its own.
+   */
+  const followTokenConditions = useCallback((characterId: string, added: readonly string[], removed: readonly string[]) => {
+    const current = rawCharRef.current.id === characterId ? rawCharRef.current : characterListRef.current.find((c) => c.id === characterId);
+    if (!current) return;
+    const arriving = added.filter((x) => !current.conditions.includes(x));
+    if (arriving.length === 0 && !removed.some((x) => current.conditions.includes(x))) return;
+    const next: RawCharacterState = {
+      ...current,
+      conditions: [...current.conditions.filter((x) => !removed.includes(x)), ...arriving],
+      ...(arriving.some(isIncapacitating) ? { items: endSpellEffects(current.items, 'concentration') } : {}),
+    };
+    if (rawCharRef.current.id === characterId) {
+      rawCharRef.current = next;
+      setRawChar(next);
+    }
+    characterListRef.current = characterListRef.current.map((c) => (c.id === characterId ? next : c));
+    setCharacterList((list) => list.map((c) => (c.id === characterId ? next : c)));
+    void saveCharacter(next);
+    tabSyncRef.current?.announceCharacter(next);
+  }, []);
 
   /** Puts a history step's saved sheets back and returns what they held, for the way back. */
   const restoreSheets = useCallback((sheets: SheetVitals[] | undefined): SheetVitals[] | undefined => {
@@ -1129,6 +1166,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     resolvedSheet,
     persistCharacter,
     persistSavedCharacter,
+    followTokenConditions,
     persistEncounter,
     undo,
     redo,

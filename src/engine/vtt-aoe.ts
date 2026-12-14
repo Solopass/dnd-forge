@@ -354,6 +354,35 @@ export function computeDragMovementAndOa(
   };
 }
 
+/** Characters, their companions and NPCs on one side, monsters on the other. */
+const isMonsterSide = (c: CombatantNode, all: readonly CombatantNode[]): boolean =>
+  c.kind === 'monster' || (c.kind === 'summon' && all.some((o) => o.id === c.ownerId && o.kind === 'monster'));
+
+/** Whether this attack on this target is a ranged one: a thrown weapon within reach is swung, not thrown. */
+export function isRangedAttack(activity: { name?: string; description?: string; attackRange?: string }, distanceFeet: number): boolean {
+  const text = activity.attackRange ?? activity.description ?? '';
+  const reach = /\breach\s*(\d+)/i.exec(text);
+  if (reach) return distanceFeet > Number(reach[1]) && /\brange\b/i.test(text);
+  return parseAttackRangeFeet(activity).normalFeet > 5;
+}
+
+/** The enemy within 5 feet that makes a ranged attack hard: one that can see the attacker and can act. */
+export function enemyBeside(attacker: CombatantNode, combatants: readonly CombatantNode[], gridFeet = 5): CombatantNode | undefined {
+  if (attacker.x === undefined || attacker.y === undefined) return undefined;
+  const side = isMonsterSide(attacker, combatants);
+  return combatants.find(
+    (c) =>
+      c.id !== attacker.id &&
+      c.x !== undefined &&
+      c.y !== undefined &&
+      c.hp.current > 0 &&
+      !c.hidden &&
+      isMonsterSide(c, combatants) !== side &&
+      !c.conditions.some((x) => /^(blinded|incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(x)) &&
+      measureGridDistanceFeet(attacker, c, gridFeet) <= 5
+  );
+}
+
 /** "Out of range (65 ft > 60 ft)" when the target is too far for the activity; undefined when in range or not on the map. */
 export function outOfRange(
   attacker: CombatantNode | undefined,
@@ -366,4 +395,9 @@ export function outOfRange(
   const max = spec.longFeet ?? spec.normalFeet;
   const dist = measureGridDistanceFeet(attacker, target, gridFeet);
   return dist > max ? `Out of range (${dist} ft > ${max} ft)` : undefined;
+}
+
+/** A feat that says shooting beside an enemy is no trouble ("Being within 5 feet of a hostile creature doesn't impose disadvantage"). */
+export function ignoresEnemyBeside(items: ReadonlyArray<{ category: string; entries: unknown[] }>): boolean {
+  return items.some((i) => (i.category === 'feat' || i.category === 'feature') && i.entries.some((e) => typeof e === 'string' && /within 5 (?:feet|ft\.?) of (?:a hostile creature|an enemy)[^.]*(?:doesn['’]t|does not)[^.]*disadvantage/i.test(e)));
 }

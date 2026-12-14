@@ -1,3 +1,5 @@
+import type { CombatEncounterState } from '../types/combat';
+import { isDefeated } from './combat-machine';
 import type { CompendiumEntity } from '../types/compendium';
 import type { Ruleset } from '../types/core';
 
@@ -72,6 +74,18 @@ export function normalizeCr(cr: string): string {
 export function crToXp(cr?: string): number {
   if (!cr) return 0;
   return CR_XP_TABLE[normalizeCr(cr)] ?? 0;
+}
+
+/** "All enemies are down: 150 XP (75 each for 2 characters)." on the change that takes the last monster out; null otherwise. */
+export function fightWonLine(prev: CombatEncounterState, next: CombatEncounterState): string | null {
+  if (!next.initiativeRolled || prev.id !== next.id) return null;
+  const monsters = next.combatants.filter((c) => c.kind === 'monster');
+  if (monsters.length === 0 || !monsters.every(isDefeated)) return null;
+  if (!prev.combatants.some((c) => c.kind === 'monster' && !isDefeated(c) && next.combatants.some((n) => n.id === c.id))) return null;
+  const xp = monsters.reduce((n, c) => n + crToXp(c.cr ?? c.monsterMeta?.cr), 0);
+  const party = next.combatants.filter((c) => c.kind === 'pc').length;
+  if (xp === 0) return 'All enemies are down.';
+  return `All enemies are down: ${xp.toLocaleString('en-US')} XP${party > 1 ? ` (${Math.floor(xp / party).toLocaleString('en-US')} each for ${party} characters)` : ''}.`;
 }
 
 export function getEncounterMultiplier(monsterCount: number): number {

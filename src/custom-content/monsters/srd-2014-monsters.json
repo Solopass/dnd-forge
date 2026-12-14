@@ -779,6 +779,9 @@
       "traits": [
         "Amphibious: The dragon can breathe air and water.",
         "Legendary Resistance: If the dragon fails a saving throw, it can choose to succeed instead."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -1130,6 +1133,16 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "Air Form: The elemental can enter a hostile creature's space and stop there. It can move through a space as narrow as 1 inch wide without squeezing."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -1818,6 +1831,9 @@
       "traits": [
         "Amphibious: The dragon can breathe air and water.",
         "Legendary Resistance: If the dragon fails a saving throw, it can choose to succeed instead."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -2176,6 +2192,10 @@
         "Inscrutable: The sphinx is immune to any effect that would sense its emotions or read its thoughts, as well as any divination spell that it refuses. Wisdom (Insight) checks made to ascertain the sphinx's intentions or sincerity have disadvantage.",
         "Magic Weapons: The sphinx's weapon attacks are magical.",
         "Spellcasting: The sphinx is a 12th-level spellcaster. Its spellcasting ability is Wisdom (spell save DC 18, +10 to hit with spell attacks). It requires no material components to cast its spells. The sphinx has the following cleric spells prepared:\n\n- Cantrips (at will): sacred flame, spare the dying, thaumaturgy\n- 1st level (4 slots): command, detect evil and good, detect magic\n- 2nd level (3 slots): lesser restoration, zone of truth\n- 3rd level (3 slots): dispel magic, tongues\n- 4th level (3 slots): banishment, freedom of movement\n- 5th level (2 slots): flame strike, greater restoration\n- 6th level (1 slot): heroes' feast"
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened"
       ]
     }
   },
@@ -2233,6 +2253,16 @@
       "traits": [
         "Antimagic Susceptibility: The armor is incapacitated while in the area of an antimagic field. If targeted by dispel magic, the armor must succeed on a Constitution saving throw against the caster's spell save DC or fall unconscious for 1 minute.",
         "False Appearance: While the armor remains motionless, it is indistinguishable from a normal suit of armor."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -2676,6 +2706,9 @@
         "Heated Body: A creature that touches the azer or hits it with a melee attack while within 5 ft. of it takes 5 (1d10) fire damage.",
         "Heated Weapons: When the azer hits with a metal melee weapon, it deals an extra 3 (1d6) fire damage (included in the attack).",
         "Illumination: The azer sheds bright light in a 10-foot radius and dim light for an additional 10 ft.."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -2849,6 +2882,9 @@
         "Fire Aura: At the start of each of the balor's turns, each creature within 5 feet of it takes 10 (3d6) fire damage, and flammable objects in the aura that aren't being worn or carried ignite. A creature that touches the balor or hits it with a melee attack while within 5 feet of it takes 10 (3d6) fire damage.",
         "Magic Resistance: The balor has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The balor's weapon attacks are magical."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -3045,6 +3081,9 @@
         "Barbed Hide: At the start of each of its turns, the barbed devil deals 5 (1d10) piercing damage to any creature grappling it.",
         "Devil's Sight: Magical darkness doesn't impede the devil's darkvision.",
         "Magic Resistance: The devil has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -3210,6 +3249,9 @@
         "Devil's Sight: Magical darkness doesn't impede the devil's darkvision.",
         "Magic Resistance: The devil has advantage on saving throws against spells and other magical effects.",
         "Steadfast: The devil can't be frightened while it can see an allied creature within 30 feet of it."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -3514,6 +3556,13 @@
         "Amorphous: The pudding can move through a space as narrow as 1 inch wide without squeezing.",
         "Corrosive Form: A creature that touches the pudding or hits it with a melee attack while within 5 feet of it takes 4 (1d8) acid damage. Any nonmagical weapon made of metal or wood that hits the pudding corrodes. After dealing damage, the weapon takes a permanent and cumulative -1 penalty to damage rolls. If its penalty drops to -5, the weapon is destroyed. Nonmagical ammunition made of metal or wood that hits the pudding is destroyed after dealing damage. The pudding can eat through 2-inch-thick, nonmagical wood or metal in 1 round.",
         "Spider Climb: The pudding can climb difficult surfaces, including upside down on ceilings, without needing to make an ability check."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "prone"
       ]
     }
   },
@@ -3789,6 +3838,9 @@
       "traits": [
         "Devil's Sight: Magical darkness doesn't impede the devil's darkvision.",
         "Magic Resistance: The devil has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -4301,6 +4353,9 @@
       "traits": [
         "Devil's Sight: Magical darkness doesn't impede the devil's darkvision.",
         "Magic Resistance: The devil has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -4447,6 +4502,9 @@
       "traits": [
         "Amphibious: The chuul can breathe air and water.",
         "Sense Magic: The chuul senses magic within 120 feet of it at will. This trait otherwise works like the detect magic spell but isn't itself magical."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -4516,6 +4574,14 @@
         "Immutable Form: The golem is immune to any spell or effect that would alter its form.",
         "Magic Resistance: The golem has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The golem's weapon attacks are magical."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -5398,6 +5464,11 @@
         "Angelic Weapons: The deva's weapon attacks are magical. When the deva hits with any weapon, the weapon deals an extra 4d8 radiant damage (included in the attack).",
         "Innate Spellcasting: The deva's spellcasting ability is Charisma (spell save DC 17). The deva can innately cast the following spells, requiring only verbal components:\nAt will: detect evil and good\n1/day each: commune, raise dead",
         "Magic Resistance: The deva has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened"
       ]
     }
   },
@@ -5574,6 +5645,9 @@
         "Shapechanger: The doppelganger can use its action to polymorph into a Small or Medium humanoid it has seen, or back into its true form. Its statistics, other than its size, are the same in each form. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies.",
         "Ambusher: In the first round of combat, the doppelganger has advantage on attack rolls against any creature it has surprised.",
         "Surprise Attack: If the doppelganger surprises a creature and hits it with an attack during the first round of combat, the target takes an extra 10 (3d6) damage from the attack."
+      ],
+      "conditionImmunities": [
+        "charmed"
       ]
     }
   },
@@ -5779,7 +5853,10 @@
         "poison"
       ],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 9 ft."
+      "senses": "darkvision 60 ft., passive perception 9 ft.",
+      "conditionImmunities": [
+        "poisoned"
+      ]
     }
   },
   {
@@ -6151,6 +6228,9 @@
       "traits": [
         "Death Burst: When the mephit dies, it explodes in a burst of dust. Each creature within 5 ft. of it must then succeed on a DC 10 Constitution saving throw or be blinded for 1 minute. A blinded creature can repeat the saving throw on each of its turns, ending the effect on itself on a success.",
         "Innate Spellcasting: The mephit can innately cast sleep, requiring no material components. Its innate spellcasting ability is Charisma."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -6257,6 +6337,13 @@
       "traits": [
         "Earth Glide: The elemental can burrow through nonmagical, unworked earth and stone. While doing so, the elemental doesn't disturb the material it moves through.",
         "Siege Monster: The elemental deals double damage to objects and structures."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "unconscious"
       ]
     }
   },
@@ -6507,6 +6594,9 @@
       "traits": [
         "Hellish Weapons: The erinyes's weapon attacks are magical and deal an extra 13 (3d8) poison damage on a hit (included in the attacks).",
         "Magic Resistance: The erinyes has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -6704,6 +6794,16 @@
         "Fire Form: The elemental can move through a space as narrow as 1 inch wide without squeezing. A creature that touches the elemental or hits it with a melee attack while within 5 ft. of it takes 5 (1d10) fire damage. In addition, the elemental can enter a hostile creature's space and stop there. The first time it enters a creature's space on a turn, that creature takes 5 (1d10) fire damage and catches fire; until someone takes an action to douse the fire, the creature takes 5 (1d10) fire damage at the start of each of its turns.",
         "Illumination: The elemental sheds bright light in a 30-foot radius and dim light in an additional 30 ft..",
         "Water Susceptibility: For every 5 ft. the elemental moves in water, or for every gallon of water splashed on it, it takes 1 cold damage."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -6829,6 +6929,14 @@
         "Lightning Absorption: Whenever the golem is subjected to lightning damage, it takes no damage and instead regains a number of hit points equal to the lightning damage dealt.",
         "Magic Resistance: The golem has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The golem's weapon attacks are magical."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -6926,6 +7034,15 @@
       "traits": [
         "Antimagic Susceptibility: The sword is incapacitated while in the area of an antimagic field. If targeted by dispel magic, the sword must succeed on a Constitution saving throw against the caster's spell save DC or fall unconscious for 1 minute.",
         "False Appearance: While the sword remains motionless and isn't flying, it is indistinguishable from a normal sword."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "blinded",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -7092,6 +7209,11 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "False Appearance: While the gargoyle remains motion less, it is indistinguishable from an inanimate statue."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -7150,6 +7272,14 @@
       "traits": [
         "Ooze Cube: The cube takes up its entire space. Other creatures can enter the space, but a creature that does so is subjected to the cube's Engulf and has disadvantage on the saving throw.\nCreatures inside the cube can be seen but have total cover.\nA creature within 5 feet of the cube can take an action to pull a creature or object out of the cube. Doing so requires a successful DC 12 Strength check, and the creature making the attempt takes 10 (3d6) acid damage.\nThe cube can hold only one Large creature or up to four Medium or smaller creatures inside it at a time.",
         "Transparent: Even when the cube is in plain sight, it takes a successful DC 15 Wisdom (Perception) check to spot a cube that has neither moved nor attacked. A creature that tries to enter the cube's space while unaware of the cube is surprised by the cube."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "prone"
       ]
     }
   },
@@ -7211,6 +7341,11 @@
       "traits": [
         "Stench: Any creature that starts its turn within 5 ft. of the ghast must succeed on a DC 10 Constitution saving throw or be poisoned until the start of its next turn. On a successful saving throw, the creature is immune to the ghast's Stench for 24 hours.",
         "Turn Defiance: The ghast and any ghouls within 30 ft. of it have advantage on saving throws against effects that turn undead."
+      ],
+      "conditionImmunities": [
+        "poisoned",
+        "charmed",
+        "exhaustion"
       ]
     }
   },
@@ -7293,6 +7428,17 @@
       "traits": [
         "Ethereal Sight: The ghost can see 60 ft. into the Ethereal Plane when it is on the Material Plane, and vice versa.",
         "Incorporeal Movement: The ghost can move through other creatures and objects as if they were difficult terrain. It takes 5 (1d10) force damage if it ends its turn inside an object."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained"
       ]
     }
   },
@@ -7348,7 +7494,12 @@
         "poison"
       ],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 10 ft."
+      "senses": "darkvision 60 ft., passive perception 10 ft.",
+      "conditionImmunities": [
+        "poisoned",
+        "charmed",
+        "exhaustion"
+      ]
     }
   },
   {
@@ -8934,6 +9085,9 @@
       "traits": [
         "Aberrant Ground: The ground in a 10-foot radius around the mouther is doughlike difficult terrain. Each creature that starts its turn in that area must succeed on a DC 10 Strength saving throw or have its speed reduced to 0 until the start of its next turn.",
         "Gibbering: The mouther babbles incoherently while it can see any creature and isn't incapacitated. Each creature that starts its turn within 20 feet of the mouther and can hear the gibbering must succeed on a DC 10 Wisdom saving throw. On a failure, the creature can't take reactions until the start of its next turn and rolls a d8 to determine what it does during its turn. On a 1 to 4, the creature does nothing. On a 5 or 6, the creature takes no action or bonus action and uses all its movement to move in a randomly determined direction. On a 7 or 8, the creature makes a melee attack against a randomly determined creature within its reach or does nothing if it can't make such an attack."
+      ],
+      "conditionImmunities": [
+        "prone"
       ]
     }
   },
@@ -9006,6 +9160,9 @@
       "traits": [
         "Innate Spellcasting: The glabrezu's spellcasting ability is Intelligence (spell save DC 16). The glabrezu can innately cast the following spells, requiring no material components:\nAt will: darkness, detect magic, dispel magic\n1/day each: confusion, fly, power word stun",
         "Magic Resistance: The glabrezu has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -9361,6 +9518,9 @@
       "senses": "darkvision 60 ft., passive perception 14 ft.",
       "traits": [
         "Trampling Charge: If the gorgon moves at least 20 feet straight toward a creature and then hits it with a gore attack on the same turn, that target must succeed on a DC 16 Strength saving throw or be knocked prone. If the target is prone, the gorgon can make one attack with its hooves against it as a bonus action."
+      ],
+      "conditionImmunities": [
+        "petrified"
       ]
     }
   },
@@ -9413,6 +9573,14 @@
         "Amorphous: The ooze can move through a space as narrow as 1 inch wide without squeezing.",
         "Corrode Metal: Any nonmagical weapon made of metal that hits the ooze corrodes. After dealing damage, the weapon takes a permanent and cumulative -1 penalty to damage rolls. If its penalty drops to -5, the weapon is destroyed. Nonmagical ammunition made of metal that hits the ooze is destroyed after dealing damage.\nThe ooze can eat through 2-inch-thick, nonmagical metal in 1 round.",
         "False Appearance: While the ooze remains motionless, it is indistinguishable from an oily pool or wet rock."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "prone"
       ]
     }
   },
@@ -9473,6 +9641,9 @@
       "senses": "blindsight 10 ft., darkvision 60 ft., passive perception 14 ft.",
       "traits": [
         "Amphibious: The dragon can breathe air and water."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -9711,6 +9882,9 @@
         "Blind Senses: The grimlock can't use its blindsight while deafened and unable to smell.",
         "Keen Hearing and Smell: The grimlock has advantage on Wisdom (Perception) checks that rely on hearing or smell.",
         "Stone Camouflage: The grimlock has advantage on Dexterity (Stealth) checks made to hide in rocky terrain."
+      ],
+      "conditionImmunities": [
+        "blinded"
       ]
     }
   },
@@ -9828,6 +10002,10 @@
       "traits": [
         "Rejuvenation: If it dies, the naga returns to life in 1d6 days and regains all its hit points. Only a wish spell can prevent this trait from functioning.",
         "Spellcasting: The naga is an 11th-level spellcaster. Its spellcasting ability is Wisdom (spell save DC 16, +8 to hit with spell attacks), and it needs only verbal components to cast its spells. It has the following cleric spells prepared:\n\n- Cantrips (at will): mending, sacred flame, thaumaturgy\n- 1st level (4 slots): command, cure wounds, shield of faith\n- 2nd level (3 slots): calm emotions, hold person\n- 3rd level (3 slots): bestow curse, clairvoyance\n- 4th level (3 slots): banishment, freedom of movement\n- 5th level (2 slots): flame strike, geas\n- 6th level (1 slot): true seeing"
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "poisoned"
       ]
     }
   },
@@ -9887,6 +10065,10 @@
         "Inscrutable: The sphinx is immune to any effect that would sense its emotions or read its thoughts, as well as any divination spell that it refuses. Wisdom (Insight) checks made to ascertain the sphinx's intentions or sincerity have disadvantage.",
         "Magic Weapons: The sphinx's weapon attacks are magical.",
         "Spellcasting: The sphinx is a 9th-level spellcaster. Its spellcasting ability is Intelligence (spell save DC 16, +8 to hit with spell attacks). It requires no material components to cast its spells. The sphinx has the following wizard spells prepared:\n\n- Cantrips (at will): mage hand, minor illusion, prestidigitation\n- 1st level (4 slots): detect magic, identify, shield\n- 2nd level (3 slots): darkness, locate object, suggestion\n- 3rd level (3 slots): dispel magic, remove curse, tongues\n- 4th level (3 slots): banishment, greater invisibility\n- 5th level (1 slot): legend lore"
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened"
       ]
     }
   },
@@ -10215,6 +10397,9 @@
       "traits": [
         "Magic Resistance: The hezrou has advantage on saving throws against spells and other magical effects.",
         "Stench: Any creature that starts its turn within 10 feet of the hezrou must succeed on a DC 14 Constitution saving throw or be poisoned until the start of its next turn. On a successful saving throw, the creature is immune to the hezrou's stench for 24 hours."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -10442,6 +10627,10 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "Telepathic Bond: While the homunculus is on the same plane of existence as its master, it can magically convey what it senses to its master, and the two can communicate telepathically."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "poisoned"
       ]
     }
   },
@@ -10523,6 +10712,9 @@
       "traits": [
         "Devil's Sight: Magical darkness doesn't impede the devil's darkvision.",
         "Magic Resistance: The devil has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -10759,6 +10951,9 @@
       "traits": [
         "Devil's Sight: Magical darkness doesn't impede the devil's darkvision.",
         "Magic Resistance: The devil has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -10824,6 +11019,9 @@
         "Death Burst: When the mephit dies, it explodes in a burst of jagged ice. Each creature within 5 ft. of it must make a DC 10 Dexterity saving throw, taking 4 (1d8) slashing damage on a failed save, or half as much damage on a successful one.",
         "False Appearance: While the mephit remains motionless, it is indistinguishable from an ordinary shard of ice.",
         "Innate Spellcasting: The mephit can innately cast fog cloud, requiring no material components. Its innate spellcasting ability is Charisma."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -10892,6 +11090,9 @@
         "Shapechanger: The imp can use its action to polymorph into a beast form that resembles a rat (speed 20 ft.), a raven (20 ft., fly 60 ft.), or a spider (20 ft., climb 20 ft.), or back into its true form. Its statistics are the same in each form, except for the speed changes noted. Any equipment it is wearing or carrying isn't transformed. It reverts to its true form if it dies.",
         "Devil's Sight: Magical darkness doesn't impede the imp's darkvision.",
         "Magic Resistance: The imp has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -10950,6 +11151,16 @@
       "traits": [
         "Invisibility: The stalker is invisible.",
         "Faultless Tracker: The stalker is given a quarry by its summoner. The stalker knows the direction and distance to its quarry as long as the two of them are on the same plane of existence. The stalker also knows the location of its summoner."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -11032,6 +11243,14 @@
         "Immutable Form: The golem is immune to any spell or effect that would alter its form.",
         "Magic Resistance: The golem has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The golem's weapon attacks are magical."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -11342,6 +11561,10 @@
         "Amphibious: The kraken can breathe air and water.",
         "Freedom of Movement: The kraken ignores difficult terrain, and magical effects can't reduce its speed or cause it to be restrained. It can spend 5 feet of movement to escape from nonmagical restraints or being grappled.",
         "Siege Monster: The kraken deals double damage to objects and structures."
+      ],
+      "conditionImmunities": [
+        "frightened",
+        "paralyzed"
       ]
     }
   },
@@ -11465,6 +11688,11 @@
       "traits": [
         "Devil's Sight: Magical darkness doesn't impede the lemure's darkvision.",
         "Hellish Rejuvenation: A lemure that dies in the Nine Hells comes back to life with all its hit points in 1d10 days unless it is killed by a good-aligned creature with a bless spell cast on that creature or its remains are sprinkled with holy water."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "poisoned"
       ]
     }
   },
@@ -11522,6 +11750,13 @@
         "Rejuvenation: If it has a phylactery, a destroyed lich gains a new body in 1d10 days, regaining all its hit points and becoming active again. The new body appears within 5 feet of the phylactery.",
         "Spellcasting: The lich is an 18th-level spellcaster. Its spellcasting ability is Intelligence (spell save DC 20, +12 to hit with spell attacks). The lich has the following wizard spells prepared:\n\n- Cantrips (at will): mage hand, prestidigitation, ray of frost\n- 1st level (4 slots): detect magic, magic missile, shield, thunderwave\n- 2nd level (3 slots): acid arrow, detect thoughts, invisibility, mirror image\n- 3rd level (3 slots): animate dead, counterspell, dispel magic, fireball\n- 4th level (3 slots): blight, dimension door\n- 5th level (3 slots): cloudkill, scrying\n- 6th level (1 slot): disintegrate, globe of invulnerability\n- 7th level (1 slot): finger of death, plane shift\n- 8th level (1 slot): dominate monster, power word stun\n- 9th level (1 slot): power word kill",
         "Turn Resistance: The lich has advantage on saving throws against any effect that turns undead."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -11818,6 +12053,9 @@
         "Death Burst: When the mephit dies, it explodes in a burst of lava. Each creature within 5 ft. of it must make a DC 11 Dexterity saving throw, taking 7 (2d6) fire damage on a failed save, or half as much damage on a successful one.",
         "False Appearance: While the mephit remains motionless, it is indistinguishable from an ordinary mound of magma.",
         "Innate Spellcasting: The mephit can innately cast heat metal (spell save DC 10), requiring no material components. Its innate spellcasting ability is Charisma."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -12078,6 +12316,9 @@
         "Magic Resistance: The marilith has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The marilith's weapon attacks are magical.",
         "Reactive: The marilith can take one reaction on every turn in combat."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -12377,6 +12618,9 @@
         "Adhesive (Object Form Only): The mimic adheres to anything that touches it. A Huge or smaller creature adhered to the mimic is also grappled by it (escape DC 13). Ability checks made to escape this grapple have disadvantage.",
         "False Appearance (Object Form Only): While the mimic remains motionless, it is indistinguishable from an ordinary object.",
         "Grappler: The mimic has advantage on attack rolls against any creature grappled by it."
+      ],
+      "conditionImmunities": [
+        "prone"
       ]
     }
   },
@@ -12495,6 +12739,10 @@
       "senses": "darkvision 60 ft., passive perception 9 ft.",
       "traits": [
         "Charge: If the skeleton moves at least 10 feet straight toward a target and then hits it with a gore attack on the same turn, the target takes an extra 9 (2d8) piercing damage. If the target is a creature, it must succeed on a DC 14 Strength saving throw or be pushed up to 10 feet away and knocked prone."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -12609,7 +12857,14 @@
       "vulnerabilities": [
         "fire"
       ],
-      "senses": "darkvision 60 ft., passive perception 10 ft."
+      "senses": "darkvision 60 ft., passive perception 10 ft.",
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "poisoned"
+      ]
     }
   },
   {
@@ -12680,6 +12935,13 @@
         "Magic Resistance: The mummy lord has advantage on saving throws against spells and other magical effects.",
         "Rejuvenation: A destroyed mummy lord gains a new body in 24 hours if its heart is intact, regaining all its hit points and becoming active again. The new body appears within 5 feet of the mummy lord's heart.",
         "Spellcasting: The mummy lord is a 10th-level spellcaster. Its spellcasting ability is Wisdom (spell save DC 17, +9 to hit with spell attacks). The mummy lord has the following cleric spells prepared:\n\n- Cantrips (at will): sacred flame, thaumaturgy\n- 1st level (4 slots): command, guiding bolt, shield of faith\n- 2nd level (3 slots): hold person, silence, spiritual weapon\n- 3rd level (3 slots): animate dead, dispel magic\n- 4th level (3 slots): divination, guardian of faith\n- 5th level (2 slots): contagion, insect plague\n- 6th level (1 slot): harm"
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -12767,6 +13029,9 @@
       "senses": "truesight 120 ft., passive perception 11 ft.",
       "traits": [
         "Magic Resistance: The nalfeshnee has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -12840,6 +13105,9 @@
         "Innate Spellcasting: The hag's innate spellcasting ability is Charisma (spell save DC 14, +6 to hit with spell attacks). She can innately cast the following spells, requiring no material components:\n\nAt will: detect magic, magic missile\n2/day each: plane shift (self only), ray of enfeeblement, sleep",
         "Magic Resistance: The hag has advantage on saving throws against spells and other magical effects.",
         "Night Hag Items: A night hag carries two very rare magic items that she must craft for herself If either object is lost, the night hag will go to great lengths to retrieve it, as creating a new tool takes time and effort.\nHeartstone: This lustrous black gem allows a night hag to become ethereal while it is in her possession. The touch of a heartstone also cures any disease. Crafting a heartstone takes 30 days.\nSoul Bag: When an evil humanoid dies as a result of a night hag's Nightmare Haunting, the hag catches the soul in this black sack made of stitched flesh. A soul bag can hold only one evil soul at a time, and only the night hag who crafted the bag can catch a soul with it. Crafting a soul bag takes 7 days and a humanoid sacrifice (whose flesh is used to make the bag)."
+      ],
+      "conditionImmunities": [
+        "charmed"
       ]
     }
   },
@@ -12991,6 +13259,14 @@
       "traits": [
         "Amorphous: The jelly can move through a space as narrow as 1 inch wide without squeezing.",
         "Spider Climb: The jelly can climb difficult surfaces, including upside down on ceilings, without needing to make an ability check."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "blinded",
+        "exhaustion",
+        "frightened",
+        "prone"
       ]
     }
   },
@@ -13149,6 +13425,9 @@
       "senses": "darkvision 60 ft., passive perception 8 ft.",
       "traits": [
         "Undead Fortitude: If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5+the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -13710,6 +13989,9 @@
         "Magic Resistance: The pit fiend has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The pit fiend's weapon attacks are magical.",
         "Innate Spellcasting: The pit fiend's spellcasting ability is Charisma (spell save DC 21). The pit fiend can innately cast the following spells, requiring no material components:\nAt will: detect magic, fireball\n3/day each: hold monster, wall of fire"
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -13777,6 +14059,11 @@
         "Divine Awareness: The planetar knows if it hears a lie.",
         "Innate Spellcasting: The planetar's spellcasting ability is Charisma (spell save DC 20). The planetar can innately cast the following spells, requiring no material components:\nAt will: detect evil and good, invisibility (self only)\n3/day each: blade barrier, dispel evil and good, flame strike, raise dead\n1/day each: commune, control weather, insect plague",
         "Magic Resistance: The planetar has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened"
       ]
     }
   },
@@ -14232,6 +14519,9 @@
       "traits": [
         "Shapechanger: The quasit can use its action to polymorph into a beast form that resembles a bat (speed 10 ft. fly 40 ft.), a centipede (40 ft., climb 40 ft.), or a toad (40 ft., swim 40 ft.), or back into its true form . Its statistics are the same in each form, except for the speed changes noted. Any equipment it is wearing or carrying isn't transformed . It reverts to its true form if it dies.",
         "Magic Resistance: The quasit has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -14861,6 +15151,15 @@
         "Antimagic Susceptibility: The rug is incapacitated while in the area of an antimagic field. If targeted by dispel magic, the rug must succeed on a Constitution saving throw against the caster's spell save DC or fall unconscious for 1 minute.",
         "Damage Transfer: While it is grappling a creature, the rug takes only half the damage dealt to it, and the creature grappled by the rug takes the other half.",
         "False Appearance: While the rug remains motionless, it is indistinguishable from a normal rug."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "blinded",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -15454,6 +15753,16 @@
         "Amorphous: The shadow can move through a space as narrow as 1 inch wide without squeezing.",
         "Shadow Stealth: While in dim light or darkness, the shadow can take the Hide action as a bonus action. Its stealth bonus is also improved to +6.",
         "Sunlight Weakness: While in sunlight, the shadow has disadvantage on attack rolls, ability checks, and saving throws."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained"
       ]
     }
   },
@@ -15519,6 +15828,11 @@
       "senses": "blindsight 60 ft. (blind beyond this radius), passive perception 10 ft.",
       "traits": [
         "Lightning Absorption: Whenever the shambling mound is subjected to lightning damage, it takes no damage and regains a number of hit points equal to the lightning damage dealt."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "blinded",
+        "exhaustion"
       ]
     }
   },
@@ -15576,6 +15890,13 @@
         "Bound: The shield guardian is magically bound to an amulet. As long as the guardian and its amulet are on the same plane of existence, the amulet's wearer can telepathically call the guardian to travel to it, and the guardian knows the distance and direction to the amulet. If the guardian is within 60 feet of the amulet's wearer, half of any damage the wearer takes (rounded up) is transferred to the guardian.",
         "Regeneration: The shield guardian regains 10 hit points at the start of its turn if it has at least 1 hit. point.",
         "Spell Storing: A spellcaster who wears the shield guardian's amulet can cause the guardian to store one spell of 4th level or lower. To do so, the wearer must cast the spell on the guardian. The spell has no effect but is stored within the guardian. When commanded to do so by the wearer or when a situation arises that was predefined by the spellcaster, the guardian casts the stored spell with any parameters set by the original caster, requiring no components. When the spell is cast or a new spell is stored, any previously stored spell is lost."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -15611,6 +15932,11 @@
       "senses": "blindsight 30 ft. (blind beyond this radius), passive perception 6 ft.",
       "traits": [
         "False Appearance: While the shrieker remains motionless, it is indistinguishable from an ordinary fungus."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "blinded",
+        "frightened"
       ]
     }
   },
@@ -15721,7 +16047,11 @@
       "vulnerabilities": [
         "bludgeoning"
       ],
-      "senses": "darkvision 60 ft., passive perception 9 ft."
+      "senses": "darkvision 60 ft., passive perception 9 ft.",
+      "conditionImmunities": [
+        "poisoned",
+        "exhaustion"
+      ]
     }
   },
   {
@@ -15808,6 +16138,12 @@
         "Divine Awareness: The solar knows if it hears a lie.",
         "Innate Spellcasting: The solar's spell casting ability is Charisma (spell save DC 25). It can innately cast the following spells, requiring no material components:\nAt will: detect evil and good, invisibility (self only)\n3/day each: blade barrier, dispel evil and good, resurrection\n1/day each: commune, control weather",
         "Magic Resistance: The solar has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "poisoned"
       ]
     }
   },
@@ -15865,6 +16201,17 @@
       "traits": [
         "Incorporeal Movement: The specter can move through other creatures and objects as if they were difficult terrain. It takes 5 (1d10) force damage if it ends its turn inside an object.",
         "Sunlight Sensitivity: While in sunlight, the specter has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -15977,6 +16324,10 @@
       "traits": [
         "Rejuvenation: If it dies, the naga returns to life in 1d6 days and regains all its hit points. Only a wish spell can prevent this trait from functioning.",
         "Spellcasting: The naga is a 10th-level spellcaster. Its spellcasting ability is Intelligence (spell save DC 14, +6 to hit with spell attacks), and it needs only verbal components to cast its spells. It has the following wizard spells prepared:\n\n- Cantrips (at will): mage hand, minor illusion, ray of frost\n- 1st level (4 slots): charm person, detect magic, sleep\n- 2nd level (3 slots): detect thoughts, hold person\n- 3rd level (3 slots): lightning bolt, water breathing\n- 4th level (3 slots): blight, dimension door\n- 5th level (2 slots): dominate person"
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "poisoned"
       ]
     }
   },
@@ -16171,6 +16522,9 @@
       "traits": [
         "Death Burst: When the mephit dies, it explodes in a cloud of steam. Each creature within 5 ft. of the mephit must succeed on a DC 10 Dexterity saving throw or take 4 (1d8) fire damage.",
         "Innate Spellcasting: The mephit can innately cast blur, requiring no material components. Its innate spellcasting ability is Charisma."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -16346,6 +16700,14 @@
         "Immutable Form: The golem is immune to any spell or effect that would alter its form.",
         "Magic Resistance: The golem has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The golem's weapon attacks are magical."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -16557,6 +16919,16 @@
         "Echolocation: The swarm can't use its blindsight while deafened.",
         "Keen Hearing: The swarm has advantage on Wisdom (Perception) checks that rely on hearing.",
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16607,6 +16979,16 @@
       "senses": "blindsight 10 ft., passive perception 8 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16657,6 +17039,16 @@
       "senses": "blindsight 10 ft., passive perception 8 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16707,6 +17099,16 @@
       "senses": "blindsight 10 ft., passive perception 8 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16764,6 +17166,16 @@
       "senses": "blindsight 10 ft., passive perception 10 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16816,6 +17228,16 @@
         "Blood Frenzy: The swarm has advantage on melee attack rolls against any creature that doesn't have all its hit points.",
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny quipper. The swarm can't regain hit points or gain temporary hit points.",
         "Water Breathing: The swarm can breathe only underwater."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16867,6 +17289,16 @@
       "traits": [
         "Keen Smell: The swarm has advantage on Wisdom (Perception) checks that rely on smell.",
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16917,6 +17349,16 @@
       "senses": "passive perception 15 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -16970,6 +17412,15 @@
         "Spider Climb: The swarm can climb difficult surfaces, including upside down on ceilings, without needing to make an ability check.",
         "Web Sense: While in contact with a web, the swarm knows the exact location of any other creature in contact with the same web.",
         "Web Walker: The swarm ignores movement restrictions caused by webbing."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -17020,6 +17471,16 @@
       "senses": "blindsight 10 ft., passive perception 8 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature's space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can't regain hit points or gain temporary hit points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -17127,6 +17588,12 @@
         "Magic Resistance: The tarrasque has advantage on saving throws against spells and other magical effects.",
         "Reflective Carapace: Any time the tarrasque is targeted by a magic missile spell, a line spell, or a spell that requires a ranged attack roll, roll a d6. On a 1 to 5, the tarrasque is unaffected. On a 6, the tarrasque is unaffected, and the effect is reflected back at the caster as though it originated from the tarrasque, turning the caster into the target.",
         "Siege Monster: The tarrasque deals double damage to objects and structures."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -17631,6 +18098,11 @@
         "Innate Spellcasting: The unicorn's innate spellcasting ability is Charisma (spell save DC 14). The unicorn can innately cast the following spells, requiring no components:\n\nAt will: detect evil and good, druidcraft, pass without trace\n1/day each: calm emotions, dispel evil and good, entangle",
         "Magic Resistance: The unicorn has advantage on saving throws against spells and other magical effects.",
         "Magic Weapons: The unicorn's weapon attacks are magical."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -18026,6 +18498,11 @@
       "senses": "blindsight 30 ft. (blind beyond this radius), passive perception 6 ft.",
       "traits": [
         "False Appearance: While the violet fungus remains motionless, it is indistinguishable from an ordinary fungus."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "blinded",
+        "frightened"
       ]
     }
   },
@@ -18115,6 +18592,9 @@
       "senses": "darkvision 120 ft., passive perception 11 ft.",
       "traits": [
         "Magic Resistance: The vrock has advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -18255,7 +18735,11 @@
       "vulnerabilities": [
         "bludgeoning"
       ],
-      "senses": "darkvision 60 ft., passive perception 9 ft."
+      "senses": "darkvision 60 ft., passive perception 9 ft.",
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
+      ]
     }
   },
   {
@@ -18325,6 +18809,16 @@
       "traits": [
         "Water Form: The elemental can enter a hostile creature's space and stop there. It can move through a space as narrow as 1 inch wide without squeezing.",
         "Freeze: If the elemental takes cold damage, it partially freezes; its speed is reduced by 20 ft. until the end of its next turn."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -19452,6 +19946,10 @@
       "senses": "darkvision 60 ft., passive perception 13 ft.",
       "traits": [
         "Sunlight Sensitivity: While in sunlight, the wight has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -19518,6 +20016,15 @@
         "Ephemeral: The will-o'-wisp can't wear or carry anything.",
         "Incorporeal Movement: The will-o'-wisp can move through other creatures and objects as if they were difficult terrain. It takes 5 (1d10) force damage if it ends its turn inside an object.",
         "Variable Illumination: The will-o'-wisp sheds bright light in a 5- to 20-foot radius and dim light for an additional number of ft. equal to the chosen radius. The will-o'-wisp can alter the radius as a bonus action."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -19736,6 +20243,16 @@
       "traits": [
         "Incorporeal Movement: The wraith can move through other creatures and objects as if they were difficult terrain. It takes 5 (1d10) force damage if it ends its turn inside an object.",
         "Sunlight Sensitivity: While in sunlight, the wraith has disadvantage on attack rolls, as well as on Wisdom (Perception) checks that rely on sight."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained"
       ]
     }
   },
@@ -20394,6 +20911,9 @@
       "senses": "blindsight 30 ft., darkvision 120 ft., passive perception 17 ft.",
       "traits": [
         "Amphibious: The dragon can breathe air and water."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -20664,6 +21184,9 @@
       "senses": "darkvision 60 ft., passive perception 8 ft.",
       "traits": [
         "Undead Fortitude: If damage reduces the zombie to 0 hit points, it must make a Constitution saving throw with a DC of 5+the damage taken, unless the damage is radiant or from a critical hit. On a success, the zombie drops to 1 hit point instead."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   }

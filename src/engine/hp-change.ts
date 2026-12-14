@@ -97,3 +97,6 @@ export function shapeLine(s: ShapeOutcome, name?: string): string {
   if (s.reverted) return `${who}${s.beastName} dropped to 0 HP — reverted!${s.leftover > 0 ? ` Carry-over damage: ${s.leftover}.` : ''}`;
   return `${who}Wild Shape (${s.beastName}) took ${s.amount} damage (${s.nextBeastHp}/${s.beastMaxHp} HP).`;
 }
+
+/** At 0 HP, neither stable nor dead. */
+export const needsDeathSave = (saves: { successes: number; failures: number }): boolean => saves.successes < 3 && saves.failures < 3;

@@ -1,5 +1,5 @@
 /**
- * Writes the six ability scores and the proficient saving throws into the built-in SRD monsters
+ * Writes the six ability scores, the proficient saving throws and the condition immunities into the built-in SRD monsters
  * (`src/custom-content/monsters/srd-*-monsters.json`) and into `src/engine/srd-monster-abilities.ts` (the hand-made ones),
  * from the 5e-bits SRD database (SRD 5.1 / 5.2, CC-BY-4.0). Its two monster files are cached in
  * `local-content/srd-monsters-cache/` (git-ignored), so a rerun works offline. Idempotent.
@@ -18,9 +18,10 @@ interface SourceMonster {
   index: string;
   name: string;
   proficiency_bonus: number;
+  condition_immunities?: Array<{ name: string }>;
   proficiencies?: Array<{ value: number; proficiency: { index: string } }>;
 }
-type Stats = { abilities: AbilityScores; saves?: string };
+type Stats = { abilities: AbilityScores; saves?: string; conditionImmunities: string[] };
 
 const root = resolve(import.meta.dir, '..');
 const cacheDir = resolve(root, 'local-content/srd-monsters-cache');
@@ -50,19 +51,20 @@ function statsOf(year: string, m: SourceMonster): Stats {
     else problems.push(`${year} ${m.name}: ${key} save ${p.value} left out (${key} ${abilities[key]} with proficiency is ${expected})`);
   }
   const text = savesText(saves);
-  return { abilities, ...(text ? { saves: text } : {}) };
+  return { abilities, ...(text ? { saves: text } : {}), conditionImmunities: (m.condition_immunities ?? []).map((c) => c.name.toLowerCase()) };
 }
 
 /** The same record with the two fields in their place (after dexModifier, after speeds). */
 function withStats(meta: MonsterStatMeta, stats: Stats): MonsterStatMeta {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(meta)) {
-    if (k === 'abilities' || k === 'saves') continue;
+    if (k === 'abilities' || k === 'saves' || k === 'conditionImmunities') continue;
     out[k] = v;
     if (k === 'dexModifier') out.abilities = stats.abilities;
     if (k === 'speeds' && stats.saves) out.saves = stats.saves;
   }
   if (stats.saves) out.saves ??= stats.saves;
+  if (stats.conditionImmunities.length > 0) out.conditionImmunities = stats.conditionImmunities;
   return out as unknown as MonsterStatMeta;
 }
 
@@ -91,13 +93,13 @@ const rows = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities)
     const s = byName['2014']!.get(ALIAS[e.name] ?? e.name) ?? byName['2024']!.get(e.name);
     if (!s) problems.push(`${e.id} ${e.name}: not in the source, no ability scores`);
     else if (Math.floor((s.abilities.dex! - 10) / 2) !== e.monsterMeta?.dexModifier) problems.push(`${e.id} ${e.name}: Dexterity modifier differs from the source`);
-    return s ? `  '${e.id}': { abilities: ${JSON.stringify(s.abilities).replace(/"/g, '').replace(/,/g, ', ').replace(/:/g, ': ').replace('{', '{ ').replace('}', ' }')}${s.saves ? `, saves: '${s.saves}'` : ''} },` : '';
+    return s ? `  '${e.id}': { abilities: ${JSON.stringify(s.abilities).replace(/"/g, '').replace(/,/g, ', ').replace(/:/g, ': ').replace('{', '{ ').replace('}', ' }')}${s.saves ? `, saves: '${s.saves}'` : ''}${s.conditionImmunities.length > 0 ? `, conditionImmunities: [${s.conditionImmunities.map((c) => `'${c}'`).join(', ')}]` : ''} },` : '';
   })
   .filter(Boolean);
 const table = `import type { MonsterStatMeta } from '../types/compendium';
 
-/** Ability scores and proficient saves of the hand-made SRD monsters. Written by \`bun run srd:monster-abilities\`: do not edit by hand. */
-export const HAND_MONSTER_ABILITIES: Readonly<Record<string, Pick<MonsterStatMeta, 'abilities' | 'saves'>>> = {
+/** Ability scores, proficient saves and condition immunities of the hand-made SRD monsters. Written by \`bun run srd:monster-abilities\`: do not edit by hand. */
+export const HAND_MONSTER_ABILITIES: Readonly<Record<string, Pick<MonsterStatMeta, 'abilities' | 'saves' | 'conditionImmunities'>>> = {
 ${rows.join('\n')}
 };
 `;

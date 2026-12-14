@@ -74,9 +74,10 @@ describe('the target\'s conditions', () => {
   });
 
   it('a prone target is harder to shoot from afar', async () => {
-    const { h, me, goblin } = await table();
+    const { h, me, mate, goblin } = await table();
     steady();
     await act(async () => h.result.current.moveCombatantToken(me, 9, 2));
+    await act(async () => h.result.current.moveCombatantToken(mate, 9, 4)); // nobody beside the shooter
     await act(async () => h.result.current.toggleCombatantCondition(me, 'Prone'));
     await act(async () => h.result.current.triggerCombatantActivity(goblin, SHOT, [me]));
     expect(card(h, 'Shot')).toMatchObject({ mode: 'disadvantage', notes: ['Disadvantage: target Prone'] });

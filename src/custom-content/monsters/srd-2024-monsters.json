@@ -148,6 +148,16 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "Air Form: The elemental can enter a creature’s space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -201,7 +211,16 @@
         "psychic"
       ],
       "vulnerabilities": [],
-      "senses": "blindsight 60 ft., passive perception 6 ft."
+      "senses": "blindsight 60 ft., passive perception 6 ft.",
+      "conditionImmunities": [
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
+      ]
     }
   },
   {
@@ -248,7 +267,16 @@
         "psychic"
       ],
       "vulnerabilities": [],
-      "senses": "blindsight 60 ft., passive perception 7 ft."
+      "senses": "blindsight 60 ft., passive perception 7 ft.",
+      "conditionImmunities": [
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
+      ]
     }
   },
   {
@@ -296,7 +324,16 @@
         "psychic"
       ],
       "vulnerabilities": [],
-      "senses": "blindsight 60 ft., passive perception 6 ft."
+      "senses": "blindsight 60 ft., passive perception 6 ft.",
+      "conditionImmunities": [
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
+      ]
     }
   },
   {
@@ -610,6 +647,9 @@
       "traits": [
         "Fire Aura: At the end of each of the azer’s turns, each creature of the azer’s choice in a 5-foot Emanation originating from the azer takes 5 (1d10) Fire damage unless the azer has the Incapacitated condition.",
         "Illumination: The azer sheds Bright Light in a 10-foot radius and Dim Light for an additional 10 feet."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -683,6 +723,11 @@
         "Fire Aura: At the end of each of the balor’s turns, each creature in a 5-foot Emanation originating from the balor takes 13 (3d8) Fire damage.",
         "Legendary Resistance: If the balor fails a saving throw, it can choose to succeed instead.",
         "Magic Resistance: The balor has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "poisoned"
       ]
     }
   },
@@ -880,6 +925,9 @@
         "Barbed Hide: At the start of each of its turns, the devil deals 5 (1d10) Piercing damage to any creature it is grappling or any creature grappling it.",
         "Diabolical Restoration: If the devil dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
         "Magic Resistance: The devil has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -994,6 +1042,10 @@
       "senses": "darkvision 120 ft. (unimpeded by magical darkness), passive perception 10 ft.",
       "traits": [
         "Magic Resistance: The devil has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "frightened",
+        "poisoned"
       ]
     }
   },
@@ -1451,6 +1503,15 @@
         "Amorphous: The pudding can move through a space as narrow as 1 inch without expending extra movement to do so.",
         "Corrosive Form: A creature that hits the pudding with a melee attack roll takes 4 (1d8) Acid damage. Nonmagical ammunition is destroyed immediately after hitting the pudding and dealing any damage. Any nonmagical weapon takes a cumulative −1 penalty to attack rolls immediately after dealing damage to the pudding and coming into contact with it. The weapon is destroyed if the penalty reaches −5. The penalty can be removed by casting the Mending spell on the weapon. In 1 minute, the pudding can eat through 2 feet of nonmagical wood or metal.",
         "Spider Climb: The pudding can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "prone",
+        "restrained"
       ]
     }
   },
@@ -1840,6 +1901,9 @@
       "traits": [
         "Diabolical Restoration: If the devil dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
         "Magic Resistance: The devil has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -2784,6 +2848,9 @@
       "traits": [
         "Diabolical Restoration: If the devil dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
         "Magic Resistance: The devil has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -2932,6 +2999,9 @@
       "traits": [
         "Amphibious: The chuul can breathe air and water.",
         "Sense Magic: The chuul senses magic within 120 feet of itself. This trait otherwise works like the Detect Magic spell but isn’t itself magical."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -2996,6 +3066,14 @@
         "Berserk: Whenever the golem starts its turn Bloodied, roll 1d6. On a 6, the golem goes berserk. On each of its turns while berserk, the golem attacks the nearest creature it can see. If no creature is near enough to move to and attack, the golem attacks an object. Once the golem goes berserk, it continues to be berserk until it is destroyed or it is no longer Bloodied.",
         "Immutable Form: The golem can’t shape-shift.",
         "Magic Resistance: The golem has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -3061,6 +3139,9 @@
       "senses": "darkvision 120 ft., passive perception 12 ft.",
       "traits": [
         "Light Sensitivity: While in Bright Light, the cloaker has Disadvantage on attack rolls."
+      ],
+      "conditionImmunities": [
+        "frightened"
       ]
     }
   },
@@ -3174,7 +3255,10 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 11 ft."
+      "senses": "darkvision 60 ft., passive perception 11 ft.",
+      "conditionImmunities": [
+        "petrified"
+      ]
     }
   },
   {
@@ -3650,6 +3734,19 @@
       "senses": "blindsight 30 ft., passive perception 10 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny creature. The swarm can’t regain Hit Points or gain Temporary Hit Points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "incapacitated",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -3849,7 +3946,15 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "darkvision 120 ft., passive perception 15 ft."
+      "senses": "darkvision 120 ft., passive perception 15 ft.",
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "frightened",
+        "stunned",
+        "unconscious"
+      ]
     }
   },
   {
@@ -3913,6 +4018,11 @@
       "traits": [
         "Exalted Restoration: If the deva dies outside Mount Celestia, its body disappears, and it gains a new body instantly, reviving with all its Hit Points somewhere in Mount Celestia.",
         "Magic Resistance: The deva has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened"
       ]
     }
   },
@@ -4066,7 +4176,10 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 11 ft."
+      "senses": "darkvision 60 ft., passive perception 11 ft.",
+      "conditionImmunities": [
+        "charmed"
+      ]
     }
   },
   {
@@ -4201,7 +4314,10 @@
         "poison"
       ],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 9 ft."
+      "senses": "darkvision 60 ft., passive perception 9 ft.",
+      "conditionImmunities": [
+        "poisoned"
+      ]
     }
   },
   {
@@ -4472,6 +4588,13 @@
       "traits": [
         "Earth Glide: The elemental can burrow through nonmagical, unworked earth and stone. While doing so, the elemental doesn’t disturb the material it moves through.",
         "Siege Monster: The elemental deals double damage to objects and structures."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "unconscious"
       ]
     }
   },
@@ -4619,6 +4742,9 @@
         "Diabolical Restoration: If the erinyes dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
         "Magic Resistance: The erinyes has Advantage on saving throws against spells and other magical effects.",
         "Magic Rope: The erinyes has a magic rope. While bearing it, the erinyes can use the Entangling Rope action. The rope has AC 20, HP 90, and Immunity to Poison and Psychic damage. The rope turns to dust if reduced to 0 Hit Points, if it is 5+ feet away from the erinyes for 1 hour or more, or if the erinyes dies. If the rope is damaged or destroyed, the erinyes can fully restore it when finishing a Short or Long Rest."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -4752,7 +4878,15 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 14 ft."
+      "senses": "darkvision 60 ft., passive perception 14 ft.",
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "frightened",
+        "stunned",
+        "unconscious"
+      ]
     }
   },
   {
@@ -4815,6 +4949,16 @@
         "Fire Form: The elemental can move through a space as narrow as 1 inch without expending extra movement to do so, and it can enter a creature’s space and stop there. The first time it enters a creature’s space on a turn, that creature takes 5 (1d10) Fire damage.",
         "Illumination: The elemental sheds Bright Light in a 30foot radius and Dim Light for an additional 30 feet.",
         "Water Susceptibility: The elemental takes 3 (1d6) Cold damage for every 5 feet the elemental moves in water or for every gallon of water splashed on it."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -4938,6 +5082,14 @@
         "Immutable Form: The golem can’t shape-shift.",
         "Lightning Absorption: Whenever the golem is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt.",
         "Magic Resistance: The golem has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -5033,7 +5185,13 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "blindsight 30 ft., passive perception 6 ft."
+      "senses": "blindsight 30 ft., passive perception 6 ft.",
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "frightened"
+      ]
     }
   },
   {
@@ -5083,7 +5241,13 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "blindsight 30 ft., passive perception 6 ft."
+      "senses": "blindsight 30 ft., passive perception 6 ft.",
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "frightened"
+      ]
     }
   },
   {
@@ -5138,6 +5302,11 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "Flyby: The gargoyle doesn’t provoke an Opportunity Attack when it flies out of an enemy’s reach."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -5198,6 +5367,14 @@
       "traits": [
         "Ooze Cube: The cube fills its entire space and is transparent. Other creatures can enter that space, but a creature that does so is subjected to the cube’s Engulf and has Disadvantage on the saving throw. Creatures inside the cube have Total Cover, and the cube can hold one Large creature or up to four Medium or Small creatures inside itself at a time. As an action, a creature within 5 feet of the cube can pull a creature or an object out of the cube by succeeding on a DC 12 Strength (Athletics) check, and the puller takes 10 (3d6) Acid damage.",
         "Transparent: Even when the cube is in plain sight, a creature must succeed on a DC 15 Wisdom (Perception) check to notice the cube if the creature hasn’t witnessed the cube move or otherwise act."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "prone"
       ]
     }
   },
@@ -5261,6 +5438,11 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "Stench: Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast. Failure: The target has the Poisoned condition until the start of its next turn. Success: The target is immune to this ghast’s Stench for 24 hours."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -5354,6 +5536,17 @@
       "traits": [
         "Ethereal Sight: The ghost can see 60 feet into the Ethereal Plane when it is on the Material Plane.",
         "Incorporeal Movement: The ghost can move through other creatures and objects as if they were Difficult Terrain. It takes 5 (1d10) Force damage if it ends its turn inside an object."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained"
       ]
     }
   },
@@ -5418,7 +5611,12 @@
         "poison"
       ],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 10 ft."
+      "senses": "darkvision 60 ft., passive perception 10 ft.",
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "poisoned"
+      ]
     }
   },
   {
@@ -5476,6 +5674,9 @@
       "traits": [
         "Aberrant Ground: The ground in a 10-foot Emanation originating from the mouther is Difficult Terrain.",
         "Gibbering: The mouther babbles incoherently while it doesn’t have the Incapacitated condition. Wisdom Saving Throw: DC 10, any creature that starts its turn within 20 feet of the mouther while it is babbling. Failure: The target rolls 1d8 to determine what it does during the current turn: 1–4. The target does nothing. 5–6. The target takes no action or Bonus Action and uses all its movement to move in a random direction. 7–8. The target makes a melee attack against a randomly determined creature within its reach or does nothing if it can’t make such an attack."
+      ],
+      "conditionImmunities": [
+        "prone"
       ]
     }
   },
@@ -5557,6 +5758,9 @@
       "traits": [
         "Demonic Restoration: If the glabrezu dies outside the Abyss, its body dissolves into ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
         "Magic Resistance: The glabrezu has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -6200,7 +6404,11 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "darkvision 60 ft., passive perception 17 ft."
+      "senses": "darkvision 60 ft., passive perception 17 ft.",
+      "conditionImmunities": [
+        "exhaustion",
+        "petrified"
+      ]
     }
   },
   {
@@ -6251,6 +6459,16 @@
       "traits": [
         "Amorphous: The ooze can move through a space as narrow as 1 inch without expending extra movement to do so.",
         "Corrosive Form: Nonmagical ammunition is destroyed immediately after hitting the ooze and dealing any damage. Any nonmagical weapon takes a cumulative −1 penalty to attack rolls immediately after dealing damage to the ooze and coming into contact with it. The weapon is destroyed if the penalty reaches −5. The penalty can be removed by casting the Mending spell on the weapon. The ooze can eat through 2-inch-thick, nonmagical metal or wood in 1 round."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "prone",
+        "restrained"
       ]
     }
   },
@@ -6318,6 +6536,9 @@
       "senses": "darkvision 60 ft., blindsight 10 ft., passive perception 14 ft.",
       "traits": [
         "Amphibious: The dragon can breathe air and water."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -6385,6 +6606,9 @@
       "senses": "darkvision 120 ft., blindsight 30 ft., passive perception 17 ft.",
       "traits": [
         "Amphibious: The dragon can breathe air and water."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -6460,6 +6684,9 @@
       "traits": [
         "Amphibious: The dragon can breathe air and water.",
         "Legendary Resistance: If the dragon fails a saving throw, it can choose to succeed instead."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -6535,6 +6762,9 @@
       "traits": [
         "Amphibious: The dragon can breathe air and water.",
         "Legendary Resistance: If the dragon fails a saving throw, it can choose to succeed instead."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -6828,6 +7058,12 @@
       "senses": "darkvision 60 ft., passive perception 14 ft.",
       "traits": [
         "Celestial Restoration: If the naga dies, it returns to life in 1d6 days and regains all its Hit Points unless Dispel Evil and Good is cast on its remains."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "paralyzed",
+        "poisoned",
+        "restrained"
       ]
     }
   },
@@ -7176,6 +7412,9 @@
         "Demonic Restoration: If the hezrou dies outside the Abyss, its body dissolves into ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
         "Magic Resistance: The hezrou has Advantage on saving throws against spells and other magical effects.",
         "Stench: Constitution Saving Throw: DC 16, any creature that starts its turn in a 10-foot Emanation originating from the hezrou. Failure: The target has the Poisoned condition until the start of its next turn."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -7459,6 +7698,10 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "Telepathic Bond: While the homunculus is on the same plane of existence as its master, the two of them can communicate telepathically with each other."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "poisoned"
       ]
     }
   },
@@ -7540,6 +7783,9 @@
       "traits": [
         "Diabolical Restoration: If the devil dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
         "Magic Resistance: The devil has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -7595,6 +7841,14 @@
         "Hold Breath: The hydra can hold its breath for 1 hour.",
         "Multiple Heads: The hydra has five heads. Whenever the hydra takes 25 damage or more on a single turn, one of its heads dies. The hydra dies if all its heads are dead. At the end of each of its turns when it has at least one living head, the hydra grows two heads for each of its heads that died since its last turn, unless it has taken Fire damage since its last turn. The hydra regains 20 Hit Points when it grows new heads.",
         "Reactive Heads: For each head the hydra has beyond one, it gets an extra Reaction that can be used only for Opportunity Attacks."
+      ],
+      "conditionImmunities": [
+        "blinded",
+        "charmed",
+        "deafened",
+        "frightened",
+        "stunned",
+        "unconscious"
       ]
     }
   },
@@ -7671,6 +7925,9 @@
       "traits": [
         "Diabolical Restoration: If the devil dies outside the Nine Hells, its body disappears in sulfurous smoke, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells.",
         "Magic Resistance: The devil has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -7736,6 +7993,9 @@
       "senses": "darkvision 120 ft. (unimpeded by magical darkness), passive perception 11 ft.",
       "traits": [
         "Magic Resistance: The imp has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -7872,6 +8132,16 @@
       "traits": [
         "Air Form: The stalker can enter an enemy’s space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so.",
         "Invisibility: The stalker has the Invisible condition."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -7952,6 +8222,14 @@
         "Fire Absorption: Whenever the golem is subjected to Fire damage, it regains a number of Hit Points equal to the Fire damage dealt.",
         "Immutable Form: The golem can’t shape-shift.",
         "Magic Resistance: The golem has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -8013,7 +8291,10 @@
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
-      "senses": "passive perception 10 ft."
+      "senses": "passive perception 10 ft.",
+      "conditionImmunities": [
+        "frightened"
+      ]
     }
   },
   {
@@ -8154,6 +8435,12 @@
         "Amphibious: The kraken can breathe air and water.",
         "Legendary Resistance: If the kraken fails a saving throw, it can choose to succeed instead.",
         "Siege Monster: The kraken deals double damage to objects and structures."
+      ],
+      "conditionImmunities": [
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "restrained"
       ]
     }
   },
@@ -8273,6 +8560,11 @@
       "senses": "darkvision 120 ft. (unimpeded by magical darkness), passive perception 10 ft.",
       "traits": [
         "Hellish Restoration: If the lemure dies in the Nine Hells, it revives with all its Hit Points in 1d10 days unless it is killed by a creature under the effects of a Bless spell or its remains are sprinkled with Holy Water."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "poisoned"
       ]
     }
   },
@@ -8351,6 +8643,13 @@
       "traits": [
         "Legendary Resistance: If the lich fails a saving throw, it can choose to succeed instead.",
         "Spirit Jar: If destroyed, the lich reforms in 1d10 days if it has a spirit jar, reviving with all its Hit Points. The new body appears in an unoccupied space within the lich’s lair."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -8472,6 +8771,9 @@
       "senses": "passive perception 16 ft.",
       "traits": [
         "Magic Resistance: The archmage has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed"
       ]
     }
   },
@@ -8653,6 +8955,9 @@
         "Demonic Restoration: If the marilith dies outside the Abyss, its body dissolves into ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
         "Magic Resistance: The marilith has Advantage on saving throws against spells and other magical effects.",
         "Reactive: The marilith can take one Reaction on every turn of combat."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -8790,6 +9095,10 @@
       "senses": "darkvision 60 ft., passive perception 12 ft.",
       "traits": [
         "Death Burst: The mephit explodes when it dies. Dexterity Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Bludgeoning damage. Success: Half damage."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -8859,6 +9168,10 @@
       "senses": "darkvision 60 ft., passive perception 12 ft.",
       "traits": [
         "Death Burst: The mephit explodes when it dies. Constitution Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Cold damage. Success: Half damage."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -8921,6 +9234,10 @@
       "senses": "darkvision 60 ft., passive perception 10 ft.",
       "traits": [
         "Death Burst: The mephit explodes when it dies. Dexterity Saving Throw: DC 11, each creature in a 5-foot Emanation originating from the mephit. Failure: 7 (2d6) Fire damage. Success: Half damage."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -8982,6 +9299,10 @@
       "traits": [
         "Blurred Form: Attack rolls against the mephit are made with Disadvantage unless the mephit has the Incapacitated condition.",
         "Death Burst: The mephit explodes when it dies. Dexterity Saving Throw: DC 10, each creature in a 5-foot Emanation originating from the mephit. Failure: 5 (2d4) Fire damage. Success: Half damage."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -9161,6 +9482,9 @@
       "senses": "darkvision 60 ft., passive perception 11 ft.",
       "traits": [
         "Adhesive (Object Form Only): The mimic adheres to anything that touches it. A Huge or smaller creature adhered to the mimic has the Grappled condition (escape DC 13). Ability checks made to escape this grapple have Disadvantage."
+      ],
+      "conditionImmunities": [
+        "prone"
       ]
     }
   },
@@ -9279,7 +9603,14 @@
       "vulnerabilities": [
         "fire"
       ],
-      "senses": "darkvision 60 ft., passive perception 11 ft."
+      "senses": "darkvision 60 ft., passive perception 11 ft.",
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "poisoned"
+      ]
     }
   },
   {
@@ -9368,6 +9699,13 @@
         "Legendary Resistance: If the mummy fails a saving throw, it can choose to succeed instead.",
         "Magic Resistance: The mummy has Advantage on saving throws against spells and other magical effects.",
         "Undead Restoration: If destroyed, the mummy gains a new body in 24 hours if its heart is intact, reviving with all its Hit Points. The new body appears in an unoccupied space within the mummy’s lair. The heart is a Tiny object that has AC 17, HP 10, and Immunity to all damage except Fire."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -9436,6 +9774,10 @@
       "traits": [
         "Demonic Restoration: If the nalfeshnee dies outside the Abyss, its body dissolves into ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
         "Magic Resistance: The nalfeshnee has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "frightened",
+        "poisoned"
       ]
     }
   },
@@ -9508,6 +9850,9 @@
         "Coven Magic: While within 30 feet of at least two hag allies, the hag can cast one of the following spells, requiring no Material components, using the spell’s normal casting time, and using Intelligence as the spellcasting ability (spell save DC 14): Augury, Find Familiar, Identify, Locate Object, Scrying, or Unseen Servant. The hag must finish a Long Rest before using this trait to cast that spell again.",
         "Magic Resistance: The hag has Advantage on saving throws against spells and other magical effects.",
         "Soul Bag: The hag has a soul bag. While holding or carrying the bag, the hag can use its Nightmare Haunting action. The bag has AC 15, HP 20, and Resistance to all damage. The bag turns to dust if reduced to 0 Hit Points. If the bag is destroyed, any souls the bag is holding are released. The hag can create a new bag after 7 days."
+      ],
+      "conditionImmunities": [
+        "charmed"
       ]
     }
   },
@@ -9659,6 +10004,15 @@
       "traits": [
         "Amorphous: The jelly can move through a space as narrow as 1 inch without expending extra movement to do so.",
         "Spider Climb: The jelly can climb difficult surfaces, including along ceilings, without needing to make an ability check."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "deafened",
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "prone",
+        "restrained"
       ]
     }
   },
@@ -10229,6 +10583,9 @@
         "Fear Aura: The pit fiend emanates an aura in a 20foot Emanation while it doesn’t have the Incapacitated condition. Wisdom Saving Throw: DC 21, any enemy that starts its turn in the aura. Failure: The target has the Frightened condition until the start of its next turn. Success: The target is immune to this pit fiend’s aura for 24 hours.",
         "Legendary Resistance: If the pit fiend fails a saving throw, it can choose to succeed instead.",
         "Magic Resistance: The pit fiend has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -10305,6 +10662,11 @@
         "Divine Awareness: The planetar knows if it hears a lie.",
         "Exalted Restoration: If the planetar dies outside Mount Celestia, its body disappears, and it gains a new body instantly, reviving with all its Hit Points somewhere in Mount Celestia.",
         "Magic Resistance: The planetar has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened"
       ]
     }
   },
@@ -10637,6 +10999,9 @@
       "senses": "darkvision 120 ft., passive perception 10 ft.",
       "traits": [
         "Magic Resistance: The quasit has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -10711,6 +11076,10 @@
       "traits": [
         "Greater Magic Resistance: The rakshasa automatically succeeds on saving throws against spells and other magical effects, and the attack rolls of spells automatically miss it. Without the rakshasa’s permission, no spell can observe the rakshasa remotely or detect its thoughts, creature type, or alignment.",
         "Fiendish Restoration: If the rakshasa dies outside the Nine Hells, its body turns to ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Nine Hells."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened"
       ]
     }
   },
@@ -11607,6 +11976,17 @@
       "traits": [
         "Amorphous: The shadow can move through a space as narrow as 1 inch without expending extra movement to do so.",
         "Sunlight Weakness: While in sunlight, the shadow has Disadvantage on D20 Tests."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -11676,6 +12056,10 @@
       "senses": "blindsight 60 ft., passive perception 10 ft.",
       "traits": [
         "Lightning Absorption: Whenever the shambling mound is subjected to Lightning damage, it regains a number of Hit Points equal to the Lightning damage dealt."
+      ],
+      "conditionImmunities": [
+        "deafened",
+        "exhaustion"
       ]
     }
   },
@@ -11733,6 +12117,14 @@
         "Bound: The guardian is magically bound to an amulet. While the guardian and its amulet are on the same plane of existence, the amulet’s wearer can telepathically call the guardian to travel to it, and the guardian knows the distance and direction to the amulet. If the guardian is within 60 feet of the amulet’s wearer, half of any damage the wearer takes (round up) is transferred to the guardian.",
         "Regeneration: The guardian regains 10 Hit Points at the start of each of its turns if it has at least 1 Hit Point.",
         "Spell Storing: A spellcaster who wears the guardian’s amulet can cause the guardian to store one spell of level 4 or lower. To do so, the wearer must cast the spell on the guardian while within 5 feet of it. The spell has no effect but is stored within the guardian. Any previously stored spell is lost when a new spell is stored. The guardian can cast the spell stored with any parameters set by the original caster, requiring no spell components and using the caster’s spellcasting ability. The stored spell is then lost."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -12102,7 +12494,11 @@
       "vulnerabilities": [
         "bludgeoning"
       ],
-      "senses": "darkvision 60 ft., passive perception 9 ft."
+      "senses": "darkvision 60 ft., passive perception 9 ft.",
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
+      ]
     }
   },
   {
@@ -12149,7 +12545,11 @@
       "vulnerabilities": [
         "bludgeoning"
       ],
-      "senses": "darkvision 60 ft., passive perception 9 ft."
+      "senses": "darkvision 60 ft., passive perception 9 ft.",
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
+      ]
     }
   },
   {
@@ -12206,7 +12606,11 @@
       "vulnerabilities": [
         "bludgeoning"
       ],
-      "senses": "darkvision 60 ft., passive perception 9 ft."
+      "senses": "darkvision 60 ft., passive perception 9 ft.",
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
+      ]
     }
   },
   {
@@ -12283,6 +12687,12 @@
         "Exalted Restoration: If the solar dies outside Mount Celestia, its body disappears, and it gains a new body instantly, reviving with all its Hit Points somewhere in Mount Celestia.",
         "Legendary Resistance: If the solar fails a saving throw, it can choose to succeed instead.",
         "Magic Resistance: The solar has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "poisoned"
       ]
     }
   },
@@ -12342,6 +12752,17 @@
       "traits": [
         "Incorporeal Movement: The specter can move through other creatures and objects as if they were Difficult Terrain. It takes 5 (1d10) Force damage if it ends its turn inside an object.",
         "Sunlight Sensitivity: While in sunlight, the specter has Disadvantage on ability checks and attack rolls."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -12469,6 +12890,10 @@
       "traits": [
         "Inscrutable: No magic can observe the sphinx remotely or detect its thoughts without its permission. Wisdom (Insight) checks made to ascertain its intentions or sincerity are made with Disadvantage.",
         "Legendary Resistance: If the sphinx fails a saving throw, it can choose to succeed instead."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened"
       ]
     }
   },
@@ -12572,6 +12997,10 @@
       "traits": [
         "Inscrutable: No magic can observe the sphinx remotely or detect its thoughts without its permission. Wisdom (Insight) checks made to ascertain its intentions or sincerity are made with Disadvantage.",
         "Legendary Resistance: If the sphinx fails a saving throw, it can choose to succeed instead."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened"
       ]
     }
   },
@@ -12645,6 +13074,10 @@
       "senses": "darkvision 60 ft., passive perception 12 ft.",
       "traits": [
         "Fiendish Restoration: If it dies, the naga returns to life in 1d6 days and regains all its Hit Points. Only a Wish spell can prevent this trait from functioning."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "poisoned"
       ]
     }
   },
@@ -12938,6 +13371,14 @@
       "traits": [
         "Immutable Form: The golem can’t shape-shift.",
         "Magic Resistance: The golem has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "frightened",
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -13198,6 +13639,13 @@
         "Magic Resistance: The tarrasque has Advantage on saving throws against spells and other magical effects.",
         "Reflective Carapace: If the tarrasque is targeted by a Magic Missile spell or a spell that requires a ranged attack roll, roll 1d6. On a 1–5, the tarrasque is unaffected. On a 6, the tarrasque is unaffected and reflects the spell, turning the caster into the target.",
         "Siege Monster: The tarrasque deals double damage to objects and structures."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "deafened",
+        "frightened",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -13567,6 +14015,11 @@
       "traits": [
         "Legendary Resistance: If the unicorn fails a saving throw, it can choose to succeed instead.",
         "Magic Resistance: The unicorn has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "paralyzed",
+        "poisoned"
       ]
     }
   },
@@ -13623,6 +14076,9 @@
       "senses": "darkvision 60 ft., passive perception 14 ft.",
       "traits": [
         "Vampiric Connection: While the familiar and its vampire master are on the same plane of existence, the vampire can communicate with the familiar telepathically, and the vampire can perceive through the familiar’s senses."
+      ],
+      "conditionImmunities": [
+        "charmed"
       ]
     }
   },
@@ -13958,6 +14414,9 @@
       "traits": [
         "Demonic Restoration: If the vrock dies outside the Abyss, its body dissolves into ichor, and it gains a new body instantly, reviving with all its Hit Points somewhere in the Abyss.",
         "Magic Resistance: The vrock has Advantage on saving throws against spells and other magical effects."
+      ],
+      "conditionImmunities": [
+        "poisoned"
       ]
     }
   },
@@ -14134,6 +14593,16 @@
       "traits": [
         "Freeze: If the elemental takes Cold damage, its Speed decreases by 20 feet until the end of its next turn.",
         "Water Form: The elemental can enter an enemy’s space and stop there. It can move through a space as narrow as 1 inch without expending extra movement to do so."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -15441,6 +15910,10 @@
       "senses": "darkvision 60 ft., passive perception 13 ft.",
       "traits": [
         "Sunlight Sensitivity: While in sunlight, the wight has Disadvantage on ability checks and attack rolls."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -15500,6 +15973,16 @@
         "Ephemeral: The wisp can’t wear or carry anything.",
         "Illumination: The wisp sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet.",
         "Incorporeal Movement: The wisp can move through other creatures and objects as if they were Difficult Terrain. It takes 5 (1d10) Force damage if it ends its turn inside an object."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -15666,6 +16149,17 @@
       "traits": [
         "Incorporeal Movement: The wraith can move through other creatures and objects as if they were Difficult Terrain. It takes 5 (1d10) Force damage if it ends its turn inside an object.",
         "Sunlight Sensitivity: While in sunlight, the wraith has Disadvantage on ability checks and attack rolls."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "exhaustion",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "poisoned",
+        "prone",
+        "restrained",
+        "unconscious"
       ]
     }
   },
@@ -15792,6 +16286,11 @@
       "traits": [
         "Earth Glide: The xorn can burrow through nonmagical, unworked earth and stone. While doing so, the xorn doesn’t disturb the material it moves through.",
         "Treasure Sense: The xorn can pinpoint the location of precious metals and stones within 60 feet of itself."
+      ],
+      "conditionImmunities": [
+        "paralyzed",
+        "petrified",
+        "poisoned"
       ]
     }
   },
@@ -15841,6 +16340,10 @@
       "senses": "darkvision 60 ft., passive perception 8 ft.",
       "traits": [
         "Undead Fortitude: If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -15890,6 +16393,10 @@
       "senses": "darkvision 60 ft., passive perception 8 ft.",
       "traits": [
         "Undead Fortitude: If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead."
+      ],
+      "conditionImmunities": [
+        "exhaustion",
+        "poisoned"
       ]
     }
   },
@@ -19811,6 +20318,16 @@
       "senses": "blindsight 60 ft., passive perception 11 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny bat. The swarm can’t regain Hit Points or gain Temporary Hit Points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -19862,6 +20379,16 @@
       "traits": [
         "Spider Climb: If the swarm has a Climb Speed, the swarm can climb difficult surfaces, including along ceilings, without needing to make an ability check.",
         "Swarm: The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny insect. The swarm can’t regain Hit Points or gain Temporary Hit Points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -19913,6 +20440,16 @@
       "traits": [
         "Swarm: The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny piranha. The swarm can’t regain Hit Points or gain Temporary Hit Points.",
         "Water Breathing: The swarm can breathe only underwater."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -19964,6 +20501,16 @@
       "senses": "darkvision 30 ft., passive perception 10 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny rat. The swarm can’t regain Hit Points or gain Temporary Hit Points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -20023,6 +20570,16 @@
       "senses": "passive perception 15 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny raven. The swarm can’t regain Hit Points or gain Temporary Hit Points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },
@@ -20073,6 +20630,16 @@
       "senses": "blindsight 10 ft., passive perception 10 ft.",
       "traits": [
         "Swarm: The swarm can occupy another creature’s space and vice versa, and the swarm can move through any opening large enough for a Tiny snake. The swarm can’t regain Hit Points or gain Temporary Hit Points."
+      ],
+      "conditionImmunities": [
+        "charmed",
+        "frightened",
+        "grappled",
+        "paralyzed",
+        "petrified",
+        "prone",
+        "restrained",
+        "stunned"
       ]
     }
   },

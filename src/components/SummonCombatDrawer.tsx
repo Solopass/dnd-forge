@@ -543,6 +543,13 @@ export function SummonCombatDrawer({
               {eff.roundsRemaining !== undefined && (
                 <span className="cost-badge tabular">{eff.roundsRemaining} rnd</span>
               )}
+              {eff.conditions && eff.conditions.length > 0 && (
+                <span className="forge-muted text-sm">
+                  {' '}
+                  {eff.conditions.join(', ')}
+                  {eff.repeatSave ? `: ${eff.repeatSave.ability.toUpperCase()} save DC ${eff.repeatSave.dc} at the ${eff.repeatSave.when} of each turn` : ''}
+                </span>
+              )}
             </span>
             {eff.isConcentration && (
               <div className="forge-row">

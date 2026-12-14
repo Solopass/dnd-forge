@@ -28,6 +28,20 @@ export interface ModeSource {
 /** The cause named for a roll mode the player set by hand with the sheet's switch. */
 export const HAND_CAUSE = 'chosen by hand';
 
+/**
+ * The conditions that bear on a character's d20 rolls: their own plus, under the 2014 rule, the exhaustion level
+ * ("Exhaustion 3"), which gives disadvantage. The 2024 rule is a number and is already in the sheet's modifiers.
+ */
+export function rollConditionsOf(conditions: readonly string[], exhaustion: number, rule: string): string[] {
+  return rule !== '2024' && exhaustion > 0 ? [...conditions, `Exhaustion ${exhaustion}`] : [...conditions];
+}
+
+/** "Exhaustion 2" for a card when the level is a penalty inside the modifier (2024); the 2014 level names itself as a cause. */
+export function exhaustionPenaltyNote(sheet: { exhaustion: number; rollConditions: readonly string[] }): string[] {
+  const note = `Exhaustion ${sheet.exhaustion}`;
+  return sheet.exhaustion > 0 && !sheet.rollConditions.includes(note) ? [note] : [];
+}
+
 export function resolveConditionRollMode(
   conditions: string[],
   kind: 'attack' | 'check' | 'save',
@@ -44,6 +58,13 @@ export function resolveConditionRollMode(
 
   for (const raw of conditions) {
     const c = raw.toLowerCase();
+    // 2014: disadvantage on ability checks from level 1, on attacks and saves from level 3
+    const exhaustion = Number(/^exhaustion (\d)$/.exec(c)?.[1] ?? 0);
+    if (exhaustion >= (kind === 'check' ? 1 : 3)) {
+      dis += 1;
+      reasons.push(`DIS: ${raw}`);
+      sources.push({ kind: 'disadvantage', cause: raw });
+    }
     if (kind === 'attack') {
       if (c === 'invisible') {
         adv += 1;

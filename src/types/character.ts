@@ -312,6 +312,8 @@ export interface ResolvedCharacterSheet {
   /** Carry weight and the encumbrance level under the active house rule ('off' = untracked). */
   carry: CarryLoad;
   conditions: string[];
+  /** The conditions that bear on d20 rolls: `conditions` plus the 2014 exhaustion level ("Exhaustion 3"). */
+  rollConditions: string[];
   defenses: {
     resistances: string[];
     immunities: string[];

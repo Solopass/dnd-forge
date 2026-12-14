@@ -124,6 +124,9 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     isApplyingRemoteRef.current = true;
     try {
       const remote = withOwnConcentration(received, core.claimedTokenId ?? restoredClaim);
+      // the DM took this player's raging token off the map: the switch stays with the character
+      const held = encounterRef.current.combatants.find((c) => c.id === core.claimedTokenId);
+      if (held?.raging && !remote.combatants.some((c) => c.id === held.id)) core.setRagingSheets((prev) => ({ ...prev, [rawCharRef.current.id]: true }));
       encounterRef.current = remote;
       setEncounter(remote);
       void saveEncounter(remote);

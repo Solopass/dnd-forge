@@ -16,10 +16,10 @@ import {
 } from '../../engine/vtt-aoe';
 import { Activity, CreatureSize, MonsterStatMeta } from '../../types/compendium';
 import { ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
-import { HAND_CAUSE } from '../../engine/conditions';
+import { HAND_CAUSE, exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, modeWithExtraDisadvantage, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
 import { computeCharacterSheet } from '../../engine/rules-math';
-import { evaluateDiceExpression } from '../../engine/dice';
+import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
 import { advanceTurn, dropConcentrationForCombatant, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
@@ -225,12 +225,19 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         core.persistCharacter(updater);
         return;
       }
+      let ownAc: number | undefined;
       core.persistSavedCharacter(targetCharId, (saved) => {
         const updated = updater(saved);
+        // out of the beast form: the token gets the character's own AC back (the open sheet does this by itself)
+        if (saved.wildShapeForm && !updated.wildShapeForm) ownAc = computeCharacterSheet(updated, houseRules).ac.final;
         return updated.hp.current <= 0 ? { ...updated, conditions: updated.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : updated;
       });
+      if (ownAc !== undefined) {
+        const ac = ownAc;
+        persistEncounter((prev) => ({ ...prev, combatants: prev.combatants.map((c) => (c.id === combatantId ? { ...c, ac } : c)) }));
+      }
     },
-    [encounter.combatants, rawChar.id, core]
+    [encounter.combatants, rawChar.id, core, houseRules, persistEncounter]
   );
 
   /** The sheet behind a token while that character is in beast form. */
@@ -449,6 +456,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   const removeCombatant = useCallback(
     (combatantId: string) => {
       const gone = encounterRef.current.combatants.find((c) => c.id === combatantId);
+      // the flag lives on the token: without one the character keeps it until they join a fight again
+      if (gone?.raging) core.setRagingSheets((prev) => ({ ...prev, [gone.characterId ?? gone.id]: true }));
       persistEncounter((prev) => {
         const nextCombatants = prev.combatants.filter((c) => c.id !== combatantId);
         return {
@@ -460,7 +469,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       appendLog('Removed combatant from encounter.', 'info');
       if (gone) pushUndoToast(`Removed ${gone.name} from the encounter.`);
     },
-    [persistEncounter, appendLog, pushUndoToast, encounterRef]
+    [persistEncounter, appendLog, pushUndoToast, encounterRef, core.setRagingSheets]
   );
 
   const dropConcentration = useCallback(
@@ -482,9 +491,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const conSaveMod = resolvedSheet.abilities.con.save.final;
       const sign = conSaveMod >= 0 ? '+' : '';
       const hasWarCaster = rawChar.items.some((i) => i.name.toLowerCase().includes('war caster'));
-      const saveRollMode: RollMode = hasWarCaster ? 'advantage' : 'normal';
+      // War Caster is one advantage beside what the conditions give: any advantage plus any disadvantage is a normal roll
+      const sources = [...(hasWarCaster ? [{ kind: 'advantage' as const, cause: 'War Caster' }] : []), ...resolveConditionRollMode(resolvedSheet.rollConditions, 'save', 'con').sources];
+      const saveCauses = causesOf(sources);
+      const saveRollMode: RollMode = resolveRollMode(saveCauses.advantage.length, saveCauses.disadvantage.length);
       const res = evaluateDiceExpression(`1d20${sign}${conSaveMod}`, saveRollMode);
-      const modeNotes = hasWarCaster ? rollModeNotes({ advantage: ['War Caster'], disadvantage: [] }, saveRollMode) : [];
+      const modeNotes = [...rollModeNotes(saveCauses, saveRollMode), ...exhaustionPenaltyNote(resolvedSheet)];
       const passed = res.total >= targetDc;
       appendLog(
         `Concentration Save vs DC ${targetDc} (${saveRollMode}): ${res.total} -> ${passed ? 'MAINTAINED' : 'FAILED'}`,
@@ -499,7 +511,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       setPendingConcDc(null);
       core.settleConcentration(rawChar.id, passed);
     },
-    [core.settleConcentration, pendingConcDc, resolvedSheet.abilities.con.save.final, rawChar.items, rawChar.id, persistEncounter, appendLog]
+    [core.settleConcentration, pendingConcDc, resolvedSheet, rawChar.items, rawChar.id, persistEncounter, appendLog]
   );
 
   const resetEncounter = useCallback(() => {
@@ -625,8 +637,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         if (uniqueNew.length === 0) return prev;
         return { ...prev, combatants: sortInitiativeOrder([...prev.combatants, ...uniqueNew]) };
       });
-      // the token carries it from here
-      core.setRagingSheets((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !newNodes.some((n) => n.id === id))));
     }
     appendLog(
       newNodes.length > 0 ? `Added ${newNodes.length} party member(s) to encounter.` : 'All saved PCs are already in this encounter.',
@@ -817,18 +827,16 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   const conditionsOf = useCallback(
     (t: CombatantNode): string[] => {
       if (t.kind !== 'pc') return t.conditions;
-      const id = t.characterId ?? t.id;
-      const own = (id === rawChar.id ? rawChar : characterList.find((c) => c.id === id))?.conditions ?? [];
-      return [...new Set([...t.conditions, ...own])];
+      return [...new Set([...t.conditions, ...(sheetOf(t)?.rollConditions ?? [])])];
     },
-    [rawChar, characterList]
+    [sheetOf]
   );
 
-  /** "Exhaustion 2" beside a character's save: the number itself is already in the sheet's save bonus. */
+  /** "Exhaustion 2" beside a character's save under the 2024 rule: the number itself is already in the sheet's save bonus. */
   const exhaustionNote = useCallback(
     (t: CombatantNode): string[] => {
-      const level = sheetOf(t)?.exhaustion ?? 0;
-      return level > 0 ? [`Exhaustion ${level}`] : [];
+      const sheet = sheetOf(t);
+      return sheet ? exhaustionPenaltyNote(sheet) : [];
     },
     [sheetOf]
   );

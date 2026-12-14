@@ -143,7 +143,7 @@ export function planActivityRoll(
   const handledTargetSave = targeted && activity.computedSaveDc !== null && Boolean(activity.saveAbility);
 
   // Attack roll mode (flanking, conditions).
-  const condRoll = resolveConditionRollMode(opts.conditions ?? sheet.conditions, 'attack', undefined, baseMode);
+  const condRoll = resolveConditionRollMode(opts.conditions ?? sheet.rollConditions, 'attack', undefined, baseMode);
   const flankAdv = opts.flanking === true && flankingRule === 'advantage';
   const flankBonus = opts.flanking === true && flankingRule === 'plus2' ? '+2' : '';
   // flanking is one more advantage: any advantage plus any disadvantage is a normal roll

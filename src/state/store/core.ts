@@ -822,32 +822,51 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   }, []);
 
   /** A Live Table player's claimed token stands for their open sheet; otherwise the character's own token. */
-  const rageTokenOf = useCallback((enc: CombatEncounterState, characterId: string, claimed: string | null) => {
-    const own = claimed && characterId === rawCharRef.current.id ? enc.combatants.find((c) => c.id === claimed) : undefined;
-    return own ?? enc.combatants.find((c) => c.kind === 'pc' && (c.characterId ?? c.id) === characterId);
+  const rageTokenOf = useCallback((enc: CombatEncounterState, characterId: string, player: { claimed: string | null } | null) => {
+    // unclaimed, the DM would not take the switch and the next update would undo it: it waits in `ragingSheets`
+    if (player && characterId === rawCharRef.current.id) return enc.combatants.find((c) => c.id === player.claimed);
+    return enc.combatants.find((c) => c.kind === 'pc' && (c.characterId ?? c.id) === characterId);
   }, []);
 
-  const playerClaimRef = useRef<string | null>(null);
-  playerClaimRef.current = liveStatus.role === 'player' ? claimedTokenId : null;
+  const livePlayer = useMemo(() => (liveStatus.role === 'player' ? { claimed: claimedTokenId } : null), [liveStatus.role, claimedTokenId]);
+  const livePlayerRef = useRef(livePlayer);
+  livePlayerRef.current = livePlayer;
 
   /** Switches Rage for one character: on their token when they have one, which every attacker reads. */
   const setRage = useCallback(
     (on: boolean, characterId: string = rawCharRef.current.id) => {
-      const claimed = playerClaimRef.current;
-      const token = rageTokenOf(encounterRef.current, characterId, claimed);
+      const player = livePlayerRef.current;
+      const token = rageTokenOf(encounterRef.current, characterId, player);
       setRagingSheets((prev) => {
         const { [characterId]: _had, ...rest } = prev;
         return token || !on ? rest : { ...rest, [characterId]: true };
       });
-      if (!token || Boolean(token.raging) === on) return;
+      if (!token) {
+        if (on && player && characterId === rawCharRef.current.id) appendLog('Rage is on. The DM sees it once you have claimed your token.', 'info');
+        return;
+      }
+      if (Boolean(token.raging) === on) return;
       persistEncounter((prev) => ({ ...prev, combatants: prev.combatants.map((c) => (c.id === token.id ? { ...c, raging: on } : c)) }));
       const session = liveSessionRef.current;
-      if (session && claimed === token.id) {
+      if (session && player?.claimed === token.id) {
         session.broadcast({ type: 'token_rage', senderId: session.senderId, senderName: rawCharRef.current.name, combatantId: token.id, on });
       }
     },
-    [persistEncounter, rageTokenOf]
+    [persistEncounter, rageTokenOf, appendLog]
   );
+
+  // a player who switched Rage on before they had a token: it goes to the DM as soon as they hold one
+  const heldRageToken = livePlayer?.claimed && ragingSheets[rawChar.id] ? encounter.combatants.some((c) => c.id === livePlayer.claimed) : false;
+  useEffect(() => {
+    if (heldRageToken) setRage(true);
+  }, [heldRageToken, setRage]);
+
+  // anyone else: once a token is there (added, or a removal undone) it alone says whether they rage
+  useEffect(() => {
+    if (livePlayer) return;
+    const onToken = Object.keys(ragingSheets).filter((id) => rageTokenOf(encounter, id, null));
+    if (onToken.length > 0) setRagingSheets((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !onToken.includes(id))));
+  }, [livePlayer, encounter, ragingSheets, rageTokenOf]);
 
   /** Host: checks handed to players and not yet settled, by token. Player: the check the DM asked for, by character. */
   const seatChecksRef = useRef(new Map<string, { holder: string; characterId: string }>());
@@ -880,7 +899,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     }
   }, []);
 
-  const rageToken = rageTokenOf(encounter, rawChar.id, liveStatus.role === 'player' ? claimedTokenId : null);
+  const rageToken = rageTokenOf(encounter, rawChar.id, livePlayer);
   const raging = rageToken ? Boolean(rageToken.raging) : Boolean(ragingSheets[rawChar.id]);
   const shownBuffs = useMemo(() => ({ ...activeBuffs, rage: raging }), [activeBuffs, raging]);
 

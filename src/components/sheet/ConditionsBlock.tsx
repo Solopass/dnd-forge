@@ -223,8 +223,8 @@ export function ConditionsBlock({
     )}
 
     {(() => {
-      const checkMode = resolveConditionRollMode(sheet.conditions, 'check');
-      const atkMode = resolveConditionRollMode(sheet.conditions, 'attack');
+      const checkMode = resolveConditionRollMode(sheet.rollConditions, 'check');
+      const atkMode = resolveConditionRollMode(sheet.rollConditions, 'attack');
       const reasons = Array.from(new Set([...atkMode.reasons, ...checkMode.reasons]));
       if (reasons.length === 0) return null;
       return (

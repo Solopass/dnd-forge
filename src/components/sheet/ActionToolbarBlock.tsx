@@ -128,7 +128,7 @@ export function ActionToolbarBlock({
         )}
 
         {(() => {
-          const autoCond = resolveConditionRollMode(sheet.conditions, 'attack', undefined, rollMode);
+          const autoCond = resolveConditionRollMode(sheet.rollConditions, 'attack', undefined, rollMode);
           if (autoCond.reasons.length === 0) return null;
           return (
             <span

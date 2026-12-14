@@ -38,7 +38,7 @@ export function runActivity(seat: TableSeat, view: TurnView, activityId: string,
   const targetIds = Array.isArray(target) ? target : target !== undefined ? [target] : [];
   const targetId = targetIds[0];
   const targeted = targetId !== undefined && (activity.type === 'attack' || activity.type === 'save');
-  const plan = planActivityRoll(view.sheet, activity, { targeted, classes: view.character.classes, conditions: view.sheet.conditions });
+  const plan = planActivityRoll(view.sheet, activity, { targeted, classes: view.character.classes, conditions: view.sheet.rollConditions });
   if (plan.handledTargetAttack && plan.targetAttack && targetId && activity.computedAttackBonus !== null) {
     seat.targetAttack({
       targetIds,

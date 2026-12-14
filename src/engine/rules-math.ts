@@ -1,3 +1,4 @@
+import { rollConditionsOf } from './conditions';
 import { isSrdAutoHitItem } from './auto-hit';
 import { formulaParts, type FormulaTokenInfo } from './formula-parts';
 import {
@@ -1345,6 +1346,7 @@ export function computeCharacterSheet(
     critThreshold,
     carry,
     conditions: raw.conditions,
+    rollConditions: rollConditionsOf(raw.conditions, raw.exhaustion, effectiveExhaustionRule),
     defenses: {
       resistances: [...(raw.defenses?.resistances ?? [])],
       immunities: [...(raw.defenses?.immunities ?? [])],

@@ -98,4 +98,39 @@ describe('token_rage', () => {
     expect(h.result.current.activeBuffs.rage).toBe(true);
     act(() => h.result.current.disconnectLiveTable());
   });
+
+  it('a switch made before the player has a token waits, and is sent once they claim one', async () => {
+    const net = new FakeNetwork();
+    setWebRtcTransportForTests(() => net.transport());
+    const h = await setupStore();
+    const id = h.result.current.rawChar.id;
+    act(() => h.result.current.resetEncounter());
+    act(() => h.result.current.addPartyToEncounter([id]));
+    const dm = makeSeat(net, 'DM');
+    sessions.push(dm.session);
+    const { peerId, inviteCode } = await dm.session.createWebRtcInvite('DM');
+    let reply!: { replyCode: string };
+    await act(async () => {
+      reply = await h.result.current.acceptWebRtcInvite(inviteCode);
+    });
+    await act(async () => {
+      await dm.session.completeWebRtcLink(peerId, reply.replyCode);
+      await flush(20);
+    });
+    const sent = () => dm.received.filter((m) => m.type === 'token_rage');
+    await act(async () => {
+      h.result.current.toggleRider('rage');
+      await flush(20);
+    });
+    expect(h.result.current.activeBuffs.rage).toBe(true);
+    expect(sent()).toHaveLength(0);
+    await act(async () => {
+      h.result.current.claimCombatantToken(id);
+      await flush(20);
+    });
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ combatantId: id, on: true });
+    expect(h.result.current.activeBuffs.rage).toBe(true);
+    act(() => h.result.current.disconnectLiveTable());
+  });
 });

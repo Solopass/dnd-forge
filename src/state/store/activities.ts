@@ -3,7 +3,7 @@ import { breakdownLine } from '../../engine/stat-breakdown';
 import type { StatBreakdown } from '../../types/breakdown';
 import { useCallback } from 'react';
 import { ResolvedActivity } from '../../types/character';
-import { resolveConditionRollMode } from '../../engine/conditions';
+import { exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, explainRollMode, handSources } from '../../engine/roll-reasons';
 import { Activity } from '../../types/compendium';
 import { AbilityKey, ActiveBuffState, SkillKey } from '../../types/core';
@@ -89,6 +89,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
               x: 2,
               y: 2 + (prev.combatants.filter((c) => c.kind === 'pc').length % 6),
               conditions: [...rawChar.conditions],
+              ...(core.ragingSheetsRef.current[rawChar.id] && rawChar.hp.current > 0 ? { raging: true } : {}),
               turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
             },
           ];
@@ -101,7 +102,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     (input: RollCheckInput) => {
       const abilityKey = input.ability ?? (input.skill ? SKILL_ABILITY_MAP[input.skill] : undefined);
       const condRoll = resolveConditionRollMode(
-        rawChar.conditions,
+        resolvedSheet.rollConditions,
         input.kind === 'save' ? 'save' : 'check',
         abilityKey,
         rollMode
@@ -117,10 +118,9 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       // Card notes name the cause of any advantage / disadvantage ("Disadvantage: Poisoned"); the log tag keeps the short form.
       const condReasons = [...condRoll.reasons];
       const cardNotes = explainRollMode(condRoll.sources, res.mode);
-      if (rawChar.exhaustion > 0) {
-        condReasons.push(`Exhaustion ${rawChar.exhaustion}`);
-        cardNotes.push(`Exhaustion ${rawChar.exhaustion}`);
-      }
+      const penalty = exhaustionPenaltyNote(resolvedSheet);
+      condReasons.push(...penalty);
+      cardNotes.push(...penalty);
       const condTag = condReasons.length > 0 ? ` [${condReasons.join(', ')}]` : '';
       appendLog(
         `${input.label} (${res.mode}): ${res.total}${tag}${condTag} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
@@ -134,7 +134,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         appendLog(`Concentration maintained: CON save ${res.total} met DC ${pendingConcDc}.`, 'info');
       }
     },
-    [rawChar.id, rawChar.conditions, rawChar.exhaustion, rollMode, appendLog, pendingConcDc, setPendingConcDc, core.settleConcentration, resolvedSheet]
+    [rawChar.id, rollMode, appendLog, pendingConcDc, setPendingConcDc, core.settleConcentration, resolvedSheet]
   );
 
   const rollInlineExpression = useCallback(
@@ -366,7 +366,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         flankingRule: houseRules.flankingRule,
         critRule: houseRules.critRule,
         classes: rawChar.classes,
-        conditions: rawChar.conditions,
+        conditions: resolvedSheet.rollConditions,
         targeted: hasTargets,
       });
       const { handledTargetAttack, handledTargetSave } = plan;

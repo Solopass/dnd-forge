@@ -80,4 +80,28 @@ describe('Rage per character', () => {
     act(() => h.result.current.addPartyToEncounter([grog]));
     expect(node(h, grog).raging).toBe(true);
   });
+
+  it('survives leaving the encounter, and an undone removal leaves no second copy', async () => {
+    const { h, grog } = await table();
+    await open(h, grog);
+    act(() => h.result.current.toggleRider('rage'));
+    act(() => h.result.current.removeCombatant(grog));
+    expect(raging(h)).toBe(true);
+    act(() => h.result.current.addPartyToEncounter([grog]));
+    expect(node(h, grog).raging).toBe(true);
+
+    // back through the sheet's own initiative roll too
+    act(() => h.result.current.removeCombatant(grog));
+    act(() => h.result.current.rollCharacterInitiative());
+    expect(node(h, grog).raging).toBe(true);
+    await act(async () => {});
+
+    // awaited: everything in one tick is one undo step
+    await act(async () => h.result.current.removeCombatant(grog));
+    await act(async () => h.result.current.undo());
+    expect(node(h, grog).raging).toBe(true);
+    await act(async () => h.result.current.toggleRider('rage'));
+    act(() => h.result.current.removeCombatant(grog));
+    expect(raging(h)).toBe(false);
+  });
 });

@@ -6,6 +6,8 @@ import { AbilityKey, RecoveryTrigger, SkillKey } from '../../types/core';
 import { applyRestRecovery, createBlankCharacter } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { applyHpDelta, shapeLine } from '../../engine/hp-change';
+import { resolveConditionRollMode } from '../../engine/conditions';
+import { explainRollMode } from '../../engine/roll-reasons';
 import { describeSpellEffect, spellEffectOf } from '../../engine/spell-effects';
 import { rollCardFromResult } from '../../engine/game-log';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
@@ -302,7 +304,10 @@ export function useCharacterActions(core: StoreCore) {
   );
 
   const rollDeathSave = useCallback(() => {
-    const roll = evaluateDiceExpression('1d20', 'normal');
+    // a death save is a saving throw: 2014 exhaustion from level 3 gives it disadvantage
+    const cond = resolveConditionRollMode(core.resolvedSheet.rollConditions, 'save');
+    const roll = evaluateDiceExpression('1d20', cond.mode);
+    const why = explainRollMode(cond.sources, cond.mode);
     const d20 = roll.total;
     if (d20 === 20) {
       persistCharacter((prev) => ({
@@ -318,7 +323,7 @@ export function useCharacterActions(core: StoreCore) {
       }));
       appendLog(`Death Save: Natural 20! ${rawChar.name} regains 1 HP and resets Death Saves.`, 'crit', {
         kind: 'roll',
-        card: rollCardFromResult('Death Save', roll, ['Natural 20: regains 1 HP']),
+        card: rollCardFromResult('Death Save', roll, [...why, 'Natural 20: regains 1 HP']),
       });
       return;
     }
@@ -330,7 +335,7 @@ export function useCharacterActions(core: StoreCore) {
       }));
       appendLog(`Death Save: Natural 1! +2 Failures (${nextFail}/3).`, 'warn', {
         kind: 'roll',
-        card: rollCardFromResult('Death Save', roll, [`2 failures (${nextFail}/3)`]),
+        card: rollCardFromResult('Death Save', roll, [...why, `2 failures (${nextFail}/3)`]),
       });
       return;
     }
@@ -342,7 +347,7 @@ export function useCharacterActions(core: StoreCore) {
       }));
       appendLog(`Death Save: ${d20} — Success (${nextSucc}/3)${nextSucc >= 3 ? ' (Stabilized)' : '.'}`, 'info', {
         kind: 'roll',
-        card: rollCardFromResult('Death Save', roll, [`Success ${nextSucc}/3`, ...(nextSucc >= 3 ? ['Stabilized'] : [])]),
+        card: rollCardFromResult('Death Save', roll, [...why, `Success ${nextSucc}/3`, ...(nextSucc >= 3 ? ['Stabilized'] : [])]),
       });
       return;
     }
@@ -353,13 +358,14 @@ export function useCharacterActions(core: StoreCore) {
     }));
     appendLog(`Death Save: ${d20} — Failure (${nextFail}/3).`, 'warn', {
       kind: 'roll',
-      card: rollCardFromResult('Death Save', roll, [`Failure ${nextFail}/3`]),
+      card: rollCardFromResult('Death Save', roll, [...why, `Failure ${nextFail}/3`]),
     });
   }, [
     rawChar.id,
     rawChar.name,
     rawChar.deathSaves.successes,
     rawChar.deathSaves.failures,
+    core.resolvedSheet.rollConditions,
     persistCharacter,
     persistEncounter,
     appendLog,

@@ -74,6 +74,16 @@ describe('Wild Shape on a sheet that is not open', () => {
     expect(node(h, mate).hp.current).toBe(100);
   });
 
+  it('is hit at the beast\'s AC, and at their own once out of the form', async () => {
+    const { h, mate } = await table();
+    expect(node(h, mate).ac).toBe(13);
+    await act(async () => h.result.current.targetAttackCombatants('Orc', [mate], hitFor(20)));
+    expect(node(h, mate).ac).toBe(12);
+    await act(async () => h.result.current.undo());
+    expect(node(h, mate).ac).toBe(13);
+    expect(saved(h, mate).wildShapeForm!.hp.current).toBe(11);
+  });
+
   it('heals the beast, not the character', async () => {
     const { h, mate } = await table();
     await act(async () => h.result.current.adjustCombatantHp(mate, -8));

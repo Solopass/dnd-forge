@@ -146,6 +146,7 @@ export function checkState(s: Snapshot): Failure[] {
   const bad = (rule: string, message: string) => out.push({ rule, message });
   for (const c of s.encounter.combatants) {
     if (c.hp.current < 0 || c.hp.current > c.hp.max || c.hp.temp < 0 || !Number.isInteger(c.hp.current)) bad('hp_bounds', `${c.name}: hp ${c.hp.current}/${c.hp.max}, temp ${c.hp.temp}`);
+    if (c.raging && c.hp.current <= 0) bad('rage_at_0_hp', `${c.name} is at 0 hp and still raging`);
     const sheet = c.kind === 'pc' ? s.sheets[c.id] : undefined;
     if (sheet && (sheet.hp.current !== c.hp.current || sheet.hp.temp !== c.hp.temp)) bad('sheet_matches_token', `${c.name}: the sheet says ${sheet.hp.current} hp (temp ${sheet.hp.temp}), the token says ${c.hp.current} (temp ${c.hp.temp})`);
     const held = concentrationNames(s.encounter, c.id);
@@ -204,6 +205,10 @@ export function checkAction(before: Snapshot, after: Snapshot, a: ActionInfo): F
         const low = a.kind === 'save' || a.kind === 'auto' || mixed ? 0 : throughDefenses(min, a.activity?.damageType, b, defenses);
         const high = mixed ? max * 2 : throughDefenses(max, a.activity?.damageType, b, defenses);
         if (said < low || said > high) bad('damage_after_defenses', `${b.name} took ${said} ${a.activity?.damageType ?? ''} from ${a.activity?.name} (${formula}${crit ? ', crit' : ''}); possible after defences: ${low}-${high}`);
+      }
+      const ability = a.activity?.saveAbility;
+      if (a.kind === 'save' && ability && resolveConditionRollMode(b.conditions, 'save', ability).autoFail && a.lines.some((l) => l.text.includes(`→ ${b.name} (`) && l.text.includes('PASS'))) {
+        bad('save_auto_fail', `${b.name} [${b.conditions.join(', ')}] passed a ${ability.toUpperCase()} save they fail automatically`);
       }
       const bonus = a.saveBonus?.[b.id];
       if (a.kind === 'save' && bonus !== undefined && a.rolls && a.rolls.length > 0) {

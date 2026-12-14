@@ -180,7 +180,7 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
         const sheet = sheets[id];
         if (!sheet) continue;
         const resolved = computeCharacterSheet(sheet);
-        const raging = m.get().rawChar.id === id && m.get().activeBuffs.rage;
+        const raging = node(id)?.raging === true;
         defenses[id] = raging ? { ...resolved.defenses, resistances: [...resolved.defenses.resistances, ...RAGE_RESISTANCES] } : resolved.defenses;
         if (ability) saveBonus[id] = resolved.abilities[ability].save.final;
       }
@@ -267,6 +267,7 @@ export async function runFight(scenario: SimScenario, seed: number, party: RawCh
       if (!followUp && sheet.classes.some((c) => c.className === 'Barbarian') && !m.get().activeBuffs.rage) {
         emit('decision', `${me.name}: Rage on`, me.name);
         await act({ kind: 'beat' }, (s) => s.toggleRider('rage'));
+        if (!node(id)?.raging) found({ rule: 'rage_on_token', message: `${me.name} switched Rage on and the token does not say so` });
       }
       const resolved = m.get().resolvedSheet;
       const all: ResolvedActivity[] = Object.values(resolved.actionsByEconomy).flat();

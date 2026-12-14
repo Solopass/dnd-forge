@@ -34,7 +34,7 @@ Every roll is logged with its d20, modifiers and damage dice (`dice` events). Th
 - Heroes: `src/policy.ts`, seeded: heal a dying ally, else the best attack, save spell or automatic hit by expected damage, else walk closer, else Dodge. Extra Attack is used, and a barbarian switches Rage on.
 - Party: synthetic SRD characters (`src/party.ts`).
 
-Scenarios are in `src/scenarios.ts`: the five Auto-DM ones (beats that need a live seat are logged as skipped) plus simulator-only ones. No built-in Imp deals two types with every hit (its poison needs a save), so `resistances` fights a "Mixed Imp" (the hand-made Imp under its own name, its poison folded into the hit, added only inside the simulator). `hit-saves` fights the real spiders and imps, whose poison is rolled after a save.
+Scenarios are in `src/scenarios.ts`: the five Auto-DM ones (beats that need a live seat are logged as skipped) plus simulator-only ones. No built-in Imp deals two types with every hit (its poison needs a save), so `resistances` fights a "Mixed Imp" (the hand-made Imp under its own name, its poison folded into the hit, added only inside the simulator). `hit-saves` fights the real spiders and imps, whose poison is rolled after a save. Checked too: a condition's automatic save failure (`save_auto_fail`), Rage on the token (`rage_on_token`, `rage_at_0_hp`). Wild Shape is covered by unit tests only, not by a scenario.
 
 ## Not covered
 

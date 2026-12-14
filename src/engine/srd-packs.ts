@@ -1,7 +1,7 @@
 import { SRD_AUTO_HIT_IDS } from './auto-hit';
 import { builtinRiderFor } from './class-riders';
 import { WildShapeForm } from '../types/character';
-import { AcFormulaRule, CompendiumEntity, CreatureSize, HitSave, MonsterStatMeta, PassiveModifierRule } from '../types/compendium';
+import { AcFormulaRule, CompendiumEntity, CreatureSize, HitSave, Inflicts, MonsterStatMeta, PassiveModifierRule } from '../types/compendium';
 import { AbilityKey, ActionEconomy, Ruleset } from '../types/core';
 import { SRD_EXPANSION_PACKS } from './srd-expansion';
 import { CUSTOM_REPO_CONTENT_PACK } from './custom-content-loader';
@@ -238,6 +238,7 @@ function makeMonster(
     damageFormula: string;
     damageType: string;
     hitSave?: HitSave;
+    inflicts?: Inflicts;
   }>,
   notes: string,
   extraMeta?: Partial<MonsterStatMeta>
@@ -289,6 +290,7 @@ function makeMonster(
       damageFormula: atk.damageFormula,
       damageType: atk.damageType,
       ...(atk.hitSave ? { hitSave: atk.hitSave } : {}),
+      ...(atk.inflicts ? { inflicts: atk.inflicts } : {}),
     })),
     entries: [notes],
   };
@@ -912,7 +914,7 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
         { name: 'Cone of Cold (5th)', type: 'save', bonusOrDc: '14', saveAbility: 'con', damageFormula: '8d8', damageType: 'cold' },
       ], '9th-level spellcaster (Spell Save DC 14, +6 to hit; Shield, Misty Step, Counterspell, Fly).'),
       makeMonster('srd-mob-lich', 'Lich', 17, 135, 3, '21', [
-        { name: 'Paralyzing Touch', type: 'attack', bonusOrDc: '+12', damageFormula: '3d6', damageType: 'cold' },
+        { name: 'Paralyzing Touch', type: 'attack', bonusOrDc: '+12', damageFormula: '3d6', damageType: 'cold', inflicts: { conditions: ['Paralyzed'], save: { ability: 'con', dc: 18 }, rounds: 10, repeat: 'end' } },
         { name: 'Disintegrate (6th)', type: 'save', bonusOrDc: '20', saveAbility: 'dex', damageFormula: '10d6+40', damageType: 'force' },
         { name: 'Disrupt Life (Legendary)', type: 'save', bonusOrDc: '18', saveAbility: 'con', damageFormula: '6d6', damageType: 'necrotic' },
       ], 'Legendary Resistance (3/day). Turn Immunity; immune to poison and nonmagical B/P/S. 18th-level Wizard (DC 20).', { size: 'medium', speeds: '30 ft', saves: 'CON +10, INT +12, WIS +9', skills: 'Arcana +19, History +12, Insight +9, Perception +9', resistances: ['cold', 'lightning', 'necrotic'], immunities: ['poison', 'nonmagical B/P/S'], senses: 'Truesight 120 ft', legendaryActionsMax: 3 }),
@@ -1206,7 +1208,7 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
       ], 'Speed 40 ft, Climb 30 ft. Multiattack (1 Bite, 1 Claws). Keen Smell.', { size: 'large', speeds: '40 ft, Climb 30 ft' }),
       makeMonster('srd-beast-giant-spider', 'Giant Spider', 14, 26, 3, '1', [
         { name: 'Bite', type: 'attack', bonusOrDc: '+5', damageFormula: '1d8+3', damageType: 'piercing', hitSave: { ability: 'con', dc: 11, damageFormula: '2d8', damageType: 'poison', onSuccess: 'half' } },
-        { name: 'Web (Recharge 5-6)', type: 'attack', bonusOrDc: '+5', damageFormula: '0', damageType: 'restrained' },
+        { name: 'Web (Recharge 5-6)', type: 'attack', bonusOrDc: '+5', damageFormula: '0', damageType: 'restrained', inflicts: { conditions: ['Restrained'] } },
       ], 'Speed 30 ft, Climb 30 ft. Spider Climb, Web Sense.', { size: 'large', speeds: '30 ft, Climb 30 ft' }),
       makeMonster('srd-beast-giant-eagle', 'Giant Eagle', 13, 26, 3, '1', [
         { name: 'Beak', type: 'attack', bonusOrDc: '+5', damageFormula: '1d6+3', damageType: 'piercing' },

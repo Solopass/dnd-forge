@@ -2,6 +2,7 @@
 // Every result goes through sanitizeEntity, so builder output is exactly what an import would produce.
 import type { HitSave } from '../types/compendium';
 import { cleanHitSave } from './hit-save';
+import { inflictsOf } from './save-conditions';
 import { abilityScoresFromText } from './monster-abilities';
 import type { Activity, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, RiderDef, WeaponData } from '../types/compendium';
 import { DAMAGE_TYPES, FEAT_TYPES, RIDER_TARGETS, WEAPON_PROPERTIES, isKnownDamageType, isRiderTarget, isWeaponProperty, riderDiceOk, type FeatType, type RiderTarget, type WeaponKind, type WeaponProperty } from './content-vocabulary';
@@ -218,6 +219,8 @@ export interface MonsterActionDraft {
   text: string;
   /** Attack only. */
   hitSave: HitSaveDraft;
+  /** Conditions and limits stored as data; they ride along while the text stays as it was (an edited text is read again). */
+  kept?: { text: string } & Pick<Activity, 'inflicts' | 'affects'>;
 }
 
 export interface MonsterDraft {
@@ -238,6 +241,7 @@ export interface MonsterDraft {
   senses: string;
   resistances: string;
   immunities: string;
+  conditionImmunities: string;
   vulnerabilities: string;
   cr: string;
   traits: Array<{ key: string; name: string; text: string }>;
@@ -396,6 +400,7 @@ export function blankMonsterDraft(): MonsterDraft {
     senses: 'passive Perception 10',
     resistances: '',
     immunities: '',
+    conditionImmunities: '',
     vulnerabilities: '',
     cr: '1/4',
     traits: [],
@@ -582,6 +587,7 @@ function monsterActivity(a: MonsterActionDraft, i: number, id: string, errors: F
       ...(damage ? { damageFormula: damage } : {}),
       ...(damage && trim(a.damageType) ? { damageType: trim(a.damageType).toLowerCase() } : {}),
       ...(hitSave ? { hitSave } : {}),
+      ...keptOf(a),
       description: [attackBase(a, toHit, damage), saveLine, text].filter(Boolean).join(' '),
     };
   }
@@ -598,8 +604,16 @@ function monsterActivity(a: MonsterActionDraft, i: number, id: string, errors: F
     saveDcFormula: String(dc),
     ...(damage ? { damageFormula: damage } : {}),
     ...(damage && trim(a.damageType) ? { damageType: trim(a.damageType).toLowerCase() } : {}),
+    ...keptOf(a),
     description: trim(a.text) || saveBase(a, dc, damage),
   };
+}
+
+/** The stored conditions and limits of an action whose text was not edited. */
+function keptOf(a: MonsterActionDraft): Pick<Activity, 'inflicts' | 'affects'> {
+  if (!a.kept || trim(a.kept.text) !== trim(a.text)) return {};
+  const { inflicts, affects } = a.kept;
+  return { ...(inflicts ? { inflicts } : {}), ...(affects ? { affects } : {}) };
 }
 
 /** Saves text ("Dex +5, Wis +3") from the proficient abilities. */
@@ -686,12 +700,14 @@ function monsterToEntity(d: MonsterDraft, opts: DraftOptions): DraftResult {
       abilities: scores,
       cr,
       size: d.size,
+      ...(trim(d.creatureType) ? { creatureType: trim(d.creatureType).toLowerCase() } : {}),
       ...(trim(d.speeds) ? { speeds: trim(d.speeds) } : {}),
       ...(saves ? { saves } : {}),
       ...(trim(d.skills) ? { skills: trim(d.skills) } : {}),
       ...(trim(d.senses) ? { senses: trim(d.senses) } : {}),
       resistances: csv(d.resistances),
       immunities: csv(d.immunities),
+      ...(trim(d.conditionImmunities) ? { conditionImmunities: csv(d.conditionImmunities) } : {}),
       vulnerabilities: csv(d.vulnerabilities),
       traits: d.traits.map((t) => `${trim(t.name)}: ${trim(t.text)}`),
       ...(legendary ? { legendaryActionsMax: legendary } : {}),
@@ -1050,6 +1066,10 @@ function monsterActionFromActivity(a: Activity, i: number): MonsterActionDraft {
   } else if (a.type === 'utility' && /^multiattack$/i.test(a.name.trim())) {
     out.kind = 'multiattack';
   }
+  // "one Medium or smaller creature" is in the part of the line the builder writes anew
+  const read = a.inflicts ? null : inflictsOf(a);
+  const inflicts = a.inflicts ?? (read?.maxSize ? read : undefined);
+  if (inflicts || a.affects) out.kept = { text: out.text, ...(inflicts ? { inflicts } : {}), ...(a.affects ? { affects: a.affects } : {}) };
   return out;
 }
 
@@ -1082,7 +1102,7 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       ...common,
       kind: 'monster',
       size: meta?.size ?? (hasHeader ? (sizeWord as CreatureSize) : d.size),
-      creatureType: hasHeader ? (hm?.[2]?.trim() ?? '') : '',
+      creatureType: meta?.creatureType ?? (hasHeader ? (hm?.[2]?.trim() ?? '') : ''),
       alignment: hasHeader ? (hm?.[3]?.trim() ?? '') : '',
       ac: String(meta?.ac ?? d.ac),
       hp: hpDice && averageFormula(hpDice) !== null ? hpDice : String(meta?.hp ?? d.hp),
@@ -1093,6 +1113,7 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       senses: meta?.senses ?? '',
       resistances: (meta?.resistances ?? []).join(', '),
       immunities: (meta?.immunities ?? []).join(', '),
+      conditionImmunities: (meta?.conditionImmunities ?? []).join(', '),
       vulnerabilities: (meta?.vulnerabilities ?? []).join(', '),
       cr,
       traits: (meta?.traits ?? []).map((t, i) => {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { blankHitSave, blankMonsterAction, blankMonsterDraft, draftToEntity, entityToDraft, type MonsterActionDraft, type MonsterDraft } from '../entity-builder';
+import { affectsOf } from '../creature-types';
+import { inflictsOf } from '../save-conditions';
+import { groupExactDuplicates } from '../compendium-dedupe';
 import { loadCustomRepoEntities } from '../custom-content-loader';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import type { CompendiumEntity } from '../../types/compendium';
@@ -98,4 +101,52 @@ describe('an attack in the builder', () => {
     const r = draftToEntity(withAttack({ hitSave: { enabled: true, ability: 'con', dc: '99', damage: '', damageType: 'sadness', onSuccess: 'half' } }));
     expect(Object.keys(r.ok ? {} : r.errors).sort()).toEqual(['actions.0.hitSave.damage', 'actions.0.hitSave.damageType', 'actions.0.hitSave.dc']);
   });
+});
+
+describe('a copy keeps what the fight reads', () => {
+  const handMade = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) => e.category === 'monster' && e.monsterMeta);
+
+  it('every built-in monster: creature type, condition immunities, and the conditions and limits of its actions', () => {
+    const lost: string[] = [];
+    const same = (what: string, a: unknown, b: unknown) => {
+      if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) lost.push(`${what}: ${JSON.stringify(a)} -> ${JSON.stringify(b)}`);
+    };
+    for (const m of [...monsters, ...handMade]) {
+      const copy = build(copyOf(m));
+      const name = `${m.name} (${m.ruleset})`;
+      same(`${name} type`, m.monsterMeta!.creatureType, copy.monsterMeta!.creatureType);
+      same(`${name} condition immunities`, m.monsterMeta!.conditionImmunities?.length ? m.monsterMeta!.conditionImmunities : undefined, copy.monsterMeta!.conditionImmunities);
+      m.activities.forEach((a, i) => {
+        same(`${name} ${a.name} inflicts`, inflictsOf(a), inflictsOf(copy.activities[i]!));
+        same(`${name} ${a.name} affects`, affectsOf(a), affectsOf(copy.activities[i]!));
+      });
+    }
+    expect(monsters.length).toBeGreaterThan(600);
+    expect(lost).toEqual([]);
+  });
+
+  it('what the form says goes into the data', () => {
+    const e = build({ ...blankMonsterDraft(), name: 'Bone Pile', creatureType: 'Undead', conditionImmunities: 'Poisoned, charmed' });
+    expect(e.monsterMeta!.creatureType).toBe('undead');
+    expect(e.monsterMeta!.conditionImmunities!.map((x) => x.toLowerCase())).toEqual(['poisoned', 'charmed']);
+    expect((entityToDraft(e) as MonsterDraft).creatureType).toBe('undead');
+  });
+
+  it('conditions stored as data ride along until the text is edited', () => {
+    const inflicts = { conditions: ['Prone'] };
+    const base = build(withAttack({ damage: '1d4', text: 'It sways.' }));
+    const pack = { ...base, activities: [{ ...base.activities[0]!, inflicts, affects: { not: ['undead'] } }] };
+    const draft = copyOf(pack);
+    expect(build(draft).activities[0]).toMatchObject({ inflicts, affects: { not: ['undead'] } });
+    const edited = build({ ...draft, actions: [{ ...draft.actions[0]!, text: 'It hums.' }] }).activities[0]!;
+    expect(edited.inflicts).toBeUndefined();
+    expect(edited.affects).toBeUndefined();
+  });
+});
+
+it('the version of a monster the app shows has the conditions of its full SRD text', () => {
+  const hand = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) => e.category === 'monster');
+  const conditionsOf = (e: CompendiumEntity) => e.activities.flatMap((a) => inflictsOf(a)?.conditions ?? []).sort();
+  const poorer = groupExactDuplicates([...monsters, ...hand]).filter((g) => g.folded.some((f) => conditionsOf(f).length > conditionsOf(g.winner).length));
+  expect(poorer.map((g) => g.winner.name)).toEqual([]);
 });

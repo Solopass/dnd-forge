@@ -95,6 +95,7 @@ export function MonsterForm({ draft, errors, onChange }: Props) {
           <TextField label="Senses" value={draft.senses} onChange={(senses) => set({ senses })} placeholder="darkvision 60 ft., passive Perception 14" />
           <TextField label="Damage resistances" value={draft.resistances} onChange={(resistances) => set({ resistances })} placeholder="cold, fire" />
           <TextField label="Damage immunities" value={draft.immunities} onChange={(immunities) => set({ immunities })} />
+          <TextField label="Condition immunities" value={draft.conditionImmunities} onChange={(conditionImmunities) => set({ conditionImmunities })} placeholder="charmed, poisoned" />
           <TextField label="Damage vulnerabilities" value={draft.vulnerabilities} onChange={(vulnerabilities) => set({ vulnerabilities })} />
           <TextField label="Legendary actions per round" value={draft.legendaryActionsMax} onChange={(legendaryActionsMax) => set({ legendaryActionsMax })} error={errors.legendaryActionsMax} />
         </div>

@@ -268,3 +268,13 @@ describe('creature types in a fight', () => {
     expect(node(h, me).hp.current).toBe(29);
   });
 });
+
+it('a web that deals no damage still restrains', async () => {
+  const { h, me, goblin } = await table();
+  d20(11);
+  const before = node(h, me).hp.current;
+  const web: Activity = { id: 'w', name: 'Web', type: 'attack', actionEconomy: 'action', attackBonusFormula: '+100', damageFormula: '0', damageType: 'restrained', inflicts: { conditions: ['Restrained'] } };
+  await act(async () => h.result.current.triggerCombatantActivity(goblin, web, [me]));
+  expect(node(h, me).conditions).toEqual(['Restrained']);
+  expect(node(h, me).hp.current).toBe(before);
+});

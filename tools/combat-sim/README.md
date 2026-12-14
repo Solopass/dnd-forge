@@ -34,7 +34,7 @@ Every roll is logged with its d20, modifiers and damage dice (`dice` events). Th
 - Heroes: `src/policy.ts`, seeded: heal a dying ally, else the best attack, save spell or automatic hit by expected damage, else walk closer, else Dodge. Extra Attack is used, and a barbarian switches Rage on.
 - Party: synthetic SRD characters (`src/party.ts`).
 
-Scenarios are in `src/scenarios.ts`: the five Auto-DM ones (beats that need a live seat are logged as skipped) plus simulator-only ones. The built-in Imp's sting is piercing only (its poison needs a save), so `resistances` fights a "Mixed Imp" (the hand-made Imp under its own name, added only inside the simulator).
+Scenarios are in `src/scenarios.ts`: the five Auto-DM ones (beats that need a live seat are logged as skipped) plus simulator-only ones. No built-in Imp deals two types with every hit (its poison needs a save), so `resistances` fights a "Mixed Imp" (the hand-made Imp under its own name, its poison folded into the hit, added only inside the simulator). `hit-saves` fights the real spiders and imps, whose poison is rolled after a save.
 
 ## Not covered
 

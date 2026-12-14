@@ -134,6 +134,20 @@ const simOnly: SimScenario[] = [
     mixActions: true,
   },
   {
+    id: 'hit-saves',
+    description: 'Giant spiders and imps whose bite forces a CON save for poison, against heroes with and without poison resistance.',
+    party: [member('Fighter', 8), { ...member('Wizard', 8), resists: ['poison'] }, member('Cleric', 8)],
+    monsters: [
+      { name: 'Giant Spider', count: 3, at: { x: 7, y: 2 } },
+      { name: 'Imp', count: 3, at: { x: 7, y: 7 } },
+    ],
+    map: openMap(),
+    seatLights: [],
+    beats: [],
+    maxRounds: 25,
+    mixActions: true,
+  },
+  {
     id: 'high-level',
     description: 'A level 11 party of four against a young red dragon (fire breath, saves, recharge) and two ogres.',
     party: [{ ...member('Fighter', 11), resists: ['fire'] }, member('Cleric', 11), member('Wizard', 11), member('Rogue', 11)],

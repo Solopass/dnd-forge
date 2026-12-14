@@ -244,7 +244,7 @@ const monsters = [
       traits: ['Drift: The wisp can move through a space as narrow as 1 inch.'],
     },
     activities: [
-      { id: 'act-gale-wisp-shock', name: 'Shock', type: 'attack', actionEconomy: 'action', attackBonusFormula: '5', damageFormula: '1d8+3', damageType: 'lightning', description: 'Melee Spell Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) lightning damage.' },
+      { id: 'act-gale-wisp-shock', name: 'Shock', type: 'attack', actionEconomy: 'action', attackBonusFormula: '5', damageFormula: '1d8+3', damageType: 'lightning', hitSave: { ability: 'con', dc: 12, damageFormula: '2d6', damageType: 'poison', onSuccess: 'half' }, description: 'Melee Spell Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) lightning damage, and the target must make a DC 12 Constitution saving throw, taking 7 (2d6) poison damage on a failed save, or half as much damage on a successful one.' },
       { id: 'act-gale-wisp-burst', name: 'Burst', type: 'save', actionEconomy: 'action', saveAbility: 'con', saveDcFormula: '12', damageFormula: '2d6', damageType: 'thunder', description: 'Each creature within 10 feet must make a DC 12 Constitution saving throw, taking 7 (2d6) thunder damage on a failed save.' },
     ],
   },

@@ -38,6 +38,7 @@ describe('everything pack: monsters and spells in an encounter', () => {
     expect(combatant(h, wisp).actions?.map((a) => a.name)).toEqual(['Shock', 'Burst']);
     expect(combatant(h, hound)).toMatchObject({ name: 'Storm Hound', kind: 'monster', ac: 14, hp: { current: 37, max: 37 }, cr: '2', size: 'large', dexModifier: 2 });
     expect(combatant(h, hound).actions?.find((a) => a.name === 'Bite')).toMatchObject({ type: 'attack', damageFormula: '2d6+3', damageType: 'piercing' });
+    expect(combatant(h, wisp).actions?.[0]?.hitSave).toEqual({ ability: 'con', dc: 12, damageFormula: '2d6', damageType: 'poison', onSuccess: 'half' });
     expect(crToXp(combatant(h, wisp).cr)).toBe(200);
     expect(crToXp(combatant(h, hound).cr)).toBe(450);
 

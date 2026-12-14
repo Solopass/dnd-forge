@@ -115,6 +115,15 @@ function exactDamage(a: ActionInfo, target: CombatantNode): number[] | null {
   const defenses = a.defenses?.[target.id] ?? target.monsterMeta;
   const line = a.lines.find((l) => l.text.includes(`→ ${target.name} (`) && / for \d+ dmg/.test(l.text));
   if (!line) return null;
+  const save = a.activity?.hitSave;
+  if (a.kind === 'attack' && save) {
+    // the save's damage is rolled last, after the attack's own dice, and a critical hit does not double it
+    const passed = / save -?\d+ vs DC \d+: passed/.test(line.text);
+    const rolled = dice.at(-1) ?? 0;
+    const forced = passed ? (save.onSuccess === 'half' ? Math.floor(rolled / 2) : 0) : rolled;
+    const own = dice.slice(0, -1);
+    return [(own.length > 0 ? expectedDamage(own, type, target, defenses) : 0) + throughDefenses(forced, save.damageType, target, defenses)];
+  }
   if (a.kind === 'auto') {
     // the darts are dealt to the targets in turn, in the order chosen
     const at = (a.targetIds ?? []).indexOf(target.id);
@@ -186,7 +195,7 @@ export function checkAction(before: Snapshot, after: Snapshot, a: ActionInfo): F
       const exact = exactDamage(a, b);
       if (exact && !exact.includes(said)) {
         bad('damage_after_defenses', `${b.name} took ${said} ${a.activity?.damageType ?? ''} from ${a.activity?.name}; the dice and their defences make ${exact.join(' or ')}`);
-      } else if (!exact && said > 0 && formula) {
+      } else if (!exact && said > 0 && formula && !a.activity?.hitSave) {
         const crit = a.lines.some((l) => l.text.includes(`→ ${b.name} (`) && l.tone === 'crit');
         const { min, max } = diceBounds(formula, crit);
         const defenses = a.defenses?.[b.id] ?? b.monsterMeta;

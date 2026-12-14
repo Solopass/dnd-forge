@@ -16,15 +16,19 @@ export function needMonsters(names: readonly string[]): void {
 }
 
 /**
- * The JSON Imp's sting is piercing only (its poison needs a save) and wins over the hand-made twin, so that mix is fought through a
- * renamed copy of the hand-made Imp (piercing + poison).
+ * No built-in Imp deals two types with every hit (its poison needs a save), so that mix is fought through a renamed copy of the
+ * hand-made Imp whose sting deals both without one.
  */
 const MIXED = 'Mixed Imp';
 
 export async function loadFullLibrary(): Promise<CompendiumEntity[]> {
   const imp = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).find((e) => e.name === 'Imp');
   const all = await loadAll();
-  return imp ? [...all, { ...imp, id: 'sim-mob-mixed-imp', name: MIXED }] : all;
+  if (!imp) return all;
+  const activities = imp.activities.map(({ hitSave, ...a }) =>
+    hitSave ? { ...a, damageFormula: `${a.damageFormula}+${hitSave.damageFormula}`, damageType: `${a.damageType} + ${hitSave.damageType}` } : a
+  );
+  return [...all, { ...imp, id: 'sim-mob-mixed-imp', name: MIXED, activities }];
 }
 
 export async function loadCustomRepoEntities(): Promise<CompendiumEntity[]> {

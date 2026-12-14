@@ -8,6 +8,16 @@ export interface ResourceCost {
   amount: number;
 }
 
+/** Extra damage a hit forces a save against (a spider's poison): rolled per target after the hit. */
+export interface HitSave {
+  ability: AbilityKey;
+  dc: number;
+  /** Plain dice, not doubled on a critical hit. */
+  damageFormula: string;
+  damageType: string;
+  onSuccess: 'half' | 'none';
+}
+
 export interface Activity {
   id: string;
   name: string;
@@ -26,6 +36,8 @@ export interface Activity {
   description?: string;
   /** Hits without an attack roll or a save (Magic Missile): the damage goes straight to the chosen targets. */
   autoHit?: boolean;
+  /** Attacks only. */
+  hitSave?: HitSave;
 }
 
 export type ItemCategory =

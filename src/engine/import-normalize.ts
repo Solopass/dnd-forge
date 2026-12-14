@@ -1,6 +1,7 @@
 import type { Activity, ActivityType, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, MonsterStatMeta, RiderDef, WeaponData } from '../types/compendium';
 import { featTypeFromText, findPrerequisiteLine, parseFeatPrerequisiteText } from './feat-prerequisite-text';
 import { FEAT_MAX_ABILITY_POINTS, FEAT_MAX_CHOOSE, FEAT_PROFICIENCIES, FEAT_TYPES, SKILL_KEYS, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isFormulaModifierTarget, isKnownModifierTarget, isRiderTarget, isModifierFormula, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
+import { cleanHitSave } from './hit-save';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -408,6 +409,11 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
       act.damageFormula = flatMatch[1];
       if (!act.damageType && flatMatch[2]) act.damageType = flatMatch[2].toLowerCase();
     }
+  }
+  if (raw.hitSave !== undefined && raw.hitSave !== null) {
+    const cleaned = cleanHitSave(raw.hitSave);
+    if ('value' in cleaned) act.hitSave = cleaned.value;
+    else notes.push(`activity "${name}": ${cleaned.error}: removed`);
   }
   if (isObj(raw.resourceCost)) {
     const amount = toNumber(raw.resourceCost.amount);

@@ -1,5 +1,6 @@
 // Homebrew builders: form-state drafts <-> compendium entities (pure: no React, no DOM, no storage).
 // Every result goes through sanitizeEntity, so builder output is exactly what an import would produce.
+import type { HitSave } from '../types/compendium';
 import type { Activity, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, RiderDef, WeaponData } from '../types/compendium';
 import { DAMAGE_TYPES, FEAT_TYPES, RIDER_TARGETS, WEAPON_PROPERTIES, isKnownDamageType, isRiderTarget, isWeaponProperty, riderDiceOk, type FeatType, type RiderTarget, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy } from '../types/core';
@@ -203,6 +204,8 @@ export interface MonsterActionDraft {
   halfOnSave: boolean;
   /** Multiattack / other: the whole text. Attack / save: extra effect text after the generated line. */
   text: string;
+  /** Attack: the save a hit forces, carried through unchanged (no editor for it). */
+  hitSave?: HitSave;
 }
 
 export interface MonsterDraft {
@@ -531,6 +534,7 @@ function monsterActivity(a: MonsterActionDraft, i: number, id: string, errors: F
       attackBonusFormula: String(toHit),
       damageFormula: damage,
       ...(trim(a.damageType) ? { damageType: trim(a.damageType).toLowerCase() } : {}),
+      ...(a.hitSave ? { hitSave: a.hitSave } : {}),
       description: trim(a.text) ? `${base} ${trim(a.text)}` : base,
     };
   }
@@ -941,6 +945,7 @@ function monsterActionFromActivity(a: Activity, i: number): MonsterActionDraft {
   if (a.type === 'attack') {
     const hit = a.attackBonusFormula ? intOf(a.attackBonusFormula) : null;
     out.kind = 'attack';
+    if (a.hitSave) out.hitSave = a.hitSave;
     out.toHit = hit === null ? '0' : String(hit);
     const desc = a.description ?? '';
     const m = desc.match(/^(Melee or Ranged|Melee|Ranged) (?:Weapon|Spell) Attack: [+-]?\d+ to hit, (?:reach|range) ([^,]+), /i);

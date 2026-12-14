@@ -1,3 +1,4 @@
+import { cleanHitSave } from './hit-save';
 import { Companion, CompanionKind } from '../types/character';
 import { CombatantNode } from '../types/combat';
 import { Activity, ActivityType, CompendiumEntity, CreatureSize, MonsterStatMeta } from '../types/compendium';
@@ -155,6 +156,8 @@ function sanitizeActivity(raw: unknown, index: number): Activity | null {
   if (description) act.description = description;
   if (saveAbility) act.saveAbility = saveAbility;
   if (attackAbility) act.attackAbility = attackAbility;
+  const hitSave = cleanHitSave(raw.hitSave);
+  if ('value' in hitSave) act.hitSave = hitSave.value;
   return act;
 }
 

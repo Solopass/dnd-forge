@@ -3,6 +3,7 @@
  * Everything that arrives from a peer is untrusted; `parseLiveTableMessage` is the only door in.
  * Pure engine file: no React, no storage, no network.
  */
+import { cleanHitSave } from './hit-save';
 import { AI_ACTION_TYPES, AI_MODES, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
 import type { AiMode, AiProposalAction, LiveTableMessage } from './live-sync';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
@@ -134,6 +135,14 @@ function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
 
 function isActivityShape(v: unknown): boolean {
   return isObj(v) && typeof v['id'] === 'string' && typeof v['name'] === 'string' && typeof v['type'] === 'string';
+}
+
+/** The host rolls a hit save, so a player's attack carries it only when it is well formed; the attack always passes. */
+function withCleanHitSave(activity: unknown): unknown {
+  if (!isObj(activity) || activity['hitSave'] === undefined) return activity;
+  const { hitSave, ...rest } = activity;
+  const cleaned = cleanHitSave(hitSave);
+  return 'value' in cleaned ? { ...rest, hitSave: cleaned.value } : rest;
 }
 
 function isStashShape(v: unknown): boolean {
@@ -476,7 +485,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
         senderName,
         attackerName,
         targetIds,
-        activity: raw['activity'] as never,
+        activity: withCleanHitSave(raw['activity']) as never,
         ...(customBonus !== undefined ? { customBonus } : {}),
         ...(mastery !== undefined ? { weaponMastery: mastery as never } : {}),
         ...(attackerAbilityMod !== undefined ? { attackerAbilityMod } : {}),

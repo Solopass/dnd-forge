@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { blankHitSave, blankMonsterAction, blankMonsterDraft, draftToEntity, entityToDraft, type MonsterActionDraft, type MonsterDraft } from '../entity-builder';
+import { loadCustomRepoEntities } from '../custom-content-loader';
+import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
+import type { CompendiumEntity } from '../../types/compendium';
+
+const monsters = (await loadCustomRepoEntities()).filter((e) => e.category === 'monster');
+const find = (name: string, ruleset: string): CompendiumEntity => monsters.find((e) => e.name === name && e.ruleset === ruleset)!;
+
+function build(draft: MonsterDraft): CompendiumEntity {
+  const r = draftToEntity(draft, { now: 1 });
+  if (!r.ok) throw new Error(JSON.stringify(r.errors));
+  return r.entity;
+}
+const copyOf = (e: CompendiumEntity) => entityToDraft(e, { copy: true }) as MonsterDraft;
+const withAttack = (patch: Partial<MonsterActionDraft>): MonsterDraft => ({
+  ...blankMonsterDraft(),
+  name: 'Test',
+  actions: [{ ...blankMonsterAction('attack'), name: 'Bite', ...patch }],
+});
+
+describe('copying a built-in monster', () => {
+  it('works for the 2014 Giant Spider: its web deals no damage, its bite forces a save', () => {
+    const draft = copyOf(find('Giant Spider', '2014'));
+    const copy = build(draft);
+    const web = copy.activities.find((a) => a.name.startsWith('Web'))!;
+    expect(web.type).toBe('attack');
+    expect(web.damageFormula).toBeUndefined();
+    expect(web.description).toMatch(/Hit: The target is restrained/);
+    expect(web.description!.match(/Hit:/g)).toHaveLength(1);
+    const bite = copy.activities.find((a) => a.name === 'Bite')!;
+    expect(bite.hitSave).toEqual({ ability: 'con', dc: 11, damageFormula: '2d8', damageType: 'poison', onSuccess: 'half' });
+    expect(bite.description!.match(/saving throw/g)).toHaveLength(1);
+    expect(draft.actions.find((a) => a.name === 'Bite')!.text).toMatch(/^If the poison damage reduces/);
+    expect(build(entityToDraft(copy) as MonsterDraft)).toEqual(copy);
+  });
+
+  it('keeps every attack of every built-in monster, says nothing twice, and is stable on a second edit', () => {
+    const problems: string[] = [];
+    for (const e of monsters) {
+      const r = draftToEntity(copyOf(e), { now: 1 });
+      if (!r.ok) {
+        const attackErrors = Object.entries(r.errors).filter(([k]) => /\.(damage|toHit|hitSave.*)$/.test(k));
+        if (attackErrors.length) problems.push(`${e.ruleset} ${e.name}: ${JSON.stringify(attackErrors)}`);
+        continue;
+      }
+      const before = e.activities.filter((a) => a.type === 'attack');
+      const after = r.entity.activities.filter((a) => a.type === 'attack');
+      before.forEach((a, i) => {
+        const b = after[i]!;
+        if (b.damageFormula !== a.damageFormula || JSON.stringify(b.hitSave) !== JSON.stringify(a.hitSave)) problems.push(`${e.ruleset} ${e.name} ${a.name}: numbers changed`);
+        if ((b.description?.match(/Hit:/g) ?? []).length > 1) problems.push(`${e.ruleset} ${e.name} ${a.name}: said twice: ${b.description}`);
+      });
+      const again = draftToEntity(entityToDraft(r.entity)!, { now: 1 });
+      if (!again.ok || JSON.stringify(again.entity.activities) !== JSON.stringify(r.entity.activities)) problems.push(`${e.ruleset} ${e.name}: changes on a second edit`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('reads the hand-made "0 restrained" damage as an effect without damage', () => {
+    const spider = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).find((e) => e.id === 'srd-beast-giant-spider')!;
+    const web = build(copyOf(spider)).activities.find((a) => a.name.startsWith('Web'))!;
+    expect(web.damageFormula).toBeUndefined();
+    expect(web.description).toMatch(/Hit: The target is restrained\.$/);
+  });
+
+  it('turns ", and the target ..." into its own sentence and keeps a save worded differently', () => {
+    const toad = copyOf(find('Giant Toad', '2014')).actions.find((a) => a.name === 'Bite')!;
+    expect(toad.text).toMatch(/^The target is grappled/);
+    const quasit = build(copyOf(find('Quasit', '2014'))).activities.find((a) => a.hitSave)!;
+    expect(quasit.description).toContain('become poisoned for 1 minute');
+    expect(quasit.description!.match(/DC 10 Constitution saving throw/g)).toHaveLength(1);
+  });
+});
+
+describe('an attack in the builder', () => {
+  it('needs damage, a forced save or a text', () => {
+    const none = draftToEntity(withAttack({ damage: '' }));
+    expect(none.ok ? {} : none.errors).toHaveProperty(['actions.0.damage']);
+    const text = build(withAttack({ damage: '', damageType: 'slashing', text: 'The target is restrained.' })).activities[0]!;
+    expect(text.description).toMatch(/Hit: The target is restrained\.$/);
+    expect(text.damageType).toBeUndefined();
+    const save = build(withAttack({ damage: '', hitSave: { ...blankHitSave(), enabled: true } })).activities[0]!;
+    expect(save.hitSave?.damageFormula).toBe('2d6');
+    const bad = draftToEntity(withAttack({ damage: 'lots', text: 'x' }));
+    expect(bad.ok ? {} : bad.errors).toHaveProperty(['actions.0.damage']);
+  });
+
+  it('writes the forced save into the data and the text', () => {
+    const on = { enabled: true, ability: 'wis', dc: '13', damage: '3d6', damageType: 'Psychic', onSuccess: 'none' } as const;
+    const bite = build(withAttack({ hitSave: on })).activities[0]!;
+    expect(bite.hitSave).toEqual({ ability: 'wis', dc: 13, damageFormula: '3d6', damageType: 'psychic', onSuccess: 'none' });
+    expect(bite.description).toContain('The target must succeed on a DC 13 Wisdom saving throw or take 10 (3d6) psychic damage.');
+    expect(build(withAttack({ hitSave: { ...on, enabled: false } })).activities[0]!.hitSave).toBeUndefined();
+  });
+
+  it('names the wrong field of a forced save', () => {
+    const r = draftToEntity(withAttack({ hitSave: { enabled: true, ability: 'con', dc: '99', damage: '', damageType: 'sadness', onSuccess: 'half' } }));
+    expect(Object.keys(r.ok ? {} : r.errors).sort()).toEqual(['actions.0.hitSave.damage', 'actions.0.hitSave.damageType', 'actions.0.hitSave.dc']);
+  });
+});

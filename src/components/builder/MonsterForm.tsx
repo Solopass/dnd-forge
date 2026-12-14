@@ -8,6 +8,7 @@ import {
   monsterDraftStats,
   suggestCr,
   type FieldErrors,
+  type HitSaveDraft,
   type MonsterActionDraft,
   type MonsterDraft,
 } from '../../engine/entity-builder';
@@ -25,6 +26,8 @@ export function MonsterForm({ draft, errors, onChange }: Props) {
   const set = (patch: Partial<MonsterDraft>) => onChange({ ...draft, ...patch });
   const setAction = (i: number, patch: Partial<MonsterActionDraft>) =>
     set({ actions: draft.actions.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
+  const setHitSave = (i: number, patch: Partial<HitSaveDraft>) =>
+    set({ actions: draft.actions.map((a, j) => (j === i ? { ...a, hitSave: { ...a.hitSave, ...patch } } : a)) });
   const stats = monsterDraftStats(draft);
   const suggestion = stats ? suggestCr(stats) : null;
   const hpAvg = averageFormula(draft.hp);
@@ -188,9 +191,28 @@ export function MonsterForm({ draft, errors, onChange }: Props) {
             )}
             {(a.kind === 'attack' || a.kind === 'save') && (
               <div className="forge-grid-3">
-                <TextField label="Damage dice" value={a.damage} error={errors[`actions.${i}.damage`]} onChange={(damage) => setAction(i, { damage })} placeholder="2d6+4" tabular />
+                <TextField label="Damage dice" value={a.damage} error={errors[`actions.${i}.damage`]} onChange={(damage) => setAction(i, { damage })} placeholder={a.kind === 'attack' ? '2d6+4, empty = none' : '2d6+4'} tabular />
                 <Field label="Damage type">
                   <input list="builder-damage-types" className="forge-input" value={a.damageType} onChange={(e) => setAction(i, { damageType: e.target.value })} />
+                </Field>
+              </div>
+            )}
+            {a.kind === 'attack' && (
+              <CheckField label="A hit forces a save for extra damage" checked={a.hitSave.enabled} onChange={(enabled) => setHitSave(i, { enabled })} />
+            )}
+            {a.kind === 'attack' && a.hitSave.enabled && (
+              <div className="forge-grid-3">
+                <TextField label="Forced save DC" value={a.hitSave.dc} error={errors[`actions.${i}.hitSave.dc`]} onChange={(dc) => setHitSave(i, { dc })} tabular />
+                <SelectField label="Forced save ability" value={a.hitSave.ability} options={opts(ABILITY_KEYS, (v) => v.toUpperCase())} onChange={(ability) => setHitSave(i, { ability })} />
+                <SelectField
+                  label="On a successful save"
+                  value={a.hitSave.onSuccess}
+                  options={[{ value: 'half', label: 'Half damage' }, { value: 'none', label: 'No extra damage' }]}
+                  onChange={(onSuccess) => setHitSave(i, { onSuccess })}
+                />
+                <TextField label="Extra damage dice" value={a.hitSave.damage} error={errors[`actions.${i}.hitSave.damage`]} onChange={(damage) => setHitSave(i, { damage })} placeholder="2d8" tabular />
+                <Field label="Extra damage type" error={errors[`actions.${i}.hitSave.damageType`]}>
+                  <input list="builder-damage-types" className="forge-input" value={a.hitSave.damageType} onChange={(e) => setHitSave(i, { damageType: e.target.value })} />
                 </Field>
               </div>
             )}

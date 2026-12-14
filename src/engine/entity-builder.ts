@@ -1,6 +1,7 @@
 // Homebrew builders: form-state drafts <-> compendium entities (pure: no React, no DOM, no storage).
 // Every result goes through sanitizeEntity, so builder output is exactly what an import would produce.
 import type { HitSave } from '../types/compendium';
+import { cleanHitSave } from './hit-save';
 import type { Activity, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, RiderDef, WeaponData } from '../types/compendium';
 import { DAMAGE_TYPES, FEAT_TYPES, RIDER_TARGETS, WEAPON_PROPERTIES, isKnownDamageType, isRiderTarget, isWeaponProperty, riderDiceOk, type FeatType, type RiderTarget, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy } from '../types/core';
@@ -186,6 +187,16 @@ export function suggestCr(input: CrSuggestInput): CrSuggestion {
 
 // ------------------------------------------------------------------ drafts
 
+/** The save a hit forces for extra damage (a spider's poison); off = the attack has none. */
+export interface HitSaveDraft {
+  enabled: boolean;
+  ability: AbilityKey;
+  dc: string;
+  damage: string;
+  damageType: string;
+  onSuccess: HitSave['onSuccess'];
+}
+
 export interface MonsterActionDraft {
   key: string;
   kind: 'attack' | 'save' | 'multiattack' | 'other';
@@ -204,8 +215,8 @@ export interface MonsterActionDraft {
   halfOnSave: boolean;
   /** Multiattack / other: the whole text. Attack / save: extra effect text after the generated line. */
   text: string;
-  /** Attack: the save a hit forces, carried through unchanged (no editor for it). */
-  hitSave?: HitSave;
+  /** Attack only. */
+  hitSave: HitSaveDraft;
 }
 
 export interface MonsterDraft {
@@ -345,6 +356,10 @@ export type BuilderDraft = MonsterDraft | SpellDraft | ItemDraft | FeatureDraft;
 let keyCounter = 0;
 const nextKey = (prefix: string) => `${prefix}${++keyCounter}`;
 
+export function blankHitSave(): HitSaveDraft {
+  return { enabled: false, ability: 'con', dc: '11', damage: '2d6', damageType: 'poison', onSuccess: 'half' };
+}
+
 export function blankMonsterAction(kind: MonsterActionDraft['kind'] = 'attack'): MonsterActionDraft {
   return {
     key: nextKey('act'),
@@ -360,6 +375,7 @@ export function blankMonsterAction(kind: MonsterActionDraft['kind'] = 'attack'):
     saveAbility: 'dex',
     halfOnSave: true,
     text: '',
+    hitSave: blankHitSave(),
   };
 }
 
@@ -494,12 +510,37 @@ export interface DraftOptions {
 
 // ------------------------------------------------------------------ monsters
 
-function attackBase(a: MonsterActionDraft, toHit: number, damage: string): string {
+/** The generated line of an attack; without damage it stops after "Hit:" and the effect text follows. */
+function attackBase(a: MonsterActionDraft, toHit: number, damage: string | undefined): string {
+  const line = `${a.ranged ? 'Ranged' : 'Melee'} Weapon Attack: ${signed(toHit)} to hit, ${a.ranged ? 'range' : 'reach'} ${trim(a.reach) || '5 ft.'}, one target. Hit:`;
+  if (!damage) return line;
   const avg = averageFormula(damage);
-  return (
-    `${a.ranged ? 'Ranged' : 'Melee'} Weapon Attack: ${signed(toHit)} to hit, ${a.ranged ? 'range' : 'reach'} ${trim(a.reach) || '5 ft.'}, one target. ` +
-    `Hit: ${avg === null ? '' : `${avg} (${spaced(damage)}) `}${trim(a.damageType) ? `${trim(a.damageType).toLowerCase()} ` : ''}damage.`
-  );
+  return `${line} ${avg === null ? '' : `${avg} (${spaced(damage)}) `}${trim(a.damageType) ? `${trim(a.damageType).toLowerCase()} ` : ''}damage.`;
+}
+
+/** The SRD wording of a forced save, so a copied monster's own sentence is recognised. */
+function hitSaveSentence(s: HitSave): string {
+  const damage = `${averageFormula(s.damageFormula) ?? 0} (${spaced(s.damageFormula)}) ${s.damageType} damage`;
+  const save = `DC ${s.dc} ${ABILITY_NAMES[s.ability]} saving throw`;
+  return s.onSuccess === 'half'
+    ? `The target must make a ${save}, taking ${damage} on a failed save, or half as much damage on a successful one.`
+    : `The target must succeed on a ${save} or take ${damage}.`;
+}
+
+/** Reads the forced save off the draft. `undefined` = none, `null` = a field is wrong (see `errors`). */
+function hitSaveFromDraft(d: HitSaveDraft, p: string, errors: FieldErrors): HitSave | null | undefined {
+  if (!d.enabled) return undefined;
+  const dc = intOf(d.dc);
+  const dcOk = dc !== null && dc >= 1 && dc <= 40;
+  if (!dcOk) errors[`${p}.dc`] = 'DC must be a whole number from 1 to 40.';
+  const typeOk = isKnownDamageType(trim(d.damageType).toLowerCase());
+  if (!typeOk) errors[`${p}.damageType`] = 'Pick a damage type such as poison.';
+  const damage = checkFormula(d.damage, `${p}.damage`, errors, true);
+  if (!dcOk || !typeOk || !damage) return null;
+  const cleaned = cleanHitSave({ ability: d.ability, dc, damageFormula: damage, damageType: d.damageType, onSuccess: d.onSuccess });
+  if ('value' in cleaned) return cleaned.value;
+  errors[`${p}.damage`] = 'Use dice and numbers only, like 2d8.';
+  return null;
 }
 
 function saveBase(a: MonsterActionDraft, dc: number, damage: string | undefined): string {
@@ -523,19 +564,24 @@ function monsterActivity(a: MonsterActionDraft, i: number, id: string, errors: F
   if (a.kind === 'attack') {
     const toHit = intOf(a.toHit);
     if (toHit === null) errors[`${p}.toHit`] = 'To-hit must be a whole number like 6.';
-    const damage = checkFormula(a.damage, `${p}.damage`, errors, true);
-    if (toHit === null || !damage) return null;
-    const base = attackBase(a, toHit, damage);
+    const damage = checkFormula(a.damage, `${p}.damage`, errors, false);
+    const hitSave = hitSaveFromDraft(a.hitSave, `${p}.hitSave`, errors);
+    const text = trim(a.text);
+    // a web or a tendril deals no damage, but then the hit has to do something else
+    if (!trim(a.damage) && !text && !a.hitSave.enabled) errors[`${p}.damage`] = 'Enter dice like 2d6+3, or describe below what a hit does.';
+    if (toHit === null || hitSave === null || (!damage && (trim(a.damage) || (!text && !hitSave)))) return null;
+    // a text that already has this save in its own words is not said twice
+    const saveLine = hitSave && !text.includes(`DC ${hitSave.dc} ${ABILITY_NAMES[hitSave.ability]} saving throw`) ? hitSaveSentence(hitSave) : '';
     return {
       id: `act-${id}-${i}`,
       name,
       type: 'attack',
       actionEconomy: economy,
       attackBonusFormula: String(toHit),
-      damageFormula: damage,
-      ...(trim(a.damageType) ? { damageType: trim(a.damageType).toLowerCase() } : {}),
-      ...(a.hitSave ? { hitSave: a.hitSave } : {}),
-      description: trim(a.text) ? `${base} ${trim(a.text)}` : base,
+      ...(damage ? { damageFormula: damage } : {}),
+      ...(damage && trim(a.damageType) ? { damageType: trim(a.damageType).toLowerCase() } : {}),
+      ...(hitSave ? { hitSave } : {}),
+      description: [attackBase(a, toHit, damage), saveLine, text].filter(Boolean).join(' '),
     };
   }
   const dc = intOf(a.saveDc);
@@ -569,7 +615,9 @@ export function monsterDraftStats(d: MonsterDraft): CrSuggestInput | null {
   const hp = averageFormula(d.hp);
   if (ac === null || hp === null || hp < 1) return null;
   const attacks = d.actions.filter((a) => a.kind === 'attack');
-  const attackDamage = attacks.map((a) => averageFormula(a.damage) ?? 0);
+  const attackDamage = attacks.map(
+    (a) => (averageFormula(a.damage) ?? 0) + (a.hitSave.enabled ? (averageFormula(a.hitSave.damage) ?? 0) * (a.hitSave.onSuccess === 'half' ? 0.75 : 1) : 0)
+  );
   const hasMulti = d.actions.some((a) => a.kind === 'multiattack');
   const melee = hasMulti ? attackDamage.reduce((s, x) => s + x, 0) : Math.max(0, ...attackDamage);
   const saves = d.actions.filter((a) => a.kind === 'save' && trim(a.damage));
@@ -938,6 +986,36 @@ export function draftToEntity(draft: BuilderDraft, opts: DraftOptions = {}): Dra
   return itemToEntity(draft, opts);
 }
 
+/** "Melee Weapon Attack: +5 to hit, reach 5 ft., ..." (2014) and "Melee Attack Roll: +5, reach 5 ft. Hit:" (2024). */
+const ATTACK_LINE = /^(Melee or Ranged|Melee|Ranged) (?:(?:Weapon|Spell) )?Attack(?: Roll)?: [+-]?\d+(?: to hit)?(?: \([^)]*\))?, (?:reach|range) (.+?)(?=,|\s+Hit:)/i;
+
+/** What an attack's text says beyond the part the builder writes itself (to hit, reach, damage, forced save). */
+function attackExtraText(a: Activity): string {
+  const desc = (a.description ?? '').trim();
+  const at = desc.indexOf('Hit:');
+  if (at < 0 || !ATTACK_LINE.test(desc)) return desc;
+  let rest = desc.slice(at + 4).trim();
+  if (a.damageFormula) {
+    const first = /^\d+(?:\s*\([^)]*\))?(?:\s+[a-z]+(?: \+ [a-z]+)*)?\s+damage/i.exec(rest);
+    if (first) {
+      rest = rest.slice(first[0].length);
+      // "plus 3 (1d6) fire damage" is in the damage fields too when the type names both
+      for (let n = (a.damageType ?? '').split(' + ').length; n > 1; n--) rest = rest.replace(/^,?\s*plus\s+\d+(?:\s*\([^)]*\))?\s+[a-z]+\s+damage/i, '');
+      if (rest.startsWith('.')) rest = rest.slice(1).trim();
+      else {
+        // "..., and the target is grappled" becomes its own sentence
+        rest = rest.replace(/^[\s,;\u2014]+/, '').replace(/^and\s+/i, '');
+        rest = rest.charAt(0).toUpperCase() + rest.slice(1);
+      }
+    }
+  }
+  if (a.hitSave) {
+    const sentence = hitSaveSentence(a.hitSave);
+    if (rest.startsWith(sentence)) rest = rest.slice(sentence.length).trim();
+  }
+  return rest;
+}
+
 function monsterActionFromActivity(a: Activity, i: number): MonsterActionDraft {
   const base = blankMonsterAction('other');
   const economy = a.actionEconomy === 'bonus_action' || a.actionEconomy === 'reaction' ? a.actionEconomy : 'action';
@@ -945,15 +1023,21 @@ function monsterActionFromActivity(a: Activity, i: number): MonsterActionDraft {
   if (a.type === 'attack') {
     const hit = a.attackBonusFormula ? intOf(a.attackBonusFormula) : null;
     out.kind = 'attack';
-    if (a.hitSave) out.hitSave = a.hitSave;
+    if (a.hitSave) {
+      const { ability, dc, damageFormula, damageType, onSuccess } = a.hitSave;
+      out.hitSave = { enabled: true, ability, dc: String(dc), damage: damageFormula, damageType, onSuccess };
+    }
     out.toHit = hit === null ? '0' : String(hit);
-    const desc = a.description ?? '';
-    const m = desc.match(/^(Melee or Ranged|Melee|Ranged) (?:Weapon|Spell) Attack: [+-]?\d+ to hit, (?:reach|range) ([^,]+), /i);
+    const m = ATTACK_LINE.exec(a.description ?? '');
     out.ranged = m?.[1]?.toLowerCase() === 'ranged';
     out.reach = m?.[2]?.trim() ?? '5 ft.';
-    const generated = hit === null || !a.damageFormula ? '' : attackBase(out, hit, a.damageFormula);
-    if (generated && desc.startsWith(generated)) out.text = desc.slice(generated.length).trim();
-    else out.text = desc.replace(/^(?:Melee or Ranged|Melee|Ranged) (?:Weapon|Spell) Attack:.*?Hit:.*?damage\.\s*/is, '').trim();
+    out.text = attackExtraText(a);
+    // hand-made monsters write an effect as "0 restrained" damage: in the builder that is no damage and a text
+    if (a.damageFormula?.trim() === '0') {
+      out.damage = '';
+      out.damageType = '';
+      if (!out.text && a.damageType && !isKnownDamageType(a.damageType)) out.text = `The target is ${a.damageType}.`;
+    }
   } else if (a.type === 'save') {
     out.kind = 'save';
     out.saveAbility = a.saveAbility ?? 'dex';

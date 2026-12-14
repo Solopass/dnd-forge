@@ -63,6 +63,25 @@ describe('Homebrew Builder dialog', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
   });
 
+  it('edits the save a hit forces, and lets an attack deal no damage', async () => {
+    const onSave = renderModal();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Ash Spider' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Attack' }));
+    fireEvent.change(screen.getByLabelText('Action name'), { target: { value: 'Spit' } });
+    fireEvent.change(screen.getByLabelText('Damage dice'), { target: { value: '' } });
+    expect(screen.queryByLabelText('Forced save DC')).toBeNull();
+    fireEvent.click(screen.getByLabelText('A hit forces a save for extra damage'));
+    fireEvent.change(screen.getByLabelText('Forced save DC'), { target: { value: '14' } });
+    fireEvent.change(screen.getByLabelText('Extra damage dice'), { target: { value: '3d8' } });
+    fireEvent.change(screen.getByLabelText('On a successful save'), { target: { value: 'none' } });
+    expect(screen.getByLabelText('Preview').textContent).toContain('DC 14 CON save: 3d8 poison, none on a success');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1));
+    const spit = onSave.mock.calls[0]![0].activities[0]!;
+    expect(spit).toMatchObject({ type: 'attack', hitSave: { ability: 'con', dc: 14, damageFormula: '3d8', damageType: 'poison', onSuccess: 'none' } });
+    expect(spit.damageFormula).toBeUndefined();
+  });
+
   it('offers add to sheet for a spell and starts from a copied draft', async () => {
     const draft: MonsterDraft = { ...blankMonsterDraft(), name: 'Wolf (copy)', actions: [{ ...blankMonsterAction('attack'), name: 'Bite' }] };
     renderModal(undefined, { kind: 'monster', draft, nonce: 2 });

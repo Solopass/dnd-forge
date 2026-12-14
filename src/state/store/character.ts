@@ -166,6 +166,7 @@ export function useCharacterActions(core: StoreCore) {
       const fell = prevChar.hp.current > 0 && resolvedNextHp.current <= 0;
       if (fell) nextChar = { ...nextChar, conditions: nextChar.conditions.filter((x) => x.toLowerCase() !== 'concentrating') };
       const fallenSheets = fell ? [{ id: prevChar.id, name: prevChar.name }] : undefined;
+      if (fell) core.setRage(false, prevChar.id);
 
       persistCharacter(() => nextChar);
 

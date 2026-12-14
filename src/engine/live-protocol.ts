@@ -117,6 +117,7 @@ function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
   const enc = raw as CombatEncounterState;
   const combatants = (enc.combatants as unknown as Array<Record<string, unknown>>).map((c0) => {
     const c = cleanReceivedDarkvision(c0);
+    if (c['raging'] !== undefined && typeof c['raging'] !== 'boolean') delete c['raging'];
     const band = c['healthBand'];
     if (band === undefined) return c;
     if (!isHealthBand(band)) {
@@ -456,6 +457,11 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const y = num(raw['y']);
       if (senderName === null || x === null || y === null || typeof raw['doorOpen'] !== 'boolean') return null;
       return { type, ...base, senderName, x, y, doorOpen: raw['doorOpen'] };
+    }
+    case 'token_rage': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      if (senderName === null || combatantId === null || typeof raw['on'] !== 'boolean') return null;
+      return { type, ...base, senderName, combatantId, on: raw['on'] };
     }
     case 'token_light': {
       const combatantId = str(raw['combatantId'], ID_MAX);

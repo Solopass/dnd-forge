@@ -54,6 +54,8 @@ export interface CombatantNode {
     temp: number;
   };
   conditions: string[];
+  /** A character who is raging: their Bludgeoning, Piercing and Slashing resistance counts for every attacker. */
+  raging?: boolean;
   actions?: Activity[];
   legendaryActions?: { current: number; max: number };
   rechargeStates?: Array<{ name: string; minRoll: number; available: boolean }>;

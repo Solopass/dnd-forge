@@ -188,6 +188,12 @@ export function endConcentrationOfFallen(
   return { state, lines, ids };
 }
 
+/** Rage ends at 0 hit points, whatever did the damage. */
+export function endRageOfFallen(state: CombatEncounterState): CombatEncounterState {
+  if (!state.combatants.some((c) => c.raging && c.hp.current <= 0)) return state;
+  return { ...state, combatants: state.combatants.map((c) => (c.raging && c.hp.current <= 0 ? { ...c, raging: false } : c)) };
+}
+
 export function applyEffectWithConcentrationCheck(
   state: CombatEncounterState,
   newEffect: ActiveEffect

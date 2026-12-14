@@ -248,6 +248,14 @@ export type LiveTableMessageBody =
       doorOpen: boolean;
     }
   | {
+      /** A player's Rage switch for the token they claimed; the host puts it on the token. */
+      type: 'token_rage';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
+      on: boolean;
+    }
+  | {
       type: 'token_light';
       senderId: string;
       senderName: string;
@@ -740,6 +748,10 @@ export class LiveTableSession {
       const claimed = seat?.claimedTokenId ?? null;
       if ((msg.type === 'token_light' || msg.type === 'token_move') && claimed !== msg.combatantId) {
         this.notifySeat(seat, 'move_refused', claimed === null ? 'The move was ignored: you have not claimed a token yet.' : `The move was ignored: your claimed token is "${claimed}", not "${msg.combatantId}".`);
+        return;
+      }
+      if (msg.type === 'token_rage' && claimed !== msg.combatantId) {
+        this.notifySeat(seat, 'action_refused', 'The Rage switch was ignored: it only works for your claimed token.');
         return;
       }
       if ((msg.type === 'target_attack' || msg.type === 'target_save' || msg.type === 'target_auto' || msg.type === 'target_heal') && claimed === null) {

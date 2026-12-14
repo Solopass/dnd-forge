@@ -451,6 +451,15 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
+    if (msg.type === 'token_rage' && role === 'host') {
+      // the session already checked that the seat owns this token; only a character can rage
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => (c.id === msg.combatantId && c.kind === 'pc' && c.hp.current > 0 ? { ...c, raging: msg.on } : c)),
+      }));
+      return;
+    }
+
     if (msg.type === 'token_light' && (role === 'host' || role === 'player')) {
       if (
         typeof msg.combatantId !== 'string' ||

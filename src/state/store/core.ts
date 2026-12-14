@@ -41,7 +41,7 @@ import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builti
 import type { ConsoleLine, LogOptions, ToastMessage } from './types';
 import type { SessionRecord } from '../../engine/replay';
 import { readBreakdownAudience } from '../../lib/breakdown-audience';
-import { endConcentrationOfFallen } from '../../engine/combat-machine';
+import { endConcentrationOfFallen, endRageOfFallen } from '../../engine/combat-machine';
 import { visibilityForCombatRoll, withoutBreakdown, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
 
 export const DM_ROLL_VISIBILITY_KEY = 'sidereroll-dm-rolls-hidden';
@@ -115,8 +115,14 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     if (togglesCharIdRef.current === rawChar.id) return;
     togglesCharIdRef.current = rawChar.id;
     setActiveRiders({});
-    setActiveBuffs((prev) => ({ ...prev, bless: false, rage: false, sneakAttack: false }));
+    // Rage is not reset here: it belongs to each character (their token, or `ragingSheets`)
+    setActiveBuffs((prev) => ({ ...prev, bless: false, sneakAttack: false }));
   }, [rawChar.id]);
+
+  /** Rage of characters who have no token; a token carries its own flag, saved with the encounter. Not saved. */
+  const [ragingSheets, setRagingSheets] = useState<Readonly<Record<string, boolean>>>({});
+  const ragingSheetsRef = useRef(ragingSheets);
+  ragingSheetsRef.current = ragingSheets;
 
   const [pendingRollRequest, setPendingRollRequest] = useState<{
     id: string;
@@ -749,7 +755,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       recordUndoSnapshot();
       setEncounter((prev) => {
         // falling to 0 HP ends concentration on every path, in the same undo step as the damage
-        const { state: next, lines, ids } = endConcentrationOfFallen(prev, updater(prev), fallenSheets);
+        const { state: fallen, lines, ids } = endConcentrationOfFallen(prev, updater(prev), fallenSheets);
+        const next = endRageOfFallen(fallen);
         if (lines.length > 0) {
           lines.forEach((line, i) => fallenRef.current.set(line, ids[i] ?? ''));
           queueMicrotask(() => {
@@ -813,6 +820,38 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setCharacterList((list) => list.map((c) => changed.get(c.id) ?? c));
     return held;
   }, []);
+
+  /** A Live Table player's claimed token stands for their open sheet; otherwise the character's own token. */
+  const rageTokenOf = useCallback((enc: CombatEncounterState, characterId: string, claimed: string | null) => {
+    const own = claimed && characterId === rawCharRef.current.id ? enc.combatants.find((c) => c.id === claimed) : undefined;
+    return own ?? enc.combatants.find((c) => c.kind === 'pc' && (c.characterId ?? c.id) === characterId);
+  }, []);
+
+  const playerClaimRef = useRef<string | null>(null);
+  playerClaimRef.current = liveStatus.role === 'player' ? claimedTokenId : null;
+
+  /** Switches Rage for one character: on their token when they have one, which every attacker reads. */
+  const setRage = useCallback(
+    (on: boolean, characterId: string = rawCharRef.current.id) => {
+      const claimed = playerClaimRef.current;
+      const token = rageTokenOf(encounterRef.current, characterId, claimed);
+      setRagingSheets((prev) => {
+        const { [characterId]: _had, ...rest } = prev;
+        return token || !on ? rest : { ...rest, [characterId]: true };
+      });
+      if (!token || Boolean(token.raging) === on) return;
+      persistEncounter((prev) => ({ ...prev, combatants: prev.combatants.map((c) => (c.id === token.id ? { ...c, raging: on } : c)) }));
+      const session = liveSessionRef.current;
+      if (session && claimed === token.id) {
+        session.broadcast({ type: 'token_rage', senderId: session.senderId, senderName: rawCharRef.current.name, combatantId: token.id, on });
+      }
+    },
+    [persistEncounter, rageTokenOf]
+  );
+
+  const rageToken = rageTokenOf(encounter, rawChar.id, liveStatus.role === 'player' ? claimedTokenId : null);
+  const raging = rageToken ? Boolean(rageToken.raging) : Boolean(ragingSheets[rawChar.id]);
+  const shownBuffs = useMemo(() => ({ ...activeBuffs, rage: raging }), [activeBuffs, raging]);
 
   const undo = useCallback(() => {
     const prevSnapshot = pastRef.current[pastRef.current.length - 1];
@@ -937,8 +976,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setActivePings,
     activeSharedHandout,
     setActiveSharedHandout,
-    activeBuffs,
+    activeBuffs: shownBuffs,
     setActiveBuffs,
+    setRage,
+    ragingSheetsRef,
+    setRagingSheets,
     activeRiders,
     setActiveRiders,
     pendingRollRequest,

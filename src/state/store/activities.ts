@@ -598,9 +598,14 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     ]
   );
 
-  const toggleBuff = useCallback((key: keyof ActiveBuffState) => {
-    setActiveBuffs((prev) => ({ ...prev, [key]: !prev[key] }));
-  }, []);
+  const toggleBuff = useCallback(
+    (key: keyof ActiveBuffState) => {
+      // Rage is per character and reaches the DM; the other switches belong to this browser only
+      if (key === 'rage') core.setRage(!activeBuffs.rage);
+      else setActiveBuffs((prev) => ({ ...prev, [key]: !prev[key] }));
+    },
+    [core.setRage, activeBuffs.rage, setActiveBuffs]
+  );
 
   /** Flips a rider toggle: Bless, Rage and Sneak use their old `activeBuffs` switch, every other rider `activeRiders`. */
   const toggleRider = useCallback(

@@ -87,7 +87,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     rawChar,
     setPendingConcDc,
     clearConcChecks,
-    activeBuffs,
     pendingConcDc,
     resolvedSheet,
     encounterList,
@@ -503,10 +502,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         round: 1,
         activeTurnIndex: 0,
         activeEffects: [],
-        combatants: prev.combatants.filter((c) => c.kind === 'pc'),
+        combatants: prev.combatants.filter((c) => c.kind === 'pc').map((c) => (c.raging ? { ...c, raging: false } : c)),
         log: [],
       };
     });
+    core.setRagingSheets({});
     clearConcChecks();
     appendLog('Reset encounter to Round 1 (kept PCs).', 'info');
     pushUndoToast('Encounter reset to Round 1 (monsters and effects cleared).');
@@ -605,6 +605,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           ac: sheet.ac.final,
           hp: { ...pc.hp },
           conditions: [...pc.conditions],
+          ...(core.ragingSheetsRef.current[pc.id] && pc.hp.current > 0 ? { raging: true } : {}),
           turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
         };
       });
@@ -615,6 +616,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         if (uniqueNew.length === 0) return prev;
         return { ...prev, combatants: sortInitiativeOrder([...prev.combatants, ...uniqueNew]) };
       });
+      // the token carries it from here
+      core.setRagingSheets((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !newNodes.some((n) => n.id === id))));
     }
     appendLog(
       newNodes.length > 0 ? `Added ${newNodes.length} party member(s) to encounter.` : 'All saved PCs are already in this encounter.',
@@ -790,16 +793,15 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [rawChar.id, resolvedSheet, characterList, houseRules]
   );
 
-  /** A character's resistances, immunities and vulnerabilities, with Rage while the open sheet has it switched on. */
+  /** A character's resistances, immunities and vulnerabilities, with Rage while their token is raging. */
   const defensesOf = useCallback(
     (t: CombatantNode): Defenses | undefined => {
       const sheet = sheetOf(t);
       if (!sheet) return undefined;
-      // the Rage switch exists for the open sheet only
-      const raging = (t.characterId ?? t.id) === rawChar.id && activeBuffs.rage;
-      return raging ? { ...sheet.defenses, resistances: [...sheet.defenses.resistances, ...RAGE_RESISTANCES] } : sheet.defenses;
+      // on the token, so it counts for every character whoever's sheet is open
+      return t.raging ? { ...sheet.defenses, resistances: [...sheet.defenses.resistances, ...RAGE_RESISTANCES] } : sheet.defenses;
     },
-    [sheetOf, rawChar.id, activeBuffs.rage]
+    [sheetOf]
   );
 
   /** Every condition on a target: the token's, and the sheet's for a character (the two can differ). */

@@ -68,6 +68,18 @@ function readActiveCharacterId(): string | null {
   }
 }
 
+/** What a hit or a heal can change on a saved sheet (all an undo step puts back). */
+type SheetVitals = Pick<RawCharacterState, 'id' | 'hp' | 'wildShapeForm' | 'deathSaves' | 'conditions'>;
+type HistoryStep = { rawChar: RawCharacterState; encounter: CombatEncounterState; sheets?: SheetVitals[] };
+
+const vitalsOf = (c: RawCharacterState): SheetVitals => ({
+  id: c.id,
+  hp: { ...c.hp },
+  wildShapeForm: c.wildShapeForm ? structuredClone(c.wildShapeForm) : null,
+  deathSaves: { ...c.deathSaves },
+  conditions: [...c.conditions],
+});
+
 export function useStoreCore(initialCharacter: RawCharacterState, initialEncounter: CombatEncounterState) {
   const defaultCampaign = useMemo(() => createDefaultCampaign(), []);
 
@@ -265,6 +277,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const sharedCharIdsRef = useRef<Set<string>>(new Set());
 
   const rawCharRef = useRef(rawChar);
+  const characterListRef = useRef(characterList);
+  characterListRef.current = characterList;
 
   rawCharRef.current = rawChar;
 
@@ -272,9 +286,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   encounterRef.current = encounter;
 
-  const pastRef = useRef<Array<{ rawChar: RawCharacterState; encounter: CombatEncounterState }>>([]);
+  const pastRef = useRef<HistoryStep[]>([]);
 
-  const futureRef = useRef<Array<{ rawChar: RawCharacterState; encounter: CombatEncounterState }>>([]);
+  const futureRef = useRef<HistoryStep[]>([]);
 
   const lastSnapshotTsRef = useRef(0);
 
@@ -759,15 +773,58 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     [recordUndoSnapshot, appendLog, setPendingConcDc]
   );
 
+  /**
+   * A change to a saved sheet that is not the open one (a hit on another party member). It is part of the same
+   * undo step as the token's change, so the two cannot drift apart.
+   */
+  const persistSavedCharacter = useCallback(
+    (characterId: string, updater: (prev: RawCharacterState) => RawCharacterState) => {
+      const prev = characterListRef.current.find((c) => c.id === characterId);
+      if (!prev) return;
+      const next = updater(prev);
+      recordUndoSnapshot();
+      const step = pastRef.current[pastRef.current.length - 1];
+      if (step && !isApplyingRemoteRef.current && !step.sheets?.some((s) => s.id === characterId)) {
+        step.sheets = [...(step.sheets ?? []), vitalsOf(prev)];
+      }
+      characterListRef.current = characterListRef.current.map((c) => (c.id === characterId ? next : c));
+      setCharacterList((list) => list.map((c) => (c.id === characterId ? next : c)));
+      void saveCharacter(next);
+      tabSyncRef.current?.announceCharacter(next);
+    },
+    [recordUndoSnapshot]
+  );
+
+  /** Puts a history step's saved sheets back and returns what they held, for the way back. */
+  const restoreSheets = useCallback((sheets: SheetVitals[] | undefined): SheetVitals[] | undefined => {
+    if (!sheets?.length) return undefined;
+    const held: SheetVitals[] = [];
+    const changed = new Map<string, RawCharacterState>();
+    for (const vitals of sheets) {
+      const current = characterListRef.current.find((c) => c.id === vitals.id);
+      if (!current) continue;
+      held.push(vitalsOf(current));
+      const next = { ...current, ...vitals };
+      changed.set(next.id, next);
+      void saveCharacter(next);
+      tabSyncRef.current?.announceCharacter(next);
+    }
+    characterListRef.current = characterListRef.current.map((c) => changed.get(c.id) ?? c);
+    setCharacterList((list) => list.map((c) => changed.get(c.id) ?? c));
+    return held;
+  }, []);
+
   const undo = useCallback(() => {
     const prevSnapshot = pastRef.current[pastRef.current.length - 1];
     if (!prevSnapshot) return;
     isApplyingHistoryRef.current = true;
     try {
       pastRef.current = pastRef.current.slice(0, -1);
+      const held = restoreSheets(prevSnapshot.sheets);
       futureRef.current = [
         ...futureRef.current.slice(-24),
         {
+          ...(held ? { sheets: held } : {}),
           rawChar: structuredClone(rawCharRef.current),
           encounter: structuredClone(encounterRef.current),
         },
@@ -791,7 +848,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     } finally {
       isApplyingHistoryRef.current = false;
     }
-  }, [appendLog, pushToast, bumpUndoToken]);
+  }, [appendLog, pushToast, bumpUndoToken, restoreSheets]);
 
   const redo = useCallback(() => {
     const nextSnapshot = futureRef.current[futureRef.current.length - 1];
@@ -799,9 +856,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     isApplyingHistoryRef.current = true;
     try {
       futureRef.current = futureRef.current.slice(0, -1);
+      const held = restoreSheets(nextSnapshot.sheets);
       pastRef.current = [
         ...pastRef.current.slice(-24),
         {
+          ...(held ? { sheets: held } : {}),
           rawChar: structuredClone(rawCharRef.current),
           encounter: structuredClone(encounterRef.current),
         },
@@ -825,7 +884,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     } finally {
       isApplyingHistoryRef.current = false;
     }
-  }, [appendLog, pushToast, bumpUndoToken]);
+  }, [appendLog, pushToast, bumpUndoToken, restoreSheets]);
 
   const clearConsoleLog = useCallback(() => {
     setConsoleLines([]);
@@ -963,6 +1022,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     updateHouseRules,
     resolvedSheet,
     persistCharacter,
+    persistSavedCharacter,
     persistEncounter,
     undo,
     redo,

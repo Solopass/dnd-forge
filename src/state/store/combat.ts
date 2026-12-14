@@ -5,6 +5,7 @@ import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
 import type { CombatantNode } from '../../types/combat';
 import { useCallback } from 'react';
+import { applyHpDelta, shapeLine, type HpChange } from '../../engine/hp-change';
 import { CombatEncounterState } from '../../types/combat';
 import { resolveTargetAttack, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
 import { rollCardFromResult, type RollCard } from '../../engine/game-log';
@@ -22,7 +23,7 @@ import { evaluateDiceExpression } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
 import { advanceTurn, dropConcentrationForCombatant, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
-import { db, saveCharacter, saveEncounter } from '../../storage/db';
+import { db, saveEncounter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import { readStoredSourcePriority } from '../../storage/source-priority';
 import { dedupeCompendium } from '../../engine/compendium-dedupe';
@@ -225,37 +226,93 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         core.persistCharacter(updater);
         return;
       }
-      const saved = core.characterList.find((c) => c.id === targetCharId);
-      if (saved) {
+      core.persistSavedCharacter(targetCharId, (saved) => {
         const updated = updater(saved);
-        const nextChar = updated.hp.current <= 0 ? { ...updated, conditions: updated.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : updated;
-        core.setCharacterList((list) => list.map((c) => (c.id === targetCharId ? nextChar : c)));
-        void saveCharacter(nextChar);
-      }
+        return updated.hp.current <= 0 ? { ...updated, conditions: updated.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : updated;
+      });
     },
     [encounter.combatants, rawChar.id, core]
+  );
+
+  /** The sheet behind a token while that character is in beast form. */
+  const shapedSheet = useCallback(
+    (t: CombatantNode) => {
+      if (t.kind !== 'pc') return undefined;
+      const id = t.characterId ?? t.id;
+      const ch = id === rawChar.id ? rawChar : core.characterList.find((c) => c.id === id);
+      return ch?.wildShapeForm ? ch : undefined;
+    },
+    [rawChar, core.characterList]
+  );
+
+  /** A hit on a concentrating creature whose sheet is not open (the open sheet asks in `adjustHp`). One line per hit. */
+  const askConcentration = useCallback(
+    (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
+      if (!node || !o.concentrationDc || o.nextHp <= 0 || o.targetId === rawChar.id) return;
+      const concentrating =
+        node.conditions.some((c) => c.toLowerCase() === 'concentrating') ||
+        encounter.activeEffects.some((e) => e.sourceCombatantId === o.targetId && e.isConcentration);
+      if (!concentrating) return;
+      const isPc = node.kind === 'pc';
+      appendLog(`Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`, 'warn', isPc ? {} : { visibility: vis });
+      if (isPc) setPendingConcDc(o.concentrationDc, node.characterId ?? node.id);
+    },
+    [encounter.activeEffects, rawChar.id, appendLog, setPendingConcDc]
+  );
+
+  /**
+   * A targeted hit on a shaped character lands on the beast first. Corrects the outcome to the character's own HP
+   * (what the token and the log show) and returns the sheet's change.
+   */
+  const throughBeast = useCallback(
+    (o: { targetId: string; appliedDamage: number; nextHp: number; tempRemaining: number }, t: CombatantNode | undefined) => {
+      const ch = t && shapedSheet(t);
+      if (!ch || o.appliedDamage <= 0) return undefined;
+      const change = applyHpDelta({ hp: { ...ch.hp, current: t.hp.current, temp: t.hp.temp }, wildShapeForm: ch.wildShapeForm, deathSaves: ch.deathSaves }, -o.appliedDamage);
+      o.nextHp = change.sheet.hp.current;
+      o.tempRemaining = change.sheet.hp.temp;
+      return change;
+    },
+    [shapedSheet]
+  );
+
+  /** Writes a targeted hit to the sheet of a character who is not the open one. */
+  const hitSavedSheet = useCallback(
+    (o: { targetId: string; targetName: string; nextHp: number; tempRemaining: number }, change: HpChange | undefined) => {
+      syncSavedPcFromCombatant(o.targetId, (prevChar) =>
+        change ? { ...prevChar, ...change.sheet } : { ...prevChar, hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining } }
+      );
+      if (change?.shape) appendLog(shapeLine(change.shape, o.targetName), change.shape.reverted ? 'warn' : 'info');
+    },
+    [syncSavedPcFromCombatant, appendLog]
   );
 
   /** Heals tokens and the saved sheets behind them together: a sheet left behind writes its old number back on the next hit. */
   const healCombatants = useCallback(
     (targetIds: string[], amount: number) => {
       const current = core.encounterRef.current ?? encounter;
-      if (current.combatants.some((c) => targetIds.includes(c.id))) {
+      const shaped = new Set<string>();
+      for (const id of targetIds) {
+        const node = current.combatants.find((c) => c.id === id);
+        if (node && shapedSheet(node)) shaped.add(id);
+      }
+      if (current.combatants.some((c) => targetIds.includes(c.id) && !shaped.has(c.id))) {
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) =>
-            targetIds.includes(c.id) ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + amount) } } : c
+            targetIds.includes(c.id) && !shaped.has(c.id) ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + amount) } } : c
           ),
         }));
       }
       for (const id of targetIds) {
-        syncSavedPcFromCombatant(id, (prevChar) => {
-          const next = Math.min(prevChar.hp.max, prevChar.hp.current + amount);
-          return { ...prevChar, hp: { ...prevChar.hp, current: next }, deathSaves: next > 0 ? { successes: 0, failures: 0 } : prevChar.deathSaves };
-        });
+        const node = current.combatants.find((c) => c.id === id);
+        const beast = node && shapedSheet(node);
+        const shape = beast ? applyHpDelta(beast, amount).shape : undefined;
+        if (beast && shape) appendLog(shapeLine(shape, beast.name), 'info');
+        syncSavedPcFromCombatant(id, (prevChar) => ({ ...prevChar, ...applyHpDelta(prevChar, amount).sheet }));
       }
     },
-    [core.encounterRef, encounter, persistEncounter, syncSavedPcFromCombatant]
+    [core.encounterRef, encounter, persistEncounter, syncSavedPcFromCombatant, shapedSheet, appendLog]
   );
 
   const adjustCombatantHp = useCallback(
@@ -266,52 +323,25 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         adjustHp(delta);
         return;
       }
-      if (node?.kind === 'pc') {
-        syncSavedPcFromCombatant(combatantId, (prevChar) => {
-          if (delta < 0) {
-            const dmg = Math.abs(delta);
-            const absorbed = Math.min(prevChar.hp.temp, dmg);
-            const leftover = dmg - absorbed;
-            return {
-              ...prevChar,
-              hp: {
-                ...prevChar.hp,
-                temp: prevChar.hp.temp - absorbed,
-                current: Math.max(0, prevChar.hp.current - leftover),
-              },
-            };
-          }
-          return {
-            ...prevChar,
-            hp: { ...prevChar.hp, current: Math.min(prevChar.hp.max, prevChar.hp.current + delta) },
-          };
-        });
+      if (!node) return;
+      // the same rule as the open sheet; the token shows the character's own HP, also while in beast form
+      const sheet = shapedSheet(node) ?? (node.kind === 'pc' ? core.characterList.find((c) => c.id === targetCharId) : undefined);
+      const after = applyHpDelta({ hp: { ...(sheet?.hp ?? node.hp), current: node.hp.current, temp: node.hp.temp, max: node.hp.max }, wildShapeForm: sheet?.wildShapeForm, deathSaves: sheet?.deathSaves ?? { successes: 0, failures: 0 } }, delta);
+      if (node.kind === 'pc') {
+        if (after.shape) appendLog(shapeLine(after.shape, node.name), after.shape.reverted ? 'warn' : 'info');
+        syncSavedPcFromCombatant(combatantId, (prevChar) => ({ ...prevChar, ...applyHpDelta(prevChar, delta).sheet }));
       }
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) => {
-          if (c.id !== combatantId) return c;
-          if (delta < 0) {
-            const dmg = Math.abs(delta);
-            const absorbed = Math.min(c.hp.temp, dmg);
-            const leftover = dmg - absorbed;
-            return {
-              ...c,
-              hp: {
-                ...c.hp,
-                temp: c.hp.temp - absorbed,
-                current: Math.max(0, c.hp.current - leftover),
-              },
-            };
-          }
-          return {
-            ...c,
-            hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + delta) },
-          };
-        }),
-      }));
+      if (after.sheet.hp.current !== node.hp.current || after.sheet.hp.temp !== node.hp.temp) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => (c.id === combatantId ? { ...c, hp: { ...c.hp, current: after.sheet.hp.current, temp: after.sheet.hp.temp } } : c)),
+        }));
+      }
+      if (delta < 0 && node.kind === 'pc') {
+        askConcentration({ targetId: combatantId, targetName: node.name, concentrationDc: Math.max(10, Math.floor(-delta / 2)), nextHp: after.sheet.hp.current }, node, 'public');
+      }
     },
-    [rawChar.id, encounter.combatants, adjustHp, persistEncounter, syncSavedPcFromCombatant]
+    [rawChar.id, encounter.combatants, adjustHp, persistEncounter, syncSavedPcFromCombatant, shapedSheet, askConcentration, core.characterList, appendLog]
   );
 
   const setCombatantInitiative = useCallback(
@@ -792,21 +822,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [sheetOf]
   );
 
-  /** A hit on a concentrating creature whose sheet is not open (the open sheet asks in `adjustHp`). One line per hit. */
-  const askConcentration = useCallback(
-    (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
-      if (!node || !o.concentrationDc || o.nextHp <= 0 || o.targetId === rawChar.id) return;
-      const concentrating =
-        node.conditions.some((c) => c.toLowerCase() === 'concentrating') ||
-        encounter.activeEffects.some((e) => e.sourceCombatantId === o.targetId && e.isConcentration);
-      if (!concentrating) return;
-      const isPc = node.kind === 'pc';
-      appendLog(`Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`, 'warn', isPc ? {} : { visibility: vis });
-      if (isPc) setPendingConcDc(o.concentrationDc, node.characterId ?? node.id);
-    },
-    [encounter.activeEffects, rawChar.id, appendLog, setPendingConcDc]
-  );
-
   const targetAttackCombatants = useCallback(
     (
       attackerName: string,
@@ -924,6 +939,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         cardInfo.set(t.id, { mode: perTargetMode, notes: rollModeNotes(causes, perTargetMode) });
         return outcome;
       });
+      const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, inRangeTargets.find((t) => t.id === o.targetId))]));
       const hpUpdates = new Map(
         outcomes
           .filter((o) => o.targetId !== rawChar.id)
@@ -995,12 +1011,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
               adjustHp(-o.appliedDamage);
             } else {
               const pcNode = inRangeTargets.find((t) => t.id === o.targetId && t.kind === 'pc');
-              if (pcNode) {
-                syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
-                  ...prevChar,
-                  hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
-                }));
-              }
+              if (pcNode) hitSavedSheet(o, shapeChanges.get(o.targetId));
               askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
             }
           } else {
@@ -1027,18 +1038,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             adjustHp(-o.appliedDamage);
           } else {
             const pcNode = inRangeTargets.find((t) => t.id === o.targetId && t.kind === 'pc');
-            if (pcNode && o.appliedDamage > 0) {
-              syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
-                ...prevChar,
-                hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
-              }));
-            }
+            if (pcNode && o.appliedDamage > 0) hitSavedSheet(o, shapeChanges.get(o.targetId));
             askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
           }
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, hitSavedSheet, throughBeast, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote]
   );
 
   const targetSaveCombatants = useCallback(
@@ -1070,6 +1076,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const vis = rollVisibility(attackerNode, targets);
       const ability = activity.saveAbility;
       const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined), defensesOf, conditionsOf);
+      const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
       const hpUpdates = new Map(
         outcomes
           .filter((o) => o.targetId !== rawChar.id)
@@ -1115,17 +1122,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           adjustHp(-o.appliedDamage);
         } else {
           const pcNode = targets.find((t) => t.id === o.targetId && t.kind === 'pc');
-          if (pcNode && o.appliedDamage > 0) {
-            syncSavedPcFromCombatant(o.targetId, (prevChar) => ({
-              ...prevChar,
-              hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining },
-            }));
-          }
+          if (pcNode && o.appliedDamage > 0) hitSavedSheet(o, shapeChanges.get(o.targetId));
           askConcentration(o, targets.find((t) => t.id === o.targetId), vis);
         }
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote]
   );
 
   /** Magic Missile and the like: no attack roll, no save, no effect left behind. */
@@ -1144,6 +1146,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, targets);
       const outcomes = resolveTargetAuto(activity, targets, undefined, defensesOf);
+      const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
       const hpUpdates = new Map(outcomes.filter((o) => o.targetId !== rawChar.id && o.appliedDamage > 0).map((o) => [o.targetId, o]));
       if (hpUpdates.size > 0) {
         persistEncounter((prev) => ({
@@ -1175,12 +1178,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         if (o.targetId === rawChar.id) {
           adjustHp(-o.appliedDamage);
         } else if (node?.kind === 'pc') {
-          syncSavedPcFromCombatant(o.targetId, (prevChar) => ({ ...prevChar, hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining } }));
+          hitSavedSheet(o, shapeChanges.get(o.targetId));
         }
         askConcentration(o, node, vis);
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, defensesOf]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

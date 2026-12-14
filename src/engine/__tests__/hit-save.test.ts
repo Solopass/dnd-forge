@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CombatantNode } from '../../types/combat';
 import type { Activity, CompendiumEntity, HitSave } from '../../types/compendium';
-import { cleanHitSave, rollHitSaveLine } from '../hit-save';
+import { cleanHitSave, hitSaveText, rollHitSaveLine } from '../hit-save';
 import { resolveTargetAttack } from '../target-combat';
 import { fixHitSaves, parseHitSave } from '../srd-data-fix';
 import { sanitizeEntity } from '../import-normalize';
@@ -127,6 +127,10 @@ describe('a targeted hit with a forced save', () => {
     const own = dice(1);
     hit(own, target(), 6);
     expect(own.rolled[2]).toBe('1d20+6');
+  });
+
+  it('reads as one short line on a stat block', () => {
+    expect(hitSaveText(SAVE)).toBe('DC 11 CON save: 2d8 poison, half on a success');
   });
 
   it('shows the DC and both results on their own line when there is no target', () => {

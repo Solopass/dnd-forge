@@ -27,6 +27,12 @@ export function cleanHitSave(raw: unknown): { value: HitSave } | { error: string
   return { value: { ability, dc, damageFormula, damageType, onSuccess: r.onSuccess } };
 }
 
+/** "DC 11 CON save: 2d8 poison, half on a success", for stat blocks and cards. */
+export function hitSaveText(save: HitSave): string {
+  const success = save.onSuccess === 'half' ? 'half' : 'none';
+  return `DC ${save.dc} ${save.ability.toUpperCase()} save: ${save.damageFormula} ${save.damageType}, ${success} on a success`;
+}
+
 /**
  * The line a roll without a target shows: the DC and the extra damage, rolled here and never part of the attack's total.
  * A critical hit does not double it.

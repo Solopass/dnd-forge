@@ -1,3 +1,4 @@
+import { hitSaveText } from './hit-save';
 import type { CombatantNode } from '../types/combat';
 import { featChoiceSummary } from './feat-choices';
 import type { ResolvedCharacterSheet, RawCharacterState } from '../types/character';
@@ -266,6 +267,7 @@ export function buildMonsterCards(combatants: CombatantNode[]): PrintCard[] {
           a.attackBonusFormula ? `${a.attackBonusFormula} to hit` : '',
           a.saveAbility ? `${a.saveAbility.toUpperCase()} save${a.saveDcFormula ? ` DC ${a.saveDcFormula}` : ''}` : '',
           damageText(a),
+          a.hitSave ? hitSaveText(a.hitSave) : '',
         ].filter(Boolean);
         const detail = parts.length ? parts.join(', ') : (a.description ?? '');
         lines.push(`${a.name}: ${detail}`.trim());

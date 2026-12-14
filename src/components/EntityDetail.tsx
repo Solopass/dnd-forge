@@ -1,3 +1,4 @@
+import { hitSaveText } from '../engine/hit-save';
 import type { CombatantNode } from '../types/combat';
 import type { CompendiumEntity } from '../types/compendium';
 import { MonsterStatblock } from './MonsterStatblock';
@@ -56,6 +57,7 @@ export function EntityPreview({ entity }: { entity: CompendiumEntity }) {
                 {a.attackBonusFormula ? `${a.attackBonusFormula} to hit` : ''}
                 {a.saveDcFormula ? `${a.saveAbility?.toUpperCase()} save, DC ${a.saveDcFormula}` : ''}
                 {a.damageFormula ? ` • ${a.damageFormula}${a.damageType ? ` ${a.damageType}` : ''}` : ''}
+                {a.hitSave ? ` • ${hitSaveText(a.hitSave)}` : ''}
                 {a.upcastDicePerLevel ? ` • +${a.upcastDicePerLevel} per slot level` : ''}
               </span>
             </div>

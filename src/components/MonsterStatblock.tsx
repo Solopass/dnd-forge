@@ -1,3 +1,4 @@
+import { hitSaveText } from '../engine/hit-save';
 import { getQualitativeHealthLabel } from '../engine/dm-tools';
 import { CombatantNode } from '../types/combat';
 import { Activity } from '../types/compendium';
@@ -146,6 +147,7 @@ export function MonsterStatblock({
                   {act.attackBonusFormula ? `${act.attackBonusFormula} to hit` : ''}
                   {act.saveDcFormula ? `DC ${act.saveDcFormula} ${act.saveAbility?.toUpperCase()}` : ''}
                   {act.damageFormula ? ` • ${act.damageFormula} ${act.damageType ?? ''}` : ''}
+                  {act.hitSave ? ` • ${hitSaveText(act.hitSave)}` : ''}
                 </span>
                 {readOnly && act.description && <div className="forge-muted text-sm">{act.description}</div>}
               </div>

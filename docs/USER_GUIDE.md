@@ -1,6 +1,6 @@
 # Sidereroll user guide
 
-Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v1.46, plus Session replay (section 6), which is new since then.
+Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v2.20.
 
 Contents
 
@@ -30,7 +30,7 @@ bun run dev
 
 then open `http://127.0.0.1:5198` (the dev server listens on 127.0.0.1 only). Use `bun` for every script.
 
-**Where your data lives.** Everything is stored in your browser's IndexedDB (database `dnd-forge-local-db`): characters, the compendium, encounters, campaigns, battlemap scenes, duplicate decisions, content fixes and installed packs. Some preferences are in localStorage (layout, theme, source priority, GitHub token, Live Table tab, Live Table player id and optional TURN server; none of these are in backups). There is no account and no server. Because the data is per browser and per site address, the hosted app, `127.0.0.1:5198` and another browser each have their own separate data. Clearing site data deletes it, so keep backups.
+**Where your data lives.** Everything is stored in your browser's IndexedDB (database `dnd-forge-local-db`): characters, the compendium, encounters, campaigns, battlemap scenes, duplicate decisions, content fixes, installed packs, the game log and recorded sessions. Some preferences are in localStorage (layout, theme, source priority, GitHub token, Live Table tab, Live Table player id and optional TURN server; none of these are in backups). There is no account and no server. Because the data is per browser and per site address, the hosted app, `127.0.0.1:5198` and another browser each have their own separate data. Clearing site data deletes it, so keep backups.
 
 **Backups.** Settings (More ▾ > Settings) > *Print & Data Export*:
 
@@ -168,6 +168,8 @@ The vitals column (or the "HP, AC, Init & Speed" block) holds:
 Hover an **ability score** or the **AC** (or Tab to it) and a small card lists the parts: the base score, where each bonus came from (species, background, a level-up ASI with its level, a feat), items that set a score ("sets 21"; weaker ones stay listed, greyed out) and, for AC, the armor, DEX (with the armor's cap), shield, magic bonus and spell effects. Click or tap the number to pin the card open; Esc or a click elsewhere closes it. It works the same in all three layouts. A character made before this was added (or a score you edited by hand in Build / Stats) shows the part it cannot name as "Other bonus (not recorded)". The same cards exist for saves, ability checks, skills (hover the number, or click the skill name to pin), passive scores, initiative, speed, proficiency bonus and spell save DC / attack (a multiclass caster sees one section per casting ability). Item bonuses are listed one per item. On a save or skill card, the **Proficiency** / **Expertise** row also says where it came from: the class (with the level), the background or a feat; two sources are both listed, and expertise names where the proficiency came from too. Characters made before this was added, and anything you switch by hand in Build / Stats, say "not recorded" instead of a guess. Hover an armor, weapon or tool in **Proficiencies & Languages** to see its source the same way. Hovering an action's Use button shows where its attack bonus, save DC and flat damage come from (magic bonus, not-proficient weapons, exhaustion). The same goes for your hit point maximum (click the max number: hit dice, CON, Tough, and any amount you rolled or typed in), caster level (spell slots), the prepared-spells limit and carrying capacity; hovering a class resource name tells you where its maximum comes from. Settings > "Show where my roll bonuses come from to" adds a line under your roll cards ("+7 = DEX 4, Proficiency bonus +3") for you, the DM and/or other players; it is off for everyone by default and is saved in this browser.
 
 ### Rests and hit dice
+
+The rest buttons sit under your hit points in every layout, in Unified Command on the Play Sheet and in the Tactical VTT view. The lines under them say what a rest would give back.
 
 - **Short Rest** opens a dialog to spend hit dice: choose how many, it rolls them and adds your Constitution modifier. Pact Magic slots return on a short rest.
 - **Spend Hit Die** is the quick single-die version.
@@ -375,6 +377,7 @@ The drawer holds the active encounter: **+ New**, duplicate, delete, an encounte
 - **Automatic hits:** Magic Missile and the Wand of Magic Missiles have no attack roll and no save. Target one or more creatures and use them: the darts are dealt one at a time to the targets in the order you picked them (three darts on two targets = two and one), each dart rolled on its own. A target whose Shield spell is up takes nothing from Magic Missile.
 - **Target's conditions:** an attack on a Blinded, Paralyzed, Petrified, Restrained, Stunned or Unconscious target has advantage, on an Invisible one disadvantage; Prone gives advantage from within 5 ft and disadvantage from further away. A hit from within 5 ft on a Paralyzed or Unconscious target (a character at 0 HP too) is a critical hit. The roll card names the reason.
 - **Conditions from spells and hits:** whoever fails the save gets the condition (Hold Person: Paralyzed), on the token and on the sheet. It shows in Active Effects with its timer. At the end of each of their turns the repeat save is rolled for them when you press Next Turn, and a success ends it; losing concentration, the timer running out, or taking the condition off by hand ends it too. Immune monsters are left alone, and Magic Resistance counts. A second failed save does what the text says (a cockatrice's Restrained becomes Petrified), Flesh to Stone counts three passed or failed saves, and "fails by 5 or more" adds its extra condition.
+- **Still by hand:** wounds that keep costing hit points each turn, curses, creature types that are better or worse at a save (constructs against Shatter), and Flesh to Stone becoming permanent after a full minute.
 - **Creature types:** a spell or attack that works only on some creatures leaves the others alone (Hold Person: humanoids; a ghoul's claws do not paralyze elves or undead). When nobody you picked can be affected, nothing is spent; at a Live Table the DM's app decides, so the slot is spent there. A monster whose type the app does not know is always affected.
 - **Shooting with an enemy beside you:** a ranged attack has disadvantage while an enemy who can act stands within 5 ft of the shooter.
 - **Death save reminder:** when the turn of a character at 0 HP starts, the app says so. **XP:** when the last monster goes down, the console shows the XP and each character's share.
@@ -637,15 +640,15 @@ More ▾ > **Print…** (also Settings > Print & data export, the Spellbook's **
 
 **Artificer has no spells.** The Artificer is not in the SRD, so its spell list is empty until you add it as content.
 
-**An approved fix did not change my character's item.** Items already on a sheet keep the values they had when added; add the item again to get the fixed version.
+**An approved fix did not change my character's item.** Items already on a sheet keep the values they had when added. The inventory shows **Update available** on such an item; press it, or **Update all**, to take the fixed version (section 3, Inventory).
 
 **A pack did not sync for a player ("needs access").** The repo is private or does not exist. The player needs repository access or a GitHub token in Settings; they can press Retry in the Packs tab.
 
 **Packs or Free5e sync fails.** They read from GitHub, so they need a connection and are subject to GitHub's request limits; adding a token raises the limit. A missing `campaign-pack.json` on a repo is treated as "no pack" and remembered for 7 days.
 
-**Live Table over WebRTC will not connect.** Make sure the whole code was pasted (they are long), do the steps in order (invite, reply, then link), and that both people have internet. Strict networks can block direct connections, and there is no relay. For testing on one computer use the Same computer tab.
+**Live Table over WebRTC will not connect.** Make sure the whole code was pasted (they are long), do the steps in order (invite, reply, then link), and that both people have internet. Strict networks can block direct connections; a TURN relay server you add yourself gets around that (section 8). For testing on one computer use the Same computer tab.
 
-**Players do not see the encounter.** The host needs to press **Push Encounter** in the Live Table dialog after connecting.
+**Players do not see the encounter.** A player gets the table's state when they join. If something is missing, the DM presses **Push Encounter** or **Resync everyone** in the Live Table dialog, or the player presses **Resync**.
 
 **The dev console shows live-reload socket errors.** When using the dev server in the in-app browser pane, the page may be opened as `localhost` while the server listens on 127.0.0.1; open `http://127.0.0.1:5198` instead.
 

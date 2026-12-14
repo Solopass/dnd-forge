@@ -1,5 +1,5 @@
 import { HAND_MADE_SOURCE, SRD_PASSIVE_MODIFIERS, srdFeatData } from './srd-feat-data';
-import { CompendiumEntity, MonsterStatMeta } from '../types/compendium';
+import { CompendiumEntity, HitSave, MonsterStatMeta } from '../types/compendium';
 import type { ContentPack } from './srd-packs';
 import { AbilityKey } from '../types/core';
 import { srdWeightFor } from './srd-weights';
@@ -148,6 +148,7 @@ function monster(
     damageFormula?: string;
     damageType?: string;
     saveAbility?: AbilityKey;
+    hitSave?: HitSave;
   }>,
   notes: string,
   meta?: Partial<Omit<MonsterStatMeta, 'ac' | 'hp' | 'dexModifier' | 'cr'>>
@@ -168,6 +169,7 @@ function monster(
       saveAbility: a.saveAbility,
       damageFormula: a.damageFormula,
       damageType: a.damageType,
+      ...(a.hitSave ? { hitSave: a.hitSave } : {}),
     })),
     monsterMeta: withDefenses(id, {
       ac,
@@ -348,7 +350,7 @@ export const SRD_EXPANSION_PACKS: ContentPack[] = [
         { name: 'Slam', type: 'attack', bonusOrDc: '+4', damageFormula: '1d6+2', damageType: 'bludgeoning' },
       ], 'Multiattack (2 Slams). Antimagic Susceptibility.', { immunities: ['poison', 'psychic'], senses: 'Blindsight 60 ft' }),
       monster('srd-mob-imp', 'Imp', 13, 10, 3, '1', [
-        { name: 'Sting', type: 'attack', bonusOrDc: '+5', damageFormula: '1d4+3+3d6', damageType: 'piercing + poison' },
+        { name: 'Sting', type: 'attack', bonusOrDc: '+5', damageFormula: '1d4+3', damageType: 'piercing', hitSave: { ability: 'con', dc: 11, damageFormula: '3d6', damageType: 'poison', onSuccess: 'half' } },
       ], 'Devil Sight, Magic Resistance, Shapechanger, Invisibility.', { size: 'tiny', speeds: '20 ft, Fly 40 ft', immunities: ['fire', 'poison'] }),
       monster('srd-mob-specter', 'Specter', 12, 22, 2, '1', [
         { name: 'Life Drain', type: 'attack', bonusOrDc: '+4', damageFormula: '3d6', damageType: 'necrotic' },
@@ -381,7 +383,7 @@ export const SRD_EXPANSION_PACKS: ContentPack[] = [
       ], 'Incorporeal Movement, Sunlight Sensitivity.', { speeds: '0 ft, Fly 60 ft (hover)', immunities: ['necrotic', 'poison'] }),
       monster('srd-mob-wyvern', 'Wyvern', 13, 110, 0, '6', [
         { name: 'Bite', type: 'attack', bonusOrDc: '+7', damageFormula: '2d6+4', damageType: 'piercing' },
-        { name: 'Stinger', type: 'attack', bonusOrDc: '+7', damageFormula: '2d6+4+7d6', damageType: 'piercing + poison' },
+        { name: 'Stinger', type: 'attack', bonusOrDc: '+7', damageFormula: '2d6+4', damageType: 'piercing', hitSave: { ability: 'con', dc: 15, damageFormula: '7d6', damageType: 'poison', onSuccess: 'half' } },
       ], 'Multiattack (Bite + Stinger; CON save DC 15 half poison).', { size: 'large', speeds: '20 ft, Fly 80 ft' }),
       monster('srd-mob-hydra', 'Hydra', 15, 172, 1, '8', [
         { name: 'Bite', type: 'attack', bonusOrDc: '+8', damageFormula: '1d10+5', damageType: 'piercing' },

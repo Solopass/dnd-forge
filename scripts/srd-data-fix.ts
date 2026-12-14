@@ -1,6 +1,6 @@
 /**
  * Fixes the built-in SRD JSON (`src/custom-content/items/srd-*-equipment.json`, `spells/srd-*-spells.json`, `features/srd-*-features.json`, `monsters/srd-*-monsters.json`):
- * monster attack damage in every type the attack's text says a hit always deals,
+ * monster attack damage in every type the attack's text says a hit always deals, and the extra damage a hit forces a save against,
  * feat data (type, prerequisite, repeatable) from `SRD_FEAT_DATA`, riders (class buttons) on Rage, Sneak Attack, Divine Smite (2014), Bless, Hex and Hunter's Mark,
  * weapon and armor data from the SRD tables, shields (also magic shields) as shields, spell activity types from the text, and the spell fields the text states
  * (damage type, cantrip scaling, heal modifier, upcast dice). Idempotent: a second run changes nothing.
@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CompendiumEntity } from '../src/types/compendium';
 import { detectFormat, serializeJson } from '../src/engine/pack-patch';
-import { fixAutoHit, fixEquipment, fixFeats, fixMagicItems, fixMonsterDamage, fixPassiveModifiers, fixRiders, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
+import { fixAutoHit, fixEquipment, fixFeats, fixHitSaves, fixMagicItems, fixMonsterDamage, fixPassiveModifiers, fixRiders, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
 
 type Fixer = (e: CompendiumEntity[]) => { entities: CompendiumEntity[]; report: SrdFixReport };
 /** Runs the fixers one after the other and adds up their reports. */
@@ -42,8 +42,8 @@ const FILES: Array<{ path: string; fix: Fixer }> = [
   { path: 'src/custom-content/features/srd-2024-traits.json', fix: fixPassiveModifiers },
   { path: 'src/custom-content/features/srd-2014-features.json', fix: fixRiders },
   { path: 'src/custom-content/features/srd-2024-features.json', fix: fixRiders },
-  { path: 'src/custom-content/monsters/srd-2014-monsters.json', fix: fixMonsterDamage },
-  { path: 'src/custom-content/monsters/srd-2024-monsters.json', fix: fixMonsterDamage },
+  { path: 'src/custom-content/monsters/srd-2014-monsters.json', fix: chain(fixMonsterDamage, fixHitSaves) },
+  { path: 'src/custom-content/monsters/srd-2024-monsters.json', fix: chain(fixMonsterDamage, fixHitSaves) },
 ];
 
 const totals: Record<string, number> = {};

@@ -6,8 +6,9 @@
  * spell's own text; what is not cleanly parseable is returned in `unparsed` and left untouched.
  * Weapon and armor values come from `srd-weapon-table.ts` / `srd-armor-table.ts` (SRD 5.1 / 5.2, CC-BY 4.0).
  */
+import { cleanHitSave } from './hit-save';
 import { SRD_AUTO_HIT_IDS } from './auto-hit';
-import type { Activity, CompendiumEntity } from '../types/compendium';
+import type { Activity, CompendiumEntity, HitSave } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { DAMAGE_TYPES } from './content-vocabulary';
 import { RIDER_CATEGORIES, builtinRiderFor } from './class-riders';
@@ -596,3 +597,59 @@ export function fixMonsterDamage(entities: readonly CompendiumEntity[]): { entit
   });
   return { entities: out, report };
 }
+
+// ---------------------------------------------------------------------------
+// Monster attacks: extra damage the hit forces a save against
+
+const HIT_SAVE = new RegExp(
+  String.raw`\btarget must (?:make(?: on)? a DC (\d+) (\w+) saving throw, taking|succeed on a DC (\d+) (\w+) saving throw or take) \d+\s*\((\d*d\d+(?:\s*[+\-–−]\s*\d+)?)\) (${DAMAGE_TYPES.join('|')}) damage(?: on a failed save)?(,? or half as much damage on a successful one)?`,
+  'i'
+);
+
+/**
+ * The save an attack's "Hit:" text forces at once, for damage. Damage over time, disease, lower maximum hit points and
+ * conditions are not damage of the hit and give null.
+ */
+export function parseHitSave(text: string): HitSave | null {
+  const at = text.indexOf('Hit:');
+  const m = at < 0 ? null : HIT_SAVE.exec(text.slice(at));
+  if (!m) return null;
+  const cleaned = cleanHitSave({
+    ability: m[2] ?? m[4],
+    dc: m[1] ?? m[3],
+    damageFormula: m[5]!.replace(/[–−]/g, '-'),
+    damageType: m[6],
+    onSuccess: m[7] ? 'half' : 'none',
+  });
+  return 'value' in cleaned ? cleaned.value : null;
+}
+
+/** A save in the hit text with dice or a lower maximum behind it: something a reader may expect to be rolled. */
+const SAVE_WITH_MORE = /saving throw[\s\S]*(?:\(\d*d\d+|hit point maximum)|Saving Throw: DC[\s\S]*(?:\(\d*d\d+|Hit Point maximum)/;
+
+/** Fills `hitSave` on monster attacks from their own text. Idempotent; a field already there is left as it is. */
+export function fixHitSaves(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    if (e.category !== 'monster') return e;
+    let changed = false;
+    const activities = (e.activities ?? []).map((a) => {
+      if (a.type !== 'attack' || !a.description) return a;
+      const found = parseHitSave(a.description);
+      if (!found) {
+        const at = a.description.indexOf('Hit:');
+        if (at >= 0 && SAVE_WITH_MORE.test(a.description.slice(at))) {
+          report.unparsed.push({ id: e.id, code: 'hit-save-not-filled', reason: `"${a.name}": a later turn, disease or maximum hit points, not damage of the hit` });
+        }
+        return a;
+      }
+      if (a.hitSave) return a;
+      changed = true;
+      bump(report, 'monster attack hit saves filled');
+      return { ...a, hitSave: found };
+    });
+    return changed ? { ...e, activities } : e;
+  });
+  return { entities: out, report };
+}
+

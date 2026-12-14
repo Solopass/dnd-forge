@@ -2180,7 +2180,14 @@
         "attackBonusFormula": "6",
         "damageFormula": "1d6+3",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 6 (1d6 + 3) piercing damage, and the target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 6 (1d6 + 3) piercing damage, and the target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 15,
+          "damageFormula": "7d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       },
       {
         "id": "act-srd14-mob-assassin-2",
@@ -2190,7 +2197,14 @@
         "attackBonusFormula": "6",
         "damageFormula": "1d8+3",
         "damageType": "piercing",
-        "description": "Ranged Weapon Attack: +6 to hit, range 80/320 ft., one target. Hit: 7 (1d8 + 3) piercing damage, and the target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Ranged Weapon Attack: +6 to hit, range 80/320 ft., one target. Hit: 7 (1d8 + 3) piercing damage, and the target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 15,
+          "damageFormula": "7d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -6599,7 +6613,14 @@
         "attackBonusFormula": "4",
         "damageFormula": "1d4+2",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 4 (1d4 + 2) piercing damage, and the target must succeed on a DC 11 Constitution saving throw or take 10 (3d6) poison damage. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 4 (1d4 + 2) piercing damage, and the target must succeed on a DC 11 Constitution saving throw or take 10 (3d6) poison damage. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 11,
+          "damageFormula": "3d6",
+          "damageType": "poison",
+          "onSuccess": "none"
+        }
       }
     ],
     "monsterMeta": {
@@ -7157,7 +7178,14 @@
         "attackBonusFormula": "6",
         "damageFormula": "1d4+4",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +6 to hit, reach 10 ft., one target. Hit: 6 (1d4 + 4) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +6 to hit, reach 10 ft., one target. Hit: 6 (1d4 + 4) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 11,
+          "damageFormula": "3d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -7287,7 +7315,14 @@
         "attackBonusFormula": "4",
         "damageFormula": "1d10+2",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 7 (1d10 + 2) piercing damage, and the target must make a DC 12 Constitution saving throw, taking 22 (4d10) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 7 (1d10 + 2) piercing damage, and the target must make a DC 12 Constitution saving throw, taking 22 (4d10) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 12,
+          "damageFormula": "4d10",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -7400,7 +7435,14 @@
         "attackBonusFormula": "5",
         "damageFormula": "1d8+3",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one creature. Hit: 7 (1d8 + 3) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 9 (2d8) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way."
+        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one creature. Hit: 7 (1d8 + 3) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 9 (2d8) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 11,
+          "damageFormula": "2d8",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       },
       {
         "id": "act-srd14-mob-giant-spider-1",
@@ -7550,7 +7592,14 @@
         "attackBonusFormula": "4",
         "damageFormula": "1d6+2",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 5 (1d6 + 2) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 5 (1d6 + 2) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 11,
+          "damageFormula": "3d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -7623,7 +7672,14 @@
         "attackBonusFormula": "3",
         "damageFormula": "1d6+1",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +3 to hit, reach 5 ft., one creature. Hit: 4 (1d6 + 1) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 7 (2d6) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way."
+        "description": "Melee Weapon Attack: +3 to hit, reach 5 ft., one creature. Hit: 4 (1d6 + 1) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 7 (2d6) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 11,
+          "damageFormula": "2d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -8422,7 +8478,14 @@
         "attackBonusFormula": "8",
         "damageFormula": "1d8+4",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +8 to hit, reach 10 ft., one creature. Hit: 8 (1d8 + 4) piercing damage, and the target must make a DC 15 Constitution saving throw, taking 45 (10d8) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +8 to hit, reach 10 ft., one creature. Hit: 8 (1d8 + 4) piercing damage, and the target must make a DC 15 Constitution saving throw, taking 45 (10d8) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 15,
+          "damageFormula": "10d8",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       },
       {
         "id": "act-srd14-mob-guardian-naga-1",
@@ -8432,7 +8495,14 @@
         "attackBonusFormula": "8",
         "description": "Ranged Weapon Attack: +8 to hit, range 15/30 ft., one creature. Hit: The target must make a DC 15 Constitution saving throw, taking 45 (10d8) poison damage on a failed save, or half as much damage on a successful one.",
         "saveDcFormula": "15",
-        "saveAbility": "con"
+        "saveAbility": "con",
+        "hitSave": {
+          "ability": "con",
+          "dc": 15,
+          "damageFormula": "10d8",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -9338,7 +9408,14 @@
         "attackBonusFormula": "5",
         "damageFormula": "1d4+3",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) piercing damage, and the target must make on a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) piercing damage, and the target must make on a DC 11 Constitution saving throw, taking 10 (3d6) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 11,
+          "damageFormula": "3d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       },
       {
         "id": "act-srd14-mob-imp-1",
@@ -11697,7 +11774,14 @@
         "attackBonusFormula": "4",
         "damageFormula": "1d10+2",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 7 (1d10 + 2) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 18 (4d8) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 7 (1d10 + 2) piercing damage, and the target must make a DC 11 Constitution saving throw, taking 18 (4d8) poison damage on a failed save, or half as much damage on a successful one. If the poison damage reduces the target to 0 hit points, the target is stable but poisoned for 1 hour, even after regaining hit points, and is paralyzed while poisoned in this way.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 11,
+          "damageFormula": "4d8",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -11917,7 +12001,14 @@
         "attackBonusFormula": "5",
         "damageFormula": "1",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 1 piercing damage, and the target must make a DC 10 Constitution saving throw, taking 5 (2d4) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 1 piercing damage, and the target must make a DC 10 Constitution saving throw, taking 5 (2d4) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 10,
+          "damageFormula": "2d4",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -12148,7 +12239,14 @@
         "attackBonusFormula": "9",
         "damageFormula": "3d6+9",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +9 to hit, reach 10 ft., one creature. Hit: 19 (3d6 + 9) piercing damage, and the target must make a DC 19 Constitution saving throw, taking 42 (12d6) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +9 to hit, reach 10 ft., one creature. Hit: 19 (3d6 + 9) piercing damage, and the target must make a DC 19 Constitution saving throw, taking 42 (12d6) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 19,
+          "damageFormula": "12d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -12186,7 +12284,14 @@
         "attackBonusFormula": "4",
         "damageFormula": "1d4+3",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) piercing damage, and the target must succeed on a DC 10 Constitution saving throw or take 5 (2d4) poison damage and become poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 5 (1d4 + 3) piercing damage, and the target must succeed on a DC 10 Constitution saving throw or take 5 (2d4) poison damage and become poisoned for 1 minute. The target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 10,
+          "damageFormula": "2d4",
+          "damageType": "poison",
+          "onSuccess": "none"
+        }
       },
       {
         "id": "act-srd14-mob-quasit-1",
@@ -13061,7 +13166,14 @@
         "attackBonusFormula": "2",
         "damageFormula": "1",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +2 to hit, reach 5 ft., one creature. Hit: 1 piercing damage, and the target must make a DC 9 Constitution saving throw, taking 4 (1d8) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +2 to hit, reach 5 ft., one creature. Hit: 1 piercing damage, and the target must make a DC 9 Constitution saving throw, taking 4 (1d8) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 9,
+          "damageFormula": "1d8",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -13638,7 +13750,14 @@
         "attackBonusFormula": "4",
         "damageFormula": "1",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 1 piercing damage, and the target must succeed on a DC 9 Constitution saving throw or take 2 (1d4) poison damage."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one creature. Hit: 1 piercing damage, and the target must succeed on a DC 9 Constitution saving throw or take 2 (1d4) poison damage.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 9,
+          "damageFormula": "1d4",
+          "damageType": "poison",
+          "onSuccess": "none"
+        }
       }
     ],
     "monsterMeta": {
@@ -13678,7 +13797,14 @@
         "attackBonusFormula": "7",
         "damageFormula": "1d6+4",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one creature. Hit: 7 (1d6 + 4) piercing damage, and the target must make a DC 13 Constitution saving throw, taking 31 (7d8) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one creature. Hit: 7 (1d6 + 4) piercing damage, and the target must make a DC 13 Constitution saving throw, taking 31 (7d8) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 13,
+          "damageFormula": "7d8",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -14351,7 +14477,14 @@
         "attackBonusFormula": "6",
         "damageFormula": "2d6",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +6 to hit, reach 0 ft., one creature in the swarm's space. Hit: 7 (2d6) piercing damage, or 3 (1d6) piercing damage if the swarm has half of its hit points or fewer. The target must make a DC 10 Constitution saving throw, taking 14 (4d6) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +6 to hit, reach 0 ft., one creature in the swarm's space. Hit: 7 (2d6) piercing damage, or 3 (1d6) piercing damage if the swarm has half of its hit points or fewer. The target must make a DC 10 Constitution saving throw, taking 14 (4d6) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 10,
+          "damageFormula": "4d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {
@@ -17001,7 +17134,14 @@
         "attackBonusFormula": "7",
         "damageFormula": "2d6+4",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one creature. Hit: 11 (2d6 + 4) piercing damage. The target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one."
+        "description": "Melee Weapon Attack: +7 to hit, reach 10 ft., one creature. Hit: 11 (2d6 + 4) piercing damage. The target must make a DC 15 Constitution saving throw, taking 24 (7d6) poison damage on a failed save, or half as much damage on a successful one.",
+        "hitSave": {
+          "ability": "con",
+          "dc": 15,
+          "damageFormula": "7d6",
+          "damageType": "poison",
+          "onSuccess": "half"
+        }
       }
     ],
     "monsterMeta": {

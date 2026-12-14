@@ -1,7 +1,7 @@
 import { SRD_AUTO_HIT_IDS } from './auto-hit';
 import { builtinRiderFor } from './class-riders';
 import { WildShapeForm } from '../types/character';
-import { AcFormulaRule, CompendiumEntity, CreatureSize, MonsterStatMeta, PassiveModifierRule } from '../types/compendium';
+import { AcFormulaRule, CompendiumEntity, CreatureSize, HitSave, MonsterStatMeta, PassiveModifierRule } from '../types/compendium';
 import { AbilityKey, ActionEconomy, Ruleset } from '../types/core';
 import { SRD_EXPANSION_PACKS } from './srd-expansion';
 import { CUSTOM_REPO_CONTENT_PACK } from './custom-content-loader';
@@ -237,6 +237,7 @@ function makeMonster(
     saveAbility?: AbilityKey;
     damageFormula: string;
     damageType: string;
+    hitSave?: HitSave;
   }>,
   notes: string,
   extraMeta?: Partial<MonsterStatMeta>
@@ -287,6 +288,7 @@ function makeMonster(
       saveDcFormula: atk.type === 'save' ? atk.bonusOrDc : undefined,
       damageFormula: atk.damageFormula,
       damageType: atk.damageType,
+      ...(atk.hitSave ? { hitSave: atk.hitSave } : {}),
     })),
     entries: [notes],
   };
@@ -1203,7 +1205,7 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
         { name: 'Claws', type: 'attack', bonusOrDc: '+6', damageFormula: '2d6+4', damageType: 'slashing' },
       ], 'Speed 40 ft, Climb 30 ft. Multiattack (1 Bite, 1 Claws). Keen Smell.', { size: 'large', speeds: '40 ft, Climb 30 ft' }),
       makeMonster('srd-beast-giant-spider', 'Giant Spider', 14, 26, 3, '1', [
-        { name: 'Bite', type: 'attack', bonusOrDc: '+5', damageFormula: '1d8+3+2d8', damageType: 'piercing + poison' },
+        { name: 'Bite', type: 'attack', bonusOrDc: '+5', damageFormula: '1d8+3', damageType: 'piercing', hitSave: { ability: 'con', dc: 11, damageFormula: '2d8', damageType: 'poison', onSuccess: 'half' } },
         { name: 'Web (Recharge 5-6)', type: 'attack', bonusOrDc: '+5', damageFormula: '0', damageType: 'restrained' },
       ], 'Speed 30 ft, Climb 30 ft. Spider Climb, Web Sense.', { size: 'large', speeds: '30 ft, Climb 30 ft' }),
       makeMonster('srd-beast-giant-eagle', 'Giant Eagle', 13, 26, 3, '1', [

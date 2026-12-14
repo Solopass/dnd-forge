@@ -69,7 +69,7 @@ export function resolveConditionRollMode(
       }
       if (
         (saveAbility === 'str' || saveAbility === 'dex') &&
-        (c === 'paralyzed' || c === 'stunned' || c === 'unconscious')
+        (c === 'paralyzed' || c === 'petrified' || c === 'stunned' || c === 'unconscious')
       ) {
         autoFail = true;
         reasons.push(`AUTO-FAIL: ${raw}`);

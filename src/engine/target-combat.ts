@@ -2,7 +2,9 @@ import { Activity, HitSave } from '../types/compendium';
 import { CombatantNode } from '../types/combat';
 import { AbilityKey, RollMode, WeaponMastery } from '../types/core';
 import { splitAutoHit } from './auto-hit';
+import { resolveConditionRollMode } from './conditions';
 import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
+import { explainRollMode } from './roll-reasons';
 
 export interface TargetAttackOutcome {
   targetId: string;
@@ -24,10 +26,33 @@ export interface TargetAttackOutcome {
   hitSave?: HitSaveOutcome;
 }
 
+/** How a target's own conditions bear on one saving throw. The roller's hand switch never counts here. */
+export interface TargetSaveState {
+  mode: RollMode;
+  autoFail: boolean;
+  /** Why, for the card ("Disadvantage: Restrained", "Automatic failure: Paralyzed"). */
+  notes: string[];
+}
+
+export function targetSaveState(conditions: readonly string[], ability: AbilityKey | undefined): TargetSaveState {
+  if (!ability) return { mode: 'normal', autoFail: false, notes: [] };
+  const r = resolveConditionRollMode([...conditions], 'save', ability);
+  if (r.autoFail) {
+    const causes = r.reasons.filter((x) => x.startsWith('AUTO-FAIL: ')).map((x) => x.slice('AUTO-FAIL: '.length));
+    return { mode: r.mode, autoFail: true, notes: [`Automatic failure: ${[...new Set(causes)].join(', ')}`] };
+  }
+  return { mode: r.mode, autoFail: false, notes: explainRollMode(r.sources, r.mode) };
+}
+
 export interface HitSaveOutcome {
   ability: AbilityKey;
   dc: number;
+  /** The save total; 0 when the save failed automatically (no die was rolled). */
   roll: number;
+  /** Set when a condition made the save fail without a roll. */
+  autoFail?: boolean;
+  /** Why the save was not a plain one. */
+  notes?: string[];
   passed: boolean;
   damageType: string;
   appliedDamage: number;
@@ -47,6 +72,12 @@ export interface TargetSaveOutcome {
   nextHp: number;
   tempRemaining: number;
   concentrationDc: number | null;
+  /** Set when a condition made the save fail without a roll (`saveRoll` is then 0). */
+  autoFail?: boolean;
+  /** Set when the save was rolled with advantage or disadvantage. */
+  saveMode?: RollMode;
+  /** Why the save was not a plain one. */
+  saveNotes?: string[];
 }
 
 /** Damage defences: a monster's stat block, or a character's own sheet. */
@@ -198,7 +229,9 @@ export function resolveTargetAttack(
   /** A character's own defences (from their sheet); left out, the token's stat block counts. */
   defenses?: Defenses,
   /** A character's own bonus to the save a hit forces (from their sheet); undefined keeps the token's numbers. */
-  hitSaveBonus?: number
+  hitSaveBonus?: number,
+  /** The target's conditions for the save a hit forces; a character's sheet may know more than the token. */
+  targetConditions: readonly string[] = target.conditions
 ): TargetAttackOutcome {
   const computedAtk =
     'computedAttackBonus' in activity && typeof activity.computedAttackBonus === 'number'
@@ -247,7 +280,7 @@ export function resolveTargetAttack(
   // The save a hit forces is part of the same hit: one HP change and one concentration check for both.
   let hitSave: HitSaveOutcome | undefined;
   if (hit && activity.hitSave) {
-    const forced = resolveHitSave(activity.hitSave, target, diceRoller, defenses, hitSaveBonus);
+    const forced = resolveHitSave(activity.hitSave, target, diceRoller, defenses, hitSaveBonus, targetConditions);
     hitSave = forced.outcome;
     rawDamage += forced.rawDamage;
     appliedDamage += forced.outcome.appliedDamage;
@@ -285,11 +318,13 @@ function resolveHitSave(
   target: CombatantNode,
   diceRoller: (expr: string, mode: RollMode) => { total: number },
   defenses: Defenses | undefined,
-  ownBonus: number | undefined
+  ownBonus: number | undefined,
+  conditions: readonly string[]
 ): { rawDamage: number; outcome: HitSaveOutcome } {
   const bonus = ownBonus ?? resolveTargetSaveModifier(target, save.ability);
-  const roll = diceRoller(`1d20${bonus >= 0 ? '+' : ''}${bonus}`, 'normal').total;
-  const passed = roll >= save.dc;
+  const state = targetSaveState(conditions, save.ability);
+  const roll = state.autoFail ? 0 : diceRoller(`1d20${bonus >= 0 ? '+' : ''}${bonus}`, state.mode).total;
+  const passed = !state.autoFail && roll >= save.dc;
   const rolled = Math.max(0, diceRoller(save.damageFormula, 'normal').total);
   const rawDamage = !passed ? rolled : save.onSuccess === 'half' ? Math.floor(rolled / 2) : 0;
   const adjusted = adjustDamageForTargetDefenses(rawDamage, save.damageType, target, defenses);
@@ -300,6 +335,8 @@ function resolveHitSave(
       dc: save.dc,
       roll,
       passed,
+      ...(state.autoFail ? { autoFail: true } : {}),
+      ...(state.notes.length > 0 ? { notes: state.notes } : {}),
       damageType: save.damageType,
       appliedDamage: adjusted.appliedDamage,
       defenseNote: rawDamage > 0 ? adjusted.note : '',
@@ -374,7 +411,8 @@ export function resolveTargetSaves(
   diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression,
   /** A character's own save bonus (from their sheet); undefined keeps the token's numbers. */
   saveBonusOf?: (target: CombatantNode) => number | undefined,
-  defensesOf?: (target: CombatantNode) => Defenses | undefined
+  defensesOf?: (target: CombatantNode) => Defenses | undefined,
+  conditionsOf: (target: CombatantNode) => readonly string[] = (target) => target.conditions
 ): TargetSaveOutcome[] {
   const computedDc =
     'computedSaveDc' in activity && typeof activity.computedSaveDc === 'number'
@@ -394,8 +432,9 @@ export function resolveTargetSaves(
     const ownBonus = activity.saveAbility ? saveBonusOf?.(target) : undefined;
     const saveMod = ownBonus ?? resolveTargetSaveModifier(target, activity.saveAbility);
     const modStr = saveMod >= 0 ? `+${saveMod}` : `${saveMod}`;
-    const saveRoll = diceRoller(`1d20${modStr}`, 'normal').total;
-    const passed = saveRoll >= saveDc;
+    const state = targetSaveState(conditionsOf(target), activity.saveAbility);
+    const saveRoll = state.autoFail ? 0 : diceRoller(`1d20${modStr}`, state.mode).total;
+    const passed = !state.autoFail && saveRoll >= saveDc;
     const noDamageOnSave =
       activity.spellLevel === 0 ||
       /\bno damage\b|\btakes? no\b/i.test(activity.description ?? '');
@@ -421,6 +460,9 @@ export function resolveTargetSaves(
       nextHp: hpRes.nextHp,
       tempRemaining: hpRes.tempRemaining,
       concentrationDc,
+      ...(state.autoFail ? { autoFail: true } : {}),
+      ...(state.mode !== 'normal' ? { saveMode: state.mode } : {}),
+      ...(state.notes.length > 0 ? { saveNotes: state.notes } : {}),
     };
   });
 }

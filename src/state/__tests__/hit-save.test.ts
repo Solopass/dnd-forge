@@ -79,3 +79,30 @@ describe('a hit that forces a save', () => {
     expect(texts.some((t) => t.includes('On a hit, CON save DC 40: 12 poison (12) on a fail, 6 on a success'))).toBe(true);
   });
 });
+
+describe('a target\'s conditions on forced saves', () => {
+  const BLAST: Activity = { id: 'blast', name: 'Blast', type: 'save', actionEconomy: 'action', saveAbility: 'dex', saveDcFormula: '5', damageFormula: '20', damageType: 'fire' };
+
+  it('fails a paralyzed character automatically and names it, whatever the DM switch says', async () => {
+    const { h, mate, goblin } = await table();
+    act(() => h.result.current.toggleCombatantCondition(mate, 'Paralyzed'));
+    act(() => h.result.current.setRollMode('advantage'));
+    await act(async () => h.result.current.targetSaveCombatants('Trap', [mate, goblin], BLAST));
+    expect(node(h, mate).hp.current).toBe(80);
+    const texts = logTexts(h);
+    expect(texts.some((t) => t.includes('Mate') && t.includes('[Automatic failure: Paralyzed]') && t.includes('for 20 dmg'))).toBe(true);
+    // the goblin is not paralyzed and the DM's switch does not reach its save: one d20, mid roll
+    expect(texts.some((t) => t.includes('Goblin') && t.includes('Blast') && t.includes('PASS'))).toBe(true);
+    const card = h.result.current.consoleLines.find((l) => l.card?.label === 'Mate: Blast save')!.card!;
+    expect(card.notes).toEqual(['Automatic failure: Paralyzed', 'DC 5: failed']);
+  });
+
+  it('uses a condition that is only on the saved sheet', async () => {
+    const { h, mate, goblin } = await table();
+    await act(async () => h.result.current.switchCharacter(mate));
+    act(() => h.result.current.toggleCondition('Restrained'));
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, { ...BITE, hitSave: { ...BITE.hitSave!, ability: 'dex' } }, [mate]));
+    const card = h.result.current.consoleLines.find((l) => l.card?.label.endsWith('Bite'))!.card!;
+    expect(card.notes?.some((n) => n === 'Disadvantage: Restrained')).toBe(true);
+  });
+});

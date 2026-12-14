@@ -6,7 +6,7 @@ import type { LogVisibility } from '../../engine/game-log';
 import type { CombatantNode } from '../../types/combat';
 import { useCallback } from 'react';
 import { CombatEncounterState } from '../../types/combat';
-import { resolveTargetAttack, resolveTargetSaves, type TargetAttackOutcome } from '../../engine/target-combat';
+import { resolveTargetAttack, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
 import { rollCardFromResult, type RollCard } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
@@ -36,7 +36,8 @@ function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activity
   const save = o.hitSave;
   if (save) {
     const ability = save.ability.toUpperCase();
-    notes.push(`${ability} save ${save.roll} vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}, ${save.appliedDamage} ${save.damageType}`);
+    notes.push(...(save.notes ?? []));
+    notes.push(`${ability} save ${save.autoFail ? '' : `${save.roll} `}vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}, ${save.appliedDamage} ${save.damageType}`);
     if (save.defenseNote) notes.push(save.defenseNote);
   }
   const weaponDamage = o.appliedDamage - (save?.appliedDamage ?? 0);
@@ -771,6 +772,26 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [sheetOf, rawChar.id, activeBuffs.rage]
   );
 
+  /** Every condition on a target: the token's, and the sheet's for a character (the two can differ). */
+  const conditionsOf = useCallback(
+    (t: CombatantNode): string[] => {
+      if (t.kind !== 'pc') return t.conditions;
+      const id = t.characterId ?? t.id;
+      const own = (id === rawChar.id ? rawChar : characterList.find((c) => c.id === id))?.conditions ?? [];
+      return [...new Set([...t.conditions, ...own])];
+    },
+    [rawChar, characterList]
+  );
+
+  /** "Exhaustion 2" beside a character's save: the number itself is already in the sheet's save bonus. */
+  const exhaustionNote = useCallback(
+    (t: CombatantNode): string[] => {
+      const level = sheetOf(t)?.exhaustion ?? 0;
+      return level > 0 ? [`Exhaustion ${level}`] : [];
+    },
+    [sheetOf]
+  );
+
   /** A hit on a concentrating creature whose sheet is not open (the open sheet asks in `adjustHp`). One line per hit. */
   const askConcentration = useCallback(
     (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
@@ -888,8 +909,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           opts?.extraAttackBonusExpr ?? '',
           opts?.critThreshold ?? 20,
           defensesOf(t),
-          activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined
+          activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined,
+          conditionsOf(t)
         );
+        if (outcome.hitSave) {
+          const extra = exhaustionNote(t);
+          if (extra.length > 0) outcome.hitSave.notes = [...(outcome.hitSave.notes ?? []), ...extra];
+        }
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
         }
@@ -918,17 +944,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           const conMatch = tNode?.monsterMeta?.saves?.match(/Con\s*([+-]\d+)/i);
           const conBonus = (tNode && sheetOf(tNode)?.abilities.con.save.final) ?? (conMatch?.[1] ? Number.parseInt(conMatch[1], 10) : 0);
           const conSign = conBonus >= 0 ? '+' : '';
-          const saveRoll = evaluateDiceExpression(`1d20${conSign}${conBonus}`, 'normal');
-          if (saveRoll.total < toppleDc) {
+          const state = targetSaveState(tNode ? conditionsOf(tNode) : [], 'con');
+          const reasons = [...state.notes, ...(tNode ? exhaustionNote(tNode) : [])];
+          const why = reasons.length > 0 ? ` [${reasons.join(', ')}]` : '';
+          // no condition fails a CON save today; the branch keeps Topple in step with the other saves
+          const total = state.autoFail ? null : evaluateDiceExpression(`1d20${conSign}${conBonus}`, state.mode).total;
+          if (total === null || total < toppleDc) {
             proneTargets.add(o.targetId);
             appendLog(
-              `Topple: ${o.targetName} CON save ${saveRoll.total} vs DC ${toppleDc} — FAILED (knocked Prone).`,
+              `Topple: ${o.targetName} CON save ${total ?? 'fails'} vs DC ${toppleDc} — FAILED (knocked Prone).${why}`,
               'warn',
               { visibility: vis }
             );
           } else {
             appendLog(
-              `Topple: ${o.targetName} CON save ${saveRoll.total} vs DC ${toppleDc} — resisted.`,
+              `Topple: ${o.targetName} CON save ${total} vs DC ${toppleDc} — resisted.${why}`,
               'info',
               { visibility: vis }
             );
@@ -985,9 +1015,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           const badge = noteStr ? ` [${noteStr}]` : '';
           const save = o.hitSave;
           const saveNote = save
-            ? `, including ${save.appliedDamage} ${save.damageType} (${save.ability.toUpperCase()} save ${save.roll} vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}${save.defenseNote ? `, ${save.defenseNote}` : ''})`
+            ? `, including ${save.appliedDamage} ${save.damageType} (${save.ability.toUpperCase()} save ${save.autoFail ? '' : `${save.roll} `}vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}${save.defenseNote ? `, ${save.defenseNote}` : ''})`
             : '';
-          const hitText = `${attackerName} → ${o.targetName} (${activity.name}): ${o.isCrit ? 'CRIT ' : 'HIT '} (${o.attackTotal}) for ${o.appliedDamage} dmg${badge}${saveNote} (HP -> ${o.nextHp}).`;
+          const hitText = `${attackerName} → ${o.targetName} (${activity.name}): ${o.isCrit ? 'CRIT ' : 'HIT '} (${o.attackTotal}) for ${o.appliedDamage} dmg${badge}${saveNote}${save?.notes?.length ? ` [${save.notes.join(', ')}]` : ''} (HP -> ${o.nextHp}).`;
           appendLog(hitText, o.isCrit ? 'crit' : 'roll', {
             visibility: vis,
             publicText: publicOf(hitText, o.targetId, o.nextHp),
@@ -1008,7 +1038,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, syncSavedPcFromCombatant, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote]
   );
 
   const targetSaveCombatants = useCallback(
@@ -1039,7 +1069,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, targets);
       const ability = activity.saveAbility;
-      const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined), defensesOf);
+      const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined), defensesOf, conditionsOf);
       const hpUpdates = new Map(
         outcomes
           .filter((o) => o.targetId !== rawChar.id)
@@ -1060,11 +1090,26 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
       for (const o of outcomes) {
         const noteStr = o.modifierNote ? ` [${o.modifierNote}]` : '';
-        const saveText = `${attackerName} → ${o.targetName} (${activity.name} DC ${o.saveDc}): Save ${o.saveRoll} (${o.passed ? 'PASS ½' : 'FAIL'}) for ${o.appliedDamage} dmg${noteStr} (HP -> ${o.nextHp}).`;
+        const target = targets.find((t) => t.id === o.targetId);
+        const reasons = [...(o.saveNotes ?? []), ...(target ? exhaustionNote(target) : [])];
+        const why = reasons.length > 0 ? ` [${reasons.join(', ')}]` : '';
+        const saveText = `${attackerName} → ${o.targetName} (${activity.name} DC ${o.saveDc}): ${o.autoFail ? 'Save' : `Save ${o.saveRoll}`} (${o.passed ? 'PASS ½' : 'FAIL'})${why} for ${o.appliedDamage} dmg${noteStr} (HP -> ${o.nextHp}).`;
         appendLog(saveText, o.passed ? 'info' : 'roll', {
           visibility: vis,
           kind: 'roll',
-          publicText: targets.find((t) => t.id === o.targetId)?.kind === 'pc' ? saveText : saveText.replace(` (HP -> ${o.nextHp})`, ''),
+          publicText: target?.kind === 'pc' ? saveText : saveText.replace(` (HP -> ${o.nextHp})`, ''),
+          // a card only when something bore on the save: it names what
+          ...(reasons.length > 0
+            ? {
+                card: {
+                  label: `${o.targetName}: ${activity.name} save`,
+                  mode: o.saveMode ?? 'normal',
+                  total: o.saveRoll,
+                  notes: [...reasons, `DC ${o.saveDc}: ${o.passed ? 'passed' : 'failed'}`, ...(o.modifierNote ? [o.modifierNote] : [])],
+                  damage: [{ formula: o.targetName, total: o.appliedDamage, ...(activity.damageType ? { type: activity.damageType } : {}) }],
+                },
+              }
+            : {}),
         });
         if (o.targetId === rawChar.id) {
           adjustHp(-o.appliedDamage);
@@ -1080,7 +1125,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, sheetOf, defensesOf]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, syncSavedPcFromCombatant, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote]
   );
 
   /** Magic Missile and the like: no attack roll, no save, no effect left behind. */

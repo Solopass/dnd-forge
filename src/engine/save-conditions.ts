@@ -4,8 +4,9 @@
  * anything it is not sure of stays text for the DM. Pure.
  */
 import type { AbilityKey } from '../types/core';
-import type { Activity, Inflicts } from '../types/compendium';
+import type { Activity, Affects, Inflicts, LaterCondition } from '../types/compendium';
 import type { CreatureSize } from '../types/compendium';
+import { affectsFromText } from './creature-types';
 
 /** Conditions a save can put on someone (Exhaustion has levels and Invisible helps its owner: neither is one). */
 export const INFLICTABLE_CONDITIONS = ['Blinded', 'Charmed', 'Deafened', 'Frightened', 'Grappled', 'Incapacitated', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'] as const;
@@ -19,7 +20,7 @@ const PUTS = new RegExp(
   `\\b(?:be|is|are|become|becomes|becoming|fall|falls|knocked|lands|magically)(?: (?:also|then|magically|knocked|either|instead))* (${NAMES})\\b(?:(,| and| or)(?: is| be| becomes| falls?| knocked)? (${NAMES})\\b)?`,
   'gi'
 );
-const HAS = new RegExp(`\\b(?:has|have|having|gains?|with) the (${NAMES})(?:(,| and| or) (${NAMES}))?(?: and (${NAMES}))? conditions?\\b`, 'gi');
+const HAS = new RegExp(`\\b(?:has|have|having|gains?|with|subjected to) the (${NAMES})(?:(,| and| or) (${NAMES}))?(?: and (${NAMES}))? conditions?\\b`, 'gi');
 
 function conditionsIn(clause: string): string[] {
   const out: string[] = [];
@@ -138,15 +139,66 @@ export function inflictsFromText(text: string, kind: 'save' | 'attack', ctx: Inf
   const counted = /\b(?:three times|three successes|three of these|three saves)\b/i.test(clean);
   const time = lasting(found) ?? (ctx.duration && !/instant/i.test(ctx.duration) && roundsIn(ctx.duration) ? { rounds: roundsIn(ctx.duration)! } : undefined);
   const maxSize = kind === 'attack' || /failure:/i.test(clean) ? maxSizeIn(sentences.slice(Math.max(0, at - 1), at + 1).join(' ')) : undefined;
+  const later = thenIn(all);
+  const by5 = by5In(all);
   return {
     conditions,
     ...(save ? { save } : {}),
-    ...(time ?? {}),
-    ...(again && !counted ? { repeat: turnEnd.exec(again)![1]!.toLowerCase() === 'start' ? ('start' as const) : ('end' as const) } : {}),
+    // with a second save to come, that save ends the first stage
+    ...(later.then && time && 'until' in time ? (ctx.duration && roundsIn(ctx.duration) ? { rounds: roundsIn(ctx.duration)! } : {}) : (time ?? {})),
+    ...later,
+    ...(by5 ? { by5 } : {}),
+    ...(later.then ? { repeat: 'end' as const } : again && !counted ? { repeat: turnEnd.exec(again)![1]!.toLowerCase() === 'start' ? ('start' as const) : ('end' as const) } : {}),
     ...(/\b(?:ends|until)\b[^.]*\btakes? (?:any )?damage\b/i.test(sentences.join(' ')) ? { endsOnDamage: true } : {}),
     ...(maxSize ? { maxSize } : {}),
     ...(ctx.concentration ? { concentration: true } : {}),
   };
+}
+
+/** "While Poisoned, the target has the Unconscious condition" and "poisoned for 5 (1d10) minutes and unconscious". */
+function laterConditions(sentences: readonly string[]): LaterCondition | undefined {
+  const own = (sentences[0] ?? '').replace(/\bwhile (?:poisoned|charmed|restrained)\b(?: in this way)?,? ?/gi, '');
+  const conditions = conditionsIn(own.split(/,? instead of\b/i)[0]!);
+  const and = /\band (unconscious|paralyzed|petrified)\b/i.exec(own)?.[1];
+  for (const c of and ? conditionsIn(`is ${and}`) : []) if (!conditions.includes(c)) conditions.push(c);
+  for (const s of sentences.slice(1, 3)) {
+    const more = ALSO.exec(s)?.[1];
+    if (more) for (const c of conditionsIn(more)) if (!conditions.includes(c)) conditions.push(c);
+  }
+  if (conditions.length === 0) return undefined;
+  const text = sentences.join(' ');
+  const rounds = roundsIn(/\bfor (?:up to )?\d+ (?:\([^)]*\) )?(?:round|minute|hour)s?\b/i.exec(text)?.[0].replace(/ \([^)]*\)/, ''));
+  return { conditions, ...(rounds ? { rounds } : {}), ...(/\b(?:ends|until|wakes up if)\b[^.]*\btakes? (?:any )?damage\b/i.test(text) ? { endsOnDamage: true } : {}) };
+}
+
+/** A save failed by 5 or more: what comes on top. */
+function by5In(all: readonly string[]): LaterCondition | undefined {
+  const at = all.findIndex((s) => /\bby 5 or more\b/i.test(s));
+  if (at < 0) return undefined;
+  const first = all[at]!.replace(/^.*?\bby 5 or more\b[:,]? ?/i, '');
+  const rest = all.slice(at + 1, at + 3);
+  const end = rest.findIndex((s) => /^success\b/i.test(s));
+  return laterConditions([first, ...(end >= 0 ? rest.slice(0, end) : rest)]);
+}
+
+/** The second failed save, where that is something new. */
+function thenIn(all: readonly string[]): Pick<Inflicts, 'then' | 'tally'> {
+  const three = all.find((s) => /\bfails its saves three times\b/i.test(s));
+  if (three) {
+    const then = laterConditions([three]);
+    return then ? { then, tally: 3 } : {};
+  }
+  const again = /\b(?:repeats? the sav(?:e|ing throw))\b/i;
+  const nextTurn = /\b(?:at|until) the end of its next turn\b/i;
+  const asks = all.findIndex((s) => again.test(s) && nextTurn.test(s));
+  if (asks < 0) return {};
+  const at = all.findIndex((s, i) => i >= asks && /\bsecond failure:|\bon a failure,|\bfails the second save\b/i.test(s));
+  if (at < 0) return {};
+  const tail = [all[at]!.replace(/^.*?(?:\bsecond failure:|\bon a failure,|\bfails the second save,?) ?/i, ''), ...all.slice(at + 1, at + 2)];
+  const then = laterConditions(tail);
+  const repeat = /\bat the (end|start) of each of its turns\b/i.exec(tail[0]!)?.[1]?.toLowerCase();
+  const minute = roundsIn(/\bafter (\d+ minutes?), it succeeds\b/i.exec(all.slice(at).join(' '))?.[1]);
+  return then ? { then: { ...then, ...(minute ? { rounds: minute } : {}), ...(repeat ? { repeat: repeat as 'end' | 'start' } : {}) } } : {};
 }
 
 const UNTIL = ['end_of_target_turn', 'start_of_target_turn', 'end_of_source_turn', 'start_of_source_turn'] as const;
@@ -168,6 +220,14 @@ export function cleanInflicts(raw: unknown): { value: Inflicts } | { error: stri
     save = { ability, dc };
   }
   const rounds = whole(r.rounds, 1_000_000);
+  const later = (v: unknown): LaterCondition | undefined => {
+    const inner = typeof v === 'object' && v !== null ? cleanInflicts({ conditions: (v as Inflicts).conditions, rounds: (v as Inflicts).rounds, endsOnDamage: (v as Inflicts).endsOnDamage }) : undefined;
+    return inner && 'value' in inner ? inner.value : undefined;
+  };
+  const then = later(r.then);
+  const thenRepeat = (r.then as Inflicts | undefined)?.repeat;
+  const by5 = later(r.by5);
+  const tally = whole(r.tally, 9);
   const until = UNTIL.find((u) => u === r.until);
   const maxSize = SIZES.find((s) => s === r.maxSize);
   return {
@@ -180,6 +240,9 @@ export function cleanInflicts(raw: unknown): { value: Inflicts } | { error: stri
       ...(r.endsOnDamage === true ? { endsOnDamage: true } : {}),
       ...(maxSize ? { maxSize } : {}),
       ...(r.concentration === true ? { concentration: true } : {}),
+      ...(then ? { then: { ...then, ...(thenRepeat === 'end' || thenRepeat === 'start' ? { repeat: thenRepeat } : {}) } } : {}),
+      ...(then && tally ? { tally } : {}),
+      ...(by5 ? { by5 } : {}),
     },
   };
 }
@@ -197,6 +260,21 @@ export function inflictsOfItem(item: { category: string; entries: unknown[]; dur
   const read = inflictsFromText(text, 'save', { ...(item.duration ? { duration: item.duration } : {}), ...(item.concentration ? { concentration: true } : {}) });
   if (spellCache.size > 2000) spellCache.clear();
   spellCache.set(key, read);
+  return read;
+}
+
+const affectsCache = new Map<string, Affects | null>();
+
+/** For the resolver: whom a sheet entry's save works on. Cached by text. */
+export function affectsOfItem(item: { category: string; entries: unknown[] }, activity: Activity): Affects | null {
+  if (activity.affects) return activity.affects;
+  if (activity.type !== 'save' || !activity.saveAbility || item.category === 'weapon') return null;
+  const text = [activity.description ?? '', ...item.entries.filter((x): x is string => typeof x === 'string')].join(' ');
+  const known = affectsCache.get(text);
+  if (known !== undefined) return known;
+  if (affectsCache.size > 2000) affectsCache.clear();
+  const read = affectsFromText(text, 'save');
+  affectsCache.set(text, read);
   return read;
 }
 

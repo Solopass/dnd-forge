@@ -416,6 +416,11 @@ An activity that puts conditions on its targets can say so in `inflicts`. For a 
 | `endsOnDamage` | `true`: any damage ends it. |
 | `maxSize` | The largest size it works on (`large`). |
 | `concentration` | `true`: it ends with the caster's concentration. |
+| `then` | What a failed repeat save turns it into: `conditions`, and optionally `rounds`, `repeat` and `endsOnDamage`. Needs `repeat`. |
+| `tally` | With `then`: how many passed or failed repeat saves settle it (Flesh to Stone: 3). |
+| `by5` | What a save failed by 5 or more adds: `conditions`, and optionally `rounds` and `endsOnDamage`. |
+
+`affects` says whom an activity works on: `{ "only": ["humanoid"] }` or `{ "not": ["undead", "elf"] }`, with the SRD creature types (and `elf`). On a `save` it covers the whole activity, on an `attack` only the conditions of the hit. It is read from the usual wording when left out ("one humanoid", "other than an undead"). A monster's own type goes in `monsterMeta.creatureType` (`"undead"`, `"humanoid (elf)"`).
 
 A monster's `monsterMeta.conditionImmunities` (`["charmed", "poisoned"]`) keeps those conditions off it. An `inflicts` that names no known condition is removed with a note. Weapons on a character sheet never put conditions on by themselves: their masteries are the player's choice.
 

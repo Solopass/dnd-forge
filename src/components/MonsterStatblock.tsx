@@ -43,7 +43,7 @@ export function MonsterStatblock({
           <div>
             <strong>{combatant.name}</strong>
             <div className="forge-muted text-md">
-              {(combatant.size ?? meta?.size ?? 'medium').toUpperCase()} • CR {combatant.cr ?? meta?.cr ?? '—'}
+              {(combatant.size ?? meta?.size ?? 'medium').toUpperCase()}{meta?.creatureType ? ` ${meta.creatureType.toUpperCase()}` : ''} • CR {combatant.cr ?? meta?.cr ?? '—'}
               {meta?.speeds ? ` • Speed ${meta.speeds}` : ''}
             </div>
           </div>

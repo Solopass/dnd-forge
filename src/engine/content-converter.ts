@@ -1,3 +1,4 @@
+import { creatureTypeFromText } from './creature-types';
 import { normalizeEntries } from './entries';
 import { cleanAbilityScores, savesFromRaw } from './monster-abilities';
 import { pickImageRef } from './image-ref';
@@ -444,6 +445,7 @@ export function convertRawEntityToSidereroll(
         speeds: formatObjectMap(raw.speed),
         resistances: asCommaOrArray(raw.resist ?? raw.damage_resistances),
         immunities: asCommaOrArray(raw.immune ?? raw.damage_immunities),
+        ...(typeof raw.type === 'string' && creatureTypeFromText(`medium ${raw.type}`) ? { creatureType: raw.type.trim().toLowerCase() } : {}),
         conditionImmunities: asCommaOrArray(raw.conditionImmune ?? raw.condition_immunities),
         vulnerabilities: asCommaOrArray(raw.vulnerable ?? raw.damage_vulnerabilities),
         senses: formatObjectMap(raw.senses),

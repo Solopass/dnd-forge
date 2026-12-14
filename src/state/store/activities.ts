@@ -14,6 +14,7 @@ import { LEGACY_RIDER_BUFFS, activeRiderIds, builtinResolvedById, ridersFor, spe
 import { sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-machine';
 import { describeSpellEffect, endSpellEffects, spellEffectOf } from '../../engine/spell-effects';
 import { replaceConcentration } from '../../engine/effect-conditions';
+import { unaffectedReason } from '../../engine/creature-types';
 import { outOfRange } from '../../engine/vtt-aoe';
 import { isMagicMissile } from '../../engine/auto-hit';
 import type { ActiveEffect } from '../../types/combat';
@@ -274,6 +275,17 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         if (chosen.length > 0 && far.every(Boolean)) {
           chosen.forEach((t, i) => appendLog(`${rawChar.name} → ${t.name} (${activity.name}): ${far[i]}. Nothing was spent.`, 'warn'));
           core.pushToast(`${activity.name}: out of range. Nothing was spent.`, 'warn');
+          return;
+        }
+      }
+      // "choose a humanoid": nobody chosen is one
+      if (targetIds.length > 0 && activity.affects && activity.computedSaveDc !== null) {
+        const chosen = enc.combatants.filter((c) => targetIds.includes(c.id));
+        const speciesOf = (id: string) => (id === rawChar.id ? rawChar.species : core.characterList.find((c) => c.id === id)?.species);
+        const spared = chosen.map((t) => unaffectedReason(activity.affects ?? null, t, t.kind === 'pc' ? speciesOf(t.characterId ?? t.id) : undefined));
+        if (chosen.length > 0 && spared.every(Boolean)) {
+          chosen.forEach((t, i) => appendLog(`${activity.name} has no effect on ${t.name} (${spared[i]}). Nothing was spent.`, 'warn'));
+          core.pushToast(`${activity.name}: no effect on that target. Nothing was spent.`, 'warn');
           return;
         }
       }

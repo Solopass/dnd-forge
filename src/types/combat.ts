@@ -1,6 +1,6 @@
 import { ActionEconomy } from './core';
 import type { AbilityKey } from './core';
-import { Activity, CreatureSize, MonsterStatMeta } from './compendium';
+import { Activity, CreatureSize, Inflicts, MonsterStatMeta } from './compendium';
 
 export type ExpirationTrigger =
   | 'start_of_source_turn'
@@ -26,7 +26,19 @@ export interface ActiveEffect {
   /** Conditions this effect puts on its target; they go when it ends (`engine/effect-conditions.ts`). */
   conditions?: string[];
   /** The target saves again on each of its turns and ends the effect with a success. */
-  repeatSave?: { ability: AbilityKey; dc: number; when: 'start' | 'end'; spell?: boolean };
+  repeatSave?: {
+    ability: AbilityKey;
+    dc: number;
+    when: 'start' | 'end';
+    spell?: boolean;
+    /** "At the end of its next turn", set during its turn: the first end does not count. */
+    skipFirst?: boolean;
+    tally?: { of: number; passed: number; failed: number };
+  };
+  /** What a failed repeat save turns it into. */
+  then?: Inflicts['then'];
+  /** Goes when this other effect goes (unconscious while poisoned). */
+  linkedTo?: string;
   endsOnDamage?: boolean;
   /** Passes over the first end of turn ("the end of your next turn", set during that turn). */
   skipNext?: boolean;

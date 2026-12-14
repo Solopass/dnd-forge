@@ -306,6 +306,8 @@ export function adapt5eToolsPayload(rawJson: unknown): {
           dexModifier: computeAbilityModifier(dexScore),
           cr: crVal,
         };
+        const kind = typeof rec.type === 'string' ? rec.type : typeof rec.type === 'object' && rec.type !== null ? (rec.type as { type?: unknown }).type : undefined;
+        if (typeof kind === 'string') monsterMeta.creatureType = kind.toLowerCase();
         const abilities = cleanAbilityScores(rec);
         if (abilities) monsterMeta.abilities = abilities;
         const saves = savesFromRaw(rec as unknown as Record<string, unknown>);

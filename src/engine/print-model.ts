@@ -279,7 +279,7 @@ export function buildMonsterCards(combatants: CombatantNode[]): PrintCard[] {
         id: c.id,
         kind: 'monster',
         title: c.name,
-        subtitle: [meta?.cr ? `CR ${meta.cr}` : c.cr ? `CR ${c.cr}` : '', meta?.size ?? c.size ?? ''].filter(Boolean).join(' • ') || 'Creature',
+        subtitle: [meta?.cr ? `CR ${meta.cr}` : c.cr ? `CR ${c.cr}` : '', [meta?.size ?? c.size, meta?.creatureType].filter(Boolean).join(' ')].filter(Boolean).join(' • ') || 'Creature',
         stats,
         body: lines.join('\n\n'),
         footer: '',

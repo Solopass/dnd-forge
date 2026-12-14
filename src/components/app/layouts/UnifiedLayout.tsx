@@ -118,7 +118,10 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           )}
           {unifiedView === 'vtt' && (
             <div className="pane center-stage-pane" style={{ padding: '10px 14px', flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="subpanel forge-stack unified-vtt-hp">{sheetBlocks.hpNode}</div>
+              <div className="subpanel forge-stack unified-vtt-hp">
+                {sheetBlocks.hpNode}
+                {sheetBlocks.restNode}
+              </div>
               <div className="center-battlemap-slot" style={{ flexShrink: 0 }}>
                 <Suspense fallback={null}>
                   <BattlemapModal

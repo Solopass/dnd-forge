@@ -5,6 +5,7 @@
  */
 import { cleanHitSave } from './hit-save';
 import { cleanInflicts } from './save-conditions';
+import { cleanAffects } from './creature-types';
 import { AI_ACTION_TYPES, AI_MODES, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
 import type { AiMode, AiProposalAction, LiveTableMessage } from './live-sync';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
@@ -141,11 +142,11 @@ function isActivityShape(v: unknown): boolean {
 
 /** The host rolls a hit save and applies conditions, so a player's attack or spell carries them only when well formed; the attack always passes. */
 function withCleanHitSave(activity: unknown): unknown {
-  if (!isObj(activity) || (activity['hitSave'] === undefined && activity['inflicts'] === undefined)) return activity;
-  const { hitSave, inflicts, ...rest } = activity;
+  if (!isObj(activity) || (activity['hitSave'] === undefined && activity['inflicts'] === undefined && activity['affects'] === undefined)) return activity;
+  const { hitSave, inflicts, affects, ...rest } = activity;
   const save = cleanHitSave(hitSave);
   const conditions = cleanInflicts(inflicts);
-  return { ...rest, ...('value' in save ? { hitSave: save.value } : {}), ...('value' in conditions ? { inflicts: conditions.value } : {}) };
+  return { ...rest, ...('value' in save ? { hitSave: save.value } : {}), ...('value' in conditions ? { inflicts: conditions.value } : {}), ...(cleanAffects(affects) ? { affects: cleanAffects(affects) } : {}) };
 }
 
 function isStashShape(v: unknown): boolean {

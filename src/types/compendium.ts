@@ -34,6 +34,26 @@ export interface Inflicts {
   maxSize?: string;
   /** Lasts only as long as the caster concentrates. */
   concentration?: boolean;
+  /** What a failed repeat save turns it into: a cockatrice's Restrained becomes Petrified. */
+  then?: LaterCondition & { repeat?: 'end' | 'start' };
+  /** It takes this many passed or failed repeat saves to settle it (Flesh to Stone: 3). */
+  tally?: number;
+  /** What a save failed by 5 or more adds. */
+  by5?: LaterCondition;
+}
+
+export interface LaterCondition {
+  conditions: string[];
+  rounds?: number;
+  endsOnDamage?: boolean;
+}
+
+/** Whom an activity works on, by creature type ("humanoid", "undead"; "elf" counts as one too). */
+export interface Affects {
+  only?: string[];
+  not?: string[];
+  /** Nothing happens to a creature immune to one of these conditions. */
+  notIfImmune?: string[];
 }
 
 export interface Activity {
@@ -60,6 +80,8 @@ export interface Activity {
   hitSave?: HitSave;
   /** Conditions on a failed save or a hit. */
   inflicts?: Inflicts;
+  /** For a save: who can be affected at all. For an attack: whom the conditions of its hit can reach. */
+  affects?: Affects;
 }
 
 export type ItemCategory =
@@ -140,6 +162,8 @@ export interface MonsterStatMeta {
   dexModifier: number;
   cr?: string;
   size?: CreatureSize;
+  /** "humanoid (goblinoid)", "undead". */
+  creatureType?: string;
   /** Ability scores (1-30). A save that `saves` does not list is the plain modifier of its score. */
   abilities?: Partial<Record<AbilityKey, number>>;
   speeds?: string;

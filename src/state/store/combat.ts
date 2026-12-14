@@ -5,7 +5,7 @@ import { RAGE_RESISTANCES } from '../../engine/class-riders';
 import { resolveTargetAuto } from '../../engine/target-combat';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
-import type { CombatantNode } from '../../types/combat';
+import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
 import { addDeathFailures, applyHpDelta, deathFailureLine, deathFailuresFrom, needsDeathSave, shapeLine, type HpChange } from '../../engine/hp-change';
 import { CombatEncounterState } from '../../types/combat';
@@ -27,7 +27,8 @@ import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '.
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
-import { inflictConditions, repeatSavesOf, settleEffectConditions, type InflictRequest } from '../../engine/effect-conditions';
+import { affectsOf, unaffectedReason } from '../../engine/creature-types';
+import { afterRepeatSave, inflictConditions, repeatSavesOf, settleEffectConditions, type InflictRequest } from '../../engine/effect-conditions';
 import { inflictsOf } from '../../engine/save-conditions';
 import { advanceToNextTurn, dropConcentrationForCombatant, initiativeModeNotes, isDefeated, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
@@ -849,6 +850,14 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [sheetOf]
   );
 
+  const speciesOf = useCallback(
+    (t: CombatantNode): string | undefined => {
+      const id = t.characterId ?? t.id;
+      return t.kind !== 'pc' ? undefined : id === rawChar.id ? rawChar.species : characterList.find((c) => c.id === id)?.species;
+    },
+    [rawChar.id, rawChar.species, characterList]
+  );
+
   const initiativeBonusOf = useCallback((t: CombatantNode) => sheetOf(t)?.initiative.final ?? t.dexModifier, [sheetOf]);
 
   const rollAllInitiative = useCallback(() => {
@@ -892,20 +901,32 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     (state: CombatEncounterState, combatantId: string | undefined, when: 'start' | 'end'): CombatEncounterState => {
       const t = state.combatants.find((c) => c.id === combatantId);
       if (!t || isDefeated(t)) return state;
-      const over = new Set<string>();
+      const changed = new Map<string, ActiveEffect | null>();
       for (const eff of repeatSavesOf(state, t.id, when)) {
-        const { ability, dc, spell } = eff.repeatSave!;
+        const { ability, dc, spell, skipFirst, tally } = eff.repeatSave!;
+        if (skipFirst) {
+          // "the end of its next turn" is not this one
+          changed.set(eff.id, { ...eff, repeatSave: { ability, dc, when, ...(spell ? { spell } : {}) } });
+          continue;
+        }
         const r = rollSaveFor(t, ability, dc, spell === true);
-        if (r.passed) over.add(eff.id);
+        const next = afterRepeatSave(state, eff, r.passed);
+        changed.set(eff.id, next);
         const what = eff.conditions!.join(' and ');
-        const text = `${t.name}: ${ability.toUpperCase()} save ${r.autoFail ? 'fails' : r.total} vs DC ${dc} against ${eff.name}. ${r.passed ? `No longer ${what}` : `Still ${what}`}.`;
+        const count = next?.repeatSave?.tally;
+        const result = !next
+          ? `No longer ${what}`
+          : next.id !== eff.id
+            ? `Now ${next.conditions!.join(' and ')}`
+            : `Still ${what}${count ? ` (${count.passed} passed, ${count.failed} failed of ${tally!.of})` : ''}`;
+        const text = `${t.name}: ${ability.toUpperCase()} save ${r.autoFail ? 'fails' : r.total} vs DC ${dc} against ${eff.name}. ${result}.`;
         appendLog(text, r.passed ? 'info' : 'warn', {
           visibility: rollVisibility(t),
           kind: 'roll',
-          card: { label: `${t.name}: ${eff.name} save`, mode: r.mode, total: r.total, notes: [...r.notes, `DC ${dc}: ${r.passed ? `passed, no longer ${what}` : `failed, still ${what}`}`] },
+          card: { label: `${t.name}: ${eff.name} save`, mode: r.mode, total: r.total, notes: [...r.notes, `DC ${dc}: ${r.passed ? 'passed' : 'failed'}. ${result}`] },
         });
       }
-      return over.size > 0 ? settleEffectConditions(state, { ...state, activeEffects: state.activeEffects.filter((e) => !over.has(e.id)) }) : state;
+      return changed.size > 0 ? settleEffectConditions(state, { ...state, activeEffects: state.activeEffects.flatMap((e) => (changed.has(e.id) ? (changed.get(e.id) ?? []) : e)) }) : state;
     },
     [rollSaveFor, appendLog, rollVisibility]
   );
@@ -1200,22 +1221,36 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
       const inflicts = inflictsOf(activity);
       if (inflicts) {
+        const affects = affectsOf(activity);
+        const badly: string[] = [];
         const down = outcomes.filter((o) => {
           const node = inRangeTargets.find((t) => t.id === o.targetId);
           if (!o.hit || !node || (o.nextHp <= 0 && node.kind !== 'pc')) return false;
+          const spared = unaffectedReason(affects, node, speciesOf(node));
+          if (spared) {
+            appendLog(`${node.name} (${spared}): ${activity.name} does not make it ${inflicts.conditions.join(' or ')}.`, 'info', { visibility: vis });
+            return false;
+          }
           const save = inflicts.save;
           if (!save) return true;
+          const failedBy5 = (roll: number, auto?: boolean) => {
+            if (!auto && save.dc - roll >= 5) badly.push(o.targetId);
+          };
           // one save settles both the damage and the condition
-          if (o.hitSave && o.hitSave.ability === save.ability && o.hitSave.dc === save.dc) return !o.hitSave.passed;
+          if (o.hitSave && o.hitSave.ability === save.ability && o.hitSave.dc === save.dc) {
+            failedBy5(o.hitSave.roll, o.hitSave.autoFail);
+            return !o.hitSave.passed;
+          }
           const r = rollSaveFor(node, save.ability, save.dc, false);
           const why = r.notes.length > 0 ? ` [${r.notes.join(', ')}]` : '';
           appendLog(`${node.name}: ${save.ability.toUpperCase()} save ${r.autoFail ? 'fails' : r.total} vs DC ${save.dc} against ${activity.name} (${r.passed ? 'PASS' : 'FAIL'}).${why}`, r.passed ? 'info' : 'roll', { visibility: vis, kind: 'roll' });
+          failedBy5(r.total, r.autoFail);
           return !r.passed;
         });
-        if (down.length > 0) inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(inflicts.save ? { save: inflicts.save } : {}), targetIds: down.map((o) => o.targetId) }, vis);
+        if (down.length > 0) inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(inflicts.save ? { save: inflicts.save } : {}), targetIds: down.map((o) => o.targetId), badlyIds: badly }, vis);
       }
     },
-    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, hitSavedSheet, throughBeast, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, rollSaveFor, inflictOn, sheetItemsOf]
+    [encounter.combatants, encounter.activeEffects, rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, hitSavedSheet, throughBeast, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, rollSaveFor, inflictOn, sheetItemsOf, speciesOf]
   );
 
   const targetSaveCombatants = useCallback(
@@ -1224,8 +1259,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         appendLog('Select one or more targets first.', 'warn');
         return;
       }
-      const targets = encounter.combatants.filter((c) => targetIds.includes(c.id));
-      if (targets.length === 0) return;
+      const chosen = encounter.combatants.filter((c) => targetIds.includes(c.id));
+      if (chosen.length === 0) return;
 
       if (liveStatus.role === 'player') {
         const session = liveSessionRef.current;
@@ -1244,7 +1279,14 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }
 
       const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
-      const vis = rollVisibility(attackerNode, targets);
+      const vis = rollVisibility(attackerNode, chosen);
+      const affects = affectsOf(activity);
+      const targets = chosen.filter((t) => {
+        const spared = unaffectedReason(affects, t, speciesOf(t));
+        if (spared) appendLog(`${attackerName} → ${t.name}: ${activity.name} has no effect (${spared}).`, 'info', { visibility: vis });
+        return !spared;
+      });
+      if (targets.length === 0) return;
       const ability = activity.saveAbility;
       const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined), defensesOf, conditionsOf);
       const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
@@ -1305,10 +1347,10 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const failed = outcomes.filter((o) => !o.passed && (o.nextHp > 0 || targets.find((t) => t.id === o.targetId)?.kind === 'pc'));
       if (inflicts && failed.length > 0) {
         const dc = failed[0]!.saveDc;
-        inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(ability ? { save: { ability, dc } } : {}), isSpell: activity.spellLevel !== undefined, targetIds: failed.map((o) => o.targetId) }, vis);
+        inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(ability ? { save: { ability, dc } } : {}), isSpell: activity.spellLevel !== undefined, targetIds: failed.map((o) => o.targetId), badlyIds: failed.filter((o) => !o.autoFail && o.saveDc - o.saveRoll >= 5).map((o) => o.targetId) }, vis);
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, inflictOn]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, inflictOn, speciesOf]
   );
 
   const shieldUpOn = useCallback(

@@ -29,7 +29,7 @@ export function settleEffectConditions(prev: CombatEncounterState, next: CombatE
   const before = new Map(prev.activeEffects.filter((e) => e.conditions?.length).map((e) => [e.id, e]));
   if (before.size === 0 && !next.activeEffects.some((e) => e.conditions?.length)) return next;
 
-  const effects = next.activeEffects.flatMap((e): ActiveEffect[] => {
+  let effects = next.activeEffects.flatMap((e): ActiveEffect[] => {
     if (!e.conditions?.length) return [e];
     const now = nodeOf(next, e.targetCombatantId);
     if (!now) return [];
@@ -42,6 +42,10 @@ export function settleEffectConditions(prev: CombatEncounterState, next: CombatE
     if (left.length === e.conditions.length) return [e];
     return left.length > 0 ? [{ ...e, conditions: left }] : [];
   });
+
+  // "unconscious while poisoned": goes with the poison
+  const ids = new Set(effects.map((e) => e.id));
+  effects = effects.filter((e) => !e.linkedTo || ids.has(e.linkedTo));
 
   const newlyDown: string[] = [];
   const combatants = next.combatants.map((c) => {
@@ -72,6 +76,8 @@ export interface InflictRequest {
   save?: { ability: AbilityKey; dc: number };
   isSpell?: boolean;
   targetIds: readonly string[];
+  /** Those who failed by 5 or more. */
+  badlyIds?: readonly string[];
 }
 
 const LASTS: Record<NonNullable<Inflicts['until']>, string> = {
@@ -105,24 +111,36 @@ export function inflictConditions(state: CombatEncounterState, req: InflictReque
     const lasting = put.filter((c) => c !== 'Prone');
     let how = '';
     if (lasting.length > 0) {
-      const ends = inflicts.until?.startsWith('end_of') ? inflicts.until : undefined;
+      const badly = req.badlyIds?.includes(id) ? inflicts.by5 : undefined;
+      const rounds = badly?.rounds ?? inflicts.rounds;
+      const until = badly?.rounds ? undefined : inflicts.until;
+      const ends = until?.startsWith('end_of') ? until : undefined;
       const owner = ends === 'end_of_source_turn' ? sourceId : id;
+      const effectId = `cond-${stamp}-${effects.length}`;
       effects.push({
-        id: `cond-${stamp}-${effects.length}`,
+        id: effectId,
         name,
         sourceCombatantId: sourceId,
         targetCombatantId: id,
         isConcentration: inflicts.concentration === true,
-        expiration: inflicts.until ?? (inflicts.concentration ? 'concentration' : inflicts.rounds ? 'rounds_remaining' : 'indefinite'),
-        ...(inflicts.rounds && !inflicts.until ? { roundsRemaining: inflicts.rounds } : {}),
+        expiration: until ?? (inflicts.concentration ? 'concentration' : rounds ? 'rounds_remaining' : 'indefinite'),
+        ...(rounds && !until ? { roundsRemaining: rounds } : {}),
         conditions: lasting,
-        ...(inflicts.repeat && req.save ? { repeatSave: { ...req.save, when: inflicts.repeat, ...(req.isSpell ? { spell: true } : {}) } } : {}),
+        ...(inflicts.repeat && req.save ? { repeatSave: { ...req.save, when: inflicts.repeat, ...(req.isSpell ? { spell: true } : {}), ...(inflicts.then && !inflicts.tally && id === activeId ? { skipFirst: true } : {}), ...(inflicts.tally ? { tally: { of: inflicts.tally, passed: 0, failed: 0 } } : {}) } } : {}),
+        ...(inflicts.then && req.save ? { then: inflicts.then } : {}),
         ...(inflicts.endsOnDamage ? { endsOnDamage: true } : {}),
         // "the end of its next turn" is not the end of the turn going on now
         ...(ends && owner === activeId ? { skipNext: true } : {}),
         ...(inflicts.concentration ? { justCast: true } : {}),
       });
-      how = inflicts.repeat && req.save ? `, saves again at the ${inflicts.repeat} of each turn` : inflicts.until ? `, ${LASTS[inflicts.until]}` : '';
+      how = inflicts.then && !inflicts.tally && req.save ? ', saves again at the end of their next turn' : inflicts.repeat && req.save ? `, saves again at the ${inflicts.repeat} of each turn` : until ? `, ${LASTS[until]}` : '';
+      const worse = badly?.conditions.filter((c) => !put.includes(c) && !isImmuneTo(target, c)) ?? [];
+      if (worse.length > 0) {
+        const first = effects[effects.length - 1]!;
+        effects.push({ ...first, id: `${effectId}-5`, conditions: worse, linkedTo: effectId, ...(badly!.endsOnDamage ? { endsOnDamage: true } : {}) });
+        put.push(...worse);
+        how = `, failed by 5 or more${how}`;
+      }
     }
     lines.push({ targetId: id, text: `${target.name} is ${put.join(' and ')} (${name}${how}).` });
   }
@@ -153,6 +171,34 @@ export function mergePlayerConditions(token: readonly string[], sent: readonly s
   if (!known) return [...sent];
   const kept = token.filter((c) => sent.includes(c) || !known.includes(c));
   return [...kept, ...sent.filter((c) => !known.includes(c) && !kept.includes(c))];
+}
+
+/** What one repeat save does to its effect: `null` = it is over. */
+export function afterRepeatSave(state: CombatEncounterState, effect: ActiveEffect, passed: boolean): ActiveEffect | null {
+  const save = effect.repeatSave;
+  if (!save) return effect;
+  if (save.tally) {
+    const tally = { ...save.tally, passed: save.tally.passed + (passed ? 1 : 0), failed: save.tally.failed + (passed ? 0 : 1) };
+    if (tally.passed >= tally.of) return null;
+    if (tally.failed < tally.of) return { ...effect, repeatSave: { ...save, tally } };
+  } else if (passed) return null;
+  const then = effect.then;
+  if (!then) return effect;
+  const target = nodeOf(state, effect.targetCombatantId);
+  const conditions = then.conditions.filter((c) => !target || !isImmuneTo(target, c));
+  if (conditions.length === 0) return null;
+  const { then: _done, repeatSave: _asked, skipNext: _skip, ...rest } = effect;
+  const open = !then.rounds && !effect.isConcentration && effect.roundsRemaining === undefined;
+  return {
+    ...rest,
+    // a new effect: what it was goes, what it is now arrives
+    id: `${effect.id}-2`,
+    conditions,
+    expiration: effect.isConcentration ? 'concentration' : open ? 'indefinite' : 'rounds_remaining',
+    ...(then.rounds ? { roundsRemaining: then.rounds } : {}),
+    ...(then.repeat ? { repeatSave: { ability: save.ability, dc: save.dc, when: then.repeat, ...(save.spell ? { spell: true } : {}) } } : {}),
+    ...(then.endsOnDamage ? { endsOnDamage: true } : {}),
+  };
 }
 
 /** The saves a combatant makes against what is on them when their turn ends (or starts). */

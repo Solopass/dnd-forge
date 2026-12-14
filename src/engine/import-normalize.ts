@@ -4,6 +4,7 @@ import { FEAT_MAX_ABILITY_POINTS, FEAT_MAX_CHOOSE, FEAT_PROFICIENCIES, FEAT_TYPE
 import { cleanHitSave } from './hit-save';
 import { abilityScoresFromText, cleanAbilityScores } from './monster-abilities';
 import { cleanInflicts } from './save-conditions';
+import { cleanAffects } from './creature-types';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -422,6 +423,11 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
     if ('value' in cleaned) act.inflicts = cleaned.value;
     else notes.push(`activity "${name}": ${cleaned.error}: removed`);
   }
+  if (raw.affects !== undefined && raw.affects !== null) {
+    const affects = cleanAffects(raw.affects);
+    if (affects) act.affects = affects;
+    else notes.push(`activity "${name}": "affects" needs known creature types in "only" or "not": removed`);
+  }
   if (isObj(raw.resourceCost)) {
     const amount = toNumber(raw.resourceCost.amount);
     const poolId = str(raw.resourceCost.poolId, 100);
@@ -790,6 +796,8 @@ function sanitizeMonsterMeta(raw: unknown, notes: string[]): { meta: MonsterStat
     if (abilities) meta.abilities = abilities;
     if (!isObj(raw.abilities) || Object.keys(abilities ?? {}).length < Object.keys(raw.abilities).length) notes.push('monsterMeta.abilities: only whole scores from 1 to 30 under str, dex, con, int, wis, cha are kept');
   }
+  const creatureType = str(raw.creatureType, 60);
+  if (creatureType) meta.creatureType = creatureType.toLowerCase();
   for (const key of ['speeds', 'saves', 'skills', 'senses'] as const) {
     const t = str(raw[key], 300);
     if (t) meta[key] = t;

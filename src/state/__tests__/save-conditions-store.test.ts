@@ -179,3 +179,92 @@ describe('the rest of the turn', () => {
     expect(logTexts(h).filter((t) => t.startsWith('All enemies are down'))).toHaveLength(1);
   });
 });
+
+describe('worse failures in a fight', () => {
+  const bite = (text: string): Activity => ({ id: 'bite', name: 'Bite', type: 'attack', actionEconomy: 'action', attackBonusFormula: '+100', damageFormula: '1', damageType: 'piercing', description: `reach 5 ft. Hit: 1 piercing damage, and ${text}` });
+  const STONE = bite('the target must succeed on a DC 11 Constitution saving throw against being magically petrified. On a failed save, the creature begins to turn to stone and is restrained. It must repeat the saving throw at the end of its next turn. On a success, the effect ends. On a failure, the creature is petrified for 24 hours.');
+  const POISON = bite('the target must succeed on a DC 13 Constitution saving throw or be poisoned for 1 hour. If the saving throw fails by 5 or more, the target is also unconscious while poisoned in this way. The target wakes up if it takes damage.');
+
+  it('the second failed save turns Restrained into Petrified, a success lets go', async () => {
+    const { h, me, mate, goblin } = await table();
+    d20(2);
+    await step(h); // goblin
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, STONE, [me, mate]));
+    expect(node(h, me).conditions).toEqual(['Restrained']);
+    await step(h); // mate
+    await step(h); // mate's save fails
+    expect(node(h, mate).conditions).toEqual(['Petrified']);
+    expect(h.result.current.characterList.find((c) => c.id === mate)!.conditions).toEqual(['Petrified']);
+    expect(logTexts(h).some((t) => /^Mate: CON save .* against Bite\. Now Petrified\./.test(t))).toBe(true);
+    d20(19);
+    await step(h); // mine passes
+    expect(node(h, me).conditions).toEqual([]);
+  });
+
+  it('failed by 5 or more: unconscious as well, until hurt; the poison stays', async () => {
+    const { h, me, goblin } = await table();
+    d20(2);
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, POISON, [me]));
+    expect(node(h, me).conditions).toEqual(['Poisoned', 'Unconscious']);
+    await act(async () => h.result.current.adjustCombatantHp(me, -1));
+    expect(node(h, me).conditions).toEqual(['Poisoned']);
+    d20(11);
+    await act(async () => h.result.current.toggleCombatantCondition(me, 'Poisoned'));
+    const dc = 11 + h.result.current.resolvedSheet.abilities.con.save.final + 4; // fails by 4
+    const weak = { ...POISON, description: POISON.description!.replace('DC 13', `DC ${dc}`) };
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, weak, [me]));
+    expect(node(h, me).conditions).toEqual(['Poisoned']);
+  });
+
+  it('curing the poison wakes them too', async () => {
+    const { h, me, goblin } = await table();
+    d20(2);
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, POISON, [me]));
+    await act(async () => h.result.current.toggleCombatantCondition(me, 'Poisoned'));
+    expect(node(h, me).conditions).toEqual([]);
+    expect(held(h)).toEqual([]);
+  });
+
+  it('three failed saves for Flesh to Stone, counted', async () => {
+    const { h, me, goblin } = await table();
+    const flesh: Activity = { id: 'f', name: 'Flesh to Stone', type: 'save', actionEconomy: 'action', saveAbility: 'con', saveDcFormula: '15', inflicts: { conditions: ['Restrained'], rounds: 10, repeat: 'end', tally: 3, then: { conditions: ['Petrified'] } } };
+    d20(2);
+    await act(async () => h.result.current.triggerCombatantActivity('Me', flesh, [goblin]));
+    const round = async () => { for (let i = 0; i < 3; i++) await step(h); };
+    await round();
+    await round();
+    expect(node(h, goblin).conditions).toEqual(['Restrained']);
+    expect(held(h)[0]!.repeatSave!.tally).toEqual({ of: 3, passed: 0, failed: 2 });
+    await round();
+    expect(node(h, goblin).conditions).toEqual(['Petrified']);
+    expect(active(h)).toBe(me);
+  });
+});
+
+describe('creature types in a fight', () => {
+  it('a spell for humanoids spends nothing on an undead one, and passes over it in a group', async () => {
+    const { h, goblin } = await table();
+    let bones = '';
+    await act(async () => { bones = h.result.current.addMonsterToEncounter('Bones', 10, 50, 0, [], '1', { ac: 10, hp: 50, dexModifier: 0, creatureType: 'undead' }, '', undefined, { x: 2, y: 3 }); });
+    d20(2);
+    const hold = () => Object.values(h.result.current.resolvedSheet.actionsByEconomy).flat().find((a) => a.name === 'Hold Person')!;
+    expect(hold().affects).toBeUndefined(); // the short test text names nobody
+    const spell = { ...hold(), affects: { only: ['humanoid'] } };
+    await act(async () => h.result.current.triggerActivity(spell, undefined, false, [bones]));
+    expect(logTexts(h)).toContain('Hold Person has no effect on Bones (not a humanoid). Nothing was spent.');
+    expect(held(h)).toEqual([]);
+    await act(async () => h.result.current.triggerActivity(spell, undefined, false, [bones, goblin]));
+    expect(node(h, goblin).conditions).toEqual(['Paralyzed']);
+    expect(node(h, bones).conditions).toEqual([]);
+  });
+
+  it("a ghoul's claws hurt an elf but do not paralyze", async () => {
+    const { h, me, goblin } = await table();
+    await act(async () => h.result.current.persistCharacter((c) => ({ ...c, species: 'High Elf' })));
+    const claws = { ...CLAWS, description: CLAWS.description!.replace('and the target must', 'and if the target is a creature other than an elf or undead, it must') };
+    d20(2);
+    await act(async () => h.result.current.triggerCombatantActivity(goblin, claws, [me]));
+    expect(node(h, me).conditions).toEqual([]);
+    expect(node(h, me).hp.current).toBe(29);
+  });
+});

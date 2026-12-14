@@ -547,7 +547,7 @@ export function SummonCombatDrawer({
                 <span className="forge-muted text-sm">
                   {' '}
                   {eff.conditions.join(', ')}
-                  {eff.repeatSave ? `: ${eff.repeatSave.ability.toUpperCase()} save DC ${eff.repeatSave.dc} at the ${eff.repeatSave.when} of each turn` : ''}
+                  {eff.repeatSave ? `: ${eff.repeatSave.ability.toUpperCase()} save DC ${eff.repeatSave.dc} at the ${eff.repeatSave.when} of each turn${eff.repeatSave.tally ? ` (${eff.repeatSave.tally.passed} passed, ${eff.repeatSave.tally.failed} failed of ${eff.repeatSave.tally.of})` : ''}${eff.then ? `, then ${eff.then.conditions.join(', ')}` : ''}` : ''}
                 </span>
               )}
             </span>

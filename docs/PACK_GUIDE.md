@@ -379,6 +379,23 @@ Armor (`category: "armor"`) has `acFormula`: `{ "base": 14, "dexCap": 2 }` is 14
 
 A `utility` activity with `damageFormula` and `"autoHit": true` hits every chosen target without an attack roll or a save (Magic Missile). `NdS+K` with K divisible by N is dealt as N darts of `1dS+K/N`, one at a time across the targets; any other formula is rolled once and divided between them.
 
+An `attack` whose hit also forces a saving throw for more damage (a spider's poison) says so in `hitSave`:
+
+```json
+{ "id": "act-my-bite", "name": "Bite", "type": "attack", "actionEconomy": "action", "attackBonusFormula": "5", "damageFormula": "1d8+3", "damageType": "piercing",
+  "hitSave": { "ability": "con", "dc": 11, "damageFormula": "2d8", "damageType": "poison", "onSuccess": "half" } }
+```
+
+| Field | Meaning |
+|---|---|
+| `ability` | `str`, `dex`, `con`, `int`, `wis` or `cha`. |
+| `dc` | A whole number from 1 to 40. |
+| `damageFormula` | Plain dice (`2d8`, `3d6+2`): no `@` tokens. A critical hit does not double it. |
+| `damageType` | One of the damage types above (one only). The target's defences apply to this damage by this type. |
+| `onSuccess` | `half` or `none`. |
+
+On a targeted hit each target rolls its own save, and the attack and this damage are one hit (one HP change, one concentration check). Rolled without a target, the DC and the extra damage are shown on their own line. Conditions from a failed save are not applied: keep them in `description`. A `hitSave` that does not fit these rules is removed with a note and the attack stays.
+
 A spell that deals damage and names a saving throw or a spell attack should not be `utility`. A `heal` whose text never says a creature regains hit points is reported as `activity-type-mismatch`.
 
 ### Resource pool ids (`resourceCost.poolId`)

@@ -98,7 +98,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           ];
       return { ...prev, combatants: sortInitiativeOrder(updated) };
     });
-    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: withLine(rollCardFromResult(`${rawChar.name} Initiative`, roll, explainRollMode(why.sources, roll.mode)), resolvedSheet.breakdowns.initiative, resolvedSheet.initiative.final) });
+    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: withLine(rollCardFromResult(`${rawChar.name} Initiative`, roll, [...explainRollMode(why.sources, roll.mode), ...exhaustionPenaltyNote(resolvedSheet)]), resolvedSheet.breakdowns.initiative, resolvedSheet.initiative.final) });
   }, [rawChar, resolvedSheet, rollMode, houseRules.surpriseRule, core.encounterRef, persistEncounter, appendLog]);
 
   const rollCheck = useCallback(

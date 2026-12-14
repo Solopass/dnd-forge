@@ -812,6 +812,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [sheetOf]
   );
 
+  const initiativeBonusOf = useCallback((t: CombatantNode) => sheetOf(t)?.initiative.final ?? t.dexModifier, [sheetOf]);
+
   const rollAllInitiative = useCallback(() => {
     const { surpriseRule } = houseRules;
     const combatants = encounterRef.current.combatants;
@@ -822,11 +824,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       round: 1,
       activeTurnIndex: 0,
       initiativeRolled: true,
-      combatants: rollAllInitiativeOrder(prev.combatants, undefined, surpriseRule, undefined, conditionsOf),
+      combatants: rollAllInitiativeOrder(prev.combatants, undefined, surpriseRule, undefined, conditionsOf, initiativeBonusOf),
     }));
     const why = `${notes.length > 0 ? ` ${notes.join(', ')}.` : ''}${skipping.length > 0 ? ` (2014 Surprised — skips Turn 1: ${skipping.join(', ')})` : ''}`;
     appendLog(`Rolled Initiative for all combatants (Reset to Round 1).${why}`, 'roll');
-  }, [encounterRef, houseRules, conditionsOf, persistEncounter, appendLog]);
+  }, [encounterRef, houseRules, conditionsOf, initiativeBonusOf, persistEncounter, appendLog]);
 
   /** "Exhaustion 2" beside a character's save under the 2024 rule: the number itself is already in the sheet's save bonus. */
   const exhaustionNote = useCallback(
@@ -1240,7 +1242,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       round: 1,
       activeTurnIndex: 0,
       initiativeRolled: true,
-      combatants: rollAllInitiativeOrder(prev.combatants, undefined, houseRules.surpriseRule, seatedIds, conditionsOf),
+      combatants: rollAllInitiativeOrder(prev.combatants, undefined, houseRules.surpriseRule, seatedIds, conditionsOf, initiativeBonusOf),
     }));
     appendLog(
       (seatedIds.size > 0
@@ -1249,7 +1251,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       'roll'
     );
     startEncounterAlert();
-  }, [houseRules.surpriseRule, encounterRef, conditionsOf, persistEncounter, appendLog, liveSessionRef, startEncounterAlert]);
+  }, [houseRules.surpriseRule, encounterRef, conditionsOf, initiativeBonusOf, persistEncounter, appendLog, liveSessionRef, startEncounterAlert]);
 
   return {
     startCombat,

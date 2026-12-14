@@ -395,7 +395,9 @@ export function rollAllInitiativeOrder(
   /** Ids of combatants whose player rolls their own initiative (a connected seat): left unrolled at 0. */
   seatedIds?: ReadonlySet<string>,
   /** What bears on a combatant's rolls: their token's conditions, for a character also their sheet's and 2014 exhaustion. */
-  conditionsOf: (c: CombatantNode) => readonly string[] = (c) => c.conditions
+  conditionsOf: (c: CombatantNode) => readonly string[] = (c) => c.conditions,
+  /** What is added to the d20: for a character the initiative bonus on their sheet (Alert, items), else the Dexterity modifier. */
+  bonusOf: (c: CombatantNode) => number = (c) => c.dexModifier
 ): CombatantNode[] {
   const updated = combatants.map((c) => {
     if (c.ownerId) return c;
@@ -404,7 +406,7 @@ export function rollAllInitiativeOrder(
     const die = mode === 'normal' ? rollD20() : mode === 'advantage' ? Math.max(rollD20(), rollD20()) : Math.min(rollD20(), rollD20());
     return {
       ...c,
-      initiative: die + c.dexModifier,
+      initiative: die + bonusOf(c),
     };
   });
   return sortInitiativeOrder(updated);

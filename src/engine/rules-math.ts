@@ -1287,6 +1287,7 @@ export function computeCharacterSheet(
 
   const initBuilder = startBreakdown('Initiative', { kind: 'base', label: 'DEX', value: abilityModifiers.dex, detail: 'modifier' });
   for (const part of initiativeParts) initBuilder.add(part);
+  if (exhaustion2024Penalty !== 0) initBuilder.add(exhaustionPart());
   initBuilder.applyOverride(raw.overrides.initiative);
   const initiativeBreakdown = initBuilder.finish();
   const initiativeStat = toOverridable(initiativeBreakdown);

@@ -67,3 +67,19 @@ it.each(['rollAllInitiative', 'startCombat'] as const)('%s counts a sheet that i
   expect(line).toContain('Tired (Disadvantage: Exhaustion 1)');
   expect(line).not.toContain('Lurker');
 });
+
+it.each(['rollAllInitiative', 'startCombat'] as const)('%s adds the whole initiative bonus of a sheet, the 2024 exhaustion penalty included', async (roll) => {
+  const h = await setupStore();
+  const id = await tired(h);
+  act(() => h.result.current.updateHouseRules({ ...h.result.current.houseRules, exhaustionRule: '2024' }));
+  const dex = h.result.current.resolvedSheet.abilities.dex.modifier;
+  const alert = { id: 'alert', name: 'Quick', source: 'Homebrew', ruleset: 'homebrew' as const, category: 'feat' as const, activities: [], entries: [], equipped: true, modifiers: [{ target: 'initiative', value: 5 }] };
+  await act(async () => h.result.current.persistCharacter((c) => ({ ...c, items: [...c.items, alert as unknown as (typeof c.items)[number]] })));
+  expect(h.result.current.resolvedSheet.initiative.final).toBe(dex + 5 - 2);
+  await act(async () => h.result.current.createNewCharacter('Other'));
+  await act(async () => h.result.current.createEncounter('Fight'));
+  act(() => h.result.current.addPartyToEncounter([id]));
+  vi.spyOn(Math, 'random').mockReturnValue(0.52); // every d20 shows 11
+  await act(async () => h.result.current[roll]());
+  expect(h.result.current.encounter.combatants.find((c) => c.id === id)!.initiative).toBe(11 + dex + 5 - 2);
+});

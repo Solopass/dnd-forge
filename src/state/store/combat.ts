@@ -32,7 +32,18 @@ import type { useCharacterActions } from './character';
 
 /** One card for a targeted attack: the d20 total against the target's AC, and the damage when it hit. */
 function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string, mode: RollMode = 'normal', reasons: string[] = []): RollCard {
-  const notes = o.defenseNote ? [...reasons, o.defenseNote] : reasons;
+  const notes = o.defenseNote ? [...reasons, o.defenseNote] : [...reasons];
+  const save = o.hitSave;
+  if (save) {
+    const ability = save.ability.toUpperCase();
+    notes.push(`${ability} save ${save.roll} vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}, ${save.appliedDamage} ${save.damageType}`);
+    if (save.defenseNote) notes.push(save.defenseNote);
+  }
+  const weaponDamage = o.appliedDamage - (save?.appliedDamage ?? 0);
+  const damage = [
+    ...(weaponDamage > 0 ? [{ formula: o.targetName, total: weaponDamage, ...(damageType ? { type: damageType } : {}), ...(o.isCrit ? { crit: true } : {}) }] : []),
+    ...(save && save.appliedDamage > 0 ? [{ formula: `${o.targetName} (${save.ability.toUpperCase()} save)`, total: save.appliedDamage, type: save.damageType }] : []),
+  ];
   return {
     label: `${attackerName}: ${activityName}`,
     mode,
@@ -41,7 +52,7 @@ function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activity
     ...(o.isCrit ? { crit: true } : {}),
     ...(o.isFumble ? { fumble: true } : {}),
     attack: { total: o.attackTotal, hit: o.hit },
-    ...(o.hit && o.appliedDamage > 0 ? { damage: [{ formula: o.targetName, total: o.appliedDamage, ...(damageType ? { type: damageType } : {}), ...(o.isCrit ? { crit: true } : {}) }] } : {}),
+    ...(o.hit && damage.length > 0 ? { damage } : {}),
   };
 }
 
@@ -876,7 +887,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           houseRules.critRule,
           opts?.extraAttackBonusExpr ?? '',
           opts?.critThreshold ?? 20,
-          defensesOf(t)
+          defensesOf(t),
+          activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined
         );
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
@@ -971,7 +983,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         } else {
           const noteStr = [o.modifierNote, o.masteryNote].filter(Boolean).join(' • ');
           const badge = noteStr ? ` [${noteStr}]` : '';
-          const hitText = `${attackerName} → ${o.targetName} (${activity.name}): ${o.isCrit ? 'CRIT ' : 'HIT '} (${o.attackTotal}) for ${o.appliedDamage} dmg${badge} (HP -> ${o.nextHp}).`;
+          const save = o.hitSave;
+          const saveNote = save
+            ? `, including ${save.appliedDamage} ${save.damageType} (${save.ability.toUpperCase()} save ${save.roll} vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}${save.defenseNote ? `, ${save.defenseNote}` : ''})`
+            : '';
+          const hitText = `${attackerName} → ${o.targetName} (${activity.name}): ${o.isCrit ? 'CRIT ' : 'HIT '} (${o.attackTotal}) for ${o.appliedDamage} dmg${badge}${saveNote} (HP -> ${o.nextHp}).`;
           appendLog(hitText, o.isCrit ? 'crit' : 'roll', {
             visibility: vis,
             publicText: publicOf(hitText, o.targetId, o.nextHp),

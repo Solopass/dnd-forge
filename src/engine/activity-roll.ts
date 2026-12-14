@@ -3,6 +3,7 @@
  * `useActivitiesActions.triggerActivity` and the table CLI both go through here.
  * Randomness comes only from the `rng` argument.
  */
+import { rollHitSaveLine } from './hit-save';
 import { resolveConditionRollMode } from './conditions';
 import { causesOf, rollModeNotes, type ModeCauses } from './roll-reasons';
 import { doubleDiceForCrit, evaluateDiceExpression, resolveRollMode, scaleDiceForUpcast, type DiceRollResult, type Rng } from './dice';
@@ -308,10 +309,14 @@ export function rollActivity(
   }
 
   const tone: 'roll' | 'crit' = attackIsCrit ? 'crit' : 'roll';
+  // a hit's forced save, rolled with no target (a Wild Shape bite): a note beside the damage, never added to it
+  const saveLine = activity.hitSave && !plan.handledTargetAttack && !attackFumbled ? rollHitSaveLine(activity.hitSave, rng) : '';
+  const withSave = (card: RollCard): RollCard => (saveLine ? { ...card, notes: [...(card.notes ?? []), saveLine] } : card);
+  const saveText = saveLine ? `\n${saveLine}` : '';
   if (attack && damage) {
     return {
-      card: mergeAttackDamage(attack.card, damage.part),
-      text: `${attack.text}\n${damage.text}`,
+      card: withSave(mergeAttackDamage(attack.card, damage.part)),
+      text: `${attack.text}\n${damage.text}${saveText}`,
       crit: attackIsCrit,
       tone,
       attack,
@@ -320,21 +325,21 @@ export function rollActivity(
   }
   if (damage) {
     return {
-      card: {
+      card: withSave({
         label: `${activity.name} ${damage.kind}`,
         mode: 'normal',
         total: damage.total,
         expression: damage.part.formula,
         damage: [damage.part],
-      },
-      text: damage.text,
+      }),
+      text: `${damage.text}${saveText}`,
       crit: attackIsCrit,
       tone,
       damage,
     };
   }
   if (attack) {
-    return { card: attack.card, text: attack.text, crit: attackIsCrit, tone: attack.tone, attack };
+    return { card: withSave(attack.card), text: `${attack.text}${saveText}`, crit: attackIsCrit, tone: attack.tone, attack };
   }
   throw new Error(`Nothing to roll for ${activity.name}`);
 }

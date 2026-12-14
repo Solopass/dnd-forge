@@ -1,3 +1,4 @@
+import { rollHitSaveLine } from '../../engine/hit-save';
 import { breakdownLine } from '../../engine/stat-breakdown';
 import type { StatBreakdown } from '../../types/breakdown';
 import { useCallback } from 'react';
@@ -220,6 +221,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         const p: { text: string; tone: 'roll' | 'crit'; card: RollCard } = pendingAttack;
         appendLog(p.text, p.tone, { visibility: vis, card: p.card });
       }
+      // no target to save: the DC and the extra damage go on their own line, outside the attack's damage
+      if (act.hitSave && !attackFumbled) {
+        const line = rollHitSaveLine(act.hitSave);
+        appendLog(`${combatantName} — ${act.name}: ${line}.`, 'roll', { visibility: vis });
+      }
       if (!act.attackBonusFormula && act.saveDcFormula && act.saveAbility) {
         appendLog(
           `${combatantName} — ${act.name}: Targets make DC ${act.saveDcFormula} ${act.saveAbility.toUpperCase()} saving throw${act.damageFormula ? ` (${act.damageFormula} ${act.damageType ?? ''})` : ''}.`,
@@ -227,7 +233,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         );
         return;
       }
-      if (!act.attackBonusFormula && !act.damageFormula) {
+      if (!act.attackBonusFormula && !act.damageFormula && !act.hitSave) {
         appendLog(
           `${combatantName} uses ${act.name}${act.description ? `: ${act.description}` : '.'}`,
           'info'

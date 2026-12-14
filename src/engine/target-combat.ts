@@ -1,4 +1,4 @@
-import { Activity } from '../types/compendium';
+import { Activity, HitSave } from '../types/compendium';
 import { CombatantNode } from '../types/combat';
 import { AbilityKey, RollMode, WeaponMastery } from '../types/core';
 import { splitAutoHit } from './auto-hit';
@@ -20,6 +20,19 @@ export interface TargetAttackOutcome {
   nextHp: number;
   tempRemaining: number;
   concentrationDc: number | null;
+  /** The save the hit forced; its damage is already part of `rawDamage` and `appliedDamage`. */
+  hitSave?: HitSaveOutcome;
+}
+
+export interface HitSaveOutcome {
+  ability: AbilityKey;
+  dc: number;
+  roll: number;
+  passed: boolean;
+  damageType: string;
+  appliedDamage: number;
+  /** What the target's defences did to this damage. */
+  defenseNote: string;
 }
 
 export interface TargetSaveOutcome {
@@ -183,7 +196,9 @@ export function resolveTargetAttack(
   extraAttackBonusExpr = '',
   critThreshold = 20,
   /** A character's own defences (from their sheet); left out, the token's stat block counts. */
-  defenses?: Defenses
+  defenses?: Defenses,
+  /** A character's own bonus to the save a hit forces (from their sheet); undefined keeps the token's numbers. */
+  hitSaveBonus?: number
 ): TargetAttackOutcome {
   const computedAtk =
     'computedAttackBonus' in activity && typeof activity.computedAttackBonus === 'number'
@@ -229,6 +244,15 @@ export function resolveTargetAttack(
     masteryNote = `Graze: Dealt ${appliedDamage} miss dmg`;
   }
 
+  // The save a hit forces is part of the same hit: one HP change and one concentration check for both.
+  let hitSave: HitSaveOutcome | undefined;
+  if (hit && activity.hitSave) {
+    const forced = resolveHitSave(activity.hitSave, target, diceRoller, defenses, hitSaveBonus);
+    hitSave = forced.outcome;
+    rawDamage += forced.rawDamage;
+    appliedDamage += forced.outcome.appliedDamage;
+  }
+
   const hpRes =
     appliedDamage > 0
       ? applyDamageToHp(target.hp, appliedDamage)
@@ -237,6 +261,7 @@ export function resolveTargetAttack(
     appliedDamage > 0 ? Math.max(10, Math.floor(appliedDamage / 2)) : null;
 
   return {
+    ...(hitSave ? { hitSave } : {}),
     targetId: target.id,
     targetName: target.name,
     attackTotal: atkRes.total,
@@ -251,6 +276,34 @@ export function resolveTargetAttack(
     nextHp: hpRes.nextHp,
     tempRemaining: hpRes.tempRemaining,
     concentrationDc,
+  };
+}
+
+/** One target's save against a hit's extra damage. The critical hit is not passed in: it never doubles this. */
+function resolveHitSave(
+  save: HitSave,
+  target: CombatantNode,
+  diceRoller: (expr: string, mode: RollMode) => { total: number },
+  defenses: Defenses | undefined,
+  ownBonus: number | undefined
+): { rawDamage: number; outcome: HitSaveOutcome } {
+  const bonus = ownBonus ?? resolveTargetSaveModifier(target, save.ability);
+  const roll = diceRoller(`1d20${bonus >= 0 ? '+' : ''}${bonus}`, 'normal').total;
+  const passed = roll >= save.dc;
+  const rolled = Math.max(0, diceRoller(save.damageFormula, 'normal').total);
+  const rawDamage = !passed ? rolled : save.onSuccess === 'half' ? Math.floor(rolled / 2) : 0;
+  const adjusted = adjustDamageForTargetDefenses(rawDamage, save.damageType, target, defenses);
+  return {
+    rawDamage,
+    outcome: {
+      ability: save.ability,
+      dc: save.dc,
+      roll,
+      passed,
+      damageType: save.damageType,
+      appliedDamage: adjusted.appliedDamage,
+      defenseNote: rawDamage > 0 ? adjusted.note : '',
+    },
   };
 }
 

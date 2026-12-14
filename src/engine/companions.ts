@@ -1,4 +1,5 @@
 import { cleanHitSave } from './hit-save';
+import { cleanAbilityScores } from './monster-abilities';
 import { Companion, CompanionKind } from '../types/character';
 import { CombatantNode } from '../types/combat';
 import { Activity, ActivityType, CompendiumEntity, CreatureSize, MonsterStatMeta } from '../types/compendium';
@@ -172,6 +173,8 @@ function sanitizeMeta(raw: unknown): MonsterStatMeta | undefined {
   if (cr) meta.cr = cr;
   const size = SIZES.find((s) => s === raw.size);
   if (size) meta.size = size;
+  const abilities = cleanAbilityScores(raw.abilities);
+  if (abilities) meta.abilities = abilities;
   for (const k of ['speeds', 'saves', 'skills', 'senses'] as const) {
     const v = text(raw[k], 300);
     if (v) meta[k] = v;

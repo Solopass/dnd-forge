@@ -2,6 +2,7 @@ import type { Activity, ActivityType, CompendiumEntity, CreatureSize, FeatMeta, 
 import { featTypeFromText, findPrerequisiteLine, parseFeatPrerequisiteText } from './feat-prerequisite-text';
 import { FEAT_MAX_ABILITY_POINTS, FEAT_MAX_CHOOSE, FEAT_PROFICIENCIES, FEAT_TYPES, SKILL_KEYS, isFeatType, type FeatProficiency, type FeatType, MODIFIER_CONDITIONS, RIDER_MODES, RIDER_TARGETS, WEAPON_KINDS, WEAPON_PROPERTIES, isKnownDamageType, isKnownModifierCondition, isFormulaModifierTarget, isKnownModifierTarget, isRiderTarget, isModifierFormula, isWeaponProperty, riderDiceOk, unknownFormulaTokens, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import { cleanHitSave } from './hit-save';
+import { abilityScoresFromText, cleanAbilityScores } from './monster-abilities';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -778,6 +779,11 @@ function sanitizeMonsterMeta(raw: unknown, notes: string[]): { meta: MonsterStat
     if ((SIZES as readonly string[]).includes(s)) meta.size = s as SizeValue;
     else notes.push(`size "${raw.size.slice(0, 20)}" unknown: removed`);
   }
+  if (raw.abilities !== undefined) {
+    const abilities = cleanAbilityScores(raw.abilities);
+    if (abilities) meta.abilities = abilities;
+    if (!isObj(raw.abilities) || Object.keys(abilities ?? {}).length < Object.keys(raw.abilities).length) notes.push('monsterMeta.abilities: only whole scores from 1 to 30 under str, dex, con, int, wis, cha are kept');
+  }
   for (const key of ['speeds', 'saves', 'skills', 'senses'] as const) {
     const t = str(raw[key], 300);
     if (t) meta[key] = t;
@@ -1034,7 +1040,9 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
   if (category === 'monster') {
     const res = sanitizeMonsterMeta(raw.monsterMeta, notes);
     if ('reason' in res) return { ok: false, label: name, reason: res.reason };
-    entity.monsterMeta = res.meta;
+    // Markdown and older homebrew carry the scores as a line of text
+    const abilities = res.meta.abilities ?? abilityScoresFromText(entity.entries);
+    entity.monsterMeta = abilities ? { ...res.meta, abilities } : res.meta;
   } else if (isObj(raw.monsterMeta)) {
     const res = sanitizeMonsterMeta(raw.monsterMeta, []);
     if ('meta' in res) entity.monsterMeta = res.meta;

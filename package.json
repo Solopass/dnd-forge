@@ -1,7 +1,7 @@
 {
   "name": "dnd-forge",
   "private": true,
-  "version": "2.15.0",
+  "version": "2.16.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,7 @@
     "content:apply-fixes": "bun run scripts/content-tool.ts apply-fixes",
     "version:bump": "bun run scripts/bump-version.ts",
     "srd:fix": "bun run scripts/srd-data-fix.ts",
+    "srd:monster-abilities": "bun run scripts/srd-monster-abilities.ts",
     "srd:class-tables": "bun run scripts/srd-class-tables.ts",
     "srd:spell-classes": "bun run scripts/srd-spell-classes.ts",
     "table": "bun run tools/table-cli/src/cli.ts",

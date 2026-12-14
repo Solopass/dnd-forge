@@ -2,6 +2,7 @@ import { Activity, CompendiumEntity, ItemCategory } from '../types/compendium';
 import { cleanFeatMeta } from './import-normalize';
 import { AbilityKey, ActionEconomy } from '../types/core';
 import { computeAbilityModifier } from './rules-math';
+import { cleanAbilityScores, savesFromRaw } from './monster-abilities';
 
 function flatten5eToolsEntries(rawEntries: unknown): string[] {
   if (!Array.isArray(rawEntries)) return [];
@@ -305,6 +306,10 @@ export function adapt5eToolsPayload(rawJson: unknown): {
           dexModifier: computeAbilityModifier(dexScore),
           cr: crVal,
         };
+        const abilities = cleanAbilityScores(rec);
+        if (abilities) monsterMeta.abilities = abilities;
+        const saves = savesFromRaw(rec as unknown as Record<string, unknown>);
+        if (saves) monsterMeta.saves = saves;
         const parsedActions = parseMonsterActions(rec.action, slug);
         if (parsedActions.length > 0) {
           activities = parsedActions;

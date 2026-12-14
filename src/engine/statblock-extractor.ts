@@ -286,6 +286,7 @@ function parseBlock(
     ac,
     hp,
     dexModifier: computeAbilityModifier(dexScore),
+    ...(scores.length === 6 ? { abilities: { str: scores[0]!, dex: scores[1]!, con: scores[2]!, int: scores[3]!, wis: scores[4]!, cha: scores[5]! } } : {}),
     ...(cr ? { cr } : {}),
     ...(sizeLine && SIZE_MAP[sizeLine.split(' ')[0]!.toLowerCase()] ? { size: SIZE_MAP[sizeLine.split(' ')[0]!.toLowerCase()] } : {}),
     ...(speed ? { speeds: speed } : {}),

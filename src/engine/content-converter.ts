@@ -1,4 +1,5 @@
 import { normalizeEntries } from './entries';
+import { cleanAbilityScores, savesFromRaw } from './monster-abilities';
 import { pickImageRef } from './image-ref';
 import { parseHomebrewMarkdownBlock } from './statblock-parser';
 import { Activity, CompendiumEntity, CreatureSize, ItemCategory } from '../types/compendium';
@@ -433,6 +434,8 @@ export function convertRawEntityToSidereroll(
         ac: typeof acRaw === 'number' ? acRaw : 12,
         hp: typeof hpRaw === 'number' ? hpRaw : 22,
         dexModifier: Math.floor((dexScore - 10) / 2),
+        abilities: cleanAbilityScores(raw),
+        saves: savesFromRaw(raw),
         cr: crStr,
         size: (sizeMap[sizeRaw] ??
           (['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'].includes(sizeRaw)

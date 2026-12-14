@@ -93,11 +93,14 @@ The importer looks at what is in the file, not at its extension. Every format en
   ```json
   { "id": "my-pack:lantern-moth", "name": "Lantern Moth", "category": "monster", "ruleset": "2014",
     "monsterMeta": { "ac": 12, "hp": 9, "dexModifier": 2, "cr": "1/8", "size": "small",
+      "abilities": { "str": 3, "dex": 14, "con": 10, "int": 2, "wis": 12, "cha": 5 }, "saves": "Dex +4",
       "speeds": "10 ft, Fly 40 ft", "senses": "Darkvision 60 ft, Passive Perception 12" },
     "activities": [{ "id": "act-flutter", "name": "Dusting Wing", "type": "attack",
       "actionEconomy": "action", "attackBonusFormula": "4", "damageFormula": "1d4+2", "damageType": "bludgeoning" }],
     "entries": ["A fist-sized moth whose abdomen glows like a shuttered lantern."] }
   ```
+
+  `abilities` holds the six scores (whole numbers from 1 to 30) and `saves` only the saves the monster is proficient in, written like a stat block (`"Dex +4, Con +6"`). A save that isn't listed uses the score's modifier. Without `abilities`, every save except Dexterity rolls +0.
 
   Categories the app knows: spell, weapon, armor, shield, gear, feat, feature, monster, background, species, infusion (and characters, below). Use the template repo's example files as the reference for field names.
 - **5e.tools JSON** (spell, monster, item, feat bundles and base-item lists).

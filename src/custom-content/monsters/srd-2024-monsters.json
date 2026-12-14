@@ -54,9 +54,18 @@
       "ac": 17,
       "hp": 150,
       "dexModifier": -1,
+      "abilities": {
+        "str": 21,
+        "dex": 9,
+        "con": 15,
+        "int": 18,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "10",
       "size": "large",
       "speeds": "walk 10 ft., swim 40 ft.",
+      "saves": "Dex +3, Con +6, Int +8, Wis +6",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -114,6 +123,14 @@
       "ac": 15,
       "hp": 90,
       "dexModifier": 5,
+      "abilities": {
+        "str": 14,
+        "dex": 20,
+        "con": 14,
+        "int": 6,
+        "wis": 10,
+        "cha": 6
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 10 ft., fly 90 ft., hover true",
@@ -167,6 +184,14 @@
       "ac": 18,
       "hp": 33,
       "dexModifier": 0,
+      "abilities": {
+        "str": 14,
+        "dex": 11,
+        "con": 13,
+        "int": 1,
+        "wis": 3,
+        "cha": 1
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 25 ft.",
@@ -205,9 +230,18 @@
       "ac": 17,
       "hp": 14,
       "dexModifier": 2,
+      "abilities": {
+        "str": 12,
+        "dex": 15,
+        "con": 11,
+        "int": 1,
+        "wis": 5,
+        "cha": 1
+      },
       "cr": "0.25",
       "size": "small",
       "speeds": "walk 5 ft., fly 50 ft., hover true",
+      "saves": "Dex +4",
       "resistances": [],
       "immunities": [
         "poison",
@@ -245,6 +279,14 @@
       "ac": 12,
       "hp": 27,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 14,
+        "con": 10,
+        "int": 1,
+        "wis": 3,
+        "cha": 1
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 10 ft.",
@@ -296,6 +338,14 @@
       "ac": 14,
       "hp": 45,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 11,
+        "con": 14,
+        "int": 1,
+        "wis": 13,
+        "cha": 6
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 30 ft., burrow 10 ft.",
@@ -351,9 +401,18 @@
       "ac": 16,
       "hp": 97,
       "dexModifier": 4,
+      "abilities": {
+        "str": 11,
+        "dex": 18,
+        "con": 14,
+        "int": 16,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "8",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Dex +7, Int +6",
       "resistances": [
         "poison"
       ],
@@ -391,6 +450,14 @@
       "ac": 9,
       "hp": 10,
       "dexModifier": -1,
+      "abilities": {
+        "str": 3,
+        "dex": 8,
+        "con": 11,
+        "int": 10,
+        "wis": 10,
+        "cha": 6
+      },
       "cr": "0",
       "size": "small",
       "speeds": "walk 20 ft.",
@@ -430,6 +497,14 @@
       "ac": 13,
       "hp": 59,
       "dexModifier": -2,
+      "abilities": {
+        "str": 19,
+        "dex": 6,
+        "con": 15,
+        "int": 10,
+        "wis": 10,
+        "cha": 7
+      },
       "cr": "2",
       "size": "huge",
       "speeds": "walk 20 ft.",
@@ -470,6 +545,14 @@
       "ac": 11,
       "hp": 19,
       "dexModifier": 1,
+      "abilities": {
+        "str": 14,
+        "dex": 12,
+        "con": 12,
+        "int": 2,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -505,9 +588,18 @@
       "ac": 17,
       "hp": 39,
       "dexModifier": 1,
+      "abilities": {
+        "str": 17,
+        "dex": 12,
+        "con": 15,
+        "int": 12,
+        "wis": 13,
+        "cha": 10
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Con +4",
       "resistances": [],
       "immunities": [
         "fire",
@@ -564,9 +656,18 @@
       "ac": 19,
       "hp": 287,
       "dexModifier": 2,
+      "abilities": {
+        "str": 26,
+        "dex": 15,
+        "con": 22,
+        "int": 20,
+        "wis": 16,
+        "cha": 22
+      },
       "cr": "19",
       "size": "huge",
       "speeds": "walk 40 ft., fly 80 ft.",
+      "saves": "Con +12, Wis +9",
       "resistances": [
         "cold",
         "lightning"
@@ -621,6 +722,14 @@
       "ac": 12,
       "hp": 11,
       "dexModifier": 1,
+      "abilities": {
+        "str": 11,
+        "dex": 12,
+        "con": 12,
+        "int": 10,
+        "wis": 10,
+        "cha": 10
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -673,9 +782,18 @@
       "ac": 15,
       "hp": 52,
       "dexModifier": 3,
+      "abilities": {
+        "str": 15,
+        "dex": 16,
+        "con": 14,
+        "int": 14,
+        "wis": 11,
+        "cha": 14
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Str +4, Dex +5, Wis +2",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -737,9 +855,18 @@
       "ac": 15,
       "hp": 110,
       "dexModifier": 3,
+      "abilities": {
+        "str": 16,
+        "dex": 17,
+        "con": 18,
+        "int": 12,
+        "wis": 14,
+        "cha": 14
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
+      "saves": "Str +6, Con +7, Wis +5, Cha +5",
       "resistances": [
         "cold"
       ],
@@ -782,6 +909,14 @@
       "ac": 15,
       "hp": 52,
       "dexModifier": -1,
+      "abilities": {
+        "str": 16,
+        "dex": 8,
+        "con": 15,
+        "int": 2,
+        "wis": 8,
+        "cha": 7
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 20 ft.",
@@ -836,9 +971,18 @@
       "ac": 13,
       "hp": 58,
       "dexModifier": 2,
+      "abilities": {
+        "str": 16,
+        "dex": 15,
+        "con": 15,
+        "int": 9,
+        "wis": 11,
+        "cha": 14
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Str +5, Con +4, Cha +4",
       "resistances": [
         "cold"
       ],
@@ -908,6 +1052,14 @@
       "ac": 17,
       "hp": 168,
       "dexModifier": 3,
+      "abilities": {
+        "str": 23,
+        "dex": 16,
+        "con": 18,
+        "int": 7,
+        "wis": 14,
+        "cha": 12
+      },
       "cr": "11",
       "size": "huge",
       "speeds": "walk 50 ft., climb 50 ft.",
@@ -945,6 +1097,14 @@
       "ac": 13,
       "hp": 67,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 12,
+        "con": 17,
+        "int": 9,
+        "wis": 11,
+        "cha": 9
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -1001,9 +1161,18 @@
       "ac": 17,
       "hp": 33,
       "dexModifier": 2,
+      "abilities": {
+        "str": 15,
+        "dex": 14,
+        "con": 13,
+        "int": 10,
+        "wis": 11,
+        "cha": 13
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft., swim 30 ft.",
+      "saves": "Dex +4, Wis +2",
       "resistances": [],
       "immunities": [
         "acid"
@@ -1059,9 +1228,18 @@
       "ac": 18,
       "hp": 127,
       "dexModifier": 2,
+      "abilities": {
+        "str": 19,
+        "dex": 14,
+        "con": 17,
+        "int": 12,
+        "wis": 11,
+        "cha": 15
+      },
       "cr": "7",
       "size": "large",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +5, Wis +3",
       "resistances": [],
       "immunities": [
         "acid"
@@ -1124,9 +1302,18 @@
       "ac": 19,
       "hp": 195,
       "dexModifier": 2,
+      "abilities": {
+        "str": 23,
+        "dex": 14,
+        "con": 21,
+        "int": 14,
+        "wis": 13,
+        "cha": 19
+      },
       "cr": "14",
       "size": "huge",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +7, Wis +6",
       "resistances": [],
       "immunities": [
         "acid"
@@ -1190,9 +1377,18 @@
       "ac": 22,
       "hp": 367,
       "dexModifier": 2,
+      "abilities": {
+        "str": 27,
+        "dex": 14,
+        "con": 25,
+        "int": 16,
+        "wis": 15,
+        "cha": 22
+      },
       "cr": "21",
       "size": "gargantuan",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +9, Wis +9",
       "resistances": [],
       "immunities": [
         "acid"
@@ -1231,6 +1427,14 @@
       "ac": 7,
       "hp": 68,
       "dexModifier": -3,
+      "abilities": {
+        "str": 16,
+        "dex": 5,
+        "con": 16,
+        "int": 1,
+        "wis": 6,
+        "cha": 1
+      },
       "cr": "4",
       "size": "large",
       "speeds": "walk 20 ft., climb 20 ft.",
@@ -1276,6 +1480,14 @@
       "ac": 13,
       "hp": 22,
       "dexModifier": 3,
+      "abilities": {
+        "str": 12,
+        "dex": 17,
+        "con": 12,
+        "int": 10,
+        "wis": 13,
+        "cha": 11
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -1329,9 +1541,18 @@
       "ac": 17,
       "hp": 65,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 10,
+        "con": 15,
+        "int": 12,
+        "wis": 11,
+        "cha": 15
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft., burrow 15 ft., fly 60 ft.",
+      "saves": "Dex +2, Wis +2",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -1384,9 +1605,18 @@
       "ac": 18,
       "hp": 152,
       "dexModifier": 0,
+      "abilities": {
+        "str": 21,
+        "dex": 10,
+        "con": 19,
+        "int": 14,
+        "wis": 13,
+        "cha": 17
+      },
       "cr": "9",
       "size": "large",
       "speeds": "walk 40 ft., burrow 20 ft., fly 80 ft.",
+      "saves": "Dex +4, Wis +5",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -1446,9 +1676,18 @@
       "ac": 19,
       "hp": 212,
       "dexModifier": 0,
+      "abilities": {
+        "str": 25,
+        "dex": 10,
+        "con": 23,
+        "int": 16,
+        "wis": 15,
+        "cha": 20
+      },
       "cr": "16",
       "size": "huge",
       "speeds": "walk 40 ft., burrow 30 ft., fly 80 ft.",
+      "saves": "Dex +5, Wis +7",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -1511,9 +1750,18 @@
       "ac": 22,
       "hp": 481,
       "dexModifier": 0,
+      "abilities": {
+        "str": 29,
+        "dex": 10,
+        "con": 27,
+        "int": 18,
+        "wis": 17,
+        "cha": 25
+      },
       "cr": "23",
       "size": "gargantuan",
       "speeds": "walk 40 ft., burrow 40 ft., fly 80 ft.",
+      "saves": "Dex +7, Wis +10",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -1568,9 +1816,18 @@
       "ac": 16,
       "hp": 161,
       "dexModifier": 3,
+      "abilities": {
+        "str": 18,
+        "dex": 16,
+        "con": 18,
+        "int": 13,
+        "wis": 14,
+        "cha": 16
+      },
       "cr": "9",
       "size": "large",
       "speeds": "walk 40 ft., fly 40 ft.",
+      "saves": "Str +8, Int +5, Wis +6, Cha +7",
       "resistances": [
         "cold"
       ],
@@ -1632,9 +1889,18 @@
       "ac": 15,
       "hp": 22,
       "dexModifier": 0,
+      "abilities": {
+        "str": 15,
+        "dex": 10,
+        "con": 13,
+        "int": 10,
+        "wis": 11,
+        "cha": 13
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft., burrow 15 ft., fly 60 ft.",
+      "saves": "Dex +2, Wis +2",
       "resistances": [],
       "immunities": [
         "fire"
@@ -1696,9 +1962,18 @@
       "ac": 17,
       "hp": 110,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 17,
+        "int": 12,
+        "wis": 11,
+        "cha": 15
+      },
       "cr": "6",
       "size": "large",
       "speeds": "walk 40 ft., burrow 20 ft., fly 80 ft.",
+      "saves": "Dex +3, Wis +3",
       "resistances": [],
       "immunities": [
         "fire"
@@ -1767,9 +2042,18 @@
       "ac": 18,
       "hp": 172,
       "dexModifier": 0,
+      "abilities": {
+        "str": 23,
+        "dex": 10,
+        "con": 21,
+        "int": 14,
+        "wis": 13,
+        "cha": 17
+      },
       "cr": "13",
       "size": "huge",
       "speeds": "walk 40 ft., burrow 30 ft., fly 80 ft.",
+      "saves": "Dex +5, Wis +6",
       "resistances": [],
       "immunities": [
         "fire"
@@ -1841,9 +2125,18 @@
       "ac": 20,
       "hp": 332,
       "dexModifier": 0,
+      "abilities": {
+        "str": 27,
+        "dex": 10,
+        "con": 25,
+        "int": 16,
+        "wis": 15,
+        "cha": 22
+      },
       "cr": "20",
       "size": "gargantuan",
       "speeds": "walk 40 ft., burrow 40 ft., fly 80 ft.",
+      "saves": "Dex +6, Wis +8",
       "resistances": [],
       "immunities": [
         "fire"
@@ -1908,9 +2201,18 @@
       "ac": 15,
       "hp": 39,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 10,
+        "con": 15,
+        "int": 12,
+        "wis": 11,
+        "cha": 15
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft., swim 30 ft.",
+      "saves": "Dex +2, Wis +2",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -1975,9 +2277,18 @@
       "ac": 17,
       "hp": 142,
       "dexModifier": 0,
+      "abilities": {
+        "str": 21,
+        "dex": 10,
+        "con": 19,
+        "int": 14,
+        "wis": 13,
+        "cha": 17
+      },
       "cr": "8",
       "size": "large",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +3, Wis +4",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -2049,9 +2360,18 @@
       "ac": 18,
       "hp": 212,
       "dexModifier": 0,
+      "abilities": {
+        "str": 25,
+        "dex": 10,
+        "con": 23,
+        "int": 16,
+        "wis": 15,
+        "cha": 20
+      },
       "cr": "15",
       "size": "huge",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +5, Wis +7",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -2124,9 +2444,18 @@
       "ac": 22,
       "hp": 444,
       "dexModifier": 0,
+      "abilities": {
+        "str": 29,
+        "dex": 10,
+        "con": 27,
+        "int": 18,
+        "wis": 17,
+        "cha": 25
+      },
       "cr": "22",
       "size": "gargantuan",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +7, Wis +10",
       "resistances": [],
       "immunities": [
         "lightning"
@@ -2182,9 +2511,18 @@
       "ac": 15,
       "hp": 65,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 14,
+        "con": 14,
+        "int": 11,
+        "wis": 12,
+        "cha": 11
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Con +4, Wis +3",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -2232,6 +2570,14 @@
       "ac": 14,
       "hp": 33,
       "dexModifier": 2,
+      "abilities": {
+        "str": 15,
+        "dex": 14,
+        "con": 13,
+        "int": 8,
+        "wis": 11,
+        "cha": 9
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -2288,6 +2634,14 @@
       "ac": 17,
       "hp": 94,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 11,
+        "con": 21,
+        "int": 2,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 40 ft., burrow 40 ft.",
@@ -2340,6 +2694,14 @@
       "ac": 16,
       "hp": 45,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 14,
+        "con": 14,
+        "int": 9,
+        "wis": 13,
+        "cha": 11
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -2395,9 +2757,18 @@
       "ac": 15,
       "hp": 85,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 18,
+        "int": 11,
+        "wis": 12,
+        "cha": 14
+      },
       "cr": "8",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Con +7, Wis +4",
       "resistances": [
         "bludgeoning",
         "cold",
@@ -2480,6 +2851,14 @@
       "ac": 14,
       "hp": 114,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 11,
+        "con": 19,
+        "int": 3,
+        "wis": 14,
+        "cha": 10
+      },
       "cr": "6",
       "size": "large",
       "speeds": "walk 30 ft., fly 60 ft.",
@@ -2533,6 +2912,14 @@
       "ac": 16,
       "hp": 76,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 16,
+        "int": 5,
+        "wis": 11,
+        "cha": 5
+      },
       "cr": "4",
       "size": "large",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -2581,6 +2968,14 @@
       "ac": 14,
       "hp": 123,
       "dexModifier": -1,
+      "abilities": {
+        "str": 20,
+        "dex": 9,
+        "con": 18,
+        "int": 3,
+        "wis": 8,
+        "cha": 1
+      },
       "cr": "9",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -2649,6 +3044,14 @@
       "ac": 14,
       "hp": 91,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 15,
+        "con": 12,
+        "int": 13,
+        "wis": 14,
+        "cha": 7
+      },
       "cr": "8",
       "size": "large",
       "speeds": "walk 10 ft., fly 40 ft.",
@@ -2711,9 +3114,18 @@
       "ac": 14,
       "hp": 200,
       "dexModifier": 0,
+      "abilities": {
+        "str": 27,
+        "dex": 10,
+        "con": 22,
+        "int": 12,
+        "wis": 16,
+        "cha": 16
+      },
       "cr": "9",
       "size": "huge",
       "speeds": "walk 40 ft., fly 20 ft., hover true",
+      "saves": "Con +10, Wis +7",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -2748,6 +3160,14 @@
       "ac": 11,
       "hp": 22,
       "dexModifier": 1,
+      "abilities": {
+        "str": 6,
+        "dex": 12,
+        "con": 12,
+        "int": 2,
+        "wis": 13,
+        "cha": 5
+      },
       "cr": "0.5",
       "size": "small",
       "speeds": "walk 20 ft., fly 40 ft.",
@@ -2783,6 +3203,14 @@
       "ac": 10,
       "hp": 4,
       "dexModifier": 0,
+      "abilities": {
+        "str": 10,
+        "dex": 10,
+        "con": 10,
+        "int": 10,
+        "wis": 10,
+        "cha": 10
+      },
       "cr": "0",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -2841,9 +3269,18 @@
       "ac": 16,
       "hp": 22,
       "dexModifier": 1,
+      "abilities": {
+        "str": 15,
+        "dex": 12,
+        "con": 13,
+        "int": 14,
+        "wis": 11,
+        "cha": 13
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft., fly 60 ft.",
+      "saves": "Dex +3, Wis +2",
       "resistances": [],
       "immunities": [
         "acid"
@@ -2905,9 +3342,18 @@
       "ac": 17,
       "hp": 119,
       "dexModifier": 1,
+      "abilities": {
+        "str": 19,
+        "dex": 12,
+        "con": 17,
+        "int": 16,
+        "wis": 13,
+        "cha": 15
+      },
       "cr": "7",
       "size": "large",
       "speeds": "walk 40 ft., climb 40 ft., fly 80 ft.",
+      "saves": "Dex +4, Wis +4",
       "resistances": [],
       "immunities": [
         "acid"
@@ -2976,9 +3422,18 @@
       "ac": 18,
       "hp": 184,
       "dexModifier": 1,
+      "abilities": {
+        "str": 23,
+        "dex": 12,
+        "con": 21,
+        "int": 18,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "14",
       "size": "huge",
       "speeds": "walk 40 ft., climb 40 ft., fly 80 ft.",
+      "saves": "Dex +6, Wis +7",
       "resistances": [],
       "immunities": [
         "acid"
@@ -3050,9 +3505,18 @@
       "ac": 21,
       "hp": 367,
       "dexModifier": 1,
+      "abilities": {
+        "str": 27,
+        "dex": 12,
+        "con": 25,
+        "int": 20,
+        "wis": 17,
+        "cha": 22
+      },
       "cr": "21",
       "size": "gargantuan",
       "speeds": "walk 40 ft., climb 40 ft., fly 80 ft.",
+      "saves": "Dex +8, Wis +10",
       "resistances": [],
       "immunities": [
         "acid"
@@ -3108,9 +3572,18 @@
       "ac": 19,
       "hp": 60,
       "dexModifier": 5,
+      "abilities": {
+        "str": 16,
+        "dex": 20,
+        "con": 17,
+        "int": 18,
+        "wis": 20,
+        "cha": 18
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft., fly 90 ft.",
+      "saves": "Con +5, Wis +7",
       "resistances": [
         "bludgeoning",
         "piercing",
@@ -3153,6 +3626,14 @@
       "ac": 12,
       "hp": 49,
       "dexModifier": 2,
+      "abilities": {
+        "str": 14,
+        "dex": 14,
+        "con": 11,
+        "int": 5,
+        "wis": 10,
+        "cha": 4
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -3198,9 +3679,18 @@
       "ac": 12,
       "hp": 9,
       "dexModifier": 1,
+      "abilities": {
+        "str": 11,
+        "dex": 12,
+        "con": 10,
+        "int": 10,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Wis +2",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -3240,9 +3730,18 @@
       "ac": 13,
       "hp": 44,
       "dexModifier": 2,
+      "abilities": {
+        "str": 11,
+        "dex": 14,
+        "con": 12,
+        "int": 10,
+        "wis": 14,
+        "cha": 13
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -3284,6 +3783,14 @@
       "ac": 11,
       "hp": 22,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 12,
+        "con": 13,
+        "int": 2,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "0.5",
       "size": "small",
       "speeds": "walk 10 ft., fly 30 ft.",
@@ -3328,6 +3835,14 @@
       "ac": 12,
       "hp": 39,
       "dexModifier": 2,
+      "abilities": {
+        "str": 15,
+        "dex": 14,
+        "con": 14,
+        "int": 3,
+        "wis": 13,
+        "cha": 6
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -3377,9 +3892,18 @@
       "ac": 17,
       "hp": 229,
       "dexModifier": 4,
+      "abilities": {
+        "str": 18,
+        "dex": 18,
+        "con": 18,
+        "int": 17,
+        "wis": 20,
+        "cha": 20
+      },
       "cr": "10",
       "size": "medium",
       "speeds": "walk 30 ft., fly 90 ft., hover true",
+      "saves": "Wis +9, Cha +9",
       "resistances": [
         "radiant"
       ],
@@ -3453,9 +3977,18 @@
       "ac": 17,
       "hp": 218,
       "dexModifier": 2,
+      "abilities": {
+        "str": 21,
+        "dex": 15,
+        "con": 22,
+        "int": 15,
+        "wis": 16,
+        "cha": 20
+      },
       "cr": "11",
       "size": "large",
       "speeds": "walk 30 ft., fly 90 ft., hover true",
+      "saves": "Dex +6, Wis +7",
       "resistances": [],
       "immunities": [
         "lightning",
@@ -3519,6 +4052,14 @@
       "ac": 14,
       "hp": 52,
       "dexModifier": 4,
+      "abilities": {
+        "str": 11,
+        "dex": 18,
+        "con": 14,
+        "int": 11,
+        "wis": 12,
+        "cha": 14
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -3582,9 +4123,18 @@
       "ac": 20,
       "hp": 356,
       "dexModifier": 0,
+      "abilities": {
+        "str": 25,
+        "dex": 10,
+        "con": 20,
+        "int": 10,
+        "wis": 12,
+        "cha": 12
+      },
       "cr": "17",
       "size": "gargantuan",
       "speeds": "walk 20 ft., swim 50 ft.",
+      "saves": "Con +11, Wis +7",
       "resistances": [
         "fire"
       ],
@@ -3631,6 +4181,14 @@
       "ac": 11,
       "hp": 18,
       "dexModifier": 0,
+      "abilities": {
+        "str": 12,
+        "dex": 11,
+        "con": 12,
+        "int": 5,
+        "wis": 8,
+        "cha": 3
+      },
       "cr": "0.25",
       "size": "small",
       "speeds": "walk 20 ft.",
@@ -3689,6 +4247,14 @@
       "ac": 19,
       "hp": 123,
       "dexModifier": 4,
+      "abilities": {
+        "str": 16,
+        "dex": 19,
+        "con": 18,
+        "int": 13,
+        "wis": 16,
+        "cha": 12
+      },
       "cr": "6",
       "size": "large",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -3753,6 +4319,14 @@
       "ac": 13,
       "hp": 44,
       "dexModifier": 1,
+      "abilities": {
+        "str": 10,
+        "dex": 12,
+        "con": 13,
+        "int": 12,
+        "wis": 16,
+        "cha": 11
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -3812,6 +4386,14 @@
       "ac": 16,
       "hp": 22,
       "dexModifier": 1,
+      "abilities": {
+        "str": 10,
+        "dex": 12,
+        "con": 11,
+        "int": 14,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -3868,6 +4450,14 @@
       "ac": 17,
       "hp": 147,
       "dexModifier": -1,
+      "abilities": {
+        "str": 20,
+        "dex": 8,
+        "con": 20,
+        "int": 5,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 30 ft., burrow 30 ft.",
@@ -3935,9 +4525,18 @@
       "ac": 17,
       "hp": 212,
       "dexModifier": 1,
+      "abilities": {
+        "str": 22,
+        "dex": 12,
+        "con": 24,
+        "int": 16,
+        "wis": 15,
+        "cha": 19
+      },
       "cr": "11",
       "size": "large",
       "speeds": "walk 40 ft., fly 60 ft., hover true",
+      "saves": "Wis +6, Cha +8",
       "resistances": [],
       "immunities": [
         "fire"
@@ -3995,9 +4594,18 @@
       "ac": 18,
       "hp": 178,
       "dexModifier": 3,
+      "abilities": {
+        "str": 18,
+        "dex": 16,
+        "con": 18,
+        "int": 14,
+        "wis": 14,
+        "cha": 18
+      },
       "cr": "12",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft.",
+      "saves": "Dex +7, Con +8, Cha +8",
       "resistances": [
         "cold"
       ],
@@ -4066,6 +4674,14 @@
       "ac": 13,
       "hp": 44,
       "dexModifier": 2,
+      "abilities": {
+        "str": 14,
+        "dex": 15,
+        "con": 13,
+        "int": 7,
+        "wis": 12,
+        "cha": 8
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -4122,6 +4738,14 @@
       "ac": 12,
       "hp": 85,
       "dexModifier": -1,
+      "abilities": {
+        "str": 21,
+        "dex": 8,
+        "con": 17,
+        "int": 6,
+        "wis": 10,
+        "cha": 8
+      },
       "cr": "4",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -4164,6 +4788,14 @@
       "ac": 13,
       "hp": 93,
       "dexModifier": 3,
+      "abilities": {
+        "str": 10,
+        "dex": 17,
+        "con": 16,
+        "int": 6,
+        "wis": 10,
+        "cha": 7
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -4229,9 +4861,18 @@
       "ac": 18,
       "hp": 162,
       "dexModifier": -1,
+      "abilities": {
+        "str": 25,
+        "dex": 9,
+        "con": 23,
+        "int": 10,
+        "wis": 14,
+        "cha": 13
+      },
       "cr": "9",
       "size": "huge",
       "speeds": "walk 30 ft.",
+      "saves": "Dex +3, Con +10, Cha +5",
       "resistances": [],
       "immunities": [
         "fire"
@@ -4273,6 +4914,14 @@
       "ac": 9,
       "hp": 127,
       "dexModifier": -1,
+      "abilities": {
+        "str": 19,
+        "dex": 9,
+        "con": 18,
+        "int": 6,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -4335,9 +4984,18 @@
       "ac": 15,
       "hp": 149,
       "dexModifier": -1,
+      "abilities": {
+        "str": 23,
+        "dex": 9,
+        "con": 21,
+        "int": 9,
+        "wis": 10,
+        "cha": 12
+      },
       "cr": "8",
       "size": "huge",
       "speeds": "walk 40 ft.",
+      "saves": "Con +8, Wis +3, Cha +4",
       "resistances": [],
       "immunities": [
         "cold"
@@ -4361,6 +5019,14 @@
       "ac": 5,
       "hp": 13,
       "dexModifier": -5,
+      "abilities": {
+        "str": 1,
+        "dex": 1,
+        "con": 10,
+        "int": 1,
+        "wis": 3,
+        "cha": 1
+      },
       "cr": "0",
       "size": "medium",
       "speeds": "walk 5 ft.",
@@ -4403,6 +5069,14 @@
       "ac": 5,
       "hp": 18,
       "dexModifier": -5,
+      "abilities": {
+        "str": 3,
+        "dex": 1,
+        "con": 10,
+        "int": 1,
+        "wis": 3,
+        "cha": 1
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 5 ft.",
@@ -4445,6 +5119,14 @@
       "ac": 15,
       "hp": 67,
       "dexModifier": 0,
+      "abilities": {
+        "str": 15,
+        "dex": 11,
+        "con": 16,
+        "int": 6,
+        "wis": 11,
+        "cha": 7
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft.",
@@ -4496,6 +5178,14 @@
       "ac": 6,
       "hp": 63,
       "dexModifier": -4,
+      "abilities": {
+        "str": 14,
+        "dex": 3,
+        "con": 20,
+        "int": 1,
+        "wis": 6,
+        "cha": 1
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 15 ft.",
@@ -4549,9 +5239,18 @@
       "ac": 13,
       "hp": 36,
       "dexModifier": 3,
+      "abilities": {
+        "str": 16,
+        "dex": 17,
+        "con": 10,
+        "int": 11,
+        "wis": 10,
+        "cha": 8
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Wis +2",
       "resistances": [
         "necrotic"
       ],
@@ -4625,6 +5324,14 @@
       "ac": 11,
       "hp": 45,
       "dexModifier": 1,
+      "abilities": {
+        "str": 7,
+        "dex": 13,
+        "con": 10,
+        "int": 10,
+        "wis": 12,
+        "cha": 17
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 5 ft., fly 40 ft., hover true",
@@ -4695,6 +5402,14 @@
       "ac": 12,
       "hp": 22,
       "dexModifier": 2,
+      "abilities": {
+        "str": 13,
+        "dex": 15,
+        "con": 10,
+        "int": 7,
+        "wis": 10,
+        "cha": 6
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -4743,6 +5458,14 @@
       "ac": 9,
       "hp": 52,
       "dexModifier": -1,
+      "abilities": {
+        "str": 10,
+        "dex": 8,
+        "con": 16,
+        "int": 3,
+        "wis": 10,
+        "cha": 6
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 20 ft., swim 20 ft.",
@@ -4809,9 +5532,18 @@
       "ac": 17,
       "hp": 189,
       "dexModifier": 2,
+      "abilities": {
+        "str": 20,
+        "dex": 15,
+        "con": 21,
+        "int": 19,
+        "wis": 17,
+        "cha": 16
+      },
       "cr": "9",
       "size": "large",
       "speeds": "walk 40 ft.",
+      "saves": "Str +9, Con +9, Wis +7, Cha +7",
       "resistances": [
         "cold",
         "fire",
@@ -4872,9 +5604,18 @@
       "ac": 16,
       "hp": 112,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 16,
+        "int": 10,
+        "wis": 12,
+        "cha": 15
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Str +7, Dex +5, Con +6, Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -4917,6 +5658,14 @@
       "ac": 15,
       "hp": 27,
       "dexModifier": 1,
+      "abilities": {
+        "str": 14,
+        "dex": 12,
+        "con": 11,
+        "int": 6,
+        "wis": 10,
+        "cha": 7
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -4952,6 +5701,14 @@
       "ac": 12,
       "hp": 7,
       "dexModifier": 2,
+      "abilities": {
+        "str": 8,
+        "dex": 15,
+        "con": 10,
+        "int": 10,
+        "wis": 8,
+        "cha": 8
+      },
       "cr": "0.125",
       "size": "small",
       "speeds": "walk 30 ft.",
@@ -4997,6 +5754,14 @@
       "ac": 15,
       "hp": 10,
       "dexModifier": 2,
+      "abilities": {
+        "str": 8,
+        "dex": 15,
+        "con": 10,
+        "int": 10,
+        "wis": 8,
+        "cha": 8
+      },
       "cr": "0.25",
       "size": "small",
       "speeds": "walk 30 ft.",
@@ -5049,6 +5814,14 @@
       "ac": 17,
       "hp": 21,
       "dexModifier": 2,
+      "abilities": {
+        "str": 10,
+        "dex": 15,
+        "con": 10,
+        "int": 10,
+        "wis": 8,
+        "cha": 10
+      },
       "cr": "1",
       "size": "small",
       "speeds": "walk 30 ft.",
@@ -5111,9 +5884,18 @@
       "ac": 17,
       "hp": 60,
       "dexModifier": 2,
+      "abilities": {
+        "str": 19,
+        "dex": 14,
+        "con": 17,
+        "int": 14,
+        "wis": 11,
+        "cha": 16
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft., swim 30 ft.",
+      "saves": "Dex +4, Wis +2",
       "resistances": [],
       "immunities": [
         "fire"
@@ -5178,9 +5960,18 @@
       "ac": 18,
       "hp": 178,
       "dexModifier": 2,
+      "abilities": {
+        "str": 23,
+        "dex": 14,
+        "con": 21,
+        "int": 16,
+        "wis": 13,
+        "cha": 20
+      },
       "cr": "10",
       "size": "large",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +6, Wis +5",
       "resistances": [],
       "immunities": [
         "fire"
@@ -5252,9 +6043,18 @@
       "ac": 19,
       "hp": 243,
       "dexModifier": 2,
+      "abilities": {
+        "str": 27,
+        "dex": 14,
+        "con": 25,
+        "int": 16,
+        "wis": 15,
+        "cha": 24
+      },
       "cr": "17",
       "size": "huge",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +8, Wis +8",
       "resistances": [],
       "immunities": [
         "fire"
@@ -5327,9 +6127,18 @@
       "ac": 22,
       "hp": 546,
       "dexModifier": 2,
+      "abilities": {
+        "str": 30,
+        "dex": 14,
+        "con": 29,
+        "int": 18,
+        "wis": 17,
+        "cha": 28
+      },
       "cr": "24",
       "size": "gargantuan",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +9, Wis +10",
       "resistances": [],
       "immunities": [
         "fire"
@@ -5377,6 +6186,14 @@
       "ac": 19,
       "hp": 114,
       "dexModifier": 0,
+      "abilities": {
+        "str": 20,
+        "dex": 11,
+        "con": 18,
+        "int": 2,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -5412,6 +6229,14 @@
       "ac": 9,
       "hp": 22,
       "dexModifier": -2,
+      "abilities": {
+        "str": 12,
+        "dex": 6,
+        "con": 16,
+        "int": 1,
+        "wis": 6,
+        "cha": 2
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 10 ft., climb 10 ft.",
@@ -5473,9 +6298,18 @@
       "ac": 17,
       "hp": 38,
       "dexModifier": 1,
+      "abilities": {
+        "str": 15,
+        "dex": 12,
+        "con": 13,
+        "int": 14,
+        "wis": 11,
+        "cha": 13
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft., swim 30 ft.",
+      "saves": "Dex +3, Wis +2",
       "resistances": [],
       "immunities": [
         "poison"
@@ -5531,9 +6365,18 @@
       "ac": 18,
       "hp": 136,
       "dexModifier": 1,
+      "abilities": {
+        "str": 19,
+        "dex": 12,
+        "con": 17,
+        "int": 16,
+        "wis": 13,
+        "cha": 15
+      },
       "cr": "8",
       "size": "large",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +4, Wis +4",
       "resistances": [],
       "immunities": [
         "poison"
@@ -5596,9 +6439,18 @@
       "ac": 19,
       "hp": 207,
       "dexModifier": 1,
+      "abilities": {
+        "str": 23,
+        "dex": 12,
+        "con": 21,
+        "int": 18,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "15",
       "size": "huge",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +6, Wis +7",
       "resistances": [],
       "immunities": [
         "poison"
@@ -5662,9 +6514,18 @@
       "ac": 21,
       "hp": 402,
       "dexModifier": 1,
+      "abilities": {
+        "str": 27,
+        "dex": 12,
+        "con": 25,
+        "int": 20,
+        "wis": 17,
+        "cha": 22
+      },
       "cr": "22",
       "size": "gargantuan",
       "speeds": "walk 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +8, Wis +10",
       "resistances": [],
       "immunities": [
         "poison"
@@ -5717,6 +6578,14 @@
       "ac": 17,
       "hp": 82,
       "dexModifier": 1,
+      "abilities": {
+        "str": 18,
+        "dex": 12,
+        "con": 16,
+        "int": 13,
+        "wis": 14,
+        "cha": 14
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -5776,6 +6645,14 @@
       "ac": 14,
       "hp": 54,
       "dexModifier": 2,
+      "abilities": {
+        "str": 14,
+        "dex": 14,
+        "con": 11,
+        "int": 3,
+        "wis": 14,
+        "cha": 5
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -5820,6 +6697,14 @@
       "ac": 12,
       "hp": 59,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 16,
+        "int": 2,
+        "wis": 13,
+        "cha": 8
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 30 ft., fly 80 ft.",
@@ -5855,6 +6740,14 @@
       "ac": 11,
       "hp": 11,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 12,
+        "con": 12,
+        "int": 9,
+        "wis": 8,
+        "cha": 6
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -5915,9 +6808,18 @@
       "ac": 18,
       "hp": 136,
       "dexModifier": 4,
+      "abilities": {
+        "str": 19,
+        "dex": 18,
+        "con": 16,
+        "int": 16,
+        "wis": 19,
+        "cha": 18
+      },
       "cr": "10",
       "size": "large",
       "speeds": "walk 40 ft., climb 40 ft., swim 40 ft.",
+      "saves": "Dex +8, Con +7, Int +7, Wis +8, Cha +8",
       "resistances": [],
       "immunities": [
         "poison"
@@ -5955,6 +6857,14 @@
       "ac": 16,
       "hp": 11,
       "dexModifier": 1,
+      "abilities": {
+        "str": 13,
+        "dex": 12,
+        "con": 12,
+        "int": 10,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -6007,6 +6917,14 @@
       "ac": 18,
       "hp": 75,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 14,
+        "con": 16,
+        "int": 12,
+        "wis": 14,
+        "cha": 13
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -6058,9 +6976,18 @@
       "ac": 18,
       "hp": 105,
       "dexModifier": 2,
+      "abilities": {
+        "str": 19,
+        "dex": 14,
+        "con": 16,
+        "int": 10,
+        "wis": 15,
+        "cha": 14
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 40 ft.",
+      "saves": "Dex +5, Wis +5",
       "resistances": [
         "damage type chosen for the draconic origin trait below"
       ],
@@ -6107,6 +7034,14 @@
       "ac": 11,
       "hp": 38,
       "dexModifier": 1,
+      "abilities": {
+        "str": 12,
+        "dex": 13,
+        "con": 12,
+        "int": 7,
+        "wis": 10,
+        "cha": 13
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 20 ft., fly 40 ft.",
@@ -6160,6 +7095,14 @@
       "ac": 15,
       "hp": 58,
       "dexModifier": 1,
+      "abilities": {
+        "str": 17,
+        "dex": 12,
+        "con": 14,
+        "int": 6,
+        "wis": 13,
+        "cha": 6
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 50 ft.",
@@ -6207,9 +7150,18 @@
       "ac": 18,
       "hp": 157,
       "dexModifier": 3,
+      "abilities": {
+        "str": 19,
+        "dex": 17,
+        "con": 20,
+        "int": 5,
+        "wis": 12,
+        "cha": 13
+      },
       "cr": "8",
       "size": "large",
       "speeds": "walk 30 ft.",
+      "saves": "Str +7, Con +8, Wis +4",
       "resistances": [
         "cold",
         "fire",
@@ -6270,6 +7222,14 @@
       "ac": 13,
       "hp": 105,
       "dexModifier": -1,
+      "abilities": {
+        "str": 21,
+        "dex": 8,
+        "con": 19,
+        "int": 5,
+        "wis": 9,
+        "cha": 6
+      },
       "cr": "5",
       "size": "huge",
       "speeds": "walk 40 ft.",
@@ -6312,6 +7272,14 @@
       "ac": 11,
       "hp": 26,
       "dexModifier": 1,
+      "abilities": {
+        "str": 17,
+        "dex": 13,
+        "con": 13,
+        "int": 2,
+        "wis": 12,
+        "cha": 8
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 40 ft., fly 60 ft.",
@@ -6360,6 +7328,14 @@
       "ac": 18,
       "hp": 11,
       "dexModifier": 1,
+      "abilities": {
+        "str": 13,
+        "dex": 12,
+        "con": 12,
+        "int": 10,
+        "wis": 10,
+        "cha": 9
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -6415,6 +7391,14 @@
       "ac": 17,
       "hp": 58,
       "dexModifier": 2,
+      "abilities": {
+        "str": 15,
+        "dex": 14,
+        "con": 14,
+        "int": 12,
+        "wis": 10,
+        "cha": 13
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -6455,9 +7439,18 @@
       "ac": 13,
       "hp": 4,
       "dexModifier": 2,
+      "abilities": {
+        "str": 4,
+        "dex": 15,
+        "con": 14,
+        "int": 10,
+        "wis": 10,
+        "cha": 7
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 20 ft., fly 40 ft.",
+      "saves": "Wis +2, Cha +0",
       "resistances": [],
       "immunities": [
         "poison"
@@ -6523,9 +7516,18 @@
       "ac": 18,
       "hp": 199,
       "dexModifier": 3,
+      "abilities": {
+        "str": 22,
+        "dex": 17,
+        "con": 21,
+        "int": 12,
+        "wis": 16,
+        "cha": 18
+      },
       "cr": "11",
       "size": "large",
       "speeds": "walk 30 ft., fly 60 ft.",
+      "saves": "Str +10, Dex +7, Wis +7, Cha +8",
       "resistances": [
         "cold"
       ],
@@ -6574,6 +7576,14 @@
       "ac": 15,
       "hp": 184,
       "dexModifier": 1,
+      "abilities": {
+        "str": 20,
+        "dex": 12,
+        "con": 20,
+        "int": 2,
+        "wis": 10,
+        "cha": 7
+      },
       "cr": "8",
       "size": "huge",
       "speeds": "walk 40 ft., swim 40 ft.",
@@ -6638,9 +7648,18 @@
       "ac": 18,
       "hp": 228,
       "dexModifier": 2,
+      "abilities": {
+        "str": 21,
+        "dex": 14,
+        "con": 18,
+        "int": 18,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "14",
       "size": "large",
       "speeds": "walk 40 ft.",
+      "saves": "Dex +7, Con +9, Wis +7, Cha +9",
       "resistances": [],
       "immunities": [
         "cold",
@@ -6695,6 +7714,14 @@
       "ac": 13,
       "hp": 21,
       "dexModifier": 3,
+      "abilities": {
+        "str": 6,
+        "dex": 17,
+        "con": 13,
+        "int": 11,
+        "wis": 12,
+        "cha": 14
+      },
       "cr": "1",
       "size": "tiny",
       "speeds": "walk 20 ft., fly 40 ft.",
@@ -6752,6 +7779,14 @@
       "ac": 15,
       "hp": 66,
       "dexModifier": 3,
+      "abilities": {
+        "str": 8,
+        "dex": 17,
+        "con": 13,
+        "int": 15,
+        "wis": 12,
+        "cha": 20
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft.",
@@ -6813,6 +7848,14 @@
       "ac": 14,
       "hp": 97,
       "dexModifier": 4,
+      "abilities": {
+        "str": 16,
+        "dex": 19,
+        "con": 14,
+        "int": 10,
+        "wis": 15,
+        "cha": 11
+      },
       "cr": "6",
       "size": "large",
       "speeds": "walk 50 ft., fly 50 ft., hover true",
@@ -6886,6 +7929,14 @@
       "ac": 20,
       "hp": 252,
       "dexModifier": -1,
+      "abilities": {
+        "str": 24,
+        "dex": 9,
+        "con": 20,
+        "int": 3,
+        "wis": 11,
+        "cha": 1
+      },
       "cr": "16",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -6947,9 +7998,18 @@
       "ac": 18,
       "hp": 52,
       "dexModifier": 0,
+      "abilities": {
+        "str": 16,
+        "dex": 11,
+        "con": 14,
+        "int": 11,
+        "wis": 11,
+        "cha": 15
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Con +4, Wis +2",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -6982,6 +8042,14 @@
       "ac": 14,
       "hp": 7,
       "dexModifier": 2,
+      "abilities": {
+        "str": 7,
+        "dex": 15,
+        "con": 9,
+        "int": 8,
+        "wis": 7,
+        "cha": 8
+      },
       "cr": "0.125",
       "size": "small",
       "speeds": "walk 30 ft.",
@@ -7063,9 +8131,18 @@
       "ac": 18,
       "hp": 481,
       "dexModifier": 0,
+      "abilities": {
+        "str": 30,
+        "dex": 11,
+        "con": 26,
+        "int": 22,
+        "wis": 18,
+        "cha": 20
+      },
       "cr": "23",
       "size": "gargantuan",
       "speeds": "walk 30 ft., swim 120 ft.",
+      "saves": "Str +17, Dex +7, Con +15, Wis +11",
       "resistances": [],
       "immunities": [
         "cold",
@@ -7131,6 +8208,14 @@
       "ac": 13,
       "hp": 97,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 13,
+        "con": 15,
+        "int": 14,
+        "wis": 15,
+        "cha": 16
+      },
       "cr": "4",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -7166,6 +8251,14 @@
       "ac": 9,
       "hp": 9,
       "dexModifier": -3,
+      "abilities": {
+        "str": 10,
+        "dex": 5,
+        "con": 11,
+        "int": 1,
+        "wis": 11,
+        "cha": 3
+      },
       "cr": "0",
       "size": "medium",
       "speeds": "walk 20 ft.",
@@ -7233,9 +8326,18 @@
       "ac": 20,
       "hp": 315,
       "dexModifier": 3,
+      "abilities": {
+        "str": 11,
+        "dex": 16,
+        "con": 16,
+        "int": 21,
+        "wis": 14,
+        "cha": 16
+      },
       "cr": "21",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Dex +10, Con +10, Int +12, Wis +9",
       "resistances": [
         "cold",
         "lightning"
@@ -7292,9 +8394,18 @@
       "ac": 15,
       "hp": 81,
       "dexModifier": 2,
+      "abilities": {
+        "str": 9,
+        "dex": 14,
+        "con": 11,
+        "int": 17,
+        "wis": 12,
+        "cha": 11
+      },
       "cr": "6",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Int +6, Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -7341,9 +8452,18 @@
       "ac": 17,
       "hp": 170,
       "dexModifier": 2,
+      "abilities": {
+        "str": 10,
+        "dex": 14,
+        "con": 12,
+        "int": 20,
+        "wis": 15,
+        "cha": 16
+      },
       "cr": "12",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Int +9, Wis +6",
       "resistances": [],
       "immunities": [
         "psychic"
@@ -7381,6 +8501,14 @@
       "ac": 14,
       "hp": 13,
       "dexModifier": 2,
+      "abilities": {
+        "str": 7,
+        "dex": 15,
+        "con": 12,
+        "int": 8,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "0.5",
       "size": "small",
       "speeds": "walk 30 ft.",
@@ -7438,6 +8566,14 @@
       "ac": 14,
       "hp": 68,
       "dexModifier": 3,
+      "abilities": {
+        "str": 17,
+        "dex": 16,
+        "con": 17,
+        "int": 7,
+        "wis": 12,
+        "cha": 8
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 30 ft., fly 50 ft.",
@@ -7491,9 +8627,18 @@
       "ac": 16,
       "hp": 220,
       "dexModifier": 5,
+      "abilities": {
+        "str": 18,
+        "dex": 20,
+        "con": 20,
+        "int": 18,
+        "wis": 16,
+        "cha": 20
+      },
       "cr": "16",
       "size": "large",
       "speeds": "walk 40 ft., climb 40 ft.",
+      "saves": "Str +9, Con +10, Wis +8, Cha +10",
       "resistances": [
         "cold",
         "fire",
@@ -7564,9 +8709,18 @@
       "ac": 15,
       "hp": 127,
       "dexModifier": 3,
+      "abilities": {
+        "str": 10,
+        "dex": 17,
+        "con": 16,
+        "int": 12,
+        "wis": 13,
+        "cha": 15
+      },
       "cr": "6",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -7615,6 +8769,14 @@
       "ac": 12,
       "hp": 17,
       "dexModifier": 2,
+      "abilities": {
+        "str": 5,
+        "dex": 14,
+        "con": 10,
+        "int": 9,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "0.5",
       "size": "small",
       "speeds": "walk 30 ft., fly 30 ft.",
@@ -7675,6 +8837,14 @@
       "ac": 11,
       "hp": 21,
       "dexModifier": 1,
+      "abilities": {
+        "str": 7,
+        "dex": 13,
+        "con": 10,
+        "int": 9,
+        "wis": 11,
+        "cha": 12
+      },
       "cr": "0.5",
       "size": "small",
       "speeds": "walk 30 ft., fly 30 ft.",
@@ -7729,6 +8899,14 @@
       "ac": 11,
       "hp": 18,
       "dexModifier": 1,
+      "abilities": {
+        "str": 8,
+        "dex": 12,
+        "con": 12,
+        "int": 7,
+        "wis": 10,
+        "cha": 10
+      },
       "cr": "0.5",
       "size": "small",
       "speeds": "walk 30 ft., fly 30 ft.",
@@ -7783,6 +8961,14 @@
       "ac": 10,
       "hp": 17,
       "dexModifier": 0,
+      "abilities": {
+        "str": 5,
+        "dex": 11,
+        "con": 10,
+        "int": 11,
+        "wis": 10,
+        "cha": 12
+      },
       "cr": "0.25",
       "size": "small",
       "speeds": "walk 30 ft., fly 30 ft.",
@@ -7825,6 +9011,14 @@
       "ac": 11,
       "hp": 11,
       "dexModifier": 1,
+      "abilities": {
+        "str": 10,
+        "dex": 13,
+        "con": 12,
+        "int": 11,
+        "wis": 14,
+        "cha": 12
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 10 ft., swim 40 ft.",
@@ -7890,6 +9084,14 @@
       "ac": 13,
       "hp": 45,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 15,
+        "int": 8,
+        "wis": 10,
+        "cha": 9
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 10 ft., swim 40 ft.",
@@ -7940,6 +9142,14 @@
       "ac": 12,
       "hp": 58,
       "dexModifier": 1,
+      "abilities": {
+        "str": 17,
+        "dex": 12,
+        "con": 15,
+        "int": 5,
+        "wis": 13,
+        "cha": 8
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 20 ft.",
@@ -7990,6 +9200,14 @@
       "ac": 14,
       "hp": 85,
       "dexModifier": 0,
+      "abilities": {
+        "str": 18,
+        "dex": 11,
+        "con": 16,
+        "int": 6,
+        "wis": 16,
+        "cha": 9
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -8041,9 +9259,18 @@
       "ac": 11,
       "hp": 58,
       "dexModifier": -1,
+      "abilities": {
+        "str": 16,
+        "dex": 8,
+        "con": 15,
+        "int": 6,
+        "wis": 12,
+        "cha": 12
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 20 ft.",
+      "saves": "Wis +3",
       "resistances": [],
       "immunities": [
         "necrotic",
@@ -8116,9 +9343,18 @@
       "ac": 17,
       "hp": 187,
       "dexModifier": 0,
+      "abilities": {
+        "str": 18,
+        "dex": 10,
+        "con": 17,
+        "int": 11,
+        "wis": 19,
+        "cha": 16
+      },
       "cr": "15",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Int +5, Wis +9",
       "resistances": [],
       "immunities": [
         "necrotic",
@@ -8175,9 +9411,18 @@
       "ac": 18,
       "hp": 184,
       "dexModifier": 0,
+      "abilities": {
+        "str": 21,
+        "dex": 10,
+        "con": 22,
+        "int": 19,
+        "wis": 12,
+        "cha": 15
+      },
       "cr": "13",
       "size": "large",
       "speeds": "walk 20 ft., fly 30 ft.",
+      "saves": "Con +11, Int +9, Wis +6, Cha +7",
       "resistances": [
         "cold",
         "fire",
@@ -8241,6 +9486,14 @@
       "ac": 17,
       "hp": 112,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 16,
+        "int": 16,
+        "wis": 14,
+        "cha": 16
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -8291,6 +9544,14 @@
       "ac": 13,
       "hp": 68,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 16,
+        "int": 10,
+        "wis": 13,
+        "cha": 15
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 60 ft., fly 90 ft., hover true",
@@ -8332,6 +9593,14 @@
       "ac": 15,
       "hp": 9,
       "dexModifier": 1,
+      "abilities": {
+        "str": 11,
+        "dex": 12,
+        "con": 11,
+        "int": 12,
+        "wis": 14,
+        "cha": 16
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -8367,6 +9636,14 @@
       "ac": 8,
       "hp": 52,
       "dexModifier": -2,
+      "abilities": {
+        "str": 15,
+        "dex": 6,
+        "con": 14,
+        "int": 2,
+        "wis": 6,
+        "cha": 1
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 20 ft., climb 20 ft.",
@@ -8421,6 +9698,14 @@
       "ac": 11,
       "hp": 68,
       "dexModifier": -1,
+      "abilities": {
+        "str": 19,
+        "dex": 8,
+        "con": 16,
+        "int": 5,
+        "wis": 7,
+        "cha": 7
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -8487,9 +9772,18 @@
       "ac": 17,
       "hp": 119,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 11,
+        "con": 16,
+        "int": 14,
+        "wis": 12,
+        "cha": 15
+      },
       "cr": "7",
       "size": "large",
       "speeds": "walk 30 ft., fly 30 ft., hover true",
+      "saves": "Dex +3, Con +6, Wis +4, Cha +5",
       "resistances": [
         "cold"
       ],
@@ -8559,9 +9853,18 @@
       "ac": 14,
       "hp": 104,
       "dexModifier": 0,
+      "abilities": {
+        "str": 16,
+        "dex": 11,
+        "con": 19,
+        "int": 6,
+        "wis": 13,
+        "cha": 6
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 30 ft.",
+      "saves": "Con +7",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -8601,6 +9904,14 @@
       "ac": 13,
       "hp": 59,
       "dexModifier": 1,
+      "abilities": {
+        "str": 20,
+        "dex": 12,
+        "con": 17,
+        "int": 3,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 40 ft., climb 40 ft.",
@@ -8636,9 +9947,18 @@
       "ac": 12,
       "hp": 59,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 16,
+        "int": 10,
+        "wis": 15,
+        "cha": 13
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 60 ft., fly 90 ft.",
+      "saves": "Dex +4, Con +5, Wis +4, Cha +3",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -8678,6 +9998,14 @@
       "ac": 14,
       "hp": 45,
       "dexModifier": 3,
+      "abilities": {
+        "str": 15,
+        "dex": 16,
+        "con": 12,
+        "int": 6,
+        "wis": 10,
+        "cha": 6
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -8734,9 +10062,18 @@
       "ac": 14,
       "hp": 33,
       "dexModifier": 3,
+      "abilities": {
+        "str": 10,
+        "dex": 16,
+        "con": 12,
+        "int": 8,
+        "wis": 12,
+        "cha": 14
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Dex +5, Cha +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -8786,9 +10123,18 @@
       "ac": 17,
       "hp": 84,
       "dexModifier": 4,
+      "abilities": {
+        "str": 10,
+        "dex": 18,
+        "con": 14,
+        "int": 10,
+        "wis": 14,
+        "cha": 17
+      },
       "cr": "6",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Str +3, Dex +7, Wis +5, Cha +6",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -8857,9 +10203,18 @@
       "ac": 21,
       "hp": 337,
       "dexModifier": 2,
+      "abilities": {
+        "str": 26,
+        "dex": 14,
+        "con": 24,
+        "int": 22,
+        "wis": 18,
+        "cha": 24
+      },
       "cr": "20",
       "size": "large",
       "speeds": "walk 30 ft., fly 60 ft.",
+      "saves": "Dex +8, Wis +10",
       "resistances": [
         "cold"
       ],
@@ -8928,9 +10283,18 @@
       "ac": 19,
       "hp": 262,
       "dexModifier": 5,
+      "abilities": {
+        "str": 24,
+        "dex": 20,
+        "con": 24,
+        "int": 19,
+        "wis": 22,
+        "cha": 25
+      },
       "cr": "16",
       "size": "large",
       "speeds": "walk 40 ft., fly 120 ft., hover true",
+      "saves": "Str +12, Con +12, Wis +11, Cha +12",
       "resistances": [
         "radiant"
       ],
@@ -8987,6 +10351,14 @@
       "ac": 13,
       "hp": 11,
       "dexModifier": 0,
+      "abilities": {
+        "str": 14,
+        "dex": 10,
+        "con": 12,
+        "int": 10,
+        "wis": 14,
+        "cha": 11
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -9046,6 +10418,14 @@
       "ac": 13,
       "hp": 38,
       "dexModifier": 0,
+      "abilities": {
+        "str": 16,
+        "dex": 10,
+        "con": 12,
+        "int": 13,
+        "wis": 16,
+        "cha": 13
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -9099,6 +10479,14 @@
       "ac": 14,
       "hp": 10,
       "dexModifier": 2,
+      "abilities": {
+        "str": 6,
+        "dex": 15,
+        "con": 13,
+        "int": 10,
+        "wis": 12,
+        "cha": 10
+      },
       "cr": "0.25",
       "size": "tiny",
       "speeds": "walk 15 ft., fly 60 ft.",
@@ -9156,9 +10544,18 @@
       "ac": 18,
       "hp": 247,
       "dexModifier": -2,
+      "abilities": {
+        "str": 28,
+        "dex": 7,
+        "con": 22,
+        "int": 1,
+        "wis": 8,
+        "cha": 4
+      },
       "cr": "15",
       "size": "gargantuan",
       "speeds": "walk 50 ft., burrow 50 ft.",
+      "saves": "Con +11, Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -9217,6 +10614,14 @@
       "ac": 13,
       "hp": 25,
       "dexModifier": 3,
+      "abilities": {
+        "str": 5,
+        "dex": 17,
+        "con": 10,
+        "int": 7,
+        "wis": 10,
+        "cha": 10
+      },
       "cr": "1",
       "size": "tiny",
       "speeds": "walk 40 ft.",
@@ -9286,6 +10691,14 @@
       "ac": 17,
       "hp": 221,
       "dexModifier": 3,
+      "abilities": {
+        "str": 14,
+        "dex": 17,
+        "con": 18,
+        "int": 13,
+        "wis": 16,
+        "cha": 20
+      },
       "cr": "13",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -9345,9 +10758,18 @@
       "ac": 17,
       "hp": 75,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 17,
+        "int": 12,
+        "wis": 11,
+        "cha": 15
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft., fly 60 ft.",
+      "saves": "Dex +2, Wis +2",
       "resistances": [],
       "immunities": [
         "fire"
@@ -9400,9 +10822,18 @@
       "ac": 18,
       "hp": 178,
       "dexModifier": 0,
+      "abilities": {
+        "str": 23,
+        "dex": 10,
+        "con": 21,
+        "int": 14,
+        "wis": 11,
+        "cha": 19
+      },
       "cr": "10",
       "size": "large",
       "speeds": "walk 40 ft., climb 40 ft., fly 80 ft.",
+      "saves": "Dex +4, Wis +4",
       "resistances": [],
       "immunities": [
         "fire"
@@ -9462,9 +10893,18 @@
       "ac": 19,
       "hp": 256,
       "dexModifier": 0,
+      "abilities": {
+        "str": 27,
+        "dex": 10,
+        "con": 25,
+        "int": 16,
+        "wis": 13,
+        "cha": 23
+      },
       "cr": "17",
       "size": "huge",
       "speeds": "walk 40 ft., climb 40 ft., fly 80 ft.",
+      "saves": "Dex +6, Wis +7",
       "resistances": [],
       "immunities": [
         "fire"
@@ -9527,9 +10967,18 @@
       "ac": 22,
       "hp": 507,
       "dexModifier": 0,
+      "abilities": {
+        "str": 30,
+        "dex": 10,
+        "con": 29,
+        "int": 18,
+        "wis": 15,
+        "cha": 27
+      },
       "cr": "24",
       "size": "gargantuan",
       "speeds": "walk 40 ft., climb 40 ft., fly 80 ft.",
+      "saves": "Dex +7, Wis +9",
       "resistances": [],
       "immunities": [
         "fire"
@@ -9569,6 +11018,14 @@
       "ac": 17,
       "hp": 195,
       "dexModifier": 1,
+      "abilities": {
+        "str": 24,
+        "dex": 13,
+        "con": 21,
+        "int": 4,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "11",
       "size": "huge",
       "speeds": "walk 40 ft., burrow 30 ft.",
@@ -9629,9 +11086,18 @@
       "ac": 15,
       "hp": 248,
       "dexModifier": 0,
+      "abilities": {
+        "str": 28,
+        "dex": 10,
+        "con": 20,
+        "int": 3,
+        "wis": 10,
+        "cha": 9
+      },
       "cr": "11",
       "size": "gargantuan",
       "speeds": "walk 20 ft., fly 120 ft.",
+      "saves": "Dex +4, Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -9688,6 +11154,14 @@
       "ac": 20,
       "hp": 93,
       "dexModifier": -1,
+      "abilities": {
+        "str": 18,
+        "dex": 8,
+        "con": 17,
+        "int": 7,
+        "wis": 16,
+        "cha": 6
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 10 ft., climb 20 ft.",
@@ -9749,6 +11223,14 @@
       "ac": 14,
       "hp": 33,
       "dexModifier": 1,
+      "abilities": {
+        "str": 13,
+        "dex": 12,
+        "con": 13,
+        "int": 2,
+        "wis": 13,
+        "cha": 6
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -9794,6 +11276,14 @@
       "ac": 12,
       "hp": 22,
       "dexModifier": 0,
+      "abilities": {
+        "str": 13,
+        "dex": 11,
+        "con": 12,
+        "int": 12,
+        "wis": 13,
+        "cha": 9
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 30 ft., swim 40 ft.",
@@ -9855,6 +11345,14 @@
       "ac": 15,
       "hp": 90,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 14,
+        "con": 15,
+        "int": 11,
+        "wis": 10,
+        "cha": 12
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -9908,6 +11406,14 @@
       "ac": 13,
       "hp": 31,
       "dexModifier": 3,
+      "abilities": {
+        "str": 12,
+        "dex": 16,
+        "con": 11,
+        "int": 12,
+        "wis": 10,
+        "cha": 14
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -9963,6 +11469,14 @@
       "ac": 13,
       "hp": 16,
       "dexModifier": 2,
+      "abilities": {
+        "str": 11,
+        "dex": 14,
+        "con": 12,
+        "int": 11,
+        "wis": 13,
+        "cha": 11
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -10016,6 +11530,14 @@
       "ac": 14,
       "hp": 52,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 13,
+        "con": 16,
+        "int": 12,
+        "wis": 12,
+        "cha": 13
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., swim 40 ft.",
@@ -10056,6 +11578,14 @@
       "ac": 12,
       "hp": 27,
       "dexModifier": 2,
+      "abilities": {
+        "str": 6,
+        "dex": 14,
+        "con": 13,
+        "int": 6,
+        "wis": 10,
+        "cha": 8
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -10124,6 +11654,14 @@
       "ac": 15,
       "hp": 110,
       "dexModifier": -1,
+      "abilities": {
+        "str": 18,
+        "dex": 8,
+        "con": 16,
+        "int": 5,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 30 ft., swim 20 ft.",
@@ -10174,6 +11712,14 @@
       "ac": 17,
       "hp": 142,
       "dexModifier": -1,
+      "abilities": {
+        "str": 18,
+        "dex": 8,
+        "con": 18,
+        "int": 7,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "7",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -10243,9 +11789,18 @@
       "ac": 17,
       "hp": 45,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 17,
+        "int": 12,
+        "wis": 11,
+        "cha": 15
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft.",
+      "saves": "Dex +2, Wis +2",
       "resistances": [],
       "immunities": [
         "cold"
@@ -10307,9 +11862,18 @@
       "ac": 18,
       "hp": 168,
       "dexModifier": 0,
+      "abilities": {
+        "str": 23,
+        "dex": 10,
+        "con": 21,
+        "int": 14,
+        "wis": 11,
+        "cha": 19
+      },
       "cr": "9",
       "size": "large",
       "speeds": "walk 40 ft., fly 80 ft.",
+      "saves": "Dex +4, Wis +4",
       "resistances": [],
       "immunities": [
         "cold"
@@ -10378,9 +11942,18 @@
       "ac": 19,
       "hp": 216,
       "dexModifier": 0,
+      "abilities": {
+        "str": 27,
+        "dex": 10,
+        "con": 25,
+        "int": 16,
+        "wis": 13,
+        "cha": 22
+      },
       "cr": "16",
       "size": "huge",
       "speeds": "walk 40 ft., fly 80 ft.",
+      "saves": "Dex +5, Wis +6",
       "resistances": [],
       "immunities": [
         "cold"
@@ -10452,9 +12025,18 @@
       "ac": 22,
       "hp": 468,
       "dexModifier": 0,
+      "abilities": {
+        "str": 30,
+        "dex": 10,
+        "con": 29,
+        "int": 18,
+        "wis": 15,
+        "cha": 26
+      },
       "cr": "23",
       "size": "gargantuan",
       "speeds": "walk 40 ft., fly 80 ft.",
+      "saves": "Dex +7, Wis +9",
       "resistances": [],
       "immunities": [
         "cold"
@@ -10502,6 +12084,14 @@
       "ac": 14,
       "hp": 13,
       "dexModifier": 3,
+      "abilities": {
+        "str": 10,
+        "dex": 16,
+        "con": 15,
+        "int": 6,
+        "wis": 8,
+        "cha": 5
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -10541,6 +12131,14 @@
       "ac": 13,
       "hp": 22,
       "dexModifier": 1,
+      "abilities": {
+        "str": 18,
+        "dex": 12,
+        "con": 15,
+        "int": 2,
+        "wis": 8,
+        "cha": 5
+      },
       "cr": "0.5",
       "size": "large",
       "speeds": "walk 60 ft.",
@@ -10590,6 +12188,14 @@
       "ac": 12,
       "hp": 45,
       "dexModifier": 0,
+      "abilities": {
+        "str": 18,
+        "dex": 11,
+        "con": 15,
+        "int": 6,
+        "wis": 8,
+        "cha": 5
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -10654,6 +12260,14 @@
       "ac": 21,
       "hp": 297,
       "dexModifier": 6,
+      "abilities": {
+        "str": 26,
+        "dex": 22,
+        "con": 26,
+        "int": 25,
+        "wis": 25,
+        "cha": 30
+      },
       "cr": "21",
       "size": "large",
       "speeds": "walk 50 ft., fly 150 ft., hover true",
@@ -10698,6 +12312,14 @@
       "ac": 12,
       "hp": 22,
       "dexModifier": 2,
+      "abilities": {
+        "str": 1,
+        "dex": 14,
+        "con": 11,
+        "int": 10,
+        "wis": 10,
+        "cha": 11
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft., fly 50 ft., hover true",
@@ -10749,6 +12371,14 @@
       "ac": 13,
       "hp": 24,
       "dexModifier": 3,
+      "abilities": {
+        "str": 6,
+        "dex": 17,
+        "con": 13,
+        "int": 15,
+        "wis": 12,
+        "cha": 11
+      },
       "cr": "1",
       "size": "tiny",
       "speeds": "walk 20 ft., fly 40 ft.",
@@ -10816,6 +12446,14 @@
       "ac": 17,
       "hp": 170,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 16,
+        "int": 18,
+        "wis": 18,
+        "cha": 18
+      },
       "cr": "11",
       "size": "large",
       "speeds": "walk 40 ft., fly 60 ft.",
@@ -10910,9 +12548,18 @@
       "ac": 17,
       "hp": 199,
       "dexModifier": 0,
+      "abilities": {
+        "str": 22,
+        "dex": 10,
+        "con": 20,
+        "int": 16,
+        "wis": 23,
+        "cha": 18
+      },
       "cr": "17",
       "size": "large",
       "speeds": "walk 40 ft., fly 60 ft.",
+      "saves": "Dex +6, Con +11, Int +9, Wis +12",
       "resistances": [
         "necrotic",
         "radiant"
@@ -10978,9 +12625,18 @@
       "ac": 17,
       "hp": 135,
       "dexModifier": 3,
+      "abilities": {
+        "str": 18,
+        "dex": 17,
+        "con": 14,
+        "int": 16,
+        "wis": 15,
+        "cha": 16
+      },
       "cr": "8",
       "size": "large",
       "speeds": "walk 40 ft.",
+      "saves": "Dex +6, Con +5, Wis +5, Cha +6",
       "resistances": [],
       "immunities": [
         "poison"
@@ -11044,6 +12700,14 @@
       "ac": 15,
       "hp": 10,
       "dexModifier": 4,
+      "abilities": {
+        "str": 3,
+        "dex": 18,
+        "con": 10,
+        "int": 14,
+        "wis": 13,
+        "cha": 11
+      },
       "cr": "0.25",
       "size": "tiny",
       "speeds": "walk 10 ft., fly 40 ft.",
@@ -11089,6 +12753,14 @@
       "ac": 12,
       "hp": 27,
       "dexModifier": 2,
+      "abilities": {
+        "str": 10,
+        "dex": 15,
+        "con": 10,
+        "int": 12,
+        "wis": 14,
+        "cha": 16
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -11124,6 +12796,14 @@
       "ac": 13,
       "hp": 5,
       "dexModifier": 3,
+      "abilities": {
+        "str": 4,
+        "dex": 16,
+        "con": 11,
+        "int": 2,
+        "wis": 8,
+        "cha": 6
+      },
       "cr": "0.125",
       "size": "tiny",
       "speeds": "walk 10 ft., fly 40 ft.",
@@ -11176,9 +12856,18 @@
       "ac": 17,
       "hp": 126,
       "dexModifier": 2,
+      "abilities": {
+        "str": 23,
+        "dex": 15,
+        "con": 20,
+        "int": 10,
+        "wis": 12,
+        "cha": 9
+      },
       "cr": "7",
       "size": "huge",
       "speeds": "walk 40 ft.",
+      "saves": "Dex +5, Con +8, Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -11228,6 +12917,14 @@
       "ac": 18,
       "hp": 220,
       "dexModifier": -1,
+      "abilities": {
+        "str": 22,
+        "dex": 9,
+        "con": 20,
+        "int": 3,
+        "wis": 11,
+        "cha": 1
+      },
       "cr": "10",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -11305,9 +13002,18 @@
       "ac": 16,
       "hp": 230,
       "dexModifier": 2,
+      "abilities": {
+        "str": 29,
+        "dex": 14,
+        "con": 20,
+        "int": 16,
+        "wis": 20,
+        "cha": 18
+      },
       "cr": "13",
       "size": "huge",
       "speeds": "walk 50 ft., fly 25 ft., hover true, swim 50 ft.",
+      "saves": "Str +14, Con +10, Wis +10, Cha +9",
       "resistances": [
         "cold"
       ],
@@ -11373,6 +13079,14 @@
       "ac": 15,
       "hp": 71,
       "dexModifier": 3,
+      "abilities": {
+        "str": 8,
+        "dex": 17,
+        "con": 13,
+        "int": 15,
+        "wis": 12,
+        "cha": 20
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft., fly 60 ft.",
@@ -11456,9 +13170,18 @@
       "ac": 25,
       "hp": 697,
       "dexModifier": 0,
+      "abilities": {
+        "str": 30,
+        "dex": 11,
+        "con": 30,
+        "int": 3,
+        "wis": 11,
+        "cha": 11
+      },
       "cr": "30",
       "size": "gargantuan",
       "speeds": "walk 60 ft., burrow 40 ft., climb 60 ft.",
+      "saves": "Dex +9, Int +5, Wis +9, Cha +9",
       "resistances": [
         "bludgeoning",
         "piercing",
@@ -11514,6 +13237,14 @@
       "ac": 12,
       "hp": 32,
       "dexModifier": 1,
+      "abilities": {
+        "str": 15,
+        "dex": 12,
+        "con": 14,
+        "int": 10,
+        "wis": 10,
+        "cha": 11
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -11569,9 +13300,18 @@
       "ac": 16,
       "hp": 82,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 14,
+        "con": 16,
+        "int": 11,
+        "wis": 10,
+        "cha": 11
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Str +5, Con +5, Cha +2",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -11631,6 +13371,14 @@
       "ac": 16,
       "hp": 138,
       "dexModifier": -1,
+      "abilities": {
+        "str": 23,
+        "dex": 8,
+        "con": 21,
+        "int": 12,
+        "wis": 16,
+        "cha": 12
+      },
       "cr": "9",
       "size": "huge",
       "speeds": "walk 30 ft.",
@@ -11681,6 +13429,14 @@
       "ac": 15,
       "hp": 94,
       "dexModifier": 1,
+      "abilities": {
+        "str": 18,
+        "dex": 13,
+        "con": 20,
+        "int": 7,
+        "wis": 9,
+        "cha": 7
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -11720,6 +13476,14 @@
       "ac": 13,
       "hp": 14,
       "dexModifier": 1,
+      "abilities": {
+        "str": 18,
+        "dex": 12,
+        "con": 10,
+        "int": 1,
+        "wis": 9,
+        "cha": 1
+      },
       "cr": "0.5",
       "size": "small",
       "speeds": "walk 20 ft.",
@@ -11783,6 +13547,14 @@
       "ac": 12,
       "hp": 97,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 14,
+        "con": 15,
+        "int": 11,
+        "wis": 17,
+        "cha": 16
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -11831,9 +13603,18 @@
       "ac": 15,
       "hp": 65,
       "dexModifier": 3,
+      "abilities": {
+        "str": 17,
+        "dex": 16,
+        "con": 15,
+        "int": 10,
+        "wis": 10,
+        "cha": 14
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
+      "saves": "Dex +5, Wis +2",
       "resistances": [
         "necrotic"
       ],
@@ -11891,9 +13672,18 @@
       "ac": 16,
       "hp": 90,
       "dexModifier": 3,
+      "abilities": {
+        "str": 16,
+        "dex": 16,
+        "con": 16,
+        "int": 11,
+        "wis": 10,
+        "cha": 12
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 30 ft.",
+      "saves": "Dex +6, Wis +3",
       "resistances": [
         "necrotic"
       ],
@@ -11956,9 +13746,18 @@
       "ac": 16,
       "hp": 195,
       "dexModifier": 4,
+      "abilities": {
+        "str": 18,
+        "dex": 18,
+        "con": 18,
+        "int": 17,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "13",
       "size": "medium",
       "speeds": "walk 40 ft., climb 40 ft.",
+      "saves": "Dex +9, Con +9, Wis +7, Cha +9",
       "resistances": [
         "necrotic"
       ],
@@ -12004,9 +13803,18 @@
       "ac": 16,
       "hp": 195,
       "dexModifier": 4,
+      "abilities": {
+        "str": 18,
+        "dex": 18,
+        "con": 18,
+        "int": 17,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "13",
       "size": "tiny",
       "speeds": "walk 5 ft., fly 30 ft.",
+      "saves": "Dex +9, Con +9, Wis +7, Cha +9",
       "resistances": [
         "necrotic"
       ],
@@ -12040,9 +13848,18 @@
       "ac": 16,
       "hp": 195,
       "dexModifier": 4,
+      "abilities": {
+        "str": 18,
+        "dex": 18,
+        "con": 18,
+        "int": 17,
+        "wis": 15,
+        "cha": 18
+      },
       "cr": "13",
       "size": "medium",
       "speeds": "walk 5 ft., fly 20 ft., hover true",
+      "saves": "Dex +9, Con +9, Wis +7, Cha +9",
       "resistances": [
         "necrotic"
       ],
@@ -12116,9 +13933,18 @@
       "ac": 15,
       "hp": 152,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 15,
+        "con": 18,
+        "int": 8,
+        "wis": 13,
+        "cha": 8
+      },
       "cr": "6",
       "size": "large",
       "speeds": "walk 40 ft., fly 60 ft.",
+      "saves": "Dex +5, Wis +4, Cha +2",
       "resistances": [
         "cold",
         "fire",
@@ -12161,6 +13987,14 @@
       "ac": 13,
       "hp": 9,
       "dexModifier": 0,
+      "abilities": {
+        "str": 13,
+        "dex": 11,
+        "con": 11,
+        "int": 8,
+        "wis": 11,
+        "cha": 8
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -12216,6 +14050,14 @@
       "ac": 17,
       "hp": 65,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 13,
+        "con": 14,
+        "int": 10,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -12269,6 +14111,14 @@
       "ac": 14,
       "hp": 114,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 14,
+        "con": 18,
+        "int": 5,
+        "wis": 10,
+        "cha": 8
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 30 ft., swim 90 ft.",
@@ -12320,6 +14170,14 @@
       "ac": 15,
       "hp": 135,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 17,
+        "int": 11,
+        "wis": 12,
+        "cha": 12
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -12384,6 +14242,14 @@
       "ac": 15,
       "hp": 135,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 17,
+        "int": 11,
+        "wis": 12,
+        "cha": 12
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -12438,6 +14304,14 @@
       "ac": 15,
       "hp": 135,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 17,
+        "int": 11,
+        "wis": 12,
+        "cha": 12
+      },
       "cr": "5",
       "size": "large",
       "speeds": "walk 40 ft., climb 30 ft.",
@@ -12480,6 +14354,14 @@
       "ac": 15,
       "hp": 97,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 10,
+        "con": 15,
+        "int": 10,
+        "wis": 11,
+        "cha": 8
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -12544,6 +14426,14 @@
       "ac": 15,
       "hp": 97,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 10,
+        "con": 15,
+        "int": 10,
+        "wis": 11,
+        "cha": 8
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -12598,6 +14488,14 @@
       "ac": 15,
       "hp": 97,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 10,
+        "con": 15,
+        "int": 10,
+        "wis": 11,
+        "cha": 8
+      },
       "cr": "4",
       "size": "small",
       "speeds": "walk 40 ft.",
@@ -12650,6 +14548,14 @@
       "ac": 13,
       "hp": 60,
       "dexModifier": 3,
+      "abilities": {
+        "str": 10,
+        "dex": 16,
+        "con": 12,
+        "int": 11,
+        "wis": 10,
+        "cha": 8
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -12714,6 +14620,14 @@
       "ac": 13,
       "hp": 60,
       "dexModifier": 3,
+      "abilities": {
+        "str": 10,
+        "dex": 16,
+        "con": 12,
+        "int": 11,
+        "wis": 10,
+        "cha": 8
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -12768,6 +14682,14 @@
       "ac": 13,
       "hp": 60,
       "dexModifier": 3,
+      "abilities": {
+        "str": 10,
+        "dex": 16,
+        "con": 12,
+        "int": 11,
+        "wis": 10,
+        "cha": 8
+      },
       "cr": "2",
       "size": "small",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -12820,6 +14742,14 @@
       "ac": 12,
       "hp": 120,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 15,
+        "con": 16,
+        "int": 10,
+        "wis": 13,
+        "cha": 11
+      },
       "cr": "4",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -12884,6 +14814,14 @@
       "ac": 12,
       "hp": 120,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 15,
+        "con": 16,
+        "int": 10,
+        "wis": 13,
+        "cha": 11
+      },
       "cr": "4",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -12938,6 +14876,14 @@
       "ac": 12,
       "hp": 120,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 15,
+        "con": 16,
+        "int": 10,
+        "wis": 13,
+        "cha": 11
+      },
       "cr": "4",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -12990,6 +14936,14 @@
       "ac": 15,
       "hp": 71,
       "dexModifier": 2,
+      "abilities": {
+        "str": 16,
+        "dex": 14,
+        "con": 14,
+        "int": 10,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -13057,6 +15011,14 @@
       "ac": 15,
       "hp": 71,
       "dexModifier": 2,
+      "abilities": {
+        "str": 16,
+        "dex": 14,
+        "con": 14,
+        "int": 10,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 30 ft.",
@@ -13114,6 +15076,14 @@
       "ac": 15,
       "hp": 71,
       "dexModifier": 2,
+      "abilities": {
+        "str": 16,
+        "dex": 14,
+        "con": 14,
+        "int": 10,
+        "wis": 11,
+        "cha": 10
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -13170,9 +15140,18 @@
       "ac": 16,
       "hp": 32,
       "dexModifier": 0,
+      "abilities": {
+        "str": 14,
+        "dex": 10,
+        "con": 14,
+        "int": 5,
+        "wis": 10,
+        "cha": 11
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., burrow 15 ft., fly 60 ft., swim 30 ft.",
+      "saves": "Dex +2, Wis +2",
       "resistances": [],
       "immunities": [
         "cold"
@@ -13228,9 +15207,18 @@
       "ac": 17,
       "hp": 123,
       "dexModifier": 0,
+      "abilities": {
+        "str": 18,
+        "dex": 10,
+        "con": 18,
+        "int": 6,
+        "wis": 11,
+        "cha": 12
+      },
       "cr": "6",
       "size": "large",
       "speeds": "walk 40 ft., burrow 20 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +3, Wis +3",
       "resistances": [],
       "immunities": [
         "cold"
@@ -13286,9 +15274,18 @@
       "ac": 18,
       "hp": 200,
       "dexModifier": 0,
+      "abilities": {
+        "str": 22,
+        "dex": 10,
+        "con": 22,
+        "int": 8,
+        "wis": 12,
+        "cha": 12
+      },
       "cr": "13",
       "size": "huge",
       "speeds": "walk 40 ft., burrow 30 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +5, Wis +6",
       "resistances": [],
       "immunities": [
         "cold"
@@ -13345,9 +15342,18 @@
       "ac": 20,
       "hp": 333,
       "dexModifier": 0,
+      "abilities": {
+        "str": 26,
+        "dex": 10,
+        "con": 26,
+        "int": 10,
+        "wis": 13,
+        "cha": 18
+      },
       "cr": "20",
       "size": "gargantuan",
       "speeds": "walk 40 ft., burrow 40 ft., fly 80 ft., swim 40 ft.",
+      "saves": "Dex +6, Wis +7",
       "resistances": [],
       "immunities": [
         "cold"
@@ -13414,6 +15420,14 @@
       "ac": 14,
       "hp": 82,
       "dexModifier": 2,
+      "abilities": {
+        "str": 15,
+        "dex": 14,
+        "con": 16,
+        "int": 10,
+        "wis": 13,
+        "cha": 15
+      },
       "cr": "3",
       "size": "medium",
       "speeds": "walk 30 ft.",
@@ -13456,6 +15470,14 @@
       "ac": 19,
       "hp": 27,
       "dexModifier": 9,
+      "abilities": {
+        "str": 1,
+        "dex": 28,
+        "con": 10,
+        "int": 13,
+        "wis": 14,
+        "cha": 11
+      },
       "cr": "2",
       "size": "tiny",
       "speeds": "walk 5 ft., fly 50 ft., hover true",
@@ -13518,6 +15540,14 @@
       "ac": 13,
       "hp": 75,
       "dexModifier": 1,
+      "abilities": {
+        "str": 18,
+        "dex": 13,
+        "con": 14,
+        "int": 7,
+        "wis": 12,
+        "cha": 8
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -13558,6 +15588,14 @@
       "ac": 13,
       "hp": 26,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 13,
+        "con": 13,
+        "int": 7,
+        "wis": 11,
+        "cha": 8
+      },
       "cr": "0.5",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -13600,6 +15638,14 @@
       "ac": 13,
       "hp": 67,
       "dexModifier": 3,
+      "abilities": {
+        "str": 6,
+        "dex": 16,
+        "con": 16,
+        "int": 12,
+        "wis": 14,
+        "cha": 15
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 5 ft., fly 60 ft., hover true",
@@ -13666,6 +15712,14 @@
       "ac": 14,
       "hp": 127,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 10,
+        "con": 16,
+        "int": 5,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "6",
       "size": "large",
       "speeds": "walk 30 ft., fly 80 ft.",
@@ -13718,6 +15772,14 @@
       "ac": 19,
       "hp": 84,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 10,
+        "con": 22,
+        "int": 11,
+        "wis": 10,
+        "cha": 11
+      },
       "cr": "5",
       "size": "medium",
       "speeds": "walk 20 ft., burrow 20 ft.",
@@ -13759,9 +15821,18 @@
       "ac": 8,
       "hp": 15,
       "dexModifier": -2,
+      "abilities": {
+        "str": 13,
+        "dex": 6,
+        "con": 16,
+        "int": 3,
+        "wis": 6,
+        "cha": 5
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 20 ft.",
+      "saves": "Wis +0",
       "resistances": [],
       "immunities": [
         "poison"
@@ -13799,9 +15870,18 @@
       "ac": 8,
       "hp": 85,
       "dexModifier": -2,
+      "abilities": {
+        "str": 19,
+        "dex": 6,
+        "con": 18,
+        "int": 3,
+        "wis": 6,
+        "cha": 5
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 30 ft.",
+      "saves": "Wis +0",
       "resistances": [],
       "immunities": [
         "poison"
@@ -13849,6 +15929,14 @@
       "ac": 13,
       "hp": 51,
       "dexModifier": 1,
+      "abilities": {
+        "str": 19,
+        "dex": 13,
+        "con": 17,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 60 ft.",
@@ -13891,9 +15979,18 @@
       "ac": 15,
       "hp": 68,
       "dexModifier": 0,
+      "abilities": {
+        "str": 19,
+        "dex": 11,
+        "con": 15,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "3",
       "size": "huge",
       "speeds": "walk 30 ft.",
+      "saves": "Str +6",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -13943,6 +16040,14 @@
       "ac": 12,
       "hp": 19,
       "dexModifier": 2,
+      "abilities": {
+        "str": 16,
+        "dex": 14,
+        "con": 14,
+        "int": 6,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -13985,6 +16090,14 @@
       "ac": 17,
       "hp": 90,
       "dexModifier": 3,
+      "abilities": {
+        "str": 18,
+        "dex": 16,
+        "con": 13,
+        "int": 4,
+        "wis": 14,
+        "cha": 6
+      },
       "cr": "4",
       "size": "huge",
       "speeds": "walk 20 ft., swim 80 ft.",
@@ -14023,6 +16136,14 @@
       "ac": 12,
       "hp": 3,
       "dexModifier": 2,
+      "abilities": {
+        "str": 8,
+        "dex": 14,
+        "con": 11,
+        "int": 4,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "0",
       "size": "small",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -14061,6 +16182,14 @@
       "ac": 11,
       "hp": 5,
       "dexModifier": 0,
+      "abilities": {
+        "str": 10,
+        "dex": 11,
+        "con": 16,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 20 ft., burrow 5 ft.",
@@ -14098,6 +16227,14 @@
       "ac": 12,
       "hp": 1,
       "dexModifier": 2,
+      "abilities": {
+        "str": 2,
+        "dex": 15,
+        "con": 8,
+        "int": 2,
+        "wis": 12,
+        "cha": 4
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 5 ft., fly 30 ft.",
@@ -14140,6 +16277,14 @@
       "ac": 11,
       "hp": 19,
       "dexModifier": 1,
+      "abilities": {
+        "str": 15,
+        "dex": 12,
+        "con": 14,
+        "int": 2,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft., swim 30 ft.",
@@ -14175,6 +16320,14 @@
       "ac": 12,
       "hp": 7,
       "dexModifier": 2,
+      "abilities": {
+        "str": 6,
+        "dex": 14,
+        "con": 10,
+        "int": 3,
+        "wis": 14,
+        "cha": 5
+      },
       "cr": "0.125",
       "size": "small",
       "speeds": "walk 10 ft., fly 60 ft.",
@@ -14213,6 +16366,14 @@
       "ac": 11,
       "hp": 13,
       "dexModifier": 0,
+      "abilities": {
+        "str": 13,
+        "dex": 11,
+        "con": 14,
+        "int": 2,
+        "wis": 9,
+        "cha": 5
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 40 ft.",
@@ -14268,6 +16429,14 @@
       "ac": 11,
       "hp": 22,
       "dexModifier": 1,
+      "abilities": {
+        "str": 17,
+        "dex": 12,
+        "con": 15,
+        "int": 2,
+        "wis": 13,
+        "cha": 7
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 40 ft., climb 30 ft.",
@@ -14303,9 +16472,18 @@
       "ac": 10,
       "hp": 17,
       "dexModifier": -1,
+      "abilities": {
+        "str": 15,
+        "dex": 8,
+        "con": 17,
+        "int": 2,
+        "wis": 11,
+        "cha": 5
+      },
       "cr": "0.125",
       "size": "large",
       "speeds": "walk 50 ft.",
+      "saves": "Con +5",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -14338,9 +16516,18 @@
       "ac": 12,
       "hp": 2,
       "dexModifier": 2,
+      "abilities": {
+        "str": 3,
+        "dex": 15,
+        "con": 10,
+        "int": 3,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 40 ft., climb 40 ft.",
+      "saves": "Dex +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -14387,6 +16574,14 @@
       "ac": 13,
       "hp": 13,
       "dexModifier": 2,
+      "abilities": {
+        "str": 15,
+        "dex": 14,
+        "con": 12,
+        "int": 1,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -14422,6 +16617,14 @@
       "ac": 11,
       "hp": 3,
       "dexModifier": 0,
+      "abilities": {
+        "str": 6,
+        "dex": 11,
+        "con": 12,
+        "int": 1,
+        "wis": 8,
+        "cha": 2
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 20 ft., swim 20 ft.",
@@ -14462,9 +16665,18 @@
       "ac": 12,
       "hp": 13,
       "dexModifier": 0,
+      "abilities": {
+        "str": 15,
+        "dex": 10,
+        "con": 13,
+        "int": 2,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "0.5",
       "size": "large",
       "speeds": "walk 20 ft., swim 30 ft.",
+      "saves": "Con +3",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -14500,6 +16712,14 @@
       "ac": 13,
       "hp": 4,
       "dexModifier": 3,
+      "abilities": {
+        "str": 11,
+        "dex": 16,
+        "con": 11,
+        "int": 2,
+        "wis": 14,
+        "cha": 5
+      },
       "cr": "0",
       "size": "medium",
       "speeds": "walk 50 ft.",
@@ -14538,6 +16758,14 @@
       "ac": 14,
       "hp": 22,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 15,
+        "con": 15,
+        "int": 3,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -14576,6 +16804,14 @@
       "ac": 10,
       "hp": 15,
       "dexModifier": 0,
+      "abilities": {
+        "str": 18,
+        "dex": 10,
+        "con": 15,
+        "int": 2,
+        "wis": 11,
+        "cha": 7
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -14611,6 +16847,14 @@
       "ac": 12,
       "hp": 4,
       "dexModifier": 2,
+      "abilities": {
+        "str": 6,
+        "dex": 15,
+        "con": 12,
+        "int": 2,
+        "wis": 14,
+        "cha": 7
+      },
       "cr": "0",
       "size": "small",
       "speeds": "walk 10 ft., fly 60 ft.",
@@ -14653,6 +16897,14 @@
       "ac": 12,
       "hp": 76,
       "dexModifier": -1,
+      "abilities": {
+        "str": 22,
+        "dex": 9,
+        "con": 17,
+        "int": 3,
+        "wis": 11,
+        "cha": 6
+      },
       "cr": "4",
       "size": "huge",
       "speeds": "walk 40 ft.",
@@ -14688,6 +16940,14 @@
       "ac": 10,
       "hp": 11,
       "dexModifier": 0,
+      "abilities": {
+        "str": 16,
+        "dex": 10,
+        "con": 11,
+        "int": 2,
+        "wis": 10,
+        "cha": 6
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -14723,6 +16983,14 @@
       "ac": 14,
       "hp": 5,
       "dexModifier": 2,
+      "abilities": {
+        "str": 4,
+        "dex": 15,
+        "con": 11,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "0.125",
       "size": "tiny",
       "speeds": "walk 30 ft., fly 60 ft., swim 30 ft.",
@@ -14761,6 +17029,14 @@
       "ac": 11,
       "hp": 1,
       "dexModifier": 1,
+      "abilities": {
+        "str": 1,
+        "dex": 13,
+        "con": 8,
+        "int": 1,
+        "wis": 8,
+        "cha": 3
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 20 ft., swim 20 ft.",
@@ -14818,6 +17094,14 @@
       "ac": 12,
       "hp": 168,
       "dexModifier": 2,
+      "abilities": {
+        "str": 23,
+        "dex": 14,
+        "con": 18,
+        "int": 5,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "7",
       "size": "huge",
       "speeds": "walk 40 ft., climb 40 ft.",
@@ -14853,6 +17137,14 @@
       "ac": 13,
       "hp": 15,
       "dexModifier": 0,
+      "abilities": {
+        "str": 13,
+        "dex": 10,
+        "con": 17,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 30 ft., burrow 10 ft.",
@@ -14890,6 +17182,14 @@
       "ac": 13,
       "hp": 22,
       "dexModifier": 3,
+      "abilities": {
+        "str": 15,
+        "dex": 16,
+        "con": 11,
+        "int": 2,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 10 ft., fly 60 ft.",
@@ -14925,9 +17225,18 @@
       "ac": 13,
       "hp": 42,
       "dexModifier": 0,
+      "abilities": {
+        "str": 17,
+        "dex": 10,
+        "con": 16,
+        "int": 2,
+        "wis": 7,
+        "cha": 5
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 40 ft.",
+      "saves": "Str +5",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -14963,6 +17272,14 @@
       "ac": 14,
       "hp": 9,
       "dexModifier": 2,
+      "abilities": {
+        "str": 5,
+        "dex": 14,
+        "con": 12,
+        "int": 1,
+        "wis": 7,
+        "cha": 3
+      },
       "cr": "0.25",
       "size": "small",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -15016,6 +17333,14 @@
       "ac": 12,
       "hp": 60,
       "dexModifier": 2,
+      "abilities": {
+        "str": 19,
+        "dex": 14,
+        "con": 12,
+        "int": 1,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "2",
       "size": "huge",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -15053,6 +17378,14 @@
       "ac": 15,
       "hp": 13,
       "dexModifier": 1,
+      "abilities": {
+        "str": 13,
+        "dex": 13,
+        "con": 11,
+        "int": 1,
+        "wis": 9,
+        "cha": 3
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -15110,6 +17443,14 @@
       "ac": 14,
       "hp": 85,
       "dexModifier": -1,
+      "abilities": {
+        "str": 21,
+        "dex": 9,
+        "con": 17,
+        "int": 2,
+        "wis": 10,
+        "cha": 7
+      },
       "cr": "5",
       "size": "huge",
       "speeds": "walk 30 ft., swim 50 ft.",
@@ -15155,6 +17496,14 @@
       "ac": 13,
       "hp": 26,
       "dexModifier": 3,
+      "abilities": {
+        "str": 16,
+        "dex": 17,
+        "con": 13,
+        "int": 8,
+        "wis": 14,
+        "cha": 10
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 10 ft., fly 80 ft.",
@@ -15193,9 +17542,18 @@
       "ac": 14,
       "hp": 42,
       "dexModifier": 4,
+      "abilities": {
+        "str": 19,
+        "dex": 18,
+        "con": 14,
+        "int": 7,
+        "wis": 14,
+        "cha": 10
+      },
       "cr": "2",
       "size": "huge",
       "speeds": "walk 60 ft.",
+      "saves": "Str +6, Dex +6",
       "resistances": [
         "necrotic",
         "radiant"
@@ -15231,6 +17589,14 @@
       "ac": 13,
       "hp": 4,
       "dexModifier": 0,
+      "abilities": {
+        "str": 8,
+        "dex": 10,
+        "con": 12,
+        "int": 1,
+        "wis": 7,
+        "cha": 3
+      },
       "cr": "0",
       "size": "small",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -15282,6 +17648,14 @@
       "ac": 11,
       "hp": 18,
       "dexModifier": 1,
+      "abilities": {
+        "str": 12,
+        "dex": 13,
+        "con": 11,
+        "int": 2,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -15321,9 +17695,18 @@
       "ac": 11,
       "hp": 19,
       "dexModifier": 1,
+      "abilities": {
+        "str": 17,
+        "dex": 13,
+        "con": 12,
+        "int": 3,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "0.5",
       "size": "large",
       "speeds": "walk 40 ft., climb 30 ft.",
+      "saves": "Str +5",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -15356,6 +17739,14 @@
       "ac": 12,
       "hp": 45,
       "dexModifier": 2,
+      "abilities": {
+        "str": 16,
+        "dex": 14,
+        "con": 14,
+        "int": 2,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -15391,9 +17782,18 @@
       "ac": 12,
       "hp": 19,
       "dexModifier": 1,
+      "abilities": {
+        "str": 15,
+        "dex": 12,
+        "con": 13,
+        "int": 2,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 40 ft., climb 40 ft.",
+      "saves": "Dex +3",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -15431,6 +17831,14 @@
       "ac": 11,
       "hp": 45,
       "dexModifier": 1,
+      "abilities": {
+        "str": 17,
+        "dex": 13,
+        "con": 13,
+        "int": 5,
+        "wis": 10,
+        "cha": 4
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 10 ft., swim 60 ft.",
@@ -15476,9 +17884,18 @@
       "ac": 12,
       "hp": 19,
       "dexModifier": 2,
+      "abilities": {
+        "str": 13,
+        "dex": 15,
+        "con": 12,
+        "int": 10,
+        "wis": 14,
+        "cha": 10
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 5 ft., fly 60 ft.",
+      "saves": "Wis +4",
       "resistances": [
         "necrotic",
         "radiant"
@@ -15517,9 +17934,18 @@
       "ac": 13,
       "hp": 7,
       "dexModifier": 3,
+      "abilities": {
+        "str": 7,
+        "dex": 16,
+        "con": 11,
+        "int": 2,
+        "wis": 10,
+        "cha": 4
+      },
       "cr": "0.125",
       "size": "small",
       "speeds": "walk 30 ft., climb 30 ft.",
+      "saves": "Dex +5",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -15574,6 +18000,14 @@
       "ac": 15,
       "hp": 52,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 13,
+        "con": 15,
+        "int": 1,
+        "wis": 9,
+        "cha": 3
+      },
       "cr": "3",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -15609,6 +18043,14 @@
       "ac": 14,
       "hp": 16,
       "dexModifier": 1,
+      "abilities": {
+        "str": 15,
+        "dex": 12,
+        "con": 11,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "0.5",
       "size": "large",
       "speeds": "walk 5 ft., swim 40 ft.",
@@ -15654,6 +18096,14 @@
       "ac": 13,
       "hp": 92,
       "dexModifier": 0,
+      "abilities": {
+        "str": 23,
+        "dex": 11,
+        "con": 21,
+        "int": 1,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "5",
       "size": "huge",
       "speeds": "walk 5 ft., swim 60 ft.",
@@ -15701,6 +18151,14 @@
       "ac": 14,
       "hp": 26,
       "dexModifier": 3,
+      "abilities": {
+        "str": 14,
+        "dex": 16,
+        "con": 12,
+        "int": 2,
+        "wis": 11,
+        "cha": 4
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -15751,6 +18209,14 @@
       "ac": 11,
       "hp": 39,
       "dexModifier": 1,
+      "abilities": {
+        "str": 15,
+        "dex": 13,
+        "con": 13,
+        "int": 2,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -15790,6 +18256,14 @@
       "ac": 14,
       "hp": 11,
       "dexModifier": 4,
+      "abilities": {
+        "str": 10,
+        "dex": 18,
+        "con": 13,
+        "int": 2,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 40 ft., swim 40 ft.",
@@ -15825,6 +18299,14 @@
       "ac": 10,
       "hp": 25,
       "dexModifier": 0,
+      "abilities": {
+        "str": 15,
+        "dex": 10,
+        "con": 16,
+        "int": 6,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 10 ft., fly 60 ft.",
@@ -15865,6 +18347,14 @@
       "ac": 13,
       "hp": 22,
       "dexModifier": 2,
+      "abilities": {
+        "str": 10,
+        "dex": 14,
+        "con": 10,
+        "int": 1,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 10 ft., fly 50 ft.",
@@ -15903,6 +18393,14 @@
       "ac": 13,
       "hp": 9,
       "dexModifier": 3,
+      "abilities": {
+        "str": 11,
+        "dex": 17,
+        "con": 10,
+        "int": 4,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 40 ft., climb 30 ft.",
@@ -15938,6 +18436,14 @@
       "ac": 13,
       "hp": 11,
       "dexModifier": 3,
+      "abilities": {
+        "str": 12,
+        "dex": 16,
+        "con": 13,
+        "int": 3,
+        "wis": 12,
+        "cha": 4
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 40 ft., climb 40 ft.",
@@ -15976,9 +18482,18 @@
       "ac": 10,
       "hp": 4,
       "dexModifier": 0,
+      "abilities": {
+        "str": 11,
+        "dex": 10,
+        "con": 11,
+        "int": 2,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "0",
       "size": "medium",
       "speeds": "walk 40 ft., climb 30 ft.",
+      "saves": "Str +2",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -16011,6 +18526,14 @@
       "ac": 13,
       "hp": 1,
       "dexModifier": 3,
+      "abilities": {
+        "str": 5,
+        "dex": 16,
+        "con": 8,
+        "int": 2,
+        "wis": 14,
+        "cha": 6
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 10 ft., fly 60 ft.",
@@ -16053,9 +18576,18 @@
       "ac": 14,
       "hp": 82,
       "dexModifier": -2,
+      "abilities": {
+        "str": 21,
+        "dex": 7,
+        "con": 15,
+        "int": 2,
+        "wis": 12,
+        "cha": 4
+      },
       "cr": "4",
       "size": "large",
       "speeds": "walk 30 ft., swim 30 ft.",
+      "saves": "Str +7",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -16091,6 +18623,14 @@
       "ac": 12,
       "hp": 45,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 14,
+        "con": 15,
+        "int": 1,
+        "wis": 10,
+        "cha": 4
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 5 ft., swim 40 ft.",
@@ -16129,6 +18669,14 @@
       "ac": 11,
       "hp": 5,
       "dexModifier": 1,
+      "abilities": {
+        "str": 11,
+        "dex": 13,
+        "con": 12,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "0",
       "size": "medium",
       "speeds": "walk 50 ft.",
@@ -16167,6 +18715,14 @@
       "ac": 12,
       "hp": 3,
       "dexModifier": 2,
+      "abilities": {
+        "str": 8,
+        "dex": 15,
+        "con": 11,
+        "int": 3,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "0",
       "size": "small",
       "speeds": "walk 40 ft.",
@@ -16202,6 +18758,14 @@
       "ac": 12,
       "hp": 90,
       "dexModifier": 2,
+      "abilities": {
+        "str": 19,
+        "dex": 14,
+        "con": 13,
+        "int": 3,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "3",
       "size": "huge",
       "speeds": "walk 5 ft., swim 60 ft.",
@@ -16256,6 +18820,14 @@
       "ac": 12,
       "hp": 22,
       "dexModifier": 2,
+      "abilities": {
+        "str": 17,
+        "dex": 15,
+        "con": 11,
+        "int": 3,
+        "wis": 12,
+        "cha": 8
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 50 ft.",
@@ -16295,6 +18867,14 @@
       "ac": 10,
       "hp": 2,
       "dexModifier": 0,
+      "abilities": {
+        "str": 2,
+        "dex": 11,
+        "con": 10,
+        "int": 1,
+        "wis": 8,
+        "cha": 3
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 20 ft., climb 20 ft.",
@@ -16340,9 +18920,18 @@
       "ac": 13,
       "hp": 126,
       "dexModifier": -1,
+      "abilities": {
+        "str": 24,
+        "dex": 9,
+        "con": 21,
+        "int": 3,
+        "wis": 11,
+        "cha": 6
+      },
       "cr": "6",
       "size": "huge",
       "speeds": "walk 50 ft.",
+      "saves": "Str +10, Con +8",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -16375,9 +18964,18 @@
       "ac": 12,
       "hp": 5,
       "dexModifier": 2,
+      "abilities": {
+        "str": 13,
+        "dex": 14,
+        "con": 12,
+        "int": 3,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 40 ft.",
+      "saves": "Wis +3",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -16410,9 +19008,18 @@
       "ac": 10,
       "hp": 11,
       "dexModifier": 0,
+      "abilities": {
+        "str": 14,
+        "dex": 10,
+        "con": 13,
+        "int": 2,
+        "wis": 10,
+        "cha": 5
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 40 ft.",
+      "saves": "Str +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -16448,6 +19055,14 @@
       "ac": 11,
       "hp": 1,
       "dexModifier": 1,
+      "abilities": {
+        "str": 3,
+        "dex": 13,
+        "con": 8,
+        "int": 2,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 5 ft., fly 60 ft.",
@@ -16486,6 +19101,14 @@
       "ac": 13,
       "hp": 13,
       "dexModifier": 3,
+      "abilities": {
+        "str": 14,
+        "dex": 16,
+        "con": 10,
+        "int": 3,
+        "wis": 14,
+        "cha": 7
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 50 ft., climb 40 ft.",
@@ -16521,6 +19144,14 @@
       "ac": 13,
       "hp": 1,
       "dexModifier": 3,
+      "abilities": {
+        "str": 2,
+        "dex": 16,
+        "con": 9,
+        "int": 1,
+        "wis": 7,
+        "cha": 2
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 5 ft., swim 40 ft.",
@@ -16559,6 +19190,14 @@
       "ac": 13,
       "hp": 68,
       "dexModifier": 2,
+      "abilities": {
+        "str": 18,
+        "dex": 15,
+        "con": 16,
+        "int": 2,
+        "wis": 12,
+        "cha": 5
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 20 ft., swim 40 ft.",
@@ -16604,6 +19243,14 @@
       "ac": 12,
       "hp": 42,
       "dexModifier": 2,
+      "abilities": {
+        "str": 20,
+        "dex": 14,
+        "con": 16,
+        "int": 2,
+        "wis": 13,
+        "cha": 7
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 40 ft., swim 40 ft.",
@@ -16641,9 +19288,18 @@
       "ac": 10,
       "hp": 11,
       "dexModifier": 0,
+      "abilities": {
+        "str": 15,
+        "dex": 10,
+        "con": 13,
+        "int": 2,
+        "wis": 11,
+        "cha": 7
+      },
       "cr": "0.125",
       "size": "medium",
       "speeds": "walk 40 ft.",
+      "saves": "Str +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -16676,6 +19332,14 @@
       "ac": 13,
       "hp": 13,
       "dexModifier": 2,
+      "abilities": {
+        "str": 12,
+        "dex": 15,
+        "con": 10,
+        "int": 2,
+        "wis": 9,
+        "cha": 5
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 10 ft., fly 60 ft.",
@@ -16714,6 +19378,14 @@
       "ac": 10,
       "hp": 1,
       "dexModifier": 0,
+      "abilities": {
+        "str": 2,
+        "dex": 11,
+        "con": 9,
+        "int": 2,
+        "wis": 10,
+        "cha": 4
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 20 ft., climb 20 ft.",
@@ -16752,6 +19424,14 @@
       "ac": 12,
       "hp": 2,
       "dexModifier": 2,
+      "abilities": {
+        "str": 2,
+        "dex": 14,
+        "con": 10,
+        "int": 5,
+        "wis": 13,
+        "cha": 6
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 10 ft., fly 50 ft.",
@@ -16790,6 +19470,14 @@
       "ac": 12,
       "hp": 22,
       "dexModifier": 2,
+      "abilities": {
+        "str": 14,
+        "dex": 15,
+        "con": 13,
+        "int": 1,
+        "wis": 10,
+        "cha": 4
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 5 ft., swim 30 ft.",
@@ -16829,6 +19517,14 @@
       "ac": 13,
       "hp": 45,
       "dexModifier": -1,
+      "abilities": {
+        "str": 21,
+        "dex": 8,
+        "con": 15,
+        "int": 2,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -16864,6 +19560,14 @@
       "ac": 11,
       "hp": 13,
       "dexModifier": 1,
+      "abilities": {
+        "str": 16,
+        "dex": 13,
+        "con": 12,
+        "int": 2,
+        "wis": 11,
+        "cha": 7
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 60 ft.",
@@ -16906,9 +19610,18 @@
       "ac": 13,
       "hp": 52,
       "dexModifier": 3,
+      "abilities": {
+        "str": 18,
+        "dex": 17,
+        "con": 15,
+        "int": 3,
+        "wis": 12,
+        "cha": 8
+      },
       "cr": "2",
       "size": "large",
       "speeds": "walk 40 ft.",
+      "saves": "Str +6, Dex +5",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -16944,6 +19657,14 @@
       "ac": 11,
       "hp": 1,
       "dexModifier": 0,
+      "abilities": {
+        "str": 2,
+        "dex": 11,
+        "con": 8,
+        "int": 1,
+        "wis": 8,
+        "cha": 2
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 10 ft.",
@@ -16976,6 +19697,14 @@
       "ac": 12,
       "hp": 1,
       "dexModifier": 1,
+      "abilities": {
+        "str": 1,
+        "dex": 12,
+        "con": 8,
+        "int": 1,
+        "wis": 10,
+        "cha": 2
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 5 ft., swim 20 ft.",
@@ -17014,6 +19743,14 @@
       "ac": 12,
       "hp": 1,
       "dexModifier": 2,
+      "abilities": {
+        "str": 2,
+        "dex": 14,
+        "con": 8,
+        "int": 1,
+        "wis": 10,
+        "cha": 2
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 20 ft., climb 20 ft.",
@@ -17053,6 +19790,14 @@
       "ac": 12,
       "hp": 11,
       "dexModifier": 2,
+      "abilities": {
+        "str": 5,
+        "dex": 15,
+        "con": 10,
+        "int": 2,
+        "wis": 12,
+        "cha": 4
+      },
       "cr": "0.25",
       "size": "large",
       "speeds": "walk 5 ft., fly 30 ft.",
@@ -17095,6 +19840,14 @@
       "ac": 11,
       "hp": 19,
       "dexModifier": 1,
+      "abilities": {
+        "str": 3,
+        "dex": 13,
+        "con": 14,
+        "int": 1,
+        "wis": 7,
+        "cha": 1
+      },
       "cr": "0.5",
       "size": "medium",
       "speeds": "walk 20 ft.",
@@ -17138,6 +19891,14 @@
       "ac": 13,
       "hp": 28,
       "dexModifier": 3,
+      "abilities": {
+        "str": 13,
+        "dex": 16,
+        "con": 9,
+        "int": 1,
+        "wis": 7,
+        "cha": 2
+      },
       "cr": "1",
       "size": "medium",
       "speeds": "walk 5 ft., swim 40 ft.",
@@ -17181,9 +19942,18 @@
       "ac": 10,
       "hp": 14,
       "dexModifier": 0,
+      "abilities": {
+        "str": 9,
+        "dex": 11,
+        "con": 9,
+        "int": 2,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 30 ft., climb 30 ft.",
+      "saves": "Dex +2",
       "resistances": [
         "bludgeoning",
         "piercing",
@@ -17232,6 +20002,14 @@
       "ac": 12,
       "hp": 11,
       "dexModifier": 2,
+      "abilities": {
+        "str": 6,
+        "dex": 14,
+        "con": 12,
+        "int": 5,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 10 ft., fly 50 ft.",
@@ -17274,6 +20052,14 @@
       "ac": 14,
       "hp": 36,
       "dexModifier": 4,
+      "abilities": {
+        "str": 8,
+        "dex": 18,
+        "con": 11,
+        "int": 1,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "2",
       "size": "medium",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -17316,6 +20102,14 @@
       "ac": 13,
       "hp": 30,
       "dexModifier": 3,
+      "abilities": {
+        "str": 17,
+        "dex": 16,
+        "con": 14,
+        "int": 3,
+        "wis": 12,
+        "cha": 8
+      },
       "cr": "1",
       "size": "large",
       "speeds": "walk 40 ft.",
@@ -17358,6 +20152,14 @@
       "ac": 14,
       "hp": 114,
       "dexModifier": -1,
+      "abilities": {
+        "str": 22,
+        "dex": 9,
+        "con": 17,
+        "int": 2,
+        "wis": 11,
+        "cha": 5
+      },
       "cr": "5",
       "size": "huge",
       "speeds": "walk 50 ft.",
@@ -17412,9 +20214,18 @@
       "ac": 13,
       "hp": 136,
       "dexModifier": 0,
+      "abilities": {
+        "str": 25,
+        "dex": 10,
+        "con": 19,
+        "int": 2,
+        "wis": 12,
+        "cha": 9
+      },
       "cr": "8",
       "size": "huge",
       "speeds": "walk 50 ft.",
+      "saves": "Str +10, Wis +4",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -17447,6 +20258,14 @@
       "ac": 12,
       "hp": 5,
       "dexModifier": 2,
+      "abilities": {
+        "str": 2,
+        "dex": 15,
+        "con": 11,
+        "int": 1,
+        "wis": 10,
+        "cha": 3
+      },
       "cr": "0.125",
       "size": "tiny",
       "speeds": "walk 30 ft., swim 30 ft.",
@@ -17482,6 +20301,14 @@
       "ac": 10,
       "hp": 5,
       "dexModifier": 0,
+      "abilities": {
+        "str": 7,
+        "dex": 10,
+        "con": 13,
+        "int": 2,
+        "wis": 12,
+        "cha": 4
+      },
       "cr": "0",
       "size": "medium",
       "speeds": "walk 10 ft., fly 50 ft.",
@@ -17520,9 +20347,18 @@
       "ac": 11,
       "hp": 19,
       "dexModifier": 1,
+      "abilities": {
+        "str": 18,
+        "dex": 12,
+        "con": 13,
+        "int": 2,
+        "wis": 12,
+        "cha": 7
+      },
       "cr": "0.5",
       "size": "large",
       "speeds": "walk 60 ft.",
+      "saves": "Wis +3",
       "resistances": [],
       "immunities": [],
       "vulnerabilities": [],
@@ -17555,6 +20391,14 @@
       "ac": 13,
       "hp": 1,
       "dexModifier": 3,
+      "abilities": {
+        "str": 3,
+        "dex": 16,
+        "con": 8,
+        "int": 2,
+        "wis": 12,
+        "cha": 3
+      },
       "cr": "0",
       "size": "tiny",
       "speeds": "walk 30 ft., climb 30 ft.",
@@ -17590,6 +20434,14 @@
       "ac": 12,
       "hp": 11,
       "dexModifier": 2,
+      "abilities": {
+        "str": 14,
+        "dex": 15,
+        "con": 12,
+        "int": 3,
+        "wis": 12,
+        "cha": 6
+      },
       "cr": "0.25",
       "size": "medium",
       "speeds": "walk 40 ft.",

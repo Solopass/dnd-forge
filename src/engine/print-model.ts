@@ -1,3 +1,4 @@
+import { abilityRows } from './monster-abilities';
 import { hitSaveText } from './hit-save';
 import type { CombatantNode } from '../types/combat';
 import { featChoiceSummary } from './feat-choices';
@@ -251,6 +252,8 @@ export function buildMonsterCards(combatants: CombatantNode[]): PrintCard[] {
         { label: 'HP', value: `${c.hp.max}` },
       ];
       if (meta?.speeds) stats.push({ label: 'Speed', value: meta.speeds });
+      const abilities = abilityRows(meta);
+      if (abilities.length) stats.push({ label: 'Abilities', value: abilities.map((r) => `${r.key.toUpperCase()} ${r.score} (${r.mod})`).join(', ') });
       if (meta?.saves) stats.push({ label: 'Saves', value: meta.saves });
       if (meta?.skills) stats.push({ label: 'Skills', value: meta.skills });
       if (meta?.senses) stats.push({ label: 'Senses', value: meta.senses });

@@ -118,7 +118,10 @@ export interface MonsterStatMeta {
   dexModifier: number;
   cr?: string;
   size?: CreatureSize;
+  /** Ability scores (1-30). A save that `saves` does not list is the plain modifier of its score. */
+  abilities?: Partial<Record<AbilityKey, number>>;
   speeds?: string;
+  /** Only the saves with proficiency, as a stat block prints them: "Dex +6, Con +13". */
   saves?: string;
   skills?: string;
   resistances?: string[];

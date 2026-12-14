@@ -7,7 +7,7 @@ import type { CombatantNode } from '../../types/combat';
 import { useCallback } from 'react';
 import { applyHpDelta, shapeLine, type HpChange } from '../../engine/hp-change';
 import { CombatEncounterState } from '../../types/combat';
-import { resolveTargetAttack, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
+import { resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
 import { rollCardFromResult, type RollCard } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
@@ -976,8 +976,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       for (const o of outcomes) {
         if (o.hit && weaponMastery === 'Topple') {
           const tNode = targets.find((t) => t.id === o.targetId);
-          const conMatch = tNode?.monsterMeta?.saves?.match(/Con\s*([+-]\d+)/i);
-          const conBonus = (tNode && sheetOf(tNode)?.abilities.con.save.final) ?? (conMatch?.[1] ? Number.parseInt(conMatch[1], 10) : 0);
+          const conBonus = (tNode && (sheetOf(tNode)?.abilities.con.save.final ?? resolveTargetSaveModifier(tNode, 'con'))) ?? 0;
           const conSign = conBonus >= 0 ? '+' : '';
           const state = targetSaveState(tNode ? conditionsOf(tNode) : [], 'con');
           const reasons = [...state.notes, ...(tNode ? exhaustionNote(tNode) : [])];

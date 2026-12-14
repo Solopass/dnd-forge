@@ -10,7 +10,7 @@ export { HAND_MADE_SOURCE };
 import { srdWeightFor } from './srd-weights';
 import { srdWeaponData } from './srd-weapon-table';
 import { srdSpellClassesFor } from './srd-spell-class-lookup';
-import { withDefenses } from './srd-monster-defenses';
+import { withSrdStats } from './srd-monster-defenses';
 
 export interface ContentPack {
   id: string;
@@ -268,7 +268,7 @@ function makeMonster(
     source: 'SRD 5.1',
     ruleset: '2014',
     category: 'monster',
-    monsterMeta: withDefenses(id, {
+    monsterMeta: withSrdStats(id, {
       ac,
       hp,
       dexModifier,

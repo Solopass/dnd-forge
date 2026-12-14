@@ -1,3 +1,4 @@
+import { withScoresFromText } from '../../engine/monster-abilities';
 import { createTabSync, openTabSyncChannel, type TabSync } from '../../storage/tab-sync';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CampaignRecord, SharedHandoutPayload } from '../../types/campaign';
@@ -178,7 +179,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const tablePackRequestRef = useRef<{ wanted: TablePack[]; campaignId: string } | null>(null);
   const tablePackChainRef = useRef<Promise<unknown>>(Promise.resolve());
   /** The compendium with approved content fixes applied (fixes are a separate layer; `compendium` stays the stored data). */
-  const effectiveCompendium = useMemo(() => applyFixesToList(compendium, contentFixes), [compendium, contentFixes]);
+  const effectiveCompendium = useMemo(() => withScoresFromText(applyFixesToList(compendium, contentFixes)), [compendium, contentFixes]);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
 
   /** Concentration checks still to be rolled, per character: a hit can land on a sheet that is not open. */

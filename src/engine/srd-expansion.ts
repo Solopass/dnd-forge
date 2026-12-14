@@ -3,7 +3,7 @@ import { CompendiumEntity, HitSave, MonsterStatMeta } from '../types/compendium'
 import type { ContentPack } from './srd-packs';
 import { AbilityKey } from '../types/core';
 import { srdWeightFor } from './srd-weights';
-import { withDefenses } from './srd-monster-defenses';
+import { withSrdStats } from './srd-monster-defenses';
 import { srdWeaponData } from './srd-weapon-table';
 
 function wpn(
@@ -171,7 +171,7 @@ function monster(
       damageType: a.damageType,
       ...(a.hitSave ? { hitSave: a.hitSave } : {}),
     })),
-    monsterMeta: withDefenses(id, {
+    monsterMeta: withSrdStats(id, {
       ac,
       hp,
       dexModifier,

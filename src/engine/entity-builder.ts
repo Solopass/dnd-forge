@@ -2,6 +2,7 @@
 // Every result goes through sanitizeEntity, so builder output is exactly what an import would produce.
 import type { HitSave } from '../types/compendium';
 import { cleanHitSave } from './hit-save';
+import { abilityScoresFromText } from './monster-abilities';
 import type { Activity, CompendiumEntity, CreatureSize, FeatMeta, FeatPrerequisite, ItemCategory, RiderDef, WeaponData } from '../types/compendium';
 import { DAMAGE_TYPES, FEAT_TYPES, RIDER_TARGETS, WEAPON_PROPERTIES, isKnownDamageType, isRiderTarget, isWeaponProperty, riderDiceOk, type FeatType, type RiderTarget, type WeaponKind, type WeaponProperty } from './content-vocabulary';
 import type { AbilityKey, ActionEconomy } from '../types/core';
@@ -682,6 +683,7 @@ function monsterToEntity(d: MonsterDraft, opts: DraftOptions): DraftResult {
       ac,
       hp: hpAvg,
       dexModifier: abilityMod(scores.dex),
+      abilities: scores,
       cr,
       size: d.size,
       ...(trim(d.speeds) ? { speeds: trim(d.speeds) } : {}),
@@ -1071,9 +1073,8 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     const hasHeader = Boolean(sizeWord && (CREATURE_SIZES as readonly string[]).includes(sizeWord));
     const hpLine = entity.entries.find((e) => /^Hit Points:/i.test(e));
     const hpDice = hpLine?.match(/\(([^)]+)\)/)?.[1]?.replace(/\s+/g, '');
-    const abilityLine = entity.entries.find((e) => /^STR \d+ \([+-]?\d+\) DEX /.test(e));
     const abilities = { ...d.abilities, dex: String(dexScore) };
-    if (abilityLine) for (const m of abilityLine.matchAll(/(STR|DEX|CON|INT|WIS|CHA) (\d+)/g)) abilities[m[1]!.toLowerCase() as AbilityKey] = m[2]!;
+    for (const [k, score] of Object.entries(meta?.abilities ?? abilityScoresFromText(entity.entries) ?? {})) abilities[k as AbilityKey] = String(score);
     const cr = meta?.cr ? normalizeCr(meta.cr) ?? d.cr : d.cr;
     const saveProfs = ABILITY_KEYS.filter((k) => new RegExp(`\\b${AB_LABEL[k]}\\s*[+-]\\d`, 'i').test(meta?.saves ?? ''));
     return {

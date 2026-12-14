@@ -3,6 +3,7 @@ import { getQualitativeHealthLabel } from '../engine/dm-tools';
 import { CombatantNode } from '../types/combat';
 import { Activity } from '../types/compendium';
 import { EntityImage } from './EntityImage';
+import { abilityRows } from '../engine/monster-abilities';
 
 export interface MonsterStatblockProps {
   combatant: CombatantNode;
@@ -31,6 +32,7 @@ export function MonsterStatblock({
 }: MonsterStatblockProps) {
   const meta = combatant.monsterMeta;
   const hideStats = playerView && combatant.kind !== 'pc';
+  const abilities = hideStats ? [] : abilityRows(meta);
   return (
     <div className="forge-stack">
       <div className="card forge-row-between wrap gap-4">
@@ -53,15 +55,40 @@ export function MonsterStatblock({
               ? `Status: ${getQualitativeHealthLabel(combatant.hp.current, combatant.hp.max)}`
               : `HP ${combatant.hp.current} / ${combatant.hp.max}`}
           </span>
-          <span className="pill">
-            DEX {combatant.dexModifier >= 0 ? `+${combatant.dexModifier}` : combatant.dexModifier}
-          </span>
+          {abilities.length === 0 && (
+            <span className="pill">
+              DEX {combatant.dexModifier >= 0 ? `+${combatant.dexModifier}` : combatant.dexModifier}
+            </span>
+          )}
         </div>
       </div>
 
-      {!hideStats && meta && (meta.saves || meta.skills || meta.senses || meta.resistances?.length || meta.immunities?.length) && (
+      {abilities.length > 0 && (
+        <div className="card">
+          <table className="monster-abilities tabular">
+            <thead>
+              <tr>
+                <td />
+                {abilities.map((r) => <th key={r.key} scope="col">{r.key.toUpperCase()}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Score</th>
+                {abilities.map((r) => <td key={r.key}>{r.score} ({r.mod})</td>)}
+              </tr>
+              <tr>
+                <th scope="row">Save</th>
+                {abilities.map((r) => <td key={r.key}>{r.save}</td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {!hideStats && meta && ((meta.saves && abilities.length === 0) || meta.skills || meta.senses || meta.resistances?.length || meta.immunities?.length) && (
         <div className="card forge-stack text-md">
-          {meta.saves && <div><strong>Saving Throws:</strong> {meta.saves}</div>}
+          {meta.saves && abilities.length === 0 && <div><strong>Saving Throws:</strong> {meta.saves}</div>}
           {meta.skills && <div><strong>Skills:</strong> {meta.skills}</div>}
           {meta.senses && <div><strong>Senses:</strong> {meta.senses}</div>}
           {meta.resistances && meta.resistances.length > 0 && (

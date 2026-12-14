@@ -1,3 +1,4 @@
+import { cleanAbilityScores } from './monster-abilities';
 import type { RawCharacterState } from '../types/character';
 import type { CompendiumEntity, ItemCategory } from '../types/compendium';
 import type { Ruleset } from '../types/core';
@@ -238,6 +239,7 @@ const COLUMN_ALIASES: Record<string, string> = {
   cost: 'cost', price: 'cost', weight: 'weight', wt: 'weight', quantity: 'quantity', qty: 'quantity',
   damage: 'damage', dmg: 'damage', 'damage dice': 'damage', 'damage type': 'damageType', 'dmg type': 'damageType', properties: 'properties', property: 'properties',
   ac: 'ac', 'armor class': 'ac', 'base ac': 'ac', hp: 'hp', 'hit points': 'hp', cr: 'cr', 'challenge rating': 'cr', challenge: 'cr',
+  str: 'str', strength: 'str', dexterity: 'dex', con: 'con', constitution: 'con', int: 'int', intelligence: 'int', wis: 'wis', wisdom: 'wis', cha: 'cha', charisma: 'cha',
   dex: 'dex', 'dex mod': 'dexModifier', 'dex modifier': 'dexModifier', size: 'size', save: 'save', 'saving throw': 'save',
   image: 'imageUrl', 'image url': 'imageUrl', img: 'imageUrl',
 };
@@ -308,10 +310,12 @@ function csvRowToRaw(row: Record<string, string>, category: ItemCategory): Recor
   }
   if (category === 'monster') {
     const dex = row.dexModifier !== undefined ? toNumber(row.dexModifier)?.n : row.dex !== undefined ? Math.floor(((toNumber(row.dex)?.n ?? 10) - 10) / 2) : undefined;
+    const abilities = cleanAbilityScores(row);
     raw.monsterMeta = {
       ...(row.ac !== undefined ? { ac: row.ac } : {}),
       ...(row.hp !== undefined ? { hp: row.hp } : {}),
       ...(dex !== undefined ? { dexModifier: dex } : {}),
+      ...(abilities ? { abilities } : {}),
       ...(row.cr !== undefined ? { cr: row.cr } : {}),
       ...(row.size ? { size: row.size } : {}),
     };

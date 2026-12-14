@@ -204,7 +204,7 @@ export function scoreEntity(e: CompendiumEntity): QualityScore {
         if (m.size === undefined) add('monster-no-size', 'low', 'Size is missing.');
         if (blank(m.speeds)) add('monster-no-speed', 'medium', 'Speed is missing.');
         if (blank(m.senses)) add('monster-no-senses', 'low', 'Senses are missing.');
-        if (blank(m.saves)) add('monster-no-saves', 'low', 'Saving throws are missing.');
+        if (blank(m.saves) && !m.abilities) add('monster-no-saves', 'low', 'Ability scores and saving throws are missing: saves roll +0.');
       }
       if (activities.length === 0 && text.trim() === '') add('monster-no-actions', 'high', 'No actions: neither activities nor a description.');
       break;

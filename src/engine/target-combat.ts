@@ -5,6 +5,7 @@ import { splitAutoHit } from './auto-hit';
 import { resolveConditionRollMode } from './conditions';
 import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
 import { explainRollMode } from './roll-reasons';
+import { monsterSaveBonus } from './monster-abilities';
 
 export interface TargetAttackOutcome {
   targetId: string;
@@ -389,19 +390,7 @@ export function resolveTargetSaveModifier(
   target: CombatantNode,
   saveAbility?: AbilityKey
 ): number {
-  if (saveAbility && target.monsterMeta?.saves) {
-    const match = target.monsterMeta.saves.match(
-      new RegExp(`\\b${saveAbility}\\s*([+-]?\\d+)`, 'i')
-    );
-    if (match?.[1]) {
-      const parsed = Number.parseInt(match[1], 10);
-      if (!Number.isNaN(parsed)) return parsed;
-    }
-  }
-  if (!saveAbility || saveAbility === 'dex') {
-    return target.dexModifier ?? 0;
-  }
-  return 0;
+  return saveAbility ? monsterSaveBonus(target.monsterMeta, saveAbility, target.dexModifier) : target.dexModifier ?? 0;
 }
 
 export function resolveTargetSaves(

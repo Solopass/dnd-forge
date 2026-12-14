@@ -3,7 +3,7 @@ import { breakdownLine } from '../../engine/stat-breakdown';
 import type { StatBreakdown } from '../../types/breakdown';
 import { useCallback } from 'react';
 import { ResolvedActivity } from '../../types/character';
-import { exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/conditions';
+import { exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, explainRollMode, handSources } from '../../engine/roll-reasons';
 import { Activity } from '../../types/compendium';
 import { AbilityKey, ActiveBuffState, SkillKey } from '../../types/core';
@@ -64,7 +64,10 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
   const rollCharacterInitiative = useCallback(() => {
     const initMod = resolvedSheet.initiative.final;
     const sign = initMod >= 0 ? '+' : '';
-    const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, rollMode);
+    // the token too: the DM marks someone Surprised there
+    const onToken = core.encounterRef.current.combatants.find((c) => c.id === rawChar.id)?.conditions ?? [];
+    const why = initiativeRollMode([...new Set([...onToken, ...resolvedSheet.rollConditions])], houseRules.surpriseRule, rollMode);
+    const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, why.mode);
     const darkvision = resolvedSheet.senses.darkvision > 0 ? resolvedSheet.senses.darkvision : undefined;
     persistEncounter((prev) => {
       const exists = prev.combatants.some((c) => c.id === rawChar.id);
@@ -95,8 +98,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           ];
       return { ...prev, combatants: sortInitiativeOrder(updated) };
     });
-    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: withLine(rollCardFromResult(`${rawChar.name} Initiative`, roll, explainRollMode(handSources(rollMode), roll.mode)), resolvedSheet.breakdowns.initiative, resolvedSheet.initiative.final) });
-  }, [rawChar, resolvedSheet, rollMode, persistEncounter, appendLog]);
+    appendLog(`${rawChar.name} rolled Initiative: ${roll.total} (${roll.mode}).`, 'roll', { card: withLine(rollCardFromResult(`${rawChar.name} Initiative`, roll, explainRollMode(why.sources, roll.mode)), resolvedSheet.breakdowns.initiative, resolvedSheet.initiative.final) });
+  }, [rawChar, resolvedSheet, rollMode, houseRules.surpriseRule, core.encounterRef, persistEncounter, appendLog]);
 
   const rollCheck = useCallback(
     (input: RollCheckInput) => {

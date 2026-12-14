@@ -105,3 +105,25 @@ export function resolveConditionRollMode(
     sources,
   };
 }
+
+/**
+ * Initiative is a Dexterity check, so whatever bears on checks counts (Poisoned, Frightened, 2014 exhaustion). Under the
+ * 2024 surprise rule being Surprised or Incapacitated gives disadvantage as well, and being Invisible advantage.
+ */
+export function initiativeRollMode(
+  conditions: readonly string[],
+  surpriseRule: '2014' | '2024',
+  baseMode: RollMode = 'normal'
+): { mode: RollMode; sources: ModeSource[] } {
+  const sources = [...resolveConditionRollMode([...conditions], 'check', 'dex', baseMode).sources];
+  if (surpriseRule === '2024') {
+    for (const cause of conditions) {
+      const c = cause.toLowerCase();
+      // the last four include being Incapacitated
+      if (['surprised', 'incapacitated', 'paralyzed', 'petrified', 'stunned', 'unconscious'].includes(c)) sources.push({ kind: 'disadvantage', cause });
+      if (c === 'invisible') sources.push({ kind: 'advantage', cause });
+    }
+  }
+  const count = (kind: ModeSource['kind']) => sources.filter((x) => x.kind === kind).length;
+  return { mode: resolveRollMode(count('advantage'), count('disadvantage')), sources };
+}

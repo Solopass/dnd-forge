@@ -16,12 +16,12 @@ import {
 } from '../../engine/vtt-aoe';
 import { Activity, CreatureSize, MonsterStatMeta } from '../../types/compendium';
 import { ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
-import { HAND_CAUSE, exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/conditions';
+import { HAND_CAUSE, exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, modeWithExtraDisadvantage, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
-import { advanceTurn, dropConcentrationForCombatant, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
+import { advanceTurn, dropConcentrationForCombatant, initiativeModeNotes, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
 import { db, saveEncounter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
@@ -607,10 +607,10 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const newNodes = characterList
       .filter((pc) => !existingIds.has(pc.id) && (!only || only.has(pc.id)))
       .map((pc, idx) => {
-        const sheet = computeCharacterSheet(pc);
+        const sheet = computeCharacterSheet(pc, houseRules);
         const initMod = sheet.initiative.final;
         const sign = initMod >= 0 ? '+' : '';
-        const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, rollMode);
+        const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, initiativeRollMode(sheet.rollConditions, houseRules.surpriseRule, rollMode).mode);
         return {
           id: pc.id,
           name: pc.name,
@@ -642,7 +642,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       newNodes.length > 0 ? `Added ${newNodes.length} party member(s) to encounter.` : 'All saved PCs are already in this encounter.',
       'info'
     );
-  }, [core.encounterRef, encounter, characterList, rollMode, persistEncounter, appendLog]);
+  }, [core.encounterRef, encounter, characterList, rollMode, houseRules, persistEncounter, appendLog]);
 
   const addTimedCombatEffect = useCallback(
     (name: string, rounds: number, sourceCombatantId?: string) => {
@@ -672,26 +672,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     },
     [encounter.combatants, encounter.activeTurnIndex, rawChar.id, persistEncounter, appendLog]
   );
-
-  const rollAllInitiative = useCallback(() => {
-    const surprisedNames = encounter.combatants
-      .filter((c) => c.conditions.some((cond) => cond.toLowerCase() === 'surprised'))
-      .map((c) => c.name);
-    persistEncounter((prev) => ({
-      ...prev,
-      round: 1,
-      activeTurnIndex: 0,
-      initiativeRolled: true,
-      combatants: rollAllInitiativeOrder(prev.combatants, undefined, houseRules.surpriseRule),
-    }));
-    const surpriseNote =
-      surprisedNames.length > 0
-        ? houseRules.surpriseRule === '2024'
-          ? ` (2024 Surprised Disadvantage: ${surprisedNames.join(', ')})`
-          : ` (2014 Surprised — skips Turn 1: ${surprisedNames.join(', ')})`
-        : '';
-    appendLog(`Rolled Initiative for all combatants (Reset to Round 1).${surpriseNote}`, 'roll');
-  }, [encounter.combatants, houseRules.surpriseRule, persistEncounter, appendLog]);
 
   const moveCombatantOrder = useCallback(
     (combatantId: string, delta: -1 | 1) => {
@@ -831,6 +811,22 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     },
     [sheetOf]
   );
+
+  const rollAllInitiative = useCallback(() => {
+    const { surpriseRule } = houseRules;
+    const combatants = encounterRef.current.combatants;
+    const notes = initiativeModeNotes(combatants, surpriseRule, undefined, conditionsOf);
+    const skipping = surpriseRule === '2014' ? combatants.filter((c) => !c.hidden && c.conditions.some((cond) => cond.toLowerCase() === 'surprised')).map((c) => c.name) : [];
+    persistEncounter((prev) => ({
+      ...prev,
+      round: 1,
+      activeTurnIndex: 0,
+      initiativeRolled: true,
+      combatants: rollAllInitiativeOrder(prev.combatants, undefined, surpriseRule, undefined, conditionsOf),
+    }));
+    const why = `${notes.length > 0 ? ` ${notes.join(', ')}.` : ''}${skipping.length > 0 ? ` (2014 Surprised — skips Turn 1: ${skipping.join(', ')})` : ''}`;
+    appendLog(`Rolled Initiative for all combatants (Reset to Round 1).${why}`, 'roll');
+  }, [encounterRef, houseRules, conditionsOf, persistEncounter, appendLog]);
 
   /** "Exhaustion 2" beside a character's save under the 2024 rule: the number itself is already in the sheet's save bonus. */
   const exhaustionNote = useCallback(
@@ -1238,21 +1234,22 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         .filter((p) => p.status !== 'lost' && p.claimedTokenId)
         .map((p) => p.claimedTokenId as string)
     );
+    const notes = initiativeModeNotes(encounterRef.current.combatants, houseRules.surpriseRule, seatedIds, conditionsOf);
     persistEncounter((prev) => ({
       ...prev,
       round: 1,
       activeTurnIndex: 0,
       initiativeRolled: true,
-      combatants: rollAllInitiativeOrder(prev.combatants, undefined, houseRules.surpriseRule, seatedIds),
+      combatants: rollAllInitiativeOrder(prev.combatants, undefined, houseRules.surpriseRule, seatedIds, conditionsOf),
     }));
     appendLog(
-      seatedIds.size > 0
+      (seatedIds.size > 0
         ? 'Combat started: monsters and PCs without a seat rolled; seated players roll their own.'
-        : 'Combat started: initiative rolled for everyone.',
+        : 'Combat started: initiative rolled for everyone.') + (notes.length > 0 ? ` ${notes.join(', ')}.` : ''),
       'roll'
     );
     startEncounterAlert();
-  }, [houseRules.surpriseRule, persistEncounter, appendLog, liveSessionRef, startEncounterAlert]);
+  }, [houseRules.surpriseRule, encounterRef, conditionsOf, persistEncounter, appendLog, liveSessionRef, startEncounterAlert]);
 
   return {
     startCombat,

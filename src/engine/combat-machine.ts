@@ -1,3 +1,5 @@
+import { initiativeRollMode } from './conditions';
+import { explainRollMode } from './roll-reasons';
 import {
   ActiveEffect,
   CombatantNode,
@@ -371,19 +373,35 @@ export function advanceTurn(
   };
 }
 
+/** "Goblin (Disadvantage: Poisoned)" for each combatant `rollAllInitiativeOrder` rolls with a cause; hidden ones are left out, since players read this line. */
+export function initiativeModeNotes(
+  combatants: readonly CombatantNode[],
+  surpriseRule: '2014' | '2024',
+  seatedIds?: ReadonlySet<string>,
+  conditionsOf: (c: CombatantNode) => readonly string[] = (c) => c.conditions
+): string[] {
+  return combatants.flatMap((c) => {
+    if (c.ownerId || c.hidden || seatedIds?.has(c.id)) return [];
+    const { mode, sources } = initiativeRollMode(conditionsOf(c), surpriseRule);
+    const notes = explainRollMode(sources, mode);
+    return notes.length > 0 ? [`${c.name} (${notes.join('; ')})`] : [];
+  });
+}
+
 export function rollAllInitiativeOrder(
   combatants: CombatantNode[],
   rollD20: () => number = () => Math.floor(Math.random() * 20) + 1,
   surpriseRule: '2014' | '2024' = '2024',
   /** Ids of combatants whose player rolls their own initiative (a connected seat): left unrolled at 0. */
-  seatedIds?: ReadonlySet<string>
+  seatedIds?: ReadonlySet<string>,
+  /** What bears on a combatant's rolls: their token's conditions, for a character also their sheet's and 2014 exhaustion. */
+  conditionsOf: (c: CombatantNode) => readonly string[] = (c) => c.conditions
 ): CombatantNode[] {
   const updated = combatants.map((c) => {
     if (c.ownerId) return c;
     if (seatedIds?.has(c.id)) return { ...c, initiative: 0 };
-    const isSurprised = c.conditions.some((cond) => cond.toLowerCase() === 'surprised');
-    const die =
-      isSurprised && surpriseRule === '2024' ? Math.min(rollD20(), rollD20()) : rollD20();
+    const { mode } = initiativeRollMode(conditionsOf(c), surpriseRule);
+    const die = mode === 'normal' ? rollD20() : mode === 'advantage' ? Math.max(rollD20(), rollD20()) : Math.min(rollD20(), rollD20());
     return {
       ...c,
       initiative: die + c.dexModifier,

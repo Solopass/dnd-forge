@@ -3149,7 +3149,7 @@
       }
     ],
     "monsterMeta": {
-      "ac": 12,
+      "ac": 15,
       "hp": 52,
       "dexModifier": -1,
       "abilities": {

@@ -115,6 +115,7 @@ describe('a copy keeps what the fight reads', () => {
       const copy = build(copyOf(m));
       const name = `${m.name} (${m.ruleset})`;
       same(`${name} type`, m.monsterMeta!.creatureType, copy.monsterMeta!.creatureType);
+      for (const k of ['resistances', 'immunities', 'vulnerabilities', 'senses', 'speeds', 'skills'] as const) same(`${name} ${k}`, m.monsterMeta![k]?.length ? m.monsterMeta![k] : undefined, copy.monsterMeta![k]?.length ? copy.monsterMeta![k] : undefined);
       same(`${name} condition immunities`, m.monsterMeta!.conditionImmunities?.length ? m.monsterMeta!.conditionImmunities : undefined, copy.monsterMeta!.conditionImmunities);
       m.activities.forEach((a, i) => {
         same(`${name} ${a.name} inflicts`, inflictsOf(a), inflictsOf(copy.activities[i]!));
@@ -147,6 +148,16 @@ describe('a copy keeps what the fight reads', () => {
 it('the version of a monster the app shows has the conditions of its full SRD text', () => {
   const hand = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) => e.category === 'monster');
   const conditionsOf = (e: CompendiumEntity) => e.activities.flatMap((a) => inflictsOf(a)?.conditions ?? []).sort();
-  const poorer = groupExactDuplicates([...monsters, ...hand]).filter((g) => g.folded.some((f) => conditionsOf(f).length > conditionsOf(g.winner).length));
-  expect(poorer.map((g) => g.winner.name)).toEqual([]);
+  // the app's database hands out the hand-made ones first, so the order must not decide
+  const groups = [[...monsters, ...hand], [...hand, ...monsters]].map((list) => groupExactDuplicates(list));
+  for (const g of groups.flat()) expect(g.folded.filter((f) => conditionsOf(f).length > conditionsOf(g.winner).length).map((f) => f.id), g.winner.id).toEqual([]);
+  const winners = groups.map((list) => list.map((g) => g.winner.id).sort());
+  expect(winners[0]).toEqual(winners[1]);
+  expect(winners[0]).toEqual(expect.arrayContaining(['srd14-mob-ghoul', 'srd14-mob-wolf', 'srd14-mob-skeleton']));
+});
+
+it('a hand-made monster and its full SRD copy agree on AC, hit points and DEX', () => {
+  const hand = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) => e.category === 'monster');
+  const numbers = (e: CompendiumEntity) => [e.monsterMeta!.ac, e.monsterMeta!.hp, e.monsterMeta!.dexModifier];
+  for (const g of groupExactDuplicates([...monsters, ...hand])) for (const f of g.folded) expect(numbers(f), g.winner.name).toEqual(numbers(g.winner));
 });

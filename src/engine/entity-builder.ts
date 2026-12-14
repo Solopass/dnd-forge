@@ -481,7 +481,8 @@ const intOf = (s: string): number | null => (/^[+-]?\d+$/.test(s.trim()) ? Numbe
 const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
 const spaced = (formula: string) => formula.replace(/\s+/g, '').replace(/([+-])/g, ' $1 ').trim();
 const cap = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
-const csv = (s: string) => s.split(/[,;]/).map(trim).filter(Boolean);
+/** "bludgeoning, piercing, and slashing from nonmagical attacks" is one entry, not three. */
+const csv = (s: string) => (s.match(/\s*bludgeoning, piercing,? and slashing[^,;]*|[^,;]+/gi) ?? []).map(trim).filter(Boolean);
 const lines = (s: string) => s.split(/\n+/).map(trim).filter(Boolean);
 const ordinal = (n: number) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 const AB_LABEL: Record<AbilityKey, string> = { str: 'Str', dex: 'Dex', con: 'Con', int: 'Int', wis: 'Wis', cha: 'Cha' };

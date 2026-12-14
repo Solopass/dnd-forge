@@ -73,6 +73,8 @@ function richness(e: CompendiumEntity): number {
   return (
     (e.monsterMeta ? 5 : 0) +
     e.activities.length * 3 +
+    // a monster whose actions come with their text: conditions, ranges and limits are read from it
+    (e.category === 'monster' ? e.activities.filter((a) => a.description).length * 3 : 0) +
     e.entries.length +
     (e.classes?.length ? 2 : 0) +
     (e.components ? 1 : 0) +
@@ -89,7 +91,11 @@ function outranks(a: CompendiumEntity, b: CompendiumEntity, priority: readonly S
   const pa = priority.indexOf(sourceTierOf(a));
   const pb = priority.indexOf(sourceTierOf(b));
   if (pa !== pb) return pa < pb;
-  return richness(a) > richness(b);
+  const diff = richness(a) - richness(b);
+  if (diff !== 0) return diff > 0;
+  // equally rich: the order of the list must not decide
+  const described = (e: CompendiumEntity) => (e.category === 'monster' ? e.activities.filter((x) => x.description).length : 0);
+  return described(a) !== described(b) ? described(a) > described(b) : a.id < b.id;
 }
 
 /** Fills fields the winner lacks from the other copies. Never overwrites what the winner has. */

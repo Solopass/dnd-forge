@@ -1,5 +1,5 @@
 import { handleRovingKeys } from '../lib/roving-keys';
-import { ReactNode, useState } from 'react';
+import { Fragment, ReactNode, useState } from 'react';
 import { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { ActiveBuffState, RollMode } from '../types/core';
 import type { RollCheckInput } from '../state/store/activities';
@@ -287,10 +287,10 @@ export function ActionEconomyBoard({
           if (id === 'actions') {
             return sized(
               id,
-              <>
+              <Fragment key={id}>
                 {toolbar}
                 {actionList}
-              </>
+              </Fragment>
             );
           }
           if (id === 'companions' && companionsNode) {

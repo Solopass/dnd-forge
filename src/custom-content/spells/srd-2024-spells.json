@@ -12020,8 +12020,13 @@
         "actionEconomy": "action",
         "saveAbility": "dex",
         "saveDcFormula": "8+@prof+@spell",
-        "damageFormula": "2d4",
-        "damageType": "fire",
+        "inflicts": {
+          "conditions": [
+            "Restrained"
+          ],
+          "rounds": 600,
+          "concentration": true
+        },
         "resourceCost": {
           "poolId": "spell_slot_2",
           "amount": 1

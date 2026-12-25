@@ -56,6 +56,21 @@ export interface Affects {
   notIfImmune?: string[];
 }
 
+/** One attack repeated `count` times inside a Multiattack. */
+export interface MultiattackStep {
+  /** Exact name of one of the creature's attack activities (matched case-insensitively). */
+  actionName: string;
+  count: number;
+}
+
+/** A creature's Multiattack routine: either fixed `steps`, or `options` the DM chooses between. */
+export interface Multiattack {
+  /** Fixed sequence of attacks when there is no choice. */
+  steps?: MultiattackStep[];
+  /** Alternative sequences (e.g. "one Bite and one Claw, or two Hurl Flame"). */
+  options?: MultiattackStep[][];
+}
+
 export interface Activity {
   id: string;
   name: string;
@@ -82,6 +97,8 @@ export interface Activity {
   inflicts?: Inflicts;
   /** For a save: who can be affected at all. For an attack: whom the conditions of its hit can reach. */
   affects?: Affects;
+  /** Multiattack only: structured steps or choices (`engine/multiattack.ts` reads the text when missing). */
+  multiattack?: Multiattack;
 }
 
 export type ItemCategory =

@@ -369,6 +369,21 @@ function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
     if (next) replaceActivity(i, next);
   });
 
+  // 0b. Web: its 2d4 fire damage is only when lit on fire, not on cast; a failed save restrains
+  if (e.name === 'Web' && (e.id === 'srd14-spl-web' || e.id === 'srd24-spl-web')) {
+    const wantInflicts = { conditions: ['Restrained' as const], rounds: 600, concentration: true };
+    activities.forEach((a, i) => {
+      if (a.type !== 'save') return;
+      const hasBogusDmg = a.damageFormula === '2d4' && a.damageType === 'fire';
+      const needsInflicts = !sameJson(a.inflicts, wantInflicts);
+      if (!hasBogusDmg && !needsInflicts) return;
+      const { damageFormula: _dmg, damageType: _type, ...rest } = a;
+      const base = hasBogusDmg ? (rest as Activity) : a;
+      replaceActivity(i, withKey(base, 'inflicts', wantInflicts, 'saveDcFormula'));
+      bump(report, 'web spell fixed');
+    });
+  }
+
   // 1. damage type from "takes NdX <type> damage"
   activities.forEach((a, i) => {
     if (!a.damageFormula || isBlank(a.damageFormula)) return;

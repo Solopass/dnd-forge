@@ -116,6 +116,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     activePings: core.activePings,
     broadcastMapPing: battlemap.broadcastMapPing,
     targetAttackCombatants: combat.targetAttackCombatants,
+    triggerMultiattack: combat.triggerMultiattack,
     targetSaveCombatants: combat.targetSaveCombatants,
     setWorldMapImage: campaign.setWorldMapImage,
     upsertWorldMapPin: campaign.upsertWorldMapPin,

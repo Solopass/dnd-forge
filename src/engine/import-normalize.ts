@@ -5,6 +5,7 @@ import { cleanHitSave } from './hit-save';
 import { abilityScoresFromText, cleanAbilityScores } from './monster-abilities';
 import { cleanInflicts } from './save-conditions';
 import { cleanAffects } from './creature-types';
+import { cleanMultiattack } from './multiattack';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
@@ -427,6 +428,11 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
     const affects = cleanAffects(raw.affects);
     if (affects) act.affects = affects;
     else notes.push(`activity "${name}": "affects" needs known creature types in "only" or "not": removed`);
+  }
+  if (raw.multiattack !== undefined && raw.multiattack !== null) {
+    const cleaned = cleanMultiattack(raw.multiattack);
+    if ('value' in cleaned) act.multiattack = cleaned.value;
+    else notes.push(`activity "${name}": ${cleaned.error}: removed`);
   }
   if (isObj(raw.resourceCost)) {
     const amount = toNumber(raw.resourceCost.amount);

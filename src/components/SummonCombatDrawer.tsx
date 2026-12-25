@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { CombatEncounterState } from '../types/combat';
-import { Activity, CompendiumEntity, CreatureSize, MonsterStatMeta } from '../types/compendium';
+import { formatMultiattackSteps, multiattackOf } from '../engine/multiattack';
+import { Activity, CompendiumEntity, CreatureSize, MonsterStatMeta, MultiattackStep } from '../types/compendium';
 import { ActionEconomy, STANDARD_CONDITIONS } from '../types/core';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { extractSrdSpellcasterClasses, spellOnClassList } from '../engine/classes';
@@ -65,6 +66,7 @@ interface SummonDrawerProps {
   onToggleTarget: (id: string) => void;
   onClearTargets: () => void;
   onTargetAttack: (attackerName: string, targetIds: string[], act: Activity) => void;
+  onTriggerMultiattack?: (attackerName: string, targetIds: string[], steps: readonly MultiattackStep[], actions: readonly Activity[]) => void;
   onTargetSave: (attackerName: string, targetIds: string[], act: Activity) => void;
   onOpenEncounterBuilder: () => void;
   onStartCombat?: () => void;
@@ -136,6 +138,7 @@ export function SummonCombatDrawer({
   onToggleTarget,
   onClearTargets,
   onTargetAttack,
+  onTriggerMultiattack,
   onTargetSave,
   onOpenEncounterBuilder,
   onStartCombat,
@@ -160,6 +163,7 @@ export function SummonCombatDrawer({
   const [effectNameInput, setEffectNameInput] = useState('');
   const [effectRoundsInput, setEffectRoundsInput] = useState('10');
   const [mobCond, setMobCond] = useState<string>('');
+  const [maPickerId, setMaPickerId] = useState<string | null>(null);
   const [hpDeltas, setHpDeltas] = useState<Record<string, string>>({});
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
 
@@ -1000,31 +1004,73 @@ export function SummonCombatDrawer({
 
                 {!hideHp && node.actions && node.actions.length > 0 && (
                   <div className="pill-row">
-                    {node.actions.map((act) => (
-                      <span key={act.id} className="forge-row gap-1">
-                        <button
-                          type="button"
-                          className="btn btn-primary tabular"
-                          onClick={() => onTriggerCombatantActivity(node.name, act, selectedTargetIds)}
-                        >
-                          {act.name} {act.attackBonusFormula ? `(${/^\d+$/.test(act.attackBonusFormula.trim()) ? '+' : ''}${act.attackBonusFormula})` : ''}
-                        </button>
-                        {selectedTargetIds.length > 0 && (act.type === 'attack' || act.type === 'save') && (
+                    {node.actions.map((act) => {
+                      const ma = onTriggerMultiattack && selectedTargetIds.length > 0 ? multiattackOf(act, node.actions ?? []) : null;
+                      const pickerKey = `${node.id}:${act.id}`;
+                      return (
+                        <span key={act.id} className="forge-row gap-1">
                           <button
                             type="button"
-                            className="btn btn-danger tabular"
-                            title="Roll against selected target(s) & apply damage"
-                            onClick={() =>
-                              act.type === 'attack'
-                                ? onTargetAttack(node.name, selectedTargetIds, act)
-                                : onTargetSave(node.name, selectedTargetIds, act)
-                            }
+                            className="btn btn-primary tabular"
+                            onClick={() => onTriggerCombatantActivity(node.name, act, selectedTargetIds)}
                           >
-                            {act.type === 'attack' ? 'Hit' : 'Save'} ({selectedTargetIds.length})
+                            {act.name} {act.attackBonusFormula ? `(${/^\d+$/.test(act.attackBonusFormula.trim()) ? '+' : ''}${act.attackBonusFormula})` : ''}
                           </button>
-                        )}
-                      </span>
-                    ))}
+                          {selectedTargetIds.length > 0 && (act.type === 'attack' || act.type === 'save') && (
+                            <button
+                              type="button"
+                              className="btn btn-danger tabular"
+                              title="Roll against selected target(s) & apply damage"
+                              onClick={() =>
+                                act.type === 'attack'
+                                  ? onTargetAttack(node.name, selectedTargetIds, act)
+                                  : onTargetSave(node.name, selectedTargetIds, act)
+                              }
+                            >
+                              {act.type === 'attack' ? 'Hit' : 'Save'} ({selectedTargetIds.length})
+                            </button>
+                          )}
+                          {ma?.steps && onTriggerMultiattack && (
+                            <button
+                              type="button"
+                              className="btn btn-danger tabular"
+                              title={`Run ${formatMultiattackSteps(ma.steps)}`}
+                              onClick={() => onTriggerMultiattack(node.name, selectedTargetIds, ma.steps!, node.actions ?? [])}
+                            >
+                              Run ({selectedTargetIds.length})
+                            </button>
+                          )}
+                          {ma?.options && onTriggerMultiattack && (
+                            <button
+                              type="button"
+                              className="btn btn-danger tabular"
+                              title="Choose which Multiattack combination to roll"
+                              aria-expanded={maPickerId === pickerKey}
+                              onClick={() => setMaPickerId(maPickerId === pickerKey ? null : pickerKey)}
+                            >
+                              Choose ({selectedTargetIds.length})
+                            </button>
+                          )}
+                          {ma?.options && maPickerId === pickerKey && onTriggerMultiattack && (
+                            <span className="pill-row">
+                              {ma.options.map((opt, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  className="btn btn-secondary tabular"
+                                  onClick={() => {
+                                    setMaPickerId(null);
+                                    onTriggerMultiattack(node.name, selectedTargetIds, opt, node.actions ?? []);
+                                  }}
+                                >
+                                  {formatMultiattackSteps(opt)}
+                                </button>
+                              ))}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
                   </div>
                 )}
 

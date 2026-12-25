@@ -328,6 +328,7 @@ describe('useSheetStore characterization', () => {
         "toggleSpellEffect",
         "triggerActivity",
         "triggerCombatantActivity",
+        "triggerMultiattack",
         "triggerPartyMilestoneLevelUp",
         "undo",
         "undoDuplicateDecision",

@@ -278,3 +278,29 @@ it('a web that deals no damage still restrains', async () => {
   expect(node(h, me).conditions).toEqual(['Restrained']);
   expect(node(h, me).hp.current).toBe(before);
 });
+
+it('clears the pending concentration check when a hit inflicts Unconscious', async () => {
+  const { h, me, goblin } = await table();
+  await act(async () => h.result.current.triggerActivity(BLESS));
+  expect(h.result.current.encounter.activeEffects.some((e) => e.sourceCombatantId === me && e.isConcentration)).toBe(true);
+  const drowBolt: Activity = {
+    id: 'bolt',
+    name: 'Hand Crossbow',
+    type: 'attack',
+    actionEconomy: 'action',
+    attackBonusFormula: '+100',
+    damageFormula: '4',
+    damageType: 'piercing',
+    inflicts: {
+      conditions: ['Poisoned'],
+      rounds: 600,
+      save: { ability: 'con', dc: 13 },
+      by5: { conditions: ['Unconscious'], rounds: 600, endsOnDamage: true },
+    },
+  };
+  d20(2); // fails DC 13 poison save by 5 or more -> Unconscious
+  await act(async () => h.result.current.triggerCombatantActivity(goblin, drowBolt, [me]));
+  expect(node(h, me).conditions).toContain('Unconscious');
+  expect(h.result.current.encounter.activeEffects.some((e) => e.sourceCombatantId === me && e.isConcentration)).toBe(false);
+  expect(h.result.current.pendingConcDc).toBeNull();
+});

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
-import { buildManeuverActor, computeShovePushDestination, formatTokenTacticalBadges, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
+import { buildManeuverActor, computeGrappleDragAlong, computeShovePushDestination, effectiveSpeedFeet, formatTokenTacticalBadges, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, standUpBlockedReason, type ManeuverActor } from '../combat-maneuvers';
 import { measureGridDistanceFeet, computeMoveCostFeet } from '../vtt-aoe';
 import { applySentinelStop, detectOpportunityAttacks, detectSentinelAllyReactions, hasSentinelFeat } from '../opportunity-attack';
 import { parseLiveTableMessage, RELAY_TYPES } from '../live-protocol';
@@ -412,5 +412,97 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
     expect(
       detectSentinelAllyReactions(attacker, sentinelTarget, [attacker, sentinelTarget, sentinel], 5)
     ).toEqual([]);
+  });
+
+  it('validates stand_up and resolve_oa Live Table messages and standUpBlockedReason', () => {
+    expect(
+      parseLiveTableMessage({
+        type: 'combat_action',
+        senderId: 'p1',
+        senderName: 'Fighter',
+        combatantId: 'pc1',
+        action: 'stand_up',
+      })
+    ).toMatchObject({ type: 'combat_action', action: 'stand_up' });
+
+    expect(
+      parseLiveTableMessage({
+        type: 'combat_action',
+        senderId: 'p1',
+        senderName: 'Paladin',
+        combatantId: 'pc1',
+        action: 'resolve_oa',
+        targetId: 'm1',
+        didHit: true,
+      })
+    ).toMatchObject({ type: 'combat_action', action: 'resolve_oa', targetId: 'm1', didHit: true });
+
+    expect(
+      parseLiveTableMessage({
+        type: 'combat_action',
+        senderId: 'p1',
+        senderName: 'Paladin',
+        combatantId: 'pc1',
+        action: 'resolve_oa',
+        didHit: 'yes',
+      })
+    ).toBeNull();
+
+    expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone'] }), 30)).toBeNull();
+    expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone', 'Grappled'] }), 30)).toContain('Grappled');
+    expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone'] }), 0)).toContain('speed is 0');
+  });
+
+  it('drags grappled captives along with the grappler unless blocked', () => {
+    const grappler = node({ id: 'g1', name: 'Ogre', kind: 'monster', x: 2, y: 1 });
+    const captive = node({ id: 'p1', name: 'Bard', kind: 'pc', x: 1, y: 1, conditions: ['Grappled'], grappledById: 'g1' });
+    const dragged = computeGrappleDragAlong([grappler, captive], 'g1', 1, 0, { cols: 10, rows: 10 });
+    expect(dragged.draggedNames).toEqual(['Bard']);
+    expect(dragged.combatants.find((c) => c.id === 'p1')).toMatchObject({ x: 2, y: 1 });
+
+    // Blocked by wall: captive stays put
+    const blocked = computeGrappleDragAlong(
+      [grappler, captive],
+      'g1',
+      1,
+      0,
+      { cols: 10, rows: 10, terrainCells: [{ x: 2, y: 1, kind: 'wall' }] }
+    );
+    expect(blocked.draggedNames).toEqual([]);
+    expect(blocked.combatants.find((c) => c.id === 'p1')).toMatchObject({ x: 1, y: 1 });
+
+    // Two captives moving in tandem: trailing captive enters leading captive's vacated square
+    const captive2 = node({ id: 'p2', name: 'Cleric', kind: 'pc', x: 0, y: 1, conditions: ['Grappled'], grappledById: 'g1' });
+    const tandem = computeGrappleDragAlong([grappler, captive2, captive], 'g1', 1, 0, { cols: 10, rows: 10 });
+    expect(tandem.draggedNames).toEqual(['Cleric', 'Bard']);
+    expect(tandem.combatants.find((c) => c.id === 'p2')).toMatchObject({ x: 1, y: 1 });
+    expect(tandem.combatants.find((c) => c.id === 'p1')).toMatchObject({ x: 2, y: 1 });
+  });
+
+  it('computes effectiveSpeedFeet across Slow, Ray of Frost, Plant Growth, and zero-speed stops', () => {
+    const hero = node({ id: 'h1', name: 'Wizard', speedFeet: 30 });
+    expect(effectiveSpeedFeet(hero, 30, [])).toBe(30);
+    expect(effectiveSpeedFeet(hero, 30, [{ name: 'Slow', targetCombatantId: 'h1' }])).toBe(15);
+    expect(effectiveSpeedFeet(hero, 30, [{ name: 'Ray of Frost', targetCombatantId: 'h1' }])).toBe(20);
+    expect(effectiveSpeedFeet(hero, 40, [{ name: 'Plant Growth', targetCombatantId: 'h1' }])).toBe(10);
+    expect(
+      effectiveSpeedFeet(hero, 30, [
+        { name: 'Slow', targetCombatantId: 'h1' },
+        { name: 'Ray of Frost', targetCombatantId: 'h1' },
+      ])
+    ).toBe(5);
+    expect(effectiveSpeedFeet(node({ ...hero, speedBeforeStop: 30 }), 30, [])).toBe(0);
+    expect(effectiveSpeedFeet(node({ ...hero, conditions: ['Grappled'] }), 30, [])).toBe(0);
+    expect(effectiveSpeedFeet(hero, 30, [{ name: 'Slow', targetCombatantId: 'other' }])).toBe(30);
+  });
+
+  it('supports selective releaseGrapplesHeldBy when holding multiple captives', () => {
+    const grappler = node({ id: 'g1', name: 'Ogre', kind: 'monster' });
+    const c1 = node({ id: 'p1', name: 'Bard', kind: 'pc', conditions: ['Grappled'], grappledById: 'g1' });
+    const c2 = node({ id: 'p2', name: 'Cleric', kind: 'pc', conditions: ['Grappled'], grappledById: 'g1' });
+    const releasedOne = releaseGrapplesHeldBy([grappler, c1, c2], 'g1', 'p1');
+    expect(releasedOne.releasedNames).toEqual(['Bard']);
+    expect(releasedOne.combatants.find((c) => c.id === 'p1')?.grappledById).toBeUndefined();
+    expect(releasedOne.combatants.find((c) => c.id === 'p2')?.grappledById).toBe('g1');
   });
 });

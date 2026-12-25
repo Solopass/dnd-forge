@@ -1,7 +1,7 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { ResolvedActivity } from '../../types/character';
 import type { CombatantNode } from '../../types/combat';
-import type { ManeuverKind } from '../../engine/combat-maneuvers';
+import { standUpBlockedReason, type ManeuverKind } from '../../engine/combat-maneuvers';
 import { parseAoeFromActivity, type AoeShape } from '../../engine/vtt-aoe';
 import type { DraftAoE } from './battlemapUtils';
 
@@ -32,6 +32,8 @@ interface BattlemapActionBarProps {
   onResolveManeuver?: (kind: ManeuverKind, targetId: string) => void;
   onAddTemplate: (kind: AoeShape, x: number, y: number, radiusFeet: number, angleDeg?: number) => void;
   onSetTargets?: (ids: string[]) => void;
+  effectiveSpeedFeet?: number;
+  baseSpeedFeet?: number;
 }
 
 export function BattlemapActionBar({
@@ -61,6 +63,8 @@ export function BattlemapActionBar({
   onResolveManeuver,
   onAddTemplate,
   onSetTargets,
+  effectiveSpeedFeet,
+  baseSpeedFeet,
 }: BattlemapActionBarProps) {
   const [readyOpen, setReadyOpen] = useState(false);
   const [readyTrigger, setReadyTrigger] = useState('When an enemy moves or acts');
@@ -247,19 +251,34 @@ export function BattlemapActionBar({
                 Escape Grapple
               </button>
             )}
+          {selectedToken && isOwnedSelectedToken && effectiveSpeedFeet !== undefined && (
+            <span
+              className="badge"
+              title="Effective movement speed after Dash, conditions, and active spell effects"
+            >
+              Speed: {effectiveSpeedFeet} ft
+              {baseSpeedFeet !== undefined && effectiveSpeedFeet < baseSpeedFeet
+                ? ` (base ${baseSpeedFeet})`
+                : ''}
+            </span>
+          )}
           {onStandUpCombatant &&
             selectedToken &&
             isOwnedSelectedToken &&
-            selectedToken.conditions.some((c) => c.trim().toLowerCase() === 'prone') && (
-              <button
-                type="button"
-                className="pill"
-                onClick={() => onStandUpCombatant(selectedToken.id)}
-                title="Stand up from Prone (costs half your movement speed)"
-              >
-                Stand Up
-              </button>
-            )}
+            selectedToken.conditions.some((c) => c.trim().toLowerCase() === 'prone') && (() => {
+              const blocked = standUpBlockedReason(selectedToken, effectiveSpeedFeet ?? 30);
+              return (
+                <button
+                  type="button"
+                  className="pill"
+                  disabled={Boolean(blocked)}
+                  onClick={() => onStandUpCombatant(selectedToken.id)}
+                  title={blocked ?? 'Stand up from Prone (costs half your movement speed)'}
+                >
+                  Stand Up
+                </button>
+              );
+            })()}
           {onResolveManeuver && selectedTargetIds.length === 1 && (
             <div className="forge-row battlemap__row" role="group" aria-label="Combat maneuvers">
               <button

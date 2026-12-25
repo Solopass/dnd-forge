@@ -9,7 +9,7 @@ import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
 import { addDeathFailures, applyHpDelta, applyMaxHpReduction, deathFailureLine, deathFailuresFrom, drainAmountForRule, effectiveMaxHp, needsDeathSave, parseMaxHpReduction, shapeLine, type HpChange } from '../../engine/hp-change';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
-import { buildManeuverActor, computeShovePushDestination, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverKind } from '../../engine/combat-maneuvers';
+import { buildManeuverActor, computeShovePushDestination, effectiveSpeedFeet, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, standUpBlockedReason, type ManeuverKind } from '../../engine/combat-maneuvers';
 import { applySentinelStop, detectSentinelAllyReactions, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
@@ -665,6 +665,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const damagedStart = applyTurnDamages(moved, startingId, 'start');
     const next = rollRepeatSaves(damagedStart, startingId, 'start');
     persistEncounter(() => next);
+    core.clearPendingSentinelPrompt();
     // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     const starter = next.combatants[next.activeTurnIndex];
     const starterId = starter?.characterId ?? starter?.id;
@@ -1010,6 +1011,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           const sentinels = detectSentinelAllyReactions(attackerNode, t, nextEnc.combatants, gridFeet);
           if (sentinels.length > 0) {
             const names = sentinels.map((s) => s.attackerName).join(', ');
+            core.setPendingSentinelPrompt({
+              attackerId: attackerNode.id,
+              attackerName: attackerNode.name,
+              targetName: t.name,
+              triggers: sentinels,
+            });
             appendLog(
               `Sentinel Reaction! ${attackerNode.name} attacked ${t.name} within 5 ft of ${names}.`,
               'warn',
@@ -1581,7 +1588,20 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     (attackerId: string, targetId?: string, didHit = true) => {
       const currentEnc = encounterRef.current ?? encounter;
       const attacker = currentEnc.combatants.find((c) => c.id === attackerId);
-      if (!attacker) return;
+      if (!attacker || attacker.turnEconomyUsed?.reaction) return;
+      const session = core.liveSessionRef.current;
+      if (session && session.getState().role === 'player') {
+        session.broadcast({
+          type: 'combat_action',
+          senderId: session.senderId,
+          senderName: attacker.name,
+          combatantId: attacker.id,
+          action: 'resolve_oa',
+          ...(targetId ? { targetId } : {}),
+          didHit,
+        });
+        return;
+      }
       const target = targetId ? currentEnc.combatants.find((c) => c.id === targetId) : undefined;
       const sentinelHit = Boolean(didHit && target && hasSentinelTrait(attacker));
       persistEncounter((prev) => ({
@@ -1619,18 +1639,22 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       if (!target) return;
       const proneConds = [...new Set(target.conditions.filter((cond) => cond.trim().toLowerCase() === 'prone'))];
       if (proneConds.length === 0) return;
-      const speed = target.speedFeet ?? ((target.characterId ?? target.id) === rawChar.id ? resolvedSheet.speed.final : 30);
-      const blockingCond = target.conditions.find((cond) =>
-        ['grappled', 'restrained', 'paralyzed', 'petrified', 'stunned', 'unconscious'].includes(
-          cond.trim().toLowerCase()
-        )
-      );
-      if (blockingCond) {
-        core.pushToast(`${target.name} cannot stand up while ${blockingCond}.`, 'warn');
+      const baseSpeed = target.speedFeet ?? ((target.characterId ?? target.id) === rawChar.id ? resolvedSheet.speed.final : 30);
+      const speed = effectiveSpeedFeet(target, baseSpeed, currentEnc.activeEffects);
+      const blocked = standUpBlockedReason(target, speed);
+      if (blocked) {
+        core.pushToast(blocked, 'warn');
         return;
       }
-      if (speed <= 0 || target.speedBeforeStop !== undefined) {
-        core.pushToast(`${target.name} cannot stand up while speed is 0.`, 'warn');
+      const session = core.liveSessionRef.current;
+      if (session && session.getState().role === 'player') {
+        session.broadcast({
+          type: 'combat_action',
+          senderId: session.senderId,
+          senderName: target.name,
+          combatantId: target.id,
+          action: 'stand_up',
+        });
         return;
       }
       for (const cond of proneConds) {

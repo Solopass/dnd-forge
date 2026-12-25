@@ -462,6 +462,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onToggleCombatantEconomy: store.toggleCombatantEconomy,
     onResolveManeuver: store.resolveCombatManeuver,
     onResolveOpportunityAttack: store.resolveOpportunityAttack,
+    pendingSentinelPrompt: store.pendingSentinelPrompt,
+    onClearSentinelPrompt: store.clearPendingSentinelPrompt,
     onEscapeGrapple: store.escapeCombatantGrapple,
     onStandUpCombatant: store.standUpCombatant,
     onInspectToken: setInspectedCombatantId,

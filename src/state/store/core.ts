@@ -197,6 +197,25 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   }, []);
   const clearConcChecks = useCallback(() => setConcChecks({}), []);
 
+  /** Sentinel (3rd bullet): hostile attacked an adjacent ally within 5 ft of one or more Sentinel combatants. */
+  const [pendingSentinelPrompt, setPendingSentinelPrompt] = useState<{
+    attackerId: string;
+    attackerName: string;
+    targetName: string;
+    triggers: { attackerId: string; attackerName: string; reachFeet: number }[];
+  } | null>(null);
+  const clearPendingSentinelPrompt = useCallback((attackerId?: string) => {
+    if (!attackerId) {
+      setPendingSentinelPrompt(null);
+      return;
+    }
+    setPendingSentinelPrompt((prev) => {
+      if (!prev) return null;
+      const remaining = prev.triggers.filter((t) => t.attackerId !== attackerId);
+      return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
+    });
+  }, []);
+
   /** Host: the player whose token is active said their turn is over (the turn strip shows it for that round only). */
   const [lastTurnDone, setLastTurnDone] = useState<{ combatantId: string; round: number } | null>(null);
 
@@ -1124,6 +1143,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     pendingConcDc: concChecks[rawChar.id] ?? null,
     setPendingConcDc,
     clearConcChecks,
+    pendingSentinelPrompt,
+    setPendingSentinelPrompt,
+    clearPendingSentinelPrompt,
     lastTurnDone,
     setLastTurnDone,
     initiativeAlert,

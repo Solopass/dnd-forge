@@ -456,8 +456,22 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const combatantId = str(raw['combatantId'], ID_MAX);
       const x = num(raw['x']);
       const y = num(raw['y']);
-      if (senderName === null || combatantId === null || x === null || y === null) return null;
-      return { type, ...base, senderName, combatantId, x, y };
+      const releaseGrapples =
+        raw['releaseGrapples'] === undefined
+          ? undefined
+          : typeof raw['releaseGrapples'] === 'boolean'
+            ? raw['releaseGrapples']
+            : null;
+      if (senderName === null || combatantId === null || x === null || y === null || releaseGrapples === null) return null;
+      return {
+        type,
+        ...base,
+        senderName,
+        combatantId,
+        x,
+        y,
+        ...(releaseGrapples !== undefined ? { releaseGrapples } : {}),
+      };
     }
     case 'session_marker': {
       const action = raw['action'];
@@ -520,7 +534,8 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const targetId = raw['targetId'] === undefined ? undefined : str(raw['targetId'], ID_MAX);
       const trigger = raw['trigger'] === undefined ? undefined : str(raw['trigger'], AI_SUMMARY_MAX);
       const description = raw['description'] === undefined ? undefined : str(raw['description'], AI_SUMMARY_MAX);
-      if (targetId === null || trigger === null || description === null) return null;
+      const didHit = raw['didHit'] === undefined ? undefined : typeof raw['didHit'] === 'boolean' ? raw['didHit'] : null;
+      if (targetId === null || trigger === null || description === null || didHit === null) return null;
       return {
         type,
         ...base,
@@ -530,6 +545,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
         ...(targetId !== undefined ? { targetId } : {}),
         ...(trigger !== undefined ? { trigger } : {}),
         ...(description !== undefined ? { description } : {}),
+        ...(didHit !== undefined ? { didHit } : {}),
       };
     }
     case 'token_light': {

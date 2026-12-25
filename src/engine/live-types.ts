@@ -20,6 +20,8 @@ export const LIVE_COMBAT_ACTIONS = [
   'hide',
   'utilize',
   'escape_grapple',
+  'stand_up',
+  'resolve_oa',
 ] as const;
 export type LiveCombatActionKind = (typeof LIVE_COMBAT_ACTIONS)[number];
 
@@ -242,6 +244,7 @@ export type LiveTableMessageBody =
       combatantId: string;
       x: number;
       y: number;
+      releaseGrapples?: boolean;
     }
   | {
       /** The DM started or ended a replay session; players open or close their own session with the same id and number. Host-only. */
@@ -311,6 +314,7 @@ export type LiveTableMessageBody =
       targetId?: string;
       trigger?: string;
       description?: string;
+      didHit?: boolean;
     }
   | {
       type: 'token_light';

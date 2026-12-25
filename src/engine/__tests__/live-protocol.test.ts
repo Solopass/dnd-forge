@@ -91,6 +91,8 @@ describe('parseLiveTableMessage', () => {
     expect(parseLiveTableMessage({ type: 'encounter_state', ...base, encounter: { ...encounter, combatants: [{ id: 1 }] } })).toBeNull();
     expect(parseLiveTableMessage({ type: 'character_share', ...base, character: { name: 'x' } })).toBeNull();
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: '2' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: true })).toMatchObject({ type: 'token_move', combatantId: 'c', x: 1, y: 2, releaseGrapples: true });
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: 'yes' })).toBeNull();
     expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: [1], amount: 3, sourceName: 's' })).toBeNull();
   });
 

@@ -8,6 +8,8 @@ import {
   type LivePeerInfo,
   type AiMode,
   AI_MODES,
+  type LiveCombatActionKind,
+  LIVE_COMBAT_ACTIONS,
   type LiveClientKind,
   SEAT_NOTICE_CODES,
   type SeatNoticeCode,
@@ -27,6 +29,8 @@ export {
   type LivePeerInfo,
   type AiMode,
   AI_MODES,
+  type LiveCombatActionKind,
+  LIVE_COMBAT_ACTIONS,
   type LiveClientKind,
   SEAT_NOTICE_CODES,
   type SeatNoticeCode,
@@ -344,6 +348,10 @@ export class LiveTableSession {
       }
       if (msg.type === 'token_rage' && claimed !== msg.combatantId) {
         this.notifySeat(seat, 'action_refused', 'The Rage switch was ignored: it only works for your claimed token.');
+        return;
+      }
+      if (msg.type === 'combat_action' && claimed !== msg.combatantId) {
+        this.notifySeat(seat, 'action_refused', 'That combat action was ignored: it only works for your claimed token.');
         return;
       }
       if (msg.type === 'conc_result') {

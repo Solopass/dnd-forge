@@ -28,6 +28,20 @@ export function hasSentinelTrait(node: CombatantNode): boolean {
   return (node.monsterMeta?.traits ?? []).some((t) => /\bsentinel\b/i.test(t));
 }
 
+/** True when a character sheet's features/feats include Sentinel. */
+export function hasSentinelFeat(items: readonly { name: string }[]): boolean {
+  return items.some((item) => /^sentinel\b/i.test(item.name.trim()));
+}
+
+/** Sentinel: when an opportunity attack hits, the target's speed drops to 0 for the rest of the turn. */
+export function applySentinelStop(
+  attacker: CombatantNode,
+  target: CombatantNode
+): CombatantNode {
+  if (!hasSentinelTrait(attacker)) return target;
+  return { ...target, speedFeet: 0 };
+}
+
 /**
  * Returns every hostile combatant whose melee reach the moving token is leaving
  * (starting within reach and ending outside reach) while able to take a reaction.

@@ -3,7 +3,8 @@ import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
 import { buildManeuverActor, computeShovePushDestination, isDodgeActive, isFlanking, releaseGrapplesHeldBy, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
 import { measureGridDistanceFeet } from '../vtt-aoe';
-import { detectOpportunityAttacks } from '../opportunity-attack';
+import { applySentinelStop, detectOpportunityAttacks, hasSentinelFeat } from '../opportunity-attack';
+import { parseLiveTableMessage, RELAY_TYPES } from '../live-protocol';
 import { resolveTargetSaves } from '../target-combat';
 import { applyRestRecovery } from '../rules-math';
 import { SEED_CHARACTER } from '../../state/seed';
@@ -287,5 +288,36 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
     const after = rel.combatants.find((c) => c.id === 'pc2');
     expect(after?.grappledById).toBeUndefined();
     expect(after?.conditions).toEqual(['Prone']);
+  });
+
+  it('detects Sentinel feat, stops target speed on OA hit, and validates Live Table combat_action', () => {
+    expect(hasSentinelFeat([{ name: 'Tough' }, { name: 'Sentinel' }])).toBe(true);
+    expect(hasSentinelFeat([{ name: 'Tough' }])).toBe(false);
+
+    const sentinel = node({ id: 'pc1', name: 'Guard', kind: 'pc', hasSentinel: true });
+    const runner = node({ id: 'm1', name: 'Bandit', kind: 'monster', speedFeet: 30 });
+    expect(applySentinelStop(sentinel, runner).speedFeet).toBe(0);
+    expect(applySentinelStop(runner, sentinel).speedFeet).toBeUndefined();
+
+    expect(RELAY_TYPES.has('combat_action')).toBe(false);
+    const valid = parseLiveTableMessage({
+      type: 'combat_action',
+      senderId: 'p1',
+      senderName: 'Rogue',
+      combatantId: 'pc1',
+      action: 'ready',
+      trigger: 'When foe moves',
+      description: 'Longbow shot',
+    });
+    expect(valid).toMatchObject({ type: 'combat_action', combatantId: 'pc1', action: 'ready' });
+    expect(
+      parseLiveTableMessage({
+        type: 'combat_action',
+        senderId: 'p1',
+        senderName: 'Rogue',
+        combatantId: 'pc1',
+        action: 'invalid_action',
+      })
+    ).toBeNull();
   });
 });

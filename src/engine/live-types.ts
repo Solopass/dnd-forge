@@ -11,6 +11,18 @@ export type LiveTableRole = 'idle' | 'host' | 'player';
 
 export type LivePeerStatus = 'good' | 'slow' | 'lost';
 
+export const LIVE_COMBAT_ACTIONS = [
+  'disengage',
+  'dodge',
+  'help',
+  'ready',
+  'trigger_ready',
+  'hide',
+  'utilize',
+  'escape_grapple',
+] as const;
+export type LiveCombatActionKind = (typeof LIVE_COMBAT_ACTIONS)[number];
+
 export interface LivePeerInfo {
   /** Host side: the seat id (stable across reconnects). Player side: the link id. */
   id: string;
@@ -288,6 +300,17 @@ export type LiveTableMessageBody =
       senderName: string;
       combatantId: string;
       on: boolean;
+    }
+  | {
+      /** A player's tactical combat action for the token they claimed; the host applies it to the encounter. */
+      type: 'combat_action';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
+      action: LiveCombatActionKind;
+      targetId?: string;
+      trigger?: string;
+      description?: string;
     }
   | {
       type: 'token_light';

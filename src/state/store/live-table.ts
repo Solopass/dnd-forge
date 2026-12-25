@@ -562,6 +562,78 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       return;
     }
 
+    if (msg.type === 'combat_action' && role === 'host') {
+      // the session already verified the seat owns msg.combatantId
+      const actor = encounterRef.current.combatants.find((c) => c.id === msg.combatantId);
+      if (!actor || actor.hp.current <= 0) return;
+      if (msg.action === 'disengage') {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id ? { ...c, disengaged: true, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } } : c
+          ),
+        }));
+        appendLog(`${actor.name} takes the Disengage action.`, 'info');
+      } else if (msg.action === 'dodge') {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id ? { ...c, dodging: true, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } } : c
+          ),
+        }));
+        appendLog(`${actor.name} takes the Dodge action.`, 'info');
+      } else if (msg.action === 'help') {
+        const target = msg.targetId ? encounterRef.current.combatants.find((c) => c.id === msg.targetId) : undefined;
+        const isHostile = Boolean(target && (actor.kind === 'monster' ? target.kind === 'pc' : target.kind === 'monster'));
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            if (c.id === actor.id) return { ...c, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } };
+            if (isHostile && target && c.id === target.id) return { ...c, helped: true };
+            return c;
+          }),
+        }));
+        appendLog(
+          isHostile && target
+            ? `${actor.name} takes the Help action against ${target.name}.`
+            : `${actor.name} takes the Help action.`,
+          'info'
+        );
+      } else if (msg.action === 'ready') {
+        const trigger = msg.trigger ?? 'When an enemy moves or acts';
+        const description = msg.description ?? 'Readied attack or spell';
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id
+              ? { ...c, readiedAction: { trigger, description }, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } }
+              : c
+          ),
+        }));
+        appendLog(`${actor.name} readies an action: "${description}" (Trigger: ${trigger}).`, 'info');
+      } else if (msg.action === 'trigger_ready' && actor.readiedAction) {
+        const { trigger, description } = actor.readiedAction;
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id
+              ? { ...c, readiedAction: undefined, turnEconomyUsed: { ...c.turnEconomyUsed, reaction: true } }
+              : c
+          ),
+        }));
+        appendLog(`${actor.name} triggers their Readied action (Reaction): "${description}" (Trigger: ${trigger}).`, 'info');
+      } else if (msg.action === 'utilize') {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id ? { ...c, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } } : c
+          ),
+        }));
+        appendLog(`${actor.name} takes the Utilize / Use an Object action.`, 'info');
+      }
+      return;
+    }
+
     if (msg.type === 'token_light' && (role === 'host' || role === 'player')) {
       if (
         typeof msg.combatantId !== 'string' ||

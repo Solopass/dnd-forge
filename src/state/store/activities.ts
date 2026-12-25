@@ -17,6 +17,7 @@ import { replaceConcentration } from '../../engine/effect-conditions';
 import { unaffectedReason } from '../../engine/creature-types';
 import { outOfRange } from '../../engine/vtt-aoe';
 import { isMagicMissile } from '../../engine/auto-hit';
+import type { LiveCombatActionKind } from '../../engine/live-types';
 import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
@@ -697,6 +698,29 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     [rawChar.id, rawChar.name, resolvedSheet.speed.final, encounter.combatants, persistEncounter, appendLog]
   );
 
+  const sendCombatActionIfPlayer = useCallback(
+    (
+      action: LiveCombatActionKind,
+      combatantId: string,
+      extra?: { targetId?: string; trigger?: string; description?: string }
+    ) => {
+      const session = core.liveSessionRef.current;
+      if (session && session.getState().role === 'player') {
+        session.broadcast({
+          type: 'combat_action',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+          action,
+          ...(extra?.targetId ? { targetId: extra.targetId } : {}),
+          ...(extra?.trigger ? { trigger: extra.trigger } : {}),
+          ...(extra?.description ? { description: extra.description } : {}),
+        });
+      }
+    },
+    [core.liveSessionRef, rawChar.name]
+  );
+
   const disengageCombatant = useCallback(
     (combatantId?: string) => {
       const targetId = combatantId ?? rawChar.id;
@@ -714,12 +738,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : c
         ),
       }));
+      sendCombatActionIfPlayer('disengage', targetId);
       appendLog(
         `${node.name} takes the Disengage action (movement does not provoke opportunity attacks until next turn).`,
         'info'
       );
     },
-    [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   const dodgeCombatant = useCallback(
@@ -739,12 +764,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : c
         ),
       }));
+      sendCombatActionIfPlayer('dodge', targetId);
       appendLog(
         `${node.name} takes the Dodge action (attackers have disadvantage until next turn).`,
         'info'
       );
     },
-    [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   const helpCombatant = useCallback(
@@ -769,6 +795,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           return c;
         }),
       }));
+      sendCombatActionIfPlayer('help', actorId, target ? { targetId: target.id } : undefined);
       appendLog(
         isHostile && target
           ? `${actor.name} takes the Help action against ${target.name} (next attack roll has advantage).`
@@ -778,7 +805,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         'info'
       );
     },
-    [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   const readyCombatantAction = useCallback(
@@ -798,9 +825,10 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : c
         ),
       }));
+      sendCombatActionIfPlayer('ready', targetId, { trigger, description });
       appendLog(`${node.name} readies an action: "${description}" (Trigger: ${trigger}).`, 'info');
     },
-    [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   const triggerReadyAction = useCallback(
@@ -821,12 +849,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : c
         ),
       }));
+      sendCombatActionIfPlayer('trigger_ready', targetId);
       appendLog(
         `${node.name} triggers their Readied action (Reaction): "${description}" (Trigger: ${trigger}).`,
         'info'
       );
     },
-    [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   const hideCombatant = useCallback(
@@ -890,9 +919,10 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : c
         ),
       }));
+      sendCombatActionIfPlayer('utilize', targetId);
       appendLog(`${node.name} takes the Utilize / Use an Object action.`, 'info');
     },
-    [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   /** Spend riders (Divine Smite): spends a spell slot of the chosen level and rolls the rider's dice as one card. */

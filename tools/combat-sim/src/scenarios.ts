@@ -91,7 +91,7 @@ const simOnly: SimScenario[] = [
     map: openMap(),
     seatLights: [],
     beats: [],
-    maxRounds: 20,
+    maxRounds: 30,
     mixActions: true,
   },
   {

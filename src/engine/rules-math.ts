@@ -264,7 +264,7 @@ export function applyRestRecovery(
 ): RawCharacterState {
   const nextHp =
     restType === 'long_rest'
-      ? { ...raw.hp, current: raw.hp.max }
+      ? { current: raw.hp.max, max: raw.hp.max, temp: raw.hp.temp }
       : raw.hp;
 
   const nextExhaustion =

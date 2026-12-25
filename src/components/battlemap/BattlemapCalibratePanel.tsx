@@ -1,0 +1,218 @@
+import { useState } from 'react';
+import { BUILTIN_MAP_PRESETS } from '../../engine/map-presets';
+import { pickImage } from '../../lib/image-upload';
+import type { BattlemapScene } from '../../types/combat';
+
+interface BattlemapCalibratePanelProps {
+  encounterName: string;
+  hasMapImage: boolean;
+  scenes: BattlemapScene[];
+  cols: number;
+  rows: number;
+  gridOpacity: number;
+  imageScale: number;
+  imageOffsetX: number;
+  imageOffsetY: number;
+  onSetMapImage: (url: string | undefined) => void;
+  onUpdateMapSettings: (patch: {
+    cols?: number;
+    rows?: number;
+    gridOpacity?: number;
+    imageScale?: number;
+    imageOffsetX?: number;
+    imageOffsetY?: number;
+  }) => void;
+  onSaveScene?: (name: string) => void;
+  onLoadScene?: (sceneId: string) => void;
+  onDeleteScene?: (sceneId: string) => void;
+}
+
+export function BattlemapCalibratePanel({
+  encounterName,
+  hasMapImage,
+  scenes,
+  cols,
+  rows,
+  gridOpacity,
+  imageScale,
+  imageOffsetX,
+  imageOffsetY,
+  onSetMapImage,
+  onUpdateMapSettings,
+  onSaveScene,
+  onLoadScene,
+  onDeleteScene,
+}: BattlemapCalibratePanelProps) {
+  const [sceneNameInput, setSceneNameInput] = useState('');
+  const [selectedSceneId, setSelectedSceneId] = useState('');
+
+  return (
+    <>
+      <div className="subpanel forge-stack battlemap__subpanel">
+        <div className="forge-row-between wrap gap-2">
+          <div className="forge-row wrap">
+            <select
+              aria-label="Load preset battlemap"
+              className="forge-input battlemap__input"
+              value=""
+              onChange={(e) => {
+                const preset = BUILTIN_MAP_PRESETS.find((p) => p.id === e.target.value);
+                if (preset) onSetMapImage(preset.dataUrl);
+              }}
+            >
+              <option value="">Preset Maps...</option>
+              {BUILTIN_MAP_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <label className="btn clickable">
+              Upload Map
+              <input
+                type="file"
+                accept="image/*"
+                className="is-hidden"
+                onChange={(e) => {
+                  pickImage(e.target.files?.[0], 'map', (url) => onSetMapImage(url));
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            {hasMapImage && (
+              <button type="button" className="btn" onClick={() => onSetMapImage(undefined)}>
+                Clear Map
+              </button>
+            )}
+          </div>
+          {onSaveScene && (
+            <div className="forge-row wrap">
+              <input
+                type="text"
+                className="input battlemap__input-2"
+                placeholder="Scene name..."
+                value={sceneNameInput}
+                onChange={(e) => setSceneNameInput(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  onSaveScene(sceneNameInput.trim() || encounterName || 'Saved Scene');
+                  setSceneNameInput('');
+                }}
+              >
+                Save Scene
+              </button>
+              {scenes.length > 0 && (
+                <>
+                  <select
+                    className="select"
+                    aria-label="Select battlemap scene"
+                    value={selectedSceneId}
+                    onChange={(e) => setSelectedSceneId(e.target.value)}
+                  >
+                    <option value="">Scenes ({scenes.length})...</option>
+                    {scenes.map((sc) => (
+                      <option key={sc.id} value={sc.id}>
+                        {sc.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={!selectedSceneId}
+                    onClick={() => selectedSceneId && onLoadScene?.(selectedSceneId)}
+                  >
+                    Load Scene
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={!selectedSceneId}
+                    onClick={() => {
+                      if (selectedSceneId) {
+                        onDeleteScene?.(selectedSceneId);
+                        setSelectedSceneId('');
+                      }
+                    }}
+                  >
+                    Del Scene
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="subpanel forge-row battlemap__subpanel-3">
+        <label className="forge-row">
+          <span className="muted-label">Cols</span>
+          <input
+            type="number"
+            className="input input-compact battlemap__input-3"
+            min={8}
+            max={40}
+            value={cols}
+            onChange={(e) =>
+              onUpdateMapSettings({ cols: Math.max(8, Math.min(40, Number.parseInt(e.target.value, 10) || 20)) })
+            }
+          />
+        </label>
+        <label className="forge-row">
+          <span className="muted-label">Rows</span>
+          <input
+            type="number"
+            className="input input-compact battlemap__input-3"
+            min={6}
+            max={30}
+            value={rows}
+            onChange={(e) =>
+              onUpdateMapSettings({ rows: Math.max(6, Math.min(30, Number.parseInt(e.target.value, 10) || 12)) })
+            }
+          />
+        </label>
+        <label className="forge-row">
+          <span className="muted-label">Grid Opacity</span>
+          <input
+            type="range"
+            min={0}
+            max={0.8}
+            step={0.05}
+            value={gridOpacity}
+            onChange={(e) => onUpdateMapSettings({ gridOpacity: Number.parseFloat(e.target.value) })}
+          />
+        </label>
+        <label className="forge-row">
+          <span className="muted-label">BG Scale</span>
+          <input
+            type="range"
+            min={0.5}
+            max={2}
+            step={0.05}
+            value={imageScale}
+            onChange={(e) => onUpdateMapSettings({ imageScale: Number.parseFloat(e.target.value) })}
+          />
+        </label>
+        <label className="forge-row">
+          <span className="muted-label">Offset X</span>
+          <input
+            type="number"
+            className="input input-compact battlemap__input-3"
+            value={imageOffsetX}
+            onChange={(e) => onUpdateMapSettings({ imageOffsetX: Number.parseInt(e.target.value, 10) || 0 })}
+          />
+        </label>
+        <label className="forge-row">
+          <span className="muted-label">Offset Y</span>
+          <input
+            type="number"
+            className="input input-compact battlemap__input-3"
+            value={imageOffsetY}
+            onChange={(e) => onUpdateMapSettings({ imageOffsetY: Number.parseInt(e.target.value, 10) || 0 })}
+          />
+        </label>
+      </div>
+    </>
+  );
+}

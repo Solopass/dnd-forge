@@ -80,6 +80,8 @@ export interface CombatantNode {
     current: number;
     max: number;
     temp: number;
+    /** Temporary reduction to hit point maximum (e.g. Wight/Wraith Life Drain); cleared by Long Rest. */
+    maxPenalty?: number;
   };
   conditions: string[];
   /** A character who is raging: their Bludgeoning, Piercing and Slashing resistance counts for every attacker. */

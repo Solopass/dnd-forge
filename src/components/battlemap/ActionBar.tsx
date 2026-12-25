@@ -1,6 +1,7 @@
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { ResolvedActivity } from '../../types/character';
 import type { CombatantNode } from '../../types/combat';
+import type { ManeuverKind } from '../../engine/combat-maneuvers';
 import { parseAoeFromActivity, type AoeShape } from '../../engine/vtt-aoe';
 import type { DraftAoE } from './battlemapUtils';
 
@@ -20,6 +21,7 @@ interface BattlemapActionBarProps {
   setDraftAoE: Dispatch<SetStateAction<DraftAoE | null>>;
   onTriggerActivity?: (activity: ResolvedActivity, slotLevel?: number, useSpellSlot?: boolean, overrideTargetIds?: string[]) => void;
   onDashCombatant?: (combatantId?: string) => void;
+  onResolveManeuver?: (kind: ManeuverKind, targetId: string) => void;
   onAddTemplate: (kind: AoeShape, x: number, y: number, radiusFeet: number, angleDeg?: number) => void;
   onSetTargets?: (ids: string[]) => void;
 }
@@ -40,6 +42,7 @@ export function BattlemapActionBar({
   setDraftAoE,
   onTriggerActivity,
   onDashCombatant,
+  onResolveManeuver,
   onAddTemplate,
   onSetTargets,
 }: BattlemapActionBarProps) {
@@ -117,6 +120,34 @@ export function BattlemapActionBar({
             >
               Dash (2× Move)
             </button>
+          )}
+          {onResolveManeuver && selectedTargetIds.length === 1 && (
+            <div className="forge-row battlemap__row" role="group" aria-label="Combat maneuvers">
+              <button
+                type="button"
+                className="pill"
+                onClick={() => onResolveManeuver('grapple', selectedTargetIds[0]!)}
+                title="Attempt to Grapple the selected target"
+              >
+                Grapple
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => onResolveManeuver('shove_prone', selectedTargetIds[0]!)}
+                title="Attempt to Shove the selected target Prone"
+              >
+                Shove (Prone)
+              </button>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => onResolveManeuver('shove_push', selectedTargetIds[0]!)}
+                title="Attempt to Shove the selected target 5 ft away"
+              >
+                Shove (Push)
+              </button>
+            </div>
           )}
           {playerView && tokenLightSelect}
         </div>

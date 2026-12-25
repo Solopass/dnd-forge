@@ -1,6 +1,6 @@
 # Sidereroll user guide
 
-Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v2.25.
+Sidereroll is a local-first D&D 5e character sheet, rules engine, encounter manager, DM toolkit and 2D battlemap that runs in a web browser. This guide describes what the app does at version v2.27.
 
 Contents
 
@@ -377,7 +377,11 @@ The drawer holds the active encounter: **+ New**, duplicate, delete, an encounte
 - **Automatic hits:** Magic Missile and the Wand of Magic Missiles have no attack roll and no save. Target one or more creatures and use them: the darts are dealt one at a time to the targets in the order you picked them (three darts on two targets = two and one), each dart rolled on its own. A target whose Shield spell is up takes nothing from Magic Missile.
 - **Target's conditions:** an attack on a Blinded, Paralyzed, Petrified, Restrained, Stunned or Unconscious target has advantage, on an Invisible one disadvantage; Prone gives advantage from within 5 ft and disadvantage from further away. A hit from within 5 ft on a Paralyzed or Unconscious target (a character at 0 HP too) is a critical hit. The roll card names the reason.
 - **Conditions from spells and hits:** whoever fails the save gets the condition (Hold Person: Paralyzed), on the token and on the sheet. It shows in Active Effects with its timer. At the end of each of their turns the repeat save is rolled for them when you press Next Turn, and a success ends it; losing concentration, the timer running out, or taking the condition off by hand ends it too. Immune monsters are left alone, and Magic Resistance counts. A second failed save does what the text says (a cockatrice's Restrained becomes Petrified), Flesh to Stone counts three passed or failed saves, and "fails by 5 or more" adds its extra condition.
-- **Still by hand:** wounds that keep costing hit points each turn, curses, creature types that are better or worse at a save (constructs against Shatter), and Flesh to Stone becoming permanent after a full minute.
+- **Multiattack:** a monster with a Multiattack action can run its full sequence of attacks in one click (accumulating HP changes with a single Undo step).
+- **Repeating turn damage:** effects with `turnDamage` (such as being on fire or bleeding) automatically roll and apply their damage at the start or end of the affected creature's turn when you advance with Next Turn.
+- **Maximum HP reduction (Life Drain):** attacks and spells that reduce a creature's hit point maximum (such as Wight, Wraith, Specter, Vampire, and *Harm*) apply a `maxPenalty` on a failed save (or directly when no save is listed), cap healing at the reduced maximum, show the reduction beside HP on the sheet (`(<raw> − <penalty>)`), and clear on a Long Rest.
+- **Creature-type save modes & permanent conditions:** creature types with advantage or disadvantage on specific saves (such as constructs against *Shatter*, or undead against *Sunbeam* / *Sunburst*) are applied automatically, and *Flesh to Stone* becomes permanent if concentration/duration runs out naturally.
+- **Still by hand:** ongoing curses and non-combat diseases (such as mummy rot's 24-hour maximum HP drain).
 - **Creature types:** a spell or attack that works only on some creatures leaves the others alone (Hold Person: humanoids; a ghoul's claws do not paralyze elves or undead). When nobody you picked can be affected, nothing is spent; at a Live Table the DM's app decides, so the slot is spent there. A monster whose type the app does not know is always affected; so is one that was already in the encounter before v2.20 (remove it and add it again). In the Homebrew Builder the **Type** field sets it.
 - **Shooting with an enemy beside you:** a ranged attack has disadvantage while an enemy who can act stands within 5 ft of the shooter.
 - **Death save reminder:** when the turn of a character at 0 HP starts, the app says so. **XP:** when the last monster goes down, the console shows the XP and each character's share.

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { pickImage } from '../../lib/image-upload';
+import type { ManeuverKind } from '../../engine/combat-maneuvers';
 import type { CombatantNode } from '../../types/combat';
 
 interface SelectedTokenBarProps {
@@ -8,6 +9,8 @@ interface SelectedTokenBarProps {
   tokenDarkvisionField: ReactNode;
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
   onToggleTokenCondition?: (combatantId: string, condition: string) => void;
+  onResolveManeuver?: (kind: ManeuverKind, targetId: string) => void;
+  canManeuver?: boolean;
   onInspectToken?: (combatantId: string) => void;
   onSetTokenPortrait?: (combatantId: string, dataUrl: string | undefined) => void;
   onSetTokenVision?: (combatantId: string, feet: number) => void;
@@ -19,6 +22,8 @@ export function SelectedTokenBar({
   tokenDarkvisionField,
   onAdjustTokenHp,
   onToggleTokenCondition,
+  onResolveManeuver,
+  canManeuver = false,
   onInspectToken,
   onSetTokenPortrait,
   onSetTokenVision,
@@ -66,6 +71,34 @@ export function SelectedTokenBar({
                 </button>
               );
             })}
+          </div>
+        )}
+        {onResolveManeuver && canManeuver && (
+          <div className="forge-row battlemap__row" role="group" aria-label="Combat maneuvers">
+            <button
+              type="button"
+              className="pill"
+              onClick={() => onResolveManeuver('grapple', selectedToken.id)}
+              title="Attempt to Grapple this token with the active combatant"
+            >
+              Grapple
+            </button>
+            <button
+              type="button"
+              className="pill"
+              onClick={() => onResolveManeuver('shove_prone', selectedToken.id)}
+              title="Attempt to Shove this token Prone with the active combatant"
+            >
+              Shove (Prone)
+            </button>
+            <button
+              type="button"
+              className="pill"
+              onClick={() => onResolveManeuver('shove_push', selectedToken.id)}
+              title="Attempt to Shove this token 5 ft away with the active combatant"
+            >
+              Shove (Push)
+            </button>
           </div>
         )}
         {onInspectToken && (

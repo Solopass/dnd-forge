@@ -7,10 +7,12 @@ import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
 import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
-import { addDeathFailures, applyHpDelta, deathFailureLine, deathFailuresFrom, needsDeathSave, shapeLine, type HpChange } from '../../engine/hp-change';
+import { addDeathFailures, applyHpDelta, applyMaxHpReduction, deathFailureLine, deathFailuresFrom, drainAmountForRule, effectiveMaxHp, needsDeathSave, parseMaxHpReduction, shapeLine, type HpChange } from '../../engine/hp-change';
+import { isHealingBlocked } from '../../engine/curses-and-diseases';
+import { buildManeuverActor, resolveGrappleOrShove, type ManeuverKind } from '../../engine/combat-maneuvers';
 import { CombatEncounterState } from '../../types/combat';
-import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
-import { rollCardFromResult, type RollCard } from '../../engine/game-log';
+import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
+import { rollCardFromResult } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
   enemyBeside,
@@ -21,73 +23,33 @@ import {
   parseAttackRangeFeet,
 } from '../../engine/vtt-aoe';
 import { expandMultiattackSteps, formatMultiattackSteps } from '../../engine/multiattack';
-import { Activity, CreatureSize, MonsterStatMeta, MultiattackStep, TurnDamage } from '../../types/compendium';
+import { Activity, MultiattackStep, TurnDamage } from '../../types/compendium';
 import { AbilityKey, ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
-import { HAND_CAUSE, attackedConditionSources, critCondition, exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } from '../../engine/conditions';
+import { HAND_CAUSE, attackedConditionSources, critCondition, exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
-import { normalizeCr } from '../../engine/encounter-math';
 import { affectsOf, unaffectedReason } from '../../engine/creature-types';
 import { afterRepeatSave, inflictConditions, repeatSavesOf, settleEffectConditions, turnDamagesOf, type InflictRequest } from '../../engine/effect-conditions';
 import { inflictsOf } from '../../engine/save-conditions';
 import { advanceToNextTurn, dropConcentrationForCombatant, initiativeModeNotes, isDefeated, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
-import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
-import { db, saveEncounter } from '../../storage/db';
-import { noteDataChanged } from '../../storage/change-tracker';
-import { readStoredSourcePriority } from '../../storage/source-priority';
-import { dedupeCompendium } from '../../engine/compendium-dedupe';
-import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import type { StoreCore } from './core';
+import { preserveActiveTurnIndex, targetAttackCard } from './combat-helpers';
+import { useEncounterCrud } from './combat-encounters';
+import { useCombatTurnMeta } from './combat-turn-meta';
 import type { useCharacterActions } from './character';
-
-/** One card for a targeted attack: the d20 total against the target's AC, and the damage when it hit. */
-function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string, mode: RollMode = 'normal', reasons: string[] = []): RollCard {
-  const notes = o.defenseNote ? [...reasons, o.defenseNote] : [...reasons];
-  const save = o.hitSave;
-  if (save) {
-    const ability = save.ability.toUpperCase();
-    notes.push(...(save.notes ?? []));
-    notes.push(`${ability} save ${save.autoFail ? '' : `${save.roll} `}vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}, ${save.appliedDamage} ${save.damageType}`);
-    if (save.defenseNote) notes.push(save.defenseNote);
-  }
-  const weaponDamage = o.appliedDamage - (save?.appliedDamage ?? 0);
-  const damage = [
-    ...(weaponDamage > 0 ? [{ formula: o.targetName, total: weaponDamage, ...(damageType ? { type: damageType } : {}), ...(o.isCrit ? { crit: true } : {}) }] : []),
-    ...(save && save.appliedDamage > 0 ? [{ formula: `${o.targetName} (${save.ability.toUpperCase()} save)`, total: save.appliedDamage, type: save.damageType }] : []),
-  ];
-  return {
-    label: `${attackerName}: ${activityName}`,
-    mode,
-    ...(notes.length > 0 ? { notes } : {}),
-    total: o.attackTotal,
-    ...(o.isCrit ? { crit: true } : {}),
-    ...(o.isFumble ? { fumble: true } : {}),
-    attack: { total: o.attackTotal, hit: o.hit },
-    ...(o.hit && damage.length > 0 ? { damage } : {}),
-  };
-}
 
 export type CombatDeps = Pick<ReturnType<typeof useCharacterActions>, 'adjustHp' | 'toggleCondition'>;
 
-function preserveActiveTurnIndex(
-  prevCombatants: CombatEncounterState['combatants'],
-  prevIndex: number,
-  nextCombatants: CombatEncounterState['combatants']
-): number {
-  if (nextCombatants.length === 0) return 0;
-  const activeId = prevCombatants[prevIndex]?.id;
-  if (activeId) {
-    const idx = nextCombatants.findIndex((c) => c.id === activeId);
-    if (idx >= 0) return idx;
-  }
-  const removedBefore = prevCombatants
-    .slice(0, prevIndex)
-    .filter((c) => !nextCombatants.some((n) => n.id === c.id)).length;
-  return Math.max(0, Math.min(nextCombatants.length - 1, prevIndex - removedBefore));
-}
-
 export function useCombatActions(core: StoreCore, deps: CombatDeps) {
+  const {
+    resetEncounter,
+    switchEncounter,
+    createEncounter,
+    duplicateEncounter,
+    deleteEncounter,
+    addPartyToEncounter,
+  } = useEncounterCrud(core);
   const {
     persistEncounter,
     appendLog,
@@ -96,126 +58,31 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     encounter,
     rawChar,
     setPendingConcDc,
-    clearConcChecks,
     pendingConcDc,
     resolvedSheet,
-    encounterList,
-    setEncounter,
-    setEncounterList,
     characterList,
     rollMode,
     houseRules,
     liveStatus,
     liveSessionRef,
-    setInitiativeAlert,
     rollVisibility,
   } = core;
   const { adjustHp, toggleCondition } = deps;
-
-  const addMonsterToEncounter = useCallback(
-    (
-      name: string,
-      ac: number,
-      maxHp: number,
-      dexMod = 0,
-      actions?: Activity[],
-      cr?: string,
-      extraMeta?: MonsterStatMeta,
-      notes?: string,
-      portraitUrl?: string,
-      at?: { x: number; y: number }
-    ): string => {
-      const newId = `mob-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-      const initRoll = evaluateDiceExpression(`1d20${dexMod >= 0 ? `+${dexMod}` : dexMod}`, 'normal');
-      persistEncounter((prev) => {
-        const mobCount = prev.combatants.filter((c) => c.kind === 'monster').length;
-        const nextCombatants = sortInitiativeOrder([
-          ...prev.combatants,
-          {
-            id: newId,
-            name,
-            kind: 'monster',
-            cr: cr ? normalizeCr(cr) : cr,
-            size: extraMeta?.size ?? 'medium',
-            portraitUrl,
-            x: at?.x ?? 12 + (mobCount % 6),
-            y: at?.y ?? 2 + Math.floor(mobCount / 6) * 2,
-            tokenColor: '#f85149',
-            initiative: initRoll.total,
-            dexModifier: dexMod,
-            ac,
-            hp: { current: maxHp, max: maxHp, temp: 0 },
-            conditions: [],
-            actions,
-            legendaryActions: extraMeta?.legendaryActionsMax
-              ? { current: extraMeta.legendaryActionsMax, max: extraMeta.legendaryActionsMax }
-              : undefined,
-            rechargeStates: extraMeta?.rechargeAbility
-              ? [{ ...extraMeta.rechargeAbility, available: true }]
-              : undefined,
-            monsterMeta: extraMeta,
-            notes,
-            turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
-          },
-        ]);
-        return {
-          ...prev,
-          activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
-          combatants: nextCombatants,
-        };
-      });
-      appendLog(`Added ${name} to encounter (Init ${initRoll.total}, AC ${ac}, HP ${maxHp}).`, 'info');
-      return newId;
-    },
-    [persistEncounter, appendLog]
-  );
-
-  /**
-   * Adds `count` copies of a compendium monster (statblock, actions and meta from the entry; the Quick Demo button and the Auto-DM use it).
-   * With more than one of a name in the encounter the copies are numbered ("Goblin 1", "Goblin 2") so attacks can tell them apart.
-   * `at` is the first cell; further copies go on the next cells to the right. Returns the new combatant ids (empty when the monster is not found).
-   */
-  const spawnMonsterFromCompendium = useCallback(
-    (name: string, count: number, at?: { x: number; y: number }): string[] => {
-      const pool = core.effectiveCompendium.filter((e) => e.category === 'monster' && Boolean(e.monsterMeta));
-      const monsters = dedupeCompendium(
-        pool.length > 0 ? pool : BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) => e.category === 'monster' && e.monsterMeta),
-        readStoredSourcePriority()
-      );
-      const chosen = monsters.find((m) => m.name === name);
-      if (!chosen?.monsterMeta) {
-        appendLog(`Monster "${name}" is not in the compendium.`, 'warn');
-        return [];
-      }
-      const n = Math.max(0, Math.min(20, Math.floor(count)));
-      const current = core.encounterRef.current ?? encounter;
-      const already = current.combatants.filter((c) => c.name === name || c.name.startsWith(`${name} `)).length;
-      const numbered = n > 1 || already > 0;
-      const ids: string[] = [];
-      for (let i = 0; i < n; i++) {
-        ids.push(
-          addMonsterToEncounter(
-            numbered ? `${name} ${already + i + 1}` : name,
-            chosen.monsterMeta.ac,
-            chosen.monsterMeta.hp,
-            chosen.monsterMeta.dexModifier,
-            chosen.activities,
-            chosen.monsterMeta.cr,
-            chosen.monsterMeta,
-            chosen.entries.join(' '),
-            undefined,
-            at ? { x: at.x + i, y: at.y } : undefined
-          )
-        );
-      }
-      return ids;
-    },
-    [core.effectiveCompendium, core.encounterRef, encounter, addMonsterToEncounter, appendLog]
-  );
+  const {
+    addMonsterToEncounter,
+    spawnMonsterFromCompendium,
+    moveCombatantOrder,
+    toggleCombatantHidden,
+    setCombatantSize,
+    adjustLegendaryActions,
+    toggleOrRollRecharge,
+    dismissInitiativeAlert,
+    startEncounterAlert,
+  } = useCombatTurnMeta(core, rollVisibility);
 
   const syncSavedPcFromCombatant = useCallback(
     (combatantId: string, updater: (prevChar: StoreCore['rawChar']) => StoreCore['rawChar']) => {
-      const node = encounter.combatants.find((c) => c.id === combatantId);
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === combatantId);
       const targetCharId = node?.characterId ?? combatantId;
       if (targetCharId === rawChar.id) {
         core.persistCharacter(updater);
@@ -235,7 +102,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         persistEncounter((prev) => ({ ...prev, combatants: prev.combatants.map((c) => (c.id === combatantId ? { ...c, ac } : c)) }));
       }
     },
-    [encounter.combatants, rawChar.id, core, houseRules, persistEncounter]
+    [core.encounterRef, encounter.combatants, rawChar.id, core, houseRules, persistEncounter]
   );
 
   /** The sheet behind a token while that character is in beast form. */
@@ -317,20 +184,31 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   const healCombatants = useCallback(
     (targetIds: string[], amount: number) => {
       const current = core.encounterRef.current ?? encounter;
+      const allowedIds = targetIds.filter((id) => {
+        const node = current.combatants.find((c) => c.id === id);
+        if (!node) return false;
+        const activeNames = current.activeEffects.filter((e) => e.targetCombatantId === id).map((e) => e.name);
+        if (isHealingBlocked(node.conditions, activeNames)) {
+          appendLog(`${node.name} can't regain hit points right now (healing blocked).`, 'warn');
+          return false;
+        }
+        return true;
+      });
+      if (allowedIds.length === 0) return;
       const shaped = new Set<string>();
-      for (const id of targetIds) {
+      for (const id of allowedIds) {
         const node = current.combatants.find((c) => c.id === id);
         if (node && shapedSheet(node)) shaped.add(id);
       }
-      if (current.combatants.some((c) => targetIds.includes(c.id) && !shaped.has(c.id))) {
+      if (current.combatants.some((c) => allowedIds.includes(c.id) && !shaped.has(c.id))) {
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) =>
-            targetIds.includes(c.id) && !shaped.has(c.id) ? { ...c, hp: { ...c.hp, current: Math.min(c.hp.max, c.hp.current + amount) } } : c
+            allowedIds.includes(c.id) && !shaped.has(c.id) ? { ...c, hp: { ...c.hp, current: Math.min(effectiveMaxHp(c.hp), c.hp.current + amount) } } : c
           ),
         }));
       }
-      for (const id of targetIds) {
+      for (const id of allowedIds) {
         const node = current.combatants.find((c) => c.id === id);
         const beast = node && shapedSheet(node);
         const shape = beast ? applyHpDelta(beast, amount).shape : undefined;
@@ -343,8 +221,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   const adjustCombatantHp = useCallback(
     (combatantId: string, delta: number) => {
-      const node = encounter.combatants.find((c) => c.id === combatantId);
+      const current = core.encounterRef.current ?? encounter;
+      const node = current.combatants.find((c) => c.id === combatantId);
       const targetCharId = node?.characterId ?? combatantId;
+      if (node && delta > 0) {
+        const activeNames = current.activeEffects
+          .filter((e) => e.targetCombatantId === combatantId)
+          .map((e) => e.name);
+        if (isHealingBlocked(node.conditions, activeNames)) {
+          appendLog(`${node.name} can't regain hit points right now (healing blocked).`, 'warn');
+          return;
+        }
+      }
       if (targetCharId === rawChar.id) {
         adjustHp(delta);
         return;
@@ -544,136 +432,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [endHeldEffects, core.settleConcentration, pendingConcDc, resolvedSheet, rawChar.items, rawChar.id, persistEncounter, appendLog]
   );
 
-  const resetEncounter = useCallback(() => {
-    persistEncounter((prev) => {
-      const { initiativeRolled: _started, ...rest } = prev;
-      void _started;
-      return {
-        ...rest,
-        round: 1,
-        activeTurnIndex: 0,
-        activeEffects: [],
-        combatants: prev.combatants.filter((c) => c.kind === 'pc').map((c) => (c.raging ? { ...c, raging: false } : c)),
-        log: [],
-      };
-    });
-    core.setRagingSheets({});
-    clearConcChecks();
-    appendLog('Reset encounter to Round 1 (kept PCs).', 'info');
-    pushUndoToast('Encounter reset to Round 1 (monsters and effects cleared).');
-  }, [persistEncounter, appendLog, pushUndoToast]);
-
-  const switchEncounter = useCallback(
-    (encounterId: string) => {
-      const found = encounterList.find((e) => e.id === encounterId);
-      if (found) {
-        setEncounter(found);
-        clearConcChecks();
-        appendLog(`Switched encounter to "${found.name}".`, 'info');
-      }
-    },
-    [encounterList, appendLog]
-  );
-
-  const createEncounter = useCallback(
-    async (name: string) => {
-      const cleanName = name.trim() || `Encounter ${encounterList.length + 1}`;
-      const fresh: CombatEncounterState = {
-        id: `enc-${Date.now().toString(36)}`,
-        name: cleanName,
-        round: 1,
-        activeTurnIndex: 0,
-        combatants: [],
-        activeEffects: [],
-        log: [],
-        map: { cols: 20, rows: 12, gridFeet: 5, templates: [] },
-      };
-      await saveEncounter(fresh);
-      setEncounterList((prev) => [...prev, fresh]);
-      setEncounter(fresh);
-      clearConcChecks();
-      appendLog(`Created encounter "${fresh.name}".`, 'info');
-    },
-    [encounterList.length, appendLog]
-  );
-
-  const duplicateEncounter = useCallback(async () => {
-    const copy: CombatEncounterState = {
-      ...structuredClone(encounter),
-      id: `enc-${Date.now().toString(36)}`,
-      name: `${encounter.name} (Copy)`,
-    };
-    await saveEncounter(copy);
-    setEncounterList((prev) => [...prev, copy]);
-    setEncounter(copy);
-    clearConcChecks();
-    appendLog(`Duplicated encounter as "${copy.name}".`, 'info');
-  }, [encounter, appendLog]);
-
-  const deleteEncounter = useCallback(
-    async (encounterId: string) => {
-      if (encounterList.length <= 1) {
-        appendLog('Cannot delete the only remaining encounter.', 'warn');
-        return;
-      }
-      await db.encounters.delete(encounterId);
-      noteDataChanged();
-      const remaining = encounterList.filter((e) => e.id !== encounterId);
-      setEncounterList(remaining);
-      if (encounter.id === encounterId && remaining[0]) {
-        setEncounter(remaining[0]);
-        clearConcChecks();
-      }
-      appendLog('Deleted encounter from local storage.', 'warn');
-    },
-    [encounterList, encounter.id, appendLog]
-  );
-
-  const addPartyToEncounter = useCallback((onlyIds?: string[]) => {
-    const current = core.encounterRef.current ?? encounter;
-    const existingIds = new Set(current.combatants.map((c) => c.id));
-    // an event object from a click handler is not a list: add everyone
-    const only = Array.isArray(onlyIds) ? new Set(onlyIds) : null;
-    const newNodes = characterList
-      .filter((pc) => !existingIds.has(pc.id) && (!only || only.has(pc.id)))
-      .map((pc, idx) => {
-        const sheet = computeCharacterSheet(pc, houseRules);
-        const initMod = sheet.initiative.final;
-        const sign = initMod >= 0 ? '+' : '';
-        const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, initiativeRollMode(sheet.rollConditions, houseRules.surpriseRule, rollMode).mode);
-        return {
-          id: pc.id,
-          name: pc.name,
-          kind: 'pc' as const,
-          characterId: pc.id,
-          x: 1,
-          y: 1 + idx * 2,
-          tokenColor: '#58a6ff',
-          portraitUrl: pc.avatarUrl,
-          initiative: roll.total,
-          dexModifier: sheet.abilities.dex.modifier,
-          darkvisionFeet: sheet.senses.darkvision > 0 ? sheet.senses.darkvision : undefined,
-          ac: sheet.ac.final,
-          hp: { ...pc.hp },
-          conditions: [...pc.conditions],
-          ...(core.ragingSheetsRef.current[pc.id] && pc.hp.current > 0 ? { raging: true } : {}),
-          turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
-        };
-      });
-    if (newNodes.length > 0) {
-      persistEncounter((prev) => {
-        const prevIds = new Set(prev.combatants.map((c) => c.id));
-        const uniqueNew = newNodes.filter((n) => !prevIds.has(n.id));
-        if (uniqueNew.length === 0) return prev;
-        return { ...prev, combatants: sortInitiativeOrder([...prev.combatants, ...uniqueNew]) };
-      });
-    }
-    appendLog(
-      newNodes.length > 0 ? `Added ${newNodes.length} party member(s) to encounter.` : 'All saved PCs are already in this encounter.',
-      'info'
-    );
-  }, [core.encounterRef, encounter, characterList, rollMode, houseRules, persistEncounter, appendLog]);
-
   const addTimedCombatEffect = useCallback(
     (name: string, rounds: number, sourceCombatantId?: string, turnDamage?: TurnDamage) => {
       const clean = name.trim();
@@ -702,113 +460,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       appendLog(`Started timed effect "${clean}" (${safeRounds} rounds)${turnDamage ? ` [${turnDamage.dice} ${turnDamage.type} at ${turnDamage.when} of turn]` : ''}.`, 'info');
     },
     [encounter.combatants, encounter.activeTurnIndex, rawChar.id, persistEncounter, appendLog]
-  );
-
-  const moveCombatantOrder = useCallback(
-    (combatantId: string, delta: -1 | 1) => {
-      persistEncounter((prev) => {
-        const idx = prev.combatants.findIndex((c) => c.id === combatantId);
-        const targetIdx = idx + delta;
-        if (idx < 0 || targetIdx < 0 || targetIdx >= prev.combatants.length) return prev;
-        const next = [...prev.combatants];
-        const [moved] = next.splice(idx, 1);
-        if (!moved) return prev;
-        next.splice(targetIdx, 0, moved);
-        const activeId = prev.combatants[prev.activeTurnIndex]?.id;
-        const nextActive = activeId ? Math.max(0, next.findIndex((c) => c.id === activeId)) : prev.activeTurnIndex;
-        return { ...prev, combatants: next, activeTurnIndex: nextActive };
-      });
-    },
-    [persistEncounter]
-  );
-
-  const toggleCombatantHidden = useCallback(
-    (combatantId: string) => {
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) =>
-          c.id === combatantId ? { ...c, hidden: !c.hidden } : c
-        ),
-      }));
-    },
-    [persistEncounter]
-  );
-
-  const setCombatantSize = useCallback(
-    (combatantId: string, size: CreatureSize) => {
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) => (c.id === combatantId ? { ...c, size } : c)),
-      }));
-    },
-    [persistEncounter]
-  );
-
-  const adjustLegendaryActions = useCallback(
-    (combatantId: string, delta: number) => {
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) => {
-          if (c.id !== combatantId || !c.legendaryActions) return c;
-          return {
-            ...c,
-            legendaryActions: {
-              ...c.legendaryActions,
-              current: Math.max(0, Math.min(c.legendaryActions.max, c.legendaryActions.current + delta)),
-            },
-          };
-        }),
-      }));
-    },
-    [persistEncounter]
-  );
-
-  const toggleOrRollRecharge = useCallback(
-    (combatantId: string, abilityName: string, forceSpend = false) => {
-      const target = encounter.combatants.find((c) => c.id === combatantId);
-      const entry = target?.rechargeStates?.find((r) => r.name === abilityName);
-      if (!target || !entry) return;
-
-      if (entry.available || forceSpend) {
-        persistEncounter((prev) => ({
-          ...prev,
-          combatants: prev.combatants.map((c) =>
-            c.id === combatantId
-              ? {
-                  ...c,
-                  rechargeStates: c.rechargeStates?.map((r) =>
-                    r.name === abilityName ? { ...r, available: false } : r
-                  ),
-                }
-              : c
-          ),
-        }));
-        appendLog(`${target.name} spent ${abilityName}.`, 'info');
-        return;
-      }
-
-      const roll = evaluateDiceExpression('1d6', 'normal').total;
-      const recharged = roll >= entry.minRoll;
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) =>
-          c.id === combatantId
-            ? {
-                ...c,
-                rechargeStates: c.rechargeStates?.map((r) =>
-                  r.name === abilityName ? { ...r, available: recharged } : r
-                ),
-              }
-            : c
-        ),
-      }));
-      appendLog(
-        `${target.name} Recharge roll for ${abilityName}: ${roll} (${recharged ? 'RECHARGED!' : `need ${entry.minRoll}+`}).`,
-        recharged ? 'crit' : 'roll',
-        { visibility: rollVisibility(target) }
-      );
-    },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility]
   );
 
   /** The resolved sheet behind a character's token (open or saved); undefined for monsters and tokens without one. */
@@ -1060,6 +711,71 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       return done.state;
     },
     [core.encounterRef, core.seatChecksRef, core.settleConcentration, encounter, persistEncounter, appendLog, setPendingConcDc]
+  );
+
+  /** Reduces hit point maximum on targets hit by Life Drain / similar effects and syncs sheets. */
+  const applyMaxHpDrain = useCallback(
+    (
+      curEnc: CombatEncounterState,
+      activity: Activity,
+      hits: Array<{ targetId: string; appliedDamage: number; damageParts?: ReadonlyArray<{ amount: number; type: string }> }>,
+      vis: LogVisibility
+    ): CombatEncounterState => {
+      const rule = parseMaxHpReduction(activity.description);
+      if (!rule) return curEnc;
+      let nextEnc = curEnc;
+      const updates = new Map<string, { penalty: number; current: number }>();
+
+      for (const hit of hits) {
+        const drainAmt = drainAmountForRule(rule, hit.appliedDamage, hit.damageParts);
+        if (drainAmt <= 0) continue;
+        const node = nextEnc.combatants.find((c) => c.id === hit.targetId);
+        if (!node) continue;
+        if (rule.save) {
+          const r = rollSaveFor(node, rule.save.ability, rule.save.dc, false);
+          const why = r.notes.length > 0 ? ` [${r.notes.join(', ')}]` : '';
+          appendLog(
+            `${node.name}: ${rule.save.ability.toUpperCase()} save ${r.autoFail ? 'fails' : r.total} vs DC ${rule.save.dc} against ${activity.name} max HP reduction (${r.passed ? 'PASS' : 'FAIL'}).${why}`,
+            r.passed ? 'info' : 'roll',
+            { visibility: vis, kind: 'roll' }
+          );
+          if (r.passed) continue;
+        }
+        const res = applyMaxHpReduction(node.hp, drainAmt, { floorAtOne: rule.floorAtOne });
+        if (res.reducedBy <= 0) continue;
+        updates.set(node.id, { penalty: res.hp.maxPenalty ?? 0, current: res.hp.current });
+        appendLog(
+          `${node.name}: Hit point maximum reduced by ${res.reducedBy} (now ${res.effectiveMax}/${node.hp.max})${res.died ? ' — target dies!' : ''}.`,
+          res.died ? 'crit' : 'warn',
+          { visibility: vis }
+        );
+        if ((node.characterId ?? node.id) === rawChar.id) {
+          core.persistCharacter((prev) => ({
+            ...prev,
+            hp: applyMaxHpReduction(prev.hp, drainAmt, { floorAtOne: rule.floorAtOne }).hp,
+          }));
+        } else if (node.kind === 'pc') {
+          syncSavedPcFromCombatant(node.id, (prevChar) => ({
+            ...prevChar,
+            hp: applyMaxHpReduction(prevChar.hp, drainAmt, { floorAtOne: rule.floorAtOne }).hp,
+          }));
+        }
+      }
+
+      if (updates.size === 0) return nextEnc;
+      const applyTo = (prev: CombatEncounterState): CombatEncounterState => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          const u = updates.get(c.id);
+          if (!u) return c;
+          return { ...c, hp: { ...c.hp, current: u.current, ...(u.penalty > 0 ? { maxPenalty: u.penalty } : {}) } };
+        }),
+      });
+      nextEnc = applyTo(nextEnc);
+      persistEncounter(applyTo);
+      return nextEnc;
+    },
+    [rollSaveFor, appendLog, rawChar.id, core.persistCharacter, syncSavedPcFromCombatant, persistEncounter]
   );
 
   const resolveSingleAttack = useCallback(
@@ -1336,9 +1052,15 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         });
         if (down.length > 0) nextEnc = inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(inflicts.save ? { save: inflicts.save } : {}), targetIds: down.map((o) => o.targetId), badlyIds: badly }, vis, nextEnc);
       }
+      nextEnc = applyMaxHpDrain(
+        nextEnc,
+        activity,
+        outcomes.filter((o) => o.hit && o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage, damageParts: o.damageParts })),
+        vis
+      );
       return nextEnc;
     },
-    [rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, hitSavedSheet, throughBeast, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, rollSaveFor, inflictOn, sheetItemsOf, speciesOf]
+    [rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, adjustHp, hitSavedSheet, throughBeast, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, rollSaveFor, inflictOn, sheetItemsOf, speciesOf, applyMaxHpDrain]
   );
 
   const targetAttackCombatants = useCallback(
@@ -1481,8 +1203,16 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         const dc = failed[0]!.saveDc;
         inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(ability ? { save: { ability, dc } } : {}), isSpell: activity.spellLevel !== undefined, targetIds: failed.map((o) => o.targetId), badlyIds: failed.filter((o) => !o.autoFail && o.saveDc - o.saveRoll >= 5).map((o) => o.targetId) }, vis);
       }
+      if (failed.length > 0 && parseMaxHpReduction(activity.description)) {
+        applyMaxHpDrain(
+          core.encounterRef.current ?? encounter,
+          activity,
+          failed.filter((o) => o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage, damageParts: o.damageParts })),
+          vis
+        );
+      }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, inflictOn, speciesOf]
+    [encounter, core.encounterRef, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, inflictOn, speciesOf, applyMaxHpDrain]
   );
 
   const shieldUpOn = useCallback(
@@ -1563,33 +1293,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf, encounter.map?.gridFeet, shieldUpOn]
   );
 
-  const dismissInitiativeAlert = useCallback(() => {
-    setInitiativeAlert(null);
-  }, []);
-
-  const startEncounterAlert = useCallback(() => {
-    const customUrl = getCustomInitiativeSoundUrl();
-    tabletopSoundboard.playInitiativeAlertSound(customUrl || undefined);
-    const alertPayload = {
-      senderName: rawChar.name || 'DM',
-      encounterName: encounter.name,
-      timestamp: Date.now(),
-    };
-    setInitiativeAlert(alertPayload);
-    appendLog(`Encounter started — ROLL INITIATIVE for "${encounter.name}"!`, 'warn');
-    const session = liveSessionRef.current;
-    if (session && session.getState().role === 'host') {
-      session.broadcast({
-        type: 'initiative_alert',
-        senderId: session.senderId,
-        senderName: alertPayload.senderName,
-        encounterName: alertPayload.encounterName,
-        soundUrl: customUrl || undefined,
-        timestamp: alertPayload.timestamp,
-      });
-    }
-  }, [rawChar.name, encounter.name, appendLog]);
-
   /** One button: alert the players, roll monsters/NPCs and PCs with no connected seat; seated players roll their own. */
   const startCombat = useCallback(() => {
     const seatedIds = new Set(
@@ -1614,6 +1317,38 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     startEncounterAlert();
   }, [houseRules.surpriseRule, encounterRef, conditionsOf, initiativeBonusOf, persistEncounter, appendLog, liveSessionRef, startEncounterAlert]);
 
+  const resolveCombatManeuver = useCallback(
+    (kind: ManeuverKind, targetId: string, attackerId?: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === targetId);
+      if (!target) return;
+      const attacker =
+        (attackerId ? currentEnc.combatants.find((c) => c.id === attackerId) : undefined) ??
+        currentEnc.combatants[currentEnc.activeTurnIndex] ??
+        currentEnc.combatants.find((c) => (c.characterId ?? c.id) === rawChar.id);
+      if (!attacker || attacker.id === target.id) {
+        core.pushToast('Select a different target token to Grapple or Shove.', 'warn');
+        return;
+      }
+      const activeSheet = { id: rawChar.id, sheet: resolvedSheet };
+      const result = resolveGrappleOrShove(
+        kind,
+        rawChar.ruleset,
+        buildManeuverActor(attacker, activeSheet),
+        buildManeuverActor(target, activeSheet),
+        () => Math.floor(Math.random() * 20) + 1
+      );
+      appendLog(result.summary, result.allowed ? (result.succeeded ? 'roll' : 'info') : 'warn');
+      core.pushToast(result.summary, result.allowed ? (result.succeeded ? 'info' : 'info') : 'warn');
+      if (result.allowed && result.succeeded && result.conditionToApply) {
+        if (!target.conditions.includes(result.conditionToApply)) {
+          toggleCombatantCondition(target.id, result.conditionToApply);
+        }
+      }
+    },
+    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, appendLog, core, toggleCombatantCondition]
+  );
+
   return {
     startCombat,
     addMonsterToEncounter,
@@ -1624,6 +1359,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     setCombatantInitiative,
     toggleCombatantCondition,
     toggleCombatantEconomy,
+    resolveCombatManeuver,
     removeCombatant,
     dropConcentration,
     rollConcentrationSave,

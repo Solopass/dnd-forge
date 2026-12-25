@@ -1,0 +1,234 @@
+import React from 'react';
+import type { MapLight, TerrainCell } from '../../types/combat';
+import { CELL_PX } from './battlemapUtils';
+
+export interface ActivePing {
+  id: string;
+  x: number;
+  y: number;
+  color: string;
+}
+
+export const BattlemapTerrainAndGrid: React.FC<{
+  terrainCells: readonly TerrainCell[];
+  cols: number;
+  rows: number;
+  gridOpacity: number;
+}> = ({ terrainCells, cols, rows, gridOpacity }) => (
+  <>
+    {/* Terrain markers */}
+    {terrainCells.map((cell) => {
+      if (cell.kind === 'door') {
+        const x0 = cell.x * CELL_PX + 2;
+        const y0 = cell.y * CELL_PX + 2;
+        const size = CELL_PX - 4;
+        return (
+          <g key={`ter-${cell.x}-${cell.y}`} className="no-pointer">
+            <rect
+              x={x0}
+              y={y0}
+              width={size}
+              height={size}
+              rx={3}
+              fill="color-mix(in srgb, var(--accent-amber-dark) 18%, transparent)"
+              stroke="var(--accent-amber-dark)"
+              strokeWidth={1.5}
+              strokeDasharray={cell.doorOpen ? '4 3' : undefined}
+            />
+            {cell.doorOpen ? (
+              <line
+                x1={x0 + 6}
+                y1={y0 + 6}
+                x2={x0 + size - 8}
+                y2={y0 + 16}
+                stroke="var(--accent-amber-dark)"
+                strokeWidth={3}
+                strokeLinecap="round"
+              />
+            ) : (
+              <line
+                x1={x0 + 4}
+                y1={y0 + size / 2}
+                x2={x0 + size - 4}
+                y2={y0 + size / 2}
+                stroke="var(--accent-amber-dark)"
+                strokeWidth={4}
+                strokeLinecap="round"
+              />
+            )}
+          </g>
+        );
+      }
+      const fill =
+        cell.kind === 'wall'
+          ? 'color-mix(in srgb, var(--text-secondary-dark) 72%, transparent)'
+          : cell.kind === 'difficult'
+            ? 'color-mix(in srgb, var(--accent-amber-dark) 35%, transparent)'
+            : 'color-mix(in srgb, var(--accent-blue-dark) 35%, transparent)';
+      return (
+        <g key={`ter-${cell.x}-${cell.y}`} className="no-pointer">
+          <rect
+            x={cell.x * CELL_PX + 1}
+            y={cell.y * CELL_PX + 1}
+            width={CELL_PX - 2}
+            height={CELL_PX - 2}
+            rx={3}
+            fill={fill}
+            stroke={cell.kind === 'wall' ? 'var(--text-secondary-dark)' : 'var(--accent-amber-dark)'}
+            strokeWidth={cell.kind === 'wall' ? 1.5 : 1}
+            strokeDasharray={cell.kind === 'difficult' ? '4 2' : undefined}
+          />
+        </g>
+      );
+    })}
+
+    {/* Grid lines */}
+    {Array.from({ length: cols + 1 }).map((_, i) => (
+      <line
+        key={`v-${i}`}
+        x1={i * CELL_PX}
+        y1={0}
+        x2={i * CELL_PX}
+        y2={rows * CELL_PX}
+        stroke="var(--text-secondary-dark)"
+        strokeOpacity={gridOpacity}
+        strokeWidth={1}
+      />
+    ))}
+    {Array.from({ length: rows + 1 }).map((_, j) => (
+      <line
+        key={`h-${j}`}
+        x1={0}
+        y1={j * CELL_PX}
+        x2={cols * CELL_PX}
+        y2={j * CELL_PX}
+        stroke="var(--text-secondary-dark)"
+        strokeOpacity={gridOpacity}
+        strokeWidth={1}
+      />
+    ))}
+  </>
+);
+
+export const BattlemapVisionAndFog: React.FC<{
+  cols: number;
+  rows: number;
+  gridFeet: number;
+  visibleCells: Set<string> | null;
+  dimCells: Set<string> | null;
+  fogSet: Set<string>;
+  playerView: boolean;
+  mapLights: readonly MapLight[] | undefined;
+  selectBox: { x0: number; y0: number; x1: number; y1: number; add: boolean } | null;
+  activePings: readonly ActivePing[];
+}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings }) => (
+  <>
+    {/* Dynamic Vision Line-of-Sight Darkness */}
+    {visibleCells &&
+      Array.from({ length: rows }).map((_, y) =>
+        Array.from({ length: cols }).map((__, x) => {
+          const key = `${x},${y}`;
+          if (fogSet.has(key)) return null;
+          if (visibleCells.has(key)) {
+            if (!dimCells?.has(key)) return null;
+            return (
+              <rect
+                key={`dim-${key}`}
+                x={x * CELL_PX}
+                y={y * CELL_PX}
+                width={CELL_PX}
+                height={CELL_PX}
+                className={`no-pointer battlemap__dim${playerView ? ' battlemap__dim--player' : ''}`}
+              />
+            );
+          }
+          return (
+            <rect
+              key={`los-${key}`}
+              x={x * CELL_PX}
+              y={y * CELL_PX}
+              width={CELL_PX}
+              height={CELL_PX}
+              className={`no-pointer battlemap__dark${playerView ? ' battlemap__dark--player' : ''}`}
+            />
+          );
+        })
+      )}
+
+    {/* Fog of War overlay */}
+    {Array.from(fogSet).map((key) => {
+      const [fxRaw, fyRaw] = key.split(',');
+      const fx = Number.parseInt(fxRaw ?? '', 10);
+      const fy = Number.parseInt(fyRaw ?? '', 10);
+      if (Number.isNaN(fx) || Number.isNaN(fy)) return null;
+      return (
+        <rect
+          key={`fog-${key}`}
+          x={fx * CELL_PX}
+          y={fy * CELL_PX}
+          width={CELL_PX}
+          height={CELL_PX}
+          fill={playerView ? '#05070b' : 'color-mix(in srgb, var(--bg-base-dark) 56%, transparent)'}
+          stroke={playerView ? 'none' : 'color-mix(in srgb, var(--text-secondary-dark) 20%, transparent)'}
+          className="no-pointer"
+        />
+      );
+    })}
+
+    {/* Map lights (DM only: players see the lit cells, not the fixtures) */}
+    {!playerView &&
+      (mapLights ?? []).map((l) => {
+        const cx = (l.x + 0.5) * CELL_PX;
+        const cy = (l.y + 0.5) * CELL_PX;
+        const safeGridFeet = gridFeet > 0 ? gridFeet : 5;
+        return (
+          <g key={l.id} className="no-pointer">
+            {l.dimFeet > 0 && (
+              <circle cx={cx} cy={cy} r={((l.brightFeet + l.dimFeet) / safeGridFeet) * CELL_PX} className="battlemap__map-light-dim" />
+            )}
+            {l.brightFeet > 0 && (
+              <circle cx={cx} cy={cy} r={(l.brightFeet / safeGridFeet) * CELL_PX} className="battlemap__map-light-bright" />
+            )}
+            <circle cx={cx} cy={cy} r={7} className="battlemap__map-light-core">
+              <title>{`Map light ${l.brightFeet}/${l.brightFeet + l.dimFeet} ft`}</title>
+            </circle>
+          </g>
+        );
+      })}
+
+    {/* Drag-select box */}
+    {selectBox && (
+      <rect
+        x={Math.min(selectBox.x0, selectBox.x1) * CELL_PX}
+        y={Math.min(selectBox.y0, selectBox.y1) * CELL_PX}
+        width={(Math.abs(selectBox.x1 - selectBox.x0) + 1) * CELL_PX}
+        height={(Math.abs(selectBox.y1 - selectBox.y0) + 1) * CELL_PX}
+        className="no-pointer battlemap__select-box"
+      />
+    )}
+
+    {/* Live Map Pings */}
+    {activePings.map((ping) => (
+      <g key={ping.id} className="no-pointer">
+        <circle
+          cx={ping.x * CELL_PX + CELL_PX / 2}
+          cy={ping.y * CELL_PX + CELL_PX / 2}
+          r={CELL_PX * 0.55}
+          fill="none"
+          stroke={ping.color}
+          strokeWidth={3}
+        />
+        <circle
+          cx={ping.x * CELL_PX + CELL_PX / 2}
+          cy={ping.y * CELL_PX + CELL_PX / 2}
+          r={CELL_PX * 0.9}
+          fill="none"
+          stroke={ping.color}
+          strokeWidth={1.5}
+          strokeDasharray="4 3"
+          opacity={0.75}
+        />
+      </g>
+    ))}
+  </>
+);

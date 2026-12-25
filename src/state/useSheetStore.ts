@@ -295,6 +295,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     setCombatantInitiative: combat.setCombatantInitiative,
     toggleCombatantCondition: combat.toggleCombatantCondition,
     toggleCombatantEconomy: combat.toggleCombatantEconomy,
+    resolveCombatManeuver: combat.resolveCombatManeuver,
     removeCombatant: combat.removeCombatant,
     dropConcentration: combat.dropConcentration,
     rollConcentrationSave: combat.rollConcentrationSave,

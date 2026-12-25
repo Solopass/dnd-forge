@@ -416,11 +416,14 @@ An activity that puts conditions on its targets can say so in `inflicts`. For a 
 | `endsOnDamage` | `true`: any damage ends it. |
 | `maxSize` | The largest size it works on (`large`). |
 | `concentration` | `true`: it ends with the caster's concentration. |
-| `then` | What a failed repeat save turns it into: `conditions`, and optionally `rounds`, `repeat` and `endsOnDamage`. Needs `repeat`. |
+| `then` | What a failed repeat save turns it into: `conditions`, and optionally `rounds`, `repeat`, `endsOnDamage`, and `permanentOnExpire` (`true`: becomes permanent/indefinite when duration expires naturally, like Flesh to Stone). Needs `repeat`. |
 | `tally` | With `then`: how many passed or failed repeat saves settle it (Flesh to Stone: 3). |
 | `by5` | What a save failed by 5 or more adds: `conditions`, and optionally `rounds` and `endsOnDamage`. |
+| `turnDamage` | Repeating damage rolled at the start or end of each of the target's turns: `{ "dice": "1d10", "type": "fire", "when": "start" }`. Uses resistances, temp HP, concentration checks, and death saves at 0 HP. |
 
-`affects` says whom an activity works on: `{ "only": ["humanoid"] }` or `{ "not": ["undead", "elf"] }`, with the SRD creature types (and `elf`). On a `save` it covers the whole activity, on an `attack` only the conditions of the hit. It is read from the usual wording when left out ("one humanoid", "other than an undead"). A monster's own type goes in `monsterMeta.creatureType` (`"undead"`, `"humanoid (elf)"`).
+`affects` says whom an activity works on or modifies its save mode: `{ "only": ["humanoid"] }`, `{ "not": ["undead", "elf"] }`, `{ "disadvantage": ["construct"] }`, or `{ "advantage": ["fey"] }`, with the SRD creature types (and `elf`). On a `save` it covers the whole activity, on an `attack` only the conditions of the hit. It is read from the usual wording when left out ("one humanoid", "other than an undead"). A monster's own type goes in `monsterMeta.creatureType` (`"undead"`, `"humanoid (elf)"`).
+
+`multiattack` lets a monster's `Multiattack` action declare structured attack sequences directly: `{ "steps": [{ "actionName": "Bite", "count": 1 }, { "actionName": "Claw", "count": 2 }] }`, or `{ "options": [[...], [...]] }` when the DM chooses between combinations. Without it, the app parses the usual SRD wording automatically and never triggers recharge actions.
 
 A monster's `monsterMeta.conditionImmunities` (`["charmed", "poisoned"]`) keeps those conditions off it. An `inflicts` that names no known condition is removed with a note. Weapons on a character sheet never put conditions on by themselves: their masteries are the player's choice.
 

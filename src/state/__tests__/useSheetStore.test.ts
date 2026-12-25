@@ -227,6 +227,7 @@ describe('useSheetStore characterization', () => {
         "readyCombatantAction",
         "redo",
         "refreshSheetItems",
+        "releaseGrapple",
         "removeCampaignPackLink",
         "removeCombatant",
         "removeCompanion",

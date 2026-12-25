@@ -1666,6 +1666,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounterRef, encounter, rawChar.id, resolvedSheet.speed.final, toggleCombatantCondition, appendLog, core]
   );
 
+  const releaseGrapple = useCallback(
+    (grapplerId: string, captiveId?: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const grappler = currentEnc.combatants.find((c) => c.id === grapplerId);
+      const rel = releaseGrapplesHeldBy(currentEnc.combatants, grapplerId, captiveId);
+      if (rel.releasedNames.length === 0) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: releaseGrapplesHeldBy(prev.combatants, grapplerId, captiveId).combatants,
+      }));
+      appendLog(`${grappler?.name ?? 'Grappler'} released ${rel.releasedNames.join(', ')}.`, 'info');
+    },
+    [encounterRef, encounter, persistEncounter, appendLog]
+  );
+
   return {
     startCombat,
     addMonsterToEncounter,
@@ -1679,6 +1694,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     resolveCombatManeuver,
     resolveOpportunityAttack,
     escapeCombatantGrapple,
+    releaseGrapple,
     standUpCombatant,
     setCombatantElevation,
     clearCombatantCurse,

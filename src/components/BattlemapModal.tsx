@@ -109,6 +109,7 @@ interface BattlemapModalProps {
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
   onClearTokenCurse?: (combatantId: string) => void;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
+  onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
   onStandUpCombatant?: (combatantId?: string) => void;
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
   pendingSentinelPrompt?: {
@@ -184,6 +185,7 @@ export function BattlemapModal({
   onSetTokenElevation,
   onClearTokenCurse,
   onEscapeGrapple,
+  onReleaseGrapple,
   onResolveOpportunityAttack,
   onStandUpCombatant,
   pendingSentinelPrompt,
@@ -1040,9 +1042,18 @@ export function BattlemapModal({
               }}
             >
               <title>
-                {hideNumeric
-                  ? `${node.name} • ${getQualitativeHealthLabel(node.hp.current, node.hp.max)}`
-                  : `${node.name} (${(node.size ?? 'medium').toUpperCase()}) • HP ${node.hp.current}/${node.hp.max} • AC ${node.ac}`}
+                {(() => {
+                  const rawSpeed =
+                    node.speedFeet ??
+                    (node.id === ownedCharacterId || node.characterId === ownedCharacterId
+                      ? activeCharSpeedFeet
+                      : 30);
+                  const effSpeed = effectiveSpeedFeet(node, rawSpeed, encounter.activeEffects);
+                  const speedLabel = effSpeed < rawSpeed ? `Speed ${effSpeed}/${rawSpeed} ft` : `Speed ${effSpeed} ft`;
+                  return hideNumeric
+                    ? `${node.name} • ${getQualitativeHealthLabel(node.hp.current, node.hp.max)} • ${speedLabel}`
+                    : `${node.name} (${(node.size ?? 'medium').toUpperCase()}) • HP ${node.hp.current}/${node.hp.max} • AC ${node.ac} • ${speedLabel}`;
+                })()}
               </title>
               {aoeHitSet.has(node.id) && (
                 <circle
@@ -1663,26 +1674,46 @@ export function BattlemapModal({
           </div>
         )}
 
-        {selectedTokenId &&
-          encounter.combatants.some((c) => c.grappledById === selectedTokenId && c.hp.current > 0) && (
+        {selectedTokenId && (() => {
+          const captives = encounter.combatants.filter(
+            (c) => c.grappledById === selectedTokenId && c.hp.current > 0
+          );
+          if (captives.length === 0) return null;
+          return (
             <div className="subpanel forge-row-between wrap gap-2">
               <span className="badge">
                 {releaseBeforeMoveId === selectedTokenId
                   ? 'Next move releases grapple (full speed)'
                   : 'Next move drags grappled target (half speed — or Alt-drag to release)'}
               </span>
-              <button
-                type="button"
-                className={`btn btn-sm ${releaseBeforeMoveId === selectedTokenId ? 'btn-primary' : ''}`}
-                aria-pressed={releaseBeforeMoveId === selectedTokenId}
-                onClick={() =>
-                  setReleaseBeforeMoveId((prev) => (prev === selectedTokenId ? null : selectedTokenId))
-                }
-              >
-                {releaseBeforeMoveId === selectedTokenId ? 'Cancel Release' : 'Release Before Move'}
-              </button>
+              <div className="forge-row wrap gap-2">
+                {onReleaseGrapple &&
+                  !playerView &&
+                  captives.map((captive) => (
+                    <button
+                      key={captive.id}
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onReleaseGrapple(selectedTokenId, captive.id)}
+                      title={`Release grapple on ${captive.name} without moving`}
+                    >
+                      Release {captive.name}
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  className={`btn btn-sm ${releaseBeforeMoveId === selectedTokenId ? 'btn-primary' : ''}`}
+                  aria-pressed={releaseBeforeMoveId === selectedTokenId}
+                  onClick={() =>
+                    setReleaseBeforeMoveId((prev) => (prev === selectedTokenId ? null : selectedTokenId))
+                  }
+                >
+                  {releaseBeforeMoveId === selectedTokenId ? 'Cancel Release' : 'Release Before Move'}
+                </button>
+              </div>
             </div>
-          )}
+          );
+        })()}
 
         {dragPreview &&
           (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) &&

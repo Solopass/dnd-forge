@@ -2,6 +2,7 @@ import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { useCallback, useEffect, useRef } from 'react';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
+import { computeMoveCostFeet } from '../../engine/vtt-aoe';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
 import { computeGrappleDragAlong, buildManeuverActor, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, standUpBlockedReason } from '../../engine/combat-maneuvers';
 import { applySentinelStop, hasSentinelTrait } from '../../engine/opportunity-attack';
@@ -504,8 +505,37 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       if (previewMover && releasedNames.length > 0) {
         appendLog(`${previewMover.name} released ${releasedNames.join(', ')} before moving (full speed).`, 'info');
       }
-      if (previewMover && draggedPreview.draggedNames.length > 0) {
-        appendLog(`${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}.`, 'info');
+      if (previewMover) {
+        const moveCost =
+          previewMover.x !== undefined && previewMover.y !== undefined
+            ? computeMoveCostFeet(
+                { x: previewMover.x, y: previewMover.y },
+                { x: msg.x, y: msg.y },
+                currentEnc.map?.terrainCells ?? [],
+                currentEnc.map?.gridFeet ?? 5
+              )
+            : { costFeet: 0, difficultSquares: 0 };
+        const isDragging = !msg.releaseGrapples && draggedPreview.draggedNames.length > 0;
+        const baseSpeed =
+          effectiveSpeedFeet(previewMover, previewMover.speedFeet, currentEnc.activeEffects) *
+          (previewMover.dashed ? 2 : 1);
+        const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
+        const hitDifficultTerrain = (previewMover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0;
+        const overSpeed = moveCost.costFeet > budget;
+        if (isDragging) {
+          const dtSuffix = hitDifficultTerrain
+            ? ` across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'}`
+            : '';
+          const dragMsg = overSpeed
+            ? `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${moveCost.costFeet} ft cost, exceeds ${budget} ft drag speed).`
+            : `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (grapple: half speed, ${budget} ft budget).`;
+          appendLog(dragMsg, overSpeed ? 'warn' : 'info');
+          if (overSpeed) pushToast(dragMsg, 'warn');
+        } else if (hitDifficultTerrain) {
+          const dtMsg = `${previewMover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${budget} ft speed` : ''}).`;
+          appendLog(dtMsg, overSpeed ? 'warn' : 'info');
+          if (overSpeed) pushToast(dtMsg, 'warn');
+        }
       }
       if (brokenNames.length > 0) {
         appendLog(`Grapple broken (out of reach): ${brokenNames.join(', ')}.`, 'info');

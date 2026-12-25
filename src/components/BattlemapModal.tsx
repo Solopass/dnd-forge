@@ -1,27 +1,25 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
-import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
 import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
 import { computeDragMovementAndOa, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
-import { EyeIcon } from './Icons';
 import type { ResolvedActivity } from '../types/character';
 import {
-  AMBIENT_OPTIONS,
   CELL_PX,
   EMPTY_TERRAIN,
   getInitials,
   getTokenColor,
   LIGHT_BRUSHES,
   MENU_TOOL_LABELS,
-  MIN_ZOOM,
   SKETCH_COLORS,
   type DraftAoE,
   type MapMode,
 } from './battlemap/battlemapUtils';
 import { SelectedTokenBar } from './battlemap/SelectedTokenBar';
 import { BattlemapActionBar } from './battlemap/ActionBar';
+import { BattlemapToolbar } from './battlemap/BattlemapToolbar';
+import { BattlemapCalibratePanel } from './battlemap/BattlemapCalibratePanel';
 import {
   AmbientLight,
   BattlemapScene,
@@ -30,10 +28,8 @@ import {
   MapSketchStroke,
 } from '../types/combat';
 import { ModalDialog } from './ModalDialog';
-import { ToolsPopover } from './ToolsPopover';
 import { fitZoom } from '../engine/map-fit';
 import { TokenPortrait } from './EntityImage';
-import { pickImage, type UploadKind } from '../lib/image-upload';
 
 interface BattlemapModalProps {
   isOpen: boolean;
@@ -175,8 +171,6 @@ export function BattlemapModal({
   };
   const [showCalibrate, setShowCalibrate] = useState(false);
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
-  const [sceneNameInput, setSceneNameInput] = useState('');
-  const [selectedSceneId, setSelectedSceneId] = useState('');
   const [sketchColor, setSketchColor] = useState<string>(SKETCH_COLORS[0]);
   const [activeStroke, setActiveStroke] = useState<MapSketchStroke | null>(null);
   const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number; origX: number; origY: number } | null>(null);
@@ -603,7 +597,6 @@ export function BattlemapModal({
     lastPaintedCellRef.current = '';
   };
 
-  const handleFileDataUrl = (file: File | undefined, kind: UploadKind, cb: (url: string) => void) => pickImage(file, kind, cb);
 
   const measureFeet =
     measureStart && measureEnd
@@ -1589,408 +1582,62 @@ export function BattlemapModal({
         />
       )}
 
-      <div className="forge-row-between wrap gap-2 battlemap__toolbar">
-        <div className="toolbar-group">
-          {(
-            [
-              ['move', 'Move'],
-              ['target', 'Target'],
-              ['measure', 'Measure'],
-              ['ping', 'Ping'],
-              ['sketch', 'Sketch'],
-            ] as const
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              className={`pill ${mode === m ? 'active' : ''}`}
-              onClick={() => setMode(m)}
-            >
-              {label}
-            </button>
-          ))}
-          {mode === 'sketch' &&
-            SKETCH_COLORS.map((col) => (
-              <button
-                key={col}
-                type="button"
-                aria-label={`Sketch color ${col}`}
-                className="btn btn-sm battlemap__btn"
-                style={{ background: col, border: sketchColor === col ? '2px solid var(--text-primary-dark)' : '1px solid var(--border-subtle-dark)' }}
-                onClick={() => setSketchColor(col)}
-              />
-            ))}
-          {groupSelected && (
-            <>
-              <span className="badge tabular">{selectedSet.size} selected: drag one to move all</span>
-              <button type="button" className="btn btn-sm" onClick={() => setSelectedIds([])}>
-                Clear selection
-              </button>
-            </>
-          )}
-        </div>
-
-        <div className="toolbar-group">
-          <button
-            type="button"
-            className="btn"
-            onClick={() => changeZoom((z) => Math.max(MIN_ZOOM, Number((z - 0.25).toFixed(2))))}
-          >
-            Zoom -
-          </button>
-          <span className="badge tabular">{Math.round(zoom * 100)}%</span>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => changeZoom((z) => Math.min(2, Number((z + 0.25).toFixed(2))))}
-          >
-            Zoom +
-          </button>
-          <button
-            type="button"
-            className="btn"
-            title="Size the whole grid to the visible map area"
-            onClick={() => fitToArea(true)}
-          >
-            Fit
-          </button>
-          <ToolsPopover
-            label={activeMapToolLabel ? `Map tools: ${activeMapToolLabel}` : dmTools && playerView ? 'Map tools (player view)' : 'Map tools'}
-            active={Boolean(activeMapToolLabel)}
-          >
-            <div className="tools-popover__heading">Templates</div>
-            <div className="tools-popover__row">
-              <select
-                aria-label="AoE template tool"
-                className="forge-input battlemap__input"
-                value={mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube' ? mode : ''}
-                onChange={(e) => {
-                  const v = e.target.value as MapMode | '';
-                  if (v) setMode(v);
-                }}
-              >
-                <option value="">AoE Template...</option>
-                <option value="sphere">Sphere 20ft</option>
-                <option value="cone">Cone 15ft</option>
-                <option value="line">Line 30ft</option>
-                <option value="cube">Cube 20ft</option>
-              </select>
-              {templates.length > 0 && (
-                <button type="button" className="btn" onClick={onClearTemplates}>
-                  Clear AoE ({templates.length})
-                </button>
-              )}
-              {sketches.length > 0 && (
-                <button type="button" className="btn" onClick={onClearSketches}>
-                  Clear Sketch ({sketches.length})
-                </button>
-              )}
-            </div>
-            {dmTools && (
-              <>
-                <div className="tools-popover__heading">Fog and terrain</div>
-                <div className="tools-popover__row">
-                  <select
-                    aria-label="Fog and terrain brush"
-                    className="forge-input battlemap__input"
-                    value={
-                      mode === 'fog_paint' ||
-                      mode === 'fog_reveal' ||
-                      mode === 'wall' ||
-                      mode === 'difficult' ||
-                      mode === 'door' ||
-                      mode === 'erase_terrain'
-                        ? mode
-                        : ''
-                    }
-                    onChange={(e) => {
-                      const v = e.target.value as MapMode | '';
-                      if (v) setMode(v);
-                    }}
-                  >
-                    <option value="">Fog / Terrain...</option>
-                    <option value="fog_paint">Fog Paint</option>
-                    <option value="fog_reveal">Fog Reveal</option>
-                    <option value="wall">Wall</option>
-                    <option value="door">Door (Toggleable)</option>
-                    <option value="difficult">Difficult Terrain</option>
-                    <option value="erase_terrain">Erase Terrain</option>
-                  </select>
-                  <button type="button" className="btn" onClick={onFillAllFog}>Fog All</button>
-                  {fogCells.length > 0 && (
-                    <button type="button" className="btn" onClick={onClearAllFog}>
-                      Clear Fog ({fogCells.length})
-                    </button>
-                  )}
-                  {terrainCells.length > 0 && (
-                    <button type="button" className="btn" onClick={onClearTerrain}>
-                      Clear Terrain ({terrainCells.length})
-                    </button>
-                  )}
-                </div>
-                <div className="tools-popover__heading">Players and vision</div>
-                <div className="tools-popover__row">
-                  <button
-                    type="button"
-                    className={`pill ${playerView ? 'active' : ''}`}
-                    aria-pressed={playerView}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                    onClick={onTogglePlayerView}
-                  >
-                    <EyeIcon size={13} />
-                    Preview as player {playerView ? 'ON' : 'OFF'}
-                  </button>
-                  {onOpenPopOutPlayer && (
-                    <button type="button" className="btn" onClick={onOpenPopOutPlayer}>
-                      Pop-Out Screen
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={`pill ${dynamicVision ? 'active' : ''}`}
-                    aria-pressed={dynamicVision}
-                    onClick={() => onUpdateMapSettings({ dynamicVision: !dynamicVision })}
-                  >
-                    Vision {dynamicVision ? 'ON' : 'OFF'}
-                  </button>
-                  {dynamicVision && (
-                    <button
-                      type="button"
-                      className={`pill ${autoRevealFog ? 'active' : ''}`}
-                      aria-pressed={autoRevealFog}
-                      onClick={() => onUpdateMapSettings({ autoRevealFog: !autoRevealFog })}
-                    >
-                      Auto-Reveal {autoRevealFog ? 'ON' : 'OFF'}
-                    </button>
-                  )}
-                </div>
-                {dynamicVision && !playerView && (
-                  <div className="tools-popover__row">
-                    <select
-                      aria-label="Ambient light"
-                      className="forge-input battlemap__input"
-                      value={ambientLight}
-                      onChange={(e) => onUpdateMapSettings({ ambientLight: e.target.value as AmbientLight })}
-                    >
-                      {AMBIENT_OPTIONS.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                    {onToggleMapLight && (
-                      <select
-                        aria-label="Map light brush"
-                        className="forge-input battlemap__input"
-                        value={mode === 'light' ? lightBrushId : ''}
-                        onChange={(e) => {
-                          const v = LIGHT_BRUSHES.find((b) => b.id === e.target.value);
-                          if (!v) return;
-                          setLightBrushId(v.id);
-                          setMode('light');
-                        }}
-                      >
-                        <option value="">Light brush...</option>
-                        {LIGHT_BRUSHES.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {(mapLights?.length ?? 0) > 0 && onClearMapLights && (
-                      <button type="button" className="btn" onClick={onClearMapLights}>
-                        Clear Lights ({mapLights?.length})
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div className="tools-popover__heading">Map</div>
-                <div className="tools-popover__row">
-                  <button
-                    type="button"
-                    className={`btn ${showCalibrate ? 'btn-primary' : ''}`}
-                    aria-pressed={showCalibrate}
-                    onClick={() => setShowCalibrate((v) => !v)}
-                  >
-                    Map, Scenes &amp; Grid
-                  </button>
-                </div>
-              </>
-            )}
-          </ToolsPopover>
-        </div>
-      </div>
+      <BattlemapToolbar
+        mode={mode}
+        setMode={setMode}
+        sketchColor={sketchColor}
+        setSketchColor={setSketchColor}
+        groupSelected={groupSelected}
+        selectedCount={selectedSet.size}
+        clearSelection={() => setSelectedIds([])}
+        zoom={zoom}
+        changeZoom={changeZoom}
+        fitToArea={fitToArea}
+        activeMapToolLabel={activeMapToolLabel}
+        dmTools={dmTools}
+        playerView={playerView}
+        templates={templates}
+        sketches={sketches}
+        fogCells={fogCells}
+        terrainCells={terrainCells}
+        dynamicVision={dynamicVision}
+        autoRevealFog={autoRevealFog}
+        ambientLight={ambientLight}
+        lightBrushId={lightBrushId}
+        setLightBrushId={setLightBrushId}
+        mapLights={mapLights}
+        showCalibrate={showCalibrate}
+        setShowCalibrate={setShowCalibrate}
+        onClearTemplates={onClearTemplates}
+        onClearSketches={onClearSketches}
+        onFillAllFog={onFillAllFog}
+        onClearAllFog={onClearAllFog}
+        onClearTerrain={onClearTerrain}
+        onTogglePlayerView={onTogglePlayerView}
+        onOpenPopOutPlayer={onOpenPopOutPlayer}
+        onUpdateMapSettings={onUpdateMapSettings}
+        onToggleMapLight={onToggleMapLight}
+        onClearMapLights={onClearMapLights}
+      />
 
       {showCalibrate && (
-        <div className="subpanel forge-stack battlemap__subpanel">
-      <div className="forge-row-between wrap gap-2">
-            <div className="forge-row wrap">
-              <select
-                aria-label="Load preset battlemap"
-                className="forge-input battlemap__input"
-                value=""
-                onChange={(e) => {
-                  const preset = BUILTIN_MAP_PRESETS.find((p) => p.id === e.target.value);
-                  if (preset) onSetMapImage(preset.dataUrl);
-                }}
-              >
-                <option value="">Preset Maps...</option>
-                {BUILTIN_MAP_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-              <label className="btn clickable">
-                Upload Map
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="is-hidden"
-                  onChange={(e) => {
-                    handleFileDataUrl(e.target.files?.[0], 'map', (url) => onSetMapImage(url));
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-              {encounter.map?.imageDataUrl && (
-                <button type="button" className="btn" onClick={() => onSetMapImage(undefined)}>
-                  Clear Map
-                </button>
-              )}
-            </div>
-            {onSaveScene && (
-              <div className="forge-row wrap">
-                <input
-                  type="text"
-                  className="input battlemap__input-2"
-                  placeholder="Scene name..."
-                  value={sceneNameInput}
-                  onChange={(e) => setSceneNameInput(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    onSaveScene(sceneNameInput || encounter.name || 'Saved Scene');
-                    setSceneNameInput('');
-                  }}
-                >
-                  Save Scene
-                </button>
-                {scenes.length > 0 && (
-                  <>
-                    <select
-                      className="select"
-                      aria-label="Select battlemap scene"
-                      value={selectedSceneId}
-                      onChange={(e) => setSelectedSceneId(e.target.value)}
-                    >
-                      <option value="">Scenes ({scenes.length})...</option>
-                      {scenes.map((sc) => (
-                        <option key={sc.id} value={sc.id}>
-                          {sc.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={!selectedSceneId}
-                      onClick={() => selectedSceneId && onLoadScene?.(selectedSceneId)}
-                    >
-                      Load Scene
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      disabled={!selectedSceneId}
-                      onClick={() => {
-                        if (selectedSceneId) {
-                          onDeleteScene?.(selectedSceneId);
-                          setSelectedSceneId('');
-                        }
-                      }}
-                    >
-                      Del Scene
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <BattlemapCalibratePanel
+          encounterName={encounter.name}
+          hasMapImage={Boolean(encounter.map?.imageDataUrl)}
+          scenes={scenes}
+          cols={cols}
+          rows={rows}
+          gridOpacity={gridOpacity}
+          imageScale={imageScale}
+          imageOffsetX={imageOffsetX}
+          imageOffsetY={imageOffsetY}
+          onSetMapImage={onSetMapImage}
+          onUpdateMapSettings={onUpdateMapSettings}
+          onSaveScene={onSaveScene}
+          onLoadScene={onLoadScene}
+          onDeleteScene={onDeleteScene}
+        />
       )}
-
-        {showCalibrate && (
-          <div className="subpanel forge-row battlemap__subpanel-3">
-            <label className="forge-row">
-              <span className="muted-label">Cols</span>
-              <input
-                type="number"
-                className="input input-compact battlemap__input-3"
-                min={8}
-                max={40}
-                value={cols}
-                onChange={(e) =>
-                  onUpdateMapSettings({ cols: Math.max(8, Math.min(40, Number.parseInt(e.target.value, 10) || 20)) })
-                }
-              />
-            </label>
-            <label className="forge-row">
-              <span className="muted-label">Rows</span>
-              <input
-                type="number"
-                className="input input-compact battlemap__input-3"
-                min={6}
-                max={30}
-                value={rows}
-                onChange={(e) =>
-                  onUpdateMapSettings({ rows: Math.max(6, Math.min(30, Number.parseInt(e.target.value, 10) || 12)) })
-                }
-              />
-            </label>
-            <label className="forge-row">
-              <span className="muted-label">Grid Opacity</span>
-              <input
-                type="range"
-                min={0}
-                max={0.8}
-                step={0.05}
-                value={gridOpacity}
-                onChange={(e) => onUpdateMapSettings({ gridOpacity: Number.parseFloat(e.target.value) })}
-              />
-            </label>
-            <label className="forge-row">
-              <span className="muted-label">BG Scale</span>
-              <input
-                type="range"
-                min={0.5}
-                max={2}
-                step={0.05}
-                value={imageScale}
-                onChange={(e) => onUpdateMapSettings({ imageScale: Number.parseFloat(e.target.value) })}
-              />
-            </label>
-            <label className="forge-row">
-              <span className="muted-label">Offset X</span>
-              <input
-                type="number"
-                className="input input-compact battlemap__input-3"
-                value={imageOffsetX}
-                onChange={(e) => onUpdateMapSettings({ imageOffsetX: Number.parseInt(e.target.value, 10) || 0 })}
-              />
-            </label>
-            <label className="forge-row">
-              <span className="muted-label">Offset Y</span>
-              <input
-                type="number"
-                className="input input-compact battlemap__input-3"
-                value={imageOffsetY}
-                onChange={(e) => onUpdateMapSettings({ imageOffsetY: Number.parseInt(e.target.value, 10) || 0 })}
-              />
-            </label>
-          </div>
-        )}
 
         {svgGrid}
       </div>

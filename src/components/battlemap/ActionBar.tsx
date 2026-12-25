@@ -1,4 +1,4 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { ResolvedActivity } from '../../types/character';
 import type { CombatantNode } from '../../types/combat';
 import type { ManeuverKind } from '../../engine/combat-maneuvers';
@@ -60,6 +60,10 @@ export function BattlemapActionBar({
   onAddTemplate,
   onSetTargets,
 }: BattlemapActionBarProps) {
+  const [readyOpen, setReadyOpen] = useState(false);
+  const [readyTrigger, setReadyTrigger] = useState('When an enemy moves or acts');
+  const [readyDescription, setReadyDescription] = useState('Readied attack or spell');
+
   return (
     <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
       {showActionPicker && (
@@ -181,20 +185,8 @@ export function BattlemapActionBar({
             <button
               type="button"
               className={`pill ${(!playerView || selectedToken?.id === ownedCharacterId) && selectedToken?.readiedAction ? 'active' : ''}`}
-              onClick={() => {
-                const actorId = selectedToken && !playerView ? selectedToken.id : ownedCharacterId;
-                const trigger =
-                  typeof window !== 'undefined' && typeof window.prompt === 'function'
-                    ? window.prompt('Ready trigger (e.g. "When an enemy moves within reach"):', 'When an enemy moves or acts')
-                    : 'When an enemy moves or acts';
-                if (trigger === null) return;
-                const description =
-                  typeof window !== 'undefined' && typeof window.prompt === 'function'
-                    ? window.prompt('Readied action (e.g. "Longsword attack" or "Cast Fire Bolt"):', 'Readied attack or spell')
-                    : 'Readied attack or spell';
-                if (description === null) return;
-                onReadyCombatantAction(actorId, trigger.trim() || undefined, description.trim() || undefined);
-              }}
+              aria-expanded={readyOpen}
+              onClick={() => setReadyOpen((prev) => !prev)}
               title="Take the Ready action (prepares a Reaction until start of next turn)"
             >
               Ready
@@ -277,6 +269,45 @@ export function BattlemapActionBar({
           )}
           {playerView && tokenLightSelect}
         </div>
+      )}
+      {readyOpen && onReadyCombatantAction && (
+        <form
+          className="forge-row wrap gap-2"
+          aria-label="Ready action details"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const actorId = selectedToken && !playerView ? selectedToken.id : ownedCharacterId;
+            onReadyCombatantAction(
+              actorId,
+              readyTrigger.trim() || undefined,
+              readyDescription.trim() || undefined
+            );
+            setReadyOpen(false);
+          }}
+        >
+          <input
+            type="text"
+            className="input input-compact"
+            aria-label="Ready trigger"
+            placeholder='Trigger (e.g. "When an enemy moves within reach")'
+            value={readyTrigger}
+            onChange={(e) => setReadyTrigger(e.target.value)}
+          />
+          <input
+            type="text"
+            className="input input-compact"
+            aria-label="Readied action"
+            placeholder='Action (e.g. "Longsword attack" or "Cast Fire Bolt")'
+            value={readyDescription}
+            onChange={(e) => setReadyDescription(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary">
+            Confirm Ready
+          </button>
+          <button type="button" className="btn" onClick={() => setReadyOpen(false)}>
+            Cancel
+          </button>
+        </form>
       )}
       {draftAoE && (
         <div className="forge-row wrap gap-2">

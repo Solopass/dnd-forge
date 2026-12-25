@@ -70,6 +70,20 @@ export interface CombatantNode {
   lightDimFeet?: number;
   speedFeet?: number;
   dashed?: boolean;
+  /** Took the Disengage action: movement does not provoke opportunity attacks (except from Sentinel) until start of next turn. */
+  disengaged?: boolean;
+  /** Took the Dodge action: attackers have disadvantage until start of next turn. */
+  dodging?: boolean;
+  /** Has the Sentinel feat/trait: opportunity attacks ignore Disengage. */
+  hasSentinel?: boolean;
+  /** Explicit ID of the combatant currently grappling this token. */
+  grappledById?: string;
+  /** Helped by an ally: the next attack against this target has advantage. */
+  helped?: boolean;
+  /** Readied action prepared with the Ready action; cleared at start of next turn. */
+  readiedAction?: { trigger: string; description: string };
+  /** Height above the battlemap grid in feet (flying / levitating / climbing). */
+  elevationFeet?: number;
   x?: number;
   y?: number;
   tokenColor?: string;

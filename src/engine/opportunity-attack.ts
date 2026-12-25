@@ -22,9 +22,16 @@ export function canTakeReaction(node: CombatantNode): boolean {
   return !node.conditions.some((c) => CANNOT_REACT_CONDITIONS.has(c.trim().toLowerCase()));
 }
 
+/** True when a combatant has the Sentinel feat or trait (ignores Disengage on opportunity attacks). */
+export function hasSentinelTrait(node: CombatantNode): boolean {
+  if (node.hasSentinel) return true;
+  return (node.monsterMeta?.traits ?? []).some((t) => /\bsentinel\b/i.test(t));
+}
+
 /**
  * Returns every hostile combatant whose melee reach the moving token is leaving
  * (starting within reach and ending outside reach) while able to take a reaction.
+ * Disengaging suppresses opportunity attacks unless the attacker has Sentinel.
  */
 export function detectOpportunityAttacks(
   mover: CombatantNode,
@@ -43,6 +50,7 @@ export function detectOpportunityAttacks(
     if (other.hidden) continue;
     if (other.x === undefined || other.y === undefined) continue;
     if (!canTakeReaction(other)) continue;
+    if (mover.disengaged && !hasSentinelTrait(other)) continue;
 
     const reach = reachFor(other);
     const startDist = measureGridDistanceFeet(

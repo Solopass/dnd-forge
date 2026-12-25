@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import type { ManeuverKind } from '../../engine/combat-maneuvers';
+import { isHealingBlocked } from '../../engine/curses-and-diseases';
 import type { CombatantNode } from '../../types/combat';
 
 interface SelectedTokenBarProps {
@@ -14,6 +15,8 @@ interface SelectedTokenBarProps {
   onInspectToken?: (combatantId: string) => void;
   onSetTokenPortrait?: (combatantId: string, dataUrl: string | undefined) => void;
   onSetTokenVision?: (combatantId: string, feet: number) => void;
+  onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onClearTokenCurse?: (combatantId: string) => void;
 }
 
 export function SelectedTokenBar({
@@ -27,6 +30,8 @@ export function SelectedTokenBar({
   onInspectToken,
   onSetTokenPortrait,
   onSetTokenVision,
+  onSetTokenElevation,
+  onClearTokenCurse,
 }: SelectedTokenBarProps) {
   if (!selectedToken) {
     return (
@@ -135,10 +140,36 @@ export function SelectedTokenBar({
             Clear Portrait
           </button>
         )}
+        {onClearTokenCurse && isHealingBlocked(selectedToken.conditions) && (
+          <button
+            type="button"
+            className="pill active"
+            onClick={() => onClearTokenCurse(selectedToken.id)}
+            title="Clear active curse or healing block (e.g. Remove Curse / Lesser Restoration)"
+          >
+            Clear Curse
+          </button>
+        )}
         <div className="forge-row battlemap__vision-group" role="group" aria-label="Vision">
           <span className="muted-label">Vision</span>
           {tokenLightSelect}
           {tokenDarkvisionField}
+          {onSetTokenElevation && (
+            <label className="forge-row">
+              <span className="muted-label">Elev (ft)</span>
+              <input
+                type="number"
+                className="input input-compact battlemap__input-3"
+                min={0}
+                max={1000}
+                step={5}
+                value={selectedToken.elevationFeet ?? 0}
+                onChange={(e) =>
+                  onSetTokenElevation(selectedToken.id, Number.parseInt(e.target.value, 10) || 0)
+                }
+              />
+            </label>
+          )}
           <label className="forge-row">
             <span className="muted-label">Vision (ft)</span>
             <input

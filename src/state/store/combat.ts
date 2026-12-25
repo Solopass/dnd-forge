@@ -9,7 +9,7 @@ import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
 import { addDeathFailures, applyHpDelta, applyMaxHpReduction, deathFailureLine, deathFailuresFrom, drainAmountForRule, effectiveMaxHp, needsDeathSave, parseMaxHpReduction, shapeLine, type HpChange } from '../../engine/hp-change';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
-import { buildManeuverActor, resolveGrappleOrShove, type ManeuverKind } from '../../engine/combat-maneuvers';
+import { buildManeuverActor, computeShovePushDestination, isDodgeActive, isFlanking, releaseGrapplesHeldBy, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverKind } from '../../engine/combat-maneuvers';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
 import { rollCardFromResult } from '../../engine/game-log';
@@ -247,10 +247,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         syncSavedPcFromCombatant(combatantId, (prevChar) => ({ ...prevChar, ...applyHpDelta(prevChar, delta).sheet }));
       }
       if (after.sheet.hp.current !== node.hp.current || after.sheet.hp.temp !== node.hp.temp) {
-        persistEncounter((prev) => ({
-          ...prev,
-          combatants: prev.combatants.map((c) => (c.id === combatantId ? { ...c, hp: { ...c.hp, current: after.sheet.hp.current, temp: after.sheet.hp.temp } } : c)),
-        }));
+        persistEncounter((prev) => {
+          let nextCombatants = prev.combatants.map((c) =>
+            c.id === combatantId
+              ? { ...c, hp: { ...c.hp, current: after.sheet.hp.current, temp: after.sheet.hp.temp } }
+              : c
+          );
+          if (after.sheet.hp.current <= 0) {
+            const rel = releaseGrapplesHeldBy(nextCombatants, combatantId);
+            nextCombatants = rel.combatants;
+          }
+          return { ...prev, combatants: nextCombatants };
+        });
       }
       if (delta < 0 && node.kind === 'pc') {
         askConcentration({ targetId: combatantId, targetName: node.name, concentrationDc: Math.max(10, Math.floor(-delta / 2)), nextHp: after.sheet.hp.current }, node, 'public');
@@ -318,6 +326,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             };
           }),
         };
+        if (breaksConc) {
+          const rel = releaseGrapplesHeldBy(updated.combatants, combatantId);
+          if (rel.releasedNames.length > 0) {
+            updated = { ...updated, combatants: rel.combatants };
+          }
+        }
         if (
           breaksConc &&
           updated.activeEffects.some((e) => e.sourceCombatantId === combatantId && e.isConcentration)
@@ -876,7 +890,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         const critCause = critCondition(state, within5);
         const onTarget = causesOf(attackedConditionSources(state, within5));
         const shot = beside && placed && isRangedAttack(activity, measureGridDistanceFeet(attackerNode, t, gridFeet)) ? [`enemy within 5 ft (${beside.name})`] : [];
-        const extra: ModeCauses = { ...onTarget, disadvantage: [...onTarget.disadvantage, ...(disReason ? [disReason] : []), ...shot] };
+        const dodgeDis = isDodgeActive(t, state) ? ['Dodging'] : [];
+        const helpAdv = t.helped ? ['Help'] : [];
+        const flanked = Boolean(
+          houseRules.flankingRule !== 'off' &&
+          attackerNode &&
+          isFlanking(attackerNode, t, curEnc.combatants)
+        );
+        const flankAdv = houseRules.flankingRule === 'advantage' && flanked ? ['Flanking'] : [];
+        const flankBonusExpr = houseRules.flankingRule === 'plus2' && flanked
+          ? (opts?.extraAttackBonusExpr ? `${opts.extraAttackBonusExpr}+2` : '+2')
+          : (opts?.extraAttackBonusExpr ?? '');
+        const extra: ModeCauses = {
+          advantage: [...onTarget.advantage, ...helpAdv, ...flankAdv],
+          disadvantage: [...onTarget.disadvantage, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis],
+        };
         // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
         const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
         // the target's conditions, cover and long range are further causes: any advantage plus any disadvantage is a normal roll
@@ -890,7 +918,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           weaponMastery,
           attackerAbilityMod,
           houseRules.critRule,
-          opts?.extraAttackBonusExpr ?? '',
+          flankBonusExpr,
           opts?.critThreshold ?? 20,
           defensesOf(t),
           activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined,
@@ -951,18 +979,24 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         }
       }
 
+      const helpedTargetIds = new Set(inRangeTargets.filter((t) => t.helped).map((t) => t.id));
+      const revealAttackerId = attackerNode?.hidden ? attackerNode.id : undefined;
       let nextEnc = curEnc;
-      if (hpUpdates.size > 0 || proneTargets.size > 0) {
+      if (hpUpdates.size > 0 || proneTargets.size > 0 || helpedTargetIds.size > 0 || revealAttackerId) {
         const applyHpAndProne = (prev: CombatEncounterState): CombatEncounterState => ({
           ...prev,
           combatants: prev.combatants.map((c) => {
             const hpUpd = hpUpdates.get(c.id);
             const addProne = proneTargets.has(c.id) && !c.conditions.includes('Prone');
-            if (hpUpd === undefined && !addProne) return c;
+            const clearHelp = helpedTargetIds.has(c.id) && Boolean(c.helped);
+            const reveal = revealAttackerId === c.id && Boolean(c.hidden);
+            if (hpUpd === undefined && !addProne && !clearHelp && !reveal) return c;
             return {
               ...c,
               hp: hpUpd !== undefined ? { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } : c.hp,
               conditions: addProne ? [...c.conditions, 'Prone'] : c.conditions,
+              ...(clearHelp ? { helped: false } : {}),
+              ...(reveal ? { hidden: false } : {}),
             };
           }),
         });
@@ -1340,13 +1374,157 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       );
       appendLog(result.summary, result.allowed ? (result.succeeded ? 'roll' : 'info') : 'warn');
       core.pushToast(result.summary, result.allowed ? (result.succeeded ? 'info' : 'info') : 'warn');
-      if (result.allowed && result.succeeded && result.conditionToApply) {
-        if (!target.conditions.includes(result.conditionToApply)) {
+      if (result.allowed && result.succeeded) {
+        if (result.conditionToApply && !target.conditions.includes(result.conditionToApply)) {
           toggleCombatantCondition(target.id, result.conditionToApply);
+        }
+        if (kind === 'grapple') {
+          persistEncounter((prev) => ({
+            ...prev,
+            combatants: prev.combatants.map((c) =>
+              c.id === target.id ? { ...c, grappledById: attacker.id } : c
+            ),
+          }));
+        } else if (kind === 'shove_push') {
+          const dest = computeShovePushDestination(attacker, target);
+          if (dest) {
+            const cols = currentEnc.map?.cols;
+            const rows = currentEnc.map?.rows;
+            const inBounds =
+              dest.x >= 0 &&
+              dest.y >= 0 &&
+              (cols === undefined || dest.x < cols) &&
+              (rows === undefined || dest.y < rows);
+            const blockedByWall = (currentEnc.map?.terrainCells ?? []).some(
+              (cell) => cell.x === dest.x && cell.y === dest.y && cell.kind === 'wall'
+            );
+            const occupied = currentEnc.combatants.some(
+              (c) => c.id !== target.id && c.hp.current > 0 && c.x === dest.x && c.y === dest.y
+            );
+            if (inBounds && !blockedByWall && !occupied) {
+              persistEncounter((prev) => ({
+                ...prev,
+                combatants: prev.combatants.map((c) =>
+                  c.id === target.id ? { ...c, x: dest.x, y: dest.y } : c
+                ),
+              }));
+            }
+          }
         }
       }
     },
-    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, appendLog, core, toggleCombatantCondition]
+    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, persistEncounter, appendLog, core, toggleCombatantCondition]
+  );
+
+  const escapeCombatantGrapple = useCallback(
+    (escapeeId: string, grapplerId?: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const escapee = currentEnc.combatants.find((c) => c.id === escapeeId);
+      if (!escapee) return;
+      if (!escapee.conditions.some((c) => c.trim().toLowerCase() === 'grappled')) {
+        core.pushToast(`${escapee.name} is not Grappled.`, 'warn');
+        return;
+      }
+      const fallbackHostiles = currentEnc.combatants.filter(
+        (c) =>
+          c.id !== escapee.id &&
+          !c.hidden &&
+          c.hp.current > 0 &&
+          (escapee.kind === 'monster' ? c.kind === 'pc' : c.kind === 'monster')
+      );
+      if (escapee.x !== undefined && escapee.y !== undefined) {
+        const gFeet = currentEnc.map?.gridFeet ?? 5;
+        fallbackHostiles.sort((a, b) => {
+          const da = a.x !== undefined && a.y !== undefined ? measureGridDistanceFeet(escapee, a, gFeet) : Number.POSITIVE_INFINITY;
+          const db = b.x !== undefined && b.y !== undefined ? measureGridDistanceFeet(escapee, b, gFeet) : Number.POSITIVE_INFINITY;
+          return da - db;
+        });
+      }
+      const linkedGrappler = escapee.grappledById
+        ? currentEnc.combatants.find((c) => c.id === escapee.grappledById)
+        : undefined;
+      if (linkedGrappler && linkedGrappler.hp.current <= 0) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === escapee.id ? { ...c, grappledById: undefined } : c
+          ),
+        }));
+        const grappledConds = [...new Set(escapee.conditions.filter((cond) => cond.trim().toLowerCase() === 'grappled'))];
+        for (const cond of grappledConds) {
+          toggleCombatantCondition(escapee.id, cond);
+        }
+        const msg = `${escapee.name} is released from ${linkedGrappler.name}'s grapple (grappler is down).`;
+        appendLog(msg, 'info');
+        core.pushToast(msg, 'info');
+        return;
+      }
+      const grappler =
+        (linkedGrappler && linkedGrappler.hp.current > 0 ? linkedGrappler : undefined) ??
+        (grapplerId && grapplerId !== escapee.id ? currentEnc.combatants.find((c) => c.id === grapplerId) : undefined) ??
+        fallbackHostiles[0];
+      if (!grappler) {
+        core.pushToast('Select a grappler token to contest the escape.', 'warn');
+        return;
+      }
+      const activeSheet = { id: rawChar.id, sheet: resolvedSheet };
+      const result = resolveGrappleEscape(
+        rawChar.ruleset,
+        buildManeuverActor(escapee, activeSheet),
+        buildManeuverActor(grappler, activeSheet),
+        () => Math.floor(Math.random() * 20) + 1
+      );
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === escapee.id
+            ? {
+                ...c,
+                ...(result.escaped ? { grappledById: undefined } : {}),
+                turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+              }
+            : c
+        ),
+      }));
+      if (result.escaped) {
+        const grappledConds = [...new Set(escapee.conditions.filter((cond) => cond.trim().toLowerCase() === 'grappled'))];
+        for (const cond of grappledConds) {
+          toggleCombatantCondition(escapee.id, cond);
+        }
+      }
+      appendLog(result.summary, result.escaped ? 'roll' : 'info');
+      core.pushToast(result.summary, 'info');
+    },
+    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, persistEncounter, toggleCombatantCondition, appendLog, core]
+  );
+
+  const setCombatantElevation = useCallback(
+    (combatantId: string, feet: number) => {
+      if (!Number.isFinite(feet)) return;
+      const clamped = Math.max(0, Math.min(1000, Math.round(feet)));
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === combatantId ? { ...c, elevationFeet: clamped } : c
+        ),
+      }));
+    },
+    [persistEncounter]
+  );
+
+  const clearCombatantCurse = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!target) return;
+      const blockedConds = target.conditions.filter((cond) => isHealingBlocked([cond]));
+      if (blockedConds.length === 0) return;
+      for (const cond of blockedConds) {
+        toggleCombatantCondition(combatantId, cond);
+      }
+      appendLog(`Removed curse/healing block from ${target.name} (${blockedConds.join(', ')}).`, 'info');
+    },
+    [encounterRef, encounter, toggleCombatantCondition, appendLog]
   );
 
   return {
@@ -1360,6 +1538,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     toggleCombatantCondition,
     toggleCombatantEconomy,
     resolveCombatManeuver,
+    escapeCombatantGrapple,
+    setCombatantElevation,
+    clearCombatantCurse,
     removeCombatant,
     dropConcentration,
     rollConcentrationSave,

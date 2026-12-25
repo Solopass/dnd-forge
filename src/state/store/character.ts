@@ -539,7 +539,8 @@ export function useCharacterActions(core: StoreCore) {
       if (
         nextChar.hp.current !== curChar.hp.current ||
         nextChar.hp.temp !== curChar.hp.temp ||
-        nextChar.hp.max !== curChar.hp.max
+        nextChar.hp.max !== curChar.hp.max ||
+        nextChar.hp.maxPenalty !== curChar.hp.maxPenalty
       ) {
         persistEncounter((prev) => ({
           ...prev,

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
-import { buildManeuverActor, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
+import { buildManeuverActor, computeShovePushDestination, isDodgeActive, isFlanking, releaseGrapplesHeldBy, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
+import { measureGridDistanceFeet } from '../vtt-aoe';
 import { detectOpportunityAttacks } from '../opportunity-attack';
 import { resolveTargetSaves } from '../target-combat';
+import { applyRestRecovery } from '../rules-math';
+import { SEED_CHARACTER } from '../../state/seed';
 import type { Activity } from '../../types/compendium';
 import type { CombatantNode } from '../../types/combat';
 
@@ -194,5 +197,95 @@ describe('resolveTargetSaves damageParts', () => {
       { amount: 10, type: 'piercing' },
       { amount: 4, type: 'necrotic' },
     ]);
+  });
+});
+
+describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
+  it('suppresses OA when disengaging unless the attacker has Sentinel', () => {
+    const mover = node({ id: 'pc1', name: 'Rogue', kind: 'pc', x: 2, y: 2, disengaged: true });
+    const orc = node({ id: 'm1', name: 'Orc', kind: 'monster', x: 3, y: 2 });
+    const sentinelGuard = node({ id: 'm2', name: 'Sentinel Guard', kind: 'monster', x: 1, y: 2, hasSentinel: true });
+
+    const triggers = detectOpportunityAttacks(mover, { x: 2, y: 2 }, { x: 2, y: 0 }, [mover, orc, sentinelGuard]);
+    expect(triggers).toEqual([{ attackerId: 'm2', attackerName: 'Sentinel Guard', reachFeet: 5 }]);
+  });
+
+  it('resolves Escape Grapple under 2024 and 2014 rules', () => {
+    const escapee = baseActor({ name: 'Rogue', athleticsBonus: 0, acrobaticsBonus: 6 });
+    const grappler = baseActor({ name: 'Fighter', strMod: 4, profBonus: 3, athleticsBonus: 7 }); // 2024 DC 15
+
+    expect(resolveGrappleEscape('2024', escapee, grappler, () => 9)).toMatchObject({ escaped: true }); // 15 >= 15
+    expect(resolveGrappleEscape('2024', escapee, grappler, () => 8)).toMatchObject({ escaped: false }); // 14 < 15
+
+    const rolls = [10, 9];
+    let i = 0;
+    expect(resolveGrappleEscape('2014', escapee, grappler, () => rolls[i++]!)).toMatchObject({ escaped: false }); // 16 vs 16 tie
+  });
+
+  it('blocks HP recovery and maxPenalty clearing on Long Rest while Mummy Rot is active', () => {
+    const cursed = {
+      ...SEED_CHARACTER,
+      hp: { current: 8, max: 30, temp: 0, maxPenalty: 10 },
+      conditions: ['Mummy Rot'],
+    };
+    const afterRest = applyRestRecovery(cursed, 'long_rest');
+    expect(afterRest.hp).toEqual({ current: 8, max: 30, temp: 0, maxPenalty: 10 });
+  });
+
+  it('checks Dodge eligibility and grants advantage on DEX saves while Dodging', () => {
+    const dodging = node({ id: 'pc1', name: 'Hero', kind: 'pc', dodging: true });
+    const grappled = node({ id: 'pc2', name: 'Hero', kind: 'pc', dodging: true, conditions: ['Grappled'] });
+    const stunned = node({ id: 'pc3', name: 'Hero', kind: 'pc', dodging: true, conditions: ['Stunned'] });
+
+    expect(isDodgeActive(dodging)).toBe(true);
+    expect(isDodgeActive(grappled)).toBe(false);
+    expect(isDodgeActive(stunned)).toBe(false);
+
+    const dexSave: Activity = {
+      id: 'dex1',
+      name: 'Fireball',
+      type: 'save',
+      actionEconomy: 'action',
+      saveAbility: 'dex',
+      saveDcFormula: '15',
+      damageFormula: '8d6',
+      damageType: 'fire',
+    };
+    const [dexOut, grappledDexOut] = resolveTargetSaves(dexSave, [dodging, grappled], 15, () => ({ total: 10 }));
+    expect(dexOut?.saveMode).toBe('advantage');
+    expect(dexOut?.saveNotes).toContain('Advantage: Dodging');
+    expect(grappledDexOut?.saveMode).toBeUndefined();
+
+    const conSave: Activity = { ...dexSave, id: 'con1', name: 'Shatter', saveAbility: 'con' };
+    const [conOut] = resolveTargetSaves(conSave, [dodging], 15, () => ({ total: 10 }));
+    expect(conOut?.saveMode).toBeUndefined();
+  });
+
+  it('blocks Dodge when speedFeet is 0, computes Shove Push destination, and checks Flanking', () => {
+    const zeroSpeed = node({ id: 'pc1', name: 'Slow', kind: 'pc', dodging: true, speedFeet: 0 });
+    expect(isDodgeActive(zeroSpeed)).toBe(false);
+
+    const attacker = node({ id: 'pc1', name: 'Fighter', kind: 'pc', x: 2, y: 2 });
+    const target = node({ id: 'm1', name: 'Goblin', kind: 'monster', x: 3, y: 2 });
+    expect(computeShovePushDestination(attacker, target)).toEqual({ x: 4, y: 2 });
+    expect(computeShovePushDestination({ x: undefined, y: undefined }, target)).toBeNull();
+
+    const ally = node({ id: 'pc2', name: 'Rogue', kind: 'pc', x: 4, y: 2 });
+    expect(isFlanking(attacker, target, [attacker, target, ally])).toBe(true);
+    const stunnedAlly = node({ id: 'pc2', name: 'Rogue', kind: 'pc', x: 4, y: 2, conditions: ['Stunned'] });
+    expect(isFlanking(attacker, target, [attacker, target, stunnedAlly])).toBe(false);
+  });
+
+  it('measures 3D distance with elevationFeet and releases grapples held by a downed grappler', () => {
+    const ground = node({ id: 'pc1', name: 'Fighter', kind: 'pc', x: 2, y: 2, elevationFeet: 0 });
+    const flyer = node({ id: 'm1', name: 'Imp', kind: 'monster', x: 3, y: 2, elevationFeet: 20 });
+    expect(measureGridDistanceFeet(ground, flyer, 5)).toBe(20);
+
+    const grappled = node({ id: 'pc2', name: 'Wizard', kind: 'pc', conditions: ['Grappled', 'Prone'], grappledById: 'm1' });
+    const rel = releaseGrapplesHeldBy([ground, flyer, grappled], 'm1');
+    expect(rel.releasedNames).toEqual(['Wizard']);
+    const after = rel.combatants.find((c) => c.id === 'pc2');
+    expect(after?.grappledById).toBeUndefined();
+    expect(after?.conditions).toEqual(['Prone']);
   });
 });

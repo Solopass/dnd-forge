@@ -151,3 +151,120 @@ export function resolveGrappleOrShove(
     summary: `${attacker.name} ${label} → ${target.name}: Athletics ${atkTotal} vs ${defSkill} ${defTotal} — ${succeeded ? 'SUCCESS' : 'RESISTED'}.`,
   };
 }
+
+/**
+ * Resolves an attempt to escape an active Grapple:
+ * - **2014 rules:** contested best of Athletics/Acrobatics vs. the grappler's Athletics (ties keep the grapple).
+ * - **2024 rules:** best of Athletics/Acrobatics vs. DC `8 + grappler STR mod + grappler prof bonus`.
+ */
+export function resolveGrappleEscape(
+  ruleset: Ruleset,
+  escapee: ManeuverActor,
+  grappler: ManeuverActor,
+  rollD20: () => number
+): { ruleset: Ruleset; escaped: boolean; summary: string } {
+  const useAcro = escapee.acrobaticsBonus > escapee.athleticsBonus;
+  const skill = useAcro ? 'Acrobatics' : 'Athletics';
+  const bonus = useAcro ? escapee.acrobaticsBonus : escapee.athleticsBonus;
+  const die = rollD20();
+  const total = die + bonus;
+
+  if (ruleset === '2024') {
+    const dc = 8 + grappler.strMod + grappler.profBonus;
+    const escaped = total >= dc;
+    return {
+      ruleset,
+      escaped,
+      summary: `${escapee.name} Escape Grapple (${skill}): ${total} vs DC ${dc} — ${escaped ? 'ESCAPED' : 'STILL GRAPPLED'}.`,
+    };
+  }
+
+  const grpTotal = rollD20() + grappler.athleticsBonus;
+  const escaped = total > grpTotal;
+  return {
+    ruleset,
+    escaped,
+    summary: `${escapee.name} Escape Grapple (${skill}): ${total} vs ${grappler.name} Athletics ${grpTotal} — ${escaped ? 'ESCAPED' : 'STILL GRAPPLED'}.`,
+  };
+}
+
+const DODGE_BLOCKING_CONDITIONS = /^(incapacitated|paralyzed|petrified|stunned|unconscious|grappled|restrained)$/i;
+
+/** True when a combatant's Dodge benefits apply (not incapacitated and speed not reduced to 0). */
+export function isDodgeActive(
+  node: Pick<CombatantNode, 'dodging' | 'conditions' | 'speedFeet'>,
+  conditions: readonly string[] = node.conditions
+): boolean {
+  if (!node.dodging) return false;
+  if (node.speedFeet === 0) return false;
+  return !conditions.some((c) => DODGE_BLOCKING_CONDITIONS.test(c.trim()));
+}
+
+/** Computes a 1-square (5 ft) push destination directly away from `attacker`, or null if unplaced. */
+export function computeShovePushDestination(
+  attacker: Pick<CombatantNode, 'x' | 'y'>,
+  target: Pick<CombatantNode, 'x' | 'y'>
+): { x: number; y: number } | null {
+  if (attacker.x === undefined || attacker.y === undefined || target.x === undefined || target.y === undefined) {
+    return null;
+  }
+  const dx = Math.sign(target.x - attacker.x);
+  const dy = Math.sign(target.y - attacker.y);
+  if (dx === 0 && dy === 0) return null;
+  return { x: target.x + dx, y: target.y + dy };
+}
+
+const CANNOT_FLANK_CONDITIONS = /^(incapacitated|paralyzed|petrified|stunned|unconscious)$/i;
+
+/**
+ * Optional DMG flanking rule: true when a living, non-incapacitated ally of `attacker`
+ * stands directly opposite `attacker` across `target` (adjacent to `target`).
+ */
+export function isFlanking(
+  attacker: CombatantNode,
+  target: CombatantNode,
+  combatants: readonly CombatantNode[]
+): boolean {
+  if (
+    attacker.x === undefined ||
+    attacker.y === undefined ||
+    target.x === undefined ||
+    target.y === undefined
+  ) {
+    return false;
+  }
+  const dx = target.x - attacker.x;
+  const dy = target.y - attacker.y;
+  if (Math.abs(dx) > 1 || Math.abs(dy) > 1 || (dx === 0 && dy === 0)) return false;
+  const oppX = target.x + dx;
+  const oppY = target.y + dy;
+  return combatants.some(
+    (c) =>
+      c.id !== attacker.id &&
+      c.id !== target.id &&
+      c.kind === attacker.kind &&
+      !c.hidden &&
+      c.hp.current > 0 &&
+      c.x === oppX &&
+      c.y === oppY &&
+      !c.conditions.some((cond) => CANNOT_FLANK_CONDITIONS.test(cond.trim()))
+  );
+}
+
+/** Releases every combatant whose `grappledById` points to `grapplerId`. */
+export function releaseGrapplesHeldBy(
+  combatants: CombatantNode[],
+  grapplerId: string
+): { combatants: CombatantNode[]; releasedNames: string[] } {
+  const releasedNames: string[] = [];
+  const next = combatants.map((c) => {
+    if (c.grappledById !== grapplerId) return c;
+    releasedNames.push(c.name);
+    return {
+      ...c,
+      grappledById: undefined,
+      conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+    };
+  });
+  return { combatants: next, releasedNames };
+}

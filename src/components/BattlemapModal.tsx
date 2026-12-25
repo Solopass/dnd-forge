@@ -99,6 +99,15 @@ interface BattlemapModalProps {
   ownedCharacterId?: string;
   activeCharSpeedFeet?: number;
   onDashCombatant?: (combatantId?: string) => void;
+  onDisengageCombatant?: (combatantId?: string) => void;
+  onDodgeCombatant?: (combatantId?: string) => void;
+  onHelpCombatant?: (helperId?: string, targetId?: string) => void;
+  onReadyCombatantAction?: (combatantId?: string, trigger?: string, description?: string) => void;
+  onHideCombatant?: (combatantId?: string) => void;
+  onUtilizeCombatant?: (combatantId?: string) => void;
+  onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onClearTokenCurse?: (combatantId: string) => void;
+  onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
 }
 
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
@@ -155,6 +164,15 @@ export function BattlemapModal({
   onOpenPopOutPlayer,
   activeCharSpeedFeet = 30,
   onDashCombatant,
+  onDisengageCombatant,
+  onDodgeCombatant,
+  onHelpCombatant,
+  onReadyCombatantAction,
+  onHideCombatant,
+  onUtilizeCombatant,
+  onSetTokenElevation,
+  onClearTokenCurse,
+  onEscapeGrapple,
 }: BattlemapModalProps) {
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(() => manualZoom ?? 1);
@@ -1408,6 +1426,8 @@ export function BattlemapModal({
           onInspectToken={onInspectToken}
           onSetTokenPortrait={onSetTokenPortrait}
           onSetTokenVision={onSetTokenVision}
+          onSetTokenElevation={onSetTokenElevation}
+          onClearTokenCurse={onClearTokenCurse}
         />
       )}
       {(showActionPicker || draftAoE) && (
@@ -1427,6 +1447,13 @@ export function BattlemapModal({
           setDraftAoE={setDraftAoE}
           onTriggerActivity={onTriggerActivity}
           onDashCombatant={onDashCombatant}
+          onDisengageCombatant={onDisengageCombatant}
+          onDodgeCombatant={onDodgeCombatant}
+          onHelpCombatant={onHelpCombatant}
+          onReadyCombatantAction={onReadyCombatantAction}
+          onHideCombatant={onHideCombatant}
+          onUtilizeCombatant={onUtilizeCombatant}
+          onEscapeGrapple={onEscapeGrapple}
           onResolveManeuver={
             onResolveManeuver
               ? (kind, targetId) => onResolveManeuver(kind, targetId, ownedCharacterId)

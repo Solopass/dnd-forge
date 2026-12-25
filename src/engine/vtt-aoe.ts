@@ -169,8 +169,8 @@ export function parseAttackRangeFeet(act: {
 }
 
 export function measureGridDistanceFeet(
-  a: Pick<CombatantNode, 'x' | 'y' | 'size'>,
-  b: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  a: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
+  b: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
   gridFeet = 5
 ): number {
   const ax = a.x ?? 0;
@@ -182,7 +182,8 @@ export function measureGridDistanceFeet(
 
   const dx = Math.max(0, bx - (ax + aSpan - 1), ax - (bx + bSpan - 1));
   const dy = Math.max(0, by - (ay + aSpan - 1), ay - (by + bSpan - 1));
-  return Math.max(dx, dy) * gridFeet;
+  const dz = Math.abs((a.elevationFeet ?? 0) - (b.elevationFeet ?? 0));
+  return Math.max(Math.max(dx, dy) * gridFeet, dz);
 }
 
 export function checkLineOfSightAndCover(

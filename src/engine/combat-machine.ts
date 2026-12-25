@@ -351,6 +351,9 @@ export function advanceTurn(
           legendaryActions: restoredLa,
           rechargeStates: nextRecharges,
           dashed: false,
+          disengaged: false,
+          dodging: false,
+          readiedAction: undefined,
           turnEconomyUsed: {
             action: false,
             bonus_action: false,

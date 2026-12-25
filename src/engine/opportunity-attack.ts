@@ -22,9 +22,35 @@ export function canTakeReaction(node: CombatantNode): boolean {
   return !node.conditions.some((c) => CANNOT_REACT_CONDITIONS.has(c.trim().toLowerCase()));
 }
 
+/** True when a combatant has the Sentinel feat or trait (ignores Disengage on opportunity attacks). */
+export function hasSentinelTrait(node: CombatantNode): boolean {
+  if (node.hasSentinel) return true;
+  return (node.monsterMeta?.traits ?? []).some((t) => /\bsentinel\b/i.test(t));
+}
+
+/** True when a character sheet's features/feats include Sentinel. */
+export function hasSentinelFeat(items: readonly { name: string }[]): boolean {
+  return items.some((item) => /^sentinel\b/i.test(item.name.trim()));
+}
+
+/** Sentinel: when an opportunity attack hits, the target's speed drops to 0 for the rest of the turn. */
+export function applySentinelStop(
+  attacker: CombatantNode,
+  target: CombatantNode,
+  defaultSpeedFeet = 30
+): CombatantNode {
+  if (!hasSentinelTrait(attacker)) return target;
+  return {
+    ...target,
+    speedBeforeStop: target.speedBeforeStop ?? target.speedFeet ?? defaultSpeedFeet,
+    speedFeet: 0,
+  };
+}
+
 /**
  * Returns every hostile combatant whose melee reach the moving token is leaving
  * (starting within reach and ending outside reach) while able to take a reaction.
+ * Disengaging suppresses opportunity attacks unless the attacker has Sentinel.
  */
 export function detectOpportunityAttacks(
   mover: CombatantNode,
@@ -43,16 +69,17 @@ export function detectOpportunityAttacks(
     if (other.hidden) continue;
     if (other.x === undefined || other.y === undefined) continue;
     if (!canTakeReaction(other)) continue;
+    if (mover.disengaged && !hasSentinelTrait(other)) continue;
 
     const reach = reachFor(other);
     const startDist = measureGridDistanceFeet(
-      { x: from.x, y: from.y, size: mover.size },
-      { x: other.x, y: other.y, size: other.size },
+      { x: from.x, y: from.y, size: mover.size, elevationFeet: mover.elevationFeet },
+      { x: other.x, y: other.y, size: other.size, elevationFeet: other.elevationFeet },
       gridFeet
     );
     const endDist = measureGridDistanceFeet(
-      { x: to.x, y: to.y, size: mover.size },
-      { x: other.x, y: other.y, size: other.size },
+      { x: to.x, y: to.y, size: mover.size, elevationFeet: mover.elevationFeet },
+      { x: other.x, y: other.y, size: other.size, elevationFeet: other.elevationFeet },
       gridFeet
     );
 
@@ -65,5 +92,37 @@ export function detectOpportunityAttacks(
     }
   }
 
+  return triggers;
+}
+
+/**
+ * Sentinel (3rd bullet): returns every living combatant within 5 ft of `attacker`
+ * who can take a Reaction, has Sentinel, is hostile to `attacker`, and whose
+ * attacked ally does not also have Sentinel.
+ */
+export function detectSentinelAllyReactions(
+  attacker: CombatantNode,
+  target: CombatantNode,
+  combatants: readonly CombatantNode[],
+  gridFeet = 5
+): OpportunityAttackTrigger[] {
+  if (hasSentinelTrait(target)) return [];
+  if (attacker.x === undefined || attacker.y === undefined) return [];
+  const triggers: OpportunityAttackTrigger[] = [];
+  for (const ally of combatants) {
+    if (ally.id === target.id || ally.id === attacker.id) continue;
+    if (ally.kind === attacker.kind) continue;
+    if (ally.x === undefined || ally.y === undefined) continue;
+    if (!hasSentinelTrait(ally)) continue;
+    if (!canTakeReaction(ally)) continue;
+    const dist = measureGridDistanceFeet(ally, attacker, gridFeet);
+    if (dist <= 5) {
+      triggers.push({
+        attackerId: ally.id,
+        attackerName: ally.name,
+        reachFeet: 5,
+      });
+    }
+  }
   return triggers;
 }

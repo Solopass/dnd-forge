@@ -1,4 +1,4 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { ResolvedActivity } from '../../types/character';
 import type { CombatantNode } from '../../types/combat';
 import type { ManeuverKind } from '../../engine/combat-maneuvers';
@@ -21,6 +21,14 @@ interface BattlemapActionBarProps {
   setDraftAoE: Dispatch<SetStateAction<DraftAoE | null>>;
   onTriggerActivity?: (activity: ResolvedActivity, slotLevel?: number, useSpellSlot?: boolean, overrideTargetIds?: string[]) => void;
   onDashCombatant?: (combatantId?: string) => void;
+  onDisengageCombatant?: (combatantId?: string) => void;
+  onDodgeCombatant?: (combatantId?: string) => void;
+  onHelpCombatant?: (helperId?: string, targetId?: string) => void;
+  onReadyCombatantAction?: (combatantId?: string, trigger?: string, description?: string) => void;
+  onHideCombatant?: (combatantId?: string) => void;
+  onUtilizeCombatant?: (combatantId?: string) => void;
+  onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
+  onStandUpCombatant?: (combatantId?: string) => void;
   onResolveManeuver?: (kind: ManeuverKind, targetId: string) => void;
   onAddTemplate: (kind: AoeShape, x: number, y: number, radiusFeet: number, angleDeg?: number) => void;
   onSetTargets?: (ids: string[]) => void;
@@ -42,10 +50,28 @@ export function BattlemapActionBar({
   setDraftAoE,
   onTriggerActivity,
   onDashCombatant,
+  onDisengageCombatant,
+  onDodgeCombatant,
+  onHelpCombatant,
+  onReadyCombatantAction,
+  onHideCombatant,
+  onUtilizeCombatant,
+  onEscapeGrapple,
+  onStandUpCombatant,
   onResolveManeuver,
   onAddTemplate,
   onSetTargets,
 }: BattlemapActionBarProps) {
+  const [readyOpen, setReadyOpen] = useState(false);
+  const [readyTrigger, setReadyTrigger] = useState('When an enemy moves or acts');
+  const [readyDescription, setReadyDescription] = useState('Readied attack or spell');
+  const isOwnedSelectedToken = Boolean(
+    selectedToken &&
+      (!playerView ||
+        selectedToken.id === ownedCharacterId ||
+        selectedToken.characterId === ownedCharacterId)
+  );
+
   return (
     <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
       {showActionPicker && (
@@ -121,6 +147,119 @@ export function BattlemapActionBar({
               Dash (2× Move)
             </button>
           )}
+          {onDisengageCombatant && (
+            <button
+              type="button"
+              className={`pill ${isOwnedSelectedToken && selectedToken?.disengaged ? 'active' : ''}`}
+              onClick={() =>
+                onDisengageCombatant(
+                  selectedToken && !playerView ? selectedToken.id : ownedCharacterId
+                )
+              }
+              title="Take the Disengage action (no opportunity attacks until next turn, except Sentinel)"
+            >
+              Disengage
+            </button>
+          )}
+          {onDodgeCombatant && (
+            <button
+              type="button"
+              className={`pill ${isOwnedSelectedToken && selectedToken?.dodging ? 'active' : ''}`}
+              onClick={() =>
+                onDodgeCombatant(
+                  selectedToken && !playerView ? selectedToken.id : ownedCharacterId
+                )
+              }
+              title="Take the Dodge action (attackers have disadvantage until next turn)"
+            >
+              Dodge
+            </button>
+          )}
+          {onHelpCombatant && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() => {
+                const actorId = selectedToken && !playerView ? selectedToken.id : ownedCharacterId;
+                const targetId = selectedTargetIds.length === 1 && selectedTargetIds[0] !== actorId ? selectedTargetIds[0] : undefined;
+                onHelpCombatant(actorId, targetId);
+              }}
+              title="Take the Help action (grant advantage on next attack vs selected target or ally check)"
+            >
+              Help
+            </button>
+          )}
+          {onReadyCombatantAction && (
+            <button
+              type="button"
+              className={`pill ${isOwnedSelectedToken && selectedToken?.readiedAction ? 'active' : ''}`}
+              aria-expanded={readyOpen}
+              onClick={() => setReadyOpen((prev) => !prev)}
+              title="Take the Ready action (prepares a Reaction until start of next turn)"
+            >
+              Ready
+            </button>
+          )}
+          {onHideCombatant && (
+            <button
+              type="button"
+              className={`pill ${isOwnedSelectedToken && selectedToken?.hidden ? 'active' : ''}`}
+              onClick={() =>
+                onHideCombatant(
+                  selectedToken && !playerView ? selectedToken.id : ownedCharacterId
+                )
+              }
+              title="Take the Hide action (Stealth vs hostile Passive Perception)"
+            >
+              Hide
+            </button>
+          )}
+          {onUtilizeCombatant && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() =>
+                onUtilizeCombatant(
+                  selectedToken && !playerView ? selectedToken.id : ownedCharacterId
+                )
+              }
+              title="Take the Utilize / Use an Object action"
+            >
+              Utilize
+            </button>
+          )}
+          {onEscapeGrapple &&
+            selectedToken &&
+            isOwnedSelectedToken &&
+            selectedToken.conditions.some((c) => c.trim().toLowerCase() === 'grappled') && (
+              <button
+                type="button"
+                className="pill"
+                onClick={() => {
+                  const grapplerId =
+                    selectedTargetIds.length === 1 && selectedTargetIds[0] !== selectedToken.id
+                      ? selectedTargetIds[0]
+                      : undefined;
+                  onEscapeGrapple(selectedToken.id, grapplerId);
+                }}
+                title="Spend your Action to attempt to escape the Grapple"
+              >
+                Escape Grapple
+              </button>
+            )}
+          {onStandUpCombatant &&
+            selectedToken &&
+            isOwnedSelectedToken &&
+            selectedToken.conditions.some((c) => c.trim().toLowerCase() === 'prone') && (
+              <button
+                type="button"
+                className="pill"
+                onClick={() => onStandUpCombatant(selectedToken.id)}
+                title="Stand up from Prone (costs half your movement speed)"
+              >
+                Stand Up
+              </button>
+            )}
           {onResolveManeuver && selectedTargetIds.length === 1 && (
             <div className="forge-row battlemap__row" role="group" aria-label="Combat maneuvers">
               <button
@@ -151,6 +290,45 @@ export function BattlemapActionBar({
           )}
           {playerView && tokenLightSelect}
         </div>
+      )}
+      {readyOpen && onReadyCombatantAction && (
+        <form
+          className="forge-row wrap gap-2"
+          aria-label="Ready action details"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const actorId = selectedToken && !playerView ? selectedToken.id : ownedCharacterId;
+            onReadyCombatantAction(
+              actorId,
+              readyTrigger.trim() || undefined,
+              readyDescription.trim() || undefined
+            );
+            setReadyOpen(false);
+          }}
+        >
+          <input
+            type="text"
+            className="input input-compact"
+            aria-label="Ready trigger"
+            placeholder='Trigger (e.g. "When an enemy moves within reach")'
+            value={readyTrigger}
+            onChange={(e) => setReadyTrigger(e.target.value)}
+          />
+          <input
+            type="text"
+            className="input input-compact"
+            aria-label="Readied action"
+            placeholder='Action (e.g. "Longsword attack" or "Cast Fire Bolt")'
+            value={readyDescription}
+            onChange={(e) => setReadyDescription(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary">
+            Confirm Ready
+          </button>
+          <button type="button" className="btn" onClick={() => setReadyOpen(false)}>
+            Cancel
+          </button>
+        </form>
       )}
       {draftAoE && (
         <div className="forge-row wrap gap-2">

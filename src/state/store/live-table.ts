@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
+import { buildManeuverActor, resolveGrappleEscape } from '../../engine/combat-maneuvers';
 import { isIncapacitating, mergePlayerConditions, replaceConcentration } from '../../engine/effect-conditions';
 import { needsDeathSave } from '../../engine/hp-change';
 import { addDeathFailures, deathFailureLine } from '../../engine/hp-change';
@@ -559,6 +560,152 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         ...prev,
         combatants: prev.combatants.map((c) => (c.id === msg.combatantId && c.kind === 'pc' && c.hp.current > 0 ? { ...c, raging: msg.on } : c)),
       }));
+      return;
+    }
+
+    if (msg.type === 'combat_action' && role === 'host') {
+      // the session already verified the seat owns msg.combatantId
+      const actor = encounterRef.current.combatants.find((c) => c.id === msg.combatantId);
+      if (!actor || actor.hp.current <= 0) return;
+      if (msg.action === 'disengage') {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id ? { ...c, disengaged: true, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } } : c
+          ),
+        }));
+        appendLog(`${actor.name} takes the Disengage action.`, 'info');
+      } else if (msg.action === 'dodge') {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id ? { ...c, dodging: true, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } } : c
+          ),
+        }));
+        appendLog(`${actor.name} takes the Dodge action.`, 'info');
+      } else if (msg.action === 'help') {
+        const target = msg.targetId ? encounterRef.current.combatants.find((c) => c.id === msg.targetId) : undefined;
+        const isHostile = Boolean(target && (actor.kind === 'monster' ? target.kind === 'pc' : target.kind === 'monster'));
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            if (c.id === actor.id) return { ...c, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } };
+            if (isHostile && target && c.id === target.id) return { ...c, helped: true };
+            return c;
+          }),
+        }));
+        appendLog(
+          isHostile && target
+            ? `${actor.name} takes the Help action against ${target.name}.`
+            : `${actor.name} takes the Help action.`,
+          'info'
+        );
+      } else if (msg.action === 'ready') {
+        const trigger = msg.trigger ?? 'When an enemy moves or acts';
+        const description = msg.description ?? 'Readied attack or spell';
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id
+              ? { ...c, readiedAction: { trigger, description }, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } }
+              : c
+          ),
+        }));
+        appendLog(`${actor.name} readies an action: "${description}" (Trigger: ${trigger}).`, 'info');
+      } else if (msg.action === 'trigger_ready' && actor.readiedAction) {
+        const { trigger, description } = actor.readiedAction;
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id
+              ? { ...c, readiedAction: undefined, turnEconomyUsed: { ...c.turnEconomyUsed, reaction: true } }
+              : c
+          ),
+        }));
+        appendLog(`${actor.name} triggers their Readied action (Reaction): "${description}" (Trigger: ${trigger}).`, 'info');
+      } else if (msg.action === 'hide') {
+        const stealthBonus = actor.dexModifier;
+        const roll = Math.floor(Math.random() * 20) + 1;
+        const total = roll + stealthBonus;
+        const hostiles = encounterRef.current.combatants.filter(
+          (c) =>
+            c.id !== actor.id &&
+            !c.hidden &&
+            c.hp.current > 0 &&
+            (actor.kind === 'monster' ? c.kind === 'pc' : c.kind === 'monster')
+        );
+        const maxPassive = hostiles.reduce((max, h) => {
+          const wisScore = h.monsterMeta?.abilities?.wis;
+          const wisMod = wisScore !== undefined ? Math.floor((wisScore - 10) / 2) : 0;
+          return Math.max(max, 10 + wisMod);
+        }, 10);
+        const succeeded = total >= maxPassive;
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id
+              ? { ...c, ...(succeeded ? { hidden: true } : {}), turnEconomyUsed: { ...c.turnEconomyUsed, action: true } }
+              : c
+          ),
+        }));
+        appendLog(
+          `${actor.name} attempts to Hide (Stealth ${total} [${roll}${stealthBonus >= 0 ? `+${stealthBonus}` : stealthBonus}] vs Passive Perception ${maxPassive}) — ${succeeded ? 'HIDDEN' : 'SPOTTED'}.`,
+          succeeded ? 'roll' : 'info'
+        );
+      } else if (msg.action === 'escape_grapple') {
+        const curEnc = encounterRef.current;
+        const grappler =
+          (actor.grappledById ? curEnc.combatants.find((c) => c.id === actor.grappledById) : undefined) ??
+          (msg.targetId ? curEnc.combatants.find((c) => c.id === msg.targetId) : undefined);
+        if (!grappler || grappler.hp.current <= 0) {
+          persistEncounter((prev) => ({
+            ...prev,
+            combatants: prev.combatants.map((c) =>
+              c.id === actor.id
+                ? {
+                    ...c,
+                    grappledById: undefined,
+                    conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+                  }
+                : c
+            ),
+          }));
+          appendLog(`${actor.name} is released from the grapple.`, 'info');
+        } else {
+          const res = resolveGrappleEscape(
+            rawChar.ruleset,
+            buildManeuverActor(actor),
+            buildManeuverActor(grappler),
+            () => Math.floor(Math.random() * 20) + 1
+          );
+          persistEncounter((prev) => ({
+            ...prev,
+            combatants: prev.combatants.map((c) =>
+              c.id === actor.id
+                ? {
+                    ...c,
+                    ...(res.escaped
+                      ? {
+                          grappledById: undefined,
+                          conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+                        }
+                      : {}),
+                    turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+                  }
+                : c
+            ),
+          }));
+          appendLog(res.summary, res.escaped ? 'roll' : 'info');
+        }
+      } else if (msg.action === 'utilize') {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id ? { ...c, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } } : c
+          ),
+        }));
+        appendLog(`${actor.name} takes the Utilize / Use an Object action.`, 'info');
+      }
       return;
     }
 

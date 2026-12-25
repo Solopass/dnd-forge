@@ -6,8 +6,8 @@
 import { cleanHitSave } from './hit-save';
 import { cleanInflicts } from './save-conditions';
 import { cleanAffects } from './creature-types';
-import { AI_ACTION_TYPES, AI_MODES, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
-import type { AiMode, AiProposalAction, LiveTableMessage } from './live-sync';
+import { AI_ACTION_TYPES, AI_MODES, LIVE_COMBAT_ACTIONS, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
+import type { AiMode, AiProposalAction, LiveCombatActionKind, LiveTableMessage } from './live-sync';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
 import { isHealthBand, standInHpForBand } from './live-redact';
 import type { RollCard, RollCardDamage } from './game-log';
@@ -119,7 +119,21 @@ function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
   const enc = raw as CombatEncounterState;
   const combatants = (enc.combatants as unknown as Array<Record<string, unknown>>).map((c0) => {
     const c = cleanReceivedDarkvision(c0);
-    if (c['raging'] !== undefined && typeof c['raging'] !== 'boolean') delete c['raging'];
+    for (const flag of ['raging', 'disengaged', 'dodging', 'hasSentinel', 'helped'] as const) {
+      if (c[flag] !== undefined && typeof c[flag] !== 'boolean') delete c[flag];
+    }
+    if (c['grappledById'] !== undefined && str(c['grappledById'], ID_MAX) === null) delete c['grappledById'];
+    if (c['elevationFeet'] !== undefined) {
+      const elev = num(c['elevationFeet']);
+      if (elev === null) delete c['elevationFeet'];
+      else c['elevationFeet'] = Math.max(0, Math.min(1000, Math.round(elev)));
+    }
+    if (c['readiedAction'] !== undefined) {
+      const ra = c['readiedAction'];
+      if (!isObj(ra) || str(ra['trigger'], AI_SUMMARY_MAX) === null || str(ra['description'], AI_SUMMARY_MAX) === null) {
+        delete c['readiedAction'];
+      }
+    }
     const band = c['healthBand'];
     if (band === undefined) return c;
     if (!isHealthBand(band)) {
@@ -491,6 +505,32 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const combatantId = str(raw['combatantId'], ID_MAX);
       if (senderName === null || combatantId === null || typeof raw['on'] !== 'boolean') return null;
       return { type, ...base, senderName, combatantId, on: raw['on'] };
+    }
+    case 'combat_action': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      const action = raw['action'];
+      if (
+        senderName === null ||
+        combatantId === null ||
+        typeof action !== 'string' ||
+        !(LIVE_COMBAT_ACTIONS as readonly string[]).includes(action)
+      ) {
+        return null;
+      }
+      const targetId = raw['targetId'] === undefined ? undefined : str(raw['targetId'], ID_MAX);
+      const trigger = raw['trigger'] === undefined ? undefined : str(raw['trigger'], AI_SUMMARY_MAX);
+      const description = raw['description'] === undefined ? undefined : str(raw['description'], AI_SUMMARY_MAX);
+      if (targetId === null || trigger === null || description === null) return null;
+      return {
+        type,
+        ...base,
+        senderName,
+        combatantId,
+        action: action as LiveCombatActionKind,
+        ...(targetId !== undefined ? { targetId } : {}),
+        ...(trigger !== undefined ? { trigger } : {}),
+        ...(description !== undefined ? { description } : {}),
+      };
     }
     case 'token_light': {
       const combatantId = str(raw['combatantId'], ID_MAX);

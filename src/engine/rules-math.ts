@@ -2,6 +2,7 @@ import { attackRangeOf } from './weapon-data';
 import { affectsOfItem, inflictsOfItem } from './save-conditions';
 import { rollConditionsOf } from './conditions';
 import { isAutoHitItem } from './auto-hit';
+import { isHealingBlocked } from './curses-and-diseases';
 import { formulaParts, type FormulaTokenInfo } from './formula-parts';
 import {
   AbilityKey,
@@ -262,9 +263,12 @@ export function applyRestRecovery(
   raw: RawCharacterState,
   restType: 'short_rest' | 'long_rest'
 ): RawCharacterState {
+  const healingBlocked = isHealingBlocked(raw.conditions);
   const nextHp =
     restType === 'long_rest'
-      ? { current: raw.hp.max, max: raw.hp.max, temp: raw.hp.temp }
+      ? healingBlocked
+        ? { ...raw.hp }
+        : { current: raw.hp.max, max: raw.hp.max, temp: raw.hp.temp }
       : raw.hp;
 
   const nextExhaustion =

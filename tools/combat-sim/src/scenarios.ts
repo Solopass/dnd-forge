@@ -91,7 +91,7 @@ const simOnly: SimScenario[] = [
     map: openMap(),
     seatLights: [],
     beats: [],
-    maxRounds: 20,
+    maxRounds: 30,
     mixActions: true,
   },
   {
@@ -167,6 +167,20 @@ const simOnly: SimScenario[] = [
     monsters: [
       { name: 'Wight', count: 2, at: { x: 6, y: 2 } },
       { name: 'Specter', count: 2, at: { x: 6, y: 6 } },
+    ],
+    map: openMap(),
+    seatLights: [],
+    beats: [],
+    maxRounds: 20,
+    mixActions: true,
+  },
+  {
+    id: 'tactical-actions',
+    description: 'Close-quarters skirmish with mixed actions to stress flanking, dodging, grappling, and OA spacing.',
+    party: [member('Fighter', 5), member('Rogue', 5), member('Monk', 5)],
+    monsters: [
+      { name: 'Hobgoblin', count: 2, at: { x: 4, y: 3 } },
+      { name: 'Bugbear', count: 1, at: { x: 5, y: 5 } },
     ],
     map: openMap(),
     seatLights: [],

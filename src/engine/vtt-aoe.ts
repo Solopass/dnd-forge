@@ -169,8 +169,8 @@ export function parseAttackRangeFeet(act: {
 }
 
 export function measureGridDistanceFeet(
-  a: Pick<CombatantNode, 'x' | 'y' | 'size'>,
-  b: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  a: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
+  b: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
   gridFeet = 5
 ): number {
   const ax = a.x ?? 0;
@@ -182,7 +182,42 @@ export function measureGridDistanceFeet(
 
   const dx = Math.max(0, bx - (ax + aSpan - 1), ax - (bx + bSpan - 1));
   const dy = Math.max(0, by - (ay + aSpan - 1), ay - (by + bSpan - 1));
-  return Math.max(dx, dy) * gridFeet;
+  const dz = Math.abs((a.elevationFeet ?? 0) - (b.elevationFeet ?? 0));
+  return Math.max(Math.max(dx, dy) * gridFeet, dz);
+}
+
+/**
+ * Computes movement cost in feet from `from` to `to` along a Chebyshev grid path,
+ * charging 2× `gridFeet` for every entered cell whose terrain kind is `'difficult'`.
+ */
+export function computeMoveCostFeet(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  terrainCells: readonly { x: number; y: number; kind: string }[] = [],
+  gridFeet = 5
+): { costFeet: number; difficultSquares: number } {
+  if (from.x === to.x && from.y === to.y) {
+    return { costFeet: 0, difficultSquares: 0 };
+  }
+  const difficultSet = new Set(
+    terrainCells.filter((cell) => cell.kind === 'difficult').map((cell) => `${cell.x},${cell.y}`)
+  );
+  let cx = from.x;
+  let cy = from.y;
+  let costFeet = 0;
+  let difficultSquares = 0;
+  const maxSteps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+  for (let step = 0; step < maxSteps; step++) {
+    cx += Math.sign(to.x - cx);
+    cy += Math.sign(to.y - cy);
+    if (difficultSet.has(`${cx},${cy}`)) {
+      difficultSquares += 1;
+      costFeet += gridFeet * 2;
+    } else {
+      costFeet += gridFeet;
+    }
+  }
+  return { costFeet, difficultSquares };
 }
 
 export function checkLineOfSightAndCover(

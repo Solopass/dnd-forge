@@ -1,7 +1,9 @@
 import { useCallback, useEffect } from 'react';
 import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { detectOpportunityAttacks } from '../../engine/opportunity-attack';
+import { computeMoveCostFeet } from '../../engine/vtt-aoe';
+import { releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
+import { detectOpportunityAttacks, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
 
@@ -54,6 +56,16 @@ export function useBattlemapActions(core: StoreCore) {
       }
       const currentEnc = encounterRef.current ?? encounter;
       const mover = currentEnc.combatants.find((c) => c.id === combatantId);
+      const gridFeet = currentEnc.map?.gridFeet ?? 5;
+      const moveCost =
+        mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
+          ? computeMoveCostFeet(
+              { x: mover.x, y: mover.y },
+              { x, y },
+              currentEnc.map?.terrainCells ?? [],
+              gridFeet
+            )
+          : { costFeet: 0, difficultSquares: 0 };
       const oaTriggers =
         mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
           ? detectOpportunityAttacks(
@@ -61,13 +73,18 @@ export function useBattlemapActions(core: StoreCore) {
               { x: mover.x, y: mover.y },
               { x, y },
               currentEnc.combatants,
-              currentEnc.map?.gridFeet ?? 5
+              gridFeet
             )
           : [];
+      const autoReleasedGrapples = releaseOutOfReachGrapples(
+        currentEnc.combatants.map((c) => (c.id === combatantId ? { ...c, x, y } : c)),
+        gridFeet
+      ).releasedNames;
       persistEncounter((prev) => {
-        const nextCombatants = prev.combatants.map((c) =>
+        const moved = prev.combatants.map((c) =>
           c.id === combatantId ? { ...c, x, y } : c
         );
+        const nextCombatants = releaseOutOfReachGrapples(moved, prev.map?.gridFeet ?? 5).combatants;
         if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
           const visible = computeVisibleCells(
             nextCombatants,
@@ -89,8 +106,25 @@ export function useBattlemapActions(core: StoreCore) {
           combatants: nextCombatants,
         };
       });
+      if (autoReleasedGrapples.length > 0) {
+        appendLog(`Grapple broken (out of reach): ${autoReleasedGrapples.join(', ')}.`, 'info');
+      }
+      if (mover && (mover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0) {
+        const effectiveSpeed = (mover.speedFeet ?? 30) * (mover.dashed ? 2 : 1);
+        const overSpeed = moveCost.costFeet > effectiveSpeed;
+        const msg = `${mover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${effectiveSpeed} ft speed` : ''}).`;
+        appendLog(msg, overSpeed ? 'warn' : 'info');
+        if (overSpeed) pushToast(msg, 'warn');
+      }
       if (oaTriggers.length > 0 && mover) {
-        const names = oaTriggers.map((t) => t.attackerName).join(', ');
+        const names = oaTriggers
+          .map((t) => {
+            const attacker = currentEnc.combatants.find((c) => c.id === t.attackerId);
+            return attacker && hasSentinelTrait(attacker)
+              ? `${t.attackerName} [Sentinel: hit stops speed]`
+              : t.attackerName;
+          })
+          .join(', ');
         const msg = `Opportunity Attack! ${mover.name} left the reach of ${names}.`;
         appendLog(msg, 'warn');
         pushToast(msg, 'warn');
@@ -109,12 +143,22 @@ export function useBattlemapActions(core: StoreCore) {
         // players never move groups; the battlemap only offers multi-select to the DM
         return;
       }
+      const currentEnc = encounterRef.current ?? encounter;
       const byId = new Map(moves.map((m) => [m.id, m]));
+      const gridFeet = currentEnc.map?.gridFeet ?? 5;
+      const autoReleasedGrapples = releaseOutOfReachGrapples(
+        currentEnc.combatants.map((c) => {
+          const m = byId.get(c.id);
+          return m ? { ...c, x: m.x, y: m.y } : c;
+        }),
+        gridFeet
+      ).releasedNames;
       persistEncounter((prev) => {
-        const nextCombatants = prev.combatants.map((c) => {
+        const moved = prev.combatants.map((c) => {
           const m = byId.get(c.id);
           return m ? { ...c, x: m.x, y: m.y } : c;
         });
+        const nextCombatants = releaseOutOfReachGrapples(moved, prev.map?.gridFeet ?? 5).combatants;
         if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
           const visible = computeVisibleCells(
             nextCombatants,
@@ -132,8 +176,11 @@ export function useBattlemapActions(core: StoreCore) {
         }
         return { ...prev, combatants: nextCombatants };
       });
+      if (autoReleasedGrapples.length > 0) {
+        appendLog(`Grapple broken (out of reach): ${autoReleasedGrapples.join(', ')}.`, 'info');
+      }
     },
-    [persistEncounter, liveStatus.role, liveSessionRef]
+    [persistEncounter, liveStatus.role, liveSessionRef, encounterRef, encounter, appendLog]
   );
 
   /** Light brush: clicking a cell that has a map light removes it, otherwise it places one there. */

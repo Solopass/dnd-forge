@@ -7,6 +7,7 @@ import { resolveConditionRollMode } from './conditions';
 import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
 import { causesOf, explainRollMode, modeWithExtraCauses, rollModeNotes } from './roll-reasons';
 import { monsterSaveBonus } from './monster-abilities';
+import { isDodgeActive } from './combat-maneuvers';
 
 export interface TargetAttackOutcome {
   targetId: string;
@@ -457,11 +458,13 @@ export function resolveTargetSaves(
     const modStr = saveMod >= 0 ? `+${saveMod}` : `${saveMod}`;
     const state = targetSaveState(conditionsOf(target), activity.saveAbility, activity.spellLevel !== undefined && hasMagicResistance(target));
     const typeMode = saveModeFromAffects(affectsOf(activity), target);
+    const dodgeAdv = !state.autoFail && activity.saveAbility === 'dex' && isDodgeActive(target, conditionsOf(target)) ? ['Advantage: Dodging'] : [];
+    const advReasons = [...typeMode.adv, ...dodgeAdv];
     let mode: RollMode = state.mode;
     const notes = [...state.notes];
-    if (typeMode.adv.length > 0 || typeMode.dis.length > 0) {
-      notes.push(...typeMode.adv, ...typeMode.dis);
-      const hasAdv = state.mode === 'advantage' || typeMode.adv.length > 0;
+    if (advReasons.length > 0 || typeMode.dis.length > 0) {
+      notes.push(...advReasons, ...typeMode.dis);
+      const hasAdv = state.mode === 'advantage' || advReasons.length > 0;
       const hasDis = state.mode === 'disadvantage' || typeMode.dis.length > 0;
       mode = hasAdv && hasDis ? 'normal' : hasAdv ? 'advantage' : hasDis ? 'disadvantage' : 'normal';
     }

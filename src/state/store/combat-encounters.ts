@@ -4,6 +4,7 @@ import { initiativeRollMode } from '../../engine/conditions';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { sortInitiativeOrder } from '../../engine/combat-machine';
+import { hasSentinelFeat } from '../../engine/opportunity-attack';
 import { db, saveEncounter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
@@ -140,6 +141,7 @@ export function useEncounterCrud(core: StoreCore) {
             ac: sheet.ac.final,
             hp: { ...pc.hp },
             conditions: [...pc.conditions],
+            ...(hasSentinelFeat(pc.items) ? { hasSentinel: true } : {}),
             ...(core.ragingSheetsRef.current[pc.id] && pc.hp.current > 0 ? { raging: true } : {}),
             turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
           };

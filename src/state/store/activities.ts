@@ -17,6 +17,7 @@ import { replaceConcentration } from '../../engine/effect-conditions';
 import { unaffectedReason } from '../../engine/creature-types';
 import { outOfRange } from '../../engine/vtt-aoe';
 import { isMagicMissile } from '../../engine/auto-hit';
+import type { LiveCombatActionKind } from '../../engine/live-types';
 import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
@@ -697,6 +698,234 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     [rawChar.id, rawChar.name, resolvedSheet.speed.final, encounter.combatants, persistEncounter, appendLog]
   );
 
+  const sendCombatActionIfPlayer = useCallback(
+    (
+      action: LiveCombatActionKind,
+      combatantId: string,
+      extra?: { targetId?: string; trigger?: string; description?: string }
+    ) => {
+      const session = core.liveSessionRef.current;
+      if (session && session.getState().role === 'player') {
+        session.broadcast({
+          type: 'combat_action',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+          action,
+          ...(extra?.targetId ? { targetId: extra.targetId } : {}),
+          ...(extra?.trigger ? { trigger: extra.trigger } : {}),
+          ...(extra?.description ? { description: extra.description } : {}),
+        });
+      }
+    },
+    [core.liveSessionRef, rawChar.name]
+  );
+
+  const disengageCombatant = useCallback(
+    (combatantId?: string) => {
+      const targetId = combatantId ?? rawChar.id;
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === targetId);
+      if (!node) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                disengaged: true,
+                turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+              }
+            : c
+        ),
+      }));
+      sendCombatActionIfPlayer('disengage', targetId);
+      appendLog(
+        `${node.name} takes the Disengage action (movement does not provoke opportunity attacks until next turn).`,
+        'info'
+      );
+    },
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+  );
+
+  const dodgeCombatant = useCallback(
+    (combatantId?: string) => {
+      const targetId = combatantId ?? rawChar.id;
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === targetId);
+      if (!node) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                dodging: true,
+                turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+              }
+            : c
+        ),
+      }));
+      sendCombatActionIfPlayer('dodge', targetId);
+      appendLog(
+        `${node.name} takes the Dodge action (attackers have disadvantage until next turn).`,
+        'info'
+      );
+    },
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+  );
+
+  const helpCombatant = useCallback(
+    (helperId?: string, targetId?: string) => {
+      const currentEnc = core.encounterRef.current ?? encounter;
+      const actorId = helperId ?? rawChar.id;
+      const actor = currentEnc.combatants.find((c) => c.id === actorId);
+      if (!actor) return;
+      const target = targetId && targetId !== actor.id ? currentEnc.combatants.find((c) => c.id === targetId) : undefined;
+      const isHostile = Boolean(
+        target && (actor.kind === 'monster' ? target.kind === 'pc' : target.kind === 'monster')
+      );
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id === actorId) {
+            return { ...c, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } };
+          }
+          if (isHostile && target && c.id === target.id) {
+            return { ...c, helped: true };
+          }
+          return c;
+        }),
+      }));
+      sendCombatActionIfPlayer('help', actorId, target ? { targetId: target.id } : undefined);
+      appendLog(
+        isHostile && target
+          ? `${actor.name} takes the Help action against ${target.name} (next attack roll has advantage).`
+          : target
+            ? `${actor.name} helps ${target.name} (advantage on their next ability check).`
+            : `${actor.name} takes the Help action (ally gains advantage on their next ability check).`,
+        'info'
+      );
+    },
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+  );
+
+  const readyCombatantAction = useCallback(
+    (combatantId?: string, trigger = 'When an enemy moves or acts', description = 'Readied attack or spell') => {
+      const targetId = combatantId ?? rawChar.id;
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === targetId);
+      if (!node) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                readiedAction: { trigger, description },
+                turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+              }
+            : c
+        ),
+      }));
+      sendCombatActionIfPlayer('ready', targetId, { trigger, description });
+      appendLog(`${node.name} readies an action: "${description}" (Trigger: ${trigger}).`, 'info');
+    },
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+  );
+
+  const triggerReadyAction = useCallback(
+    (combatantId?: string) => {
+      const targetId = combatantId ?? rawChar.id;
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === targetId);
+      if (!node?.readiedAction) return;
+      const { trigger, description } = node.readiedAction;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                readiedAction: undefined,
+                turnEconomyUsed: { ...c.turnEconomyUsed, reaction: true },
+              }
+            : c
+        ),
+      }));
+      sendCombatActionIfPlayer('trigger_ready', targetId);
+      appendLog(
+        `${node.name} triggers their Readied action (Reaction): "${description}" (Trigger: ${trigger}).`,
+        'info'
+      );
+    },
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+  );
+
+  const hideCombatant = useCallback(
+    (combatantId?: string) => {
+      const currentEnc = core.encounterRef.current ?? encounter;
+      const targetId = combatantId ?? rawChar.id;
+      const node = currentEnc.combatants.find((c) => c.id === targetId);
+      if (!node) return;
+      const stealthBonus =
+        (node.characterId ?? node.id) === rawChar.id
+          ? resolvedSheet.skills.stealth.final
+          : node.dexModifier;
+      const roll = Math.floor(Math.random() * 20) + 1;
+      const total = roll + stealthBonus;
+      const hostiles = currentEnc.combatants.filter(
+        (c) =>
+          c.id !== node.id &&
+          !c.hidden &&
+          c.hp.current > 0 &&
+          (node.kind === 'monster' ? c.kind === 'pc' : c.kind === 'monster')
+      );
+      const maxPassive = hostiles.reduce((max, h) => {
+        if ((h.characterId ?? h.id) === rawChar.id) {
+          return Math.max(max, 10 + resolvedSheet.skills.perception.final);
+        }
+        const wisScore = h.monsterMeta?.abilities?.wis;
+        const wisMod = wisScore !== undefined ? Math.floor((wisScore - 10) / 2) : 0;
+        return Math.max(max, 10 + wisMod);
+      }, 10);
+      const succeeded = total >= maxPassive;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                ...(succeeded ? { hidden: true } : {}),
+                turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+              }
+            : c
+        ),
+      }));
+      sendCombatActionIfPlayer('hide', targetId);
+      appendLog(
+        `${node.name} attempts to Hide (Stealth ${total} [${roll}${stealthBonus >= 0 ? `+${stealthBonus}` : stealthBonus}] vs Passive Perception ${maxPassive}) — ${succeeded ? 'HIDDEN' : 'SPOTTED'}.`,
+        succeeded ? 'roll' : 'info'
+      );
+    },
+    [rawChar.id, resolvedSheet.skills.stealth.final, resolvedSheet.skills.perception.final, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+  );
+
+  const utilizeCombatant = useCallback(
+    (combatantId?: string) => {
+      const targetId = combatantId ?? rawChar.id;
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === targetId);
+      if (!node) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? { ...c, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } }
+            : c
+        ),
+      }));
+      sendCombatActionIfPlayer('utilize', targetId);
+      appendLog(`${node.name} takes the Utilize / Use an Object action.`, 'info');
+    },
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+  );
+
   /** Spend riders (Divine Smite): spends a spell slot of the chosen level and rolls the rider's dice as one card. */
   const spendRider = useCallback(
     (riderId: string, slotLevel: number) => {
@@ -749,6 +978,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     toggleBuff,
     toggleRider,
     dashCombatant,
+    disengageCombatant,
+    dodgeCombatant,
+    helpCombatant,
+    readyCombatantAction,
+    triggerReadyAction,
+    hideCombatant,
+    utilizeCombatant,
     spendRider,
     divineSmite,
   };

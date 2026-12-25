@@ -4,7 +4,7 @@ import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
 import { computeDragMovementAndOa, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
-import { detectOpportunityAttacks, type OpportunityAttackTrigger } from '../engine/opportunity-attack';
+import { detectOpportunityAttacks, hasSentinelTrait, type OpportunityAttackTrigger } from '../engine/opportunity-attack';
 import type { ManeuverKind } from '../engine/combat-maneuvers';
 import type { ResolvedActivity } from '../types/character';
 import {
@@ -99,6 +99,18 @@ interface BattlemapModalProps {
   ownedCharacterId?: string;
   activeCharSpeedFeet?: number;
   onDashCombatant?: (combatantId?: string) => void;
+  onDisengageCombatant?: (combatantId?: string) => void;
+  onDodgeCombatant?: (combatantId?: string) => void;
+  onHelpCombatant?: (helperId?: string, targetId?: string) => void;
+  onReadyCombatantAction?: (combatantId?: string, trigger?: string, description?: string) => void;
+  onTriggerReadyAction?: (combatantId?: string) => void;
+  onHideCombatant?: (combatantId?: string) => void;
+  onUtilizeCombatant?: (combatantId?: string) => void;
+  onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onClearTokenCurse?: (combatantId: string) => void;
+  onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
+  onStandUpCombatant?: (combatantId?: string) => void;
+  onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
 }
 
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
@@ -155,6 +167,18 @@ export function BattlemapModal({
   onOpenPopOutPlayer,
   activeCharSpeedFeet = 30,
   onDashCombatant,
+  onDisengageCombatant,
+  onDodgeCombatant,
+  onHelpCombatant,
+  onReadyCombatantAction,
+  onTriggerReadyAction,
+  onHideCombatant,
+  onUtilizeCombatant,
+  onSetTokenElevation,
+  onClearTokenCurse,
+  onEscapeGrapple,
+  onResolveOpportunityAttack,
+  onStandUpCombatant,
 }: BattlemapModalProps) {
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(() => manualZoom ?? 1);
@@ -195,7 +219,7 @@ export function BattlemapModal({
   const [hoveredTokenId, setHoveredTokenId] = useState<string | null>(null);
   const [selectedActionId, setSelectedActionId] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [oaPrompt, setOaPrompt] = useState<{ moverName: string; triggers: OpportunityAttackTrigger[] } | null>(null);
+  const [oaPrompt, setOaPrompt] = useState<{ moverId: string; moverName: string; triggers: OpportunityAttackTrigger[] } | null>(null);
   const [selectBox, setSelectBox] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean } | null>(null);
   const [lightBrushId, setLightBrushId] = useState<(typeof LIGHT_BRUSHES)[number]['id']>('torch');
   const lastPaintedCellRef = useRef<string>('');
@@ -251,7 +275,7 @@ export function BattlemapModal({
           encounter.combatants,
           gridFeet
         );
-        if (triggers.length > 0) setOaPrompt({ moverName: node.name, triggers });
+        if (triggers.length > 0) setOaPrompt({ moverId: node.id, moverName: node.name, triggers });
         onMoveToken(node.id, nx, ny);
       }
     };
@@ -600,7 +624,7 @@ export function BattlemapModal({
               encounter.combatants,
               gridFeet
             );
-            if (triggers.length > 0) setOaPrompt({ moverName: mover.name, triggers });
+            if (triggers.length > 0) setOaPrompt({ moverId: mover.id, moverName: mover.name, triggers });
           }
           onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y);
         }
@@ -1399,6 +1423,7 @@ export function BattlemapModal({
       {!playerView && (
         <SelectedTokenBar
           selectedToken={selectedToken}
+          combatants={encounter.combatants}
           tokenLightSelect={tokenLightSelect}
           tokenDarkvisionField={tokenDarkvisionField}
           onAdjustTokenHp={onAdjustTokenHp}
@@ -1408,6 +1433,9 @@ export function BattlemapModal({
           onInspectToken={onInspectToken}
           onSetTokenPortrait={onSetTokenPortrait}
           onSetTokenVision={onSetTokenVision}
+          onSetTokenElevation={onSetTokenElevation}
+          onClearTokenCurse={onClearTokenCurse}
+          onTriggerReadyAction={onTriggerReadyAction}
         />
       )}
       {(showActionPicker || draftAoE) && (
@@ -1427,6 +1455,14 @@ export function BattlemapModal({
           setDraftAoE={setDraftAoE}
           onTriggerActivity={onTriggerActivity}
           onDashCombatant={onDashCombatant}
+          onDisengageCombatant={onDisengageCombatant}
+          onDodgeCombatant={onDodgeCombatant}
+          onHelpCombatant={onHelpCombatant}
+          onReadyCombatantAction={onReadyCombatantAction}
+          onHideCombatant={onHideCombatant}
+          onUtilizeCombatant={onUtilizeCombatant}
+          onEscapeGrapple={onEscapeGrapple}
+          onStandUpCombatant={onStandUpCombatant}
           onResolveManeuver={
             onResolveManeuver
               ? (kind, targetId) => onResolveManeuver(kind, targetId, ownedCharacterId)
@@ -1501,24 +1537,60 @@ export function BattlemapModal({
               {oaPrompt.triggers.map((t) => t.attackerName).join(', ')}
             </span>
             <div className="forge-row wrap gap-2">
-              {onToggleCombatantEconomy &&
-                oaPrompt.triggers.map((t) => (
-                  <button
-                    key={t.attackerId}
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      onToggleCombatantEconomy(t.attackerId, 'reaction');
-                      setOaPrompt((prev) => {
-                        if (!prev) return null;
-                        const remaining = prev.triggers.filter((x) => x.attackerId !== t.attackerId);
-                        return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
-                      });
-                    }}
-                  >
-                    Use {t.attackerName} Reaction
-                  </button>
-                ))}
+              {(onResolveOpportunityAttack || onToggleCombatantEconomy) &&
+                oaPrompt.triggers.map((t) => {
+                  const attackerNode = encounter.combatants.find((c) => c.id === t.attackerId);
+                  const isSentinel = Boolean(attackerNode && hasSentinelTrait(attackerNode));
+                  const clearTrigger = () =>
+                    setOaPrompt((prev) => {
+                      if (!prev) return null;
+                      const remaining = prev.triggers.filter((x) => x.attackerId !== t.attackerId);
+                      return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
+                    });
+                  if (onResolveOpportunityAttack && isSentinel) {
+                    return (
+                      <div key={t.attackerId} className="forge-row gap-1">
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            onResolveOpportunityAttack(t.attackerId, oaPrompt.moverId, true);
+                            clearTrigger();
+                          }}
+                        >
+                          {t.attackerName} OA Hit (Stop)
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            onResolveOpportunityAttack(t.attackerId, oaPrompt.moverId, false);
+                            clearTrigger();
+                          }}
+                        >
+                          {t.attackerName} OA Miss
+                        </button>
+                      </div>
+                    );
+                  }
+                  return (
+                    <button
+                      key={t.attackerId}
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        if (onResolveOpportunityAttack) {
+                          onResolveOpportunityAttack(t.attackerId, oaPrompt.moverId, true);
+                        } else {
+                          onToggleCombatantEconomy?.(t.attackerId, 'reaction');
+                        }
+                        clearTrigger();
+                      }}
+                    >
+                      Use {t.attackerName} OA
+                    </button>
+                  );
+                })}
               <button type="button" className="btn btn-sm" onClick={() => setOaPrompt(null)}>
                 Dismiss
               </button>

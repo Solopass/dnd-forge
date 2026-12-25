@@ -121,6 +121,24 @@ export function parseMaxHpReduction(description?: string): MaxHpDrainRule | null
 }
 
 /**
+ * Picks the exact amount that reduces max HP: when a rule specifies a type (e.g. Vampire Bite `necrotic`,
+ * Clay Golem `acid`) and mixed `damageParts` are available, only that type's applied damage drains max HP.
+ */
+export function drainAmountForRule(
+  rule: MaxHpDrainRule,
+  appliedDamage: number,
+  damageParts?: ReadonlyArray<{ amount: number; type: string }>
+): number {
+  if (appliedDamage <= 0) return 0;
+  if (!rule.damageType || !damageParts || damageParts.length === 0) return appliedDamage;
+  const want = rule.damageType.toLowerCase();
+  const matching = damageParts
+    .filter((p) => p.type.toLowerCase() === want)
+    .reduce((sum, p) => sum + Math.max(0, p.amount), 0);
+  return matching;
+}
+
+/**
  * Reduces a creature's hit point maximum (e.g. Wight/Wraith/Vampire Life Drain).
  * Clamps `current` down to the new effective max, and reports `died: true` if max reaches 0.
  */

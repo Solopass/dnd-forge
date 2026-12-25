@@ -7,7 +7,8 @@ import type { ResolvedCharacterSheet } from '../../types/character';
 import type { LogVisibility } from '../../engine/game-log';
 import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
-import { addDeathFailures, applyHpDelta, applyMaxHpReduction, deathFailureLine, deathFailuresFrom, effectiveMaxHp, needsDeathSave, parseMaxHpReduction, shapeLine, type HpChange } from '../../engine/hp-change';
+import { addDeathFailures, applyHpDelta, applyMaxHpReduction, deathFailureLine, deathFailuresFrom, drainAmountForRule, effectiveMaxHp, needsDeathSave, parseMaxHpReduction, shapeLine, type HpChange } from '../../engine/hp-change';
+import { isHealingBlocked } from '../../engine/curses-and-diseases';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
 import { rollCardFromResult } from '../../engine/game-log';
@@ -182,20 +183,31 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   const healCombatants = useCallback(
     (targetIds: string[], amount: number) => {
       const current = core.encounterRef.current ?? encounter;
+      const allowedIds = targetIds.filter((id) => {
+        const node = current.combatants.find((c) => c.id === id);
+        if (!node) return false;
+        const activeNames = current.activeEffects.filter((e) => e.targetCombatantId === id).map((e) => e.name);
+        if (isHealingBlocked(node.conditions, activeNames)) {
+          appendLog(`${node.name} can't regain hit points right now (healing blocked).`, 'warn');
+          return false;
+        }
+        return true;
+      });
+      if (allowedIds.length === 0) return;
       const shaped = new Set<string>();
-      for (const id of targetIds) {
+      for (const id of allowedIds) {
         const node = current.combatants.find((c) => c.id === id);
         if (node && shapedSheet(node)) shaped.add(id);
       }
-      if (current.combatants.some((c) => targetIds.includes(c.id) && !shaped.has(c.id))) {
+      if (current.combatants.some((c) => allowedIds.includes(c.id) && !shaped.has(c.id))) {
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) =>
-            targetIds.includes(c.id) && !shaped.has(c.id) ? { ...c, hp: { ...c.hp, current: Math.min(effectiveMaxHp(c.hp), c.hp.current + amount) } } : c
+            allowedIds.includes(c.id) && !shaped.has(c.id) ? { ...c, hp: { ...c.hp, current: Math.min(effectiveMaxHp(c.hp), c.hp.current + amount) } } : c
           ),
         }));
       }
-      for (const id of targetIds) {
+      for (const id of allowedIds) {
         const node = current.combatants.find((c) => c.id === id);
         const beast = node && shapedSheet(node);
         const shape = beast ? applyHpDelta(beast, amount).shape : undefined;
@@ -215,6 +227,15 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         return;
       }
       if (!node) return;
+      if (delta > 0) {
+        const activeNames = (core.encounterRef.current ?? encounter).activeEffects
+          .filter((e) => e.targetCombatantId === combatantId)
+          .map((e) => e.name);
+        if (isHealingBlocked(node.conditions, activeNames)) {
+          appendLog(`${node.name} can't regain hit points right now (healing blocked).`, 'warn');
+          return;
+        }
+      }
       // the same rule as the open sheet; the token shows the character's own HP, also while in beast form
       const sheet = shapedSheet(node) ?? (node.kind === 'pc' ? core.characterList.find((c) => c.id === targetCharId) : undefined);
       const after = applyHpDelta({ hp: { ...(sheet?.hp ?? node.hp), current: node.hp.current, temp: node.hp.temp, max: node.hp.max }, wildShapeForm: sheet?.wildShapeForm, deathSaves: sheet?.deathSaves ?? { successes: 0, failures: 0 } }, delta);
@@ -695,7 +716,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     (
       curEnc: CombatEncounterState,
       activity: Activity,
-      hits: Array<{ targetId: string; appliedDamage: number }>,
+      hits: Array<{ targetId: string; appliedDamage: number; damageParts?: ReadonlyArray<{ amount: number; type: string }> }>,
       vis: LogVisibility
     ): CombatEncounterState => {
       const rule = parseMaxHpReduction(activity.description);
@@ -704,7 +725,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const updates = new Map<string, { penalty: number; current: number }>();
 
       for (const hit of hits) {
-        if (hit.appliedDamage <= 0) continue;
+        const drainAmt = drainAmountForRule(rule, hit.appliedDamage, hit.damageParts);
+        if (drainAmt <= 0) continue;
         const node = nextEnc.combatants.find((c) => c.id === hit.targetId);
         if (!node) continue;
         if (rule.save) {
@@ -717,7 +739,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           );
           if (r.passed) continue;
         }
-        const res = applyMaxHpReduction(node.hp, hit.appliedDamage, { floorAtOne: rule.floorAtOne });
+        const res = applyMaxHpReduction(node.hp, drainAmt, { floorAtOne: rule.floorAtOne });
         if (res.reducedBy <= 0) continue;
         updates.set(node.id, { penalty: res.hp.maxPenalty ?? 0, current: res.hp.current });
         appendLog(
@@ -728,12 +750,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         if (node.id === rawChar.id) {
           core.setRawChar((prev) => ({
             ...prev,
-            hp: applyMaxHpReduction(prev.hp, hit.appliedDamage, { floorAtOne: rule.floorAtOne }).hp,
+            hp: applyMaxHpReduction(prev.hp, drainAmt, { floorAtOne: rule.floorAtOne }).hp,
           }));
         } else if (node.kind === 'pc') {
           syncSavedPcFromCombatant(node.id, (prevChar) => ({
             ...prevChar,
-            hp: applyMaxHpReduction(prevChar.hp, hit.appliedDamage, { floorAtOne: rule.floorAtOne }).hp,
+            hp: applyMaxHpReduction(prevChar.hp, drainAmt, { floorAtOne: rule.floorAtOne }).hp,
           }));
         }
       }
@@ -1031,7 +1053,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       nextEnc = applyMaxHpDrain(
         nextEnc,
         activity,
-        outcomes.filter((o) => o.hit && o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage })),
+        outcomes.filter((o) => o.hit && o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage, damageParts: o.damageParts })),
         vis
       );
       return nextEnc;

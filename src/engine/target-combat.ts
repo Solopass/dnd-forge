@@ -26,6 +26,8 @@ export interface TargetAttackOutcome {
   concentrationDc: number | null;
   /** The save the hit forced; its damage is already part of `rawDamage` and `appliedDamage`. */
   hitSave?: HitSaveOutcome;
+  /** Per-type applied damage when the attack dealt mixed types (e.g. Vampire Bite piercing + necrotic). */
+  damageParts?: DamagePart[];
 }
 
 /** How a target's own conditions bear on one saving throw. The roller's hand switch never counts here. */
@@ -89,6 +91,8 @@ export interface TargetSaveOutcome {
   saveMode?: RollMode;
   /** Why the save was not a plain one. */
   saveNotes?: string[];
+  /** Per-type applied damage when the save dealt mixed types. */
+  damageParts?: DamagePart[];
 }
 
 /** Damage defences: a monster's stat block, or a character's own sheet. */
@@ -167,12 +171,16 @@ export function adjustDamageForTargetDefenses(
   target: CombatantNode,
   defenses: Defenses | undefined = target.monsterMeta,
   parts?: DamagePart[]
-): { appliedDamage: number; note: string } {
+): { appliedDamage: number; note: string; parts?: DamagePart[] } {
   const types = damageTypesOf(damageType);
   if (types.length > 1) {
     if (parts) {
-      const each = parts.map((p) => adjustDamageForTargetDefenses(p.amount, p.type, target, defenses));
-      return { appliedDamage: each.reduce((sum, a) => sum + a.appliedDamage, 0), note: each.map((a) => a.note).filter(Boolean).join(' • ') };
+      const each = parts.map((p) => ({ type: p.type, ...adjustDamageForTargetDefenses(p.amount, p.type, target, defenses) }));
+      return {
+        appliedDamage: each.reduce((sum, a) => sum + a.appliedDamage, 0),
+        note: each.map((a) => a.note).filter(Boolean).join(' • '),
+        parts: each.map((a) => ({ amount: a.appliedDamage, type: a.type })),
+      };
     }
     // the split is unknown: a defence counts only when it covers every type in the mix
     const immune = (t: string) => listsType(defenses?.immunities, t);
@@ -267,6 +275,7 @@ export function resolveTargetAttack(
 
   let defenseNote = '';
 
+  let damageParts: DamagePart[] | undefined;
   if (hit && activity.damageFormula) {
     const rolled = rollDamageParts(
       activity.damageFormula,
@@ -277,6 +286,7 @@ export function resolveTargetAttack(
     rawDamage = rolled.total;
     const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses, rolled.parts);
     appliedDamage = adjusted.appliedDamage;
+    damageParts = adjusted.parts;
     modifierNote = adjusted.note;
     defenseNote = adjusted.note;
     if (weaponMastery && weaponMastery !== 'Graze') {
@@ -309,6 +319,7 @@ export function resolveTargetAttack(
 
   return {
     ...(hitSave ? { hitSave } : {}),
+    ...(damageParts ? { damageParts } : {}),
     targetId: target.id,
     targetName: target.name,
     attackTotal: atkRes.total,

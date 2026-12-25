@@ -54,7 +54,7 @@ export const AI_MODES: readonly AiMode[] = ['auto', 'approve', 'paused'];
 export type LiveClientKind = 'browser' | 'cli';
 
 /** Why the host told a seat something (`seat_notice`). */
-export const SEAT_NOTICE_CODES = ['move_refused', 'action_refused', 'claim_refused', 'claim_ok'] as const;
+export const SEAT_NOTICE_CODES = ['move_refused', 'action_refused', 'claim_refused', 'claim_ok', 'reaction_prompt'] as const;
 export type SeatNoticeCode = (typeof SEAT_NOTICE_CODES)[number];
 
 export const AI_ACTION_TYPES = ['activity', 'dash', 'dodge', 'disengage', 'help', 'none'] as const;

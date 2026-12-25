@@ -92,7 +92,16 @@ export function useBattlemapActions(core: StoreCore) {
         : releaseOutOfReachGrapples(draggedPreview.combatants, gridFeet).releasedNames;
       persistEncounter((prev) => {
         const moved = prev.combatants.map((c) =>
-          c.id === combatantId ? { ...c, x, y } : c
+          c.id === combatantId
+            ? {
+                ...c,
+                x,
+                y,
+                ...(moveCost.costFeet > 0
+                  ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
+                  : {}),
+              }
+            : c
         );
         const nextCombatants = shouldReleaseFirst
           ? releaseGrapplesHeldBy(moved, combatantId).combatants
@@ -131,13 +140,17 @@ export function useBattlemapActions(core: StoreCore) {
       const baseMoveSpeed = rawSpeed * (mover?.dashed ? 2 : 1);
       const effectiveSpeed = isDragging ? Math.floor(baseMoveSpeed / 2) : baseMoveSpeed;
       const hitDifficultTerrain = Boolean(mover && (mover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0);
-      const overSpeed = moveCost.costFeet > effectiveSpeed;
+      const totalMovedFeet = (mover?.movementUsedFeet ?? 0) + moveCost.costFeet;
+      const overSpeed = totalMovedFeet > effectiveSpeed;
       if (isDragging && mover) {
         const dtSuffix = hitDifficultTerrain
           ? ` across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'}`
           : '';
+        const costLabel = totalMovedFeet > moveCost.costFeet
+          ? `${totalMovedFeet} ft total (${moveCost.costFeet}+${mover.movementUsedFeet ?? 0})`
+          : `${moveCost.costFeet} ft cost`;
         const dragMsg = overSpeed
-          ? `${mover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${moveCost.costFeet} ft cost, exceeds ${effectiveSpeed} ft drag speed).`
+          ? `${mover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${costLabel}, exceeds ${effectiveSpeed} ft drag speed).`
           : `${mover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (grapple: half speed, ${effectiveSpeed} ft budget).`;
         appendLog(dragMsg, overSpeed ? 'warn' : 'info');
         if (overSpeed) pushToast(dragMsg, 'warn');

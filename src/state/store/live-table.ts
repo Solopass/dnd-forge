@@ -473,8 +473,26 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         const mover = prev.combatants.find((c) => c.id === msg.combatantId && c.kind === 'pc');
         const dx = mover && mover.x !== undefined ? msg.x - mover.x : 0;
         const dy = mover && mover.y !== undefined ? msg.y - mover.y : 0;
+        const moveCost =
+          mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== msg.x || mover.y !== msg.y)
+            ? computeMoveCostFeet(
+                { x: mover.x, y: mover.y },
+                { x: msg.x, y: msg.y },
+                prev.map?.terrainCells ?? [],
+                prev.map?.gridFeet ?? 5
+              )
+            : { costFeet: 0, difficultSquares: 0 };
         const moved = prev.combatants.map((c) =>
-          c.id === msg.combatantId && c.kind === 'pc' ? { ...c, x: msg.x, y: msg.y } : c
+          c.id === msg.combatantId && c.kind === 'pc'
+            ? {
+                ...c,
+                x: msg.x,
+                y: msg.y,
+                ...(moveCost.costFeet > 0
+                  ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
+                  : {}),
+              }
+            : c
         );
         const nextCombatants = !mover
           ? moved
@@ -800,7 +818,11 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
               ...prev,
               combatants: prev.combatants.map((c) =>
                 c.id === actor.id
-                  ? { ...c, conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'prone') }
+                  ? {
+                      ...c,
+                      conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'prone'),
+                      movementUsedFeet: (c.movementUsedFeet ?? 0) + Math.floor(speed / 2),
+                    }
                   : c
               ),
             }));

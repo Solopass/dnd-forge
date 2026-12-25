@@ -1,6 +1,8 @@
 import { withScoresFromText } from '../../engine/monster-abilities';
 import { createTabSync, openTabSyncChannel, type TabSync } from '../../storage/tab-sync';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+let consoleLineSeq = 0;
 import { CampaignRecord, SharedHandoutPayload } from '../../types/campaign';
 import { RawCharacterState, ResolvedCharacterSheet } from '../../types/character';
 import { BattlemapScene, CombatEncounterState, MapPingEvent } from '../../types/combat';
@@ -386,7 +388,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       const hasLine = Boolean(opts.card?.breakdown) && !opts.remote;
       const localCard = opts.card && hasLine && !audience.me ? withoutBreakdown(opts.card) : opts.card;
       const sentCard = opts.card && hasLine && !audience.players ? withoutBreakdown(opts.card) : opts.card;
-      const lineId = `c-${at}-${Math.random().toString(36).slice(2, 6)}`;
+      const lineId = `c-${at}-${(++consoleLineSeq).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       setConsoleLines((prev) => [
         {
           id: lineId,

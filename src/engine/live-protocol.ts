@@ -128,6 +128,11 @@ function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
       if (elev === null) delete c['elevationFeet'];
       else c['elevationFeet'] = Math.max(0, Math.min(1000, Math.round(elev)));
     }
+    if (c['movementUsedFeet'] !== undefined) {
+      const used = num(c['movementUsedFeet']);
+      if (used === null || used < 0) delete c['movementUsedFeet'];
+      else c['movementUsedFeet'] = Math.min(1000, Math.round(used));
+    }
     if (c['readiedAction'] !== undefined) {
       const ra = c['readiedAction'];
       if (!isObj(ra) || str(ra['trigger'], AI_SUMMARY_MAX) === null || str(ra['description'], AI_SUMMARY_MAX) === null) {

@@ -1022,6 +1022,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
               'warn',
               { visibility: vis }
             );
+            const session = core.liveSessionRef.current;
+            if (session && session.getState().role === 'host') {
+              for (const s of sentinels) {
+                const seatId = session.holderOfToken(s.attackerId);
+                if (seatId) {
+                  session.sendTo(seatId, {
+                    type: 'seat_notice',
+                    senderId: session.senderId,
+                    to: seatId,
+                    code: 'reaction_prompt',
+                    message: `Sentinel Reaction! ${attackerNode.name} attacked ${t.name} within 5 ft of ${s.attackerName}.`,
+                  });
+                }
+              }
+            }
           }
         }
       }
@@ -1661,9 +1676,17 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         toggleCombatantCondition(target.id, cond);
       }
       const cost = Math.floor(speed / 2);
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === target.id
+            ? { ...c, movementUsedFeet: (c.movementUsedFeet ?? 0) + cost }
+            : c
+        ),
+      }));
       appendLog(`${target.name} stands up from Prone (uses ${cost} ft of movement).`, 'info');
     },
-    [encounterRef, encounter, rawChar.id, resolvedSheet.speed.final, toggleCombatantCondition, appendLog, core]
+    [encounterRef, encounter, rawChar.id, resolvedSheet.speed.final, toggleCombatantCondition, persistEncounter, appendLog, core]
   );
 
   const releaseGrapple = useCallback(

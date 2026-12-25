@@ -1514,6 +1514,31 @@ export function BattlemapModal({
                 ) * (selectedToken.dashed ? 2 : 1)
               : undefined
           }
+          targetCoverHint={(() => {
+            if (selectedTargetIds.length !== 1) return undefined;
+            const target = encounter.combatants.find((c) => c.id === selectedTargetIds[0]);
+            const attacker =
+              (ownedCharacterId
+                ? encounter.combatants.find((c) => c.id === ownedCharacterId)
+                : undefined) ??
+              selectedToken ??
+              encounter.combatants[encounter.activeTurnIndex];
+            if (!target || !attacker || target.id === attacker.id || target.hidden) return undefined;
+            const info = computeRangeAndCover(attacker, target, encounter, selectedAction);
+            const cover =
+              info.cover === 'three_quarters'
+                ? ' • 3/4 Cover (+5 AC)'
+                : info.cover === 'half'
+                  ? ' • Half Cover (+2 AC)'
+                  : '';
+            const range =
+              info.rangeStatus === 'out_of_range'
+                ? ' [Out of Range]'
+                : info.rangeStatus === 'long_range'
+                  ? ' [Long Range]'
+                  : '';
+            return `${info.distanceFeet} ft${range}${cover}`;
+          })()}
         />
       )}
 
@@ -1738,12 +1763,14 @@ export function BattlemapModal({
             const isDragging =
               releaseBeforeMoveId !== dragPreview.id &&
               encounter.combatants.some((c) => c.grappledById === dragPreview.id && c.hp.current > 0);
+            const usedSoFar = mover.movementUsedFeet ?? 0;
+            const projectedTotal = usedSoFar + moveCost.costFeet;
             const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
-            const overBudget = moveCost.costFeet > budget;
+            const overBudget = projectedTotal > budget;
             return (
               <div className="subpanel forge-row-between wrap gap-2" role="status">
                 <span className={`badge${overBudget ? ' badge-warn' : ''}`}>
-                  <strong>{mover.name}</strong>: {moveCost.costFeet} / {budget} ft
+                  <strong>{mover.name}</strong>: {usedSoFar > 0 ? `${projectedTotal} (${moveCost.costFeet}+${usedSoFar})` : moveCost.costFeet} / {budget} ft
                   {isDragging ? ' [dragging]' : ''}
                   {moveCost.difficultSquares > 0 ? ` [${moveCost.difficultSquares} difficult]` : ''}
                   {overBudget ? ' — exceeds speed' : ''}

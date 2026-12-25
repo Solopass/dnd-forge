@@ -34,6 +34,7 @@ interface BattlemapActionBarProps {
   onSetTargets?: (ids: string[]) => void;
   effectiveSpeedFeet?: number;
   baseSpeedFeet?: number;
+  targetCoverHint?: string;
 }
 
 export function BattlemapActionBar({
@@ -65,6 +66,7 @@ export function BattlemapActionBar({
   onSetTargets,
   effectiveSpeedFeet,
   baseSpeedFeet,
+  targetCoverHint,
 }: BattlemapActionBarProps) {
   const [readyOpen, setReadyOpen] = useState(false);
   const [readyTrigger, setReadyTrigger] = useState('When an enemy moves or acts');
@@ -251,17 +253,21 @@ export function BattlemapActionBar({
                 Escape Grapple
               </button>
             )}
-          {selectedToken && isOwnedSelectedToken && effectiveSpeedFeet !== undefined && (
-            <span
-              className="badge"
-              title="Effective movement speed after Dash, conditions, and active spell effects"
-            >
-              Speed: {effectiveSpeedFeet} ft
-              {baseSpeedFeet !== undefined && effectiveSpeedFeet < baseSpeedFeet
-                ? ` (base ${baseSpeedFeet})`
-                : ''}
-            </span>
-          )}
+          {selectedToken && isOwnedSelectedToken && effectiveSpeedFeet !== undefined && (() => {
+            const used = selectedToken.movementUsedFeet ?? 0;
+            const remaining = Math.max(0, effectiveSpeedFeet - used);
+            return (
+              <span
+                className="badge"
+                title="Effective movement speed after Dash, conditions, active spell effects, and movement spent this turn"
+              >
+                Speed: {used > 0 ? `${remaining}/${effectiveSpeedFeet}` : effectiveSpeedFeet} ft
+                {baseSpeedFeet !== undefined && effectiveSpeedFeet < baseSpeedFeet
+                  ? ` (base ${baseSpeedFeet})`
+                  : ''}
+              </span>
+            );
+          })()}
           {onStandUpCombatant &&
             selectedToken &&
             isOwnedSelectedToken &&
@@ -279,6 +285,11 @@ export function BattlemapActionBar({
                 </button>
               );
             })()}
+          {targetCoverHint && (
+            <span className="badge" title="Distance, range, and cover from the active attacker to the selected target">
+              {targetCoverHint}
+            </span>
+          )}
           {onResolveManeuver && selectedTargetIds.length === 1 && (
             <div className="forge-row battlemap__row" role="group" aria-label="Combat maneuvers">
               <button

@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 import { check, closeSession, linkSessions, openApp, openSession, setRole, useSession, waitForStartup, type Session } from '../lib/app';
 import { clickToken, dragToken, mapSvg, openBattlemap, tokenCell, tokenTitle } from '../lib/battlemap';
-import { importCharacter } from '../lib/characters';
+import { buildTestCharacter, importCharacter } from '../lib/characters';
 import { combatantRow, seeText, setRandom, setupCombat, testPaladin } from '../lib/combat';
 import { closeDialogs, collectConsole, linkOverWebRtc, openLiveTable, peerCount, sameComputerRoom, waitForPeers, whereFound } from '../lib/live';
 
@@ -323,6 +323,62 @@ check('webrtc: player Stand Up is blocked while Grappled (0 ft speed) and works 
   await standUp.click();
   await seeText(a, /Test Paladin stands up from Prone \(uses 15 ft of movement\)\./i, 6000);
   await closeDialogs(b);
+});
+
+check('webrtc: Sentinel 3rd-bullet reaction banner appears when foe attacks adjacent ally', async () => {
+  const sentinelGuard = buildTestCharacter(
+    {
+      id: 'e2e-sentinel-guard',
+      name: 'Sentinel Guard',
+      className: 'Fighter',
+      level: 5,
+      speciesName: 'Human',
+      backgroundName: 'Soldier',
+      ruleset: '2014',
+      baseAbilities: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 },
+    },
+    (c) => {
+      c.items.push({
+        id: 'e2e-feat-sentinel',
+        name: 'Sentinel',
+        source: 'Test',
+        ruleset: '2014',
+        category: 'feat',
+        equipped: true,
+        quantity: 1,
+        activities: [],
+        entries: ['When a creature within 5 feet of you makes an attack against a target other than you, you can use your reaction to make a melee weapon attack against the attacking creature.'],
+      });
+    }
+  );
+  await setRole(a, 'player');
+  await importCharacter(a, sentinelGuard);
+  await setRole(a, 'dm');
+  await a.getByRole('button', { name: '+ Party' }).click();
+  if (!(await mapSvg(a).isVisible().catch(() => false))) await openBattlemap(a);
+
+  // Place Sentinel Guard adjacent (5 ft) to Dummy and keep Test Paladin adjacent too
+  const dummyPos = await tokenCell(a, 'Dummy');
+  expect(dummyPos).not.toBeNull();
+  const guardPos = { col: dummyPos!.col, row: Math.max(0, dummyPos!.row - 1) };
+  await dragToken(a, 'Sentinel Guard', guardPos.col, guardPos.row);
+  await waitForTokenAt(a, 'Sentinel Guard', guardPos);
+
+  // Target Test Paladin (no Sentinel) and have Dummy attack with Strike
+  await dismissToasts(a);
+  await targetAsDm(a, 'Test Paladin');
+  const expandDummy = a.getByRole('button', { name: 'Expand Dummy' });
+  if (await expandDummy.isVisible().catch(() => false)) await expandDummy.click();
+  await a.getByRole('button', { name: /^Hit \(\d+\)$/ }).first().click();
+
+  // Verify Sentinel Reaction alert banner appears and clears when its Reaction button is clicked
+  const banner = a.getByRole('alert').filter({ hasText: 'Sentinel Reaction:' });
+  await banner.waitFor({ state: 'visible', timeout: 8_000 });
+  const useBtn = banner.getByRole('button', { name: 'Use Sentinel Guard Reaction', exact: true });
+  await useBtn.waitFor({ state: 'visible', timeout: 5_000 });
+  await useBtn.click();
+  await banner.waitFor({ state: 'hidden', timeout: 5_000 });
+  await closeDialogs(a);
 });
 
 check('webrtc: closing the player\'s tab marks the seat lost; a rejoin invite brings the same player back', async () => {

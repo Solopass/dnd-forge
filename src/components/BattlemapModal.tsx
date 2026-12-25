@@ -3,9 +3,9 @@ import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
 import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
-import { computeDragMovementAndOa, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
+import { computeDragMovementAndOa, computeMoveCostFeet, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
 import { detectOpportunityAttacks, hasSentinelTrait, type OpportunityAttackTrigger } from '../engine/opportunity-attack';
-import type { ManeuverKind } from '../engine/combat-maneuvers';
+import { effectiveSpeedFeet, type ManeuverKind } from '../engine/combat-maneuvers';
 import type { ResolvedActivity } from '../types/character';
 import {
   CELL_PX,
@@ -49,7 +49,7 @@ interface BattlemapModalProps {
   dmTools?: boolean;
   onTogglePlayerView: () => void;
   onClose: () => void;
-  onMoveToken: (combatantId: string, x: number, y: number) => void;
+  onMoveToken: (combatantId: string, x: number, y: number, opts?: { releaseGrapples?: boolean }) => void;
   /** DM multi-select: moves several tokens in one step. */
   onMoveTokens?: (moves: Array<{ id: string; x: number; y: number }>) => void;
   /** Light brush: places a map light on the cell, or removes the one already there. */
@@ -109,8 +109,16 @@ interface BattlemapModalProps {
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
   onClearTokenCurse?: (combatantId: string) => void;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
+  onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
   onStandUpCombatant?: (combatantId?: string) => void;
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
+  pendingSentinelPrompt?: {
+    attackerId: string;
+    attackerName: string;
+    targetName: string;
+    triggers: OpportunityAttackTrigger[];
+  } | null;
+  onClearSentinelPrompt?: (attackerId?: string) => void;
 }
 
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
@@ -177,8 +185,11 @@ export function BattlemapModal({
   onSetTokenElevation,
   onClearTokenCurse,
   onEscapeGrapple,
+  onReleaseGrapple,
   onResolveOpportunityAttack,
   onStandUpCombatant,
+  pendingSentinelPrompt,
+  onClearSentinelPrompt,
 }: BattlemapModalProps) {
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(() => manualZoom ?? 1);
@@ -220,6 +231,7 @@ export function BattlemapModal({
   const [selectedActionId, setSelectedActionId] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [oaPrompt, setOaPrompt] = useState<{ moverId: string; moverName: string; triggers: OpportunityAttackTrigger[] } | null>(null);
+  const [releaseBeforeMoveId, setReleaseBeforeMoveId] = useState<string | null>(null);
   const [selectBox, setSelectBox] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean } | null>(null);
   const [lightBrushId, setLightBrushId] = useState<(typeof LIGHT_BRUSHES)[number]['id']>('torch');
   const lastPaintedCellRef = useRef<string>('');
@@ -602,7 +614,7 @@ export function BattlemapModal({
     }
   };
 
-  const handleSvgPointerUp = () => {
+  const handleSvgPointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
     if (embedded) return;
     if (dragPreview) {
       const dx = dragPreview.x - dragPreview.origX;
@@ -626,7 +638,10 @@ export function BattlemapModal({
             );
             if (triggers.length > 0) setOaPrompt({ moverId: mover.id, moverName: mover.name, triggers });
           }
-          onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y);
+          const armedForMover = releaseBeforeMoveId === dragPreview.id;
+          const dropGrapples = Boolean(e?.altKey || armedForMover);
+          onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y, dropGrapples ? { releaseGrapples: true } : undefined);
+          if (armedForMover) setReleaseBeforeMoveId(null);
         }
       }
       setDragPreview(null);
@@ -1027,9 +1042,18 @@ export function BattlemapModal({
               }}
             >
               <title>
-                {hideNumeric
-                  ? `${node.name} • ${getQualitativeHealthLabel(node.hp.current, node.hp.max)}`
-                  : `${node.name} (${(node.size ?? 'medium').toUpperCase()}) • HP ${node.hp.current}/${node.hp.max} • AC ${node.ac}`}
+                {(() => {
+                  const rawSpeed =
+                    node.speedFeet ??
+                    (node.id === ownedCharacterId || node.characterId === ownedCharacterId
+                      ? activeCharSpeedFeet
+                      : 30);
+                  const effSpeed = effectiveSpeedFeet(node, rawSpeed, encounter.activeEffects);
+                  const speedLabel = effSpeed < rawSpeed ? `Speed ${effSpeed}/${rawSpeed} ft` : `Speed ${effSpeed} ft`;
+                  return hideNumeric
+                    ? `${node.name} • ${getQualitativeHealthLabel(node.hp.current, node.hp.max)} • ${speedLabel}`
+                    : `${node.name} (${(node.size ?? 'medium').toUpperCase()}) • HP ${node.hp.current}/${node.hp.max} • AC ${node.ac} • ${speedLabel}`;
+                })()}
               </title>
               {aoeHitSet.has(node.id) && (
                 <circle
@@ -1470,6 +1494,51 @@ export function BattlemapModal({
           }
           onAddTemplate={onAddTemplate}
           onSetTargets={onSetTargets}
+          baseSpeedFeet={
+            selectedToken
+              ? (selectedToken.speedFeet ??
+                  (selectedToken.id === ownedCharacterId || selectedToken.characterId === ownedCharacterId
+                    ? activeCharSpeedFeet
+                    : 30)) * (selectedToken.dashed ? 2 : 1)
+              : undefined
+          }
+          effectiveSpeedFeet={
+            selectedToken
+              ? effectiveSpeedFeet(
+                  selectedToken,
+                  selectedToken.speedFeet ??
+                    (selectedToken.id === ownedCharacterId || selectedToken.characterId === ownedCharacterId
+                      ? activeCharSpeedFeet
+                      : 30),
+                  encounter.activeEffects
+                ) * (selectedToken.dashed ? 2 : 1)
+              : undefined
+          }
+          targetCoverHint={(() => {
+            if (selectedTargetIds.length !== 1) return undefined;
+            const target = encounter.combatants.find((c) => c.id === selectedTargetIds[0]);
+            const attacker =
+              (ownedCharacterId
+                ? encounter.combatants.find((c) => c.id === ownedCharacterId)
+                : undefined) ??
+              selectedToken ??
+              encounter.combatants[encounter.activeTurnIndex];
+            if (!target || !attacker || target.id === attacker.id || target.hidden) return undefined;
+            const info = computeRangeAndCover(attacker, target, encounter, selectedAction);
+            const cover =
+              info.cover === 'three_quarters'
+                ? ' • 3/4 Cover (+5 AC)'
+                : info.cover === 'half'
+                  ? ' • Half Cover (+2 AC)'
+                  : '';
+            const range =
+              info.rangeStatus === 'out_of_range'
+                ? ' [Out of Range]'
+                : info.rangeStatus === 'long_range'
+                  ? ' [Long Range]'
+                  : '';
+            return `${info.distanceFeet} ft${range}${cover}`;
+          })()}
         />
       )}
 
@@ -1598,7 +1667,117 @@ export function BattlemapModal({
           </div>
         )}
 
+        {pendingSentinelPrompt && pendingSentinelPrompt.triggers.length > 0 && (
+          <div className="subpanel forge-row-between wrap gap-2" role="alert">
+            <span className="badge">
+              Sentinel Reaction: <strong>{pendingSentinelPrompt.attackerName}</strong> attacked{' '}
+              <strong>{pendingSentinelPrompt.targetName}</strong> within 5 ft of{' '}
+              {pendingSentinelPrompt.triggers.map((t) => t.attackerName).join(', ')}
+            </span>
+            <div className="forge-row wrap gap-2">
+              {onToggleCombatantEconomy &&
+                pendingSentinelPrompt.triggers.map((t) => (
+                  <button
+                    key={t.attackerId}
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      const ally = encounter.combatants.find((c) => c.id === t.attackerId);
+                      if (!ally?.turnEconomyUsed?.reaction) {
+                        onToggleCombatantEconomy(t.attackerId, 'reaction');
+                      }
+                      onClearSentinelPrompt?.(t.attackerId);
+                    }}
+                  >
+                    Use {t.attackerName} Reaction
+                  </button>
+                ))}
+              <button type="button" className="btn btn-sm" onClick={() => onClearSentinelPrompt?.()}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
+        {selectedTokenId && (() => {
+          const captives = encounter.combatants.filter(
+            (c) => c.grappledById === selectedTokenId && c.hp.current > 0
+          );
+          if (captives.length === 0) return null;
+          return (
+            <div className="subpanel forge-row-between wrap gap-2">
+              <span className="badge">
+                {releaseBeforeMoveId === selectedTokenId
+                  ? 'Next move releases grapple (full speed)'
+                  : 'Next move drags grappled target (half speed — or Alt-drag to release)'}
+              </span>
+              <div className="forge-row wrap gap-2">
+                {onReleaseGrapple &&
+                  !playerView &&
+                  captives.map((captive) => (
+                    <button
+                      key={captive.id}
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onReleaseGrapple(selectedTokenId, captive.id)}
+                      title={`Release grapple on ${captive.name} without moving`}
+                    >
+                      Release {captive.name}
+                    </button>
+                  ))}
+                <button
+                  type="button"
+                  className={`btn btn-sm ${releaseBeforeMoveId === selectedTokenId ? 'btn-primary' : ''}`}
+                  aria-pressed={releaseBeforeMoveId === selectedTokenId}
+                  onClick={() =>
+                    setReleaseBeforeMoveId((prev) => (prev === selectedTokenId ? null : selectedTokenId))
+                  }
+                >
+                  {releaseBeforeMoveId === selectedTokenId ? 'Cancel Release' : 'Release Before Move'}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
         {svgGrid}
+
+        {dragPreview &&
+          (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) &&
+          (() => {
+            const mover = encounter.combatants.find((c) => c.id === dragPreview.id);
+            if (!mover) return null;
+            const moveCost = computeMoveCostFeet(
+              { x: dragPreview.origX, y: dragPreview.origY },
+              { x: dragPreview.x, y: dragPreview.y },
+              encounter.map?.terrainCells ?? [],
+              gridFeet
+            );
+            const rawSpeed =
+              mover.speedFeet ??
+              (mover.id === ownedCharacterId || mover.characterId === ownedCharacterId
+                ? activeCharSpeedFeet
+                : 30);
+            const baseSpeed =
+              effectiveSpeedFeet(mover, rawSpeed, encounter.activeEffects) * (mover.dashed ? 2 : 1);
+            const isDragging =
+              releaseBeforeMoveId !== dragPreview.id &&
+              encounter.combatants.some((c) => c.grappledById === dragPreview.id && c.hp.current > 0);
+            const usedSoFar = mover.movementUsedFeet ?? 0;
+            const projectedTotal = usedSoFar + moveCost.costFeet;
+            const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
+            const overBudget = projectedTotal > budget;
+            return (
+              <div className="subpanel forge-row-between wrap gap-2" role="status">
+                <span className={`badge${overBudget ? ' badge-warn' : ''}`}>
+                  <strong>{mover.name}</strong>: {usedSoFar > 0 ? `${projectedTotal} (${moveCost.costFeet}+${usedSoFar})` : moveCost.costFeet} / {budget} ft
+                  {isDragging ? ' [dragging]' : ''}
+                  {moveCost.difficultSquares > 0 ? ` [${moveCost.difficultSquares} difficult]` : ''}
+                  {overBudget ? ' — exceeds speed' : ''}
+                </span>
+              </div>
+            );
+          })()}
       </div>
   );
 

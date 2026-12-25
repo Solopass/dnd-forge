@@ -71,6 +71,8 @@ export interface CombatantNode {
   speedFeet?: number;
   /** Original speedFeet saved when Sentinel reduces speed to 0; restored on next turn. */
   speedBeforeStop?: number;
+  /** Movement feet already spent during the current turn (reset when this combatant's turn starts). */
+  movementUsedFeet?: number;
   dashed?: boolean;
   /** Took the Disengage action: movement does not provoke opportunity attacks (except from Sentinel) until start of next turn. */
   disengaged?: boolean;

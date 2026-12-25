@@ -29,15 +29,31 @@ export async function cellPoint(page: Page, col: number, row: number): Promise<{
   return { x: g.left + (col + 0.5) * g.px, y: g.top + (row + 0.5) * g.px };
 }
 
-const token = (page: Page, name: string): Locator => mapSvg(page).locator('g:has(> title)').filter({ has: page.locator(`title:text-matches("^${name} \\\\(")`) }).first();
+const token = (page: Page, name: string): Locator =>
+  mapSvg(page)
+    .locator('g:has(> title)')
+    .filter({ has: page.locator(`title:text-matches("^${name} (?:\\\\(|•)")`) })
+    .first();
 
-/** The cell a token sits on (from where it is drawn), or null when it is not drawn (hidden by fog / darkness). */
+/** The cell a token sits on (from its SVG circle coordinates), or null when it is not drawn (hidden by fog / darkness). */
 export async function tokenCell(page: Page, name: string): Promise<{ col: number; row: number } | null> {
   const t = token(page, name);
   if ((await t.count()) === 0) return null;
+  const attrs = await t.evaluate((el) => {
+    const circle = el.querySelector('circle');
+    if (circle) {
+      const cx = Number(circle.getAttribute('cx'));
+      const cy = Number(circle.getAttribute('cy'));
+      if (Number.isFinite(cx) && Number.isFinite(cy)) return { cx, cy };
+    }
+    return null;
+  });
+  if (attrs) {
+    return { col: Math.floor(attrs.cx / CELL), row: Math.floor(attrs.cy / CELL) };
+  }
   const g = await grid(page);
   const r = (await t.evaluate((el) => {
-    const b = (el.querySelector('text') ?? el).getBoundingClientRect(); // the initials in the middle of the token
+    const b = (el.querySelector('text') ?? el).getBoundingClientRect(); // fallback: initials in the middle of the token
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   })) as { x: number; y: number };
   return { col: Math.floor((r.x - g.left) / g.px), row: Math.floor((r.y - g.top) / g.px) };
@@ -50,18 +66,42 @@ export async function tokenNames(page: Page): Promise<string[]> {
 /**
  * Press on the token, move to a cell in steps, release. To be safe the target point is measured again after the press.
  */
-export async function dragToken(page: Page, name: string, col: number, row: number): Promise<void> {
+export async function dragToken(
+  page: Page,
+  name: string,
+  col: number,
+  row: number,
+  opts?: { altKey?: boolean }
+): Promise<void> {
   const from = await tokenCell(page, name);
   if (!from) throw new Error(`token ${name} is not on the map`);
   const a = await cellPoint(page, from.col, from.row);
-  await page.mouse.move(a.x, a.y);
-  await page.mouse.down();
-  await page.mouse.move(a.x + 3, a.y + 3);
-  await page.waitForTimeout(150);
-  const b = await cellPoint(page, col, row);
-  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
-  await page.mouse.move(b.x, b.y, { steps: 4 });
-  await page.mouse.up();
+  if (opts?.altKey) await page.keyboard.down('Alt');
+  try {
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 3, a.y + 3);
+    await page.waitForTimeout(150);
+    const b = await cellPoint(page, col, row);
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+  } finally {
+    if (opts?.altKey) await page.keyboard.up('Alt');
+  }
+}
+
+/** Click the centre of a token on the battlemap to select or target it. */
+export async function clickToken(page: Page, name: string): Promise<void> {
+  const from = await tokenCell(page, name);
+  if (!from) throw new Error(`token ${name} is not on the map`);
+  const pt = await cellPoint(page, from.col, from.row);
+  await page.mouse.click(pt.x, pt.y);
+}
+
+/** Read a token's SVG `<title>` tooltip text (contains name, HP/status, AC on DM view, and effective speed). */
+export async function tokenTitle(page: Page, name: string): Promise<string> {
+  return (await token(page, name).locator('> title').textContent()) ?? '';
 }
 
 /** DM: open the Battlemap from the combat drawer (it shows inline in the DM layout). */

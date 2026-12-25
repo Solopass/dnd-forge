@@ -168,6 +168,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     rollMode: core.rollMode,
     setRollMode: core.setRollMode,
     pendingConcDc: core.pendingConcDc,
+    pendingSentinelPrompt: core.pendingSentinelPrompt,
+    clearPendingSentinelPrompt: core.clearPendingSentinelPrompt,
     /** False until the saved characters, encounters and campaigns are loaded; the picker waits for it. */
     startupDone: core.startupDone,
     initiativeAlert: core.initiativeAlert,
@@ -305,6 +307,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     resolveCombatManeuver: combat.resolveCombatManeuver,
     resolveOpportunityAttack: combat.resolveOpportunityAttack,
     escapeCombatantGrapple: combat.escapeCombatantGrapple,
+    releaseGrapple: combat.releaseGrapple,
     standUpCombatant: combat.standUpCombatant,
     setCombatantElevation: combat.setCombatantElevation,
     clearCombatantCurse: combat.clearCombatantCurse,

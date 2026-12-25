@@ -1,6 +1,8 @@
 import { withScoresFromText } from '../../engine/monster-abilities';
 import { createTabSync, openTabSyncChannel, type TabSync } from '../../storage/tab-sync';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+let consoleLineSeq = 0;
 import { CampaignRecord, SharedHandoutPayload } from '../../types/campaign';
 import { RawCharacterState, ResolvedCharacterSheet } from '../../types/character';
 import { BattlemapScene, CombatEncounterState, MapPingEvent } from '../../types/combat';
@@ -197,6 +199,25 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   }, []);
   const clearConcChecks = useCallback(() => setConcChecks({}), []);
 
+  /** Sentinel (3rd bullet): hostile attacked an adjacent ally within 5 ft of one or more Sentinel combatants. */
+  const [pendingSentinelPrompt, setPendingSentinelPrompt] = useState<{
+    attackerId: string;
+    attackerName: string;
+    targetName: string;
+    triggers: { attackerId: string; attackerName: string; reachFeet: number }[];
+  } | null>(null);
+  const clearPendingSentinelPrompt = useCallback((attackerId?: string) => {
+    if (!attackerId) {
+      setPendingSentinelPrompt(null);
+      return;
+    }
+    setPendingSentinelPrompt((prev) => {
+      if (!prev) return null;
+      const remaining = prev.triggers.filter((t) => t.attackerId !== attackerId);
+      return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
+    });
+  }, []);
+
   /** Host: the player whose token is active said their turn is over (the turn strip shows it for that round only). */
   const [lastTurnDone, setLastTurnDone] = useState<{ combatantId: string; round: number } | null>(null);
 
@@ -367,7 +388,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       const hasLine = Boolean(opts.card?.breakdown) && !opts.remote;
       const localCard = opts.card && hasLine && !audience.me ? withoutBreakdown(opts.card) : opts.card;
       const sentCard = opts.card && hasLine && !audience.players ? withoutBreakdown(opts.card) : opts.card;
-      const lineId = `c-${at}-${Math.random().toString(36).slice(2, 6)}`;
+      const lineId = `c-${at}-${(++consoleLineSeq).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       setConsoleLines((prev) => [
         {
           id: lineId,
@@ -1124,6 +1145,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     pendingConcDc: concChecks[rawChar.id] ?? null,
     setPendingConcDc,
     clearConcChecks,
+    pendingSentinelPrompt,
+    setPendingSentinelPrompt,
+    clearPendingSentinelPrompt,
     lastTurnDone,
     setLastTurnDone,
     initiativeAlert,

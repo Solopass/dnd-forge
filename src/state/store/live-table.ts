@@ -2,8 +2,10 @@ import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { useCallback, useEffect, useRef } from 'react';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
+import { computeMoveCostFeet } from '../../engine/vtt-aoe';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
-import { buildManeuverActor, resolveGrappleEscape } from '../../engine/combat-maneuvers';
+import { computeGrappleDragAlong, buildManeuverActor, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, standUpBlockedReason } from '../../engine/combat-maneuvers';
+import { applySentinelStop, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { isIncapacitating, mergePlayerConditions, replaceConcentration } from '../../engine/effect-conditions';
 import { needsDeathSave } from '../../engine/hp-change';
 import { addDeathFailures, deathFailureLine } from '../../engine/hp-change';
@@ -448,10 +450,58 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'token_move' && role === 'host') {
+      const currentEnc = encounterRef.current;
+      const previewMover = currentEnc.combatants.find((c) => c.id === msg.combatantId && c.kind === 'pc');
+      const previewDx = previewMover && previewMover.x !== undefined ? msg.x - previewMover.x : 0;
+      const previewDy = previewMover && previewMover.y !== undefined ? msg.y - previewMover.y : 0;
+      const previewMoved = currentEnc.combatants.map((c) =>
+        c.id === msg.combatantId && c.kind === 'pc' ? { ...c, x: msg.x, y: msg.y } : c
+      );
+      const releasedNames =
+        previewMover && msg.releaseGrapples
+          ? releaseGrapplesHeldBy(previewMoved, msg.combatantId).releasedNames
+          : [];
+      const draggedPreview =
+        previewMover && !msg.releaseGrapples
+          ? computeGrappleDragAlong(previewMoved, msg.combatantId, previewDx, previewDy, currentEnc.map)
+          : { draggedNames: [] as string[], combatants: previewMoved };
+      const brokenNames =
+        previewMover && !msg.releaseGrapples
+          ? releaseOutOfReachGrapples(draggedPreview.combatants, currentEnc.map?.gridFeet ?? 5).releasedNames
+          : [];
       persistEncounter((prev) => {
-        const nextCombatants = prev.combatants.map((c) =>
-          c.id === msg.combatantId && c.kind === 'pc' ? { ...c, x: msg.x, y: msg.y } : c
+        const mover = prev.combatants.find((c) => c.id === msg.combatantId && c.kind === 'pc');
+        const dx = mover && mover.x !== undefined ? msg.x - mover.x : 0;
+        const dy = mover && mover.y !== undefined ? msg.y - mover.y : 0;
+        const moveCost =
+          mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== msg.x || mover.y !== msg.y)
+            ? computeMoveCostFeet(
+                { x: mover.x, y: mover.y },
+                { x: msg.x, y: msg.y },
+                prev.map?.terrainCells ?? [],
+                prev.map?.gridFeet ?? 5
+              )
+            : { costFeet: 0, difficultSquares: 0 };
+        const moved = prev.combatants.map((c) =>
+          c.id === msg.combatantId && c.kind === 'pc'
+            ? {
+                ...c,
+                x: msg.x,
+                y: msg.y,
+                ...(moveCost.costFeet > 0
+                  ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
+                  : {}),
+              }
+            : c
         );
+        const nextCombatants = !mover
+          ? moved
+          : msg.releaseGrapples
+            ? releaseGrapplesHeldBy(moved, msg.combatantId).combatants
+            : releaseOutOfReachGrapples(
+                computeGrappleDragAlong(moved, msg.combatantId, dx, dy, prev.map).combatants,
+                prev.map?.gridFeet ?? 5
+              ).combatants;
         if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
           const visible = computeVisibleCells(
             nextCombatants,
@@ -470,6 +520,44 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         }
         return { ...prev, combatants: nextCombatants };
       });
+      if (previewMover && releasedNames.length > 0) {
+        appendLog(`${previewMover.name} released ${releasedNames.join(', ')} before moving (full speed).`, 'info');
+      }
+      if (previewMover) {
+        const moveCost =
+          previewMover.x !== undefined && previewMover.y !== undefined
+            ? computeMoveCostFeet(
+                { x: previewMover.x, y: previewMover.y },
+                { x: msg.x, y: msg.y },
+                currentEnc.map?.terrainCells ?? [],
+                currentEnc.map?.gridFeet ?? 5
+              )
+            : { costFeet: 0, difficultSquares: 0 };
+        const isDragging = !msg.releaseGrapples && draggedPreview.draggedNames.length > 0;
+        const baseSpeed =
+          effectiveSpeedFeet(previewMover, previewMover.speedFeet, currentEnc.activeEffects) *
+          (previewMover.dashed ? 2 : 1);
+        const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
+        const hitDifficultTerrain = (previewMover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0;
+        const overSpeed = moveCost.costFeet > budget;
+        if (isDragging) {
+          const dtSuffix = hitDifficultTerrain
+            ? ` across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'}`
+            : '';
+          const dragMsg = overSpeed
+            ? `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${moveCost.costFeet} ft cost, exceeds ${budget} ft drag speed).`
+            : `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (grapple: half speed, ${budget} ft budget).`;
+          appendLog(dragMsg, overSpeed ? 'warn' : 'info');
+          if (overSpeed) pushToast(dragMsg, 'warn');
+        } else if (hitDifficultTerrain) {
+          const dtMsg = `${previewMover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${budget} ft speed` : ''}).`;
+          appendLog(dtMsg, overSpeed ? 'warn' : 'info');
+          if (overSpeed) pushToast(dtMsg, 'warn');
+        }
+      }
+      if (brokenNames.length > 0) {
+        appendLog(`Grapple broken (out of reach): ${brokenNames.join(', ')}.`, 'info');
+      }
       return;
     }
 
@@ -705,6 +793,70 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           ),
         }));
         appendLog(`${actor.name} takes the Utilize / Use an Object action.`, 'info');
+      } else if (msg.action === 'stand_up') {
+        const proneConds = [...new Set(actor.conditions.filter((cond) => cond.trim().toLowerCase() === 'prone'))];
+        if (proneConds.length > 0) {
+          const baseSpeed =
+            actor.speedFeet ??
+            ((actor.characterId ?? actor.id) === rawChar.id ? resolvedSheet.speed.final : 30);
+          const speed = effectiveSpeedFeet(actor, baseSpeed, encounterRef.current.activeEffects);
+          const blocked = standUpBlockedReason(actor, speed);
+          if (blocked) {
+            appendLog(blocked, 'warn');
+            const session = liveSessionRef.current;
+            if (session && msg.senderId) {
+              session.sendTo(msg.senderId, {
+                type: 'seat_notice',
+                senderId: session.senderId,
+                to: msg.senderId,
+                code: 'action_refused',
+                message: blocked,
+              });
+            }
+          } else {
+            persistEncounter((prev) => ({
+              ...prev,
+              combatants: prev.combatants.map((c) =>
+                c.id === actor.id
+                  ? {
+                      ...c,
+                      conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'prone'),
+                      movementUsedFeet: (c.movementUsedFeet ?? 0) + Math.floor(speed / 2),
+                    }
+                  : c
+              ),
+            }));
+            appendLog(`${actor.name} stands up from Prone (uses ${Math.floor(speed / 2)} ft of movement).`, 'info');
+          }
+        }
+      } else if (msg.action === 'resolve_oa') {
+        if (actor.turnEconomyUsed?.reaction) return;
+        const curEnc = encounterRef.current;
+        const target = msg.targetId ? curEnc.combatants.find((c) => c.id === msg.targetId) : undefined;
+        const didHit = msg.didHit ?? true;
+        const sentinelHit = Boolean(didHit && target && hasSentinelTrait(actor));
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            if (c.id === actor.id) {
+              return { ...c, turnEconomyUsed: { ...c.turnEconomyUsed, reaction: true } };
+            }
+            if (sentinelHit && target && c.id === target.id) {
+              const baseSpeed =
+                (c.characterId ?? c.id) === rawChar.id ? resolvedSheet.speed.final : 30;
+              return applySentinelStop(actor, c, baseSpeed);
+            }
+            return c;
+          }),
+        }));
+        const line = sentinelHit && target
+          ? `${actor.name} hits ${target.name} with an Opportunity Attack (Sentinel: speed reduced to 0 until next turn).`
+          : !didHit && target
+            ? `${actor.name} misses ${target.name} with an Opportunity Attack (Reaction spent).`
+            : target
+              ? `${actor.name} uses their Reaction for an Opportunity Attack against ${target.name}.`
+              : `${actor.name} uses their Reaction for an Opportunity Attack.`;
+        appendLog(line, sentinelHit ? 'warn' : 'info');
       }
       return;
     }

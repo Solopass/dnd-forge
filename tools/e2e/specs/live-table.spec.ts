@@ -5,8 +5,9 @@
 import { afterAll, beforeAll, expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 import { check, closeSession, linkSessions, openApp, openSession, setRole, useSession, waitForStartup, type Session } from '../lib/app';
-import { importCharacter } from '../lib/characters';
-import { combatantRow, seeText, setupCombat, testPaladin } from '../lib/combat';
+import { clickToken, dragToken, mapSvg, openBattlemap, tokenCell, tokenTitle } from '../lib/battlemap';
+import { buildTestCharacter, importCharacter } from '../lib/characters';
+import { combatantRow, seeText, setRandom, setupCombat, testPaladin } from '../lib/combat';
 import { closeDialogs, collectConsole, linkOverWebRtc, openLiveTable, peerCount, sameComputerRoom, waitForPeers, whereFound } from '../lib/live';
 
 const DM_ONLY_BREAKDOWN = JSON.stringify({ me: false, dm: true, players: false });
@@ -163,8 +164,226 @@ check('webrtc: another player\'s edits are refused (a player cannot damage a foe
   await expect(b.getByLabel('Dummy initiative').isDisabled()).resolves.toBe(true);
 });
 
+async function openPlayerBattlemap(page: Page): Promise<void> {
+  await closeDialogs(page);
+  if (await mapSvg(page).isVisible().catch(() => false)) return;
+  await page.getByRole('button', { name: /^More/ }).click();
+  await page.getByRole('menuitem', { name: /Battlemap/i }).click();
+  await mapSvg(page).waitFor({ state: 'visible', timeout: 10_000 });
+}
+
+async function dismissToasts(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelectorAll<HTMLElement>('.toast-card').forEach((el) => {
+      try {
+        el.hidePopover?.();
+      } catch {
+        // ignore
+      }
+      el.style.pointerEvents = 'none';
+    });
+  });
+}
+
+async function addConditionAsDm(page: Page, name: string, condition: string): Promise<void> {
+  await dismissToasts(page);
+  const expand = page.getByRole('button', { name: `Expand ${name}` });
+  if (await expand.isVisible().catch(() => false)) await expand.click();
+  const sel = page.getByLabel(`${name} condition`, { exact: true });
+  await sel.waitFor({ state: 'visible', timeout: 8_000 });
+  await sel.selectOption(condition);
+  const row = sel.locator('xpath=ancestor::div[contains(@class,"card")][1]');
+  const btn = row.getByRole('button', { name: '+Cond', exact: true });
+  await btn.scrollIntoViewIfNeeded();
+  await dismissToasts(page);
+  await btn.click();
+}
+
+async function removeConditionAsDm(page: Page, name: string, condition: string): Promise<void> {
+  const sel = page.getByLabel(`${name} condition`, { exact: true });
+  const row = sel.locator('xpath=ancestor::div[contains(@class,"card")][1]');
+  const chip = row.getByRole('button', { name: new RegExp(`^${condition}\\b|Remove ${condition}`, 'i') }).first();
+  if (await chip.isVisible().catch(() => false)) {
+    await chip.click();
+  }
+}
+
+async function targetAsDm(page: Page, name: string): Promise<void> {
+  const expand = page.getByRole('button', { name: `Expand ${name}` });
+  if (await expand.isVisible().catch(() => false)) await expand.click();
+  const sel = page.getByLabel(`${name} condition`, { exact: true });
+  const row = sel.locator('xpath=ancestor::div[contains(@class,"card")][1]');
+  await row.getByRole('button', { name: 'Target', exact: true }).click();
+}
+
+async function waitForTokenAt(page: Page, name: string, expected: { col: number; row: number }, ms = 8_000): Promise<void> {
+  const t0 = Date.now();
+  let last: { col: number; row: number } | null = null;
+  while (Date.now() - t0 < ms) {
+    last = await tokenCell(page, name);
+    if (last && last.col === expected.col && last.row === expected.row) return;
+    await page.waitForTimeout(150);
+  }
+  throw new Error(`expected ${name} at (${expected.col},${expected.row}), last ${JSON.stringify(last)}`);
+}
+
+async function advanceTurnTo(page: Page, name: string): Promise<void> {
+  const nextBtn = page.getByRole('button', { name: 'Next Turn', exact: true });
+  for (let i = 0; i < 6; i++) {
+    const active = await page.locator('.combatant-active').first().innerText().catch(() => '');
+    if (active.includes(name)) return;
+    await nextBtn.click();
+    await page.waitForTimeout(200);
+  }
+}
+
+async function grappleDummyAsPaladin(dmPage: Page): Promise<void> {
+  await clickToken(dmPage, 'Dummy');
+  await dmPage.getByRole('button', { name: 'Grapple', exact: true }).first().click();
+  await seeText(dmPage, /Test Paladin Grapple → Dummy:.*SUCCESS/i);
+}
+
+check('webrtc: grapple tandem drag-along, Release Before Move, Alt-drag, and per-captive Release button', async () => {
+  await setRandom(a, 0.99);
+  await openBattlemap(a);
+  await openPlayerBattlemap(b);
+  await advanceTurnTo(a, 'Test Paladin');
+
+  // Move Test Paladin next to Dummy so grapple is in reach
+  const dummyPos = await tokenCell(a, 'Dummy');
+  expect(dummyPos).not.toBeNull();
+  const startPal = { col: Math.max(0, dummyPos!.col - 1), row: dummyPos!.row };
+  await dragToken(a, 'Test Paladin', startPal.col, startPal.row);
+  await waitForTokenAt(b, 'Test Paladin', startPal);
+
+  // Verify token hover tooltips include effective speed on both DM and Player views
+  expect(await tokenTitle(a, 'Test Paladin')).toContain('Speed 30 ft');
+  expect(await tokenTitle(b, 'Dummy')).toContain('Speed 30 ft');
+
+  // Grapple Dummy as active combatant Test Paladin
+  await grappleDummyAsPaladin(a);
+
+  // Select Test Paladin on DM map -> verify per-captive Release Dummy & Release Before Move appear
+  await clickToken(a, 'Test Paladin');
+  await a.getByRole('button', { name: 'Release Dummy', exact: true }).waitFor({ state: 'visible', timeout: 5_000 });
+  await a.getByRole('button', { name: 'Release Before Move', exact: true }).waitFor({ state: 'visible', timeout: 5_000 });
+
+  // 1) Tandem drag-along: move Test Paladin 1 cell south -> Dummy follows on both DM and Player
+  const nextPal1 = { col: startPal.col, row: startPal.row + 1 };
+  const nextDummy1 = { col: dummyPos!.col, row: dummyPos!.row + 1 };
+  await dragToken(a, 'Test Paladin', nextPal1.col, nextPal1.row);
+  await waitForTokenAt(a, 'Dummy', nextDummy1);
+  await waitForTokenAt(b, 'Dummy', nextDummy1);
+  await seeText(a, /drags Dummy/i);
+
+  // 2) Release Before Move button: click it, move Test Paladin 1 cell west -> Dummy stays put
+  await clickToken(a, 'Test Paladin');
+  await a.getByRole('button', { name: 'Release Before Move', exact: true }).click();
+  await seeText(a, 'Next move releases grapple (full speed)');
+  const nextPal2 = { col: Math.max(0, nextPal1.col - 1), row: nextPal1.row };
+  await dragToken(a, 'Test Paladin', nextPal2.col, nextPal2.row);
+  await waitForTokenAt(a, 'Test Paladin', nextPal2);
+  await waitForTokenAt(a, 'Dummy', nextDummy1);
+  await waitForTokenAt(b, 'Dummy', nextDummy1);
+  await seeText(a, /released Dummy before moving/i);
+
+  // 3) Alt-drag: move back next to Dummy, re-grapple, Alt-drag away -> Dummy stays put
+  await dragToken(a, 'Test Paladin', nextPal1.col, nextPal1.row);
+  await grappleDummyAsPaladin(a);
+  await clickToken(a, 'Test Paladin');
+  await a.getByRole('button', { name: 'Release Dummy', exact: true }).waitFor({ state: 'visible', timeout: 5_000 });
+  await dragToken(a, 'Test Paladin', nextPal2.col, nextPal2.row, { altKey: true });
+  await waitForTokenAt(a, 'Test Paladin', nextPal2);
+  await waitForTokenAt(a, 'Dummy', nextDummy1);
+  await seeText(a, /released Dummy before moving/i);
+
+  // 4) Per-captive Release button: move back, re-grapple, click Release Dummy without moving
+  await dragToken(a, 'Test Paladin', nextPal1.col, nextPal1.row);
+  await grappleDummyAsPaladin(a);
+  await clickToken(a, 'Test Paladin');
+  await a.getByRole('button', { name: 'Release Dummy', exact: true }).click();
+  await seeText(a, /released Dummy\./i);
+  await expect(a.getByRole('button', { name: 'Release Dummy', exact: true }).count()).resolves.toBe(0);
+});
+
+check('webrtc: player Stand Up is blocked while Grappled (0 ft speed) and works once free', async () => {
+  await addConditionAsDm(a, 'Test Paladin', 'Prone');
+  await addConditionAsDm(a, 'Test Paladin', 'Grappled');
+  await clickToken(b, 'Test Paladin');
+  const standUp = b.getByRole('button', { name: 'Stand Up', exact: true });
+  await standUp.waitFor({ state: 'visible', timeout: 8_000 });
+  await expect(standUp.isDisabled(), 'Stand Up while Grappled (speed 0 ft)').resolves.toBe(true);
+  expect(await tokenTitle(b, 'Test Paladin')).toContain('Speed 0/30 ft');
+
+  // Remove Grappled on DM side -> Player can now Stand Up
+  await dismissToasts(a);
+  await removeConditionAsDm(a, 'Test Paladin', 'Grappled');
+  await b.waitForTimeout(400);
+  await expect(standUp.isDisabled(), 'Stand Up after Grappled removed').resolves.toBe(false);
+  await standUp.click();
+  await seeText(a, /Test Paladin stands up from Prone \(uses 15 ft of movement\)\./i, 6000);
+  await closeDialogs(b);
+});
+
+check('webrtc: Sentinel 3rd-bullet reaction banner appears when foe attacks adjacent ally', async () => {
+  const sentinelGuard = buildTestCharacter(
+    {
+      id: 'e2e-sentinel-guard',
+      name: 'Sentinel Guard',
+      className: 'Fighter',
+      level: 5,
+      speciesName: 'Human',
+      backgroundName: 'Soldier',
+      ruleset: '2014',
+      baseAbilities: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 },
+    },
+    (c) => {
+      c.items.push({
+        id: 'e2e-feat-sentinel',
+        name: 'Sentinel',
+        source: 'Test',
+        ruleset: '2014',
+        category: 'feat',
+        equipped: true,
+        quantity: 1,
+        activities: [],
+        entries: ['When a creature within 5 feet of you makes an attack against a target other than you, you can use your reaction to make a melee weapon attack against the attacking creature.'],
+      });
+    }
+  );
+  await setRole(a, 'player');
+  await importCharacter(a, sentinelGuard);
+  await setRole(a, 'dm');
+  await a.getByRole('button', { name: '+ Party' }).click();
+  if (!(await mapSvg(a).isVisible().catch(() => false))) await openBattlemap(a);
+
+  // Place Sentinel Guard adjacent (5 ft) to Dummy and keep Test Paladin adjacent too
+  const dummyPos = await tokenCell(a, 'Dummy');
+  expect(dummyPos).not.toBeNull();
+  const guardPos = { col: dummyPos!.col, row: Math.max(0, dummyPos!.row - 1) };
+  await dragToken(a, 'Sentinel Guard', guardPos.col, guardPos.row);
+  await waitForTokenAt(a, 'Sentinel Guard', guardPos);
+
+  // Target Test Paladin (no Sentinel) and have Dummy attack with Strike
+  await dismissToasts(a);
+  await targetAsDm(a, 'Test Paladin');
+  const expandDummy = a.getByRole('button', { name: 'Expand Dummy' });
+  if (await expandDummy.isVisible().catch(() => false)) await expandDummy.click();
+  await a.getByRole('button', { name: /^Hit \(\d+\)$/ }).first().click();
+
+  // Verify Sentinel Reaction alert banner appears and clears when its Reaction button is clicked
+  const banner = a.getByRole('alert').filter({ hasText: 'Sentinel Reaction:' });
+  await banner.waitFor({ state: 'visible', timeout: 8_000 });
+  const useBtn = banner.getByRole('button', { name: 'Use Sentinel Guard Reaction', exact: true });
+  await useBtn.waitFor({ state: 'visible', timeout: 5_000 });
+  await useBtn.click();
+  await banner.waitFor({ state: 'hidden', timeout: 5_000 });
+  await closeDialogs(a);
+});
+
 check('webrtc: closing the player\'s tab marks the seat lost; a rejoin invite brings the same player back', async () => {
   await b.close();
+  await closeDialogs(a);
   const dlg = await openLiveTable(a, 'Same computer (testing)');
   await dlg.locator('ul[aria-label="Players"] li').filter({ hasText: 'Test Paladin' }).getByRole('button', { name: 'Rejoin invite' }).waitFor({ timeout: 30_000 });
   await closeDialogs(a);
@@ -177,6 +396,7 @@ check('webrtc: closing the player\'s tab marks the seat lost; a rejoin invite br
   const dlg2 = await openLiveTable(a, 'Same computer (testing)');
   expect(await dlg2.locator('ul[aria-label="Players"]').innerText()).toContain('token: Test Paladin');
   await closeDialogs(a);
+  await closeDialogs(b);
 });
 
 afterAll(async () => {

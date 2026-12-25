@@ -503,4 +503,39 @@ describe('what a player receives (redacted encounter) and token_light ownership'
     expect(host.peers[0]?.seatId).toBe(annSeatId);
     expect(host.peers[0]?.status).toBe('good');
   });
+
+  it('replaces a stale still-open link via forSeatId rejoin invite and preserves claimedTokenId', async () => {
+    const net = new FakeNetwork();
+    const hostEvents: LiveSessionEvent[] = [];
+    const host = makeSeat(net, 'DM', { onEvent: (e) => hostEvents.push(e) });
+    const annOld = makeSeat(net, 'Ann', { playerId: 'pl-ann-old' });
+    const annNew = makeSeat(net, 'Ann', { playerId: 'pl-ann-old' });
+    sessions.push(host.session, annOld.session, annNew.session);
+    await connect(host, annOld);
+    const annSeatId = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
+
+    // Claim a token on the original connection
+    annOld.session.broadcast({ type: 'claim_token', senderId: annOld.session.senderId, senderName: 'Ann', combatantId: 'pc-ann' });
+    await flush(10);
+    expect(host.session.getSeat(annSeatId)?.claimedTokenId).toBe('pc-ann');
+
+    // Rejoin via DM rejoin invite BEFORE annOld times out on the host
+    const rejoinInvite = await host.session.createWebRtcInvite('DM', { forSeatId: annSeatId });
+    const { replyCode } = await annNew.session.acceptWebRtcInvite(rejoinInvite.inviteCode, 'Ann');
+    await host.session.completeWebRtcReply(replyCode);
+    await flush(10);
+
+    // Must reuse the single seat, preserve the claim, and not refuse a re-claim or combat_action
+    expect(host.peers).toHaveLength(1);
+    expect(host.peers[0]?.seatId).toBe(annSeatId);
+    expect(host.peers[0]?.status).toBe('good');
+    expect(host.session.getSeat(annSeatId)?.claimedTokenId).toBe('pc-ann');
+
+    annNew.session.broadcast({ type: 'claim_token', senderId: annNew.session.senderId, senderName: 'Ann', combatantId: 'pc-ann' });
+    annNew.session.broadcast({ type: 'combat_action', senderId: annNew.session.senderId, senderName: 'Ann', combatantId: 'pc-ann', action: 'stand_up' });
+    await flush(10);
+
+    expect(hostEvents.some((e) => e.type === 'claim_refused')).toBe(false);
+    expect(host.received.some((m) => m.type === 'combat_action' && m.action === 'stand_up')).toBe(true);
+  });
 });

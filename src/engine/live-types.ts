@@ -20,6 +20,8 @@ export const LIVE_COMBAT_ACTIONS = [
   'hide',
   'utilize',
   'escape_grapple',
+  'stand_up',
+  'resolve_oa',
 ] as const;
 export type LiveCombatActionKind = (typeof LIVE_COMBAT_ACTIONS)[number];
 
@@ -52,7 +54,7 @@ export const AI_MODES: readonly AiMode[] = ['auto', 'approve', 'paused'];
 export type LiveClientKind = 'browser' | 'cli';
 
 /** Why the host told a seat something (`seat_notice`). */
-export const SEAT_NOTICE_CODES = ['move_refused', 'action_refused', 'claim_refused', 'claim_ok'] as const;
+export const SEAT_NOTICE_CODES = ['move_refused', 'action_refused', 'claim_refused', 'claim_ok', 'reaction_prompt'] as const;
 export type SeatNoticeCode = (typeof SEAT_NOTICE_CODES)[number];
 
 export const AI_ACTION_TYPES = ['activity', 'dash', 'dodge', 'disengage', 'help', 'none'] as const;
@@ -242,6 +244,7 @@ export type LiveTableMessageBody =
       combatantId: string;
       x: number;
       y: number;
+      releaseGrapples?: boolean;
     }
   | {
       /** The DM started or ended a replay session; players open or close their own session with the same id and number. Host-only. */
@@ -311,6 +314,7 @@ export type LiveTableMessageBody =
       targetId?: string;
       trigger?: string;
       description?: string;
+      didHit?: boolean;
     }
   | {
       type: 'token_light';

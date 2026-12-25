@@ -2,7 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { computeMoveCostFeet } from '../../engine/vtt-aoe';
-import { releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
+import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
 import { detectOpportunityAttacks, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
@@ -29,7 +29,7 @@ export function useBattlemapActions(core: StoreCore) {
   } = core;
 
   const moveCombatantToken = useCallback(
-    (combatantId: string, x: number, y: number) => {
+    (combatantId: string, x: number, y: number, opts?: { releaseGrapples?: boolean }) => {
       const session = liveSessionRef.current;
       const role = session?.getState().role ?? liveStatus.role;
       if (role === 'player') {
@@ -51,6 +51,7 @@ export function useBattlemapActions(core: StoreCore) {
             combatantId,
             x,
             y,
+            ...(opts?.releaseGrapples ? { releaseGrapples: true } : {}),
           });
         }
       }
@@ -76,15 +77,38 @@ export function useBattlemapActions(core: StoreCore) {
               gridFeet
             )
           : [];
-      const autoReleasedGrapples = releaseOutOfReachGrapples(
-        currentEnc.combatants.map((c) => (c.id === combatantId ? { ...c, x, y } : c)),
-        gridFeet
-      ).releasedNames;
+      const dx = mover && mover.x !== undefined ? x - mover.x : 0;
+      const dy = mover && mover.y !== undefined ? y - mover.y : 0;
+      const shouldReleaseFirst = Boolean(opts?.releaseGrapples);
+      const movedPreview = currentEnc.combatants.map((c) => (c.id === combatantId ? { ...c, x, y } : c));
+      const releasedFirstPreview = shouldReleaseFirst
+        ? releaseGrapplesHeldBy(movedPreview, combatantId)
+        : null;
+      const draggedPreview = shouldReleaseFirst
+        ? { movedIds: [] as string[], draggedNames: [] as string[], combatants: releasedFirstPreview!.combatants }
+        : computeGrappleDragAlong(movedPreview, combatantId, dx, dy, currentEnc.map);
+      const autoReleasedGrapples = shouldReleaseFirst
+        ? []
+        : releaseOutOfReachGrapples(draggedPreview.combatants, gridFeet).releasedNames;
       persistEncounter((prev) => {
         const moved = prev.combatants.map((c) =>
-          c.id === combatantId ? { ...c, x, y } : c
+          c.id === combatantId
+            ? {
+                ...c,
+                x,
+                y,
+                ...(moveCost.costFeet > 0
+                  ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
+                  : {}),
+              }
+            : c
         );
-        const nextCombatants = releaseOutOfReachGrapples(moved, prev.map?.gridFeet ?? 5).combatants;
+        const nextCombatants = shouldReleaseFirst
+          ? releaseGrapplesHeldBy(moved, combatantId).combatants
+          : releaseOutOfReachGrapples(
+              computeGrappleDragAlong(moved, combatantId, dx, dy, prev.map).combatants,
+              prev.map?.gridFeet ?? 5
+            ).combatants;
         if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
           const visible = computeVisibleCells(
             nextCombatants,
@@ -106,12 +130,35 @@ export function useBattlemapActions(core: StoreCore) {
           combatants: nextCombatants,
         };
       });
+      if (releasedFirstPreview && releasedFirstPreview.releasedNames.length > 0 && mover) {
+        appendLog(`${mover.name} released ${releasedFirstPreview.releasedNames.join(', ')} before moving (full speed).`, 'info');
+      }
+      const isDragging = draggedPreview.draggedNames.length > 0;
+      const rawSpeed = mover
+        ? effectiveSpeedFeet(mover, mover.speedFeet, currentEnc.activeEffects)
+        : 30;
+      const baseMoveSpeed = rawSpeed * (mover?.dashed ? 2 : 1);
+      const effectiveSpeed = isDragging ? Math.floor(baseMoveSpeed / 2) : baseMoveSpeed;
+      const hitDifficultTerrain = Boolean(mover && (mover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0);
+      const totalMovedFeet = (mover?.movementUsedFeet ?? 0) + moveCost.costFeet;
+      const overSpeed = totalMovedFeet > effectiveSpeed;
+      if (isDragging && mover) {
+        const dtSuffix = hitDifficultTerrain
+          ? ` across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'}`
+          : '';
+        const costLabel = totalMovedFeet > moveCost.costFeet
+          ? `${totalMovedFeet} ft total (${moveCost.costFeet}+${mover.movementUsedFeet ?? 0})`
+          : `${moveCost.costFeet} ft cost`;
+        const dragMsg = overSpeed
+          ? `${mover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${costLabel}, exceeds ${effectiveSpeed} ft drag speed).`
+          : `${mover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (grapple: half speed, ${effectiveSpeed} ft budget).`;
+        appendLog(dragMsg, overSpeed ? 'warn' : 'info');
+        if (overSpeed) pushToast(dragMsg, 'warn');
+      }
       if (autoReleasedGrapples.length > 0) {
         appendLog(`Grapple broken (out of reach): ${autoReleasedGrapples.join(', ')}.`, 'info');
       }
-      if (mover && (mover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0) {
-        const effectiveSpeed = (mover.speedFeet ?? 30) * (mover.dashed ? 2 : 1);
-        const overSpeed = moveCost.costFeet > effectiveSpeed;
+      if (!isDragging && hitDifficultTerrain && mover) {
         const msg = `${mover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${effectiveSpeed} ft speed` : ''}).`;
         appendLog(msg, overSpeed ? 'warn' : 'info');
         if (overSpeed) pushToast(msg, 'warn');

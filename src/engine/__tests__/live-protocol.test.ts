@@ -91,6 +91,8 @@ describe('parseLiveTableMessage', () => {
     expect(parseLiveTableMessage({ type: 'encounter_state', ...base, encounter: { ...encounter, combatants: [{ id: 1 }] } })).toBeNull();
     expect(parseLiveTableMessage({ type: 'character_share', ...base, character: { name: 'x' } })).toBeNull();
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: '2' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: true })).toMatchObject({ type: 'token_move', combatantId: 'c', x: 1, y: 2, releaseGrapples: true });
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: 'yes' })).toBeNull();
     expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: [1], amount: 3, sourceName: 's' })).toBeNull();
   });
 
@@ -173,5 +175,16 @@ describe('received darkvision', () => {
     expect(read(9999)?.['darkvisionFeet']).toBe(300);
     expect(read(62)?.['darkvisionFeet']).toBe(60);
     for (const bad of ['60', -5, 0, null, NaN, {}]) expect(read(bad)).not.toHaveProperty('darkvisionFeet');
+  });
+
+  it('sanitizes movementUsedFeet on received combatants', () => {
+    const readUsed = (v: unknown) => {
+      const msg = parseLiveTableMessage({ type: 'encounter_state', ...base, timestamp: 1, encounter: enc({ movementUsedFeet: v }) }) as unknown as { encounter: { combatants: Array<Record<string, unknown>> } };
+      return msg.encounter.combatants[0];
+    };
+    expect(readUsed(15)?.['movementUsedFeet']).toBe(15);
+    expect(readUsed(0)?.['movementUsedFeet']).toBe(0);
+    expect(readUsed(9999)?.['movementUsedFeet']).toBe(1000);
+    for (const bad of ['15', -5, null, NaN, {}]) expect(readUsed(bad)).not.toHaveProperty('movementUsedFeet');
   });
 });

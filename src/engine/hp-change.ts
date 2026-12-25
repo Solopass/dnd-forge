@@ -1,4 +1,5 @@
 import type { RawCharacterState, WildShapeForm } from '../types/character';
+import type { AbilityKey } from '../types/core';
 
 /**
  * Damage and healing on a character, the one rule for every path (the open sheet, a saved one, a targeted hit):
@@ -64,17 +65,74 @@ export function effectiveMaxHp(hp: HpSheet['hp']): number {
   return Math.max(0, hp.max - (hp.maxPenalty ?? 0));
 }
 
+export interface MaxHpDrainRule {
+  /** If set, the target rolls this saving throw on a hit; reduction applies only on a failure. */
+  save?: { ability: AbilityKey; dc: number };
+  /** When set, only damage of this type (or an approximation if mixed) reduces max HP. */
+  damageType?: string;
+  /** True when the effect explicitly cannot reduce max HP below 1 (e.g. Harm). */
+  floorAtOne?: boolean;
+}
+
+const SAVE_OR_REDUCE_RE =
+  /succeed on a DC (\d+) (strength|dexterity|constitution|intelligence|wisdom|charisma) saving throw or (?:its|have its) hit point maximum (?:is reduced|decreases) by an amount equal to the (?:(\w+) )?damage taken/i;
+
+const DIRECT_REDUCE_RE =
+  /hit point maximum (?:is reduced|decreases) by an amount equal to the (?:(\w+) )?damage taken/i;
+
+const ABILITY_TO_KEY: Record<string, AbilityKey> = {
+  strength: 'str',
+  dexterity: 'dex',
+  constitution: 'con',
+  intelligence: 'int',
+  wisdom: 'wis',
+  charisma: 'cha',
+};
+
+/**
+ * Reads a "hit point maximum is reduced / decreases by an amount equal to the damage taken"
+ * clause from a monster action or spell description (2014 & 2024 SRD wording).
+ * Returns null for delayed/curse reductions (e.g. mummy rot every 24 hours).
+ */
+export function parseMaxHpReduction(description?: string): MaxHpDrainRule | null {
+  if (!description || !/hit point maximum/i.test(description)) return null;
+  const floorAtOne = /can(?:'|’)t reduce (?:a |the )?target(?:'|’)s hit point maximum below 1/i.test(description);
+  const saveMatch = SAVE_OR_REDUCE_RE.exec(description);
+  if (saveMatch) {
+    const dc = Number(saveMatch[1]);
+    const ability = ABILITY_TO_KEY[(saveMatch[2] ?? '').toLowerCase()];
+    const rawType = saveMatch[3]?.toLowerCase();
+    if (!Number.isFinite(dc) || !ability) return null;
+    return {
+      save: { ability, dc },
+      ...(rawType && rawType !== 'damage' ? { damageType: rawType } : {}),
+      ...(floorAtOne ? { floorAtOne: true } : {}),
+    };
+  }
+  const directMatch = DIRECT_REDUCE_RE.exec(description);
+  if (directMatch) {
+    const rawType = directMatch[1]?.toLowerCase();
+    return {
+      ...(rawType && rawType !== 'damage' ? { damageType: rawType } : {}),
+      ...(floorAtOne ? { floorAtOne: true } : {}),
+    };
+  }
+  return null;
+}
+
 /**
  * Reduces a creature's hit point maximum (e.g. Wight/Wraith/Vampire Life Drain).
  * Clamps `current` down to the new effective max, and reports `died: true` if max reaches 0.
  */
 export function applyMaxHpReduction(
   hp: HpSheet['hp'],
-  amount: number
+  amount: number,
+  opts?: { floorAtOne?: boolean }
 ): { hp: HpSheet['hp']; effectiveMax: number; reducedBy: number; died: boolean } {
   const safe = Math.max(0, Math.floor(amount));
   const prevPenalty = hp.maxPenalty ?? 0;
-  const nextPenalty = Math.min(hp.max, prevPenalty + safe);
+  const maxAllowedPenalty = opts?.floorAtOne ? Math.max(0, hp.max - 1) : hp.max;
+  const nextPenalty = Math.min(maxAllowedPenalty, prevPenalty + safe);
   const reducedBy = nextPenalty - prevPenalty;
   const effectiveMax = Math.max(0, hp.max - nextPenalty);
   const nextHp: HpSheet['hp'] = {

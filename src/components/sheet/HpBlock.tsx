@@ -305,7 +305,14 @@ export function HpBlock({
       <span className="tabular">
         HP <strong>{shownHp.current}</strong> /{' '}
         {sheet.wildShapeForm ? shownHp.max : (
-          <BreakdownTrigger as="span" inline className="bd-pin-text" breakdown={sheet.breakdowns['hp.max']}>{shownHp.max}</BreakdownTrigger>
+          <BreakdownTrigger as="span" inline className="bd-pin-text" breakdown={sheet.breakdowns['hp.max']}>
+            {Math.max(0, shownHp.max - (sheet.hp.maxPenalty ?? 0))}
+          </BreakdownTrigger>
+        )}
+        {!sheet.wildShapeForm && (sheet.hp.maxPenalty ?? 0) > 0 && (
+          <span className="forge-muted text-sm" title={`Maximum HP reduced from ${shownHp.max} by ${sheet.hp.maxPenalty} (clears on Long Rest)`}>
+            {' '}({shownHp.max} − {sheet.hp.maxPenalty})
+          </span>
         )}
         {sheet.hp.temp > 0 ? ` (+${sheet.hp.temp} tmp)` : ''}
         {sheet.wildShapeForm && (

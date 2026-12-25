@@ -160,6 +160,20 @@ const simOnly: SimScenario[] = [
     beats: [],
     maxRounds: 25,
   },
+  {
+    id: 'life-drain',
+    description: 'Wights and specters whose Life Drain reduces hit point maximum across multiple rounds.',
+    party: [member('Fighter', 5), member('Cleric', 5), member('Wizard', 5)],
+    monsters: [
+      { name: 'Wight', count: 2, at: { x: 6, y: 2 } },
+      { name: 'Specter', count: 2, at: { x: 6, y: 6 } },
+    ],
+    map: openMap(),
+    seatLights: [],
+    beats: [],
+    maxRounds: 20,
+    mixActions: true,
+  },
 ];
 
 export const SIM_SCENARIOS: readonly SimScenario[] = [...fromAutoDm, ...simOnly];

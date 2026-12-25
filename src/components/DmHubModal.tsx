@@ -1,25 +1,19 @@
 import { FormEvent, ReactNode, useState } from 'react';
 import { CampaignPacksPanel, type CampaignPacksApi } from './CampaignPacksPanel';
+import { ClockTab } from './dm-hub/ClockTab';
+import { LootTab } from './dm-hub/LootTab';
+import { ImprovTab } from './dm-hub/ImprovTab';
 import { DmScreenTab } from './dm-hub/DmScreenTab';
 import { XpTab } from './dm-hub/XpTab';
 import { SoundboardTab } from './dm-hub/SoundboardTab';
 import {
   exportCampaignToMarkdown,
   formatWorldClock,
-  generateShopInventory,
-  rollTreasure,
   ShopItem,
-  TreasureRollResult,
-  TreasureTier,
 } from '../engine/dm-tools';
 import { evaluateEncounterDifficulty } from '../engine/encounter-math';
 import { computeCharacterSheet } from '../engine/rules-math';
-import {
-  GeneratedEncounter,
-  generateRandomEncounter,
-  generateRandomNpc,
-  generateRandomTavern,
-} from '../engine/improv';
+import { GeneratedEncounter } from '../engine/improv';
 import { buildCampaignPackTemplate, parseRepoSlug } from '../engine/campaign-repo-sync';
 import {
   CampaignCategory,
@@ -147,11 +141,6 @@ export function DmHubModal({
     onTabChange?.(next);
   };
   const [promptDc, setPromptDc] = useState('12');
-  const [dtOwner, setDtOwner] = useState('');
-  const [dtTitle, setDtTitle] = useState('');
-  const [dtKind, setDtKind] = useState<DowntimeProject['kind']>('craft');
-  const [dtDays, setDtDays] = useState('5');
-  const [lootRecipientId, setLootRecipientId] = useState<string>('');
 
   // Campaign Binder State
   const [newCampName, setNewCampName] = useState('');
@@ -165,27 +154,11 @@ export function DmHubModal({
   const [entryImage, setEntryImage] = useState<string | undefined>(undefined);
   const [entryStatus, setEntryStatus] = useState<CampaignEntry['status']>('active');
 
-  // Improv State
-  const [improvEnv, setImprovEnv] = useState<'Forest' | 'Dungeon' | 'Urban' | 'Underdark'>('Dungeon');
-  const [previewNpc, setPreviewNpc] = useState<Omit<CampaignEntry, 'id' | 'updatedAt'> | null>(null);
-  const [previewTavern, setPreviewTavern] = useState<Omit<CampaignEntry, 'id' | 'updatedAt'> | null>(null);
-  const [previewEnc, setPreviewEnc] = useState<GeneratedEncounter | null>(null);
-
   // World Map State
   const [pinLabel, setPinLabel] = useState('');
   const [pinKind, setPinKind] = useState<WorldMapPin['kind']>('location');
   const [pinEntryId, setPinEntryId] = useState('');
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
-
-  // World Clock State
-  const [timerLabel, setTimerLabel] = useState('');
-  const [timerMins, setTimerMins] = useState('60');
-
-  // Loot & Shops State
-  const [treasureTier, setTreasureTier] = useState<TreasureTier>('5-10');
-  const [treasureMode, setTreasureMode] = useState<'individual' | 'hoard'>('hoard');
-  const [lastTreasure, setLastTreasure] = useState<TreasureRollResult | null>(null);
-  const [shopTier, setShopTier] = useState<'village' | 'town' | 'city'>('city');
 
   const monsterCrs = encounter.combatants
     .filter((c) => c.kind === 'monster')
@@ -219,8 +192,6 @@ export function DmHubModal({
     setEntryBody('');
     setEntryImage(undefined);
   };
-
-  const shopItems = generateShopInventory(shopTier);
 
   const dmTabs = [
     ['party', 'Party & Sync'],
@@ -745,401 +716,29 @@ export function DmHubModal({
         )}
 
         {tab === 'clock' && (
-          <div className="forge-stack">
-            <div className="forge-grid-2 dm-hub__grid-2">
-            <div className="card forge-stack">
-              <div className="forge-section-label">WORLD CLOCK &amp; REST PACING</div>
-              <div className="tabular dm-hub__tabular">
-                {formatWorldClock(campaign.clock)}
-              </div>
-              <label className="forge-field">
-                <span className="forge-label">CURRENT WEATHER</span>
-                <select
-                  className="forge-input"
-                  value={campaign.clock.weather}
-                  onChange={(e) => onSetWeather(e.target.value)}
-                >
-                  <option value="Clear Skies">Clear Skies</option>
-                  <option value="Overcast & Wind">Overcast &amp; Wind</option>
-                  <option value="Heavy Rain (Lightly Obscured)">Heavy Rain (Lightly Obscured)</option>
-                  <option value="Dense Fog (Heavily Obscured)">Dense Fog (Heavily Obscured)</option>
-                  <option value="Thunderstorm">Thunderstorm</option>
-                  <option value="Blizzard / Extreme Cold">Blizzard / Extreme Cold</option>
-                </select>
-              </label>
-              <div className="pill-row">
-                <button type="button" className="btn" onClick={() => onAdvanceClock(1)}>+1 Min (10 rnds)</button>
-                <button type="button" className="btn" onClick={() => onAdvanceClock(10)}>+10 Min (Dungeon Turn)</button>
-                <button type="button" className="btn btn-primary" onClick={() => onAdvanceClock(60)}>+1 Hr (Short Rest)</button>
-                <button type="button" className="btn btn-primary" onClick={() => onAdvanceClock(480)}>+8 Hr (Long Rest)</button>
-                <button type="button" className="btn" onClick={() => onAdvanceClock(1440)}>+1 Day</button>
-              </div>
-            </div>
-
-            <div className="card forge-stack">
-              <div className="forge-section-label">TORCH, LIGHT &amp; SPELL TIMERS</div>
-              <div className="pill-row">
-                <button type="button" className="btn" onClick={() => onAddTimer('Torch', 60)}>+ Torch (60m)</button>
-                <button type="button" className="btn" onClick={() => onAddTimer('Oil Lantern', 360)}>+ Lantern (6h)</button>
-                <button type="button" className="btn" onClick={() => onAddTimer('Pass without Trace', 60)}>+ Pass w/o Trace (1h)</button>
-                <button type="button" className="btn" onClick={() => onAddTimer('Mage Armor', 480)}>+ Mage Armor (8h)</button>
-              </div>
-              <div className="forge-row">
-                <input
-                  aria-label="Custom timer name"
-                  type="text"
-                  className="forge-input flex-1"
-                  value={timerLabel}
-                  onChange={(e) => setTimerLabel(e.target.value)}
-                  placeholder="Timer name (e.g. Potion Effect)"
-                />
-                <input
-                  aria-label="Timer minutes"
-                  type="number"
-                  min={1}
-                  className="forge-input tabular dm-hub__input-7"
-                  value={timerMins}
-                  onChange={(e) => setTimerMins(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    onAddTimer(timerLabel, Number.parseInt(timerMins, 10) || 10);
-                    setTimerLabel('');
-                  }}
-                >
-                  +Add
-                </button>
-              </div>
-              {campaign.clock.activeTimers.length === 0 ? (
-                <div className="forge-muted">No active timers.</div>
-              ) : (
-                campaign.clock.activeTimers.map((t) => (
-                  <div key={t.id} className="forge-list-row">
-                    <span>{t.label}</span>
-                    <span className="tabular forge-muted">{t.remainingMinutes} min left</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-            <div className="card forge-stack">
-              <div className="forge-row-between wrap">
-                <div className="forge-section-label">DOWNTIME, CRAFTING &amp; BASTIONS</div>
-                {onAdvanceDowntime && (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => onAdvanceDowntime(1)}
-                  >
-                    +1 Day Progress
-                  </button>
-                )}
-              </div>
-
-              {onUpsertDowntime && (
-                <div className="forge-row wrap">
-                  <input
-                    aria-label="Downtime owner"
-                    type="text"
-                    className="forge-input dm-hub__input-2"
-                    placeholder="PC or Bastion (e.g. Seraphina)"
-                    value={dtOwner}
-                    onChange={(e) => setDtOwner(e.target.value)}
-                  />
-                  <input
-                    aria-label="Downtime project title"
-                    type="text"
-                    className="forge-input dm-hub__input-8"
-                    placeholder="Project (e.g. Scribe Spell Scroll)"
-                    value={dtTitle}
-                    onChange={(e) => setDtTitle(e.target.value)}
-                  />
-                  <select
-                    aria-label="Downtime project kind"
-                    className="forge-input dm-hub__input-9"
-                    value={dtKind}
-                    onChange={(e) => setDtKind(e.target.value as DowntimeProject['kind'])}
-                  >
-                    <option value="craft">Craft</option>
-                    <option value="scribe">Scribe</option>
-                    <option value="train">Train</option>
-                    <option value="bastion">Bastion</option>
-                  </select>
-                  <input
-                    aria-label="Downtime total days"
-                    type="number"
-                    min={1}
-                    className="forge-input tabular dm-hub__input-7"
-                    value={dtDays}
-                    onChange={(e) => setDtDays(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => {
-                      if (!dtTitle.trim()) return;
-                      onUpsertDowntime({
-                        id: `dt-${Date.now().toString(36)}`,
-                        ownerName: dtOwner.trim() || activeCharacterName,
-                        title: dtTitle.trim(),
-                        kind: dtKind,
-                        daysDone: 0,
-                        daysTotal: Math.max(1, Number.parseInt(dtDays, 10) || 5),
-                      });
-                      setDtTitle('');
-                    }}
-                  >
-                    + Add Project
-                  </button>
-                </div>
-              )}
-
-              {(campaign.downtimeProjects ?? []).length === 0 ? (
-                <div className="forge-muted">
-                  No active downtime or bastion projects. Projects also advance automatically whenever the World Clock crosses midnight.
-                </div>
-              ) : (
-                <div className="forge-stack">
-                  {(campaign.downtimeProjects ?? []).map((proj) => {
-                    const pct = Math.min(100, Math.round((proj.daysDone / Math.max(1, proj.daysTotal)) * 100));
-                    const complete = proj.daysDone >= proj.daysTotal;
-                    return (
-                      <div key={proj.id} className="subpanel forge-row-between dm-hub__subpanel-2">
-                        <div>
-                          <div className="dm-hub__div-2">
-                            {proj.title}{' '}
-                            <span className="badge">{proj.kind.toUpperCase()}</span>{' '}
-                            {complete && (
-                              <span className="badge dm-hub__badge">
-                                COMPLETE
-                              </span>
-                            )}
-                          </div>
-                          <div className="forge-muted text-sm">
-                            Owner: {proj.ownerName} • {proj.daysDone} / {proj.daysTotal} days ({pct}%)
-                          </div>
-                        </div>
-                        {onDeleteDowntime && (
-                          <button type="button" className="btn" onClick={() => onDeleteDowntime(proj.id)}>
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+          <ClockTab
+            campaign={campaign}
+            activeCharacterName={activeCharacterName}
+            onAdvanceClock={onAdvanceClock}
+            onAddTimer={onAddTimer}
+            onSetWeather={onSetWeather}
+            onUpsertDowntime={onUpsertDowntime}
+            onDeleteDowntime={onDeleteDowntime}
+            onAdvanceDowntime={onAdvanceDowntime}
+          />
         )}
 
         {tab === 'loot' && (
-          <div className="forge-stack">
-            <div className="forge-grid-2 dm-hub__grid-2">
-              <div className="card forge-stack">
-                <div className="forge-section-label">SRD TREASURE &amp; HOARD ROLLER</div>
-                <div className="forge-row wrap">
-                  <select
-                    aria-label="Challenge tier"
-                    className="forge-input"
-                    value={treasureTier}
-                    onChange={(e) => setTreasureTier(e.target.value as TreasureTier)}
-                  >
-                    <option value="0-4">CR 0–4</option>
-                    <option value="5-10">CR 5–10</option>
-                    <option value="11-16">CR 11–16</option>
-                    <option value="17+">CR 17+</option>
-                  </select>
-                  <select
-                    aria-label="Treasure mode"
-                    className="forge-input"
-                    value={treasureMode}
-                    onChange={(e) => setTreasureMode(e.target.value as 'individual' | 'hoard')}
-                  >
-                    <option value="individual">Individual</option>
-                    <option value="hoard">Treasure Hoard</option>
-                  </select>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setLastTreasure(rollTreasure(treasureTier, treasureMode))}
-                  >
-                    Roll Treasure
-                  </button>
-                </div>
-
-                {lastTreasure && (
-                  <div className="card forge-stack dm-hub__card">
-                    <div className="tabular">
-                      <strong>Rolled Coins ({lastTreasure.totalGpValue.toLocaleString()} GP value):</strong>{' '}
-                      {lastTreasure.coins.pp > 0 ? `${lastTreasure.coins.pp} pp ` : ''}
-                      {lastTreasure.coins.gp > 0 ? `${lastTreasure.coins.gp} gp ` : ''}
-                      {lastTreasure.coins.ep > 0 ? `${lastTreasure.coins.ep} ep ` : ''}
-                      {lastTreasure.coins.sp > 0 ? `${lastTreasure.coins.sp} sp ` : ''}
-                      {lastTreasure.coins.cp > 0 ? `${lastTreasure.coins.cp} cp` : ''}
-                    </div>
-                    {lastTreasure.valuables.length > 0 && (
-                      <div className="forge-muted">Gems / Art: {lastTreasure.valuables.join(', ')}</div>
-                    )}
-                    {lastTreasure.magicItems.length > 0 && (
-                      <div className="dm-hub__div-3">
-                        Magic Items: {lastTreasure.magicItems.join(', ')}
-                      </div>
-                    )}
-                    <div className="forge-row wrap">
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => void onDistributeGold(lastTreasure.totalGpValue)}
-                      >
-                        Split GP to Party ({characterList.length} PCs)
-                      </button>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() =>
-                          onAddPartyLoot(lastTreasure.totalGpValue, [
-                            ...lastTreasure.valuables,
-                            ...lastTreasure.magicItems,
-                          ])
-                        }
-                      >
-                        Save to Party Stash
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="card forge-stack">
-                <div className="forge-section-label">PARTY TREASURY &amp; SHARED STASH</div>
-                <div className="tabular">
-                  Party stash: <strong>{campaign.partyLootGp.toLocaleString()} GP</strong>{' '}
-                  <button
-                    type="button"
-                    className="btn dm-hub__btn"
-                    disabled={campaign.partyLootGp < characterList.length}
-                    onClick={() => void onDistributeGold(campaign.partyLootGp)}
-                  >
-                    Distribute All GP
-                  </button>
-                </div>
-                <div className="forge-row-between wrap gap-2">
-                  <div className="forge-muted text-md">
-                    Stash Items ({campaign.partyLootItems.length})
-                  </div>
-                  {onAssignLootToCharacter && characterList.length > 0 && campaign.partyLootItems.length > 0 && (
-                    <select
-                      aria-label="Recipient character for party stash"
-                      className="forge-input dm-hub__input-10"
-                      value={lootRecipientId || characterList[0]?.id || ''}
-                      onChange={(e) => setLootRecipientId(e.target.value)}
-                    >
-                      {characterList.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          Give to: {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-                {campaign.partyLootItems.length === 0 ? (
-                  <div className="forge-muted text-md">No items in Party Stash yet.</div>
-                ) : (
-                  <div className="forge-stack dm-hub__stack-2">
-                    {campaign.partyLootItems.map((itemName, idx) => (
-                      <div key={`${itemName}-${idx}`} className="forge-list-row">
-                        <span className="text-md">{itemName}</span>
-                        {onAssignLootToCharacter && characterList.length > 0 && (
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={() =>
-                              void onAssignLootToCharacter(itemName, lootRecipientId || characterList[0]!.id)
-                            }
-                          >
-                            Give to PC
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="forge-muted text-md">
-                  The stash is shared by the party. Shop purchases are paid from the active character&apos;s own purse (see Merchant Shop below).
-                </div>
-              </div>
-            </div>
-
-            <div className="card forge-stack">
-              <div className="forge-row-between wrap">
-                <span className="forge-section-label mb-0">
-                  MERCHANT SHOP GENERATOR
-                </span>
-                <span className="badge tabular" data-testid="shop-purse">
-                  {activeCharacterName}&apos;s purse: {activeCharacterGp.toLocaleString()} GP
-                </span>
-                <div className="pill-row">
-                  {(['village', 'town', 'city'] as const).map((tier) => (
-                    <button
-                      key={tier}
-                      type="button"
-                      className={`pill ${shopTier === tier ? 'active' : ''}`}
-                      onClick={() => setShopTier(tier)}
-                    >
-                      {tier.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div tabIndex={0} role="region" aria-labelledby="shop-table-caption" className="table-wrapper">
-                <table className="dm-table" style={{ '--label-2': '"Type"', '--label-3': '"Price"', '--label-4': '"Actions"' } as React.CSSProperties}>
-                  <caption id="shop-table-caption" className="sr-only">Merchant shop inventory</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Item</th>
-                      <th scope="col">Type / Notes</th>
-                      <th scope="col">Price</th>
-                      <th scope="col">Purchase</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shopItems.map((item) => (
-                      <tr key={item.id}>
-                        <th scope="row">{item.name}</th>
-                        <td>
-                          {item.category} ({item.rarity}) — {item.notes}
-                        </td>
-                        <td className="tabular">{item.priceGp} GP</td>
-                        <td>
-                          <div className="forge-row">
-                            <button
-                              type="button"
-                              className="btn btn-primary"
-                              onClick={() => onBuyShopItem(item, true)}
-                            >
-                              Buy ({item.priceGp}g)
-                            </button>
-                            <button
-                              type="button"
-                              className="btn"
-                              onClick={() => onBuyShopItem(item, false)}
-                            >
-                              Give Free
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <LootTab
+            campaign={campaign}
+            characterList={characterList}
+            activeCharacterName={activeCharacterName}
+            activeCharacterGp={activeCharacterGp}
+            onDistributeGold={onDistributeGold}
+            onAddPartyLoot={onAddPartyLoot}
+            onAssignLootToCharacter={onAssignLootToCharacter}
+            onBuyShopItem={onBuyShopItem}
+          />
         )}
 
         {tab === 'dmscreen' && <DmScreenTab onRollExpression={onRollExpression} />}
@@ -1155,112 +754,11 @@ export function DmHubModal({
         )}
 
         {tab === 'improv' && (
-          <div className="forge-grid-2 dm-hub__grid-2">
-            <div className="card forge-stack">
-              <div className="forge-section-label">ONE-CLICK NPC &amp; TAVERN GENERATORS</div>
-              <div className="forge-row wrap">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setPreviewNpc(generateRandomNpc())}
-                >
-                  Generate Random NPC
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setPreviewTavern(generateRandomTavern())}
-                >
-                  Generate Random Tavern
-                </button>
-              </div>
-              {previewNpc && (
-                <div className="subpanel forge-stack dm-hub__subpanel-3">
-                  <strong>{previewNpc.title}</strong>
-                  <span className="muted-label">{previewNpc.summary}</span>
-                  <div className="pre-wrap text-md">{previewNpc.body}</div>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      onUpsertEntry({ id: `npc-${Date.now().toString(36)}`, ...previewNpc });
-                      setPreviewNpc(null);
-                    }}
-                  >
-                    Save NPC to Binder
-                  </button>
-                </div>
-              )}
-              {previewTavern && (
-                <div className="subpanel forge-stack dm-hub__subpanel-3">
-                  <strong>{previewTavern.title}</strong>
-                  <span className="muted-label">{previewTavern.summary}</span>
-                  <div className="pre-wrap text-md">{previewTavern.body}</div>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      onUpsertEntry({ id: `tav-${Date.now().toString(36)}`, ...previewTavern });
-                      setPreviewTavern(null);
-                    }}
-                  >
-                    Save Tavern to Binder
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="card forge-stack">
-              <div className="forge-section-label">RANDOM ENCOUNTER GENERATOR</div>
-              <div className="forge-row wrap">
-                <select
-                  aria-label="Encounter environment"
-                  className="forge-input"
-                  value={improvEnv}
-                  onChange={(e) => setImprovEnv(e.target.value as typeof improvEnv)}
-                >
-                  <option value="Dungeon">Dungeon</option>
-                  <option value="Forest">Forest</option>
-                  <option value="Urban">Urban</option>
-                  <option value="Underdark">Underdark</option>
-                </select>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() =>
-                    setPreviewEnc(
-                      generateRandomEncounter(
-                        characterList.map((c) => c.classes.reduce((s, cl) => s + cl.level, 0)),
-                        improvEnv
-                      )
-                    )
-                  }
-                >
-                  Roll Random Encounter
-                </button>
-              </div>
-              {previewEnc && (
-                <div className="subpanel forge-stack dm-hub__subpanel-3">
-                  <div className="forge-row-between">
-                    <strong>{previewEnc.title}</strong>
-                    <span className="badge tabular">
-                      {previewEnc.difficulty} ({previewEnc.adjustedXp} XP)
-                    </span>
-                  </div>
-                  <div className="text-md">{previewEnc.hook}</div>
-                  {onSpawnImprovEncounter && (
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => onSpawnImprovEncounter(previewEnc)}
-                    >
-                      Spawn into Active Encounter
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
+          <ImprovTab
+            characterList={characterList}
+            onUpsertEntry={onUpsertEntry}
+            onSpawnImprovEncounter={onSpawnImprovEncounter}
+          />
         )}
 
         {tab === 'worldmap' && (

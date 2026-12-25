@@ -1,0 +1,246 @@
+import React, { useState } from 'react';
+import {
+  generateShopInventory,
+  rollTreasure,
+  type ShopItem,
+  type TreasureRollResult,
+  type TreasureTier,
+} from '../../engine/dm-tools';
+import type { CampaignRecord } from '../../types/campaign';
+import type { RawCharacterState } from '../../types/character';
+
+interface LootTabProps {
+  campaign: CampaignRecord;
+  characterList: RawCharacterState[];
+  activeCharacterName: string;
+  activeCharacterGp: number;
+  onDistributeGold: (totalGp: number) => Promise<void>;
+  onAddPartyLoot: (gp: number, items: string[]) => void;
+  onAssignLootToCharacter?: (itemName: string, characterId: string) => Promise<void>;
+  onBuyShopItem: (item: ShopItem, deductGold: boolean) => void;
+}
+
+export function LootTab({
+  campaign,
+  characterList,
+  activeCharacterName,
+  activeCharacterGp,
+  onDistributeGold,
+  onAddPartyLoot,
+  onAssignLootToCharacter,
+  onBuyShopItem,
+}: LootTabProps) {
+  const [treasureTier, setTreasureTier] = useState<TreasureTier>('5-10');
+  const [treasureMode, setTreasureMode] = useState<'individual' | 'hoard'>('hoard');
+  const [lastTreasure, setLastTreasure] = useState<TreasureRollResult | null>(null);
+  const [shopTier, setShopTier] = useState<'village' | 'town' | 'city'>('city');
+  const [lootRecipientId, setLootRecipientId] = useState('');
+
+  const shopItems = generateShopInventory(shopTier);
+
+  return (
+    <div className="forge-stack">
+      <div className="forge-grid-2 dm-hub__grid-2">
+        <div className="card forge-stack">
+          <div className="forge-section-label">SRD TREASURE &amp; HOARD ROLLER</div>
+          <div className="forge-row wrap">
+            <select
+              aria-label="Challenge tier"
+              className="forge-input"
+              value={treasureTier}
+              onChange={(e) => setTreasureTier(e.target.value as TreasureTier)}
+            >
+              <option value="0-4">CR 0–4</option>
+              <option value="5-10">CR 5–10</option>
+              <option value="11-16">CR 11–16</option>
+              <option value="17+">CR 17+</option>
+            </select>
+            <select
+              aria-label="Treasure mode"
+              className="forge-input"
+              value={treasureMode}
+              onChange={(e) => setTreasureMode(e.target.value as 'individual' | 'hoard')}
+            >
+              <option value="individual">Individual</option>
+              <option value="hoard">Treasure Hoard</option>
+            </select>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setLastTreasure(rollTreasure(treasureTier, treasureMode))}
+            >
+              Roll Treasure
+            </button>
+          </div>
+
+          {lastTreasure && (
+            <div className="card forge-stack dm-hub__card">
+              <div className="tabular">
+                <strong>Rolled Coins ({lastTreasure.totalGpValue.toLocaleString()} GP value):</strong>{' '}
+                {lastTreasure.coins.pp > 0 ? `${lastTreasure.coins.pp} pp ` : ''}
+                {lastTreasure.coins.gp > 0 ? `${lastTreasure.coins.gp} gp ` : ''}
+                {lastTreasure.coins.ep > 0 ? `${lastTreasure.coins.ep} ep ` : ''}
+                {lastTreasure.coins.sp > 0 ? `${lastTreasure.coins.sp} sp ` : ''}
+                {lastTreasure.coins.cp > 0 ? `${lastTreasure.coins.cp} cp` : ''}
+              </div>
+              {lastTreasure.valuables.length > 0 && (
+                <div className="forge-muted">Gems / Art: {lastTreasure.valuables.join(', ')}</div>
+              )}
+              {lastTreasure.magicItems.length > 0 && (
+                <div className="dm-hub__div-3">
+                  Magic Items: {lastTreasure.magicItems.join(', ')}
+                </div>
+              )}
+              <div className="forge-row wrap">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => void onDistributeGold(lastTreasure.totalGpValue)}
+                >
+                  Split GP to Party ({characterList.length} PCs)
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    onAddPartyLoot(lastTreasure.totalGpValue, [
+                      ...lastTreasure.valuables,
+                      ...lastTreasure.magicItems,
+                    ])
+                  }
+                >
+                  Save to Party Stash
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="card forge-stack">
+          <div className="forge-section-label">PARTY TREASURY &amp; SHARED STASH</div>
+          <div className="tabular">
+            Party stash: <strong>{campaign.partyLootGp.toLocaleString()} GP</strong>{' '}
+            <button
+              type="button"
+              className="btn dm-hub__btn"
+              disabled={campaign.partyLootGp < characterList.length}
+              onClick={() => void onDistributeGold(campaign.partyLootGp)}
+            >
+              Distribute All GP
+            </button>
+          </div>
+          <div className="forge-row-between wrap gap-2">
+            <div className="forge-muted text-md">
+              Stash Items ({campaign.partyLootItems.length})
+            </div>
+            {onAssignLootToCharacter && characterList.length > 0 && campaign.partyLootItems.length > 0 && (
+              <select
+                aria-label="Recipient character for party stash"
+                className="forge-input dm-hub__input-10"
+                value={lootRecipientId || characterList[0]?.id || ''}
+                onChange={(e) => setLootRecipientId(e.target.value)}
+              >
+                {characterList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    Give to: {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          {campaign.partyLootItems.length === 0 ? (
+            <div className="forge-muted text-md">No items in Party Stash yet.</div>
+          ) : (
+            <div className="forge-stack dm-hub__stack-2">
+              {campaign.partyLootItems.map((itemName, idx) => (
+                <div key={`${itemName}-${idx}`} className="forge-list-row">
+                  <span className="text-md">{itemName}</span>
+                  {onAssignLootToCharacter && characterList.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        void onAssignLootToCharacter(itemName, lootRecipientId || characterList[0]!.id)
+                      }
+                    >
+                      Give to PC
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="forge-muted text-md">
+            The stash is shared by the party. Shop purchases are paid from the active character&apos;s own purse (see Merchant Shop below).
+          </div>
+        </div>
+      </div>
+
+      <div className="card forge-stack">
+        <div className="forge-row-between wrap">
+          <span className="forge-section-label mb-0">
+            MERCHANT SHOP GENERATOR
+          </span>
+          <span className="badge tabular" data-testid="shop-purse">
+            {activeCharacterName}&apos;s purse: {activeCharacterGp.toLocaleString()} GP
+          </span>
+          <div className="pill-row">
+            {(['village', 'town', 'city'] as const).map((tier) => (
+              <button
+                key={tier}
+                type="button"
+                className={`pill ${shopTier === tier ? 'active' : ''}`}
+                onClick={() => setShopTier(tier)}
+              >
+                {tier.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div tabIndex={0} role="region" aria-labelledby="shop-table-caption" className="table-wrapper">
+          <table className="dm-table" style={{ '--label-2': '"Type"', '--label-3': '"Price"', '--label-4': '"Actions"' } as React.CSSProperties}>
+            <caption id="shop-table-caption" className="sr-only">Merchant shop inventory</caption>
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Type / Notes</th>
+                <th scope="col">Price</th>
+                <th scope="col">Purchase</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shopItems.map((item) => (
+                <tr key={item.id}>
+                  <th scope="row">{item.name}</th>
+                  <td>
+                    {item.category} ({item.rarity}) — {item.notes}
+                  </td>
+                  <td className="tabular">{item.priceGp} GP</td>
+                  <td>
+                    <div className="forge-row">
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => onBuyShopItem(item, true)}
+                      >
+                        Buy ({item.priceGp}g)
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => onBuyShopItem(item, false)}
+                      >
+                        Give Free
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

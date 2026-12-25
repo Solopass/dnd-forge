@@ -11,6 +11,7 @@ import { explainRollMode } from '../../engine/roll-reasons';
 import { describeSpellEffect, endSpellEffects, spellEffectOf } from '../../engine/spell-effects';
 import { rollCardFromResult } from '../../engine/game-log';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
+import { releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import {
   buildCharacterFromPreset,
@@ -206,14 +207,18 @@ export function useCharacterActions(core: StoreCore) {
         }
       }
 
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) =>
+      persistEncounter((prev) => {
+        let nextCombatants = prev.combatants.map((c) =>
           c.id === prevChar.id
             ? { ...c, hp: { ...c.hp, current: resolvedNextHp.current, temp: resolvedNextHp.temp } }
             : c
-        ),
-      }), fallenSheets);
+        );
+        if (fell) {
+          const rel = releaseGrapplesHeldBy(nextCombatants, prevChar.id);
+          nextCombatants = rel.combatants;
+        }
+        return { ...prev, combatants: nextCombatants };
+      }, fallenSheets);
 
       // a hit through a beast form has asked already
       if (delta < 0 && !shape) {
@@ -510,6 +515,12 @@ export function useCharacterActions(core: StoreCore) {
             c.id === prevChar.id ? { ...c, conditions: resolvedConditions } : c
           ),
         };
+        if (breaksConc) {
+          const rel = releaseGrapplesHeldBy(updated.combatants, prevChar.id);
+          if (rel.releasedNames.length > 0) {
+            updated = { ...updated, combatants: rel.combatants };
+          }
+        }
         if (breaksConc && hasConc) {
           updated = dropConcentrationForCombatant(
             updated,

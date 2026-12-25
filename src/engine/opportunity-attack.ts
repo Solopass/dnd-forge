@@ -39,7 +39,11 @@ export function applySentinelStop(
   target: CombatantNode
 ): CombatantNode {
   if (!hasSentinelTrait(attacker)) return target;
-  return { ...target, speedFeet: 0 };
+  return {
+    ...target,
+    speedBeforeStop: target.speedBeforeStop ?? target.speedFeet ?? 30,
+    speedFeet: 0,
+  };
 }
 
 /**
@@ -68,13 +72,13 @@ export function detectOpportunityAttacks(
 
     const reach = reachFor(other);
     const startDist = measureGridDistanceFeet(
-      { x: from.x, y: from.y, size: mover.size },
-      { x: other.x, y: other.y, size: other.size },
+      { x: from.x, y: from.y, size: mover.size, elevationFeet: mover.elevationFeet },
+      { x: other.x, y: other.y, size: other.size, elevationFeet: other.elevationFeet },
       gridFeet
     );
     const endDist = measureGridDistanceFeet(
-      { x: to.x, y: to.y, size: mover.size },
-      { x: other.x, y: other.y, size: other.size },
+      { x: to.x, y: to.y, size: mover.size, elevationFeet: mover.elevationFeet },
+      { x: other.x, y: other.y, size: other.size, elevationFeet: other.elevationFeet },
       gridFeet
     );
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
 import { buildManeuverActor, computeShovePushDestination, isDodgeActive, isFlanking, releaseGrapplesHeldBy, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
-import { measureGridDistanceFeet } from '../vtt-aoe';
+import { measureGridDistanceFeet, computeMoveCostFeet } from '../vtt-aoe';
 import { applySentinelStop, detectOpportunityAttacks, hasSentinelFeat } from '../opportunity-attack';
 import { parseLiveTableMessage, RELAY_TYPES } from '../live-protocol';
 import { resolveTargetSaves } from '../target-combat';
@@ -288,6 +288,10 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
     const after = rel.combatants.find((c) => c.id === 'pc2');
     expect(after?.grappledById).toBeUndefined();
     expect(after?.conditions).toEqual(['Prone']);
+
+    const flyerMoving = node({ id: 'pc3', name: 'Aarakocra', kind: 'pc', x: 2, y: 2, elevationFeet: 20 });
+    const groundOrc = node({ id: 'm2', name: 'Orc', kind: 'monster', x: 3, y: 2, elevationFeet: 0 });
+    expect(detectOpportunityAttacks(flyerMoving, { x: 2, y: 2 }, { x: 0, y: 2 }, [flyerMoving, groundOrc])).toEqual([]);
   });
 
   it('detects Sentinel feat, stops target speed on OA hit, and validates Live Table combat_action', () => {
@@ -296,8 +300,19 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
 
     const sentinel = node({ id: 'pc1', name: 'Guard', kind: 'pc', hasSentinel: true });
     const runner = node({ id: 'm1', name: 'Bandit', kind: 'monster', speedFeet: 30 });
-    expect(applySentinelStop(sentinel, runner).speedFeet).toBe(0);
+    const stopped = applySentinelStop(sentinel, runner);
+    expect(stopped.speedFeet).toBe(0);
+    expect(stopped.speedBeforeStop).toBe(30);
     expect(applySentinelStop(runner, sentinel).speedFeet).toBeUndefined();
+
+    expect(
+      computeMoveCostFeet(
+        { x: 0, y: 0 },
+        { x: 3, y: 0 },
+        [{ x: 1, y: 0, kind: 'difficult' }, { x: 2, y: 0, kind: 'difficult' }],
+        5
+      )
+    ).toEqual({ costFeet: 25, difficultSquares: 2 });
 
     expect(RELAY_TYPES.has('combat_action')).toBe(false);
     const valid = parseLiveTableMessage({

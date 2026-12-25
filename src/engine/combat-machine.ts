@@ -354,6 +354,9 @@ export function advanceTurn(
           disengaged: false,
           dodging: false,
           readiedAction: undefined,
+          ...(c.speedBeforeStop !== undefined
+            ? { speedFeet: c.speedBeforeStop, speedBeforeStop: undefined }
+            : {}),
           turnEconomyUsed: {
             action: false,
             bonus_action: false,

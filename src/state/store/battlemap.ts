@@ -1,7 +1,8 @@
 import { useCallback, useEffect } from 'react';
 import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { detectOpportunityAttacks } from '../../engine/opportunity-attack';
+import { computeMoveCostFeet } from '../../engine/vtt-aoe';
+import { detectOpportunityAttacks, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
 
@@ -54,6 +55,16 @@ export function useBattlemapActions(core: StoreCore) {
       }
       const currentEnc = encounterRef.current ?? encounter;
       const mover = currentEnc.combatants.find((c) => c.id === combatantId);
+      const gridFeet = currentEnc.map?.gridFeet ?? 5;
+      const moveCost =
+        mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
+          ? computeMoveCostFeet(
+              { x: mover.x, y: mover.y },
+              { x, y },
+              currentEnc.map?.terrainCells ?? [],
+              gridFeet
+            )
+          : { costFeet: 0, difficultSquares: 0 };
       const oaTriggers =
         mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
           ? detectOpportunityAttacks(
@@ -61,7 +72,7 @@ export function useBattlemapActions(core: StoreCore) {
               { x: mover.x, y: mover.y },
               { x, y },
               currentEnc.combatants,
-              currentEnc.map?.gridFeet ?? 5
+              gridFeet
             )
           : [];
       persistEncounter((prev) => {
@@ -89,8 +100,22 @@ export function useBattlemapActions(core: StoreCore) {
           combatants: nextCombatants,
         };
       });
+      if (mover && (mover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0) {
+        const effectiveSpeed = (mover.speedFeet ?? 30) * (mover.dashed ? 2 : 1);
+        const overSpeed = moveCost.costFeet > effectiveSpeed;
+        const msg = `${mover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${effectiveSpeed} ft speed` : ''}).`;
+        appendLog(msg, overSpeed ? 'warn' : 'info');
+        if (overSpeed) pushToast(msg, 'warn');
+      }
       if (oaTriggers.length > 0 && mover) {
-        const names = oaTriggers.map((t) => t.attackerName).join(', ');
+        const names = oaTriggers
+          .map((t) => {
+            const attacker = currentEnc.combatants.find((c) => c.id === t.attackerId);
+            return attacker && hasSentinelTrait(attacker)
+              ? `${t.attackerName} [Sentinel: hit stops speed]`
+              : t.attackerName;
+          })
+          .join(', ');
         const msg = `Opportunity Attack! ${mover.name} left the reach of ${names}.`;
         appendLog(msg, 'warn');
         pushToast(msg, 'warn');

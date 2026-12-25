@@ -1,0 +1,171 @@
+import { useState } from 'react';
+import { pickImage } from '../../lib/image-upload';
+import type { CampaignRecord, WorldMapPin } from '../../types/campaign';
+
+interface WorldMapTabProps {
+  campaign: CampaignRecord;
+  onSetWorldMapImage?: (dataUrl: string | undefined) => void;
+  onUpsertWorldMapPin?: (pin: WorldMapPin) => void;
+  onDeleteWorldMapPin?: (pinId: string) => void;
+}
+
+export function WorldMapTab({
+  campaign,
+  onSetWorldMapImage,
+  onUpsertWorldMapPin,
+  onDeleteWorldMapPin,
+}: WorldMapTabProps) {
+  const [pinLabel, setPinLabel] = useState('');
+  const [pinKind, setPinKind] = useState<WorldMapPin['kind']>('location');
+  const [pinEntryId, setPinEntryId] = useState('');
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+
+  return (
+    <div className="forge-stack">
+      <div className="card forge-row-between wrap gap-3">
+        <div className="forge-row wrap">
+          <label className="btn clickable">
+            Upload World / Region Map
+            <input
+              type="file"
+              accept="image/*"
+              className="is-hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                pickImage(file, 'map', (url) => onSetWorldMapImage?.(url));
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {campaign.worldMapImageDataUrl && (
+            <button type="button" className="btn" onClick={() => onSetWorldMapImage?.(undefined)}>
+              Clear World Map
+            </button>
+          )}
+        </div>
+        <div className="forge-row wrap">
+          <input
+            type="text"
+            className="forge-input dm-hub__input-12"
+            placeholder="Next pin label..."
+            value={pinLabel}
+            onChange={(e) => setPinLabel(e.target.value)}
+          />
+          <select
+            aria-label="World map pin type"
+            className="forge-input"
+            value={pinKind}
+            onChange={(e) => setPinKind(e.target.value as WorldMapPin['kind'])}
+          >
+            <option value="location">Location</option>
+            <option value="quest">Quest</option>
+            <option value="npc">NPC</option>
+            <option value="danger">Danger</option>
+          </select>
+          <select
+            aria-label="Link pin to binder entry"
+            className="forge-input"
+            value={pinEntryId}
+            onChange={(e) => setPinEntryId(e.target.value)}
+          >
+            <option value="">Link Binder Note (optional)</option>
+            {campaign.entries.map((ent) => (
+              <option key={ent.id} value={ent.id}>
+                {ent.title}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div
+        className="card dm-hub__card-3"
+        onClick={(e) => {
+          if (!onUpsertWorldMapPin) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const xPct = Math.max(2, Math.min(98, ((e.clientX - rect.left) / rect.width) * 100));
+          const yPct = Math.max(2, Math.min(98, ((e.clientY - rect.top) / rect.height) * 100));
+          const newPin: WorldMapPin = {
+            id: `pin-${Date.now().toString(36)}`,
+            xPct: Number(xPct.toFixed(1)),
+            yPct: Number(yPct.toFixed(1)),
+            label: pinLabel.trim() || `Pin ${(campaign.worldMapPins?.length ?? 0) + 1}`,
+            kind: pinKind,
+            entryId: pinEntryId || undefined,
+          };
+          onUpsertWorldMapPin(newPin);
+          setSelectedPinId(newPin.id);
+          setPinLabel('');
+        }}
+      >
+        {campaign.worldMapImageDataUrl ? (
+          <img
+            src={campaign.worldMapImageDataUrl}
+            alt="Campaign World Map"
+            className="dm-hub__img-2"
+          />
+        ) : (
+          <div className="forge-muted dm-hub__muted">
+            Upload a region/world map above, or click anywhere on this canvas to drop interactive campaign pins.
+          </div>
+        )}
+
+        {(campaign.worldMapPins ?? []).map((pin) => {
+          const bg =
+            pin.kind === 'danger'
+              ? 'var(--accent-red-dark)'
+              : pin.kind === 'quest'
+                ? 'var(--accent-amber-dark)'
+                : pin.kind === 'npc'
+                  ? 'var(--accent-purple-dark)'
+                  : 'var(--accent-blue-dark)';
+          return (
+            <button
+              key={pin.id}
+              type="button"
+              className="dm-hub__button" style={{ left: `${pin.xPct}%`, top: `${pin.yPct}%`, background: bg, border: selectedPinId === pin.id ? '2px solid var(--text-primary-dark)' : '1px solid var(--bg-base-dark)' }}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                setSelectedPinId(pin.id);
+              }}
+            >
+              {pin.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {selectedPinId && (() => {
+        const activePin = (campaign.worldMapPins ?? []).find((p) => p.id === selectedPinId);
+        if (!activePin) return null;
+        const linked = activePin.entryId
+          ? campaign.entries.find((e) => e.id === activePin.entryId)
+          : undefined;
+        return (
+          <div className="card forge-row-between wrap gap-3">
+            <div>
+              <strong>{activePin.label}</strong>{' '}
+              <span className="badge">{activePin.kind.toUpperCase()}</span>
+              {linked && (
+                <div className="muted-label">
+                  Linked Binder Note: <strong>{linked.title}</strong> — {linked.summary}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                onDeleteWorldMapPin?.(activePin.id);
+                setSelectedPinId(null);
+              }}
+            >
+              Remove Pin
+            </button>
+          </div>
+        );
+      })()}
+    </div>
+  );
+}

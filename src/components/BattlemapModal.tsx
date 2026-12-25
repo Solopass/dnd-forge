@@ -1715,6 +1715,8 @@ export function BattlemapModal({
           );
         })()}
 
+        {svgGrid}
+
         {dragPreview &&
           (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) &&
           (() => {
@@ -1749,8 +1751,6 @@ export function BattlemapModal({
               </div>
             );
           })()}
-
-        {svgGrid}
       </div>
   );
 

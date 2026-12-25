@@ -139,6 +139,8 @@ export interface RawCharacterState {
     current: number;
     max: number;
     temp: number;
+    /** Temporary reduction to hit point maximum (e.g. Wight/Wraith Life Drain); cleared by Long Rest. */
+    maxPenalty?: number;
   };
   deathSaves: {
     successes: number;

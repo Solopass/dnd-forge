@@ -59,10 +59,37 @@ function damageOwn(hp: HpSheet['hp'], damage: number): HpSheet['hp'] {
   return { ...hp, temp: hp.temp - absorbed, current: Math.max(0, hp.current - (damage - absorbed)) };
 }
 
+/** Effective maximum HP after subtracting any active `maxPenalty` (floored at 0). */
+export function effectiveMaxHp(hp: HpSheet['hp']): number {
+  return Math.max(0, hp.max - (hp.maxPenalty ?? 0));
+}
+
+/**
+ * Reduces a creature's hit point maximum (e.g. Wight/Wraith/Vampire Life Drain).
+ * Clamps `current` down to the new effective max, and reports `died: true` if max reaches 0.
+ */
+export function applyMaxHpReduction(
+  hp: HpSheet['hp'],
+  amount: number
+): { hp: HpSheet['hp']; effectiveMax: number; reducedBy: number; died: boolean } {
+  const safe = Math.max(0, Math.floor(amount));
+  const prevPenalty = hp.maxPenalty ?? 0;
+  const nextPenalty = Math.min(hp.max, prevPenalty + safe);
+  const reducedBy = nextPenalty - prevPenalty;
+  const effectiveMax = Math.max(0, hp.max - nextPenalty);
+  const nextHp: HpSheet['hp'] = {
+    ...hp,
+    current: Math.min(hp.current, effectiveMax),
+    ...(nextPenalty > 0 ? { maxPenalty: nextPenalty } : {}),
+  };
+  return { hp: nextHp, effectiveMax, reducedBy, died: effectiveMax <= 0 };
+}
+
 export function applyHpDelta(sheet: HpSheet, delta: number, crit = false): HpChange {
   const beast = sheet.wildShapeForm;
   if (!beast) {
-    const hp = delta < 0 ? damageOwn(sheet.hp, -delta) : { ...sheet.hp, current: Math.min(sheet.hp.max, sheet.hp.current + delta) };
+    const cap = effectiveMaxHp(sheet.hp);
+    const hp = delta < 0 ? damageOwn(sheet.hp, -delta) : { ...sheet.hp, current: Math.min(cap, sheet.hp.current + delta) };
     return { sheet: { hp, wildShapeForm: sheet.wildShapeForm, deathSaves: hp.current > 0 ? { ...NO_DEATH_SAVES } : addDeathFailures(sheet.deathSaves, delta < 0 ? deathFailuresFrom(sheet.hp, -delta, crit) : 0) } };
   }
 

@@ -1,11 +1,12 @@
 import { FormEvent, ReactNode, useState } from 'react';
 import { CampaignPacksPanel, type CampaignPacksApi } from './CampaignPacksPanel';
+import { DmScreenTab } from './dm-hub/DmScreenTab';
+import { XpTab } from './dm-hub/XpTab';
+import { SoundboardTab } from './dm-hub/SoundboardTab';
 import {
-  DM_SCREEN_SECTIONS,
   exportCampaignToMarkdown,
   formatWorldClock,
   generateShopInventory,
-  getXpForNextLevel,
   rollTreasure,
   ShopItem,
   TreasureRollResult,
@@ -19,7 +20,6 @@ import {
   generateRandomNpc,
   generateRandomTavern,
 } from '../engine/improv';
-import { AmbientPresetId, SfxPresetId, tabletopSoundboard } from '../engine/soundboard';
 import { buildCampaignPackTemplate, parseRepoSlug } from '../engine/campaign-repo-sync';
 import {
   CampaignCategory,
@@ -177,14 +177,6 @@ export function DmHubModal({
   const [pinEntryId, setPinEntryId] = useState('');
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
 
-  // Soundboard State
-  const [activeAmbient, setActiveAmbient] = useState<AmbientPresetId | null>(() =>
-    tabletopSoundboard.getActiveLoop()
-  );
-  const [boardVol, setBoardVol] = useState(() => tabletopSoundboard.getVolume());
-  const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(null);
-  const [customAudioName, setCustomAudioName] = useState('');
-
   // World Clock State
   const [timerLabel, setTimerLabel] = useState('');
   const [timerMins, setTimerMins] = useState('60');
@@ -195,22 +187,11 @@ export function DmHubModal({
   const [lastTreasure, setLastTreasure] = useState<TreasureRollResult | null>(null);
   const [shopTier, setShopTier] = useState<'village' | 'town' | 'city'>('city');
 
-  // DM Screen Filter
-  const [dmScreenFilter, setDmScreenFilter] = useState('');
-
-  // XP & Milestones
-  // null = not edited: the amount follows the current encounter's total XP
-  const [customXp, setCustomXp] = useState<string | null>(null);
-  const [confirmMilestone, setConfirmMilestone] = useState(false);
-
   const monsterCrs = encounter.combatants
     .filter((c) => c.kind === 'monster')
     .map((c) => c.cr ?? '1');
   const partyLevels = characterList.map((c) => c.classes.reduce((s, cl) => s + cl.level, 0));
   const encDiff = evaluateEncounterDifficulty(partyLevels, monsterCrs);
-  const xpAmountText = customXp ?? String(encDiff.rawXp);
-  const xpAmount = Math.max(0, Number.parseInt(xpAmountText, 10) || 0);
-  const xpPerPc = Math.floor(xpAmount / Math.max(1, characterList.length));
 
   const filteredEntries = campaign.entries.filter((e) => {
     if (catFilter !== 'all' && e.category !== catFilter) return false;
@@ -240,19 +221,6 @@ export function DmHubModal({
   };
 
   const shopItems = generateShopInventory(shopTier);
-  const filteredDmSections = DM_SCREEN_SECTIONS.filter((sec) => {
-    const q = dmScreenFilter.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      sec.title.toLowerCase().includes(q) ||
-      sec.rows.some(
-        (r) =>
-          r.topic.toLowerCase().includes(q) ||
-          r.rule.toLowerCase().includes(q) ||
-          r.detail.toLowerCase().includes(q)
-      )
-    );
-  });
 
   const dmTabs = [
     ['party', 'Party & Sync'],
@@ -1174,178 +1142,16 @@ export function DmHubModal({
           </div>
         )}
 
-        {tab === 'dmscreen' && (
-          <div className="forge-stack">
-            <input
-              aria-label="Filter DM screen rules"
-              type="text"
-              className="forge-input"
-              placeholder="Filter DM Screen (cover, light, travel, DC, damage)..."
-              value={dmScreenFilter}
-              onChange={(e) => setDmScreenFilter(e.target.value)}
-            />
-            <section className="dm-accordion" aria-label="DM Screen reference tables">
-              {filteredDmSections.map((sec, sIdx) => (
-                <details key={sec.id} open={sIdx === 0 || Boolean(dmScreenFilter.trim())}>
-                  <summary>
-                    <span>{sec.title}</span>
-                  </summary>
-                  <div className="dm-hub__stack">
-                    <div tabIndex={0} role="region" aria-labelledby={`${sec.id}-cap`} className="table-wrapper">
-                      <table
-                        className="dm-table"
-                        style={
-                          {
-                            '--label-2': JSON.stringify(sec.headers[1]),
-                            '--label-3': JSON.stringify(sec.headers[2]),
-                          } as React.CSSProperties
-                        }
-                      >
-                        <caption id={`${sec.id}-cap`} className="sr-only">
-                          {sec.caption}
-                        </caption>
-                        <thead>
-                          <tr>
-                            <th scope="col">{sec.headers[0]}</th>
-                            <th scope="col">{sec.headers[1]}</th>
-                            <th scope="col">{sec.headers[2]}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sec.rows.map((row) => (
-                            <tr key={row.topic}>
-                              <th scope="row">{row.topic}</th>
-                              <td className="tabular">
-                                {row.diceExpr ? (
-                                  <button
-                                    type="button"
-                                    className="inline-tag-btn"
-                                    onClick={() => onRollExpression(row.topic, row.diceExpr!)}
-                                  >
-                                    {row.rule}
-                                  </button>
-                                ) : (
-                                  row.rule
-                                )}
-                              </td>
-                              <td>{row.detail}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </details>
-              ))}
-            </section>
-          </div>
-        )}
+        {tab === 'dmscreen' && <DmScreenTab onRollExpression={onRollExpression} />}
 
         {tab === 'xp' && (
-          <div className="forge-stack">
-            <div className="card forge-grid-2 dm-hub__card-2">
-              <div className="forge-stack">
-                <div className="forge-section-label">PARTY XP &amp; MILESTONE AWARDS</div>
-                <div className="forge-muted tabular">
-                  Current Encounter Total: <strong>{encDiff.rawXp.toLocaleString()} XP</strong> ({Math.floor(encDiff.rawXp / Math.max(1, characterList.length)).toLocaleString()} XP per PC) • Campaign XP Earned: {campaign.partyXpTotal.toLocaleString()}
-                </div>
-                <div className="forge-row wrap">
-                  <label className="forge-muted" htmlFor="dm-xp-amount">
-                    XP to award (starts at the encounter total; edit it for a custom amount)
-                  </label>
-                  <input
-                    id="dm-xp-amount"
-                    type="number"
-                    min={0}
-                    className="forge-input tabular dm-hub__input-11"
-                    value={xpAmountText}
-                    onChange={(e) => setCustomXp(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={xpAmount <= 0}
-                    onClick={() => void onAwardXp(xpAmount)}
-                  >
-                    Award {xpAmount.toLocaleString()} XP to the party ({xpPerPc.toLocaleString()} each)
-                  </button>
-                  {customXp !== null && (
-                    <button type="button" className="btn" onClick={() => setCustomXp(null)}>
-                      Use encounter total ({encDiff.rawXp.toLocaleString()})
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="forge-stack">
-                <div className="forge-section-label">MILESTONE LEVEL PROGRESSION</div>
-                {!confirmMilestone ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setConfirmMilestone(true)}
-                  >
-                    Milestone Level-Up (+1 All PCs)
-                  </button>
-                ) : (
-                  <div className="forge-row wrap">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={async () => {
-                        await onMilestoneLevelUp();
-                        setConfirmMilestone(false);
-                      }}
-                    >
-                      Confirm +1 Level for {characterList.length} PC(s)
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => setConfirmMilestone(false)}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="card">
-              <div tabIndex={0} role="region" aria-labelledby="party-xp-cap" className="table-wrapper">
-                <table className="dm-table" style={{ '--label-2': '"Class"', '--label-3': '"XP"', '--label-4': '"Next Level"' } as React.CSSProperties}>
-                  <caption id="party-xp-cap" className="sr-only">Party character XP roster</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Character</th>
-                      <th scope="col">Class &amp; Level</th>
-                      <th scope="col">Current XP</th>
-                      <th scope="col">Next Level Threshold</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {characterList.map((ch) => {
-                      const totalLvl = ch.classes.reduce((s, cl) => s + cl.level, 0);
-                      const curXp = ch.xp ?? 0;
-                      const nextXp = getXpForNextLevel(totalLvl);
-                      const ready = nextXp !== null && curXp >= nextXp;
-                      return (
-                        <tr key={ch.id}>
-                          <th scope="row">{ch.name}</th>
-                          <td>{ch.classes.map((cl) => `${cl.className} ${cl.level}`).join(' / ')}</td>
-                          <td className="tabular">{curXp.toLocaleString()} XP</td>
-                          <td className="tabular">
-                            {nextXp === null ? 'Max Level (20)' : `${nextXp.toLocaleString()} XP`}
-                            {ready && <span className="turn-badge">READY TO LEVEL!</span>}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <XpTab
+            characterList={characterList}
+            encounterRawXp={encDiff.rawXp}
+            partyXpTotal={campaign.partyXpTotal}
+            onAwardXp={onAwardXp}
+            onMilestoneLevelUp={onMilestoneLevelUp}
+          />
         )}
 
         {tab === 'improv' && (
@@ -1608,107 +1414,7 @@ export function DmHubModal({
 
         {tab === 'tools' && tableToolsNode}
 
-        {tab === 'soundboard' && (
-          <div className="forge-grid-2 dm-hub__grid-2">
-            <div className="card forge-stack">
-              <div className="forge-section-label">AMBIENT LOOPS (OFFLINE WEB AUDIO)</div>
-              <label className="forge-row">
-                <span className="forge-label">MASTER VOLUME</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={boardVol}
-                  onChange={(e) => {
-                    const v = Number.parseFloat(e.target.value);
-                    setBoardVol(v);
-                    tabletopSoundboard.setVolume(v);
-                  }}
-                />
-                <span className="badge tabular">{Math.round(boardVol * 100)}%</span>
-              </label>
-              <div className="pill-row">
-                {(
-                  [
-                    ['tavern', 'Tavern Hearth'],
-                    ['rain', 'Steady Rain'],
-                    ['dungeon', 'Deep Dungeon'],
-                    ['battle', 'Tense Battle'],
-                  ] as Array<[AmbientPresetId, string]>
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`pill ${activeAmbient === id ? 'active' : ''}`}
-                    onClick={() => setActiveAmbient(tabletopSoundboard.toggleAmbient(id))}
-                  >
-                    {activeAmbient === id ? `Playing: ${label}` : label}
-                  </button>
-                ))}
-                {activeAmbient && (
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    onClick={() => {
-                      tabletopSoundboard.stopAmbient();
-                      setActiveAmbient(null);
-                    }}
-                  >
-                    Stop Ambient
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="card forge-stack">
-              <div className="forge-section-label">ONE-SHOT SFX &amp; LOCAL TRACK PLAYER</div>
-              <div className="pill-row">
-                {(
-                  [
-                    ['sword', 'Sword Clash'],
-                    ['fireball', 'Fireball'],
-                    ['thunder', 'Thunder'],
-                    ['door', 'Door Creak'],
-                    ['coins', 'Coins'],
-                    ['fanfare', 'Victory Fanfare'],
-                  ] as Array<[SfxPresetId, string]>
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="btn"
-                    onClick={() => tabletopSoundboard.playSfx(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="forge-row wrap">
-                <label className="btn clickable">
-                  Load Local Audio Track (MP3/WAV/OGG)
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    className="is-hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
-                      setCustomAudioUrl(URL.createObjectURL(f));
-                      setCustomAudioName(f.name);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                {customAudioName && <span className="muted-label">{customAudioName}</span>}
-              </div>
-              {customAudioUrl && (
-                <audio controls src={customAudioUrl} className="dm-hub__audio" />
-              )}
-            </div>
-          </div>
-        )}
+        {tab === 'soundboard' && <SoundboardTab />}
     </div>
   );
 

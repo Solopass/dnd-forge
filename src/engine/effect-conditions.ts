@@ -132,6 +132,7 @@ export function inflictConditions(state: CombatEncounterState, req: InflictReque
         // "the end of its next turn" is not the end of the turn going on now
         ...(ends && owner === activeId ? { skipNext: true } : {}),
         ...(inflicts.concentration ? { justCast: true } : {}),
+        ...(inflicts.turnDamage ? { turnDamage: inflicts.turnDamage } : {}),
       });
       how = inflicts.then && !inflicts.tally && req.save ? ', saves again at the end of their next turn' : inflicts.repeat && req.save ? `, saves again at the ${inflicts.repeat} of each turn` : until ? `, ${LASTS[until]}` : '';
       const worse = badly?.conditions.filter((c) => !put.includes(c) && !isImmuneTo(target, c)) ?? [];
@@ -204,4 +205,9 @@ export function afterRepeatSave(state: CombatEncounterState, effect: ActiveEffec
 /** The saves a combatant makes against what is on them when their turn ends (or starts). */
 export function repeatSavesOf(state: CombatEncounterState, combatantId: string, when: 'start' | 'end'): ActiveEffect[] {
   return state.activeEffects.filter((e) => e.targetCombatantId === combatantId && e.repeatSave?.when === when && e.conditions?.length);
+}
+
+/** Effects that deal repeating damage when `combatantId`'s turn starts (or ends). */
+export function turnDamagesOf(state: CombatEncounterState, combatantId: string, when: 'start' | 'end'): ActiveEffect[] {
+  return state.activeEffects.filter((e) => e.targetCombatantId === combatantId && e.turnDamage?.when === when);
 }

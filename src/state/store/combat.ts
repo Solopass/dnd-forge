@@ -9,7 +9,7 @@ import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
 import { addDeathFailures, applyHpDelta, deathFailureLine, deathFailuresFrom, needsDeathSave, shapeLine, type HpChange } from '../../engine/hp-change';
 import { CombatEncounterState } from '../../types/combat';
-import { hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
+import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
 import { rollCardFromResult, type RollCard } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
@@ -21,7 +21,7 @@ import {
   parseAttackRangeFeet,
 } from '../../engine/vtt-aoe';
 import { expandMultiattackSteps, formatMultiattackSteps } from '../../engine/multiattack';
-import { Activity, CreatureSize, MonsterStatMeta, MultiattackStep } from '../../types/compendium';
+import { Activity, CreatureSize, MonsterStatMeta, MultiattackStep, TurnDamage } from '../../types/compendium';
 import { AbilityKey, ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
 import { HAND_CAUSE, attackedConditionSources, critCondition, exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
@@ -29,7 +29,7 @@ import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
 import { normalizeCr } from '../../engine/encounter-math';
 import { affectsOf, unaffectedReason } from '../../engine/creature-types';
-import { afterRepeatSave, inflictConditions, repeatSavesOf, settleEffectConditions, type InflictRequest } from '../../engine/effect-conditions';
+import { afterRepeatSave, inflictConditions, repeatSavesOf, settleEffectConditions, turnDamagesOf, type InflictRequest } from '../../engine/effect-conditions';
 import { inflictsOf } from '../../engine/save-conditions';
 import { advanceToNextTurn, dropConcentrationForCombatant, initiativeModeNotes, isDefeated, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
@@ -675,7 +675,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   }, [core.encounterRef, encounter, characterList, rollMode, houseRules, persistEncounter, appendLog]);
 
   const addTimedCombatEffect = useCallback(
-    (name: string, rounds: number, sourceCombatantId?: string) => {
+    (name: string, rounds: number, sourceCombatantId?: string, turnDamage?: TurnDamage) => {
       const clean = name.trim();
       const safeRounds = Math.max(1, Math.round(rounds));
       if (!clean) return;
@@ -695,10 +695,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             isConcentration: false,
             expiration: 'rounds_remaining',
             roundsRemaining: safeRounds,
+            ...(turnDamage ? { turnDamage } : {}),
           },
         ],
       }));
-      appendLog(`Started timed effect "${clean}" (${safeRounds} rounds).`, 'info');
+      appendLog(`Started timed effect "${clean}" (${safeRounds} rounds)${turnDamage ? ` [${turnDamage.dice} ${turnDamage.type} at ${turnDamage.when} of turn]` : ''}.`, 'info');
     },
     [encounter.combatants, encounter.activeTurnIndex, rawChar.id, persistEncounter, appendLog]
   );
@@ -932,12 +933,71 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [rollSaveFor, appendLog, rollVisibility]
   );
 
+  /** Applies repeating damage from active effects at the start or end of a combatant's turn. */
+  const applyTurnDamages = useCallback(
+    (state: CombatEncounterState, combatantId: string | undefined, when: 'start' | 'end'): CombatEncounterState => {
+      if (!combatantId) return state;
+      const effects = turnDamagesOf(state, combatantId, when);
+      if (effects.length === 0) return state;
+      let nextState = state;
+      for (const eff of effects) {
+        const td = eff.turnDamage!;
+        const t = nextState.combatants.find((c) => c.id === combatantId);
+        if (!t || (t.kind !== 'pc' && t.hp.current <= 0)) continue;
+        const rolled = Math.max(0, evaluateDiceExpression(td.dice, 'normal').total);
+        const { appliedDamage, note } = adjustDamageForTargetDefenses(rolled, td.type, t, defensesOf(t));
+        const vis: LogVisibility = t.hidden ? 'dm_hidden' : 'public';
+        const noteStr = note ? ` [${note}]` : '';
+        if (t.id === rawChar.id) {
+          adjustHp(-appliedDamage);
+          const freshHp = core.rawCharRef.current.hp;
+          const line = `${t.name}: ${appliedDamage} ${td.type} damage from ${eff.name} (${when} of turn, rolled ${rolled})${noteStr} (HP -> ${freshHp.current}).`;
+          appendLog(line, 'roll', { visibility: vis });
+          nextState = {
+            ...nextState,
+            combatants: nextState.combatants.map((c) =>
+              c.id === t.id ? { ...c, hp: { ...c.hp, current: freshHp.current, temp: freshHp.temp } } : c
+            ),
+          };
+        } else {
+          const tempAbsorbed = Math.min(t.hp.temp, appliedDamage);
+          const tempRemaining = t.hp.temp - tempAbsorbed;
+          const hpLoss = appliedDamage - tempAbsorbed;
+          const nextHp = Math.max(0, t.hp.current - hpLoss);
+          const concDc = appliedDamage > 0 && nextHp > 0 && nextState.activeEffects.some((e) => e.sourceCombatantId === t.id && e.isConcentration)
+            ? Math.max(10, Math.floor(appliedDamage / 2))
+            : null;
+          const line = `${t.name}: ${appliedDamage} ${td.type} damage from ${eff.name} (${when} of turn, rolled ${rolled})${noteStr} (HP -> ${nextHp}).`;
+          appendLog(line, 'roll', {
+            visibility: vis,
+            publicText: t.kind === 'pc' ? line : line.replace(` (HP -> ${nextHp})`, ''),
+          });
+          nextState = {
+            ...nextState,
+            combatants: nextState.combatants.map((c) =>
+              c.id === t.id ? { ...c, hp: { ...c.hp, current: nextHp, temp: tempRemaining } } : c
+            ),
+          };
+          const out = { targetId: t.id, targetName: t.name, appliedDamage, nextHp, tempRemaining, concentrationDc: concDc, isCrit: false };
+          if (t.kind === 'pc' && appliedDamage > 0) hitSavedSheet(out, undefined);
+          askConcentration(out, t, vis);
+        }
+      }
+      return nextState;
+    },
+    [defensesOf, rawChar.id, adjustHp, core.rawCharRef, appendLog, hitSavedSheet, askConcentration]
+  );
+
   const stepCombatTurn = useCallback(() => {
     const current = core.encounterRef.current ?? encounter;
     const before = new Set(current.log);
-    const ended = current.initiativeRolled ? rollRepeatSaves(current, current.combatants[current.activeTurnIndex]?.id, 'end') : current;
+    const endingId = current.combatants[current.activeTurnIndex]?.id;
+    const damagedEnd = current.initiativeRolled ? applyTurnDamages(current, endingId, 'end') : current;
+    const ended = damagedEnd.initiativeRolled ? rollRepeatSaves(damagedEnd, endingId, 'end') : damagedEnd;
     const moved = settleEffectConditions(ended, advanceToNextTurn(ended));
-    const next = rollRepeatSaves(moved, moved.combatants[moved.activeTurnIndex]?.id, 'start');
+    const startingId = moved.combatants[moved.activeTurnIndex]?.id;
+    const damagedStart = applyTurnDamages(moved, startingId, 'start');
+    const next = rollRepeatSaves(damagedStart, startingId, 'start');
     persistEncounter(() => next);
     // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     const starter = next.combatants[next.activeTurnIndex];
@@ -958,7 +1018,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       appendLog(text, 'warn');
       core.pushToast(text, 'warn');
     }
-  }, [core.encounterRef, core.rawCharRef, core.characterList, core.pushToast, rawChar.id, encounter, rollRepeatSaves, syncSavedPcFromCombatant, persistEncounter, appendLog]);
+  }, [core.encounterRef, core.rawCharRef, core.characterList, core.pushToast, rawChar.id, encounter, applyTurnDamages, rollRepeatSaves, syncSavedPcFromCombatant, persistEncounter, appendLog]);
 
   /** Conditions that an effect put on a character's token, or took off it, reach the sheet behind it. */
   const seenConditionsRef = useRef<{ encounterId: string; byToken: Map<string, readonly string[]> }>({ encounterId: '', byToken: new Map() });

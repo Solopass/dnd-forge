@@ -1,6 +1,6 @@
 import { ActionEconomy } from './core';
 import type { AbilityKey } from './core';
-import { Activity, CreatureSize, Inflicts, MonsterStatMeta } from './compendium';
+import { Activity, CreatureSize, Inflicts, MonsterStatMeta, TurnDamage } from './compendium';
 
 export type ExpirationTrigger =
   | 'start_of_source_turn'
@@ -44,6 +44,8 @@ export interface ActiveEffect {
   skipNext?: boolean;
   /** Put there by the cast that is still being worked out: the concentration it starts does not end it. */
   justCast?: boolean;
+  /** Damage rolled automatically at the start or end of each of the target's turns. */
+  turnDamage?: TurnDamage;
 }
 
 /** Coarse health shown to players for monsters and NPCs (their HP numbers are never sent). */

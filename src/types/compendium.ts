@@ -18,6 +18,13 @@ export interface HitSave {
   onSuccess: 'half' | 'none';
 }
 
+/** Damage an active effect deals automatically at the start or end of each of its target's turns. */
+export interface TurnDamage {
+  dice: string;
+  type: string;
+  when: 'start' | 'end';
+}
+
 /** Conditions a failed save, or a hit, puts on a target (`engine/save-conditions.ts` reads them from the text when this is missing). */
 export interface Inflicts {
   conditions: string[];
@@ -40,6 +47,8 @@ export interface Inflicts {
   tally?: number;
   /** What a save failed by 5 or more adds. */
   by5?: LaterCondition;
+  /** Repeating damage at the start or end of each of the target's turns (e.g. on fire, bleeding). */
+  turnDamage?: TurnDamage;
 }
 
 export interface LaterCondition {

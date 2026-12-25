@@ -1474,6 +1474,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         core.pushToast('Select a grappler token to contest the escape.', 'warn');
         return;
       }
+      const session = core.liveSessionRef.current;
+      if (session && session.getState().role === 'player') {
+        session.broadcast({
+          type: 'combat_action',
+          senderId: session.senderId,
+          senderName: escapee.name,
+          combatantId: escapee.id,
+          action: 'escape_grapple',
+          targetId: grappler.id,
+        });
+        return;
+      }
       const activeSheet = { id: rawChar.id, sheet: resolvedSheet };
       const result = resolveGrappleEscape(
         rawChar.ruleset,

@@ -898,12 +898,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : c
         ),
       }));
+      sendCombatActionIfPlayer('hide', targetId);
       appendLog(
         `${node.name} attempts to Hide (Stealth ${total} [${roll}${stealthBonus >= 0 ? `+${stealthBonus}` : stealthBonus}] vs Passive Perception ${maxPassive}) — ${succeeded ? 'HIDDEN' : 'SPOTTED'}.`,
         succeeded ? 'roll' : 'info'
       );
     },
-    [rawChar.id, resolvedSheet.skills.stealth.final, resolvedSheet.skills.perception.final, core.encounterRef, encounter, persistEncounter, appendLog]
+    [rawChar.id, resolvedSheet.skills.stealth.final, resolvedSheet.skills.perception.final, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   const utilizeCombatant = useCallback(

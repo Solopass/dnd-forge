@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant } from '../../engine/combat-machine';
+import { buildManeuverActor, resolveGrappleEscape } from '../../engine/combat-maneuvers';
 import { isIncapacitating, mergePlayerConditions, replaceConcentration } from '../../engine/effect-conditions';
 import { needsDeathSave } from '../../engine/hp-change';
 import { addDeathFailures, deathFailureLine } from '../../engine/hp-change';
@@ -622,6 +623,80 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           ),
         }));
         appendLog(`${actor.name} triggers their Readied action (Reaction): "${description}" (Trigger: ${trigger}).`, 'info');
+      } else if (msg.action === 'hide') {
+        const stealthBonus = actor.dexModifier;
+        const roll = Math.floor(Math.random() * 20) + 1;
+        const total = roll + stealthBonus;
+        const hostiles = encounterRef.current.combatants.filter(
+          (c) =>
+            c.id !== actor.id &&
+            !c.hidden &&
+            c.hp.current > 0 &&
+            (actor.kind === 'monster' ? c.kind === 'pc' : c.kind === 'monster')
+        );
+        const maxPassive = hostiles.reduce((max, h) => {
+          const wisScore = h.monsterMeta?.abilities?.wis;
+          const wisMod = wisScore !== undefined ? Math.floor((wisScore - 10) / 2) : 0;
+          return Math.max(max, 10 + wisMod);
+        }, 10);
+        const succeeded = total >= maxPassive;
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id
+              ? { ...c, ...(succeeded ? { hidden: true } : {}), turnEconomyUsed: { ...c.turnEconomyUsed, action: true } }
+              : c
+          ),
+        }));
+        appendLog(
+          `${actor.name} attempts to Hide (Stealth ${total} [${roll}${stealthBonus >= 0 ? `+${stealthBonus}` : stealthBonus}] vs Passive Perception ${maxPassive}) — ${succeeded ? 'HIDDEN' : 'SPOTTED'}.`,
+          succeeded ? 'roll' : 'info'
+        );
+      } else if (msg.action === 'escape_grapple') {
+        const curEnc = encounterRef.current;
+        const grappler =
+          (actor.grappledById ? curEnc.combatants.find((c) => c.id === actor.grappledById) : undefined) ??
+          (msg.targetId ? curEnc.combatants.find((c) => c.id === msg.targetId) : undefined);
+        if (!grappler || grappler.hp.current <= 0) {
+          persistEncounter((prev) => ({
+            ...prev,
+            combatants: prev.combatants.map((c) =>
+              c.id === actor.id
+                ? {
+                    ...c,
+                    grappledById: undefined,
+                    conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+                  }
+                : c
+            ),
+          }));
+          appendLog(`${actor.name} is released from the grapple.`, 'info');
+        } else {
+          const res = resolveGrappleEscape(
+            rawChar.ruleset,
+            buildManeuverActor(actor),
+            buildManeuverActor(grappler),
+            () => Math.floor(Math.random() * 20) + 1
+          );
+          persistEncounter((prev) => ({
+            ...prev,
+            combatants: prev.combatants.map((c) =>
+              c.id === actor.id
+                ? {
+                    ...c,
+                    ...(res.escaped
+                      ? {
+                          grappledById: undefined,
+                          conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+                        }
+                      : {}),
+                    turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
+                  }
+                : c
+            ),
+          }));
+          appendLog(res.summary, res.escaped ? 'roll' : 'info');
+        }
       } else if (msg.action === 'utilize') {
         persistEncounter((prev) => ({
           ...prev,

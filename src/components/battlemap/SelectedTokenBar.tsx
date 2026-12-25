@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { pickImage } from '../../lib/image-upload';
-import type { ManeuverKind } from '../../engine/combat-maneuvers';
+import { formatTokenTacticalBadges, type ManeuverKind } from '../../engine/combat-maneuvers';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
 import type { CombatantNode } from '../../types/combat';
 
 interface SelectedTokenBarProps {
   selectedToken: CombatantNode | null;
+  combatants?: readonly CombatantNode[];
   tokenLightSelect: ReactNode;
   tokenDarkvisionField: ReactNode;
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
@@ -22,6 +23,7 @@ interface SelectedTokenBarProps {
 
 export function SelectedTokenBar({
   selectedToken,
+  combatants = [],
   tokenLightSelect,
   tokenDarkvisionField,
   onAdjustTokenHp,
@@ -42,6 +44,7 @@ export function SelectedTokenBar({
       </div>
     );
   }
+  const tacticalBadges = formatTokenTacticalBadges(selectedToken, combatants);
 
   return (
     <div className="subpanel forge-row-between battlemap__token-strip">
@@ -49,6 +52,11 @@ export function SelectedTokenBar({
         <span className="badge tabular">
           Token: <strong>{selectedToken.name}</strong> • HP {selectedToken.hp.current}/{selectedToken.hp.max} • AC {selectedToken.ac}
         </span>
+        {tacticalBadges.map((label) => (
+          <span key={label} className="badge">
+            {label}
+          </span>
+        ))}
         {onAdjustTokenHp && (
           <div className="forge-row battlemap__row">
             {[-5, -1, 1, 5].map((delta) => (

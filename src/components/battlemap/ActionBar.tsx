@@ -28,6 +28,7 @@ interface BattlemapActionBarProps {
   onHideCombatant?: (combatantId?: string) => void;
   onUtilizeCombatant?: (combatantId?: string) => void;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
+  onStandUpCombatant?: (combatantId?: string) => void;
   onResolveManeuver?: (kind: ManeuverKind, targetId: string) => void;
   onAddTemplate: (kind: AoeShape, x: number, y: number, radiusFeet: number, angleDeg?: number) => void;
   onSetTargets?: (ids: string[]) => void;
@@ -56,6 +57,7 @@ export function BattlemapActionBar({
   onHideCombatant,
   onUtilizeCombatant,
   onEscapeGrapple,
+  onStandUpCombatant,
   onResolveManeuver,
   onAddTemplate,
   onSetTargets,
@@ -63,6 +65,12 @@ export function BattlemapActionBar({
   const [readyOpen, setReadyOpen] = useState(false);
   const [readyTrigger, setReadyTrigger] = useState('When an enemy moves or acts');
   const [readyDescription, setReadyDescription] = useState('Readied attack or spell');
+  const isOwnedSelectedToken = Boolean(
+    selectedToken &&
+      (!playerView ||
+        selectedToken.id === ownedCharacterId ||
+        selectedToken.characterId === ownedCharacterId)
+  );
 
   return (
     <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
@@ -142,7 +150,7 @@ export function BattlemapActionBar({
           {onDisengageCombatant && (
             <button
               type="button"
-              className={`pill ${(!playerView || selectedToken?.id === ownedCharacterId) && selectedToken?.disengaged ? 'active' : ''}`}
+              className={`pill ${isOwnedSelectedToken && selectedToken?.disengaged ? 'active' : ''}`}
               onClick={() =>
                 onDisengageCombatant(
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
@@ -156,7 +164,7 @@ export function BattlemapActionBar({
           {onDodgeCombatant && (
             <button
               type="button"
-              className={`pill ${(!playerView || selectedToken?.id === ownedCharacterId) && selectedToken?.dodging ? 'active' : ''}`}
+              className={`pill ${isOwnedSelectedToken && selectedToken?.dodging ? 'active' : ''}`}
               onClick={() =>
                 onDodgeCombatant(
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
@@ -184,7 +192,7 @@ export function BattlemapActionBar({
           {onReadyCombatantAction && (
             <button
               type="button"
-              className={`pill ${(!playerView || selectedToken?.id === ownedCharacterId) && selectedToken?.readiedAction ? 'active' : ''}`}
+              className={`pill ${isOwnedSelectedToken && selectedToken?.readiedAction ? 'active' : ''}`}
               aria-expanded={readyOpen}
               onClick={() => setReadyOpen((prev) => !prev)}
               title="Take the Ready action (prepares a Reaction until start of next turn)"
@@ -195,7 +203,7 @@ export function BattlemapActionBar({
           {onHideCombatant && (
             <button
               type="button"
-              className={`pill ${(!playerView || selectedToken?.id === ownedCharacterId) && selectedToken?.hidden ? 'active' : ''}`}
+              className={`pill ${isOwnedSelectedToken && selectedToken?.hidden ? 'active' : ''}`}
               onClick={() =>
                 onHideCombatant(
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
@@ -222,7 +230,7 @@ export function BattlemapActionBar({
           )}
           {onEscapeGrapple &&
             selectedToken &&
-            (!playerView || selectedToken.id === ownedCharacterId) &&
+            isOwnedSelectedToken &&
             selectedToken.conditions.some((c) => c.trim().toLowerCase() === 'grappled') && (
               <button
                 type="button"
@@ -237,6 +245,19 @@ export function BattlemapActionBar({
                 title="Spend your Action to attempt to escape the Grapple"
               >
                 Escape Grapple
+              </button>
+            )}
+          {onStandUpCombatant &&
+            selectedToken &&
+            isOwnedSelectedToken &&
+            selectedToken.conditions.some((c) => c.trim().toLowerCase() === 'prone') && (
+              <button
+                type="button"
+                className="pill"
+                onClick={() => onStandUpCombatant(selectedToken.id)}
+                title="Stand up from Prone (costs half your movement speed)"
+              >
+                Stand Up
               </button>
             )}
           {onResolveManeuver && selectedTargetIds.length === 1 && (

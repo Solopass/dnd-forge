@@ -36,12 +36,13 @@ export function hasSentinelFeat(items: readonly { name: string }[]): boolean {
 /** Sentinel: when an opportunity attack hits, the target's speed drops to 0 for the rest of the turn. */
 export function applySentinelStop(
   attacker: CombatantNode,
-  target: CombatantNode
+  target: CombatantNode,
+  defaultSpeedFeet = 30
 ): CombatantNode {
   if (!hasSentinelTrait(attacker)) return target;
   return {
     ...target,
-    speedBeforeStop: target.speedBeforeStop ?? target.speedFeet ?? 30,
+    speedBeforeStop: target.speedBeforeStop ?? target.speedFeet ?? defaultSpeedFeet,
     speedFeet: 0,
   };
 }
@@ -91,5 +92,37 @@ export function detectOpportunityAttacks(
     }
   }
 
+  return triggers;
+}
+
+/**
+ * Sentinel (3rd bullet): returns every living combatant within 5 ft of `attacker`
+ * who can take a Reaction, has Sentinel, is hostile to `attacker`, and whose
+ * attacked ally does not also have Sentinel.
+ */
+export function detectSentinelAllyReactions(
+  attacker: CombatantNode,
+  target: CombatantNode,
+  combatants: readonly CombatantNode[],
+  gridFeet = 5
+): OpportunityAttackTrigger[] {
+  if (hasSentinelTrait(target)) return [];
+  if (attacker.x === undefined || attacker.y === undefined) return [];
+  const triggers: OpportunityAttackTrigger[] = [];
+  for (const ally of combatants) {
+    if (ally.id === target.id || ally.id === attacker.id) continue;
+    if (ally.kind === attacker.kind) continue;
+    if (ally.x === undefined || ally.y === undefined) continue;
+    if (!hasSentinelTrait(ally)) continue;
+    if (!canTakeReaction(ally)) continue;
+    const dist = measureGridDistanceFeet(ally, attacker, gridFeet);
+    if (dist <= 5) {
+      triggers.push({
+        attackerId: ally.id,
+        attackerName: ally.name,
+        reachFeet: 5,
+      });
+    }
+  }
   return triggers;
 }

@@ -3,6 +3,7 @@ import type { CombatantNode } from '../types/combat';
 import type { CreatureSize } from '../types/compendium';
 import type { Ruleset } from '../types/core';
 import { monsterSaveBonus } from './monster-abilities';
+import { measureGridDistanceFeet } from './vtt-aoe';
 
 const SIZE_RANK: Record<CreatureSize, number> = {
   tiny: 0,
@@ -259,6 +260,57 @@ export function releaseGrapplesHeldBy(
   const releasedNames: string[] = [];
   const next = combatants.map((c) => {
     if (c.grappledById !== grapplerId) return c;
+    releasedNames.push(c.name);
+    return {
+      ...c,
+      grappledById: undefined,
+      conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+    };
+  });
+  return { combatants: next, releasedNames };
+}
+
+/** Returns compact status labels for active tactical states on a token. */
+export function formatTokenTacticalBadges(
+  node: CombatantNode,
+  combatants: readonly CombatantNode[] = []
+): string[] {
+  const badges: string[] = [];
+  if (node.disengaged) badges.push('Disengaged');
+  if (node.dodging) badges.push('Dodging');
+  if (node.helped) badges.push('Helped');
+  if (node.hidden) badges.push('Hidden');
+  if (node.readiedAction) badges.push('Readied');
+  if (node.speedBeforeStop !== undefined) badges.push('Stopped (0 ft)');
+  if ((node.elevationFeet ?? 0) > 0) badges.push(`Elev ${node.elevationFeet} ft`);
+  if (node.grappledById) {
+    const grappler = combatants.find((c) => c.id === node.grappledById);
+    if (grappler) badges.push(`Held by ${grappler.name}`);
+  }
+  return badges;
+}
+
+/** Releases any grapple whose linked grappler is placed farther than `reachFeet` away (3D Chebyshev). */
+export function releaseOutOfReachGrapples(
+  combatants: CombatantNode[],
+  gridFeet = 5,
+  reachFeet = 5
+): { combatants: CombatantNode[]; releasedNames: string[] } {
+  const releasedNames: string[] = [];
+  const next = combatants.map((c) => {
+    if (!c.grappledById) return c;
+    const grappler = combatants.find((g) => g.id === c.grappledById);
+    if (
+      !grappler ||
+      grappler.x === undefined ||
+      grappler.y === undefined ||
+      c.x === undefined ||
+      c.y === undefined
+    ) {
+      return c;
+    }
+    const dist = measureGridDistanceFeet(c, grappler, gridFeet);
+    if (dist <= reachFeet) return c;
     releasedNames.push(c.name);
     return {
       ...c,

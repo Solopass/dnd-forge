@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
-import { buildManeuverActor, computeShovePushDestination, isDodgeActive, isFlanking, releaseGrapplesHeldBy, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
+import { buildManeuverActor, computeShovePushDestination, formatTokenTacticalBadges, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
 import { measureGridDistanceFeet, computeMoveCostFeet } from '../vtt-aoe';
-import { applySentinelStop, detectOpportunityAttacks, hasSentinelFeat } from '../opportunity-attack';
+import { applySentinelStop, detectOpportunityAttacks, detectSentinelAllyReactions, hasSentinelFeat } from '../opportunity-attack';
 import { parseLiveTableMessage, RELAY_TYPES } from '../live-protocol';
 import { resolveTargetSaves } from '../target-combat';
 import { applyRestRecovery } from '../rules-math';
@@ -314,6 +314,32 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
       )
     ).toEqual({ costFeet: 25, difficultSquares: 2 });
 
+    const badged = node({
+      id: 'pc5',
+      name: 'Scout',
+      kind: 'pc',
+      disengaged: true,
+      dodging: true,
+      helped: true,
+      hidden: true,
+      readiedAction: { trigger: 'Foe moves', description: 'Shoot' },
+      speedBeforeStop: 30,
+      speedFeet: 0,
+      elevationFeet: 15,
+      grappledById: 'm1',
+    });
+    const grappler = node({ id: 'm1', name: 'Troll', kind: 'monster' });
+    expect(formatTokenTacticalBadges(badged, [badged, grappler])).toEqual([
+      'Disengaged',
+      'Dodging',
+      'Helped',
+      'Hidden',
+      'Readied',
+      'Stopped (0 ft)',
+      'Elev 15 ft',
+      'Held by Troll',
+    ]);
+
     expect(RELAY_TYPES.has('combat_action')).toBe(false);
     const valid = parseLiveTableMessage({
       type: 'combat_action',
@@ -334,5 +360,57 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
         action: 'invalid_action',
       })
     ).toBeNull();
+  });
+
+  it('releases grapples when pushed or moved out of reach', () => {
+    const grappler = node({ id: 'g1', name: 'Ogre', kind: 'monster', x: 0, y: 0 });
+    const nearby = node({
+      id: 'p1',
+      name: 'Fighter',
+      kind: 'pc',
+      x: 1,
+      y: 0,
+      conditions: ['Grappled'],
+      grappledById: 'g1',
+    });
+    const far = node({
+      id: 'p2',
+      name: 'Wizard',
+      kind: 'pc',
+      x: 2,
+      y: 0,
+      conditions: ['Grappled'],
+      grappledById: 'g1',
+    });
+
+    const res = releaseOutOfReachGrapples([grappler, nearby, far], 5, 5);
+    expect(res.releasedNames).toEqual(['Wizard']);
+    const nextNear = res.combatants.find((c) => c.id === 'p1')!;
+    const nextFar = res.combatants.find((c) => c.id === 'p2')!;
+    expect(nextNear.grappledById).toBe('g1');
+    expect(nextNear.conditions).toContain('Grappled');
+    expect(nextFar.grappledById).toBeUndefined();
+    expect(nextFar.conditions).not.toContain('Grappled');
+  });
+
+  it('detects Sentinel ally reaction when hostile within 5 ft attacks adjacent non-Sentinel ally', () => {
+    const attacker = node({ id: 'm1', name: 'Goblin', kind: 'monster', x: 1, y: 1 });
+    const rangedAttacker = node({ id: 'm2', name: 'Archer', kind: 'monster', x: 6, y: 0 });
+    const allyTarget = node({ id: 'p2', name: 'Cleric', kind: 'pc', x: 1, y: 0 });
+    const sentinel = node({ id: 'p1', name: 'Paladin', kind: 'pc', x: 0, y: 0, hasSentinel: true });
+    const sentinelTarget = node({ id: 'p3', name: 'Fighter', kind: 'pc', x: 1, y: 0, hasSentinel: true });
+
+    const triggers = detectSentinelAllyReactions(attacker, allyTarget, [attacker, allyTarget, sentinel], 5);
+    expect(triggers).toEqual([{ attackerId: 'p1', attackerName: 'Paladin', reachFeet: 5 }]);
+
+    // Does not trigger if attacker is outside 5 ft even when ally is adjacent to Sentinel
+    expect(
+      detectSentinelAllyReactions(rangedAttacker, allyTarget, [rangedAttacker, allyTarget, sentinel], 5)
+    ).toEqual([]);
+
+    // Does not trigger if attacked target also has Sentinel
+    expect(
+      detectSentinelAllyReactions(attacker, sentinelTarget, [attacker, sentinelTarget, sentinel], 5)
+    ).toEqual([]);
   });
 });

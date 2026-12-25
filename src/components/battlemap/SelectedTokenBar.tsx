@@ -1,0 +1,127 @@
+import type { ReactNode } from 'react';
+import { pickImage } from '../../lib/image-upload';
+import type { CombatantNode } from '../../types/combat';
+
+interface SelectedTokenBarProps {
+  selectedToken: CombatantNode | null;
+  tokenLightSelect: ReactNode;
+  tokenDarkvisionField: ReactNode;
+  onAdjustTokenHp?: (combatantId: string, delta: number) => void;
+  onToggleTokenCondition?: (combatantId: string, condition: string) => void;
+  onInspectToken?: (combatantId: string) => void;
+  onSetTokenPortrait?: (combatantId: string, dataUrl: string | undefined) => void;
+  onSetTokenVision?: (combatantId: string, feet: number) => void;
+}
+
+export function SelectedTokenBar({
+  selectedToken,
+  tokenLightSelect,
+  tokenDarkvisionField,
+  onAdjustTokenHp,
+  onToggleTokenCondition,
+  onInspectToken,
+  onSetTokenPortrait,
+  onSetTokenVision,
+}: SelectedTokenBarProps) {
+  if (!selectedToken) {
+    return (
+      <div className="subpanel forge-row battlemap__token-strip muted-label">
+        Click a token for its HP, conditions and portrait.
+      </div>
+    );
+  }
+
+  return (
+    <div className="subpanel forge-row-between battlemap__token-strip">
+      <div className="forge-row gap-2">
+        <span className="badge tabular">
+          Token: <strong>{selectedToken.name}</strong> • HP {selectedToken.hp.current}/{selectedToken.hp.max} • AC {selectedToken.ac}
+        </span>
+        {onAdjustTokenHp && (
+          <div className="forge-row battlemap__row">
+            {[-5, -1, 1, 5].map((delta) => (
+              <button
+                key={delta}
+                type="button"
+                className="btn btn-sm battlemap__btn-2"
+                onClick={() => onAdjustTokenHp(selectedToken.id, delta)}
+              >
+                {delta > 0 ? `+${delta}` : delta}
+              </button>
+            ))}
+          </div>
+        )}
+        {onToggleTokenCondition && (
+          <div className="forge-row battlemap__row">
+            {['Prone', 'Poisoned', 'Stunned'].map((cond) => {
+              const active = selectedToken.conditions.includes(cond);
+              return (
+                <button
+                  key={cond}
+                  type="button"
+                  className={`pill ${active ? 'active' : ''}`}
+                  onClick={() => onToggleTokenCondition(selectedToken.id, cond)}
+                >
+                  {cond}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {onInspectToken && (
+          <button
+            type="button"
+            className="btn text-sm"
+            onClick={() => onInspectToken(selectedToken.id)}
+          >
+            Inspect
+          </button>
+        )}
+      </div>
+      <div className="forge-row">
+        <label className="btn clickable">
+          Upload Portrait
+          <input
+            type="file"
+            accept="image/*"
+            className="is-hidden"
+            onChange={(e) => {
+              pickImage(e.target.files?.[0], 'avatar', (url) =>
+                onSetTokenPortrait?.(selectedToken.id, url)
+              );
+              e.target.value = '';
+            }}
+          />
+        </label>
+        {selectedToken.portraitUrl && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => onSetTokenPortrait?.(selectedToken.id, undefined)}
+          >
+            Clear Portrait
+          </button>
+        )}
+        <div className="forge-row battlemap__vision-group" role="group" aria-label="Vision">
+          <span className="muted-label">Vision</span>
+          {tokenLightSelect}
+          {tokenDarkvisionField}
+          <label className="forge-row">
+            <span className="muted-label">Vision (ft)</span>
+            <input
+              type="number"
+              className="input input-compact battlemap__input-3"
+              min={5}
+              max={300}
+              step={5}
+              value={selectedToken.visionFeet ?? 60}
+              onChange={(e) =>
+                onSetTokenVision?.(selectedToken.id, Number.parseInt(e.target.value, 10) || 60)
+              }
+            />
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -191,3 +191,43 @@ describe('srd-data-fix magic shields', () => {
     }
   });
 });
+
+describe('srd-data-fix Web', () => {
+  it('removes bogus on-cast 2d4 fire damage and restrains on a failed save', () => {
+    const web14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-web')!;
+    const web24 = (spells24 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd24-spl-web')!;
+    for (const web of [web14, web24]) {
+      const a = web.activities[0]!;
+      expect(a.damageFormula).toBeUndefined();
+      expect(a.damageType).toBeUndefined();
+      expect(a.inflicts).toEqual({ conditions: ['Restrained'], rounds: 600, concentration: true });
+      expect(fixSpells([web]).report.changed).toEqual({});
+    }
+    const broken: CompendiumEntity = {
+      ...web14,
+      activities: [{ ...web14.activities[0]!, damageFormula: '2d4', damageType: 'fire', inflicts: undefined }],
+    };
+    const fixed = fixSpells([broken]);
+    expect(fixed.report.changed).toEqual({ 'web spell fixed': 1 });
+    expect(fixed.entities[0]!.activities[0]!.damageFormula).toBeUndefined();
+    expect(fixed.entities[0]!.activities[0]!.damageType).toBeUndefined();
+    expect(fixed.entities[0]!.activities[0]!.inflicts).toEqual({ conditions: ['Restrained'], rounds: 600, concentration: true });
+  });
+
+  it('wires Phase 4 save disadvantage and Flesh to Stone permanent petrification', () => {
+    const shatter14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-shatter')!;
+    const shatter24 = (spells24 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd24-spl-shatter')!;
+    const sunbeam14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-sunbeam')!;
+    const sunburst14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-sunburst')!;
+    const fts14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-flesh-to-stone')!;
+    const fts24 = (spells24 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd24-spl-flesh-to-stone')!;
+
+    expect(shatter14.activities[0]!.affects).toEqual({ disadvantage: ['construct'] });
+    expect(shatter24.activities[0]!.affects).toEqual({ disadvantage: ['construct'] });
+    expect(sunbeam14.activities[0]!.affects).toEqual({ disadvantage: ['undead', 'ooze'] });
+    expect(sunburst14.activities[0]!.affects).toEqual({ disadvantage: ['undead', 'ooze'] });
+    expect(fts14.activities[0]!.inflicts?.then?.permanentOnExpire).toBe(true);
+    expect(fts24.activities[0]!.inflicts?.then?.permanentOnExpire).toBe(true);
+    expect(fixSpells([shatter14, shatter24, sunbeam14, sunburst14, fts14, fts24]).report.changed).toEqual({});
+  });
+});

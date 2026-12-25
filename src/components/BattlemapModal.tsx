@@ -4,17 +4,30 @@ import { BUILTIN_MAP_PRESETS } from '../engine/map-presets';
 import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
-import { computeDragMovementAndOa, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, parseAoeFromActivity, type AoeShape } from '../engine/vtt-aoe';
+import { computeDragMovementAndOa, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
 import { EyeIcon } from './Icons';
 import type { ResolvedActivity } from '../types/character';
 import {
+  AMBIENT_OPTIONS,
+  CELL_PX,
+  EMPTY_TERRAIN,
+  getInitials,
+  getTokenColor,
+  LIGHT_BRUSHES,
+  MENU_TOOL_LABELS,
+  MIN_ZOOM,
+  SKETCH_COLORS,
+  type DraftAoE,
+  type MapMode,
+} from './battlemap/battlemapUtils';
+import { SelectedTokenBar } from './battlemap/SelectedTokenBar';
+import { BattlemapActionBar } from './battlemap/ActionBar';
+import {
   AmbientLight,
   BattlemapScene,
-  CombatantNode,
   CombatEncounterState,
   MapPingEvent,
   MapSketchStroke,
-  TerrainCell,
 } from '../types/combat';
 import { ModalDialog } from './ModalDialog';
 import { ToolsPopover } from './ToolsPopover';
@@ -87,72 +100,8 @@ interface BattlemapModalProps {
   onDashCombatant?: (combatantId?: string) => void;
 }
 
-type MapMode =
-  | 'move'
-  | 'target'
-  | 'measure'
-  | 'ping'
-  | 'sketch'
-  | 'sphere'
-  | 'cone'
-  | 'line'
-  | 'cube'
-  | 'fog_paint'
-  | 'fog_reveal'
-  | 'wall'
-  | 'difficult'
-  | 'door'
-  | 'erase_terrain'
-  | 'light';
-
-const CELL_PX = 50;
-/** Lowest zoom the buttons reach; Fit may go lower on a tall map (see map-fit.ts). */
-const MIN_ZOOM = 0.25;
-/** Names of the tools that live in the "Map tools" menu, for the menu button's label. */
-const MENU_TOOL_LABELS: Partial<Record<MapMode, string>> = {
-  sphere: 'Sphere',
-  cone: 'Cone',
-  line: 'Line',
-  cube: 'Cube',
-  fog_paint: 'Fog Paint',
-  fog_reveal: 'Fog Reveal',
-  wall: 'Wall',
-  door: 'Door',
-  difficult: 'Difficult',
-  erase_terrain: 'Erase',
-  light: 'Light',
-};
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
 let manualZoom: number | null = null;
-const EMPTY_TERRAIN: TerrainCell[] = [];
-const AMBIENT_OPTIONS: ReadonlyArray<{ value: AmbientLight; label: string }> = [
-  { value: 'bright', label: 'Ambient: Bright' },
-  { value: 'dim', label: 'Ambient: Dim' },
-  { value: 'dark', label: 'Ambient: Dark' },
-];
-const LIGHT_BRUSHES = [
-  { id: 'candle', label: 'Candle (5/10 ft)', bright: 5, dim: 5 },
-  { id: 'torch', label: 'Torch (20/40 ft)', bright: 20, dim: 20 },
-  { id: 'lantern', label: 'Lantern (30/60 ft)', bright: 30, dim: 30 },
-  { id: 'brazier', label: 'Brazier (40/80 ft)', bright: 40, dim: 40 },
-] as const;
-const SKETCH_COLORS = ['#f85149', '#58a6ff', '#3fb950', '#f59e0b', '#f0f6fc'] as const;
-
-function getTokenColor(node: CombatantNode): string {
-  if (node.tokenColor) return node.tokenColor;
-  if (node.kind === 'pc') return 'var(--accent-blue-dark)';
-  if (node.kind === 'summon') return 'var(--accent-purple-dark)';
-  if (node.kind === 'npc') return 'var(--accent-amber-dark)';
-  return 'var(--accent-red-dark)';
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return `${parts[0]?.[0] ?? ''}${parts[1]?.[0] ?? ''}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
-}
 
 export function BattlemapModal({
   isOpen,
@@ -237,14 +186,7 @@ export function BattlemapModal({
   const [measuring, setMeasuring] = useState(false);
   const [isPainting, setIsPainting] = useState(false);
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
-  const [draftAoE, setDraftAoE] = useState<{
-    kind: AoeShape;
-    x: number;
-    y: number;
-    radiusFeet: number;
-    angleDeg: number;
-    activity?: ResolvedActivity;
-  } | null>(null);
+  const [draftAoE, setDraftAoE] = useState<DraftAoE | null>(null);
   const [draggingAoE, setDraggingAoE] = useState(false);
   // a cone or line: pressing its origin cell drags it, pressing anywhere else aims it at that cell
   const aimingAoERef = useRef(false);
@@ -1613,237 +1555,38 @@ export function BattlemapModal({
       {playerView && !(showActionPicker || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
 
       {/* Always one row of the same height for the DM, so selecting a token never moves the map. Selected Token Quick Actions, Portrait & Vision Editor */}
-      {!playerView && selectedToken && (
-        <div className="subpanel forge-row-between battlemap__token-strip">
-          <div className="forge-row gap-2">
-            <span className="badge tabular">
-              Token: <strong>{selectedToken.name}</strong> • HP {selectedToken.hp.current}/{selectedToken.hp.max} • AC {selectedToken.ac}
-            </span>
-            {onAdjustTokenHp && (
-              <div className="forge-row battlemap__row">
-                {[-5, -1, 1, 5].map((delta) => (
-                  <button
-                    key={delta}
-                    type="button"
-                    className="btn btn-sm battlemap__btn-2"
-                    onClick={() => onAdjustTokenHp(selectedToken.id, delta)}
-                  >
-                    {delta > 0 ? `+${delta}` : delta}
-                  </button>
-                ))}
-              </div>
-            )}
-            {onToggleTokenCondition && (
-              <div className="forge-row battlemap__row">
-                {['Prone', 'Poisoned', 'Stunned'].map((cond) => {
-                  const active = selectedToken.conditions.includes(cond);
-                  return (
-                    <button
-                      key={cond}
-                      type="button"
-                      className={`pill ${active ? 'active' : ''}`}
-                      onClick={() => onToggleTokenCondition(selectedToken.id, cond)}
-                    >
-                      {cond}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            {onInspectToken && (
-              <button
-                type="button"
-                className="btn text-sm"
-                onClick={() => onInspectToken(selectedToken.id)}
-              >
-                Inspect
-              </button>
-            )}
-          </div>
-          <div className="forge-row">
-            <label className="btn clickable">
-              Upload Portrait
-              <input
-                type="file"
-                accept="image/*"
-                className="is-hidden"
-                onChange={(e) => {
-                  handleFileDataUrl(e.target.files?.[0], 'avatar', (url) =>
-                    onSetTokenPortrait?.(selectedToken.id, url)
-                  );
-                  e.target.value = '';
-                }}
-              />
-            </label>
-            {selectedToken.portraitUrl && (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => onSetTokenPortrait?.(selectedToken.id, undefined)}
-              >
-                Clear Portrait
-              </button>
-            )}
-            <div className="forge-row battlemap__vision-group" role="group" aria-label="Vision">
-            <span className="muted-label">Vision</span>
-            {tokenLightSelect}
-            {tokenDarkvisionField}
-            <label className="forge-row">
-              <span className="muted-label">Vision (ft)</span>
-              <input
-                type="number"
-                className="input input-compact battlemap__input-3"
-                min={5}
-                max={300}
-                step={5}
-                value={selectedToken.visionFeet ?? 60}
-                onChange={(e) =>
-                  onSetTokenVision?.(selectedToken.id, Number.parseInt(e.target.value, 10) || 60)
-                }
-              />
-            </label>
-            </div>
-          </div>
-        </div>
-      )}
-      {!playerView && !selectedToken && (
-        <div className="subpanel forge-row battlemap__token-strip muted-label">Click a token for its HP, conditions and portrait.</div>
+      {!playerView && (
+        <SelectedTokenBar
+          selectedToken={selectedToken}
+          tokenLightSelect={tokenLightSelect}
+          tokenDarkvisionField={tokenDarkvisionField}
+          onAdjustTokenHp={onAdjustTokenHp}
+          onToggleTokenCondition={onToggleTokenCondition}
+          onInspectToken={onInspectToken}
+          onSetTokenPortrait={onSetTokenPortrait}
+          onSetTokenVision={onSetTokenVision}
+        />
       )}
       {(showActionPicker || draftAoE) && (
-        <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
-          {showActionPicker && (
-            <div className="forge-row wrap gap-2">
-              <select
-                aria-label="Choose attack or spell on battlemap"
-                className="forge-input battlemap__input"
-                value={selectedAction?.id ?? ''}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setSelectedActionId(nextId);
-                  const act = resolvedActions.find((a) => a.id === nextId);
-                  const aoe = act ? parseAoeFromActivity(act) : null;
-                  if (act && aoe) {
-                    setDraftAoE({
-                      kind: aoe.kind,
-                      radiusFeet: aoe.radiusFeet,
-                      ...aoeStart(aoe.kind),
-                      activity: act,
-                    });
-                  } else {
-                    setDraftAoE(null);
-                  }
-                }}
-              >
-                {resolvedActions.map((act) => (
-                  <option key={act.id} value={act.id}>
-                    {act.name}
-                    {act.computedAttackBonus !== null
-                      ? ` (+${act.computedAttackBonus})`
-                      : act.computedSaveDc !== null
-                        ? ` (DC ${act.computedSaveDc})`
-                        : ''}
-                  </option>
-                ))}
-              </select>
-              {selectedAction && !draftAoE && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const aoe = parseAoeFromActivity(selectedAction);
-                    if (aoe) {
-                      setDraftAoE({
-                        kind: aoe.kind,
-                        radiusFeet: aoe.radiusFeet,
-                        ...aoeStart(aoe.kind),
-                        activity: selectedAction,
-                      });
-                      return;
-                    }
-                    onTriggerActivity?.(selectedAction);
-                  }}
-                >
-                  {parseAoeFromActivity(selectedAction)
-                    ? 'Place AoE'
-                    : selectedTargetIds.length > 0
-                      ? `Attack / Cast (${selectedTargetIds.length})`
-                      : 'Use / Cast'}
-                </button>
-              )}
-              {onDashCombatant && (
-                <button
-                  type="button"
-                  className="pill"
-                  onClick={() =>
-                    onDashCombatant(
-                      selectedToken && !playerView ? selectedToken.id : ownedCharacterId
-                    )
-                  }
-                  title="Take the Dash action (doubles movement speed this turn)"
-                >
-                  Dash (2× Move)
-                </button>
-              )}
-              {playerView && tokenLightSelect}
-            </div>
-          )}
-          {draftAoE && (
-            <div className="forge-row wrap gap-2">
-              <span className="badge tabular">
-                {draftAoE.kind.toUpperCase()} {draftAoE.radiusFeet}ft • Hits {aoeHitCombatants.length}
-                {aoeHitCombatants.length > 0
-                  ? `: ${aoeHitCombatants.map((c) => c.name).join(', ')}`
-                  : ''}
-              </span>
-              {(draftAoE.kind === 'cone' || draftAoE.kind === 'line') && (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    setDraftAoE((prev) =>
-                      prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
-                    )
-                  }
-                >
-                  ↻ 45°
-                </button>
-              )}
-              {draftAoE.activity && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    const hitIds = aoeHitCombatants.map((c) => c.id);
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
-                    if (hitIds.length > 0) {
-                      onSetTargets?.(hitIds);
-                    }
-                    onTriggerActivity?.(draftAoE.activity!, undefined, false, hitIds);
-                    setDraftAoE(null);
-                  }}
-                >
-                  Apply AoE ({aoeHitCombatants.length})
-                </button>
-              )}
-              {!draftAoE.activity && aoeHitCombatants.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    onSetTargets?.(aoeHitCombatants.map((c) => c.id));
-                    onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
-                    setDraftAoE(null);
-                  }}
-                >
-                  Target Inside ({aoeHitCombatants.length})
-                </button>
-              )}
-              <button type="button" className="btn" onClick={() => setDraftAoE(null)}>
-                Cancel AoE
-              </button>
-            </div>
-          )}
-        </div>
+        <BattlemapActionBar
+          showActionPicker={showActionPicker}
+          playerView={playerView}
+          resolvedActions={resolvedActions}
+          selectedAction={selectedAction ?? null}
+          selectedTargetIds={selectedTargetIds}
+          selectedToken={selectedToken}
+          ownedCharacterId={ownedCharacterId}
+          draftAoE={draftAoE}
+          aoeHitCombatants={aoeHitCombatants}
+          tokenLightSelect={tokenLightSelect}
+          aoeStart={aoeStart}
+          setSelectedActionId={setSelectedActionId}
+          setDraftAoE={setDraftAoE}
+          onTriggerActivity={onTriggerActivity}
+          onDashCombatant={onDashCombatant}
+          onAddTemplate={onAddTemplate}
+          onSetTargets={onSetTargets}
+        />
       )}
 
       <div className="forge-row-between wrap gap-2 battlemap__toolbar">

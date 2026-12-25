@@ -18,6 +18,13 @@ export interface HitSave {
   onSuccess: 'half' | 'none';
 }
 
+/** Damage an active effect deals automatically at the start or end of each of its target's turns. */
+export interface TurnDamage {
+  dice: string;
+  type: string;
+  when: 'start' | 'end';
+}
+
 /** Conditions a failed save, or a hit, puts on a target (`engine/save-conditions.ts` reads them from the text when this is missing). */
 export interface Inflicts {
   conditions: string[];
@@ -40,12 +47,16 @@ export interface Inflicts {
   tally?: number;
   /** What a save failed by 5 or more adds. */
   by5?: LaterCondition;
+  /** Repeating damage at the start or end of each of the target's turns (e.g. on fire, bleeding). */
+  turnDamage?: TurnDamage;
 }
 
 export interface LaterCondition {
   conditions: string[];
   rounds?: number;
   endsOnDamage?: boolean;
+  /** When true, the condition becomes permanent if concentration/duration runs out naturally. */
+  permanentOnExpire?: boolean;
 }
 
 /** Whom an activity works on, by creature type ("humanoid", "undead"; "elf" counts as one too). */
@@ -54,6 +65,25 @@ export interface Affects {
   not?: string[];
   /** Nothing happens to a creature immune to one of these conditions. */
   notIfImmune?: string[];
+  /** Creature types with disadvantage on this saving throw (e.g. Shatter vs construct). */
+  disadvantage?: string[];
+  /** Creature types with advantage on this saving throw. */
+  advantage?: string[];
+}
+
+/** One attack repeated `count` times inside a Multiattack. */
+export interface MultiattackStep {
+  /** Exact name of one of the creature's attack activities (matched case-insensitively). */
+  actionName: string;
+  count: number;
+}
+
+/** A creature's Multiattack routine: either fixed `steps`, or `options` the DM chooses between. */
+export interface Multiattack {
+  /** Fixed sequence of attacks when there is no choice. */
+  steps?: MultiattackStep[];
+  /** Alternative sequences (e.g. "one Bite and one Claw, or two Hurl Flame"). */
+  options?: MultiattackStep[][];
 }
 
 export interface Activity {
@@ -82,6 +112,8 @@ export interface Activity {
   inflicts?: Inflicts;
   /** For a save: who can be affected at all. For an attack: whom the conditions of its hit can reach. */
   affects?: Affects;
+  /** Multiattack only: structured steps or choices (`engine/multiattack.ts` reads the text when missing). */
+  multiattack?: Multiattack;
 }
 
 export type ItemCategory =

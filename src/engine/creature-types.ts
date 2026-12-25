@@ -35,8 +35,16 @@ export function cleanAffects(raw: unknown): Affects | null {
   const only = words(r.only, KINDS);
   const not = words(r.not, KINDS);
   const notIfImmune = words(r.notIfImmune, ['exhaustion', 'charmed', 'frightened', 'poisoned']);
-  if (only.length + not.length + notIfImmune.length === 0) return null;
-  return { ...(only.length > 0 ? { only } : {}), ...(not.length > 0 ? { not } : {}), ...(notIfImmune.length > 0 ? { notIfImmune } : {}) };
+  const disadvantage = words(r.disadvantage, KINDS);
+  const advantage = words(r.advantage, KINDS);
+  if (only.length + not.length + notIfImmune.length + disadvantage.length + advantage.length === 0) return null;
+  return {
+    ...(only.length > 0 ? { only } : {}),
+    ...(not.length > 0 ? { not } : {}),
+    ...(notIfImmune.length > 0 ? { notIfImmune } : {}),
+    ...(disadvantage.length > 0 ? { disadvantage } : {}),
+    ...(advantage.length > 0 ? { advantage } : {}),
+  };
 }
 
 /** Whom an activity works on: its own data first, else its text. A weapon on a sheet is not read. */
@@ -71,4 +79,18 @@ export function unaffectedReason(affects: Affects | null, node: CombatantNode, s
   if (barred) return barred;
   if (affects.only && !affects.only.some((k) => kinds.includes(k))) return `not ${/^[aeiou]/.test(affects.only[0]!) ? 'an' : 'a'} ${affects.only.join(' or ')}`;
   return null;
+}
+
+/** Save mode adjustment by creature type (e.g. Shatter vs Construct, Sunbeam vs Undead/Ooze). */
+export function saveModeFromAffects(
+  affects: Affects | null,
+  node: CombatantNode,
+  species?: string
+): { adv: string[]; dis: string[] } {
+  if (!affects || (!affects.advantage?.length && !affects.disadvantage?.length)) return { adv: [], dis: [] };
+  const kinds = creatureKindsOf(node, species);
+  if (!kinds) return { adv: [], dis: [] };
+  const adv = (affects.advantage ?? []).filter((k) => kinds.includes(k)).map((k) => `${k} (advantage)`);
+  const dis = (affects.disadvantage ?? []).filter((k) => kinds.includes(k)).map((k) => `${k} (disadvantage)`);
+  return { adv, dis };
 }

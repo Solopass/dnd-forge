@@ -315,6 +315,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       }
       onClearTargets={() => setSelectedTargetIds([])}
       onTargetAttack={store.targetAttackCombatants}
+      onTriggerMultiattack={store.triggerMultiattack}
       onTargetSave={store.targetSaveCombatants}
       onOpenEncounterBuilder={() => setEncounterBuilderOpen(true)}
       onStartCombat={store.startCombat}

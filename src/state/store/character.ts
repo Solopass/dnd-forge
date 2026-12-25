@@ -179,6 +179,7 @@ export function useCharacterActions(core: StoreCore) {
       }
 
       persistCharacter(() => nextChar);
+      rawCharRef.current = nextChar;
       if (failures > 0) appendLog(deathFailureLine(prevChar.name, failures, after.deathSaves.failures), 'warn');
 
       if (shape) {

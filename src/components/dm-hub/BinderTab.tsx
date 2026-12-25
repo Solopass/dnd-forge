@@ -1,0 +1,280 @@
+import { FormEvent, useState } from 'react';
+import { pickImage } from '../../lib/image-upload';
+import type {
+  CampaignCategory,
+  CampaignEntry,
+  CampaignRecord,
+  SharedHandoutPayload,
+} from '../../types/campaign';
+
+const CATEGORIES: Array<{ key: 'all' | CampaignCategory; label: string }> = [
+  { key: 'all', label: 'All' },
+  { key: 'session', label: 'Sessions' },
+  { key: 'npc', label: 'NPCs' },
+  { key: 'location', label: 'Locations' },
+  { key: 'quest', label: 'Quests' },
+  { key: 'faction', label: 'Factions' },
+  { key: 'handout', label: 'Handouts' },
+];
+
+interface BinderTabProps {
+  campaign: CampaignRecord;
+  activeSharedHandout?: SharedHandoutPayload | null;
+  onUpsertEntry: (entry: Omit<CampaignEntry, 'updatedAt'>) => void;
+  onDeleteEntry: (entryId: string) => void;
+  onShareHandout?: (entry: CampaignEntry) => void;
+  onHideHandout?: () => void;
+}
+
+export function BinderTab({
+  campaign,
+  activeSharedHandout,
+  onUpsertEntry,
+  onDeleteEntry,
+  onShareHandout,
+  onHideHandout,
+}: BinderTabProps) {
+  const [catFilter, setCatFilter] = useState<'all' | CampaignCategory>('all');
+  const [entrySearch, setEntrySearch] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [entryCat, setEntryCat] = useState<CampaignCategory>('npc');
+  const [entryTitle, setEntryTitle] = useState('');
+  const [entrySummary, setEntrySummary] = useState('');
+  const [entryBody, setEntryBody] = useState('');
+  const [entryImage, setEntryImage] = useState<string | undefined>(undefined);
+  const [entryStatus, setEntryStatus] = useState<CampaignEntry['status']>('active');
+
+  const filteredEntries = campaign.entries.filter((e) => {
+    if (catFilter !== 'all' && e.category !== catFilter) return false;
+    const q = entrySearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${e.title} ${e.summary} ${e.body} ${e.tags.join(' ')}`.toLowerCase().includes(q);
+  });
+
+  const handleSaveEntry = (e: FormEvent) => {
+    e.preventDefault();
+    if (!entryTitle.trim()) return;
+    onUpsertEntry({
+      id: editingId ?? `entry-${Date.now().toString(36)}`,
+      category: entryCat,
+      title: entryTitle.trim(),
+      summary: entrySummary.trim() || entryTitle.trim(),
+      body: entryBody.trim(),
+      tags: [],
+      status: entryStatus,
+      imageDataUrl: entryImage,
+    });
+    setEditingId(null);
+    setEntryTitle('');
+    setEntrySummary('');
+    setEntryBody('');
+    setEntryImage(undefined);
+  };
+
+  return (
+    <div className="forge-grid-2 dm-hub__grid-2">
+      <div className="card forge-stack">
+        <div className="forge-row-between">
+          <div className="pill-row">
+            {CATEGORIES.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                className={`pill ${catFilter === c.key ? 'active' : ''}`}
+                onClick={() => setCatFilter(c.key)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <input
+          aria-label="Search campaign binder"
+          type="text"
+          className="forge-input"
+          placeholder="Search NPCs, sessions, locations, quests..."
+          value={entrySearch}
+          onChange={(e) => setEntrySearch(e.target.value)}
+        />
+        <section className="dm-accordion" aria-label="Campaign binder entries">
+          {filteredEntries.length === 0 ? (
+            <div className="forge-muted">No matching entries in this folder.</div>
+          ) : (
+            filteredEntries.map((entry) => (
+              <details key={entry.id} open={entry.pinned}>
+                <summary>
+                  <span>
+                    [{entry.category.toUpperCase()}] <strong>{entry.title}</strong>{' '}
+                    <span className="forge-muted text-sm">
+                      — {entry.summary}
+                    </span>
+                  </span>
+                </summary>
+                <div className="forge-stack dm-hub__stack">
+                  {entry.imageDataUrl && (
+                    <img
+                      src={entry.imageDataUrl}
+                      alt={entry.title}
+                      className="dm-hub__img"
+                    />
+                  )}
+                  <div className="pre-wrap text-md">
+                    {entry.body || entry.summary}
+                  </div>
+                  <div className="forge-row wrap">
+                    {onShareHandout && (
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => onShareHandout(entry)}
+                      >
+                        Show to Players
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        setEditingId(entry.id);
+                        setEntryCat(entry.category);
+                        setEntryTitle(entry.title);
+                        setEntrySummary(entry.summary);
+                        setEntryBody(entry.body);
+                        setEntryImage(entry.imageDataUrl);
+                        setEntryStatus(entry.status);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => onDeleteEntry(entry.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </details>
+            ))
+          )}
+        </section>
+      </div>
+
+      <form onSubmit={handleSaveEntry} className="card forge-stack">
+        <div className="forge-section-label">
+          {editingId ? 'EDIT BINDER ENTRY' : 'NEW BINDER ENTRY'}
+        </div>
+        <div className="forge-grid-2">
+          <label className="forge-field">
+            <span className="forge-label">FOLDER</span>
+            <select
+              className="forge-input"
+              value={entryCat}
+              onChange={(e) => setEntryCat(e.target.value as CampaignCategory)}
+            >
+              <option value="session">Session Recap</option>
+              <option value="npc">NPC</option>
+              <option value="location">Location</option>
+              <option value="quest">Quest</option>
+              <option value="faction">Faction</option>
+              <option value="handout">Player Handout</option>
+            </select>
+          </label>
+          <label className="forge-field">
+            <span className="forge-label">STATUS</span>
+            <select
+              className="forge-input"
+              value={entryStatus}
+              onChange={(e) => setEntryStatus(e.target.value as CampaignEntry['status'])}
+            >
+              <option value="active">Active</option>
+              <option value="completed">Completed</option>
+              <option value="secret">DM Secret</option>
+            </select>
+          </label>
+        </div>
+        <label className="forge-field">
+          <span className="forge-label">TITLE</span>
+          <input
+            required
+            type="text"
+            className="forge-input"
+            value={entryTitle}
+            onChange={(e) => setEntryTitle(e.target.value)}
+            placeholder="Captain Vane, Harbor Tavern..."
+          />
+        </label>
+        <label className="forge-field">
+          <span className="forge-label">SHORT SUMMARY</span>
+          <input
+            type="text"
+            className="forge-input"
+            value={entrySummary}
+            onChange={(e) => setEntrySummary(e.target.value)}
+            placeholder="Harbormaster who knows about the smuggling cove"
+          />
+        </label>
+        <label className="forge-field">
+          <span className="forge-label">DETAILS / DM NOTES</span>
+          <textarea
+            rows={5}
+            className="forge-input"
+            value={entryBody}
+            onChange={(e) => setEntryBody(e.target.value)}
+            placeholder="Motivations, clues, secret doors, box text..."
+          />
+        </label>
+        <div className="forge-row wrap">
+          <label className="btn clickable">
+            Attach Handout / Portrait Image
+            <input
+              type="file"
+              accept="image/*"
+              className="is-hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                pickImage(file, 'map', (url) => setEntryImage(url));
+                e.target.value = '';
+              }}
+            />
+          </label>
+          {entryImage && (
+            <button type="button" className="btn" onClick={() => setEntryImage(undefined)}>
+              Clear Image
+            </button>
+          )}
+        </div>
+        {activeSharedHandout && onHideHandout && (
+          <div className="subpanel forge-row-between dm-hub__subpanel">
+            <span className="badge">Showing to Players: {activeSharedHandout.title}</span>
+            <button type="button" className="btn" onClick={onHideHandout}>
+              Hide Handout
+            </button>
+          </div>
+        )}
+        <div className="forge-row">
+          <button type="submit" className="btn btn-primary">
+            {editingId ? 'Save Changes' : 'Add to Campaign Binder'}
+          </button>
+          {editingId && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setEditingId(null);
+                setEntryTitle('');
+                setEntrySummary('');
+                setEntryBody('');
+                setEntryImage(undefined);
+              }}
+            >
+              Cancel Edit
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  );
+}

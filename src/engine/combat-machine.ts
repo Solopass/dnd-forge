@@ -281,6 +281,12 @@ export function advanceTurn(
       if (eff.sourceCombatantId === startingCombatant.id && eff.roundsRemaining !== undefined) {
         const nextRemaining = eff.roundsRemaining - 1;
         if (nextRemaining <= 0) {
+          if (eff.permanentOnExpire) {
+            const { roundsRemaining: _r, permanentOnExpire: _p, ...rest } = eff;
+            nextLog.push(makeLog(nextRound, `${eff.name} lasted the full duration and is now permanent.`));
+            updatedEffects.push({ ...rest, isConcentration: false, expiration: 'indefinite' });
+            continue;
+          }
           nextLog.push(makeLog(nextRound, `Effect expired (${eff.name} timer reached 0 rounds)`));
           eff.linkedSummonIds?.forEach((id) => expiredSummons.add(id));
           continue;

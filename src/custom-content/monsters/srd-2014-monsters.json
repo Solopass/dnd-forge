@@ -4374,7 +4374,18 @@
         "attackBonusFormula": "8",
         "damageFormula": "2d6+4",
         "damageType": "slashing",
-        "description": "Melee Weapon Attack: +8 to hit, reach 10 ft., one target. Hit: 11 (2d6 + 4) slashing damage. The target is grappled (escape DC 14) if the devil isn't already grappling a creature. Until this grapple ends, the target is restrained and takes 7 (2d6) piercing damage at the start of each of its turns."
+        "description": "Melee Weapon Attack: +8 to hit, reach 10 ft., one target. Hit: 11 (2d6 + 4) slashing damage. The target is grappled (escape DC 14) if the devil isn't already grappling a creature. Until this grapple ends, the target is restrained and takes 7 (2d6) piercing damage at the start of each of its turns.",
+        "inflicts": {
+          "conditions": [
+            "Grappled",
+            "Restrained"
+          ],
+          "turnDamage": {
+            "dice": "2d6",
+            "type": "piercing",
+            "when": "start"
+          }
+        }
       },
       {
         "id": "act-srd14-mob-chain-devil-2",
@@ -6863,7 +6874,15 @@
         "attackBonusFormula": "6",
         "damageFormula": "2d6+3",
         "damageType": "fire",
-        "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 10 (2d6 + 3) fire damage. If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 5 (1d10) fire damage at the start of each of its turns."
+        "description": "Melee Weapon Attack: +6 to hit, reach 5 ft., one target. Hit: 10 (2d6 + 3) fire damage. If the target is a creature or a flammable object, it ignites. Until a creature takes an action to douse the fire, the target takes 5 (1d10) fire damage at the start of each of its turns.",
+        "inflicts": {
+          "conditions": [],
+          "turnDamage": {
+            "dice": "1d10",
+            "type": "fire",
+            "when": "start"
+          }
+        }
       }
     ],
     "monsterMeta": {
@@ -12267,7 +12286,15 @@
         "attackBonusFormula": "4",
         "damageFormula": "2d6",
         "damageType": "fire",
-        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d6) fire damage. If the target is a creature or a flammable object, it ignites. Until a target takes an action to douse the fire, the target takes 3 (1d6) fire damage at the end of each of its turns."
+        "description": "Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d6) fire damage. If the target is a creature or a flammable object, it ignites. Until a target takes an action to douse the fire, the target takes 3 (1d6) fire damage at the end of each of its turns.",
+        "inflicts": {
+          "conditions": [],
+          "turnDamage": {
+            "dice": "1d6",
+            "type": "fire",
+            "when": "end"
+          }
+        }
       }
     ],
     "monsterMeta": {
@@ -14144,7 +14171,22 @@
         "attackBonusFormula": "14",
         "damageFormula": "4d6+8",
         "damageType": "piercing",
-        "description": "Melee Weapon Attack: +14 to hit, reach 5 ft., one target. Hit: 22 (4d6 + 8) piercing damage. The target must succeed on a DC 21 Constitution saving throw or become poisoned. While poisoned in this way, the target can't regain hit points, and it takes 21 (6d6) poison damage at the start of each of its turns. The poisoned target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success."
+        "description": "Melee Weapon Attack: +14 to hit, reach 5 ft., one target. Hit: 22 (4d6 + 8) piercing damage. The target must succeed on a DC 21 Constitution saving throw or become poisoned. While poisoned in this way, the target can't regain hit points, and it takes 21 (6d6) poison damage at the start of each of its turns. The poisoned target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success.",
+        "inflicts": {
+          "conditions": [
+            "Poisoned"
+          ],
+          "save": {
+            "ability": "con",
+            "dc": 21
+          },
+          "repeat": "end",
+          "turnDamage": {
+            "dice": "6d6",
+            "type": "poison",
+            "when": "start"
+          }
+        }
       },
       {
         "id": "act-srd14-mob-pit-fiend-2",
@@ -18844,7 +18886,19 @@
         "actionEconomy": "action",
         "saveAbility": "con",
         "saveDcFormula": "14",
-        "description": "A 15-foot-radius cloud of toxic spores extends out from the vrock. The spores spread around corners. Each creature in that area must succeed on a DC 14 Constitution saving throw or become poisoned. While poisoned in this way, a target takes 5 (1d10) poison damage at the start of each of its turns. A target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. Emptying a vial of holy water on the target also ends the effect on it."
+        "description": "A 15-foot-radius cloud of toxic spores extends out from the vrock. The spores spread around corners. Each creature in that area must succeed on a DC 14 Constitution saving throw or become poisoned. While poisoned in this way, a target takes 5 (1d10) poison damage at the start of each of its turns. A target can repeat the saving throw at the end of each of its turns, ending the effect on itself on a success. Emptying a vial of holy water on the target also ends the effect on it.",
+        "inflicts": {
+          "conditions": [
+            "Poisoned"
+          ],
+          "rounds": 10,
+          "repeat": "end",
+          "turnDamage": {
+            "dice": "1d10",
+            "type": "poison",
+            "when": "start"
+          }
+        }
       },
       {
         "id": "act-srd14-mob-vrock-4",

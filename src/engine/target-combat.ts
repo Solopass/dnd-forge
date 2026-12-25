@@ -1,6 +1,7 @@
 import { Activity, HitSave } from '../types/compendium';
 import { CombatantNode } from '../types/combat';
 import { AbilityKey, RollMode, WeaponMastery } from '../types/core';
+import { affectsOf, saveModeFromAffects } from './creature-types';
 import { splitAutoHit } from './auto-hit';
 import { resolveConditionRollMode } from './conditions';
 import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
@@ -434,7 +435,16 @@ export function resolveTargetSaves(
     const saveMod = ownBonus ?? resolveTargetSaveModifier(target, activity.saveAbility);
     const modStr = saveMod >= 0 ? `+${saveMod}` : `${saveMod}`;
     const state = targetSaveState(conditionsOf(target), activity.saveAbility, activity.spellLevel !== undefined && hasMagicResistance(target));
-    const saveRoll = state.autoFail ? 0 : diceRoller(`1d20${modStr}`, state.mode).total;
+    const typeMode = saveModeFromAffects(affectsOf(activity), target);
+    let mode: RollMode = state.mode;
+    const notes = [...state.notes];
+    if (typeMode.adv.length > 0 || typeMode.dis.length > 0) {
+      notes.push(...typeMode.adv, ...typeMode.dis);
+      const hasAdv = state.mode === 'advantage' || typeMode.adv.length > 0;
+      const hasDis = state.mode === 'disadvantage' || typeMode.dis.length > 0;
+      mode = hasAdv && hasDis ? 'normal' : hasAdv ? 'advantage' : hasDis ? 'disadvantage' : 'normal';
+    }
+    const saveRoll = state.autoFail ? 0 : diceRoller(`1d20${modStr}`, mode).total;
     const passed = !state.autoFail && saveRoll >= saveDc;
     const noDamageOnSave =
       activity.spellLevel === 0 ||
@@ -462,8 +472,8 @@ export function resolveTargetSaves(
       tempRemaining: hpRes.tempRemaining,
       concentrationDc,
       ...(state.autoFail ? { autoFail: true } : {}),
-      ...(state.mode !== 'normal' ? { saveMode: state.mode } : {}),
-      ...(state.notes.length > 0 ? { saveNotes: state.notes } : {}),
+      ...(mode !== 'normal' ? { saveMode: mode } : {}),
+      ...(notes.length > 0 ? { saveNotes: notes } : {}),
     };
   });
 }

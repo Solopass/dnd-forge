@@ -208,7 +208,16 @@ export function cleanInflicts(raw: unknown): { value: Inflicts } | { error: stri
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { error: '"inflicts" must be an object' };
   const r = raw as Record<string, unknown>;
   const conditions = (Array.isArray(r.conditions) ? r.conditions.slice(0, 20) : []).flatMap((x) => INFLICTABLE_CONDITIONS.filter((c) => typeof x === 'string' && c.toLowerCase() === x.trim().toLowerCase()));
-  if (conditions.length === 0) return { error: '"inflicts.conditions" needs at least one known condition' };
+  let turnDamage: Inflicts['turnDamage'];
+  if (r.turnDamage !== undefined) {
+    const td = (typeof r.turnDamage === 'object' && r.turnDamage !== null ? r.turnDamage : {}) as Record<string, unknown>;
+    const dice = typeof td.dice === 'string' ? td.dice.trim() : '';
+    const type = typeof td.type === 'string' ? td.type.trim().toLowerCase() : '';
+    const when = td.when === 'start' || td.when === 'end' ? td.when : undefined;
+    if (!dice || !type || !when) return { error: '"inflicts.turnDamage" needs dice, type, and when ("start" or "end")' };
+    turnDamage = { dice, type, when };
+  }
+  if (conditions.length === 0 && !turnDamage) return { error: '"inflicts.conditions" needs at least one known condition' };
   const whole = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= max ? v : undefined);
   let save: Inflicts['save'];
   if (r.save !== undefined) {
@@ -222,14 +231,18 @@ export function cleanInflicts(raw: unknown): { value: Inflicts } | { error: stri
   const rounds = whole(r.rounds, 1_000_000);
   const later = (v: unknown): LaterCondition | undefined => {
     const inner = typeof v === 'object' && v !== null ? cleanInflicts({ conditions: (v as Inflicts).conditions, rounds: (v as Inflicts).rounds, endsOnDamage: (v as Inflicts).endsOnDamage }) : undefined;
-    return inner && 'value' in inner ? inner.value : undefined;
+    if (!inner || !('value' in inner)) return undefined;
+    return {
+      ...inner.value,
+      ...((v as LaterCondition).permanentOnExpire === true ? { permanentOnExpire: true } : {}),
+    };
   };
   const then = later(r.then);
   const thenRepeat = (r.then as Inflicts | undefined)?.repeat;
   const by5 = later(r.by5);
   const tally = whole(r.tally, 9);
   const until = UNTIL.find((u) => u === r.until);
-  const maxSize = SIZES.find((s) => s === r.maxSize);
+  const maxSize = typeof r.maxSize === 'string' ? SIZES.find((s) => s.toLowerCase() === (r.maxSize as string).trim().toLowerCase()) : undefined;
   return {
     value: {
       conditions: [...new Set(conditions)],
@@ -243,6 +256,7 @@ export function cleanInflicts(raw: unknown): { value: Inflicts } | { error: stri
       ...(then ? { then: { ...then, ...(thenRepeat === 'end' || thenRepeat === 'start' ? { repeat: thenRepeat } : {}) } } : {}),
       ...(then && tally ? { tally } : {}),
       ...(by5 ? { by5 } : {}),
+      ...(turnDamage ? { turnDamage } : {}),
     },
   };
 }

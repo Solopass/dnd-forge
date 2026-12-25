@@ -43,7 +43,7 @@ import type { ConsoleLine, LogOptions, ToastMessage } from './types';
 import type { SessionRecord } from '../../engine/replay';
 import { readBreakdownAudience } from '../../lib/breakdown-audience';
 import { endConcentrationOfFallen, endRageOfFallen } from '../../engine/combat-machine';
-import { isIncapacitating, settleEffectConditions } from '../../engine/effect-conditions';
+import { damageEndedLines, isIncapacitating, settleEffectConditions } from '../../engine/effect-conditions';
 import { fightWonLine } from '../../engine/encounter-math';
 import { endSpellEffects } from '../../engine/spell-effects';
 import { visibilityForCombatRoll, withoutBreakdown, type GameLogEvent, type LogVisibility, type RollActor } from '../../engine/game-log';
@@ -754,6 +754,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   /** Said outside the state updater (React may run that twice): the set keeps one of each. */
   const fallenRef = useRef(new Map<string, string>());
   const wonRef = useRef<string | null>(null);
+  const endedOnDmgRef = useRef<Set<string>>(new Set());
 
   const persistEncounter = useCallback(
     (updater: (prev: CombatEncounterState) => CombatEncounterState, fallenSheets?: ReadonlyArray<{ id: string; name: string }>) => {
@@ -769,6 +770,14 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           queueMicrotask(() => {
             if (wonRef.current) appendLog(wonRef.current, 'crit');
             wonRef.current = null;
+          });
+        }
+        const wokeLines = isApplyingRemoteRef.current ? [] : damageEndedLines(prev, next);
+        if (wokeLines.length > 0) {
+          wokeLines.forEach((l) => endedOnDmgRef.current.add(l));
+          queueMicrotask(() => {
+            for (const l of endedOnDmgRef.current) appendLog(l, 'info');
+            endedOnDmgRef.current.clear();
           });
         }
         if (lines.length > 0) {

@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CompendiumEntity } from '../src/types/compendium';
 import { detectFormat, serializeJson } from '../src/engine/pack-patch';
-import { fixAutoHit, fixEquipment, fixFeats, fixHitSaves, fixMagicItems, fixMonsterDamage, fixPassiveModifiers, fixRiders, fixSpells, type SrdFixReport } from '../src/engine/srd-data-fix';
+import { fixAutoHit, fixEquipment, fixFeats, fixHitSaves, fixMagicItems, fixMonsterDamage, fixPassiveModifiers, fixRiders, fixSpells, fixTurnDamage, type SrdFixReport } from '../src/engine/srd-data-fix';
 
 type Fixer = (e: CompendiumEntity[]) => { entities: CompendiumEntity[]; report: SrdFixReport };
 /** Runs the fixers one after the other and adds up their reports. */
@@ -42,8 +42,8 @@ const FILES: Array<{ path: string; fix: Fixer }> = [
   { path: 'src/custom-content/features/srd-2024-traits.json', fix: fixPassiveModifiers },
   { path: 'src/custom-content/features/srd-2014-features.json', fix: fixRiders },
   { path: 'src/custom-content/features/srd-2024-features.json', fix: fixRiders },
-  { path: 'src/custom-content/monsters/srd-2014-monsters.json', fix: chain(fixMonsterDamage, fixHitSaves) },
-  { path: 'src/custom-content/monsters/srd-2024-monsters.json', fix: chain(fixMonsterDamage, fixHitSaves) },
+  { path: 'src/custom-content/monsters/srd-2014-monsters.json', fix: chain(fixMonsterDamage, fixHitSaves, fixTurnDamage) },
+  { path: 'src/custom-content/monsters/srd-2024-monsters.json', fix: chain(fixMonsterDamage, fixHitSaves, fixTurnDamage) },
 ];
 
 const totals: Record<string, number> = {};

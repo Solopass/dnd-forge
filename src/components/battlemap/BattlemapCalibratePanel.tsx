@@ -96,7 +96,7 @@ export function BattlemapCalibratePanel({
                 type="button"
                 className="btn"
                 onClick={() => {
-                  onSaveScene(sceneNameInput || encounterName || 'Saved Scene');
+                  onSaveScene(sceneNameInput.trim() || encounterName || 'Saved Scene');
                   setSceneNameInput('');
                 }}
               >

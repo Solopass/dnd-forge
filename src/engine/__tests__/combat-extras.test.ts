@@ -3,6 +3,8 @@ import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
 import { resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
 import { detectOpportunityAttacks } from '../opportunity-attack';
+import { resolveTargetSaves } from '../target-combat';
+import type { Activity } from '../../types/compendium';
 import type { CombatantNode } from '../../types/combat';
 
 const baseActor = (overrides: Partial<ManeuverActor>): ManeuverActor => ({
@@ -133,5 +135,38 @@ describe('opportunity attack detection', () => {
 
     const triggers = detectOpportunityAttacks(mover, { x: 2, y: 2 }, { x: 0, y: 2 }, [mover, orc, spent, paralyzed]);
     expect(triggers).toEqual([{ attackerId: 'm1', attackerName: 'Orc', reachFeet: 5 }]);
+  });
+
+  it('accounts for Large token footprints when detecting opportunity attacks', () => {
+    const mover = node({ id: 'pc1', name: 'Hero', kind: 'pc', size: 'medium', x: 5, y: 3 });
+    const ogre = node({ id: 'm1', name: 'Ogre', kind: 'monster', size: 'large', x: 3, y: 2 });
+    const triggers = detectOpportunityAttacks(mover, { x: 5, y: 3 }, { x: 6, y: 3 }, [mover, ogre]);
+    expect(triggers).toEqual([{ attackerId: 'm1', attackerName: 'Ogre', reachFeet: 5 }]);
+  });
+});
+
+describe('resolveTargetSaves damageParts', () => {
+  it('returns per-type damageParts for mixed-damage saves', () => {
+    const activity: Activity = {
+      id: 'a1',
+      name: 'Blight Blast',
+      type: 'save',
+      actionEconomy: 'action',
+      saveAbility: 'con',
+      saveDcFormula: '15',
+      damageFormula: '2d6+3+1d8',
+      damageType: 'piercing + necrotic',
+    };
+    const target = node({ id: 'pc1', name: 'Hero', kind: 'pc' });
+    const outcomes = resolveTargetSaves(activity, [target], 15, (expr) => {
+      if (expr.startsWith('1d20')) return { total: 5 };
+      if (expr === '2d6+3') return { total: 10 };
+      if (expr === '1d8') return { total: 4 };
+      return { total: 14 };
+    });
+    expect(outcomes[0]?.damageParts).toEqual([
+      { amount: 10, type: 'piercing' },
+      { amount: 4, type: 'necrotic' },
+    ]);
   });
 });

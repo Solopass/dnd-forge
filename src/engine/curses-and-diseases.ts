@@ -38,7 +38,7 @@ const LONG_REST_SAVE_DRAIN_RE =
   /(strength|dexterity|constitution|intelligence|wisdom|charisma) saving throw:\s*DC\s*(\d+)\.\s*Failure:\s*The target['’]s hit point maximum decreases by \d+\s*\((\d*d\d+(?:\s*[+\-]\s*\d+)?)\)/i;
 
 const LONG_REST_2014_RE =
-  /repeat the saving throw.*DC\s*(\d+)\s*(strength|dexterity|constitution|intelligence|wisdom|charisma).*hit point maximum (?:is reduced|decreases) by \d+\s*\((\d*d\d+(?:\s*[+\-]\s*\d+)?)\)/i;
+  /repeat the saving throw[\s\S]*DC\s*(\d+)\s*(strength|dexterity|constitution|intelligence|wisdom|charisma)[\s\S]*hit point maximum (?:is reduced|decreases) by \d+\s*\((\d*d\d+(?:\s*[+\-]\s*\d+)?)\)/i;
 
 /**
  * Parses non-combat ongoing curse or disease rules (e.g. Mummy Rot, 2014/2024 Otyugh/Death Dog)

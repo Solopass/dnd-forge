@@ -81,7 +81,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   const syncSavedPcFromCombatant = useCallback(
     (combatantId: string, updater: (prevChar: StoreCore['rawChar']) => StoreCore['rawChar']) => {
-      const node = encounter.combatants.find((c) => c.id === combatantId);
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === combatantId);
       const targetCharId = node?.characterId ?? combatantId;
       if (targetCharId === rawChar.id) {
         core.persistCharacter(updater);
@@ -101,7 +101,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         persistEncounter((prev) => ({ ...prev, combatants: prev.combatants.map((c) => (c.id === combatantId ? { ...c, ac } : c)) }));
       }
     },
-    [encounter.combatants, rawChar.id, core, houseRules, persistEncounter]
+    [core.encounterRef, encounter.combatants, rawChar.id, core, houseRules, persistEncounter]
   );
 
   /** The sheet behind a token while that character is in beast form. */
@@ -220,15 +220,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
   const adjustCombatantHp = useCallback(
     (combatantId: string, delta: number) => {
-      const node = encounter.combatants.find((c) => c.id === combatantId);
+      const current = core.encounterRef.current ?? encounter;
+      const node = current.combatants.find((c) => c.id === combatantId);
       const targetCharId = node?.characterId ?? combatantId;
-      if (targetCharId === rawChar.id) {
-        adjustHp(delta);
-        return;
-      }
-      if (!node) return;
-      if (delta > 0) {
-        const activeNames = (core.encounterRef.current ?? encounter).activeEffects
+      if (node && delta > 0) {
+        const activeNames = current.activeEffects
           .filter((e) => e.targetCombatantId === combatantId)
           .map((e) => e.name);
         if (isHealingBlocked(node.conditions, activeNames)) {
@@ -236,6 +232,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           return;
         }
       }
+      if (targetCharId === rawChar.id) {
+        adjustHp(delta);
+        return;
+      }
+      if (!node) return;
       // the same rule as the open sheet; the token shows the character's own HP, also while in beast form
       const sheet = shapedSheet(node) ?? (node.kind === 'pc' ? core.characterList.find((c) => c.id === targetCharId) : undefined);
       const after = applyHpDelta({ hp: { ...(sheet?.hp ?? node.hp), current: node.hp.current, temp: node.hp.temp, max: node.hp.max }, wildShapeForm: sheet?.wildShapeForm, deathSaves: sheet?.deathSaves ?? { successes: 0, failures: 0 } }, delta);
@@ -747,8 +748,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           res.died ? 'crit' : 'warn',
           { visibility: vis }
         );
-        if (node.id === rawChar.id) {
-          core.setRawChar((prev) => ({
+        if ((node.characterId ?? node.id) === rawChar.id) {
+          core.persistCharacter((prev) => ({
             ...prev,
             hp: applyMaxHpReduction(prev.hp, drainAmt, { floorAtOne: rule.floorAtOne }).hp,
           }));
@@ -773,7 +774,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       persistEncounter(applyTo);
       return nextEnc;
     },
-    [rollSaveFor, appendLog, rawChar.id, core.setRawChar, syncSavedPcFromCombatant, persistEncounter]
+    [rollSaveFor, appendLog, rawChar.id, core.persistCharacter, syncSavedPcFromCombatant, persistEncounter]
   );
 
   const resolveSingleAttack = useCallback(
@@ -1205,7 +1206,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         applyMaxHpDrain(
           core.encounterRef.current ?? encounter,
           activity,
-          failed.filter((o) => o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage })),
+          failed.filter((o) => o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage, damageParts: o.damageParts })),
           vis
         );
       }

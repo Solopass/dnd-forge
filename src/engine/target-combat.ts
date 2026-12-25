@@ -306,6 +306,16 @@ export function resolveTargetAttack(
   if (hit && activity.hitSave) {
     const forced = resolveHitSave(activity.hitSave, target, diceRoller, defenses, hitSaveBonus, targetConditions);
     hitSave = forced.outcome;
+    if (forced.outcome.appliedDamage > 0) {
+      const baseParts =
+        damageParts ??
+        (appliedDamage > 0 && activity.damageType && damageTypesOf(activity.damageType).length === 1
+          ? [{ amount: appliedDamage, type: activity.damageType.trim().toLowerCase() }]
+          : undefined);
+      if (baseParts) {
+        damageParts = [...baseParts, { amount: forced.outcome.appliedDamage, type: forced.outcome.damageType.trim().toLowerCase() }];
+      }
+    }
     rawDamage += forced.rawDamage;
     appliedDamage += forced.outcome.appliedDamage;
   }
@@ -485,6 +495,7 @@ export function resolveTargetSaves(
       ...(state.autoFail ? { autoFail: true } : {}),
       ...(mode !== 'normal' ? { saveMode: mode } : {}),
       ...(notes.length > 0 ? { saveNotes: notes } : {}),
+      ...(adjusted.parts ? { damageParts: adjusted.parts } : {}),
     };
   });
 }

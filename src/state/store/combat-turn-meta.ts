@@ -182,7 +182,7 @@ export function useCombatTurnMeta(
 
   const toggleOrRollRecharge = useCallback(
     (combatantId: string, abilityName: string, forceSpend = false) => {
-      const target = encounter.combatants.find((c) => c.id === combatantId);
+      const target = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === combatantId);
       const entry = target?.rechargeStates?.find((r) => r.name === abilityName);
       if (!target || !entry) return;
 
@@ -225,7 +225,7 @@ export function useCombatTurnMeta(
         { visibility: rollVisibility(target) }
       );
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility]
+    [core.encounterRef, encounter.combatants, persistEncounter, appendLog, rollVisibility]
   );
 
   const dismissInitiativeAlert = useCallback(() => {

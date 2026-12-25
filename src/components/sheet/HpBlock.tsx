@@ -62,7 +62,8 @@ export function HpBlock({
   const initSign = sheet.initiative.final >= 0 ? '+' : '';
   // in beast form the big readout and the bar follow the beast's hit points (damage lands there first)
   const shownHp = sheet.wildShapeForm ? sheet.wildShapeForm.hp : sheet.hp;
-  const hpPct = shownHp.max > 0 ? Math.max(0, Math.min(100, (shownHp.current / shownHp.max) * 100)) : 0;
+  const effectiveMax = sheet.wildShapeForm ? shownHp.max : Math.max(0, shownHp.max - (sheet.hp.maxPenalty ?? 0));
+  const hpPct = effectiveMax > 0 ? Math.max(0, Math.min(100, (shownHp.current / effectiveMax) * 100)) : 0;
 
   const applyCustomHp = (sign: 1 | -1, multiplier = 1) => {
     const rawAmount = Math.abs(Number.parseInt(hpDeltaInput, 10));
@@ -306,7 +307,7 @@ export function HpBlock({
         HP <strong>{shownHp.current}</strong> /{' '}
         {sheet.wildShapeForm ? shownHp.max : (
           <BreakdownTrigger as="span" inline className="bd-pin-text" breakdown={sheet.breakdowns['hp.max']}>
-            {Math.max(0, shownHp.max - (sheet.hp.maxPenalty ?? 0))}
+            {effectiveMax}
           </BreakdownTrigger>
         )}
         {!sheet.wildShapeForm && (sheet.hp.maxPenalty ?? 0) > 0 && (
@@ -343,7 +344,7 @@ export function HpBlock({
 
     <div className="hp-bar-track" aria-hidden="true">
       <div
-        className={`hp-bar-fill ${getHpBarClass(shownHp.current, shownHp.max)}`}
+        className={`hp-bar-fill ${getHpBarClass(shownHp.current, effectiveMax)}`}
         style={{ width: `${hpPct}%` }}
       />
     </div>

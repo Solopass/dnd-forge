@@ -150,7 +150,7 @@ export function applyMaxHpReduction(
   const safe = Math.max(0, Math.floor(amount));
   const prevPenalty = hp.maxPenalty ?? 0;
   const maxAllowedPenalty = opts?.floorAtOne ? Math.max(0, hp.max - 1) : hp.max;
-  const nextPenalty = Math.min(maxAllowedPenalty, prevPenalty + safe);
+  const nextPenalty = Math.max(prevPenalty, Math.min(maxAllowedPenalty, prevPenalty + safe));
   const reducedBy = nextPenalty - prevPenalty;
   const effectiveMax = Math.max(0, hp.max - nextPenalty);
   const nextHp: HpSheet['hp'] = {

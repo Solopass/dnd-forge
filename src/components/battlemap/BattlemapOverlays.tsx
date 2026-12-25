@@ -180,13 +180,14 @@ export const BattlemapVisionAndFog: React.FC<{
       (mapLights ?? []).map((l) => {
         const cx = (l.x + 0.5) * CELL_PX;
         const cy = (l.y + 0.5) * CELL_PX;
+        const safeGridFeet = gridFeet > 0 ? gridFeet : 5;
         return (
           <g key={l.id} className="no-pointer">
             {l.dimFeet > 0 && (
-              <circle cx={cx} cy={cy} r={((l.brightFeet + l.dimFeet) / gridFeet) * CELL_PX} className="battlemap__map-light-dim" />
+              <circle cx={cx} cy={cy} r={((l.brightFeet + l.dimFeet) / safeGridFeet) * CELL_PX} className="battlemap__map-light-dim" />
             )}
             {l.brightFeet > 0 && (
-              <circle cx={cx} cy={cy} r={(l.brightFeet / gridFeet) * CELL_PX} className="battlemap__map-light-bright" />
+              <circle cx={cx} cy={cy} r={(l.brightFeet / safeGridFeet) * CELL_PX} className="battlemap__map-light-bright" />
             )}
             <circle cx={cx} cy={cy} r={7} className="battlemap__map-light-core">
               <title>{`Map light ${l.brightFeet}/${l.brightFeet + l.dimFeet} ft`}</title>

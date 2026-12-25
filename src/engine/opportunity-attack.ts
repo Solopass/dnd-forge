@@ -45,8 +45,16 @@ export function detectOpportunityAttacks(
     if (!canTakeReaction(other)) continue;
 
     const reach = reachFor(other);
-    const startDist = measureGridDistanceFeet(from, { x: other.x, y: other.y }, gridFeet);
-    const endDist = measureGridDistanceFeet(to, { x: other.x, y: other.y }, gridFeet);
+    const startDist = measureGridDistanceFeet(
+      { x: from.x, y: from.y, size: mover.size },
+      { x: other.x, y: other.y, size: other.size },
+      gridFeet
+    );
+    const endDist = measureGridDistanceFeet(
+      { x: to.x, y: to.y, size: mover.size },
+      { x: other.x, y: other.y, size: other.size },
+      gridFeet
+    );
 
     if (startDist <= reach && endDist > reach) {
       triggers.push({

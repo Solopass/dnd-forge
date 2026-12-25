@@ -46,6 +46,8 @@ export interface ActiveEffect {
   justCast?: boolean;
   /** Damage rolled automatically at the start or end of each of the target's turns. */
   turnDamage?: TurnDamage;
+  /** Becomes permanent (indefinite, no longer concentration) when its duration expires naturally (Flesh to Stone). */
+  permanentOnExpire?: boolean;
 }
 
 /** Coarse health shown to players for monsters and NPCs (their HP numbers are never sent). */

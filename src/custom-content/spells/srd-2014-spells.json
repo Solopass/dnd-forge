@@ -4739,6 +4739,21 @@
         "actionEconomy": "action",
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
+        "inflicts": {
+          "conditions": [
+            "Restrained"
+          ],
+          "rounds": 10,
+          "concentration": true,
+          "repeat": "end",
+          "tally": 3,
+          "then": {
+            "conditions": [
+              "Petrified"
+            ],
+            "permanentOnExpire": true
+          }
+        },
         "resourceCost": {
           "poolId": "spell_slot_6",
           "amount": 1
@@ -9914,6 +9929,11 @@
         "actionEconomy": "action",
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
+        "affects": {
+          "disadvantage": [
+            "construct"
+          ]
+        },
         "damageFormula": "3d8",
         "damageType": "thunder",
         "upcastDicePerLevel": "1d8",
@@ -10795,6 +10815,12 @@
         "actionEconomy": "action",
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
+        "affects": {
+          "disadvantage": [
+            "undead",
+            "ooze"
+          ]
+        },
         "damageFormula": "6d8",
         "damageType": "radiant",
         "resourceCost": {
@@ -10836,6 +10862,12 @@
         "actionEconomy": "action",
         "saveAbility": "con",
         "saveDcFormula": "8+@prof+@spell",
+        "affects": {
+          "disadvantage": [
+            "undead",
+            "ooze"
+          ]
+        },
         "damageFormula": "12d6",
         "damageType": "radiant",
         "resourceCost": {

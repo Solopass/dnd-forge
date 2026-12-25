@@ -213,4 +213,21 @@ describe('srd-data-fix Web', () => {
     expect(fixed.entities[0]!.activities[0]!.damageType).toBeUndefined();
     expect(fixed.entities[0]!.activities[0]!.inflicts).toEqual({ conditions: ['Restrained'], rounds: 600, concentration: true });
   });
+
+  it('wires Phase 4 save disadvantage and Flesh to Stone permanent petrification', () => {
+    const shatter14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-shatter')!;
+    const shatter24 = (spells24 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd24-spl-shatter')!;
+    const sunbeam14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-sunbeam')!;
+    const sunburst14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-sunburst')!;
+    const fts14 = (spells14 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd14-spl-flesh-to-stone')!;
+    const fts24 = (spells24 as unknown as CompendiumEntity[]).find((e) => e.id === 'srd24-spl-flesh-to-stone')!;
+
+    expect(shatter14.activities[0]!.affects).toEqual({ disadvantage: ['construct'] });
+    expect(shatter24.activities[0]!.affects).toEqual({ disadvantage: ['construct'] });
+    expect(sunbeam14.activities[0]!.affects).toEqual({ disadvantage: ['undead', 'ooze'] });
+    expect(sunburst14.activities[0]!.affects).toEqual({ disadvantage: ['undead', 'ooze'] });
+    expect(fts14.activities[0]!.inflicts?.then?.permanentOnExpire).toBe(true);
+    expect(fts24.activities[0]!.inflicts?.then?.permanentOnExpire).toBe(true);
+    expect(fixSpells([shatter14, shatter24, sunbeam14, sunburst14, fts14, fts24]).report.changed).toEqual({});
+  });
 });

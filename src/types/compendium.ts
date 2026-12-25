@@ -55,6 +55,8 @@ export interface LaterCondition {
   conditions: string[];
   rounds?: number;
   endsOnDamage?: boolean;
+  /** When true, the condition becomes permanent if concentration/duration runs out naturally. */
+  permanentOnExpire?: boolean;
 }
 
 /** Whom an activity works on, by creature type ("humanoid", "undead"; "elf" counts as one too). */
@@ -63,6 +65,10 @@ export interface Affects {
   not?: string[];
   /** Nothing happens to a creature immune to one of these conditions. */
   notIfImmune?: string[];
+  /** Creature types with disadvantage on this saving throw (e.g. Shatter vs construct). */
+  disadvantage?: string[];
+  /** Creature types with advantage on this saving throw. */
+  advantage?: string[];
 }
 
 /** One attack repeated `count` times inside a Multiattack. */

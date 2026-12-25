@@ -303,4 +303,9 @@ it('clears the pending concentration check when a hit inflicts Unconscious', asy
   expect(node(h, me).conditions).toContain('Unconscious');
   expect(h.result.current.encounter.activeEffects.some((e) => e.sourceCombatantId === me && e.isConcentration)).toBe(false);
   expect(h.result.current.pendingConcDc).toBeNull();
+
+  // Taking damage wakes the target up and logs it
+  await act(async () => h.result.current.triggerCombatantActivity(goblin, SHOT, [me]));
+  expect(node(h, me).conditions).not.toContain('Unconscious');
+  expect(logTexts(h).some((t) => t.includes('takes damage and wakes up'))).toBe(true);
 });

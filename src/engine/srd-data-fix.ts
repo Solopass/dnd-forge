@@ -8,7 +8,7 @@
  */
 import { cleanHitSave } from './hit-save';
 import { SRD_AUTO_HIT_IDS } from './auto-hit';
-import type { Activity, CompendiumEntity, HitSave } from '../types/compendium';
+import type { Activity, Affects, CompendiumEntity, HitSave, Inflicts } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { DAMAGE_TYPES } from './content-vocabulary';
 import { RIDER_CATEGORIES, builtinRiderFor } from './class-riders';
@@ -354,6 +354,54 @@ function castSave(e: CompendiumEntity, a: Activity, text: string, report: SrdFix
   return out;
 }
 
+const PHASE4_SAVE_AFFECTS: Readonly<Record<string, Affects>> = {
+  'srd14-spl-shatter': { disadvantage: ['construct'] },
+  'srd24-spl-shatter': { disadvantage: ['construct'] },
+  'srd14-spl-sunbeam': { disadvantage: ['undead', 'ooze'] },
+  'srd14-spl-sunburst': { disadvantage: ['undead', 'ooze'] },
+};
+
+const FLESH_TO_STONE_INFLICTS: Inflicts = {
+  conditions: ['Restrained'],
+  rounds: 10,
+  concentration: true,
+  repeat: 'end',
+  tally: 3,
+  then: { conditions: ['Petrified'], permanentOnExpire: true },
+};
+
+const SRD_TURN_DAMAGE: Readonly<Record<string, Readonly<Record<string, Inflicts>>>> = {
+  'srd14-mob-fire-elemental': { Touch: { conditions: [], turnDamage: { dice: '1d10', type: 'fire', when: 'start' } } },
+  'srd14-mob-magmin': { Touch: { conditions: [], turnDamage: { dice: '1d6', type: 'fire', when: 'end' } } },
+  'srd14-mob-chain-devil': { Chain: { conditions: ['Grappled', 'Restrained'], turnDamage: { dice: '2d6', type: 'piercing', when: 'start' } } },
+  'srd14-mob-pit-fiend': { Bite: { conditions: ['Poisoned'], save: { ability: 'con', dc: 21 }, repeat: 'end', turnDamage: { dice: '6d6', type: 'poison', when: 'start' } } },
+  'srd14-mob-vrock': { Spores: { conditions: ['Poisoned'], rounds: 10, repeat: 'end', turnDamage: { dice: '1d10', type: 'poison', when: 'start' } } },
+  'srd24-mob-djinni': { 'Create Whirlwind': { conditions: ['Restrained'], concentration: true, turnDamage: { dice: '6d6', type: 'thunder', when: 'start' } } },
+  'srd24-mob-pit-fiend': { Bite: { conditions: ['Poisoned'], save: { ability: 'con', dc: 21 }, repeat: 'end', turnDamage: { dice: '6d6', type: 'poison', when: 'start' } } },
+  'srd24-mob-shambling-mound': { Engulf: { conditions: ['Blinded', 'Grappled', 'Restrained'], turnDamage: { dice: '3d6', type: 'lightning', when: 'start' } } },
+  'srd24-mob-vrock': { Spores: { conditions: ['Poisoned'], rounds: 10, repeat: 'end', turnDamage: { dice: '1d10', type: 'poison', when: 'start' } } },
+  'srd24-mob-water-elemental': { Whelm: { conditions: ['Grappled', 'Restrained'], maxSize: 'large', turnDamage: { dice: '2d8', type: 'bludgeoning', when: 'start' } } },
+};
+
+/** Attaches structured `inflicts` (with `turnDamage`) to the built-in SRD monsters that deal damage each turn. Idempotent. */
+export function fixTurnDamage(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
+  const report = emptyReport();
+  const out = entities.map((e) => {
+    const byAction = SRD_TURN_DAMAGE[e.id];
+    if (!byAction) return e;
+    let changed = false;
+    const activities = e.activities.map((a) => {
+      const want = byAction[a.name];
+      if (!want || sameJson(a.inflicts, want)) return a;
+      changed = true;
+      bump(report, 'turn damage filled');
+      return withKey(a, 'inflicts', want, 'description');
+    });
+    return changed ? { ...e, activities } : e;
+  });
+  return { entities: out, report };
+}
+
 function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
   const text = spellText(e);
   let activities = e.activities;
@@ -381,6 +429,23 @@ function fixSpell(e: CompendiumEntity, report: SrdFixReport): CompendiumEntity {
       const base = hasBogusDmg ? (rest as Activity) : a;
       replaceActivity(i, withKey(base, 'inflicts', wantInflicts, 'saveDcFormula'));
       bump(report, 'web spell fixed');
+    });
+  }
+
+  // 0c. Creature-type save disadvantage (Shatter, Sunbeam, Sunburst) and Flesh to Stone permanent petrification
+  const wantAffects = PHASE4_SAVE_AFFECTS[e.id];
+  if (wantAffects) {
+    activities.forEach((a, i) => {
+      if (a.type !== 'save' || sameJson(a.affects, wantAffects)) return;
+      replaceActivity(i, withKey(a, 'affects', wantAffects, 'saveDcFormula'));
+      bump(report, 'save affects filled');
+    });
+  }
+  if (e.id === 'srd14-spl-flesh-to-stone' || e.id === 'srd24-spl-flesh-to-stone') {
+    activities.forEach((a, i) => {
+      if (a.type !== 'save' || sameJson(a.inflicts, FLESH_TO_STONE_INFLICTS)) return;
+      replaceActivity(i, withKey(a, 'inflicts', FLESH_TO_STONE_INFLICTS, 'saveDcFormula'));
+      bump(report, 'flesh to stone fixed');
     });
   }
 

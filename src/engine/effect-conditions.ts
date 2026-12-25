@@ -110,7 +110,7 @@ export function inflictConditions(state: CombatEncounterState, req: InflictReque
     if (put.includes('Prone')) prone.add(id);
     const lasting = put.filter((c) => c !== 'Prone');
     let how = '';
-    if (lasting.length > 0) {
+    if (lasting.length > 0 || inflicts.turnDamage) {
       const badly = req.badlyIds?.includes(id) ? inflicts.by5 : undefined;
       const rounds = badly?.rounds ?? inflicts.rounds;
       const until = badly?.rounds ? undefined : inflicts.until;
@@ -143,7 +143,12 @@ export function inflictConditions(state: CombatEncounterState, req: InflictReque
         how = `, failed by 5 or more${how}`;
       }
     }
-    lines.push({ targetId: id, text: `${target.name} is ${put.join(' and ')} (${name}${how}).` });
+    lines.push({
+      targetId: id,
+      text: put.length > 0
+        ? `${target.name} is ${put.join(' and ')} (${name}${how}).`
+        : `${target.name} is affected by ${name} (${inflicts.turnDamage!.dice} ${inflicts.turnDamage!.type} at ${inflicts.turnDamage!.when} of turn).`,
+    });
   }
   if (effects.length === 0 && prone.size === 0) return { state, lines };
   const taken = new Set(effects.map((e) => e.targetCombatantId));
@@ -199,6 +204,7 @@ export function afterRepeatSave(state: CombatEncounterState, effect: ActiveEffec
     ...(then.rounds ? { roundsRemaining: then.rounds } : {}),
     ...(then.repeat ? { repeatSave: { ability: save.ability, dc: save.dc, when: then.repeat, ...(save.spell ? { spell: true } : {}) } } : {}),
     ...(then.endsOnDamage ? { endsOnDamage: true } : {}),
+    ...(then.permanentOnExpire ? { permanentOnExpire: true } : {}),
   };
 }
 
@@ -210,4 +216,24 @@ export function repeatSavesOf(state: CombatEncounterState, combatantId: string, 
 /** Effects that deal repeating damage when `combatantId`'s turn starts (or ends). */
 export function turnDamagesOf(state: CombatEncounterState, combatantId: string, when: 'start' | 'end'): ActiveEffect[] {
   return state.activeEffects.filter((e) => e.targetCombatantId === combatantId && e.turnDamage?.when === when);
+}
+
+/** Log lines for effects with `endsOnDamage` that just ended because the target took damage. */
+export function damageEndedLines(prev: CombatEncounterState, next: CombatEncounterState): string[] {
+  if (prev === next || prev.id !== next.id) return [];
+  const remaining = new Set(next.activeEffects.map((e) => e.id));
+  const out: string[] = [];
+  for (const e of prev.activeEffects) {
+    if (!e.endsOnDamage || !e.conditions?.length || remaining.has(e.id)) continue;
+    const was = nodeOf(prev, e.targetCombatantId);
+    const now = nodeOf(next, e.targetCombatantId);
+    if (!was || !now || hpOf(now) >= hpOf(was)) continue;
+    const woke = e.conditions.some((c) => c.toLowerCase() === 'unconscious');
+    out.push(
+      woke
+        ? `${now.name} takes damage and wakes up (no longer ${e.conditions.join(' or ')} from ${e.name}).`
+        : `${now.name} takes damage: ${e.name} ends (no longer ${e.conditions.join(' or ')}).`
+    );
+  }
+  return out;
 }

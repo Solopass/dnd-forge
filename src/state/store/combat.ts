@@ -9,8 +9,8 @@ import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
 import { addDeathFailures, applyHpDelta, deathFailureLine, deathFailuresFrom, needsDeathSave, shapeLine, type HpChange } from '../../engine/hp-change';
 import { CombatEncounterState } from '../../types/combat';
-import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState, type TargetAttackOutcome } from '../../engine/target-combat';
-import { rollCardFromResult, type RollCard } from '../../engine/game-log';
+import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
+import { rollCardFromResult } from '../../engine/game-log';
 import {
   checkLineOfSightAndCover,
   enemyBeside,
@@ -23,7 +23,7 @@ import {
 import { expandMultiattackSteps, formatMultiattackSteps } from '../../engine/multiattack';
 import { Activity, CreatureSize, MonsterStatMeta, MultiattackStep, TurnDamage } from '../../types/compendium';
 import { AbilityKey, ActionEconomy, RollMode, WeaponMastery } from '../../types/core';
-import { HAND_CAUSE, attackedConditionSources, critCondition, exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } from '../../engine/conditions';
+import { HAND_CAUSE, attackedConditionSources, critCondition, exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
@@ -33,61 +33,25 @@ import { afterRepeatSave, inflictConditions, repeatSavesOf, settleEffectConditio
 import { inflictsOf } from '../../engine/save-conditions';
 import { advanceToNextTurn, dropConcentrationForCombatant, initiativeModeNotes, isDefeated, rollAllInitiativeOrder, sortInitiativeOrder } from '../../engine/combat-machine';
 import { getCustomInitiativeSoundUrl, tabletopSoundboard } from '../../engine/soundboard';
-import { db, saveEncounter } from '../../storage/db';
-import { noteDataChanged } from '../../storage/change-tracker';
 import { readStoredSourcePriority } from '../../storage/source-priority';
 import { dedupeCompendium } from '../../engine/compendium-dedupe';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import type { StoreCore } from './core';
+import { preserveActiveTurnIndex, targetAttackCard } from './combat-helpers';
+import { useEncounterCrud } from './combat-encounters';
 import type { useCharacterActions } from './character';
-
-/** One card for a targeted attack: the d20 total against the target's AC, and the damage when it hit. */
-function targetAttackCard(attackerName: string, o: TargetAttackOutcome, activityName: string, damageType?: string, mode: RollMode = 'normal', reasons: string[] = []): RollCard {
-  const notes = o.defenseNote ? [...reasons, o.defenseNote] : [...reasons];
-  const save = o.hitSave;
-  if (save) {
-    const ability = save.ability.toUpperCase();
-    notes.push(...(save.notes ?? []));
-    notes.push(`${ability} save ${save.autoFail ? '' : `${save.roll} `}vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}, ${save.appliedDamage} ${save.damageType}`);
-    if (save.defenseNote) notes.push(save.defenseNote);
-  }
-  const weaponDamage = o.appliedDamage - (save?.appliedDamage ?? 0);
-  const damage = [
-    ...(weaponDamage > 0 ? [{ formula: o.targetName, total: weaponDamage, ...(damageType ? { type: damageType } : {}), ...(o.isCrit ? { crit: true } : {}) }] : []),
-    ...(save && save.appliedDamage > 0 ? [{ formula: `${o.targetName} (${save.ability.toUpperCase()} save)`, total: save.appliedDamage, type: save.damageType }] : []),
-  ];
-  return {
-    label: `${attackerName}: ${activityName}`,
-    mode,
-    ...(notes.length > 0 ? { notes } : {}),
-    total: o.attackTotal,
-    ...(o.isCrit ? { crit: true } : {}),
-    ...(o.isFumble ? { fumble: true } : {}),
-    attack: { total: o.attackTotal, hit: o.hit },
-    ...(o.hit && damage.length > 0 ? { damage } : {}),
-  };
-}
 
 export type CombatDeps = Pick<ReturnType<typeof useCharacterActions>, 'adjustHp' | 'toggleCondition'>;
 
-function preserveActiveTurnIndex(
-  prevCombatants: CombatEncounterState['combatants'],
-  prevIndex: number,
-  nextCombatants: CombatEncounterState['combatants']
-): number {
-  if (nextCombatants.length === 0) return 0;
-  const activeId = prevCombatants[prevIndex]?.id;
-  if (activeId) {
-    const idx = nextCombatants.findIndex((c) => c.id === activeId);
-    if (idx >= 0) return idx;
-  }
-  const removedBefore = prevCombatants
-    .slice(0, prevIndex)
-    .filter((c) => !nextCombatants.some((n) => n.id === c.id)).length;
-  return Math.max(0, Math.min(nextCombatants.length - 1, prevIndex - removedBefore));
-}
-
 export function useCombatActions(core: StoreCore, deps: CombatDeps) {
+  const {
+    resetEncounter,
+    switchEncounter,
+    createEncounter,
+    duplicateEncounter,
+    deleteEncounter,
+    addPartyToEncounter,
+  } = useEncounterCrud(core);
   const {
     persistEncounter,
     appendLog,
@@ -96,12 +60,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     encounter,
     rawChar,
     setPendingConcDc,
-    clearConcChecks,
     pendingConcDc,
     resolvedSheet,
-    encounterList,
-    setEncounter,
-    setEncounterList,
     characterList,
     rollMode,
     houseRules,
@@ -543,136 +503,6 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     },
     [endHeldEffects, core.settleConcentration, pendingConcDc, resolvedSheet, rawChar.items, rawChar.id, persistEncounter, appendLog]
   );
-
-  const resetEncounter = useCallback(() => {
-    persistEncounter((prev) => {
-      const { initiativeRolled: _started, ...rest } = prev;
-      void _started;
-      return {
-        ...rest,
-        round: 1,
-        activeTurnIndex: 0,
-        activeEffects: [],
-        combatants: prev.combatants.filter((c) => c.kind === 'pc').map((c) => (c.raging ? { ...c, raging: false } : c)),
-        log: [],
-      };
-    });
-    core.setRagingSheets({});
-    clearConcChecks();
-    appendLog('Reset encounter to Round 1 (kept PCs).', 'info');
-    pushUndoToast('Encounter reset to Round 1 (monsters and effects cleared).');
-  }, [persistEncounter, appendLog, pushUndoToast]);
-
-  const switchEncounter = useCallback(
-    (encounterId: string) => {
-      const found = encounterList.find((e) => e.id === encounterId);
-      if (found) {
-        setEncounter(found);
-        clearConcChecks();
-        appendLog(`Switched encounter to "${found.name}".`, 'info');
-      }
-    },
-    [encounterList, appendLog]
-  );
-
-  const createEncounter = useCallback(
-    async (name: string) => {
-      const cleanName = name.trim() || `Encounter ${encounterList.length + 1}`;
-      const fresh: CombatEncounterState = {
-        id: `enc-${Date.now().toString(36)}`,
-        name: cleanName,
-        round: 1,
-        activeTurnIndex: 0,
-        combatants: [],
-        activeEffects: [],
-        log: [],
-        map: { cols: 20, rows: 12, gridFeet: 5, templates: [] },
-      };
-      await saveEncounter(fresh);
-      setEncounterList((prev) => [...prev, fresh]);
-      setEncounter(fresh);
-      clearConcChecks();
-      appendLog(`Created encounter "${fresh.name}".`, 'info');
-    },
-    [encounterList.length, appendLog]
-  );
-
-  const duplicateEncounter = useCallback(async () => {
-    const copy: CombatEncounterState = {
-      ...structuredClone(encounter),
-      id: `enc-${Date.now().toString(36)}`,
-      name: `${encounter.name} (Copy)`,
-    };
-    await saveEncounter(copy);
-    setEncounterList((prev) => [...prev, copy]);
-    setEncounter(copy);
-    clearConcChecks();
-    appendLog(`Duplicated encounter as "${copy.name}".`, 'info');
-  }, [encounter, appendLog]);
-
-  const deleteEncounter = useCallback(
-    async (encounterId: string) => {
-      if (encounterList.length <= 1) {
-        appendLog('Cannot delete the only remaining encounter.', 'warn');
-        return;
-      }
-      await db.encounters.delete(encounterId);
-      noteDataChanged();
-      const remaining = encounterList.filter((e) => e.id !== encounterId);
-      setEncounterList(remaining);
-      if (encounter.id === encounterId && remaining[0]) {
-        setEncounter(remaining[0]);
-        clearConcChecks();
-      }
-      appendLog('Deleted encounter from local storage.', 'warn');
-    },
-    [encounterList, encounter.id, appendLog]
-  );
-
-  const addPartyToEncounter = useCallback((onlyIds?: string[]) => {
-    const current = core.encounterRef.current ?? encounter;
-    const existingIds = new Set(current.combatants.map((c) => c.id));
-    // an event object from a click handler is not a list: add everyone
-    const only = Array.isArray(onlyIds) ? new Set(onlyIds) : null;
-    const newNodes = characterList
-      .filter((pc) => !existingIds.has(pc.id) && (!only || only.has(pc.id)))
-      .map((pc, idx) => {
-        const sheet = computeCharacterSheet(pc, houseRules);
-        const initMod = sheet.initiative.final;
-        const sign = initMod >= 0 ? '+' : '';
-        const roll = evaluateDiceExpression(`1d20${sign}${initMod}`, initiativeRollMode(sheet.rollConditions, houseRules.surpriseRule, rollMode).mode);
-        return {
-          id: pc.id,
-          name: pc.name,
-          kind: 'pc' as const,
-          characterId: pc.id,
-          x: 1,
-          y: 1 + idx * 2,
-          tokenColor: '#58a6ff',
-          portraitUrl: pc.avatarUrl,
-          initiative: roll.total,
-          dexModifier: sheet.abilities.dex.modifier,
-          darkvisionFeet: sheet.senses.darkvision > 0 ? sheet.senses.darkvision : undefined,
-          ac: sheet.ac.final,
-          hp: { ...pc.hp },
-          conditions: [...pc.conditions],
-          ...(core.ragingSheetsRef.current[pc.id] && pc.hp.current > 0 ? { raging: true } : {}),
-          turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
-        };
-      });
-    if (newNodes.length > 0) {
-      persistEncounter((prev) => {
-        const prevIds = new Set(prev.combatants.map((c) => c.id));
-        const uniqueNew = newNodes.filter((n) => !prevIds.has(n.id));
-        if (uniqueNew.length === 0) return prev;
-        return { ...prev, combatants: sortInitiativeOrder([...prev.combatants, ...uniqueNew]) };
-      });
-    }
-    appendLog(
-      newNodes.length > 0 ? `Added ${newNodes.length} party member(s) to encounter.` : 'All saved PCs are already in this encounter.',
-      'info'
-    );
-  }, [core.encounterRef, encounter, characterList, rollMode, houseRules, persistEncounter, appendLog]);
 
   const addTimedCombatEffect = useCallback(
     (name: string, rounds: number, sourceCombatantId?: string, turnDamage?: TurnDamage) => {

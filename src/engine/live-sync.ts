@@ -496,7 +496,18 @@ export class LiveTableSession {
     const forSeatId = this.invites.get(entry.id)?.forSeatId;
     if (forSeatId) {
       const target = this.seats.get(forSeatId);
-      if (target && (target.linkId === null || target.linkId === entry.id || this.links.get(target.linkId)?.open !== true)) {
+      if (target) {
+        if (target.linkId && target.linkId !== entry.id) {
+          const oldEntry = this.links.get(target.linkId);
+          this.links.delete(target.linkId);
+          if (oldEntry) {
+            try {
+              oldEntry.link.close();
+            } catch {
+              // ignore stale close errors
+            }
+          }
+        }
         seat = target;
         seat.playerId = playerId;
       }

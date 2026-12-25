@@ -459,6 +459,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onSetTokenVision: store.setCombatantVision,
     onAdjustTokenHp: store.adjustCombatantHp,
     onToggleTokenCondition: store.toggleCombatantCondition,
+    onToggleCombatantEconomy: store.toggleCombatantEconomy,
+    onResolveManeuver: store.resolveCombatManeuver,
     onInspectToken: setInspectedCombatantId,
     ownedCharacterId: store.claimedTokenId ?? store.rawChar.id,
     activeCharSpeedFeet: store.resolvedSheet.speed.final,

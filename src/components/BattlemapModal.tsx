@@ -4,6 +4,8 @@ import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
 import { computeDragMovementAndOa, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
+import { detectOpportunityAttacks, type OpportunityAttackTrigger } from '../engine/opportunity-attack';
+import type { ManeuverKind } from '../engine/combat-maneuvers';
 import type { ResolvedActivity } from '../types/character';
 import {
   CELL_PX,
@@ -90,6 +92,8 @@ interface BattlemapModalProps {
   onSetTokenVision?: (combatantId: string, feet: number) => void;
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
   onToggleTokenCondition?: (combatantId: string, condition: string) => void;
+  onToggleCombatantEconomy?: (combatantId: string, slot: 'action' | 'bonus_action' | 'reaction' | 'free' | 'special') => void;
+  onResolveManeuver?: (kind: ManeuverKind, targetId: string, attackerId?: string) => void;
   onInspectToken?: (combatantId: string) => void;
   onOpenPopOutPlayer?: () => void;
   ownedCharacterId?: string;
@@ -145,6 +149,8 @@ export function BattlemapModal({
   onSetTokenVision,
   onAdjustTokenHp,
   onToggleTokenCondition,
+  onToggleCombatantEconomy,
+  onResolveManeuver,
   onInspectToken,
   onOpenPopOutPlayer,
   activeCharSpeedFeet = 30,
@@ -189,6 +195,7 @@ export function BattlemapModal({
   const [hoveredTokenId, setHoveredTokenId] = useState<string | null>(null);
   const [selectedActionId, setSelectedActionId] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [oaPrompt, setOaPrompt] = useState<{ moverName: string; triggers: OpportunityAttackTrigger[] } | null>(null);
   const [selectBox, setSelectBox] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean } | null>(null);
   const [lightBrushId, setLightBrushId] = useState<(typeof LIGHT_BRUSHES)[number]['id']>('torch');
   const lastPaintedCellRef = useRef<string>('');
@@ -236,11 +243,21 @@ export function BattlemapModal({
       const curY = node.y ?? 2 + (idx % 6);
       const nx = Math.max(0, Math.min(cols - span, curX + dx));
       const ny = Math.max(0, Math.min(rows - span, curY + dy));
-      if (nx !== curX || ny !== curY) onMoveToken(node.id, nx, ny);
+      if (nx !== curX || ny !== curY) {
+        const triggers = detectOpportunityAttacks(
+          node,
+          { x: curX, y: curY },
+          { x: nx, y: ny },
+          encounter.combatants,
+          gridFeet
+        );
+        if (triggers.length > 0) setOaPrompt({ moverName: node.name, triggers });
+        onMoveToken(node.id, nx, ny);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, embedded, selectedTokenId, mode, encounter.combatants, cols, rows, onMoveToken, playerView, ownedCharacterId]);
+  }, [isOpen, embedded, selectedTokenId, mode, encounter.combatants, cols, rows, gridFeet, onMoveToken, playerView, ownedCharacterId]);
 
   useEffect(() => {
     setPreviewAngleDeg(0);
@@ -574,6 +591,17 @@ export function BattlemapModal({
               .map((m) => ({ id: m.id, x: m.x + dx, y: m.y + dy }))
           );
         } else {
+          const mover = encounter.combatants.find((c) => c.id === dragPreview.id);
+          if (mover) {
+            const triggers = detectOpportunityAttacks(
+              mover,
+              { x: dragPreview.origX, y: dragPreview.origY },
+              { x: dragPreview.x, y: dragPreview.y },
+              encounter.combatants,
+              gridFeet
+            );
+            if (triggers.length > 0) setOaPrompt({ moverName: mover.name, triggers });
+          }
           onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y);
         }
       }
@@ -1362,6 +1390,7 @@ export function BattlemapModal({
       />
     </label>
   ) : null;
+  const activeCombatant = encounter.combatants[encounter.activeTurnIndex] ?? null;
   const fullVttContent = (
     <div className="forge-stack">
       {playerView && !(showActionPicker || draftAoE) && <div className="battlemap__action-row-gap" aria-hidden="true" />}
@@ -1374,6 +1403,8 @@ export function BattlemapModal({
           tokenDarkvisionField={tokenDarkvisionField}
           onAdjustTokenHp={onAdjustTokenHp}
           onToggleTokenCondition={onToggleTokenCondition}
+          onResolveManeuver={onResolveManeuver}
+          canManeuver={Boolean(selectedToken && activeCombatant && activeCombatant.id !== selectedToken.id)}
           onInspectToken={onInspectToken}
           onSetTokenPortrait={onSetTokenPortrait}
           onSetTokenVision={onSetTokenVision}
@@ -1396,6 +1427,11 @@ export function BattlemapModal({
           setDraftAoE={setDraftAoE}
           onTriggerActivity={onTriggerActivity}
           onDashCombatant={onDashCombatant}
+          onResolveManeuver={
+            onResolveManeuver
+              ? (kind, targetId) => onResolveManeuver(kind, targetId, ownedCharacterId)
+              : undefined
+          }
           onAddTemplate={onAddTemplate}
           onSetTargets={onSetTargets}
         />
@@ -1457,6 +1493,38 @@ export function BattlemapModal({
           onDeleteScene={onDeleteScene}
         />
       )}
+
+        {oaPrompt && oaPrompt.triggers.length > 0 && (
+          <div className="subpanel forge-row-between wrap gap-2" role="alert">
+            <span className="badge">
+              Opportunity Attack: <strong>{oaPrompt.moverName}</strong> left reach of{' '}
+              {oaPrompt.triggers.map((t) => t.attackerName).join(', ')}
+            </span>
+            <div className="forge-row wrap gap-2">
+              {onToggleCombatantEconomy &&
+                oaPrompt.triggers.map((t) => (
+                  <button
+                    key={t.attackerId}
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => {
+                      onToggleCombatantEconomy(t.attackerId, 'reaction');
+                      setOaPrompt((prev) => {
+                        if (!prev) return null;
+                        const remaining = prev.triggers.filter((x) => x.attackerId !== t.attackerId);
+                        return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
+                      });
+                    }}
+                  >
+                    Use {t.attackerName} Reaction
+                  </button>
+                ))}
+              <button type="button" className="btn btn-sm" onClick={() => setOaPrompt(null)}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {svgGrid}
       </div>

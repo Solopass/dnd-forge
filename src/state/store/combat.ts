@@ -9,6 +9,7 @@ import type { ActiveEffect, CombatantNode } from '../../types/combat';
 import { useCallback, useEffect, useRef } from 'react';
 import { addDeathFailures, applyHpDelta, applyMaxHpReduction, deathFailureLine, deathFailuresFrom, drainAmountForRule, effectiveMaxHp, needsDeathSave, parseMaxHpReduction, shapeLine, type HpChange } from '../../engine/hp-change';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
+import { buildManeuverActor, resolveGrappleOrShove, type ManeuverKind } from '../../engine/combat-maneuvers';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses, hasMagicResistance, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
 import { rollCardFromResult } from '../../engine/game-log';
@@ -1316,6 +1317,38 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     startEncounterAlert();
   }, [houseRules.surpriseRule, encounterRef, conditionsOf, initiativeBonusOf, persistEncounter, appendLog, liveSessionRef, startEncounterAlert]);
 
+  const resolveCombatManeuver = useCallback(
+    (kind: ManeuverKind, targetId: string, attackerId?: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === targetId);
+      if (!target) return;
+      const attacker =
+        (attackerId ? currentEnc.combatants.find((c) => c.id === attackerId) : undefined) ??
+        currentEnc.combatants[currentEnc.activeTurnIndex] ??
+        currentEnc.combatants.find((c) => (c.characterId ?? c.id) === rawChar.id);
+      if (!attacker || attacker.id === target.id) {
+        core.pushToast('Select a different target token to Grapple or Shove.', 'warn');
+        return;
+      }
+      const activeSheet = { id: rawChar.id, sheet: resolvedSheet };
+      const result = resolveGrappleOrShove(
+        kind,
+        rawChar.ruleset,
+        buildManeuverActor(attacker, activeSheet),
+        buildManeuverActor(target, activeSheet),
+        () => Math.floor(Math.random() * 20) + 1
+      );
+      appendLog(result.summary, result.allowed ? (result.succeeded ? 'roll' : 'info') : 'warn');
+      core.pushToast(result.summary, result.allowed ? (result.succeeded ? 'info' : 'info') : 'warn');
+      if (result.allowed && result.succeeded && result.conditionToApply) {
+        if (!target.conditions.includes(result.conditionToApply)) {
+          toggleCombatantCondition(target.id, result.conditionToApply);
+        }
+      }
+    },
+    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, appendLog, core, toggleCombatantCondition]
+  );
+
   return {
     startCombat,
     addMonsterToEncounter,
@@ -1326,6 +1359,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     setCombatantInitiative,
     toggleCombatantCondition,
     toggleCombatantEconomy,
+    resolveCombatManeuver,
     removeCombatant,
     dropConcentration,
     rollConcentrationSave,

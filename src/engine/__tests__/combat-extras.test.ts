@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
-import { resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
+import { buildManeuverActor, resolveGrappleOrShove, type ManeuverActor } from '../combat-maneuvers';
 import { detectOpportunityAttacks } from '../opportunity-attack';
 import { resolveTargetSaves } from '../target-combat';
 import type { Activity } from '../../types/compendium';
@@ -116,6 +116,32 @@ describe('grapple and shove', () => {
     );
     expect(res.succeeded).toBe(true);
     expect(res.conditionToApply).toBe('Prone');
+  });
+
+  it('builds a maneuver actor from monster metadata', () => {
+    const ogre = node({
+      id: 'm1',
+      name: 'Ogre',
+      size: 'large',
+      dexModifier: -1,
+      monsterMeta: {
+        cr: '2',
+        ac: 11,
+        hp: 59,
+        dexModifier: -1,
+        abilities: { str: 19, dex: 8, con: 16, int: 5, wis: 7, cha: 7 },
+      },
+    });
+    expect(buildManeuverActor(ogre)).toEqual({
+      name: 'Ogre',
+      size: 'large',
+      strMod: 4,
+      profBonus: 0,
+      athleticsBonus: 4,
+      acrobaticsBonus: -1,
+      strSaveBonus: 4,
+      dexSaveBonus: -1,
+    });
   });
 });
 

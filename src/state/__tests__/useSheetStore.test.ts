@@ -229,6 +229,7 @@ describe('useSheetStore characterization', () => {
         "requestResync",
         "resetEncounter",
         "reshuffleDiscards",
+        "resolveCombatManeuver",
         "resolveDuplicateGroup",
         "resolvedSheet",
         "restoreBackupReplace",

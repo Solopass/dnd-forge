@@ -1,5 +1,8 @@
+import type { ResolvedCharacterSheet } from '../types/character';
+import type { CombatantNode } from '../types/combat';
 import type { CreatureSize } from '../types/compendium';
 import type { Ruleset } from '../types/core';
+import { monsterSaveBonus } from './monster-abilities';
 
 const SIZE_RANK: Record<CreatureSize, number> = {
   tiny: 0,
@@ -43,6 +46,41 @@ export interface ManeuverResult {
 /** True when `targetSize` is no more than one size category larger than `attackerSize`. */
 export function canGrappleOrShoveSize(attackerSize: CreatureSize, targetSize: CreatureSize): boolean {
   return SIZE_RANK[targetSize] <= SIZE_RANK[attackerSize] + 1;
+}
+
+/** Builds a `ManeuverActor` from a combatant node, using the active PC sheet when it matches. */
+export function buildManeuverActor(
+  node: CombatantNode,
+  activeSheet?: { id: string; sheet: ResolvedCharacterSheet }
+): ManeuverActor {
+  const size: CreatureSize = node.size ?? 'medium';
+  if (activeSheet && (node.characterId ?? node.id) === activeSheet.id) {
+    const s = activeSheet.sheet;
+    return {
+      name: node.name,
+      size,
+      strMod: s.abilities.str.modifier,
+      profBonus: s.proficiencyBonus.final,
+      athleticsBonus: s.skills.athletics.final,
+      acrobaticsBonus: s.skills.acrobatics.final,
+      strSaveBonus: s.abilities.str.save.final,
+      dexSaveBonus: s.abilities.dex.save.final,
+    };
+  }
+  const strScore = node.monsterMeta?.abilities?.str;
+  const dexScore = node.monsterMeta?.abilities?.dex;
+  const strMod = strScore !== undefined ? Math.floor((strScore - 10) / 2) : 0;
+  const dexMod = dexScore !== undefined ? Math.floor((dexScore - 10) / 2) : node.dexModifier;
+  return {
+    name: node.name,
+    size,
+    strMod,
+    profBonus: 0,
+    athleticsBonus: strMod,
+    acrobaticsBonus: dexMod,
+    strSaveBonus: monsterSaveBonus(node.monsterMeta, 'str', node.dexModifier),
+    dexSaveBonus: monsterSaveBonus(node.monsterMeta, 'dex', node.dexModifier),
+  };
 }
 
 /**

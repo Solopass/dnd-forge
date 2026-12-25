@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react';
 import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
+import { detectOpportunityAttacks } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
 
@@ -51,6 +52,18 @@ export function useBattlemapActions(core: StoreCore) {
           });
         }
       }
+      const currentEnc = encounterRef.current ?? encounter;
+      const mover = currentEnc.combatants.find((c) => c.id === combatantId);
+      const oaTriggers =
+        mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
+          ? detectOpportunityAttacks(
+              mover,
+              { x: mover.x, y: mover.y },
+              { x, y },
+              currentEnc.combatants,
+              currentEnc.map?.gridFeet ?? 5
+            )
+          : [];
       persistEncounter((prev) => {
         const nextCombatants = prev.combatants.map((c) =>
           c.id === combatantId ? { ...c, x, y } : c
@@ -76,8 +89,14 @@ export function useBattlemapActions(core: StoreCore) {
           combatants: nextCombatants,
         };
       });
+      if (oaTriggers.length > 0 && mover) {
+        const names = oaTriggers.map((t) => t.attackerName).join(', ');
+        const msg = `Opportunity Attack! ${mover.name} left the reach of ${names}.`;
+        appendLog(msg, 'warn');
+        pushToast(msg, 'warn');
+      }
     },
-    [persistEncounter, liveStatus.role, liveSessionRef, claimedTokenId, rawChar.id, rawChar.name, encounter.combatants, pushToast]
+    [persistEncounter, liveStatus.role, liveSessionRef, claimedTokenId, rawChar.id, rawChar.name, encounterRef, encounter, appendLog, pushToast]
   );
 
   /** DM only: moves several tokens in one persist, so it is one undo step. A player session ignores it. */

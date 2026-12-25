@@ -803,6 +803,32 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
   );
 
+  const triggerReadyAction = useCallback(
+    (combatantId?: string) => {
+      const targetId = combatantId ?? rawChar.id;
+      const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === targetId);
+      if (!node?.readiedAction) return;
+      const { trigger, description } = node.readiedAction;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === targetId
+            ? {
+                ...c,
+                readiedAction: undefined,
+                turnEconomyUsed: { ...c.turnEconomyUsed, reaction: true },
+              }
+            : c
+        ),
+      }));
+      appendLog(
+        `${node.name} triggers their Readied action (Reaction): "${description}" (Trigger: ${trigger}).`,
+        'info'
+      );
+    },
+    [rawChar.id, core.encounterRef, encounter, persistEncounter, appendLog]
+  );
+
   const hideCombatant = useCallback(
     (combatantId?: string) => {
       const currentEnc = core.encounterRef.current ?? encounter;
@@ -925,6 +951,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
     dodgeCombatant,
     helpCombatant,
     readyCombatantAction,
+    triggerReadyAction,
     hideCombatant,
     utilizeCombatant,
     spendRider,

@@ -17,6 +17,7 @@ interface SelectedTokenBarProps {
   onSetTokenVision?: (combatantId: string, feet: number) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
   onClearTokenCurse?: (combatantId: string) => void;
+  onTriggerReadyAction?: (combatantId: string) => void;
 }
 
 export function SelectedTokenBar({
@@ -32,6 +33,7 @@ export function SelectedTokenBar({
   onSetTokenVision,
   onSetTokenElevation,
   onClearTokenCurse,
+  onTriggerReadyAction,
 }: SelectedTokenBarProps) {
   if (!selectedToken) {
     return (
@@ -138,6 +140,16 @@ export function SelectedTokenBar({
             onClick={() => onSetTokenPortrait?.(selectedToken.id, undefined)}
           >
             Clear Portrait
+          </button>
+        )}
+        {onTriggerReadyAction && selectedToken.readiedAction && (
+          <button
+            type="button"
+            className="pill active"
+            onClick={() => onTriggerReadyAction(selectedToken.id)}
+            title={`Trigger Readied Action (Reaction): ${selectedToken.readiedAction.description} — Trigger: ${selectedToken.readiedAction.trigger}`}
+          >
+            Trigger Ready
           </button>
         )}
         {onClearTokenCurse && isHealingBlocked(selectedToken.conditions) && (

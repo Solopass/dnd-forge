@@ -103,6 +103,7 @@ interface BattlemapModalProps {
   onDodgeCombatant?: (combatantId?: string) => void;
   onHelpCombatant?: (helperId?: string, targetId?: string) => void;
   onReadyCombatantAction?: (combatantId?: string, trigger?: string, description?: string) => void;
+  onTriggerReadyAction?: (combatantId?: string) => void;
   onHideCombatant?: (combatantId?: string) => void;
   onUtilizeCombatant?: (combatantId?: string) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
@@ -168,6 +169,7 @@ export function BattlemapModal({
   onDodgeCombatant,
   onHelpCombatant,
   onReadyCombatantAction,
+  onTriggerReadyAction,
   onHideCombatant,
   onUtilizeCombatant,
   onSetTokenElevation,
@@ -1428,6 +1430,7 @@ export function BattlemapModal({
           onSetTokenVision={onSetTokenVision}
           onSetTokenElevation={onSetTokenElevation}
           onClearTokenCurse={onClearTokenCurse}
+          onTriggerReadyAction={onTriggerReadyAction}
         />
       )}
       {(showActionPicker || draftAoE) && (

@@ -1,10 +1,10 @@
-# Manual test checklist (v2.20)
+# Manual test checklist (v2.27)
 
 Things the automated tests cover but no one has clicked through yet. Tick them off as you go, and write what broke next to the item.
 
 ## Setup
 - **Two computers or two browsers:** for Live Table, use two laptops, or two *different* browsers on one PC (for example Chrome for the DM and Edge for the player). Two tabs in one browser share the same database, so recording and campaigns overwrite each other.
-- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.20** (reload twice if it still shows the old version: the PWA cache).
+- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.27** (reload twice if it still shows the old version: the PWA cache).
 - **Backup first:** Settings > Backups > **Back up now**.
 
 ## 1. Live Table (DM + 1–2 players)
@@ -33,6 +33,7 @@ Things the automated tests cover but no one has clicked through yet. Tick them o
 - [ ] **0 HP:** a hit on a character at 0 HP adds a death save failure on their own sheet.
 - [ ] **End of the fight:** the console shows the XP and each character's share.
 - [ ] **Rests on the map:** Short and Long Rest work in Unified's Tactical VTT view.
+- [ ] **Battlemap combat actions:** Disengage (suppresses OA except Sentinel), Dodge (DEX save advantage), Help (attack advantage), Ready (inline trigger/action form + **Trigger Ready** spends reaction), Hide, Utilize, Escape Grapple, Shove (Push), **Elev (ft)** 3D distance, and **Clear Curse** (blocks Long Rest healing while Mummy Rot is active).
 
 ## 2. Session replay
 - [ ] **Session numbers:** the DM presses **Start session** while a player is connected, and the player's top bar also shows REC with the same session number.

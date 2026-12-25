@@ -470,6 +470,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onDodgeCombatant: store.dodgeCombatant,
     onHelpCombatant: store.helpCombatant,
     onReadyCombatantAction: store.readyCombatantAction,
+    onTriggerReadyAction: store.triggerReadyAction,
     onHideCombatant: store.hideCombatant,
     onUtilizeCombatant: store.utilizeCombatant,
     onSetTokenElevation: store.setCombatantElevation,

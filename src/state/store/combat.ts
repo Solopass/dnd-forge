@@ -1408,6 +1408,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
                   c.id === target.id ? { ...c, x: dest.x, y: dest.y } : c
                 ),
               }));
+            } else {
+              const reason = !inBounds
+                ? 'map edge'
+                : blockedByWall
+                  ? 'a wall'
+                  : 'an occupied square';
+              appendLog(`${target.name} could not be pushed (blocked by ${reason}).`, 'info');
             }
           }
         }

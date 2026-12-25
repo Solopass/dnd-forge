@@ -174,6 +174,20 @@ const simOnly: SimScenario[] = [
     maxRounds: 20,
     mixActions: true,
   },
+  {
+    id: 'tactical-actions',
+    description: 'Close-quarters skirmish with mixed actions to stress flanking, dodging, grappling, and OA spacing.',
+    party: [member('Fighter', 5), member('Rogue', 5), member('Monk', 5)],
+    monsters: [
+      { name: 'Hobgoblin', count: 2, at: { x: 4, y: 3 } },
+      { name: 'Bugbear', count: 1, at: { x: 5, y: 5 } },
+    ],
+    map: openMap(),
+    seatLights: [],
+    beats: [],
+    maxRounds: 20,
+    mixActions: true,
+  },
 ];
 
 export const SIM_SCENARIOS: readonly SimScenario[] = [...fromAutoDm, ...simOnly];

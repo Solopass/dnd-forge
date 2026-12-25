@@ -119,7 +119,21 @@ function cleanReceivedEncounter(raw: unknown): CombatEncounterState {
   const enc = raw as CombatEncounterState;
   const combatants = (enc.combatants as unknown as Array<Record<string, unknown>>).map((c0) => {
     const c = cleanReceivedDarkvision(c0);
-    if (c['raging'] !== undefined && typeof c['raging'] !== 'boolean') delete c['raging'];
+    for (const flag of ['raging', 'disengaged', 'dodging', 'hasSentinel', 'helped'] as const) {
+      if (c[flag] !== undefined && typeof c[flag] !== 'boolean') delete c[flag];
+    }
+    if (c['grappledById'] !== undefined && str(c['grappledById'], ID_MAX) === null) delete c['grappledById'];
+    if (c['elevationFeet'] !== undefined) {
+      const elev = num(c['elevationFeet']);
+      if (elev === null) delete c['elevationFeet'];
+      else c['elevationFeet'] = Math.max(0, Math.min(1000, Math.round(elev)));
+    }
+    if (c['readiedAction'] !== undefined) {
+      const ra = c['readiedAction'];
+      if (!isObj(ra) || str(ra['trigger'], AI_SUMMARY_MAX) === null || str(ra['description'], AI_SUMMARY_MAX) === null) {
+        delete c['readiedAction'];
+      }
+    }
     const band = c['healthBand'];
     if (band === undefined) return c;
     if (!isHealthBand(band)) {

@@ -294,6 +294,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     dodgeCombatant: activities.dodgeCombatant,
     helpCombatant: activities.helpCombatant,
     readyCombatantAction: activities.readyCombatantAction,
+    triggerReadyAction: activities.triggerReadyAction,
     hideCombatant: activities.hideCombatant,
     utilizeCombatant: activities.utilizeCombatant,
     stepCombatTurn: combat.stepCombatTurn,

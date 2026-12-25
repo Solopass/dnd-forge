@@ -339,6 +339,7 @@ describe('useSheetStore characterization', () => {
         "triggerCombatantActivity",
         "triggerMultiattack",
         "triggerPartyMilestoneLevelUp",
+        "triggerReadyAction",
         "undo",
         "undoDuplicateDecision",
         "undoToken",

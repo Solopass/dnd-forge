@@ -1552,22 +1552,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           c.id === escapee.id
             ? {
                 ...c,
-                ...(result.escaped ? { grappledById: undefined } : {}),
+                ...(result.escaped
+                  ? {
+                      grappledById: undefined,
+                      conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+                    }
+                  : {}),
                 turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
               }
             : c
         ),
       }));
-      if (result.escaped) {
-        const grappledConds = [...new Set(escapee.conditions.filter((cond) => cond.trim().toLowerCase() === 'grappled'))];
-        for (const cond of grappledConds) {
-          toggleCombatantCondition(escapee.id, cond);
-        }
-      }
       appendLog(result.summary, result.escaped ? 'roll' : 'info');
       core.pushToast(result.summary, 'info');
     },
-    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, persistEncounter, toggleCombatantCondition, appendLog, core]
+    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, persistEncounter, appendLog, core]
   );
 
   const setCombatantElevation = useCallback(
@@ -1656,7 +1655,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       if (proneConds.length === 0) return;
       const baseSpeed = target.speedFeet ?? ((target.characterId ?? target.id) === rawChar.id ? resolvedSheet.speed.final : 30);
       const speed = effectiveSpeedFeet(target, baseSpeed, currentEnc.activeEffects);
-      const blocked = standUpBlockedReason(target, speed);
+      const turnBudget = speed * (target.dashed ? 2 : 1);
+      const remaining = Math.max(0, turnBudget - (target.movementUsedFeet ?? 0));
+      const blocked = standUpBlockedReason(target, speed, remaining);
       if (blocked) {
         core.pushToast(blocked, 'warn');
         return;
@@ -1704,6 +1705,22 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounterRef, encounter, persistEncounter, appendLog]
   );
 
+  const resetCombatantMovement = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!target || !(target.movementUsedFeet ?? 0)) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === combatantId ? { ...c, movementUsedFeet: 0 } : c
+        ),
+      }));
+      appendLog(`${target.name}'s turn movement reset to 0 ft.`, 'info');
+    },
+    [encounterRef, encounter, persistEncounter, appendLog]
+  );
+
   return {
     startCombat,
     addMonsterToEncounter,
@@ -1719,6 +1736,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     escapeCombatantGrapple,
     releaseGrapple,
     standUpCombatant,
+    resetCombatantMovement,
     setCombatantElevation,
     clearCombatantCurse,
     removeCombatant,

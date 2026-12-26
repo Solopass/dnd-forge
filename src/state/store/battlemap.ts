@@ -162,6 +162,13 @@ export function useBattlemapActions(core: StoreCore) {
         const msg = `${mover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${effectiveSpeed} ft speed` : ''}).`;
         appendLog(msg, overSpeed ? 'warn' : 'info');
         if (overSpeed) pushToast(msg, 'warn');
+      } else if (!isDragging && overSpeed && mover) {
+        const costLabel = totalMovedFeet > moveCost.costFeet
+          ? `${totalMovedFeet} ft total (${moveCost.costFeet}+${mover.movementUsedFeet ?? 0})`
+          : `${moveCost.costFeet} ft`;
+        const msg = `${mover.name} moved ${costLabel} (exceeds ${effectiveSpeed} ft speed).`;
+        appendLog(msg, 'warn');
+        pushToast(msg, 'warn');
       }
       if (oaTriggers.length > 0 && mover) {
         const names = oaTriggers

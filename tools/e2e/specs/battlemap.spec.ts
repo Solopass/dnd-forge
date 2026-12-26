@@ -5,6 +5,7 @@ import type { Page } from 'playwright-core';
 import { check, closeSession, openApp, openSession, setRole, waitForStartup, type Session } from '../lib/app';
 import { cellPoint, closeMapTools, dragCells, dragToken, mapSvg, openBattlemap, openMapTools, tokenCell, tokenNames } from '../lib/battlemap';
 import { seeText, setRandom, setupCombat } from '../lib/combat';
+import { closeDialogs } from '../lib/live';
 
 let s: Session;
 let page: Page;
@@ -181,4 +182,40 @@ check('cone: Apply AoE rolls a DEX save for the foe and the mephit and spends a 
   await page.getByRole('button', { name: /^Apply AoE \(\d\)$/ }).click();
   await seeText(page, /Test Paladin → Dummy \(Burning Hands DC \d+\)/);
   await seeText(page, /Test Paladin → Steam Mephit \(Burning Hands DC \d+\)/);
+});
+
+check('DM: Dash doubles speed, Reset Move clears spent movement, and + Condition toggles Restrained', async () => {
+  await closeDialogs(page);
+  await setRole(page, 'dm');
+  if (!(await mapSvg(page).isVisible().catch(() => false))) await openBattlemap(page);
+  const pal = await cellPoint(page, 11, 2);
+  await page.mouse.click(pal.x, pal.y);
+  await page.waitForTimeout(200);
+
+  const condSelect = page.getByLabel('Toggle additional condition on selected token');
+  await condSelect.selectOption('Restrained');
+  await seeText(page, /Restrained/);
+  await condSelect.selectOption('Restrained');
+
+  await dragToken(page, 'Test Paladin', 10, 2);
+  await page.waitForTimeout(300);
+  const resetBtn = page.getByRole('button', { name: /^Reset Move \(\d+ ft\)$/ });
+  await expect(resetBtn.isVisible()).resolves.toBe(true);
+  await resetBtn.click();
+  await page.waitForTimeout(200);
+  await expect(resetBtn.isVisible()).resolves.toBe(false);
+
+  await closeDialogs(page);
+  await setRole(page, 'player');
+  await page.getByRole('button', { name: 'Battlemap', exact: true }).click();
+  await mapSvg(page).waitFor({ state: 'visible', timeout: 10_000 });
+  const palPlayer = await cellPoint(page, 10, 2);
+  await page.mouse.click(palPlayer.x, palPlayer.y);
+  await page.waitForTimeout(200);
+  const dashBtn = page.locator('dialog[open]').getByRole('button', { name: 'Dash (2× Move)' });
+  await dashBtn.click();
+  await page.waitForTimeout(200);
+  expect(await dashBtn.getAttribute('class')).toContain('active');
+  await seeText(page, /Speed: 60 ft/);
+  await closeDialogs(page);
 });

@@ -479,6 +479,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onHideCombatant: store.hideCombatant,
     onUtilizeCombatant: store.utilizeCombatant,
     onSetTokenElevation: store.setCombatantElevation,
+    onResetTokenMovement: store.resetCombatantMovement,
     onClearTokenCurse: store.clearCombatantCurse,
     onOpenPopOutPlayer: () => {
       window.open('?player=1', 'dnd-forge-player-display', 'width=1280,height=800');

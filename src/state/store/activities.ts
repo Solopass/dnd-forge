@@ -17,6 +17,7 @@ import { replaceConcentration } from '../../engine/effect-conditions';
 import { unaffectedReason } from '../../engine/creature-types';
 import { outOfRange } from '../../engine/vtt-aoe';
 import { isMagicMissile } from '../../engine/auto-hit';
+import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
 import type { LiveCombatActionKind } from '../../engine/live-types';
 import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
@@ -672,12 +673,16 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
 
   const dashCombatant = useCallback(
     (combatantId?: string) => {
+      const currentEnc = core.encounterRef.current ?? encounter;
       const targetId = combatantId ?? rawChar.id;
-      const node = encounter.combatants.find((c) => c.id === targetId);
-      const speed =
+      const node = currentEnc.combatants.find((c) => c.id === targetId);
+      const baseSpeed =
         targetId === rawChar.id
           ? resolvedSheet.speed.final
           : (node?.speedFeet ?? 30);
+      const speed = node
+        ? effectiveSpeedFeet(node, baseSpeed, currentEnc.activeEffects)
+        : baseSpeed;
       persistEncounter((prev) => ({
         ...prev,
         combatants: prev.combatants.map((c) =>
@@ -690,12 +695,22 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : c
         ),
       }));
+      const session = core.liveSessionRef.current;
+      if (session && session.getState().role === 'player') {
+        session.broadcast({
+          type: 'combat_action',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId: targetId,
+          action: 'dash',
+        });
+      }
       appendLog(
         `${node?.name ?? rawChar.name} takes the Dash action (movement doubled to ${speed * 2} ft).`,
         'info'
       );
     },
-    [rawChar.id, rawChar.name, resolvedSheet.speed.final, encounter.combatants, persistEncounter, appendLog]
+    [rawChar.id, rawChar.name, resolvedSheet.speed.final, core.encounterRef, core.liveSessionRef, encounter, persistEncounter, appendLog]
   );
 
   const sendCombatActionIfPlayer = useCallback(
@@ -836,6 +851,12 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       const targetId = combatantId ?? rawChar.id;
       const node = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === targetId);
       if (!node?.readiedAction) return;
+      if (node.turnEconomyUsed?.reaction) {
+        const msg = `${node.name} cannot trigger their Readied action: Reaction already used this round.`;
+        appendLog(msg, 'warn');
+        core.pushToast(msg, 'warn');
+        return;
+      }
       const { trigger, description } = node.readiedAction;
       persistEncounter((prev) => ({
         ...prev,
@@ -855,7 +876,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         'info'
       );
     },
-    [rawChar.id, core.encounterRef, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
+    [rawChar.id, core, encounter, persistEncounter, sendCombatActionIfPlayer, appendLog]
   );
 
   const hideCombatant = useCallback(
@@ -864,6 +885,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       const targetId = combatantId ?? rawChar.id;
       const node = currentEnc.combatants.find((c) => c.id === targetId);
       if (!node) return;
+      const session = core.liveSessionRef.current;
+      if (session && session.getState().role === 'player') {
+        sendCombatActionIfPlayer('hide', targetId);
+        return;
+      }
       const stealthBonus =
         (node.characterId ?? node.id) === rawChar.id
           ? resolvedSheet.skills.stealth.final

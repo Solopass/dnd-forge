@@ -315,9 +315,14 @@ check('webrtc: player Stand Up is blocked while Grappled (0 ft speed) and works 
   await expect(standUp.isDisabled(), 'Stand Up while Grappled (speed 0 ft)').resolves.toBe(true);
   expect(await tokenTitle(b, 'Test Paladin')).toContain('Speed 0/30 ft');
 
-  // Remove Grappled on DM side -> Player can now Stand Up
+  // Remove Grappled on DM side and reset movement spent during the prior grapple test -> Player can now Stand Up
   await dismissToasts(a);
   await removeConditionAsDm(a, 'Test Paladin', 'Grappled');
+  await clickToken(a, 'Test Paladin');
+  const resetMove = a.getByRole('button', { name: /^Reset Move \(\d+ ft\)$/ });
+  if (await resetMove.isVisible().catch(() => false)) {
+    await resetMove.click();
+  }
   await b.waitForTimeout(400);
   await expect(standUp.isDisabled(), 'Stand Up after Grappled removed').resolves.toBe(false);
   await standUp.click();

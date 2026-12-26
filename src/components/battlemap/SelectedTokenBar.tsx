@@ -17,6 +17,7 @@ interface SelectedTokenBarProps {
   onSetTokenPortrait?: (combatantId: string, dataUrl: string | undefined) => void;
   onSetTokenVision?: (combatantId: string, feet: number) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
   onTriggerReadyAction?: (combatantId: string) => void;
 }
@@ -34,6 +35,7 @@ export function SelectedTokenBar({
   onSetTokenPortrait,
   onSetTokenVision,
   onSetTokenElevation,
+  onResetTokenMovement,
   onClearTokenCurse,
   onTriggerReadyAction,
 }: SelectedTokenBarProps) {
@@ -86,6 +88,34 @@ export function SelectedTokenBar({
                 </button>
               );
             })}
+            <select
+              aria-label="Toggle additional condition on selected token"
+              className="forge-input battlemap__input"
+              value=""
+              onChange={(e) => {
+                const cond = e.target.value;
+                if (cond) onToggleTokenCondition(selectedToken.id, cond);
+              }}
+            >
+              <option value="">+ Condition…</option>
+              {[
+                'Blinded',
+                'Charmed',
+                'Deafened',
+                'Frightened',
+                'Grappled',
+                'Incapacitated',
+                'Invisible',
+                'Paralyzed',
+                'Petrified',
+                'Restrained',
+                'Unconscious',
+              ].map((cond) => (
+                <option key={cond} value={cond}>
+                  {selectedToken.conditions.includes(cond) ? `✓ ${cond}` : cond}
+                </option>
+              ))}
+            </select>
           </div>
         )}
         {onResolveManeuver && canManeuver && (
@@ -158,6 +188,16 @@ export function SelectedTokenBar({
             title={`Trigger Readied Action (Reaction): ${selectedToken.readiedAction.description} — Trigger: ${selectedToken.readiedAction.trigger}`}
           >
             Trigger Ready
+          </button>
+        )}
+        {onResetTokenMovement && (selectedToken.movementUsedFeet ?? 0) > 0 && (
+          <button
+            type="button"
+            className="btn text-sm"
+            onClick={() => onResetTokenMovement(selectedToken.id)}
+            title="Reset movement spent this turn back to 0 ft (useful after undoing a misdrag)"
+          >
+            Reset Move ({selectedToken.movementUsedFeet} ft)
           </button>
         )}
         {onClearTokenCurse && isHealingBlocked(selectedToken.conditions) && (

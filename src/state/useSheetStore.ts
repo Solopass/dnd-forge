@@ -309,6 +309,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     escapeCombatantGrapple: combat.escapeCombatantGrapple,
     releaseGrapple: combat.releaseGrapple,
     standUpCombatant: combat.standUpCombatant,
+    resetCombatantMovement: combat.resetCombatantMovement,
     setCombatantElevation: combat.setCombatantElevation,
     clearCombatantCurse: combat.clearCombatantCurse,
     removeCombatant: combat.removeCombatant,

@@ -12,6 +12,7 @@ export type LiveTableRole = 'idle' | 'host' | 'player';
 export type LivePeerStatus = 'good' | 'slow' | 'lost';
 
 export const LIVE_COMBAT_ACTIONS = [
+  'dash',
   'disengage',
   'dodge',
   'help',

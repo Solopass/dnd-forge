@@ -4,7 +4,11 @@ import type { Locator, Page } from 'playwright-core';
 
 export async function openLiveTable(page: Page, tab: 'Same computer (testing)' | 'Remote WebRTC (No Server)'): Promise<Locator> {
   const dlg = page.locator('dialog[open]');
-  if (!(await dlg.count())) await page.getByRole('button', { name: /^Live Table/ }).click();
+  const hasTab = (await dlg.count()) > 0 && (await dlg.first().getByRole('button', { name: tab, exact: true }).count()) > 0;
+  if (!hasTab) {
+    if (await dlg.count()) await closeDialogs(page);
+    await page.getByRole('button', { name: /^Live Table/ }).click();
+  }
   await dlg.first().waitFor({ state: 'visible', timeout: 10_000 });
   await dlg.first().getByRole('button', { name: tab, exact: true }).click();
   return dlg.first();

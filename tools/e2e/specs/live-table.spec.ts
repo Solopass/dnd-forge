@@ -86,7 +86,7 @@ check('same computer: a whisper to the DM and one back reach only the addressee,
 
 check('same computer: the roll breakdown line goes to the DM only (not to the third tab, not to the roller)', async () => {
   await p1.evaluate((v) => localStorage.setItem('sidereroll-breakdown-audience', v), DM_ONLY_BREAKDOWN);
-  await p1.getByText('★ +4', { exact: true }).first().click(); // the WIS saving throw: 4 = WIS 1 + proficiency 3
+  await p1.locator('button[title^="Roll WIS saving throw"]').first().click(); // the WIS saving throw: 4 = WIS 1 + proficiency 3
   await seeText(dm, /\+4 = WIS 1, Proficiency/);
   await gone(p2, '+4 = WIS 1');
   expect(await p1.locator('.status-console-log, [aria-label="Last roll"]').first().innerText()).not.toContain('= WIS 1');
@@ -153,7 +153,7 @@ check('webrtc: a hidden foe is on no part of the player\'s page, console or data
 
 check('webrtc: the breakdown line goes to the DM only', async () => {
   await b.evaluate((v) => localStorage.setItem('sidereroll-breakdown-audience', v), DM_ONLY_BREAKDOWN);
-  await b.getByText('★ +4', { exact: true }).first().click();
+  await b.locator('button[title^="Roll WIS saving throw"]').first().click();
   await seeText(a, /\+4 = WIS 1, Proficiency/);
   expect(await b.locator('[aria-label="Last roll"]').first().innerText()).not.toContain('= WIS 1');
 });

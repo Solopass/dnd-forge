@@ -461,6 +461,8 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     const normalRes = computeDragMovementAndOa(pc, 2, 2, 7, 2, enc);
     expect(normalRes).toEqual({
       moveCostFeet: 35,
+      usedMovementFeet: 0,
+      totalMoveFeet: 35,
       maxSpeedFeet: 30,
       overBudget: true,
       oaThreats: ['Orc'],
@@ -470,6 +472,18 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     const dashRes = computeDragMovementAndOa({ ...pc, dashed: true }, 2, 2, 7, 2, enc);
     expect(dashRes.overBudget).toBe(false);
     expect(dashRes.maxSpeedFeet).toBe(60);
+
+    // Prior movementUsedFeet counts toward the speed budget: (3,2)=5ft, (4,2)=10ft, (5,2)=10ft => 25ft + 20ft used = 45ft
+    const partialRes = computeDragMovementAndOa({ ...pc, movementUsedFeet: 20 }, 2, 2, 5, 2, enc);
+    expect(partialRes.moveCostFeet).toBe(25);
+    expect(partialRes.usedMovementFeet).toBe(20);
+    expect(partialRes.totalMoveFeet).toBe(45);
+    expect(partialRes.overBudget).toBe(true);
+
+    // Flying tokens ignore difficult terrain cost
+    const flyRes = computeDragMovementAndOa({ ...pc, elevationFeet: 10 }, 2, 2, 7, 2, enc);
+    expect(flyRes.moveCostFeet).toBe(25);
+    expect(flyRes.overBudget).toBe(false);
   });
 
   it('deals 0 on save cantrip pass, ignores empty defense strings, and avoids fraction-in-description range bugs', () => {

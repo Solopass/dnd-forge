@@ -34,20 +34,37 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
       ? releaseOutOfReachGrapples(draggedPreview.combatants, currentEnc.map?.gridFeet ?? 5).releasedNames
       : [];
 
+  const previewMoveCost =
+    previewMover && previewMover.x !== undefined && previewMover.y !== undefined && (previewMover.x !== msg.x || previewMover.y !== msg.y)
+      ? computeMoveCostFeet(
+          { x: previewMover.x, y: previewMover.y },
+          { x: msg.x, y: msg.y },
+          currentEnc.map?.terrainCells ?? [],
+          currentEnc.map?.gridFeet ?? 5,
+          previewMover.elevationFeet ?? 0
+        )
+      : { costFeet: 0, difficultSquares: 0 };
+
   persistEncounter((prev) => {
     const mover = prev.combatants.find((c) => c.id === msg.combatantId && c.kind === 'pc');
     const dx = mover && mover.x !== undefined ? msg.x - mover.x : 0;
     const dy = mover && mover.y !== undefined ? msg.y - mover.y : 0;
     const moveCost =
-      mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== msg.x || mover.y !== msg.y)
-        ? computeMoveCostFeet(
-            { x: mover.x, y: mover.y },
-            { x: msg.x, y: msg.y },
-            prev.map?.terrainCells ?? [],
-            prev.map?.gridFeet ?? 5,
-            mover.elevationFeet ?? 0
-          )
-        : { costFeet: 0, difficultSquares: 0 };
+      mover &&
+      previewMover &&
+      mover.x === previewMover.x &&
+      mover.y === previewMover.y &&
+      (mover.elevationFeet ?? 0) === (previewMover.elevationFeet ?? 0)
+        ? previewMoveCost
+        : mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== msg.x || mover.y !== msg.y)
+          ? computeMoveCostFeet(
+              { x: mover.x, y: mover.y },
+              { x: msg.x, y: msg.y },
+              prev.map?.terrainCells ?? [],
+              prev.map?.gridFeet ?? 5,
+              mover.elevationFeet ?? 0
+            )
+          : { costFeet: 0, difficultSquares: 0 };
     const moved = prev.combatants.map((c) =>
       c.id === msg.combatantId && c.kind === 'pc'
         ? {
@@ -91,16 +108,7 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
     appendLog(`${previewMover.name} released ${releasedNames.join(', ')} before moving (full speed).`, 'info');
   }
   if (previewMover) {
-    const moveCost =
-      previewMover.x !== undefined && previewMover.y !== undefined
-        ? computeMoveCostFeet(
-            { x: previewMover.x, y: previewMover.y },
-            { x: msg.x, y: msg.y },
-            currentEnc.map?.terrainCells ?? [],
-            currentEnc.map?.gridFeet ?? 5,
-            previewMover.elevationFeet ?? 0
-          )
-        : { costFeet: 0, difficultSquares: 0 };
+    const moveCost = previewMoveCost;
     const isDragging = !msg.releaseGrapples && draggedPreview.draggedNames.length > 0;
     const baseSpeed =
       effectiveSpeedFeet(previewMover, previewMover.speedFeet, currentEnc.activeEffects) *

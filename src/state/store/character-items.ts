@@ -71,9 +71,10 @@ export function useCharacterItemActions(core: StoreCore) {
 
   const toggleItemAttuned = useCallback(
     (itemId: string) => {
-      const currentAttuned = rawChar.items.filter((i) => i.requiresAttunement && i.attuned).length;
-      const target = rawChar.items.find((i) => i.id === itemId);
-      if (target && !target.attuned && currentAttuned >= 3) {
+      const items = rawCharRef.current.items;
+      const currentAttuned = items.filter((i) => i.requiresAttunement && i.attuned).length;
+      const target = items.find((i) => i.id === itemId);
+      if (target && target.requiresAttunement && !target.attuned && currentAttuned >= 3) {
         appendLog('Attunement limit reached (3/3 items). Unattune an item first.', 'warn');
         return;
       }
@@ -84,7 +85,7 @@ export function useCharacterItemActions(core: StoreCore) {
         ),
       }));
     },
-    [rawChar.items, persistCharacter, appendLog]
+    [rawCharRef, persistCharacter, appendLog]
   );
 
   /** Applies (or replaces) the choices for a feat on the sheet: ability points, skills, expertise, saves, tools. */

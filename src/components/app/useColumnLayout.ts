@@ -89,15 +89,13 @@ export function useColumnLayout(opts: {
   }, []);
   const updateSaved = useCallback(
     (fn: (cfg: ColumnLayoutConfig) => ColumnLayoutConfig) => {
-      setSaved((s) => {
-        const next = fn(s[kind]);
-        const error = writeColumnLayout(kind, next);
-        if (error) appendLog(`Could not save the ${kind === 'classic' ? 'Beyond Classic' : 'Unified Command'} layout in this browser (${error}). It stays until you close the page.`, 'warn');
-        return { ...s, [kind]: next };
-      });
+      const next = fn(saved[kind]);
+      const error = writeColumnLayout(kind, next);
+      if (error) appendLog(`Could not save the ${kind === 'classic' ? 'Beyond Classic' : 'Unified Command'} layout in this browser (${error}). It stays until you close the page.`, 'warn');
+      setSaved((s) => ({ ...s, [kind]: next }));
       setDraft((d) => (d ? fn(d) : d));
     },
-    [kind, appendLog]
+    [saved, kind, appendLog]
   );
 
   return { kind, config: editing && draft ? draft : saved[kind], saved, editing, narrow, canCustomize, start, done, cancel, reset, applySaved, update, updateSaved };

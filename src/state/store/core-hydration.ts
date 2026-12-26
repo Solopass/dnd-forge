@@ -182,9 +182,14 @@ export function useStoreHydration({
         }
 
         const hasFree5e = refreshed.some((e) => e.id.startsWith('free5e-'));
-        const alreadyAutoSynced =
-          typeof localStorage !== 'undefined' &&
-          localStorage.getItem('sidereroll-free5e-autosynced') === '1';
+        let alreadyAutoSynced = false;
+        try {
+          alreadyAutoSynced =
+            typeof localStorage !== 'undefined' &&
+            localStorage.getItem('sidereroll-free5e-autosynced') === '1';
+        } catch {
+          // no storage or blocked: treat as not synced
+        }
         // installs from before class spell lists were read: fetch just those pages once, quietly
         const CLASSES_FLAG = 'sidereroll-free5e-classes-v1';
         let classesDone = true;

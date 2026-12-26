@@ -796,6 +796,7 @@ export function BattlemapModal({
           activeStroke={activeStroke}
           movementTargetNode={movementTargetNode}
           combatants={encounter.combatants}
+          activeEffects={encounter.activeEffects}
           dragPreview={dragPreview}
           ownedCharacterId={ownedCharacterId}
           activeCharSpeedFeet={activeCharSpeedFeet}

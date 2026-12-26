@@ -1,3 +1,4 @@
+import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
 import { sizeToGridCells } from '../../engine/dm-tools';
 import { computeDragMovementAndOa, computeRangeAndCover } from '../../engine/vtt-aoe';
 import type { ResolvedActivity } from '../../types/character';
@@ -111,6 +112,11 @@ export function BattlemapDragCue({
   const dragged = encounter.combatants.find((c) => c.id === dragPreview.id);
   if (!dragged) return null;
   const span = sizeToGridCells(dragged.size);
+  const rawSpeed =
+    dragged.speedFeet ??
+    (dragged.id === ownedCharacterId || dragged.characterId === ownedCharacterId
+      ? activeCharSpeedFeet
+      : 30);
   const info = computeDragMovementAndOa(
     dragged,
     dragPreview.origX,
@@ -118,14 +124,18 @@ export function BattlemapDragCue({
     dragPreview.x,
     dragPreview.y,
     encounter,
-    dragged.id === ownedCharacterId ? activeCharSpeedFeet : dragged.speedFeet
+    effectiveSpeedFeet(dragged, rawSpeed, encounter.activeEffects)
   );
   const ox = (dragPreview.origX + span / 2) * CELL_PX;
   const oy = (dragPreview.origY + span / 2) * CELL_PX;
   const nx = (dragPreview.x + span / 2) * CELL_PX;
   const ny = (dragPreview.y + span / 2) * CELL_PX;
   const oaSuffix = info.oaThreats.length > 0 ? ` • ⚠ OA (${info.oaThreats.join(', ')})` : '';
-  const label = `${info.moveCostFeet}/${info.maxSpeedFeet} ft${oaSuffix}`;
+  const costText =
+    info.usedMovementFeet > 0
+      ? `${info.totalMoveFeet} (${info.moveCostFeet}+${info.usedMovementFeet})`
+      : `${info.moveCostFeet}`;
+  const label = `${costText}/${info.maxSpeedFeet} ft${oaSuffix}`;
   const color =
     info.oaThreats.length > 0 || info.overBudget
       ? 'var(--accent-red-dark)'

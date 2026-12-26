@@ -335,6 +335,8 @@ export function computeRangeAndCover(
 
 export interface DragMovementInfo {
   moveCostFeet: number;
+  usedMovementFeet: number;
+  totalMoveFeet: number;
   maxSpeedFeet: number;
   overBudget: boolean;
   oaThreats: string[];
@@ -352,11 +354,14 @@ export function computeDragMovementAndOa(
   const gridFeet = encounter.map?.gridFeet ?? 5;
   const maxSpeedFeet = (baseSpeedFeet ?? node.speedFeet ?? 30) * (node.dashed ? 2 : 1);
   const steps = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
-  const difficultSet = new Set(
-    (encounter.map?.terrainCells ?? [])
-      .filter((c) => c.kind === 'difficult' || c.kind === 'water')
-      .map((c) => `${c.x},${c.y}`)
-  );
+  const ignoreDifficult = (node.elevationFeet ?? 0) > 0;
+  const difficultSet = ignoreDifficult
+    ? new Set<string>()
+    : new Set(
+        (encounter.map?.terrainCells ?? [])
+          .filter((c) => c.kind === 'difficult' || c.kind === 'water')
+          .map((c) => `${c.x},${c.y}`)
+      );
 
   let moveCostFeet = 0;
   for (let i = 1; i <= steps; i++) {
@@ -385,10 +390,15 @@ export function computeDragMovementAndOa(
     }
   }
 
+  const usedMovementFeet = node.movementUsedFeet ?? 0;
+  const totalMoveFeet = usedMovementFeet + moveCostFeet;
+
   return {
     moveCostFeet,
+    usedMovementFeet,
+    totalMoveFeet,
     maxSpeedFeet,
-    overBudget: moveCostFeet > maxSpeedFeet,
+    overBudget: totalMoveFeet > maxSpeedFeet,
     oaThreats,
   };
 }

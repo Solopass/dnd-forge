@@ -1,3 +1,4 @@
+import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
 import { sizeToGridCells } from '../../engine/dm-tools';
 import type { CombatEncounterState, CombatantNode, MapSketchStroke } from '../../types/combat';
 import { CELL_PX, type DraftAoE, type MapMode } from './battlemapUtils';
@@ -13,6 +14,7 @@ interface BattlemapAoeLayersProps {
   activeStroke: MapSketchStroke | null;
   movementTargetNode: CombatantNode | null;
   combatants: CombatantNode[];
+  activeEffects: CombatEncounterState['activeEffects'];
   dragPreview: { id: string; x: number; y: number; origX: number; origY: number } | null;
   ownedCharacterId?: string;
   activeCharSpeedFeet: number;
@@ -33,6 +35,7 @@ export function BattlemapAoeLayers({
   activeStroke,
   movementTargetNode,
   combatants,
+  activeEffects,
   dragPreview,
   ownedCharacterId,
   activeCharSpeedFeet,
@@ -111,14 +114,19 @@ export function BattlemapAoeLayers({
         const originY = dragPreview && dragPreview.id === movementTargetNode.id
           ? dragPreview.origY
           : (movementTargetNode.y ?? 2 + (idx % 6));
-        const baseSpeed =
-          movementTargetNode.id === ownedCharacterId
+        const rawSpeed =
+          movementTargetNode.speedFeet ??
+          (movementTargetNode.id === ownedCharacterId || movementTargetNode.characterId === ownedCharacterId
             ? activeCharSpeedFeet
-            : (movementTargetNode.speedFeet ?? 30);
-        const maxMoveFeet = movementTargetNode.dashed ? baseSpeed * 2 : baseSpeed;
+            : 30);
+        const baseSpeed =
+          effectiveSpeedFeet(movementTargetNode, rawSpeed, activeEffects) *
+          (movementTargetNode.dashed ? 2 : 1);
+        const remainingFeet = Math.max(0, baseSpeed - (movementTargetNode.movementUsedFeet ?? 0));
+        if (remainingFeet <= 0) return null;
         const cx = (originX + span / 2) * CELL_PX;
         const cy = (originY + span / 2) * CELL_PX;
-        const rPx = (maxMoveFeet / gridFeet) * CELL_PX;
+        const rPx = (remainingFeet / gridFeet) * CELL_PX;
         return (
           <g pointerEvents="none">
             <circle

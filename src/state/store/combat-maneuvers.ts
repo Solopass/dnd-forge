@@ -143,13 +143,15 @@ export function useCombatManeuvers(
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) =>
-            c.id === escapee.id ? { ...c, grappledById: undefined } : c
+            c.id === escapee.id
+              ? {
+                  ...c,
+                  grappledById: undefined,
+                  conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+                }
+              : c
           ),
         }));
-        const grappledConds = [...new Set(escapee.conditions.filter((cond) => cond.trim().toLowerCase() === 'grappled'))];
-        for (const cond of grappledConds) {
-          toggleCombatantCondition(escapee.id, cond);
-        }
         const msg = `${escapee.name} is released from ${linkedGrappler.name}'s grapple (grappler is down).`;
         appendLog(msg, 'info');
         core.pushToast(msg, 'info');
@@ -202,7 +204,7 @@ export function useCombatManeuvers(
       appendLog(result.summary, result.escaped ? 'roll' : 'info');
       core.pushToast(result.summary, 'info');
     },
-    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, persistEncounter, appendLog, core, toggleCombatantCondition]
+    [encounterRef, encounter, rawChar.id, rawChar.ruleset, resolvedSheet, persistEncounter, appendLog, core]
   );
 
   const resolveOpportunityAttack = useCallback(

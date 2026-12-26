@@ -2,18 +2,25 @@ import {
   BLOCK_LABELS,
   BLOCK_SIZES,
   CENTER_LABELS,
+  DEFAULT_HERO_ITEMS,
+  HERO_ITEM_IDS,
+  HERO_ITEM_LABELS,
   RAIL_MODES,
   STRIP_MODES,
   availableBlocks,
+  getHeroItems,
   moveBlock,
   moveBlockToSide,
   moveCenter,
+  moveHeroItem,
   setBlockHidden,
   setBlockSize,
   setCenterHidden,
   setCenterSize,
+  setHeroItems,
   setRail,
   setStrip,
+  toggleHeroItem,
 } from '../../engine/column-layout';
 import { BUILTIN_LAYOUT_PRESETS, toggleWidgetVisibility } from '../../engine/layout-engine';
 import { cleanPreset, newPresetId, cleanPresetName, type LayoutPreset } from '../../engine/layout-preset';
@@ -174,6 +181,36 @@ export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset
             ))}
           </ul>
         </div>
+        {kind === 'classic' && (
+          <div className="customize-group" role="group" aria-label="Hero banner items">
+            <div className="customize-group__head">
+              <h3 className="customize-group__title">Hero bar items</h3>
+              <button
+                type="button"
+                className="btn customize-btn"
+                onClick={() => onChange((c) => setHeroItems(c, [...DEFAULT_HERO_ITEMS]))}
+              >
+                Default
+              </button>
+            </div>
+            <ul className="customize-list">
+              {getHeroItems(config).map((id, i, arr) => (
+                <li key={id} className="customize-row">
+                  <span className="customize-row__name">{HERO_ITEM_LABELS[id]}</span>
+                  <button type="button" className="btn customize-btn" disabled={i === 0} aria-label={`Move ${HERO_ITEM_LABELS[id]} left`} onClick={() => onChange((c) => moveHeroItem(c, id, -1))}>↑</button>
+                  <button type="button" className="btn customize-btn" disabled={i === arr.length - 1} aria-label={`Move ${HERO_ITEM_LABELS[id]} right`} onClick={() => onChange((c) => moveHeroItem(c, id, 1))}>↓</button>
+                  <button type="button" className="btn customize-btn" aria-label={`Remove ${HERO_ITEM_LABELS[id]} from hero bar`} onClick={() => onChange((c) => toggleHeroItem(c, id))}>Hide</button>
+                </li>
+              ))}
+              {HERO_ITEM_IDS.filter((id) => !getHeroItems(config).includes(id)).map((id) => (
+                <li key={id} className="customize-row customize-row--hidden" data-hidden>
+                  <span className="customize-row__name">{HERO_ITEM_LABELS[id]}</span>
+                  <button type="button" className="btn customize-btn" aria-label={`Add ${HERO_ITEM_LABELS[id]} to hero bar`} onClick={() => onChange((c) => toggleHeroItem(c, id))}>Show</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </section>
   );

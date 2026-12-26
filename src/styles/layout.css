@@ -170,13 +170,14 @@
   gap: 10px;
   padding: 8px 16px;
   background: linear-gradient(90deg, var(--bg-surface) 0%, var(--bg-elevated) 100%);
-  border-bottom: 2px solid var(--accent-brand);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .beyond-hero-identity {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
 }
 
 .beyond-crest {
@@ -189,7 +190,8 @@
   font-size: 13px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--accent-gold);
+  border: 1px solid color-mix(in oklab, var(--accent-gold) 70%, transparent);
+  flex-shrink: 0;
 }
 
 .beyond-ability-bar {
@@ -197,17 +199,18 @@
   flex-wrap: wrap;
   align-items: stretch;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 14px;
+  gap: 0;
+  padding: 6px 14px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 .beyond-ability-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(74px, 1fr));
-  gap: 6px;
-  flex: 1 1 480px;
+  grid-template-columns: repeat(6, minmax(84px, 1fr));
+  gap: 0;
+  flex: 1 1 520px;
+  align-items: stretch;
 }
 
 .beyond-combat-strip {
@@ -215,6 +218,9 @@
   flex-wrap: wrap;
   align-items: stretch;
   gap: 6px;
+  padding-left: 12px;
+  margin-left: 10px;
+  border-left: 1px solid var(--border-subtle);
 }
 
 .beyond-stat-box {
@@ -223,15 +229,22 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 6px 10px;
-  min-width: 68px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  padding: 5px 10px;
+  min-width: 64px;
+  background: color-mix(in oklab, var(--bg-elevated) 70%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border-subtle) 80%, transparent);
   border-radius: var(--radius-md);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.beyond-stat-box.clickable:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-brand);
 }
 
 .beyond-stat-shield {
-  border-color: var(--accent-gold);
+  background: color-mix(in oklab, var(--accent-gold) 10%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--accent-gold) 55%, var(--border-subtle));
 }
 
 @media (max-width: 1080px) {
@@ -1753,6 +1766,12 @@ h1.topbar-brand-badge {
   gap: 5px;
 }
 
+.widget-drag-handle:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
 .widget-resize-handle {
   position: absolute;
   inset-block: 8px;
@@ -1859,8 +1878,14 @@ h1.topbar-brand-badge {
   opacity: 0.75;
 }
 
-.widget-resize-handle-corner:hover {
+.widget-resize-handle-corner:hover,
+.widget-resize-handle-corner:focus-visible {
   opacity: 1;
+}
+
+.widget-resize-handle-corner:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
 }
 
 .widget-resize-hud {
@@ -2233,9 +2258,12 @@ h1.topbar-brand-badge {
 
 /* Layout switch: one select at every width (it replaced the pills), with the Customize button beside it. */
 .topbar-layout-select {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   inline-size: auto;
-  max-inline-size: 200px;
+  max-inline-size: 240px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .topbar-customize.active {
   background: var(--accent-brand);

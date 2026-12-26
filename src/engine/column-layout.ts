@@ -5,6 +5,7 @@ import type {
   ColumnLayoutConfig,
   ColumnLayoutKind,
   ColumnSide,
+  HeroItemId,
   RailMode,
   SheetBlockEntry,
   SheetBlockId,
@@ -17,6 +18,51 @@ export const BLOCK_IDS: readonly SheetBlockId[] = ['hp', 'abilities', 'resources
 export const BLOCK_SIZES: readonly BlockSize[] = ['small', 'normal', 'large'];
 export const STRIP_MODES: readonly StripMode[] = ['slim', 'big', 'hidden'];
 export const RAIL_MODES: readonly RailMode[] = ['full', 'icons'];
+
+export const HERO_ITEM_IDS: readonly HeroItemId[] = [
+  'hp',
+  'ac',
+  'prof',
+  'speed',
+  'passive',
+  'inspiration',
+  'conditions',
+  'concentration',
+  'exhaustion',
+  'xp',
+  'currency',
+  'builder',
+  'attunement',
+  'combatRail',
+];
+
+export const HERO_ITEM_LABELS: Record<HeroItemId, string> = {
+  hp: 'HP',
+  ac: 'AC',
+  prof: 'Proficiency',
+  speed: 'Speed',
+  passive: 'Passive Perception',
+  inspiration: 'Inspiration',
+  conditions: 'Conditions',
+  concentration: 'Concentration',
+  exhaustion: 'Exhaustion',
+  xp: 'XP',
+  currency: 'Gold',
+  builder: 'Build / Stats',
+  attunement: 'Attuned',
+  combatRail: 'Combat Rail',
+};
+
+export const DEFAULT_HERO_ITEMS: readonly HeroItemId[] = [
+  'hp',
+  'passive',
+  'inspiration',
+  'concentration',
+  'conditions',
+  'builder',
+  'attunement',
+  'combatRail',
+];
 
 export const BLOCK_LABELS: Record<SheetBlockId, string> = {
   hp: 'Health, rests & conditions',
@@ -52,6 +98,46 @@ export function clampWidth(side: ColumnSide, value: unknown): number | null {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
+export function normalizeHeroItems(input: unknown): HeroItemId[] {
+  if (!Array.isArray(input)) return [...DEFAULT_HERO_ITEMS];
+  const seen = new Set<HeroItemId>();
+  const out: HeroItemId[] = [];
+  for (const raw of input.slice(0, 40)) {
+    if (typeof raw !== 'string') continue;
+    if ((HERO_ITEM_IDS as readonly string[]).includes(raw) && !seen.has(raw as HeroItemId)) {
+      seen.add(raw as HeroItemId);
+      out.push(raw as HeroItemId);
+    }
+  }
+  return out;
+}
+
+export function getHeroItems(cfg: ColumnLayoutConfig): HeroItemId[] {
+  return cfg.heroItems ? normalizeHeroItems(cfg.heroItems) : [...DEFAULT_HERO_ITEMS];
+}
+
+export function setHeroItems(cfg: ColumnLayoutConfig, items: HeroItemId[]): ColumnLayoutConfig {
+  return { ...cfg, heroItems: normalizeHeroItems(items) };
+}
+
+export function toggleHeroItem(cfg: ColumnLayoutConfig, id: HeroItemId): ColumnLayoutConfig {
+  const current = getHeroItems(cfg);
+  const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+  return { ...cfg, heroItems: next };
+}
+
+export function moveHeroItem(cfg: ColumnLayoutConfig, id: HeroItemId, dir: -1 | 1): ColumnLayoutConfig {
+  const current = getHeroItems(cfg);
+  const idx = current.indexOf(id);
+  const j = idx + dir;
+  if (idx < 0 || j < 0 || j >= current.length) return cfg;
+  const next = current.slice();
+  const tmp = next[idx]!;
+  next[idx] = next[j]!;
+  next[j] = tmp;
+  return { ...cfg, heroItems: next };
+}
+
 export function defaultColumnLayout(kind: ColumnLayoutKind): ColumnLayoutConfig {
   return {
     v: 1,
@@ -60,6 +146,7 @@ export function defaultColumnLayout(kind: ColumnLayoutKind): ColumnLayoutConfig 
     blocks: BLOCK_IDS.map((id) => ({ id, side: 'left', hidden: false, size: 'normal' })),
     center: CENTER_IDS[kind].map((id) => ({ id, hidden: false, size: 'normal' })),
     strip: 'slim',
+    ...(kind === 'classic' ? { heroItems: [...DEFAULT_HERO_ITEMS] } : {}),
     rail: 'full',
   };
 }
@@ -110,6 +197,7 @@ export function normalizeColumnLayout(kind: ColumnLayoutKind, input: unknown): C
     blocks,
     center,
     strip: kind === 'classic' ? oneOf(STRIP_MODES, input.strip, 'slim') : 'slim',
+    ...(kind === 'classic' ? { heroItems: normalizeHeroItems(input.heroItems) } : {}),
     rail: kind === 'unified' ? oneOf(RAIL_MODES, input.rail, 'full') : 'full',
   };
   return ensureVisible(kind, cfg);

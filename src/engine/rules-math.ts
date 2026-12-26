@@ -1,459 +1,56 @@
-import { attackRangeOf } from './weapon-data';
-import { affectsOfItem, inflictsOfItem } from './save-conditions';
 import { rollConditionsOf } from './conditions';
-import { isAutoHitItem } from './auto-hit';
-import { isHealingBlocked } from './curses-and-diseases';
-import { formulaParts, type FormulaTokenInfo } from './formula-parts';
-import {
-  AbilityKey,
-  ActionEconomy,
-  OverridableStat,
-  Ruleset,
-  SkillKey,
-  StatModifier,
-} from '../types/core';
+import { AbilityKey, OverridableStat, SkillKey } from '../types/core';
 import { displayItemName } from './magic-variants';
 import type { StatBreakdown } from '../types/breakdown';
 import { startBreakdown, toOverridable, type PartInput } from './stat-breakdown';
-import { FORMULA_TOKENS, type FormulaToken } from './content-vocabulary';
-import { guessRangedWeapon } from './weapon-data';
 import { srdSpellClassesFor } from './srd-spell-class-lookup';
 import { spellEffectOf } from './spell-effects';
 import type { HouseRulesConfig } from './ruleset-config';
-import { isProficientWithWeapon } from './weapon-proficiency';
 import { proficiencySourceFor } from './proficiency-ledger';
 import { computeSpellLimits, explainPreparedLimit } from './spell-limits';
 import { carryLevelLabel, computeCarryLoad, sizeCapacityMultiplier } from './encumbrance';
 import { explainFixedMaxHp } from './max-hp';
-import { itemSourceText } from './item-sources';
+import { CompendiumEntity } from '../types/compendium';
+import { RawCharacterState, ResolvedCharacterSheet } from '../types/character';
 import {
-  AcFormulaRule,
-  Activity,
-  CompendiumEntity,
-} from '../types/compendium';
-import {
-  ClassLevel,
-  RawCharacterState,
-  ResolvedActivity,
-  ResolvedCharacterSheet,
-  ResourcePool,
-} from '../types/character';
+  ALL_ABILITIES,
+  CONDITION_RULE_NOTES,
+  SKILL_ABILITY_MAP,
+  acFormulaBlocker,
+  buildOverridable,
+  computeAbilityModifier,
+  computeEffectiveCasterLevel,
+  computeProficiencyBonus,
+  evaluateAcFormula,
+  evaluateSimpleMath,
+  explainCasterLevel,
+  isEntityActive,
+  modifierConditionMet,
+  resolveFormulaVariables,
+} from './rules-math-helpers';
+import { resolveCharacterActions } from './rules-math-actions';
 
-export const SKILL_ABILITY_MAP: Record<SkillKey, AbilityKey> = {
-  acrobatics: 'dex',
-  animal_handling: 'wis',
-  arcana: 'int',
-  athletics: 'str',
-  deception: 'cha',
-  history: 'int',
-  insight: 'wis',
-  intimidation: 'cha',
-  investigation: 'int',
-  medicine: 'wis',
-  nature: 'int',
-  perception: 'wis',
-  performance: 'cha',
-  persuasion: 'cha',
-  religion: 'int',
-  sleight_of_hand: 'dex',
-  stealth: 'dex',
-  survival: 'wis',
-};
-
-const ALL_ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-
-const MULTICLASS_SLOT_TABLE: Record<number, number[]> = {
-  0: [],
-  1: [2],
-  2: [3],
-  3: [4, 2],
-  4: [4, 3],
-  5: [4, 3, 2],
-  6: [4, 3, 3],
-  7: [4, 3, 3, 1],
-  8: [4, 3, 3, 2],
-  9: [4, 3, 3, 3, 1],
-  10: [4, 3, 3, 3, 2],
-  11: [4, 3, 3, 3, 2, 1],
-  12: [4, 3, 3, 3, 2, 1],
-  13: [4, 3, 3, 3, 2, 1, 1],
-  14: [4, 3, 3, 3, 2, 1, 1],
-  15: [4, 3, 3, 3, 2, 1, 1, 1],
-  16: [4, 3, 3, 3, 2, 1, 1, 1],
-  17: [4, 3, 3, 3, 2, 1, 1, 1, 1],
-  18: [4, 3, 3, 3, 3, 1, 1, 1, 1],
-  19: [4, 3, 3, 3, 3, 2, 1, 1, 1],
-  20: [4, 3, 3, 3, 3, 2, 2, 1, 1],
-};
-
-export function createBlankCharacter(id: string, name: string): RawCharacterState {
-  return {
-    id,
-    name,
-    ruleset: '2014',
-    species: 'Human',
-    background: 'Adventurer',
-    classes: [{ className: 'Fighter', level: 1, hitDie: 10, casterProgression: 'none' }],
-    baseAbilities: { str: 15, dex: 14, con: 14, int: 10, wis: 12, cha: 8 },
-    bonusAbilities: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
-    saveProficiencies: ['str', 'con'],
-    skillProficiencies: {
-      acrobatics: 0, animal_handling: 0, arcana: 0, athletics: 1, deception: 0,
-      history: 0, insight: 0, intimidation: 0, investigation: 0, medicine: 0,
-      nature: 0, perception: 1, performance: 0, persuasion: 0, religion: 0,
-      sleight_of_hand: 0, stealth: 0, survival: 0,
-    },
-    hp: { current: 12, max: 12, temp: 0 },
-    deathSaves: { successes: 0, failures: 0 },
-    exhaustion: 0,
-    inspiration: false,
-    conditions: [],
-    defenses: { resistances: [], immunities: [], vulnerabilities: [] },
-    resources: [
-      {
-        id: 'auto_class_second_wind',
-        name: 'Second Wind',
-        current: 1,
-        max: 1,
-        recovery: 'short_rest',
-        isAutoClassPool: true,
-      },
-    ],
-    items: [],
-    overrides: {},
-  };
-}
-
-/**
- * Caster level for the shared spell slot table. SRD 5.1: a single Paladin or Ranger has no slots at level 1
- * and half levels round down when multiclassing. SRD 5.2: they cast from level 1 and half levels round up.
- */
-export function explainCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '2014'): PartInput[] {
-  const halfUp = ruleset === '2024';
-  const nonPactClasses = classes.filter((c) => c.casterProgression !== 'pact' && c.casterProgression !== 'none');
-  const single = nonPactClasses.length === 1;
-  const parts: PartInput[] = [];
-  for (const cls of nonPactClasses) {
-    let value = 0;
-    let how = '';
-    if (cls.casterProgression === 'full') {
-      value = cls.level;
-      how = 'full caster: its level';
-    } else if (cls.casterProgression === 'half_up') {
-      value = Math.ceil(cls.level / 2);
-      how = 'half caster: half its level, rounded up';
-    } else if (cls.casterProgression === 'half') {
-      if (single) value = cls.level >= 2 || halfUp ? Math.ceil(cls.level / 2) : 0;
-      else value = halfUp ? Math.ceil(cls.level / 2) : Math.floor(cls.level / 2);
-      how = halfUp || single ? 'half caster: half its level, rounded up' : 'half caster: half its level, rounded down';
-    } else if (cls.casterProgression === 'third') {
-      value = single ? (cls.level >= 3 ? Math.ceil(cls.level / 3) : 0) : Math.floor(cls.level / 3);
-      how = 'third caster: a third of its level';
-    }
-    parts.push({ kind: 'add', label: `${cls.className} ${cls.level}`, value, detail: how, source: { kind: 'class', name: cls.className } });
-  }
-  return parts;
-}
-
-export function computeEffectiveCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '2014'): number {
-  return Math.min(20, explainCasterLevel(classes, ruleset).reduce((n, p) => n + p.value, 0));
-}
-
-/**
- * What is left of a pool when its maximum changes: uses already spent stay spent, and uses gained
- * (a new level's hit die or spell slot) are usable at once instead of after the next long rest.
- */
-export function carriedCurrent(prev: { current: number; max: number }, newMax: number): number {
-  return Math.max(0, Math.min(newMax, prev.current + Math.max(0, newMax - prev.max)));
-}
-
-export function syncSpellSlotPools(classes: ClassLevel[], existingPools: ResourcePool[], ruleset: Ruleset = '2014'): ResourcePool[] {
-  const casterLevel = computeEffectiveCasterLevel(classes, ruleset);
-  const slotCounts = MULTICLASS_SLOT_TABLE[casterLevel] ?? [];
-  const preservedCustom = existingPools.filter((p) => !p.isAutoSpellSlot);
-  const previousSlotMap = new Map(
-    existingPools.filter((p) => p.isAutoSpellSlot).map((p) => [p.id, p])
-  );
-
-  const generatedSlots: ResourcePool[] = slotCounts.map((maxCount, idx) => {
-    const level = idx + 1;
-    const id = `spell_slot_${level}`;
-    const prev = previousSlotMap.get(id);
-    const ordinal = level === 1 ? '1st' : level === 2 ? '2nd' : level === 3 ? '3rd' : `${level}th`;
-    return {
-      id,
-      name: `${ordinal}-Level Slots`,
-      current: prev ? carriedCurrent(prev, maxCount) : maxCount,
-      max: maxCount,
-      recovery: 'long_rest',
-      isAutoSpellSlot: true,
-      maxSource: `Caster level ${casterLevel} (slot table)`,
-    };
-  });
-
-  const pactLevel = classes
-    .filter((c) => c.casterProgression === 'pact')
-    .reduce((sum, c) => sum + c.level, 0);
-
-  if (pactLevel > 0) {
-    const pactCount = pactLevel >= 17 ? 4 : pactLevel >= 11 ? 3 : pactLevel >= 2 ? 2 : 1;
-    const pactSlotRank = Math.min(5, Math.ceil(pactLevel / 2));
-    const prevPact =
-      previousSlotMap.get('pact_slot') ??
-      previousSlotMap.get('pact_magic') ??
-      previousSlotMap.get('auto_class_pact_magic');
-    generatedSlots.push({
-      id: 'pact_slot',
-      name: `Pact Slots (Lvl ${pactSlotRank})`,
-      current: prevPact ? carriedCurrent(prevPact, pactCount) : pactCount,
-      max: pactCount,
-      recovery: 'short_rest',
-      isAutoSpellSlot: true,
-    });
-  }
-
-  return [...generatedSlots, ...preservedCustom];
-}
-
-export function isPactMagicPoolId(id: string): boolean {
-  return id === 'pact_slot' || id === 'pact_magic' || id === 'auto_class_pact_magic';
-}
-
-export function resolveResourcePoolForCost(
-  resources: ResourcePool[],
-  classes: ClassLevel[],
-  requestedPoolId: string,
-  amount: number
-): { poolId: string; note?: string } | { error: string } {
-  const spellMatch = requestedPoolId.match(/^spell_slot_(\d+)$/);
-  if (spellMatch && spellMatch[1]) {
-    const levelNeeded = Number.parseInt(spellMatch[1], 10);
-    const exact = resources.find((r) => r.id === requestedPoolId);
-    if (exact && exact.current >= amount) {
-      return { poolId: exact.id };
-    }
-
-    const pactLevel = classes
-      .filter((c) => c.casterProgression === 'pact')
-      .reduce((sum, c) => sum + c.level, 0);
-    const pactSlotRank = pactLevel > 0 ? Math.min(5, Math.ceil(pactLevel / 2)) : 0;
-    const pactPool = resources.find((r) => isPactMagicPoolId(r.id));
-    if (pactPool && pactSlotRank >= levelNeeded && pactPool.current >= amount) {
-      return { poolId: pactPool.id, note: `via Pact Slot Lvl ${pactSlotRank}` };
-    }
-
-    for (let lvl = levelNeeded + 1; lvl <= 9; lvl++) {
-      const upcast = resources.find((r) => r.id === `spell_slot_${lvl}`);
-      if (upcast && upcast.current >= amount) {
-        return { poolId: upcast.id, note: `upcast with Level ${lvl} slot` };
-      }
-    }
-
-    return { error: `No Level ${levelNeeded}+ spell slot or Pact Slot remaining.` };
-  }
-
-  const pool = resources.find((r) => r.id === requestedPoolId);
-  if (pool && pool.current < amount) {
-    return { error: `Insufficient ${pool.name}.` };
-  }
-  return { poolId: requestedPoolId };
-}
-
-export function applyRestRecovery(
-  raw: RawCharacterState,
-  restType: 'short_rest' | 'long_rest'
-): RawCharacterState {
-  const healingBlocked = isHealingBlocked(raw.conditions);
-  const nextHp =
-    restType === 'long_rest'
-      ? healingBlocked
-        ? { ...raw.hp }
-        : { current: raw.hp.max, max: raw.hp.max, temp: raw.hp.temp }
-      : raw.hp;
-
-  const nextExhaustion =
-    restType === 'long_rest' && raw.exhaustion > 0
-      ? raw.exhaustion - 1
-      : raw.exhaustion;
-
-  const nextResources = raw.resources.map((pool) => {
-    const recovers =
-      pool.recovery === 'short_rest' ||
-      (restType === 'long_rest' && (pool.recovery === 'long_rest' || pool.recovery === 'dawn'));
-    return recovers ? { ...pool, current: pool.max } : pool;
-  });
-
-  // No SRD spell with a sheet effect lasts past a long rest (Mage Armor: 8 hours).
-  const nextItems =
-    restType === 'long_rest' && raw.items.some((i) => i.effectActive)
-      ? raw.items.map((i) => (i.effectActive ? { ...i, effectActive: false } : i))
-      : raw.items;
-
-  return {
-    ...raw,
-    items: nextItems,
-    hp: nextHp,
-    deathSaves: { successes: 0, failures: 0 },
-    exhaustion: nextExhaustion,
-    resources: nextResources,
-  };
-}
-
-export function computeAbilityModifier(score: number): number {
-  return Math.floor((score - 10) / 2);
-}
-
-export function computeProficiencyBonus(totalLevel: number): number {
-  if (totalLevel < 1) return 2;
-  return Math.floor((totalLevel - 1) / 4) + 2;
-}
-
-function buildOverridable(
-  base: number,
-  modifiers: StatModifier[],
-  override: number | null | undefined
-): OverridableStat<number> {
-  const modSum = modifiers.reduce((sum, m) => sum + m.value, 0);
-  const computed = base + modSum;
-  const resolvedOverride = override ?? null;
-  return {
-    base,
-    modifiers,
-    override: resolvedOverride,
-    final: resolvedOverride !== null ? resolvedOverride : computed,
-  };
-}
-
-function evaluateAcFormula(
-  rule: AcFormulaRule,
-  abilityMods: Record<AbilityKey, number>
-): number {
-  const rawDex = abilityMods.dex;
-  const cappedDex =
-    rule.dexCap === null ? rawDex : Math.min(rawDex, rule.dexCap);
-  const extraMod = rule.extraAbility ? abilityMods[rule.extraAbility] : 0;
-  return rule.base + cappedDex + extraMod;
-}
-
-export function isEntityActive(item: CompendiumEntity): boolean {
-  if (item.category === 'armor' || item.category === 'shield' || item.category === 'weapon') {
-    return Boolean(item.equipped);
-  }
-  if (item.category === 'spell' && (item.spellLevel ?? 0) > 0) {
-    if (!item.alwaysPrepared && item.prepared === false) {
-      return false;
-    }
-  }
-  if (item.requiresAttunement && !item.attuned) {
-    return false;
-  }
-  return item.equipped !== false;
-}
-
-/** What the character wears right now: the facts the modifier and AC-formula conditions ask about. */
-export interface WornContext {
-  wearingArmor: boolean;
-  wearingShield: boolean;
-}
-
-export function wornContextOf(items: readonly CompendiumEntity[]): WornContext {
-  const active = items.filter(isEntityActive);
-  return {
-    wearingArmor: active.some((i) => i.category === 'armor'),
-    wearingShield: active.some((i) => i.category === 'shield'),
-  };
-}
-
-/** Whether a modifier's `condition` holds. The resolver and `itemInactiveReasons` both ask this. */
-export function modifierConditionMet(condition: string | undefined, worn: WornContext): boolean {
-  if (condition === 'wearing_armor') return worn.wearingArmor;
-  if (condition === 'unarmored_no_shield') return !worn.wearingArmor && !worn.wearingShield;
-  return true;
-}
-
-/** What blocks an AC formula, if anything: "armor" (it needs you unarmored) or "shield". Shared with the resolver. */
-export function acFormulaBlocker(
-  item: Pick<CompendiumEntity, 'id' | 'acFormula'>,
-  worn: WornContext
-): 'armor' | 'shield' | null {
-  if (!item.acFormula) return null;
-  if (item.acFormula.requiresUnarmored && worn.wearingArmor) return 'armor';
-  // Monk Unarmored Defense: older sheets carry the feature without the flag, so the id counts too.
-  if ((item.acFormula.requiresNoShield || item.id === 'feat-unarmored-monk') && worn.wearingShield) return 'shield';
-  return null;
-}
-
-export function computeCantripDiceTier(totalLevel: number): number {
-  if (totalLevel >= 17) return 4;
-  if (totalLevel >= 11) return 3;
-  if (totalLevel >= 5) return 2;
-  return 1;
-}
-
-export function resolveFormulaVariables(
-  formula: string,
-  abilityMods: Record<AbilityKey, number>,
-  profBonus: number,
-  attackAbility?: AbilityKey,
-  castingMod = 0,
-  totalLevel = 1,
-  spellOverrides?: { saveDc?: number; attackBonus?: number }
-): string {
-  const modVal = attackAbility ? abilityMods[attackAbility] : 0;
-  const cantripDice = computeCantripDiceTier(totalLevel);
-  const spellAttackBonus = spellOverrides?.attackBonus ?? profBonus + castingMod;
-  const spellSaveDc = spellOverrides?.saveDc ?? 8 + profBonus + castingMod;
-  const values: Record<FormulaToken, number> = {
-    '@spell_dc': spellSaveDc,
-    '@spell_atk': spellAttackBonus,
-    '@prof': profBonus,
-    '@mod': modVal,
-    '@spell': castingMod,
-    '@lvl': totalLevel,
-    '@cantrip': cantripDice,
-    '@str': abilityMods.str,
-    '@dex': abilityMods.dex,
-    '@con': abilityMods.con,
-    '@int': abilityMods.int,
-    '@wis': abilityMods.wis,
-    '@cha': abilityMods.cha,
-  };
-  // FORMULA_TOKENS keeps longer tokens before the ones they start with (@spell_dc before @spell).
-  return FORMULA_TOKENS.reduce(
-    (text, token) => text.replace(new RegExp(`(?<!\\{)${token}`, 'gi'), String(values[token])),
-    formula
-  );
-}
-
-function evaluateSimpleMath(expr: string): number {
-  const normalized = expr
-    .replace(/\s+/g, '')
-    .replace(/--/g, '+')
-    .replace(/\+-|-\+/g, '-');
-  const tokens = normalized.match(/[+-]?\d+/g);
-  if (!tokens) return 0;
-  return tokens.reduce((sum, tok) => sum + Number.parseInt(tok, 10), 0);
-}
-
-export function appendFlatBonus(formula: string, bonus: number): string {
-  if (bonus === 0) return formula;
-  const clean = formula
-    .replace(/\s+/g, ' ')
-    .replace(/\+\s*-/g, '- ')
-    .replace(/-\s*\+/g, '- ')
-    .replace(/-\s*-/g, '+ ')
-    .trim();
-  const tail = /([+-])\s*(\d+)\s*$/.exec(clean);
-  if (tail) {
-    const current = (tail[1] === '-' ? -1 : 1) * Number.parseInt(tail[2] ?? '0', 10);
-    const next = current + bonus;
-    const head = clean.slice(0, tail.index).trim();
-    if (next === 0) return head;
-    // always "head + n" with spaces, so "1d8+3" never turns into "1d8+ 4"
-    return `${head} ${next > 0 ? `+ ${next}` : `- ${Math.abs(next)}`}`.trim();
-  }
-  return `${clean} ${bonus > 0 ? `+ ${bonus}` : `- ${Math.abs(bonus)}`}`;
-}
+export {
+  SKILL_ABILITY_MAP,
+  createBlankCharacter,
+  explainCasterLevel,
+  computeEffectiveCasterLevel,
+  carriedCurrent,
+  syncSpellSlotPools,
+  isPactMagicPoolId,
+  resolveResourcePoolForCost,
+  applyRestRecovery,
+  computeAbilityModifier,
+  computeProficiencyBonus,
+  isEntityActive,
+  type WornContext,
+  wornContextOf,
+  modifierConditionMet,
+  acFormulaBlocker,
+  computeCantripDiceTier,
+  resolveFormulaVariables,
+  appendFlatBonus,
+} from './rules-math-helpers';
 
 export function computeCharacterSheet(
   raw: RawCharacterState,
@@ -853,255 +450,24 @@ export function computeCharacterSheet(
   };
   const effectiveLevel = Math.max(1, totalLevel);
 
-  const actionsByEconomy: Record<ActionEconomy, ResolvedActivity[]> = {
-    action: [],
-    bonus_action: [],
-    reaction: [],
-    free: [],
-    special: [],
-  };
-
-  const isRangedWeaponItem = (item: CompendiumEntity, act: Activity): boolean => {
-    if (item.weapon) return item.weapon.ranged;
-    return guessRangedWeapon(item.name, `${act.description ?? ''} ${item.entries.join(' ')}`);
-  };
-
-  const isTwoHandedWeapon = (item: CompendiumEntity, act: Activity): boolean => {
-    if (item.weapon) return item.weapon.properties.includes('two-handed');
-    const text = `${act.description ?? ''} ${item.entries.join(' ')}`.toLowerCase();
-    return text.includes('two-handed');
-  };
-
-  for (const item of activeItems) {
-    const itemCastingMod = castingModForItem(item);
-    for (const act of item.activities) {
-      const isWeaponAttack = item.category === 'weapon' && act.type === 'attack';
-      const isRanged = isRangedWeaponItem(item, act);
-      const isMeleeOneHanded = isWeaponAttack && !isRanged && !isTwoHandedWeapon(item, act);
-      // Finesse: the better of STR and DEX, and the activity records which one it used.
-      const usesFinesse = isWeaponAttack && Boolean(item.weapon?.properties.includes('finesse'));
-      const attackAbility: AbilityKey | undefined = usesFinesse
-        ? abilityModifiers.dex > abilityModifiers.str
-          ? 'dex'
-          : abilityModifiers.str > abilityModifiers.dex
-          ? 'str'
-          : act.attackAbility === 'str' || act.attackAbility === 'dex'
-          ? act.attackAbility
-          : 'str'
-        : act.attackAbility;
-
-      // No proficiency bonus on attacks with a weapon the character is not proficient with.
-      const notProficient = isWeaponAttack && !isProficientWithWeapon(raw, item);
-      const baseAttack = act.attackBonusFormula
-        ? evaluateSimpleMath(
-            resolveFormulaVariables(
-              act.attackBonusFormula,
-              abilityModifiers,
-              notProficient ? 0 : profStat.final,
-              attackAbility,
-              itemCastingMod,
-              effectiveLevel,
-              {
-                saveDc: raw.overrides.spellSaveDc ?? undefined,
-                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
-              }
-            )
-          )
-        : null;
-      const magicWeaponBonus = isWeaponAttack ? item.magicBonus ?? 0 : 0;
-      const weaponAttackBonus = isWeaponAttack
-        ? attackAllBonus + (isRanged ? attackRangedBonus : 0) + magicWeaponBonus
-        : item.category === 'spell' && act.type === 'attack'
-        ? spellAttackItemBonus
-        : 0;
-      const resolvedAttack =
-        baseAttack !== null ? baseAttack + weaponAttackBonus + exhaustion2024Penalty : null;
-      const termResolver = (prof: number) => (term: string): string =>
-        resolveFormulaVariables(term, abilityModifiers, prof, attackAbility, itemCastingMod, effectiveLevel, {
-          saveDc: raw.overrides.spellSaveDc ?? undefined,
-          attackBonus: raw.overrides.spellAttackBonus ?? undefined,
-        });
-      const casterLabel = item.castingAbility ? item.castingAbility.toUpperCase() : primaryCastingAbility ? primaryCastingAbility.toUpperCase() : 'Spellcasting ability';
-      const describeToken = (token: FormulaToken): FormulaTokenInfo | undefined => {
-        if (token === '@prof') return { label: 'Proficiency bonus' };
-        if (token === '@mod') return attackAbility ? { label: attackAbility.toUpperCase() } : undefined;
-        if (token === '@spell') return { label: casterLabel, detail: 'spellcasting ability' };
-        if (token === '@lvl') return { label: 'Level' };
-        if (token === '@spell_dc') return { label: 'Spell save DC' };
-        if (token === '@spell_atk') return { label: 'Spell attack bonus' };
-        if (token === '@cantrip') return { label: 'Cantrip dice' };
-        return { label: token.slice(1).toUpperCase() };
-      };
-      const fromFormula = (title: string, formula: string, prof: number, expected: number): StatBreakdown => {
-        const parts = formulaParts(formula, termResolver(prof), evaluateSimpleMath, describeToken);
-        const sum = parts.reduce((n, p) => n + (p.applied ?? p.value), 0);
-        if (sum !== expected) parts.push({ kind: 'base', label: 'Other', value: expected - sum });
-        if (notProficient) for (const p of parts) if (p.label === 'Proficiency bonus') Object.assign(p, { applied: 0, ignored: 'Not proficient with this weapon' });
-        return startBreakdown(title, parts).finish();
-      };
-      const attackBreakdown: StatBreakdown | undefined =
-        act.attackBonusFormula && baseAttack !== null
-          ? (() => {
-              const base = fromFormula('Attack bonus', act.attackBonusFormula, notProficient ? 0 : profStat.final, baseAttack);
-              const b = startBreakdown('Attack bonus', base.parts.map((p) => ({ ...p })));
-              const extra = isWeaponAttack ? attackAllBonus + (isRanged ? attackRangedBonus : 0) : 0;
-              if (extra !== 0) b.add({ kind: 'add', label: 'Items & features', value: extra, source: { kind: 'item', name: 'Items & features' } });
-              if (magicWeaponBonus !== 0) b.add({ kind: 'add', label: 'Magic bonus', value: magicWeaponBonus, source: { kind: 'item', name: displayItemName(item), itemId: item.id } });
-              if (!isWeaponAttack && item.category === 'spell' && act.type === 'attack' && spellAttackItemBonus !== 0) b.add({ kind: 'add', label: 'Spell attack items', value: spellAttackItemBonus, source: { kind: 'item', name: 'Items & features' } });
-              if (exhaustion2024Penalty !== 0) b.add(exhaustionPart());
-              return b.finish();
-            })()
-          : undefined;
-
-      const baseDc = act.saveDcFormula
-        ? evaluateSimpleMath(
-            resolveFormulaVariables(
-              act.saveDcFormula,
-              abilityModifiers,
-              profStat.final,
-              attackAbility,
-              itemCastingMod,
-              effectiveLevel,
-              {
-                saveDc: raw.overrides.spellSaveDc ?? undefined,
-                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
-              }
-            )
-          )
-        : null;
-      const resolvedDc =
-        baseDc !== null
-          ? baseDc + exhaustion2024Penalty + (item.category === 'spell' ? spellDcItemBonus : 0)
-          : null;
-      const saveDcBreakdown: StatBreakdown | undefined =
-        act.saveDcFormula && baseDc !== null
-          ? (() => {
-              const base = fromFormula('Save DC', act.saveDcFormula, profStat.final, baseDc);
-              const b = startBreakdown('Save DC', base.parts.map((p) => ({ ...p })));
-              if (item.category === 'spell' && spellDcItemBonus !== 0) b.add({ kind: 'add', label: 'Spell DC items', value: spellDcItemBonus, source: { kind: 'item', name: 'Items & features' } });
-              if (exhaustion2024Penalty !== 0) b.add(exhaustionPart());
-              return b.finish();
-            })()
-          : undefined;
-
-      const rawResolvedDamage = act.damageFormula
-        ? resolveFormulaVariables(
-            act.damageFormula,
-            abilityModifiers,
-            profStat.final,
-            attackAbility,
-            itemCastingMod,
-            effectiveLevel
-          )
-        : null;
-      const meleeDamage =
-        rawResolvedDamage && isMeleeOneHanded && damageMeleeBonus !== 0
-          ? appendFlatBonus(rawResolvedDamage, damageMeleeBonus)
-          : rawResolvedDamage;
-      const resolvedDamage =
-        meleeDamage && magicWeaponBonus !== 0 ? appendFlatBonus(meleeDamage, magicWeaponBonus) : meleeDamage;
-      // damage: the dice are listed, the flat part is broken down (its total is the flat number in `computedDamage`)
-      const damageBreakdown: StatBreakdown | undefined =
-        act.damageFormula && resolvedDamage
-          ? (() => {
-              const parts = formulaParts(act.damageFormula, termResolver(profStat.final), evaluateSimpleMath, describeToken);
-              const b = startBreakdown('Damage', parts);
-              if (rawResolvedDamage && isMeleeOneHanded && damageMeleeBonus !== 0) b.add({ kind: 'add', label: 'Items & features', value: damageMeleeBonus, source: { kind: 'item', name: 'Items & features' } });
-              if (magicWeaponBonus !== 0) b.add({ kind: 'add', label: 'Magic bonus', value: magicWeaponBonus, source: { kind: 'item', name: displayItemName(item), itemId: item.id } });
-              return { ...b.finish(), note: resolvedDamage };
-            })()
-          : undefined;
-
-      const resolvedDescription = act.description
-        ? resolveFormulaVariables(
-            act.description,
-            abilityModifiers,
-            profStat.final,
-            attackAbility,
-            itemCastingMod,
-            effectiveLevel
-          )
-        : undefined;
-      const versatileNote =
-        isWeaponAttack && item.weapon?.versatileDamage
-          ? `Versatile (two hands): ${item.weapon.versatileDamage}`
-          : undefined;
-      const resolvedDescriptionWithVersatile = versatileNote
-        ? [resolvedDescription, versatileNote].filter(Boolean).join(' ')
-        : resolvedDescription;
-
-      const spellMeta =
-        item.category === 'spell' &&
-        (item.castingTime || item.range || item.components || item.duration)
-          ? {
-              castingTime: item.castingTime,
-              range: item.range,
-              components: item.components,
-              duration: item.duration,
-            }
-          : undefined;
-
-      const isHealingPotion =
-        item.name.toLowerCase().includes('potion of') && item.name.toLowerCase().includes('healing');
-      const inferredSpellEconomy: ActionEconomy =
-        item.category === 'spell' && act.actionEconomy === 'action' && item.castingTime
-          ? item.castingTime.toLowerCase().includes('bonus')
-            ? 'bonus_action'
-            : item.castingTime.toLowerCase().includes('reaction')
-              ? 'reaction'
-              : 'action'
-          : act.actionEconomy;
-      const targetEconomy: ActionEconomy =
-        isHealingPotion && effectivePotionAction ? effectivePotionAction : inferredSpellEconomy;
-
-      actionsByEconomy[targetEconomy].push({
-        ...act,
-        ...(attackAbility ? { attackAbility } : {}),
-        ...(item.weapon && isWeaponAttack ? { weaponRanged: item.weapon.ranged, weaponProperties: [...item.weapon.properties] } : {}),
-        ...(notProficient ? { notProficient: true } : {}),
-        ...(act.autoHit === undefined && act.damageFormula && isAutoHitItem(item) ? { autoHit: true } : {}),
-        ...(item.weapon?.versatileDamage && isWeaponAttack ? { versatileDamage: item.weapon.versatileDamage } : {}),
-        actionEconomy: targetEconomy,
-        ...(attackRangeOf(item) ? { attackRange: attackRangeOf(item) } : {}),
-        ...(inflictsOfItem(item, act) ? { inflicts: inflictsOfItem(item, act)! } : {}),
-        ...(affectsOfItem(item, act) ? { affects: affectsOfItem(item, act)! } : {}),
-        parentItemId: item.id,
-        parentItemName: displayItemName(item),
-        ...(itemSourceText(item, raw.items, raw.itemSources) ? { sourceNote: itemSourceText(item, raw.items, raw.itemSources) } : {}),
-        ...(item.freeCast ? { freeCastPoolId: item.freeCast.poolId } : {}),
-        weaponMastery: effectiveWeaponMastery === 'enabled' ? item.weaponMastery : undefined,
-        concentration: Boolean(item.concentration),
-        ritual: Boolean(item.ritual),
-        spellLevel: item.category === 'spell' ? item.spellLevel : undefined,
-        spellMeta,
-        computedAttackBonus: resolvedAttack,
-        computedSaveDc: resolvedDc,
-        computedDamage: resolvedDamage,
-        ...(attackBreakdown || saveDcBreakdown || damageBreakdown
-          ? { breakdowns: { ...(attackBreakdown ? { attack: attackBreakdown } : {}), ...(saveDcBreakdown ? { saveDc: saveDcBreakdown } : {}), ...(damageBreakdown ? { damage: damageBreakdown } : {}) } }
-          : {}),
-        resolvedDescription: resolvedDescriptionWithVersatile,
-      });
-    }
-  }
-
-  if (raw.wildShapeForm) {
-    const beast = raw.wildShapeForm;
-    const wildActions: ResolvedActivity[] = beast.attacks.map((atk) => ({
-      ...atk,
-      parentItemId: 'wild-shape',
-      parentItemName: beast.name,
-      concentration: false,
-      ritual: false,
-      computedAttackBonus: atk.attackBonusFormula
-        ? evaluateSimpleMath(atk.attackBonusFormula.replace(/^\+/, ''))
-        : null,
-      computedSaveDc: atk.saveDcFormula ? evaluateSimpleMath(atk.saveDcFormula) : null,
-      computedDamage: atk.damageFormula ?? null,
-      resolvedDescription: atk.description,
-    }));
-    actionsByEconomy.action = [...wildActions, ...actionsByEconomy.action];
-  }
+  const actionsByEconomy = resolveCharacterActions({
+    raw,
+    activeItems,
+    abilityModifiers,
+    profFinal: profStat.final,
+    effectiveLevel,
+    primaryCastingAbility,
+    castingModForItem,
+    attackAllBonus,
+    attackRangedBonus,
+    damageMeleeBonus,
+    spellAttackItemBonus,
+    spellDcItemBonus,
+    exhaustion2024Penalty,
+    exhaustionPart,
+    effectiveWeaponMastery,
+    effectivePotionAction,
+  });
 
   const baseWalkSpeed = raw.speeds?.walk ?? 30;
   if (raw.exhaustion > 0) {
@@ -1252,23 +618,6 @@ export function computeCharacterSheet(
   };
   const dcRows = dcByAbility();
   for (const row of dcRows) breakdowns[`spell.dc.${row.ability}`] = row.breakdown;
-
-  const CONDITION_RULE_NOTES: Record<string, string> = {
-    Blinded: 'Blinded: Attack rolls have Disadvantage; attacks against you have Advantage.',
-    Charmed: 'Charmed: Cannot attack or target the charmer with harmful effects.',
-    Deafened: 'Deafened: Cannot hear; auto-fails hearing-based checks.',
-    Frightened: 'Frightened: Disadvantage on checks & attacks while source is in sight.',
-    Grappled: 'Grappled: Speed becomes 0.',
-    Incapacitated: 'Incapacitated: Cannot take Actions or Reactions; breaks Concentration.',
-    Invisible: 'Invisible: Attack rolls have Advantage; attacks against you have Disadvantage.',
-    Paralyzed: 'Paralyzed: Incapacitated; auto-fail STR & DEX saves; hits within 5 ft are Crits.',
-    Petrified: 'Petrified: Incapacitated; resistance to all damage; immune to poison/disease.',
-    Poisoned: 'Poisoned: Disadvantage on attack rolls and ability checks.',
-    Prone: 'Prone: Disadvantage on attacks; melee attacks within 5 ft vs you have Advantage.',
-    Restrained: 'Restrained: Speed 0; Disadv. on attacks & DEX saves; attacks vs you have Advantage.',
-    Stunned: 'Stunned: Incapacitated; auto-fail STR & DEX saves; breaks Concentration.',
-    Unconscious: 'Unconscious: Incapacitated & Prone; auto-fail STR/DEX saves; hits within 5 ft are Crits.',
-  };
 
   const conditionWarnings = raw.conditions
     .map((cond) => CONDITION_RULE_NOTES[cond] ?? `${cond}: Active condition.`)

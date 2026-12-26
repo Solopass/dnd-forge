@@ -1,0 +1,636 @@
+import { useCallback } from 'react';
+import { isMagicMissile } from '../../engine/auto-hit';
+import { resolveTargetAuto, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
+import { isDodgeActive, isFlanking } from '../../engine/combat-maneuvers';
+import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
+import { CombatEncounterState } from '../../types/combat';
+import {
+  checkLineOfSightAndCover,
+  enemyBeside,
+  ignoresEnemyBeside,
+  isRangedAttack,
+  measureGridDistanceFeet,
+  outOfRange,
+  parseAttackRangeFeet,
+} from '../../engine/vtt-aoe';
+import { expandMultiattackSteps, formatMultiattackSteps } from '../../engine/multiattack';
+import { Activity, MultiattackStep } from '../../types/compendium';
+import { RollMode, WeaponMastery } from '../../types/core';
+import { HAND_CAUSE, attackedConditionSources, critCondition } from '../../engine/conditions';
+import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
+import { evaluateDiceExpression } from '../../engine/dice';
+import { affectsOf, unaffectedReason } from '../../engine/creature-types';
+import { inflictsOf } from '../../engine/save-conditions';
+import { parseMaxHpReduction } from '../../engine/hp-change';
+import type { StoreCore } from './core';
+import { targetAttackCard } from './combat-helpers';
+import type { CombatSheetSync } from './combat-sync';
+import type { useCharacterActions } from './character';
+
+type AdjustHpFn = ReturnType<typeof useCharacterActions>['adjustHp'];
+
+/**
+ * Targeted attack, Multiattack, saving throw, and auto-hit (e.g. Magic Missile) resolution.
+ */
+export function useCombatTargeting(
+  core: StoreCore,
+  adjustHp: AdjustHpFn,
+  sync: CombatSheetSync
+) {
+  const {
+    persistEncounter,
+    appendLog,
+    encounter,
+    rawChar,
+    resolvedSheet,
+    rollMode,
+    houseRules,
+    liveStatus,
+    liveSessionRef,
+    rollVisibility,
+  } = core;
+
+  const {
+    askConcentration,
+    throughBeast,
+    hitSavedSheet,
+    sheetOf,
+    sheetItemsOf,
+    defensesOf,
+    conditionsOf,
+    speciesOf,
+    exhaustionNote,
+    rollSaveFor,
+    shieldUpOn,
+    inflictOn,
+    applyMaxHpDrain,
+  } = sync;
+
+  const resolveSingleAttack = useCallback(
+    (
+      curEnc: CombatEncounterState,
+      attackerName: string,
+      targetIds: string[],
+      activity: Activity,
+      customBonus?: number,
+      weaponMastery?: WeaponMastery,
+      attackerAbilityMod = 3,
+      opts?: { rollModeOverride?: RollMode; extraAttackBonusExpr?: string; critThreshold?: number; modeCauses?: ModeCauses }
+    ): CombatEncounterState => {
+      if (targetIds.length === 0) {
+        appendLog('Select one or more targets first.', 'warn');
+        return curEnc;
+      }
+      const targets = curEnc.combatants.filter((c) => targetIds.includes(c.id));
+      if (targets.length === 0) {
+        // never drop an attack without a word (a seat's target may have left the encounter)
+        if (liveStatus.role !== 'player') appendLog(`${attackerName} (${activity.name}): the target is no longer in the encounter.`, 'warn');
+        return curEnc;
+      }
+
+      if (liveStatus.role === 'player') {
+        const session = liveSessionRef.current;
+        if (session) {
+          session.broadcast({
+            type: 'target_attack',
+            senderId: session.senderId,
+            senderName: rawChar.name,
+            attackerName,
+            targetIds,
+            activity,
+            customBonus,
+            weaponMastery,
+            attackerAbilityMod,
+            rollModeOverride: opts?.rollModeOverride,
+            extraAttackBonusExpr: opts?.extraAttackBonusExpr,
+            ...(opts?.critThreshold !== undefined && opts.critThreshold >= 18 && opts.critThreshold <= 20 ? { critThreshold: opts.critThreshold } : {}),
+            ...(opts?.modeCauses ? { modeCauses: opts.modeCauses } : {}),
+          });
+        }
+        return curEnc;
+      }
+
+      const effectiveRollMode = opts?.rollModeOverride ?? rollMode;
+      const attackerNode = curEnc.combatants.find(
+        (c) => c.name === attackerName || c.id === rawChar.id && attackerName === rawChar.name
+      );
+      const vis = rollVisibility(attackerNode, targets);
+      /** Same line without a monster's real hit point numbers: that is what the table sees. */
+      const publicOf = (text: string, targetId: string, nextHp: number) =>
+        targets.find((t) => t.id === targetId)?.kind === 'pc' ? text : text.replace(` (HP -> ${nextHp})`, '');
+      const rangeSpec = parseAttackRangeFeet(activity);
+      const maxRangeFeet = rangeSpec.longFeet ?? rangeSpec.normalFeet;
+      const gridFeet = curEnc.map?.gridFeet ?? 5;
+
+      // shooting with an enemy beside you; a feat that says otherwise (its own words) lifts it
+      const beside = attackerNode && !ignoresEnemyBeside(sheetItemsOf(attackerNode)) ? enemyBeside(attackerNode, curEnc.combatants, gridFeet) : undefined;
+
+      const inRangeTargets: typeof targets = [];
+      const targetDisadvantageReason = new Map<string, string>();
+      for (const t of targets) {
+        const hasCoords =
+          attackerNode?.x !== undefined &&
+          attackerNode?.y !== undefined &&
+          t.x !== undefined &&
+          t.y !== undefined;
+        if (hasCoords && attackerNode) {
+          const distFeet = measureGridDistanceFeet(attackerNode, t, gridFeet);
+          if (distFeet > maxRangeFeet) {
+            appendLog(
+              `${attackerName} → ${t.name} (${activity.name}): Out of range (${distFeet} ft > ${maxRangeFeet} ft).`,
+              'warn'
+            );
+            continue;
+          }
+          const los = checkLineOfSightAndCover(attackerNode, t, curEnc);
+          if (los.obscuredOrCover) {
+            targetDisadvantageReason.set(t.id, los.reason ?? 'Obscured / Cover');
+          } else if (distFeet > rangeSpec.normalFeet) {
+            targetDisadvantageReason.set(t.id, 'Long Range');
+          }
+        }
+        inRangeTargets.push(t);
+      }
+      if (inRangeTargets.length === 0) return curEnc;
+
+      const cardInfo = new Map<string, { mode: RollMode; notes: string[] }>();
+      const outcomes = inRangeTargets.map((t) => {
+        const disReason = targetDisadvantageReason.get(t.id);
+        // no map position: a melee attack is taken to be made from within 5 feet
+        const placed = attackerNode?.x !== undefined && attackerNode.y !== undefined && t.x !== undefined && t.y !== undefined;
+        const within5 = placed ? measureGridDistanceFeet(attackerNode, t, gridFeet) <= 5 : maxRangeFeet <= 10 || /\b(reach|melee)\b/i.test(activity.attackRange ?? activity.description ?? '');
+        const own = conditionsOf(t);
+        const state = t.kind === 'pc' && t.hp.current <= 0 ? [...new Set([...own, 'Unconscious'])] : own;
+        const critCause = critCondition(state, within5);
+        const onTarget = causesOf(attackedConditionSources(state, within5));
+        const shot = beside && placed && isRangedAttack(activity, measureGridDistanceFeet(attackerNode, t, gridFeet)) ? [`enemy within 5 ft (${beside.name})`] : [];
+        const dodgeDis = isDodgeActive(t, state) ? ['Dodging'] : [];
+        const helpAdv = t.helped ? ['Help'] : [];
+        const flanked = Boolean(
+          houseRules.flankingRule !== 'off' &&
+          attackerNode &&
+          isFlanking(attackerNode, t, curEnc.combatants)
+        );
+        const flankAdv = houseRules.flankingRule === 'advantage' && flanked ? ['Flanking'] : [];
+        const flankBonusExpr = houseRules.flankingRule === 'plus2' && flanked
+          ? (opts?.extraAttackBonusExpr ? `${opts.extraAttackBonusExpr}+2` : '+2')
+          : (opts?.extraAttackBonusExpr ?? '');
+        const extra: ModeCauses = {
+          advantage: [...onTarget.advantage, ...helpAdv, ...flankAdv],
+          disadvantage: [...onTarget.disadvantage, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis],
+        };
+        // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
+        const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
+        // the target's conditions, cover and long range are further causes: any advantage plus any disadvantage is a normal roll
+        const perTargetMode: RollMode = extra.advantage.length + extra.disadvantage.length > 0 ? modeWithExtraCauses(base, effectiveRollMode, extra) : effectiveRollMode;
+        const outcome = resolveTargetAttack(
+          activity,
+          t,
+          perTargetMode,
+          customBonus,
+          undefined,
+          weaponMastery,
+          attackerAbilityMod,
+          houseRules.critRule,
+          flankBonusExpr,
+          opts?.critThreshold ?? 20,
+          defensesOf(t),
+          activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined,
+          conditionsOf(t),
+          critCause
+        );
+        if (outcome.hitSave) {
+          const tired = exhaustionNote(t);
+          if (tired.length > 0) outcome.hitSave.notes = [...(outcome.hitSave.notes ?? []), ...tired];
+        }
+        if (disReason) {
+          outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
+        }
+        // The card names why (own conditions, hand switch, flanking, cover or range); the mode itself is unchanged.
+        const causes: ModeCauses = { advantage: [...base.advantage, ...extra.advantage], disadvantage: [...base.disadvantage, ...extra.disadvantage] };
+        cardInfo.set(t.id, { mode: perTargetMode, notes: [...rollModeNotes(causes, perTargetMode), ...(critCause && outcome.hit ? [`Critical: target ${critCause}, within 5 ft`] : [])] });
+        return outcome;
+      });
+      const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, inRangeTargets.find((t) => t.id === o.targetId))]));
+      const hpUpdates = new Map(
+        outcomes
+          .filter((o) => o.targetId !== rawChar.id)
+          .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
+      );
+      const proneTargets = new Set<string>();
+      const attackerProf =
+        attackerNode && attackerNode.id !== rawChar.id
+          ? attackerNode.cr
+            ? Math.max(2, 2 + Math.floor((Number.parseFloat(attackerNode.cr) - 1) / 4))
+            : 2
+          : resolvedSheet.proficiencyBonus.final;
+      const toppleDc = 8 + attackerProf + attackerAbilityMod;
+
+      for (const o of outcomes) {
+        if (o.hit && weaponMastery === 'Topple') {
+          const tNode = targets.find((t) => t.id === o.targetId);
+          const conBonus = (tNode && (sheetOf(tNode)?.abilities.con.save.final ?? resolveTargetSaveModifier(tNode, 'con'))) ?? 0;
+          const conSign = conBonus >= 0 ? '+' : '';
+          const state = targetSaveState(tNode ? conditionsOf(tNode) : [], 'con');
+          const reasons = [...state.notes, ...(tNode ? exhaustionNote(tNode) : [])];
+          const why = reasons.length > 0 ? ` [${reasons.join(', ')}]` : '';
+          // no condition fails a CON save today; the branch keeps Topple in step with the other saves
+          const total = state.autoFail ? null : evaluateDiceExpression(`1d20${conSign}${conBonus}`, state.mode).total;
+          if (total === null || total < toppleDc) {
+            proneTargets.add(o.targetId);
+            appendLog(
+              `Topple: ${o.targetName} CON save ${total ?? 'fails'} vs DC ${toppleDc} — FAILED (knocked Prone).${why}`,
+              'warn',
+              { visibility: vis }
+            );
+          } else {
+            appendLog(
+              `Topple: ${o.targetName} CON save ${total} vs DC ${toppleDc} — resisted.${why}`,
+              'info',
+              { visibility: vis }
+            );
+          }
+        }
+      }
+
+      const helpedTargetIds = new Set(inRangeTargets.filter((t) => t.helped).map((t) => t.id));
+      const revealAttackerId = attackerNode?.hidden ? attackerNode.id : undefined;
+      let nextEnc = curEnc;
+      if (hpUpdates.size > 0 || proneTargets.size > 0 || helpedTargetIds.size > 0 || revealAttackerId) {
+        const applyHpAndProne = (prev: CombatEncounterState): CombatEncounterState => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            const hpUpd = hpUpdates.get(c.id);
+            const addProne = proneTargets.has(c.id) && !c.conditions.includes('Prone');
+            const clearHelp = helpedTargetIds.has(c.id) && Boolean(c.helped);
+            const reveal = revealAttackerId === c.id && Boolean(c.hidden);
+            if (hpUpd === undefined && !addProne && !clearHelp && !reveal) return c;
+            return {
+              ...c,
+              hp: hpUpd !== undefined ? { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } : c.hp,
+              conditions: addProne ? [...c.conditions, 'Prone'] : c.conditions,
+              ...(clearHelp ? { helped: false } : {}),
+              ...(reveal ? { hidden: false } : {}),
+            };
+          }),
+        });
+        nextEnc = applyHpAndProne(curEnc);
+        persistEncounter(applyHpAndProne);
+      }
+
+      if (attackerNode) {
+        for (const t of inRangeTargets) {
+          const sentinels = detectSentinelAllyReactions(attackerNode, t, nextEnc.combatants, gridFeet);
+          if (sentinels.length > 0) {
+            const names = sentinels.map((s) => s.attackerName).join(', ');
+            core.setPendingSentinelPrompt({
+              attackerId: attackerNode.id,
+              attackerName: attackerNode.name,
+              targetName: t.name,
+              triggers: sentinels,
+            });
+            appendLog(
+              `Sentinel Reaction! ${attackerNode.name} attacked ${t.name} within 5 ft of ${names}.`,
+              'warn',
+              { visibility: vis }
+            );
+            const session = core.liveSessionRef.current;
+            if (session && session.getState().role === 'host') {
+              for (const s of sentinels) {
+                const seatId = session.holderOfToken(s.attackerId);
+                if (seatId) {
+                  session.sendTo(seatId, {
+                    type: 'seat_notice',
+                    senderId: session.senderId,
+                    to: seatId,
+                    code: 'reaction_prompt',
+                    message: `Sentinel Reaction! ${attackerNode.name} attacked ${t.name} within 5 ft of ${s.attackerName}.`,
+                  });
+                }
+              }
+            }
+          }
+        }
+      }
+
+      for (const o of outcomes) {
+        if (!o.hit) {
+          if (o.appliedDamage > 0 && o.masteryNote) {
+            const missText = `${attackerName} → ${o.targetName} (${activity.name}): Rolled ${o.attackTotal} vs AC — MISS, ${o.masteryNote} (HP -> ${o.nextHp}).`;
+            appendLog(missText, 'roll', {
+              visibility: vis,
+              publicText: publicOf(missText, o.targetId, o.nextHp),
+              card: targetAttackCard(attackerName, o, activity.name, undefined, cardInfo.get(o.targetId)?.mode, cardInfo.get(o.targetId)?.notes),
+            });
+            if (o.targetId === rawChar.id) {
+              adjustHp(-o.appliedDamage);
+            } else {
+              const pcNode = inRangeTargets.find((t) => t.id === o.targetId && t.kind === 'pc');
+              if (pcNode) hitSavedSheet(o, shapeChanges.get(o.targetId));
+              askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
+            }
+          } else {
+            appendLog(
+              `${attackerName} → ${o.targetName} (${activity.name}): Rolled ${o.attackTotal} vs AC — MISS${o.isFumble ? ' [FUMBLE]' : ''}.`,
+              'info',
+              { visibility: vis, kind: 'roll', card: targetAttackCard(attackerName, o, activity.name, undefined, cardInfo.get(o.targetId)?.mode, cardInfo.get(o.targetId)?.notes) }
+            );
+          }
+        } else {
+          const noteStr = [o.modifierNote, o.masteryNote].filter(Boolean).join(' • ');
+          const badge = noteStr ? ` [${noteStr}]` : '';
+          const save = o.hitSave;
+          const saveNote = save
+            ? `, including ${save.appliedDamage} ${save.damageType} (${save.ability.toUpperCase()} save ${save.autoFail ? '' : `${save.roll} `}vs DC ${save.dc}: ${save.passed ? 'passed' : 'failed'}${save.defenseNote ? `, ${save.defenseNote}` : ''})`
+            : '';
+          const hitText = `${attackerName} → ${o.targetName} (${activity.name}): ${o.isCrit ? 'CRIT ' : 'HIT '} (${o.attackTotal}) for ${o.appliedDamage} dmg${badge}${saveNote}${save?.notes?.length ? ` [${save.notes.join(', ')}]` : ''} (HP -> ${o.nextHp}).`;
+          appendLog(hitText, o.isCrit ? 'crit' : 'roll', {
+            visibility: vis,
+            publicText: publicOf(hitText, o.targetId, o.nextHp),
+            card: targetAttackCard(attackerName, o, activity.name, activity.damageType, cardInfo.get(o.targetId)?.mode, cardInfo.get(o.targetId)?.notes),
+          });
+          if (o.targetId === rawChar.id) {
+            adjustHp(-o.appliedDamage, { crit: o.isCrit });
+            nextEnc = {
+              ...nextEnc,
+              combatants: nextEnc.combatants.map((c) =>
+                c.id === o.targetId ? { ...c, hp: { ...c.hp, current: o.nextHp, temp: o.tempRemaining } } : c
+              ),
+            };
+          } else {
+            const pcNode = inRangeTargets.find((t) => t.id === o.targetId && t.kind === 'pc');
+            if (pcNode && o.appliedDamage > 0) hitSavedSheet(o, shapeChanges.get(o.targetId));
+            askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
+          }
+        }
+      }
+
+      const inflicts = inflictsOf(activity);
+      if (inflicts) {
+        const affects = affectsOf(activity);
+        const badly: string[] = [];
+        const down = outcomes.filter((o) => {
+          const node = inRangeTargets.find((t) => t.id === o.targetId);
+          if (!o.hit || !node || (o.nextHp <= 0 && node.kind !== 'pc')) return false;
+          const spared = unaffectedReason(affects, node, speciesOf(node));
+          if (spared) {
+            appendLog(`${node.name} (${spared}): ${activity.name} does not make it ${inflicts.conditions.join(' or ')}.`, 'info', { visibility: vis });
+            return false;
+          }
+          const save = inflicts.save;
+          if (!save) return true;
+          const failedBy5 = (roll: number, auto?: boolean) => {
+            if (!auto && save.dc - roll >= 5) badly.push(o.targetId);
+          };
+          // one save settles both the damage and the condition
+          if (o.hitSave && o.hitSave.ability === save.ability && o.hitSave.dc === save.dc) {
+            failedBy5(o.hitSave.roll, o.hitSave.autoFail);
+            return !o.hitSave.passed;
+          }
+          const r = rollSaveFor(node, save.ability, save.dc, false);
+          const why = r.notes.length > 0 ? ` [${r.notes.join(', ')}]` : '';
+          appendLog(`${node.name}: ${save.ability.toUpperCase()} save ${r.autoFail ? 'fails' : r.total} vs DC ${save.dc} against ${activity.name} (${r.passed ? 'PASS' : 'FAIL'}).${why}`, r.passed ? 'info' : 'roll', { visibility: vis, kind: 'roll' });
+          failedBy5(r.total, r.autoFail);
+          return !r.passed;
+        });
+        if (down.length > 0) nextEnc = inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(inflicts.save ? { save: inflicts.save } : {}), targetIds: down.map((o) => o.targetId), badlyIds: badly }, vis, nextEnc);
+      }
+      nextEnc = applyMaxHpDrain(
+        nextEnc,
+        activity,
+        outcomes.filter((o) => o.hit && o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage, damageParts: o.damageParts })),
+        vis
+      );
+      return nextEnc;
+    },
+    [rollMode, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, houseRules.critRule, houseRules.flankingRule, adjustHp, hitSavedSheet, throughBeast, resolvedSheet.proficiencyBonus.final, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, rollSaveFor, inflictOn, sheetItemsOf, speciesOf, applyMaxHpDrain, core]
+  );
+
+  const targetAttackCombatants = useCallback(
+    (
+      attackerName: string,
+      targetIds: string[],
+      activity: Activity,
+      customBonus?: number,
+      weaponMastery?: WeaponMastery,
+      attackerAbilityMod = 3,
+      opts?: { rollModeOverride?: RollMode; extraAttackBonusExpr?: string; critThreshold?: number; modeCauses?: ModeCauses }
+    ) => {
+      resolveSingleAttack(core.encounterRef.current ?? encounter, attackerName, targetIds, activity, customBonus, weaponMastery, attackerAbilityMod, opts);
+    },
+    [resolveSingleAttack, core.encounterRef, encounter]
+  );
+
+  /** Runs a sequence of Multiattack attacks synchronously so HP accumulates and one Undo restores all of them. */
+  const triggerMultiattack = useCallback(
+    (attackerName: string, targetIds: string[], steps: readonly MultiattackStep[], actions: readonly Activity[]) => {
+      if (targetIds.length === 0) {
+        appendLog('Select one or more targets first.', 'warn');
+        return;
+      }
+      const expanded = expandMultiattackSteps(steps, actions);
+      if (expanded.length === 0) {
+        appendLog(`${attackerName}: Multiattack has no usable attacks.`, 'warn');
+        return;
+      }
+      let liveEnc = core.encounterRef.current ?? encounter;
+      for (let i = 0; i < expanded.length; i++) {
+        const aliveTargetIds = targetIds.filter((id) => {
+          const t = liveEnc.combatants.find((c) => c.id === id);
+          return t !== undefined && t.hp.current > 0;
+        });
+        if (aliveTargetIds.length === 0) {
+          const remaining = expanded.length - i;
+          appendLog(`${attackerName} (${formatMultiattackSteps(steps)}): target dropped — stopped with ${remaining} attack(s) remaining.`, 'info');
+          break;
+        }
+        liveEnc = resolveSingleAttack(liveEnc, attackerName, aliveTargetIds, expanded[i]!);
+      }
+    },
+    [resolveSingleAttack, core.encounterRef, encounter, appendLog]
+  );
+
+  const targetSaveCombatants = useCallback(
+    (attackerName: string, targetIds: string[], activity: Activity, explicitDc?: number) => {
+      if (targetIds.length === 0) {
+        appendLog('Select one or more targets first.', 'warn');
+        return;
+      }
+      const chosen = encounter.combatants.filter((c) => targetIds.includes(c.id));
+      if (chosen.length === 0) return;
+
+      if (liveStatus.role === 'player') {
+        const session = liveSessionRef.current;
+        if (session) {
+          session.broadcast({
+            type: 'target_save',
+            senderId: session.senderId,
+            senderName: rawChar.name,
+            attackerName,
+            targetIds,
+            activity,
+            explicitDc,
+          });
+        }
+        return;
+      }
+
+      const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
+      const vis = rollVisibility(attackerNode, chosen);
+      const affects = affectsOf(activity);
+      const targets = chosen.filter((t) => {
+        const spared = unaffectedReason(affects, t, speciesOf(t));
+        if (spared) appendLog(`${attackerName} → ${t.name}: ${activity.name} has no effect (${spared}).`, 'info', { visibility: vis });
+        return !spared;
+      });
+      if (targets.length === 0) return;
+      const ability = activity.saveAbility;
+      const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined), defensesOf, conditionsOf);
+      const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
+      const hpUpdates = new Map(
+        outcomes
+          .filter((o) => o.targetId !== rawChar.id)
+          .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
+      );
+
+      if (hpUpdates.size > 0) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            const hpUpd = hpUpdates.get(c.id);
+            return hpUpd !== undefined
+              ? { ...c, hp: { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } }
+              : c;
+          }),
+        }));
+      }
+
+      for (const o of outcomes) {
+        const noteStr = o.modifierNote ? ` [${o.modifierNote}]` : '';
+        const target = targets.find((t) => t.id === o.targetId);
+        const reasons = [...(o.saveNotes ?? []), ...(target ? exhaustionNote(target) : [])];
+        const why = reasons.length > 0 ? ` [${reasons.join(', ')}]` : '';
+        const rolled = `${attackerName} → ${o.targetName} (${activity.name} DC ${o.saveDc}): ${o.autoFail ? 'Save' : `Save ${o.saveRoll}`}`;
+        const saveText = activity.damageFormula
+          ? `${rolled} (${o.passed ? 'PASS ½' : 'FAIL'})${why} for ${o.appliedDamage} dmg${noteStr} (HP -> ${o.nextHp}).`
+          : `${rolled} (${o.passed ? 'PASS' : 'FAIL'})${why}.`;
+        appendLog(saveText, o.passed ? 'info' : 'roll', {
+          visibility: vis,
+          kind: 'roll',
+          publicText: target?.kind === 'pc' ? saveText : saveText.replace(` (HP -> ${o.nextHp})`, ''),
+          // a card only when something bore on the save: it names what
+          ...(reasons.length > 0
+            ? {
+                card: {
+                  label: `${o.targetName}: ${activity.name} save`,
+                  mode: o.saveMode ?? 'normal',
+                  total: o.saveRoll,
+                  notes: [...reasons, `DC ${o.saveDc}: ${o.passed ? 'passed' : 'failed'}`, ...(o.modifierNote ? [o.modifierNote] : [])],
+                  damage: [{ formula: o.targetName, total: o.appliedDamage, ...(activity.damageType ? { type: activity.damageType } : {}) }],
+                },
+              }
+            : {}),
+        });
+        if (o.targetId === rawChar.id) {
+          adjustHp(-o.appliedDamage);
+        } else {
+          const pcNode = targets.find((t) => t.id === o.targetId && t.kind === 'pc');
+          if (pcNode && o.appliedDamage > 0) hitSavedSheet(o, shapeChanges.get(o.targetId));
+          askConcentration(o, targets.find((t) => t.id === o.targetId), vis);
+        }
+      }
+
+      const inflicts = inflictsOf(activity);
+      const failed = outcomes.filter((o) => !o.passed && (o.nextHp > 0 || targets.find((t) => t.id === o.targetId)?.kind === 'pc'));
+      if (inflicts && failed.length > 0) {
+        const dc = failed[0]!.saveDc;
+        inflictOn({ sourceId: attackerNode?.id ?? rawChar.id, name: activity.name, inflicts, ...(ability ? { save: { ability, dc } } : {}), isSpell: activity.spellLevel !== undefined, targetIds: failed.map((o) => o.targetId), badlyIds: failed.filter((o) => !o.autoFail && o.saveDc - o.saveRoll >= 5).map((o) => o.targetId) }, vis);
+      }
+      if (failed.length > 0 && parseMaxHpReduction(activity.description)) {
+        applyMaxHpDrain(
+          core.encounterRef.current ?? encounter,
+          activity,
+          failed.filter((o) => o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage, damageParts: o.damageParts })),
+          vis
+        );
+      }
+    },
+    [encounter, core.encounterRef, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, inflictOn, speciesOf, applyMaxHpDrain]
+  );
+
+  /** Magic Missile and the like: no attack roll, no save, no effect left behind. */
+  const targetAutoCombatants = useCallback(
+    (attackerName: string, targetIds: string[], activity: Activity) => {
+      // in the order chosen: that is the order the darts are dealt in
+      const chosen = targetIds.flatMap((id) => encounter.combatants.find((c) => c.id === id) ?? []);
+      if (chosen.length === 0) return;
+
+      if (liveStatus.role === 'player') {
+        const session = liveSessionRef.current;
+        session?.broadcast({ type: 'target_auto', senderId: session.senderId, senderName: rawChar.name, attackerName, targetIds, activity });
+        return;
+      }
+
+      const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
+      const vis = rollVisibility(attackerNode, chosen);
+      // the darts go to those within range (an activity that names no range is not checked)
+      const targets = chosen.filter((t) => {
+        const far = activity.attackRange ? outOfRange(attackerNode, t, activity, encounter.map?.gridFeet ?? 5) : undefined;
+        if (far) appendLog(`${attackerName} → ${t.name} (${activity.name}): ${far}.`, 'warn', { visibility: vis });
+        return !far;
+      });
+      if (targets.length === 0) return;
+      const stopped = new Set(isMagicMissile(activity.name) ? targets.filter(shieldUpOn).map((t) => t.id) : []);
+      const outcomes = resolveTargetAuto(activity, targets, undefined, defensesOf).map((o) => {
+        const node = targets.find((t) => t.id === o.targetId);
+        return stopped.has(o.targetId) && node
+          ? { ...o, appliedDamage: 0, modifierNote: 'stopped by Shield', nextHp: node.hp.current, tempRemaining: node.hp.temp, concentrationDc: null }
+          : o;
+      });
+      const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
+      const hpUpdates = new Map(outcomes.filter((o) => o.targetId !== rawChar.id && o.appliedDamage > 0).map((o) => [o.targetId, o]));
+      if (hpUpdates.size > 0) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            const o = hpUpdates.get(c.id);
+            return o ? { ...c, hp: { ...c.hp, current: o.nextHp, temp: o.tempRemaining } } : c;
+          }),
+        }));
+      }
+
+      for (const o of outcomes) {
+        const node = targets.find((t) => t.id === o.targetId);
+        const darts = o.darts > 0 ? `${o.darts} dart${o.darts === 1 ? '' : 's'} ` : '';
+        const noteStr = o.modifierNote ? ` [${o.modifierNote}]` : '';
+        const text = `${attackerName} → ${o.targetName} (${activity.name}): ${darts}hit automatically for ${o.appliedDamage} dmg${noteStr} (HP -> ${o.nextHp}).`;
+        appendLog(text, 'roll', {
+          visibility: vis,
+          publicText: node?.kind === 'pc' ? text : text.replace(` (HP -> ${o.nextHp})`, ''),
+          card: {
+            label: `${attackerName}: ${activity.name}`,
+            mode: 'normal',
+            total: o.appliedDamage,
+            notes: ['Hits automatically', ...(o.modifierNote ? [o.modifierNote] : [])],
+            damage: [{ formula: o.targetName, total: o.appliedDamage, ...(activity.damageType ? { type: activity.damageType } : {}) }],
+          },
+        });
+        if (o.appliedDamage <= 0) continue;
+        if (o.targetId === rawChar.id) {
+          adjustHp(-o.appliedDamage);
+        } else if (node?.kind === 'pc') {
+          hitSavedSheet(o, shapeChanges.get(o.targetId));
+        }
+        askConcentration(o, node, vis);
+      }
+    },
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf, encounter.map?.gridFeet, shieldUpOn]
+  );
+
+  return {
+    targetAttackCombatants,
+    triggerMultiattack,
+    targetSaveCombatants,
+    targetAutoCombatants,
+  };
+}

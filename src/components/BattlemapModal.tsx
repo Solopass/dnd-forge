@@ -1,17 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getQualitativeHealthLabel, sizeToGridCells } from '../engine/dm-tools';
+import { sizeToGridCells } from '../engine/dm-tools';
 import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
-import { computeDragMovementAndOa, computeMoveCostFeet, computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
-import { detectOpportunityAttacks, hasSentinelTrait, type OpportunityAttackTrigger } from '../engine/opportunity-attack';
+import { computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
+import { detectOpportunityAttacks } from '../engine/opportunity-attack';
 import { effectiveSpeedFeet, type ManeuverKind } from '../engine/combat-maneuvers';
 import type { ResolvedActivity } from '../types/character';
 import {
   CELL_PX,
   EMPTY_TERRAIN,
-  getInitials,
-  getTokenColor,
   LIGHT_BRUSHES,
   MENU_TOOL_LABELS,
   SKETCH_COLORS,
@@ -23,6 +21,10 @@ import { BattlemapActionBar } from './battlemap/ActionBar';
 import { BattlemapToolbar } from './battlemap/BattlemapToolbar';
 import { BattlemapCalibratePanel } from './battlemap/BattlemapCalibratePanel';
 import { BattlemapTerrainAndGrid, BattlemapVisionAndFog } from './battlemap/BattlemapOverlays';
+import { BattlemapAoeLayers } from './battlemap/BattlemapAoeLayers';
+import { BattlemapTokenLayer } from './battlemap/BattlemapTokenLayer';
+import { BattlemapDragCue, BattlemapRangeCoverBadge } from './battlemap/BattlemapCues';
+import { BattlemapDragReadout, BattlemapPrompts, type OaPromptState, type SentinelPromptState } from './battlemap/BattlemapPrompts';
 import {
   AmbientLight,
   BattlemapScene,
@@ -32,7 +34,6 @@ import {
 } from '../types/combat';
 import { ModalDialog } from './ModalDialog';
 import { fitZoom } from '../engine/map-fit';
-import { TokenPortrait } from './EntityImage';
 
 interface BattlemapModalProps {
   isOpen: boolean;
@@ -113,12 +114,7 @@ interface BattlemapModalProps {
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
   onStandUpCombatant?: (combatantId?: string) => void;
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
-  pendingSentinelPrompt?: {
-    attackerId: string;
-    attackerName: string;
-    targetName: string;
-    triggers: OpportunityAttackTrigger[];
-  } | null;
+  pendingSentinelPrompt?: SentinelPromptState | null;
   onClearSentinelPrompt?: (attackerId?: string) => void;
 }
 
@@ -232,7 +228,7 @@ export function BattlemapModal({
   const [hoveredTokenId, setHoveredTokenId] = useState<string | null>(null);
   const [selectedActionId, setSelectedActionId] = useState('');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [oaPrompt, setOaPrompt] = useState<{ moverId: string; moverName: string; triggers: OpportunityAttackTrigger[] } | null>(null);
+  const [oaPrompt, setOaPrompt] = useState<OaPromptState | null>(null);
   const [releaseBeforeMoveId, setReleaseBeforeMoveId] = useState<string | null>(null);
   const [selectBox, setSelectBox] = useState<{ x0: number; y0: number; x1: number; y1: number; add: boolean } | null>(null);
   const [lightBrushId, setLightBrushId] = useState<(typeof LIGHT_BRUSHES)[number]['id']>('torch');
@@ -789,544 +785,72 @@ export function BattlemapModal({
 
         <BattlemapTerrainAndGrid terrainCells={terrainCells} cols={cols} rows={rows} gridOpacity={gridOpacity} />
 
-        {/* AoE Templates */}
-        {templates.map((tpl) => {
-          const cx = tpl.x * CELL_PX + CELL_PX / 2;
-          const cy = tpl.y * CELL_PX + CELL_PX / 2;
-          const pxSize = (tpl.radiusFeet / gridFeet) * CELL_PX;
-          if (tpl.kind === 'sphere') {
-            return (
-              <circle
-                key={tpl.id}
-                cx={cx}
-                cy={cy}
-                r={pxSize}
-                fill={tpl.color}
-                stroke="var(--accent-red-dark)"
-                strokeWidth={2}
-              />
-            );
-          }
-          if (tpl.kind === 'cone') {
-            return (
-              <polygon
-                key={tpl.id}
-                points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`}
-                transform={tpl.angleDeg ? `rotate(${tpl.angleDeg} ${cx} ${cy})` : undefined}
-                fill={tpl.color}
-                stroke="var(--accent-amber-dark)"
-                strokeWidth={2}
-              />
-            );
-          }
-          if (tpl.kind === 'line') {
-            return (
-              <rect
-                key={tpl.id}
-                x={cx}
-                y={cy - CELL_PX * 0.4}
-                width={pxSize}
-                height={CELL_PX * 0.8}
-                transform={tpl.angleDeg ? `rotate(${tpl.angleDeg} ${cx} ${cy})` : undefined}
-                fill={tpl.color}
-                stroke="var(--accent-blue-dark)"
-                strokeWidth={2}
-              />
-            );
-          }
-          return (
-            <rect
-              key={tpl.id}
-              x={tpl.x * CELL_PX}
-              y={tpl.y * CELL_PX}
-              width={pxSize}
-              height={pxSize}
-              fill={tpl.color}
-              stroke="var(--accent-purple-dark)"
-              strokeWidth={2}
-            />
-          );
-        })}
-
-        {/* Movement Range Circle */}
-        {movementTargetNode && (() => {
-          const idx = encounter.combatants.findIndex((c) => c.id === movementTargetNode.id);
-          const span = sizeToGridCells(movementTargetNode.size);
-          const originX = dragPreview && dragPreview.id === movementTargetNode.id
-            ? dragPreview.origX
-            : (movementTargetNode.x ?? (movementTargetNode.kind === 'pc' ? 2 : 12 + (idx % 5)));
-          const originY = dragPreview && dragPreview.id === movementTargetNode.id
-            ? dragPreview.origY
-            : (movementTargetNode.y ?? 2 + (idx % 6));
-          const baseSpeed =
-            movementTargetNode.id === ownedCharacterId
-              ? activeCharSpeedFeet
-              : (movementTargetNode.speedFeet ?? 30);
-          const maxMoveFeet = movementTargetNode.dashed ? baseSpeed * 2 : baseSpeed;
-          const cx = (originX + span / 2) * CELL_PX;
-          const cy = (originY + span / 2) * CELL_PX;
-          const rPx = (maxMoveFeet / gridFeet) * CELL_PX;
-          return (
-            <g pointerEvents="none">
-              <circle
-                cx={cx}
-                cy={cy}
-                r={rPx}
-                fill={movementTargetNode.dashed ? 'rgba(63, 185, 80, 0.08)' : 'rgba(88, 166, 255, 0.08)'}
-                stroke={movementTargetNode.dashed ? '#3fb950' : '#58a6ff'}
-                strokeWidth={2}
-                strokeDasharray="6 4"
-              />
-            </g>
-          );
-        })()}
-
-        {/* Interactive Draggable AoE Draft */}
-        {draftAoE && (() => {
-          const cx = draftAoE.x * CELL_PX + CELL_PX / 2;
-          const cy = draftAoE.y * CELL_PX + CELL_PX / 2;
-          const pxSize = (draftAoE.radiusFeet / gridFeet) * CELL_PX;
-          const rot = draftAoE.angleDeg ? `rotate(${draftAoE.angleDeg} ${cx} ${cy})` : undefined;
-          return (
-            <g className="battlemap__aoe-draft" style={{ cursor: 'grab' }}>
-              {draftAoE.kind === 'sphere' && (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={pxSize}
-                  fill="rgba(248, 81, 73, 0.22)"
-                  stroke="#f85149"
-                  strokeWidth={2.5}
-                  strokeDasharray="6 4"
-                />
-              )}
-              {draftAoE.kind === 'cone' && (
-                <polygon
-                  points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`}
-                  transform={rot}
-                  fill="rgba(245, 158, 11, 0.24)"
-                  stroke="#f59e0b"
-                  strokeWidth={2.5}
-                  strokeDasharray="6 4"
-                />
-              )}
-              {draftAoE.kind === 'line' && (
-                <rect
-                  x={cx}
-                  y={cy - CELL_PX * 0.4}
-                  width={pxSize}
-                  height={CELL_PX * 0.8}
-                  transform={rot}
-                  fill="rgba(88, 166, 255, 0.24)"
-                  stroke="#58a6ff"
-                  strokeWidth={2.5}
-                  strokeDasharray="6 4"
-                />
-              )}
-              {draftAoE.kind === 'cube' && (
-                <rect
-                  x={draftAoE.x * CELL_PX}
-                  y={draftAoE.y * CELL_PX}
-                  width={pxSize}
-                  height={pxSize}
-                  fill="rgba(163, 113, 247, 0.24)"
-                  stroke="#a371f7"
-                  strokeWidth={2.5}
-                  strokeDasharray="6 4"
-                />
-              )}
-              <circle cx={cx} cy={cy} r={6} fill="#f0f6fc" stroke="#0d1117" strokeWidth={2} />
-            </g>
-          );
-        })()}
-
-        {/* AoE Ghost Hover Preview */}
-        {hoverCell && (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') && (() => {
-          const radiusFeet = mode === 'cone' ? 15 : mode === 'line' ? 30 : 20;
-          const cx = hoverCell.x * CELL_PX + CELL_PX / 2;
-          const cy = hoverCell.y * CELL_PX + CELL_PX / 2;
-          const pxSize = (radiusFeet / gridFeet) * CELL_PX;
-          if (mode === 'sphere') {
-            return <circle cx={cx} cy={cy} r={pxSize} fill="var(--accent-red-dark)" fillOpacity={0.14} stroke="var(--accent-red-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
-          }
-          if (mode === 'cone') {
-            return <polygon points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`} transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined} fill="var(--accent-amber-dark)" fillOpacity={0.14} stroke="var(--accent-amber-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
-          }
-          if (mode === 'line') {
-            return <rect x={cx} y={cy - CELL_PX * 0.4} width={pxSize} height={CELL_PX * 0.8} transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined} fill="var(--accent-blue-dark)" fillOpacity={0.14} stroke="var(--accent-blue-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
-          }
-          return <rect x={hoverCell.x * CELL_PX} y={hoverCell.y * CELL_PX} width={pxSize} height={pxSize} fill="var(--accent-purple-dark)" fillOpacity={0.14} stroke="var(--accent-purple-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
-        })()}
-
-        {/* Freehand Sketches */}
-        {[...sketches, ...(activeStroke ? [activeStroke] : [])].map((stroke) => (
-          <polyline
-            key={stroke.id}
-            fill="none"
-            stroke={stroke.color}
-            strokeWidth={stroke.width}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            points={stroke.points.map((p) => `${p.x},${p.y}`).join(' ')}
-            className="no-pointer"
-          />
-        ))}
+        <BattlemapAoeLayers
+          templates={templates}
+          gridFeet={gridFeet}
+          mode={mode}
+          hoverCell={hoverCell}
+          previewAngleDeg={previewAngleDeg}
+          draftAoE={draftAoE}
+          sketches={sketches}
+          activeStroke={activeStroke}
+          movementTargetNode={movementTargetNode}
+          combatants={encounter.combatants}
+          dragPreview={dragPreview}
+          ownedCharacterId={ownedCharacterId}
+          activeCharSpeedFeet={activeCharSpeedFeet}
+          measureStart={measureStart}
+          measureEnd={measureEnd}
+          measureFeet={measureFeet}
+        />
 
         {/* Combatant Tokens */}
-        {visibleCombatants.map((node, idx) => {
-          const encIdx = encounter.combatants.findIndex((c) => c.id === node.id);
-          const fallbackIdx = encIdx >= 0 ? encIdx : idx;
-          const span = sizeToGridCells(node.size);
-          const baseGx = Math.max(0, Math.min(cols - span, node.x ?? (node.kind === 'pc' ? 2 : 12 + (fallbackIdx % 5))));
-          const baseGy = Math.max(0, Math.min(rows - span, node.y ?? 2 + (fallbackIdx % 6)));
-          const gx = dragPreview?.id === node.id ? dragPreview.x : groupDelta && selectedSet.has(node.id) ? baseGx + groupDelta.dx : baseGx;
-          const gy = dragPreview?.id === node.id ? dragPreview.y : groupDelta && selectedSet.has(node.id) ? baseGy + groupDelta.dy : baseGy;
-          const cx = (gx + span / 2) * CELL_PX;
-          const cy = (gy + span / 2) * CELL_PX;
-          const r = span * CELL_PX * 0.38;
-          const isActive = encounter.combatants[encounter.activeTurnIndex]?.id === node.id;
-          const isTargeted = targetSet.has(node.id);
-          const isSelected = selectedTokenId === node.id;
-          const fill = getTokenColor(node);
-          const hpPct = node.hp.max > 0 ? Math.max(0, Math.min(1, node.hp.current / node.hp.max)) : 0;
-          const hideNumeric = playerView && node.kind !== 'pc';
-
-          return (
-            <g
-              key={node.id}
-              opacity={node.hidden ? 0.5 : 1}
-              style={{
-                cursor:
-                  embedded || mode !== 'move'
-                    ? embedded
-                      ? 'default'
-                      : 'pointer'
-                    : !playerView || node.id === ownedCharacterId
-                      ? 'grab'
-                      : 'not-allowed',
-              }}
-              onMouseEnter={() => setHoveredTokenId(node.id)}
-              onMouseLeave={() => setHoveredTokenId((prev) => (prev === node.id ? null : prev))}
-              onPointerDown={(e) => {
-                if (embedded) return;
-                if (mode === 'target') {
-                  e.stopPropagation();
-                  onToggleTarget?.(node.id);
-                  setSelectedTokenId(node.id);
-                  return;
-                }
-                if (mode === 'move') {
-                  if (playerView && node.id !== ownedCharacterId) {
-                    e.stopPropagation();
-                    onToggleTarget?.(node.id);
-                    setSelectedTokenId(node.id);
-                    return;
-                  }
-                  e.stopPropagation();
-                  if (!playerView && onMoveTokens && e.shiftKey) {
-                    // Shift+click adds or removes the token from the group selection
-                    setSelectedIds((prev) => {
-                      const seed = prev.length === 0 && selectedTokenId && selectedTokenId !== node.id ? [selectedTokenId] : prev;
-                      return seed.includes(node.id) ? seed.filter((id) => id !== node.id) : [...seed, node.id];
-                    });
-                    setSelectedTokenId(node.id);
-                    return;
-                  }
-                  if (!selectedSet.has(node.id)) setSelectedIds([]);
-                  try {
-                    e.currentTarget.ownerSVGElement?.setPointerCapture(e.pointerId);
-                  } catch {
-                    // ignore synthetic event capture errors
-                  }
-                  setSelectedTokenId(node.id);
-                  setDragPreview({ id: node.id, x: baseGx, y: baseGy, origX: baseGx, origY: baseGy });
-                }
-              }}
-            >
-              <title>
-                {(() => {
-                  const rawSpeed =
-                    node.speedFeet ??
-                    (node.id === ownedCharacterId || node.characterId === ownedCharacterId
-                      ? activeCharSpeedFeet
-                      : 30);
-                  const effSpeed = effectiveSpeedFeet(node, rawSpeed, encounter.activeEffects);
-                  const speedLabel = effSpeed < rawSpeed ? `Speed ${effSpeed}/${rawSpeed} ft` : `Speed ${effSpeed} ft`;
-                  return hideNumeric
-                    ? `${node.name} • ${getQualitativeHealthLabel(node.hp.current, node.hp.max)} • ${speedLabel}`
-                    : `${node.name} (${(node.size ?? 'medium').toUpperCase()}) • HP ${node.hp.current}/${node.hp.max} • AC ${node.ac} • ${speedLabel}`;
-                })()}
-              </title>
-              {aoeHitSet.has(node.id) && (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={r + 7}
-                  fill="none"
-                  stroke="#f59e0b"
-                  strokeWidth={2.5}
-                  strokeDasharray="5 3"
-                />
-              )}
-              {isActive && (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={r + 4}
-                  fill="none"
-                  stroke="var(--text-primary-dark)"
-                  strokeWidth={2.5}
-                  strokeDasharray="4 2"
-                />
-              )}
-              {isTargeted && (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={r + 7}
-                  fill="none"
-                  stroke="var(--accent-red-dark)"
-                  strokeWidth={2}
-                />
-              )}
-              {selectedSet.has(node.id) && (
-                <circle cx={cx} cy={cy} r={r + 6} fill="none" className="battlemap__group-ring" />
-              )}
-              {isSelected && !isTargeted && !embedded && selectedSet.size < 2 && (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={r + 6}
-                  fill="none"
-                  stroke="var(--accent-blue-dark)"
-                  strokeWidth={1.5}
-                />
-              )}
-              <circle cx={cx} cy={cy} r={r} fill={fill} opacity={0.92} stroke="var(--bg-base-dark)" strokeWidth={2} />
-              <TokenPortrait
-                href={node.portraitUrl}
-                x={cx - r}
-                y={cy - r}
-                size={r * 2}
-                clipPath={`url(#token-clip-${node.id})`}
-                fallback={
-                  <text
-                    x={cx}
-                    y={cy + 4}
-                    textAnchor="middle"
-                    fill="var(--bg-base-dark)"
-                    fontSize={span > 1 ? 15 : 12}
-                    fontWeight={800}
-                  >
-                    {getInitials(node.name)}
-                    {span > 1 ? ` (${span}x)` : ''}
-                  </text>
-                }
-              />
-              {!hideNumeric && (
-                <>
-                  <rect x={cx - r * 0.8} y={cy + r - 4} width={r * 1.6} height={4} rx={2} fill="var(--bg-base-dark)" />
-                  <rect
-                    x={cx - r * 0.8}
-                    y={cy + r - 4}
-                    width={r * 1.6 * hpPct}
-                    height={4}
-                    rx={2}
-                    fill={hpPct > 0.5 ? 'var(--accent-green-dark)' : hpPct > 0.25 ? 'var(--accent-amber-dark)' : 'var(--accent-red-dark)'}
-                  />
-                </>
-              )}
-              {(node.lightBrightFeet || node.lightDimFeet) && (
-                <>
-                  {node.lightDimFeet && node.lightDimFeet > 0 && (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={((node.lightBrightFeet ?? 0) + node.lightDimFeet) / gridFeet * CELL_PX}
-                      fill="#f59e0b"
-                      fillOpacity={0.04}
-                      stroke="#f59e0b"
-                      strokeOpacity={0.22}
-                      strokeDasharray="4 4"
-                      className="no-pointer"
-                    />
-                  )}
-                  {node.lightBrightFeet && node.lightBrightFeet > 0 && (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={(node.lightBrightFeet / gridFeet) * CELL_PX}
-                      fill="#f59e0b"
-                      fillOpacity={0.08}
-                      stroke="#f59e0b"
-                      strokeOpacity={0.35}
-                      className="no-pointer"
-                    />
-                  )}
-                </>
-              )}
-              {(encounter.activeEffects.some((eff) => eff.sourceCombatantId === node.id && eff.isConcentration) ||
-                node.conditions.some((c) => c.toLowerCase() === 'concentrating')) && (
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={r + 3.5}
-                  fill="none"
-                  stroke="#f59e0b"
-                  strokeWidth={2}
-                  strokeDasharray="6 3"
-                  className="no-pointer"
-                />
-              )}
-              {node.conditions.slice(0, 3).map((cond, cIdx) => {
-                const condLow = cond.toLowerCase();
-                const pipColor =
-                  condLow.includes('prone')
-                    ? '#f59e0b'
-                    : condLow.includes('blind') || condLow.includes('stun') || condLow.includes('paralyz')
-                      ? '#f85149'
-                      : '#a855f7';
-                return (
-                  <circle
-                    key={`${node.id}-cond-${cond}`}
-                    cx={cx + r - 3 - cIdx * 7}
-                    cy={cy - r + 3}
-                    r={3}
-                    fill={pipColor}
-                    stroke="var(--bg-base-dark)"
-                    strokeWidth={1}
-                    className="no-pointer"
-                  />
-                );
-              })}
-            </g>
-          );
-        })}
+        <BattlemapTokenLayer
+          encounter={encounter}
+          visibleCombatants={visibleCombatants}
+          cols={cols}
+          rows={rows}
+          gridFeet={gridFeet}
+          embedded={embedded}
+          playerView={playerView}
+          mode={mode}
+          ownedCharacterId={ownedCharacterId}
+          activeCharSpeedFeet={activeCharSpeedFeet}
+          dragPreview={dragPreview}
+          groupDelta={groupDelta}
+          selectedSet={selectedSet}
+          targetSet={targetSet}
+          aoeHitSet={aoeHitSet}
+          selectedTokenId={selectedTokenId}
+          hasGroupMove={Boolean(onMoveTokens)}
+          onToggleTarget={onToggleTarget}
+          setHoveredTokenId={setHoveredTokenId}
+          setSelectedTokenId={setSelectedTokenId}
+          setSelectedIds={setSelectedIds}
+          setDragPreview={setDragPreview}
+        />
 
         {/* Hover Range & Cover Badge */}
-        {!embedded && hoveredTokenId && (() => {
-          const hovered = encounter.combatants.find((c) => c.id === hoveredTokenId);
-          const attacker =
-            (ownedCharacterId
-              ? encounter.combatants.find((c) => c.id === ownedCharacterId)
-              : undefined) ??
-            (selectedTokenId ? encounter.combatants.find((c) => c.id === selectedTokenId) : undefined) ??
-            encounter.combatants[encounter.activeTurnIndex];
-          if (!hovered || !attacker || hovered.id === attacker.id || hovered.hidden) return null;
-          if (mode !== 'target' && !selectedAction) return null;
-          const info = computeRangeAndCover(attacker, hovered, encounter, selectedAction);
-          const aSpan = sizeToGridCells(attacker.size);
-          const tSpan = sizeToGridCells(hovered.size);
-          const ax = ((attacker.x ?? 0) + aSpan / 2) * CELL_PX;
-          const ay = ((attacker.y ?? 0) + aSpan / 2) * CELL_PX;
-          const tx = ((hovered.x ?? 0) + tSpan / 2) * CELL_PX;
-          const ty = ((hovered.y ?? 0) + tSpan / 2) * CELL_PX;
-          const mx = (ax + tx) / 2;
-          const my = (ay + ty) / 2;
-          const coverLabel =
-            info.cover === 'three_quarters'
-              ? ' • 3/4 Cover (+5 AC)'
-              : info.cover === 'half'
-                ? ' • Half Cover (+2 AC)'
-                : '';
-          const rangeLabel =
-            info.rangeStatus === 'out_of_range'
-              ? ' [Out of Range]'
-              : info.rangeStatus === 'long_range'
-                ? ' [Long Range]'
-                : '';
-          const badgeText = `${info.distanceFeet} ft${rangeLabel}${coverLabel}`;
-          const lineStroke =
-            info.rangeStatus === 'out_of_range'
-              ? 'var(--accent-red-dark)'
-              : info.rangeStatus === 'long_range'
-                ? 'var(--accent-amber-dark)'
-                : 'var(--accent-blue-dark)';
-          return (
-            <g className="no-pointer">
-              <line
-                x1={ax}
-                y1={ay}
-                x2={tx}
-                y2={ty}
-                stroke={lineStroke}
-                strokeWidth={2}
-                strokeDasharray="5 4"
-              />
-              <rect
-                x={mx - Math.max(48, badgeText.length * 3.5)}
-                y={my - 11}
-                width={Math.max(96, badgeText.length * 7)}
-                height={20}
-                rx={5}
-                fill="var(--bg-base-dark)"
-                stroke={lineStroke}
-                strokeWidth={1}
-              />
-              <text
-                x={mx}
-                y={my + 3}
-                textAnchor="middle"
-                fill="var(--text-primary-dark)"
-                fontSize={10}
-                fontWeight={700}
-              >
-                {badgeText}
-              </text>
-            </g>
-          );
-        })()}
+        {!embedded && hoveredTokenId && (
+          <BattlemapRangeCoverBadge
+            encounter={encounter}
+            hoveredTokenId={hoveredTokenId}
+            ownedCharacterId={ownedCharacterId}
+            selectedTokenId={selectedTokenId}
+            mode={mode}
+            selectedAction={selectedAction}
+          />
+        )}
 
         {/* Drag Movement Cost & Opportunity Attack Cue */}
-        {!embedded && dragPreview && (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) && (() => {
-          const dragged = encounter.combatants.find((c) => c.id === dragPreview.id);
-          if (!dragged) return null;
-          const span = sizeToGridCells(dragged.size);
-          const info = computeDragMovementAndOa(
-            dragged,
-            dragPreview.origX,
-            dragPreview.origY,
-            dragPreview.x,
-            dragPreview.y,
-            encounter,
-            dragged.id === ownedCharacterId ? activeCharSpeedFeet : dragged.speedFeet
-          );
-          const ox = (dragPreview.origX + span / 2) * CELL_PX;
-          const oy = (dragPreview.origY + span / 2) * CELL_PX;
-          const nx = (dragPreview.x + span / 2) * CELL_PX;
-          const ny = (dragPreview.y + span / 2) * CELL_PX;
-          const oaSuffix = info.oaThreats.length > 0 ? ` • ⚠ OA (${info.oaThreats.join(', ')})` : '';
-          const label = `${info.moveCostFeet}/${info.maxSpeedFeet} ft${oaSuffix}`;
-          const color =
-            info.oaThreats.length > 0 || info.overBudget
-              ? 'var(--accent-red-dark)'
-              : 'var(--accent-blue-dark)';
-          return (
-            <g className="no-pointer">
-              <line x1={ox} y1={oy} x2={nx} y2={ny} stroke={color} strokeWidth={2} strokeDasharray="4 4" />
-              <rect
-                x={nx - Math.max(44, label.length * 3.5)}
-                y={ny - span * CELL_PX * 0.5 - 24}
-                width={Math.max(88, label.length * 7)}
-                height={18}
-                rx={5}
-                fill="var(--bg-base-dark)"
-                stroke={color}
-                strokeWidth={1}
-              />
-              <text
-                x={nx}
-                y={ny - span * CELL_PX * 0.5 - 12}
-                textAnchor="middle"
-                fill="var(--text-primary-dark)"
-                fontSize={10}
-                fontWeight={700}
-              >
-                {label}
-              </text>
-            </g>
-          );
-        })()}
+        {!embedded && dragPreview && (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) && (
+          <BattlemapDragCue
+            encounter={encounter}
+            dragPreview={dragPreview}
+            ownedCharacterId={ownedCharacterId}
+            activeCharSpeedFeet={activeCharSpeedFeet}
+          />
+        )}
 
         <BattlemapVisionAndFog
           cols={cols}
@@ -1340,40 +864,6 @@ export function BattlemapModal({
           selectBox={selectBox}
           activePings={activePings}
         />
-
-        {/* Measurement Ruler */}
-        {measureStart && measureEnd && (
-          <g className="no-pointer">
-            <line
-              x1={measureStart.x * CELL_PX + CELL_PX / 2}
-              y1={measureStart.y * CELL_PX + CELL_PX / 2}
-              x2={measureEnd.x * CELL_PX + CELL_PX / 2}
-              y2={measureEnd.y * CELL_PX + CELL_PX / 2}
-              stroke="var(--accent-blue-dark)"
-              strokeWidth={3}
-              strokeDasharray="6 4"
-            />
-            <rect
-              x={measureEnd.x * CELL_PX + 6}
-              y={Math.max(4, measureEnd.y * CELL_PX - 14)}
-              width={48}
-              height={20}
-              rx={4}
-              fill="var(--bg-base-dark)"
-              stroke="var(--accent-blue-dark)"
-            />
-            <text
-              x={measureEnd.x * CELL_PX + 30}
-              y={Math.max(18, measureEnd.y * CELL_PX)}
-              textAnchor="middle"
-              fill="var(--text-primary-dark)"
-              fontSize={11}
-              fontWeight={700}
-            >
-              {measureFeet} ft
-            </text>
-          </g>
-        )}
       </svg>
     </div>
   );
@@ -1602,185 +1092,34 @@ export function BattlemapModal({
         />
       )}
 
-        {oaPrompt && oaPrompt.triggers.length > 0 && (
-          <div className="subpanel forge-row-between wrap gap-2" role="alert">
-            <span className="badge">
-              Opportunity Attack: <strong>{oaPrompt.moverName}</strong> left reach of{' '}
-              {oaPrompt.triggers.map((t) => t.attackerName).join(', ')}
-            </span>
-            <div className="forge-row wrap gap-2">
-              {(onResolveOpportunityAttack || onToggleCombatantEconomy) &&
-                oaPrompt.triggers.map((t) => {
-                  const attackerNode = encounter.combatants.find((c) => c.id === t.attackerId);
-                  const isSentinel = Boolean(attackerNode && hasSentinelTrait(attackerNode));
-                  const clearTrigger = () =>
-                    setOaPrompt((prev) => {
-                      if (!prev) return null;
-                      const remaining = prev.triggers.filter((x) => x.attackerId !== t.attackerId);
-                      return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
-                    });
-                  if (onResolveOpportunityAttack && isSentinel) {
-                    return (
-                      <div key={t.attackerId} className="forge-row gap-1">
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            onResolveOpportunityAttack(t.attackerId, oaPrompt.moverId, true);
-                            clearTrigger();
-                          }}
-                        >
-                          {t.attackerName} OA Hit (Stop)
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => {
-                            onResolveOpportunityAttack(t.attackerId, oaPrompt.moverId, false);
-                            clearTrigger();
-                          }}
-                        >
-                          {t.attackerName} OA Miss
-                        </button>
-                      </div>
-                    );
-                  }
-                  return (
-                    <button
-                      key={t.attackerId}
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => {
-                        if (onResolveOpportunityAttack) {
-                          onResolveOpportunityAttack(t.attackerId, oaPrompt.moverId, true);
-                        } else {
-                          onToggleCombatantEconomy?.(t.attackerId, 'reaction');
-                        }
-                        clearTrigger();
-                      }}
-                    >
-                      Use {t.attackerName} OA
-                    </button>
-                  );
-                })}
-              <button type="button" className="btn btn-sm" onClick={() => setOaPrompt(null)}>
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
-
-        {pendingSentinelPrompt && pendingSentinelPrompt.triggers.length > 0 && (
-          <div className="subpanel forge-row-between wrap gap-2" role="alert">
-            <span className="badge">
-              Sentinel Reaction: <strong>{pendingSentinelPrompt.attackerName}</strong> attacked{' '}
-              <strong>{pendingSentinelPrompt.targetName}</strong> within 5 ft of{' '}
-              {pendingSentinelPrompt.triggers.map((t) => t.attackerName).join(', ')}
-            </span>
-            <div className="forge-row wrap gap-2">
-              {onToggleCombatantEconomy &&
-                pendingSentinelPrompt.triggers.map((t) => (
-                  <button
-                    key={t.attackerId}
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      const ally = encounter.combatants.find((c) => c.id === t.attackerId);
-                      if (!ally?.turnEconomyUsed?.reaction) {
-                        onToggleCombatantEconomy(t.attackerId, 'reaction');
-                      }
-                      onClearSentinelPrompt?.(t.attackerId);
-                    }}
-                  >
-                    Use {t.attackerName} Reaction
-                  </button>
-                ))}
-              <button type="button" className="btn btn-sm" onClick={() => onClearSentinelPrompt?.()}>
-                Dismiss
-              </button>
-            </div>
-          </div>
-        )}
-
-        {selectedTokenId && (() => {
-          const captives = encounter.combatants.filter(
-            (c) => c.grappledById === selectedTokenId && c.hp.current > 0
-          );
-          if (captives.length === 0) return null;
-          return (
-            <div className="subpanel forge-row-between wrap gap-2">
-              <span className="badge">
-                {releaseBeforeMoveId === selectedTokenId
-                  ? 'Next move releases grapple (full speed)'
-                  : 'Next move drags grappled target (half speed — or Alt-drag to release)'}
-              </span>
-              <div className="forge-row wrap gap-2">
-                {onReleaseGrapple &&
-                  !playerView &&
-                  captives.map((captive) => (
-                    <button
-                      key={captive.id}
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => onReleaseGrapple(selectedTokenId, captive.id)}
-                      title={`Release grapple on ${captive.name} without moving`}
-                    >
-                      Release {captive.name}
-                    </button>
-                  ))}
-                <button
-                  type="button"
-                  className={`btn btn-sm ${releaseBeforeMoveId === selectedTokenId ? 'btn-primary' : ''}`}
-                  aria-pressed={releaseBeforeMoveId === selectedTokenId}
-                  onClick={() =>
-                    setReleaseBeforeMoveId((prev) => (prev === selectedTokenId ? null : selectedTokenId))
-                  }
-                >
-                  {releaseBeforeMoveId === selectedTokenId ? 'Cancel Release' : 'Release Before Move'}
-                </button>
-              </div>
-            </div>
-          );
-        })()}
+      <BattlemapPrompts
+        encounter={encounter}
+        playerView={playerView}
+        selectedTokenId={selectedTokenId}
+        releaseBeforeMoveId={releaseBeforeMoveId}
+        setReleaseBeforeMoveId={setReleaseBeforeMoveId}
+        oaPrompt={oaPrompt}
+        setOaPrompt={setOaPrompt}
+        pendingSentinelPrompt={pendingSentinelPrompt}
+        onClearSentinelPrompt={onClearSentinelPrompt}
+        onResolveOpportunityAttack={onResolveOpportunityAttack}
+        onToggleCombatantEconomy={onToggleCombatantEconomy}
+        onReleaseGrapple={onReleaseGrapple}
+      />
 
         {svgGrid}
 
         {dragPreview &&
-          (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) &&
-          (() => {
-            const mover = encounter.combatants.find((c) => c.id === dragPreview.id);
-            if (!mover) return null;
-            const moveCost = computeMoveCostFeet(
-              { x: dragPreview.origX, y: dragPreview.origY },
-              { x: dragPreview.x, y: dragPreview.y },
-              encounter.map?.terrainCells ?? [],
-              gridFeet
-            );
-            const rawSpeed =
-              mover.speedFeet ??
-              (mover.id === ownedCharacterId || mover.characterId === ownedCharacterId
-                ? activeCharSpeedFeet
-                : 30);
-            const baseSpeed =
-              effectiveSpeedFeet(mover, rawSpeed, encounter.activeEffects) * (mover.dashed ? 2 : 1);
-            const isDragging =
-              releaseBeforeMoveId !== dragPreview.id &&
-              encounter.combatants.some((c) => c.grappledById === dragPreview.id && c.hp.current > 0);
-            const usedSoFar = mover.movementUsedFeet ?? 0;
-            const projectedTotal = usedSoFar + moveCost.costFeet;
-            const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
-            const overBudget = projectedTotal > budget;
-            return (
-              <div className="subpanel forge-row-between wrap gap-2" role="status">
-                <span className={`badge${overBudget ? ' badge-warn' : ''}`}>
-                  <strong>{mover.name}</strong>: {usedSoFar > 0 ? `${projectedTotal} (${moveCost.costFeet}+${usedSoFar})` : moveCost.costFeet} / {budget} ft
-                  {isDragging ? ' [dragging]' : ''}
-                  {moveCost.difficultSquares > 0 ? ` [${moveCost.difficultSquares} difficult]` : ''}
-                  {overBudget ? ' — exceeds speed' : ''}
-                </span>
-              </div>
-            );
-          })()}
+          (dragPreview.x !== dragPreview.origX || dragPreview.y !== dragPreview.origY) && (
+            <BattlemapDragReadout
+              encounter={encounter}
+              dragPreview={dragPreview}
+              gridFeet={gridFeet}
+              ownedCharacterId={ownedCharacterId}
+              activeCharSpeedFeet={activeCharSpeedFeet}
+              releaseBeforeMoveId={releaseBeforeMoveId}
+            />
+          )}
       </div>
   );
 

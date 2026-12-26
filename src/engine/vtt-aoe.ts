@@ -194,14 +194,18 @@ export function computeMoveCostFeet(
   from: { x: number; y: number },
   to: { x: number; y: number },
   terrainCells: readonly { x: number; y: number; kind: string }[] = [],
-  gridFeet = 5
+  gridFeet = 5,
+  elevationFeet = 0
 ): { costFeet: number; difficultSquares: number } {
   if (from.x === to.x && from.y === to.y) {
     return { costFeet: 0, difficultSquares: 0 };
   }
-  const difficultSet = new Set(
-    terrainCells.filter((cell) => cell.kind === 'difficult').map((cell) => `${cell.x},${cell.y}`)
-  );
+  const ignoreDifficult = elevationFeet > 0;
+  const difficultSet = ignoreDifficult
+    ? new Set<string>()
+    : new Set(
+        terrainCells.filter((cell) => cell.kind === 'difficult').map((cell) => `${cell.x},${cell.y}`)
+      );
   let cx = from.x;
   let cy = from.y;
   let costFeet = 0;

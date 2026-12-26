@@ -64,7 +64,8 @@ export function useBattlemapActions(core: StoreCore) {
               { x: mover.x, y: mover.y },
               { x, y },
               currentEnc.map?.terrainCells ?? [],
-              gridFeet
+              gridFeet,
+              mover.elevationFeet ?? 0
             )
           : { costFeet: 0, difficultSquares: 0 };
       const oaTriggers =

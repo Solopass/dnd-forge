@@ -8,36 +8,40 @@
     color-scheme: light;
   }
 
-  --bg-base-light: #f6f8fa;
-  --bg-base-dark: #0d1117;
+  --bg-base-light: #f3f6fb;
+  --bg-base-dark: #090e1a;
   --bg-surface-light: #ffffff;
-  --bg-surface-dark: #161b22;
-  --bg-elevated-light: #eaeef2;
-  --bg-elevated-dark: #21262d;
-  --bg-hover-light: #d8dee4;
-  --bg-hover-dark: #30363d;
-  --border-subtle-light: #d0d7de;
-  --border-subtle-dark: #30363d;
-  --border-accent-light: #0969da;
-  --border-accent-dark: #58a6ff;
+  --bg-surface-dark: #111827;
+  --bg-elevated-light: #e7edf5;
+  --bg-elevated-dark: #1b2538;
+  --bg-hover-light: #d5dfec;
+  --bg-hover-dark: #26344d;
+  --border-subtle-light: #cbd5e1;
+  --border-subtle-dark: #2a3a54;
+  --border-accent-light: #0284c7;
+  --border-accent-dark: #38bdf8;
 
-  --text-primary-light: #1f2328;
-  --text-primary-dark: #f0f6fc;
-  --text-secondary-light: #59636e;
-  --text-secondary-dark: #8b949e;
-  --text-muted-light: #6e7781;
-  --text-muted-dark: #6e7681;
+  --text-primary-light: #0f172a;
+  --text-primary-dark: #f1f5f9;
+  --text-secondary-light: #475569;
+  --text-secondary-dark: #a6b4c8;
+  --text-muted-light: #59636e;
+  --text-muted-dark: #8fa0b8;
 
-  --accent-blue-light: #0969da;
-  --accent-blue-dark: #58a6ff;
-  --accent-green-light: #1a7f37;
-  --accent-green-dark: #3fb950;
-  --accent-amber-light: #9a6700;
-  --accent-amber-dark: #d29922;
-  --accent-red-light: #cf222e;
-  --accent-red-dark: #f85149;
-  --accent-purple-light: #8250df;
-  --accent-purple-dark: #bc8cff;
+  --accent-blue-light: #0284c7;
+  --accent-blue-dark: #38bdf8;
+  --accent-green-light: #15803d;
+  --accent-green-dark: #34d399;
+  --accent-amber-light: #b45309;
+  --accent-amber-dark: #fbbf24;
+  --accent-red-light: #dc2626;
+  --accent-red-dark: #fb7185;
+  --accent-purple-light: #7c3aed;
+  --accent-purple-dark: #c084fc;
+  --accent-teal-light: #0f766e;
+  --accent-teal-dark: #2dd4bf;
+  --accent-magenta-light: #a21caf;
+  --accent-magenta-dark: #d946ef;
 
   --scrollbar-track-light: #f0f2f5;
   --scrollbar-track-dark: #0d1117;
@@ -59,6 +63,8 @@
   --accent-amber: var(--accent-amber-light);
   --accent-red: var(--accent-red-light);
   --accent-purple: var(--accent-purple-light);
+  --accent-teal: var(--accent-teal-light);
+  --accent-magenta: var(--accent-magenta-light);
   --scrollbar-track: var(--scrollbar-track-light);
   --scrollbar-thumb: var(--scrollbar-thumb-light);
 
@@ -77,6 +83,8 @@
     --accent-amber: var(--accent-amber-dark);
     --accent-red: var(--accent-red-dark);
     --accent-purple: var(--accent-purple-dark);
+    --accent-teal: var(--accent-teal-dark);
+    --accent-magenta: var(--accent-magenta-dark);
     --scrollbar-track: var(--scrollbar-track-dark);
     --scrollbar-thumb: var(--scrollbar-thumb-dark);
   }
@@ -96,6 +104,8 @@
     --accent-amber: light-dark(var(--accent-amber-light), var(--accent-amber-dark));
     --accent-red: light-dark(var(--accent-red-light), var(--accent-red-dark));
     --accent-purple: light-dark(var(--accent-purple-light), var(--accent-purple-dark));
+    --accent-teal: light-dark(var(--accent-teal-light), var(--accent-teal-dark));
+    --accent-magenta: light-dark(var(--accent-magenta-light), var(--accent-magenta-dark));
     --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
     --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
   }
@@ -114,9 +124,9 @@
   --radius-lg: 10px;
 
   /* Type and spacing scale (used by utilities.css and components.css) */
-  --fs-xs: 10px;
-  --fs-sm: 11px;
-  --fs-md: 12px;
+  --fs-xs: 10.5px;
+  --fs-sm: 11.5px;
+  --fs-md: 12.5px;
   --fs-lg: 14px;
   --fs-xl: 18px;
   --space-1: 4px;
@@ -140,6 +150,7 @@
   --accent-green-border: color-mix(in srgb, var(--accent-green) 50%, transparent);
   --accent-blue-border: color-mix(in srgb, var(--accent-blue) 50%, transparent);
   --bg-map: #0b0e14;
+  --accent-map-light: #f59e0b;
   --bg-card-header: color-mix(in oklab, var(--accent-brand) 6%, transparent);
   --bg-rail: light-dark(#eaeef2, #0b0e14);
 

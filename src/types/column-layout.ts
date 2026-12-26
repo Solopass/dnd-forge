@@ -9,6 +9,22 @@ export type RailMode = 'full' | 'icons';
 export type SheetBlockId = 'hp' | 'abilities' | 'resources' | 'skills';
 /** Sections of the centre column: the tabs in Classic, the sections in Unified. */
 export type CenterSectionId = 'actions' | 'spells' | 'inventory' | 'features' | 'description' | 'companions';
+/** Chips and quick actions the player can pin to or drop from the Classic hero banner. */
+export type HeroItemId =
+  | 'hp'
+  | 'ac'
+  | 'prof'
+  | 'speed'
+  | 'passive'
+  | 'inspiration'
+  | 'conditions'
+  | 'concentration'
+  | 'exhaustion'
+  | 'xp'
+  | 'currency'
+  | 'attunement'
+  | 'builder'
+  | 'combatRail';
 
 export interface SheetBlockEntry {
   id: SheetBlockId;
@@ -33,6 +49,8 @@ export interface ColumnLayoutConfig {
   center: CenterSectionEntry[];
   /** Classic only. */
   strip: StripMode;
+  /** Classic only: ordered list of chips shown in the hero banner above the ability strip. */
+  heroItems?: HeroItemId[];
   /** Unified only. */
   rail: RailMode;
 }

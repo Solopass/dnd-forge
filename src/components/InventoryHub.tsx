@@ -146,8 +146,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               {onOpenCompendium && (
                 <button
                   type="button"
-                  className="btn btn-primary"
-                  style={{ fontSize: 10, padding: '2px 8px' }}
+                  className="btn btn-primary inv-btn-sm"
                   onClick={() => onOpenCompendium('gear')}
                 >
                   + Add Gear
@@ -156,8 +155,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               {onSimplifyCurrency && (
                 <button
                   type="button"
-                  className="btn"
-                  style={{ fontSize: 10, padding: '2px 6px' }}
+                  className="btn inv-btn-xs"
                   onClick={onSimplifyCurrency}
                   title="Convert CP/SP/EP into optimal PP/GP/SP/CP"
                 >
@@ -183,14 +181,12 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               {COINS.map((coin) => (
                 <div
                   key={coin}
-                  className="subpanel forge-row"
-                  style={{ padding: '2px 6px', gap: 4, fontSize: 11 }}
+                  className="subpanel forge-row inv-coin-pill"
                 >
                   <span className="forge-muted">{coin.toUpperCase()}</span>
                   <button
                     type="button"
-                    className="btn"
-                    style={{ padding: '0 4px', fontSize: 10 }}
+                    className="btn inv-coin-btn"
                     onClick={() => onUpdateCurrency(coin, Math.max(0, coins[coin] - 1))}
                   >
                     -
@@ -198,8 +194,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                   <strong className="tabular">{coins[coin]}</strong>
                   <button
                     type="button"
-                    className="btn"
-                    style={{ padding: '0 4px', fontSize: 10 }}
+                    className="btn inv-coin-btn"
                     onClick={() => onUpdateCurrency(coin, coins[coin] + 1)}
                   >
                     +
@@ -222,7 +217,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             ))}
           </div>
 
-          <div className="forge-stack" style={{ maxHeight: 260, overflowY: 'auto' }}>
+          <div className="forge-stack inv-scroll-personal">
             {filteredPersonal.length === 0 ? (
               <div className="forge-muted text-md">
                 No items in {containerFilter}.
@@ -230,23 +225,12 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             ) : (
               filteredPersonal.map((item) => (
                 <div key={item.id} className="forge-list-row">
-                  <div style={{ minWidth: 0 }}>
+                  <div className="inv-item-main">
                     {onInspectItem ? (
                       <button
                         type="button"
                         onClick={() => onInspectItem(item.id)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          color: 'inherit',
-                          font: 'inherit',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          textDecoration: 'underline',
-                          textDecorationColor: 'var(--border-subtle)',
-                          textUnderlineOffset: 2,
-                        }}
+                        className="inv-item-link"
                         title="Open full details in right Inspector panel"
                       >
                         <strong>{displayItemName(item)}</strong>
@@ -269,11 +253,10 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                       <div className="item-note" data-testid="item-inactive-note">{itemInactiveNote(item, items)}</div>
                     )}
                   </div>
-                  <div className="pill-row" style={{ alignItems: 'center' }}>
+                  <div className="pill-row inv-item-controls">
                     <button
                       type="button"
-                      className="btn"
-                      style={{ padding: '1px 5px', fontSize: 10 }}
+                      className="btn inv-qty-btn"
                       onClick={() => onUpdateQuantity(item.id, -1)}
                     >
                       -
@@ -283,8 +266,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     </span>
                     <button
                       type="button"
-                      className="btn"
-                      style={{ padding: '1px 5px', fontSize: 10 }}
+                      className="btn inv-qty-btn"
                       onClick={() => onUpdateQuantity(item.id, 1)}
                     >
                       +
@@ -292,8 +274,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     {onUpdateContainer && (
                       <select
                         aria-label={`${item.name} container`}
-                        className="forge-input"
-                        style={{ padding: '1px 4px', fontSize: 10, width: 78 }}
+                        className="forge-input inv-container-select"
                         value={item.container ?? ''}
                         onChange={(e) => onUpdateContainer(item.id, e.target.value)}
                       >
@@ -322,8 +303,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     {onDepositToPartyStash && (
                       <button
                         type="button"
-                        className="btn"
-                        style={{ padding: '1px 6px', fontSize: 10 }}
+                        className="btn inv-party-btn"
                         title="Send 1 to Party Shared Inventory"
                         onClick={() => onDepositToPartyStash(item.id)}
                       >
@@ -372,8 +352,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               <input
                 type="number"
                 min={1}
-                className="forge-input tabular"
-                style={{ width: 52 }}
+                className="forge-input tabular inv-stash-qty"
                 value={stashQty}
                 onChange={(e) => setStashQty(Math.max(1, Number.parseInt(e.target.value, 10) || 1))}
               />
@@ -383,7 +362,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             </form>
           )}
 
-          <div className="forge-stack" style={{ maxHeight: 240, overflowY: 'auto' }}>
+          <div className="forge-stack inv-scroll-party">
             {partyStash.length === 0 ? (
               <div className="forge-muted text-md">
                 Party Shared Inventory is empty. Deposit items from your inventory or add shared loot above.
@@ -403,8 +382,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                   {onClaimPartyStashItem && (
                     <button
                       type="button"
-                      className="btn btn-primary"
-                      style={{ fontSize: 11, padding: '2px 8px' }}
+                      className="btn btn-primary inv-claim-btn"
                       onClick={() => onClaimPartyStashItem(item.id)}
                     >
                       Claim →

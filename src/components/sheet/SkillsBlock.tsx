@@ -45,15 +45,8 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
 
   return (
     <>
-  <div className="forge-row-between vitals__row-between-3">
-    <span className="forge-label tabular">
-      PASSIVE:{' '}
-      <BreakdownTrigger inline className="bd-pin-text" breakdown={sheet.breakdowns['passive.perception']}>PERC {sheet.passivePerception}</BreakdownTrigger>
-      {' • '}
-      <BreakdownTrigger inline className="bd-pin-text" breakdown={sheet.breakdowns['passive.investigation']}>INV {sheet.passiveInvestigation}</BreakdownTrigger>
-      {' • '}
-      <BreakdownTrigger inline className="bd-pin-text" breakdown={sheet.breakdowns['passive.insight']}>INS {sheet.passiveInsight}</BreakdownTrigger>
-    </span>
+  <div className="card-header skills-block-header">
+    <div className="forge-section-label">PASSIVES &amp; SKILLS</div>
     <div className="forge-row gap-1">
       {isUnified && (
         <div className="pill-row" role="group" aria-label="Skills display mode">
@@ -73,10 +66,24 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
           </button>
         </div>
       )}
-      <button type="button" className="btn" onClick={() => setSkillsExpanded((v) => !v)}>
+      <button type="button" className="btn skills-toggle-btn" onClick={() => setSkillsExpanded((v) => !v)}>
         {skillsExpanded ? 'Hide' : 'Show'}
       </button>
     </div>
+  </div>
+  <div className="passive-strip" aria-label="Passive senses">
+    <BreakdownTrigger as="div" className="passive-tile passive-tile--perc" breakdown={sheet.breakdowns['passive.perception']}>
+      <span className="passive-tile__label">PERC</span>
+      <strong className="passive-tile__val tabular">{sheet.passivePerception}</strong>
+    </BreakdownTrigger>
+    <BreakdownTrigger as="div" className="passive-tile passive-tile--inv" breakdown={sheet.breakdowns['passive.investigation']}>
+      <span className="passive-tile__label">INV</span>
+      <strong className="passive-tile__val tabular">{sheet.passiveInvestigation}</strong>
+    </BreakdownTrigger>
+    <BreakdownTrigger as="div" className="passive-tile passive-tile--ins" breakdown={sheet.breakdowns['passive.insight']}>
+      <span className="passive-tile__label">INS</span>
+      <strong className="passive-tile__val tabular">{sheet.passiveInsight}</strong>
+    </BreakdownTrigger>
   </div>
   {skillsExpanded && isUnified && skillView === 'wheel' && (
     <Suspense fallback={null}>
@@ -108,33 +115,40 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
           Prof Only
         </button>
       </div>
+      <div className="skills-list">
       {filteredSkills.map((skillKey) => {
         const stat = sheet.skills[skillKey];
         const sign = stat.final >= 0 ? '+' : '';
         const profMod = stat.modifiers.find((m) => m.id.startsWith('skill-prof-'));
-        const badge =
+        const profKind =
           profMod?.source === 'Expertise'
-            ? '★★ '
+            ? 'exp'
             : profMod?.source === 'Proficiency'
-            ? '● '
+            ? 'prof'
             : profMod?.source === 'Half-Proficiency'
-            ? '◐ '
-            : '○ ';
+            ? 'half'
+            : 'none';
+        const badge =
+          profKind === 'exp'
+            ? '★★'
+            : profKind === 'prof'
+            ? '●'
+            : profKind === 'half'
+            ? '◐'
+            : '○';
         return (
           <div
             key={skillKey}
-            className="forge-list-row vitals__list-row-2"
+            className={`forge-list-row skill-row skill-row--${profKind}`}
           >
-            <BreakdownTrigger as="span" inline className="bd-pin-text" breakdown={sheet.breakdowns[`skill.${skillKey}`]}>
-              <span style={{ color: profMod ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-                {badge}
-                {formatSkillLabel(skillKey)}
-              </span>
+            <BreakdownTrigger as="span" inline className="skill-row__trigger" breakdown={sheet.breakdowns[`skill.${skillKey}`]}>
+              <span className="skill-row__badge" aria-hidden="true">{badge}</span>
+              <span className="skill-row__name">{formatSkillLabel(skillKey)}</span>
             </BreakdownTrigger>
             <BreakdownTrigger breakdown={sheet.breakdowns[`skill.${skillKey}`]} pin={false}>
               <button
                 type="button"
-                className="btn tabular"
+                className={`btn tabular skill-row__mod ${profKind !== 'none' ? 'is-prof' : ''}`}
                 onClick={() =>
                   onRollCheck({
                     label: formatSkillLabel(skillKey),
@@ -151,6 +165,7 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
           </div>
         );
       })}
+      </div>
     </>
   )}
     </>

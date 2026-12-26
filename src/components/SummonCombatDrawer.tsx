@@ -943,7 +943,8 @@ export function SummonCombatDrawer({
                       aria-label={`${node.name} HP delta`}
                       type="number"
                       min={1}
-                      placeholder="Amt (Enter=Dmg)"
+                      placeholder="Amt"
+                      title="HP amount (press Enter to apply damage)"
                       value={hpDeltas[node.id] ?? ''}
                       onChange={(e) => setHpDeltas((prev) => ({ ...prev, [node.id]: e.target.value }))}
                       onKeyDown={(e) => {

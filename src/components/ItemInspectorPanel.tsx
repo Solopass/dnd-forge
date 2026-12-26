@@ -77,7 +77,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
 
   if (!item) {
     return (
-      <div className="card forge-stack" style={{ padding: 14 }}>
+      <div className="card forge-stack inspector-empty">
         <div className="forge-section-label">ITEM &amp; SPELL INSPECTOR</div>
         <div className="forge-muted text-md">
           Click any <strong>spell, weapon, inventory item, or feature/feat</strong> on your sheet to inspect its full rules text, metadata, and rollable actions here.
@@ -121,7 +121,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
       }
       if (seg.kind === 'save') {
         return (
-          <span key={`${keyPrefix}-${i}`} className="badge" style={{ margin: '0 2px' }}>
+          <span key={`${keyPrefix}-${i}`} className="badge inspector-save-badge">
             {seg.display}
           </span>
         );
@@ -140,10 +140,10 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
 
   return (
     <div className="card forge-stack gap-4">
-      <div className="forge-row-between" style={{ alignItems: 'flex-start', gap: 8 }}>
+      <div className="forge-row-between inspector-head">
         <div>
-          <div style={{ fontWeight: 800, fontSize: 16, lineHeight: 1.2 }}>{displayItemName(item)}</div>
-          <div className="pill-row" style={{ marginTop: 4 }}>
+          <div className="inspector-title">{displayItemName(item)}</div>
+          <div className="pill-row inspector-pills">
             <span className="badge">{item.category.toUpperCase()}</span>
             {item.ruleset && <span className="badge">{item.ruleset}</span>}
             {item.source && <span className="badge">{item.source}</span>}
@@ -160,10 +160,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
             {item.concentration && <span className="conc-badge">CONC</span>}
             {item.ritual && <span className="ritual-badge">RITUAL</span>}
             {item.weaponMastery && (
-              <span
-                className="badge"
-                style={{ borderColor: 'var(--accent-amber-border)', color: 'var(--accent-amber)' }}
-              >
+              <span className="badge inspector-mastery-badge">
                 Mastery: {item.weaponMastery}
               </span>
             )}
@@ -200,7 +197,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
 
       {/* Quick State Controls */}
       {isPhysical && (
-        <div className="subpanel forge-row" style={{ padding: '6px 8px', flexWrap: 'wrap', gap: 6 }}>
+        <div className="subpanel forge-row inspector-controls">
           <button
             type="button"
             className={`pill ${item.equipped ? 'active' : ''}`}
@@ -217,22 +214,20 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
               {item.attuned ? 'Attuned' : 'Attune'}
             </button>
           )}
-          <div className="forge-row" style={{ gap: 3 }}>
+          <div className="forge-row inspector-qty-group">
             <button
               type="button"
-              className="btn"
-              style={{ padding: '1px 6px', fontSize: 11 }}
+              className="btn inspector-qty-btn"
               onClick={() => onUpdateQuantity(item.id, -1)}
             >
               -
             </button>
-            <span className="tabular" style={{ fontSize: 11, minWidth: 24, textAlign: 'center' }}>
+            <span className="tabular inspector-qty-val">
               ×{item.quantity ?? 1}
             </span>
             <button
               type="button"
-              className="btn"
-              style={{ padding: '1px 6px', fontSize: 11 }}
+              className="btn inspector-qty-btn"
               onClick={() => onUpdateQuantity(item.id, 1)}
             >
               +
@@ -240,8 +235,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
           </div>
           <select
             aria-label="Item container"
-            className="forge-input"
-            style={{ padding: '2px 6px', fontSize: 11, width: 105 }}
+            className="forge-input inspector-container-select"
             value={item.container ?? ''}
             onChange={(e) => onUpdateContainer(item.id, e.target.value)}
           >
@@ -290,10 +284,10 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
       )}
 
       {isSpell && (
-        <div className="subpanel forge-row-between" style={{ padding: '6px 8px', flexWrap: 'wrap', gap: 6 }}>
+        <div className="subpanel forge-row-between inspector-spell-row">
           <div className="pill-row">
             {item.alwaysPrepared ? (
-              <span className="badge" style={{ color: 'var(--accent-amber)' }}>
+              <span className="badge inspector-always-prep">
                 Always Prepared
               </span>
             ) : (item.spellLevel ?? 0) > 0 ? (
@@ -313,16 +307,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
 
       {/* Spell / Item Metadata Grid */}
       {(isSpell || item.acFormula || item.acFlatBonus || item.weight) && (
-        <div
-          className="subpanel"
-          style={{
-            padding: '8px 10px',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: '6px 10px',
-            fontSize: 11,
-          }}
-        >
+        <div className="subpanel inspector-meta-grid">
           {item.castingTime && (
             <div>
               <span className="forge-muted">Casting Time:</span> <strong>{item.castingTime}</strong>
@@ -370,7 +355,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
       )}
 
       {/* Full Description / Blocks of Text */}
-      <div className="forge-stack" style={{ gap: 6, fontSize: 12, lineHeight: 1.5 }}>
+      <div className="forge-stack inspector-entries">
         {item.entries.length > 0 ? (
           item.entries.map((para, idx) => (
             <div key={idx} className="pre-wrap">
@@ -386,7 +371,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
 
       {/* Rollable Activities */}
       {allResolvedActivities.length > 0 && (
-        <div className="forge-stack" style={{ gap: 6, borderTop: '1px solid var(--border-subtle)', paddingTop: 8 }}>
+        <div className="forge-stack inspector-actions">
           <div className="forge-section-label">ACTIONS &amp; ROLLS</div>
           {allResolvedActivities.map((act) => {
             const slotMatch = act.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
@@ -409,7 +394,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                 : act.computedDamage;
 
             return (
-              <div key={act.id} className="subpanel forge-row-between" style={{ padding: '6px 8px', flexWrap: 'wrap', gap: 6 }}>
+              <div key={act.id} className="subpanel forge-row-between inspector-action-row">
                 <div>
                   <strong className="text-md">{act.name}</strong>
                   <div className="forge-muted tabular text-sm">
@@ -423,8 +408,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                   {higherSlots.length > 1 && (
                     <select
                       aria-label="Upcast slot level"
-                      className="forge-input tabular"
-                      style={{ padding: '2px 4px', fontSize: 11, width: 52 }}
+                      className="forge-input tabular inspector-upcast-select"
                       value={chosenSlot}
                       onChange={(e) => setUpcastLevel(Number.parseInt(e.target.value, 10))}
                     >
@@ -465,14 +449,13 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
         </div>
       )}
 
-      <div className="forge-row-between" style={{ paddingTop: 4, borderTop: '1px solid var(--border-subtle)' }}>
+      <div className="forge-row-between inspector-footer">
         <span className="forge-muted text-xs">
           ID: {item.id}
         </span>
         <button
           type="button"
-          className="btn"
-          style={{ fontSize: 10, color: 'var(--accent-red)' }}
+          className="btn inspector-remove-btn"
           onClick={() => onRemoveItem(item.id)}
         >
           Remove from Sheet

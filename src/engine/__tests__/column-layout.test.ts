@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_HERO_ITEMS,
   availableBlocks,
   clampWidth,
   columnShape,
   defaultColumnLayout,
+  getHeroItems,
   isDefaultColumnLayout,
   moveBlock,
   moveBlockToSide,
   moveCenter,
+  moveHeroItem,
   normalizeColumnLayout,
+  normalizeHeroItems,
   resizeColumn,
   setBlockHidden,
   setCenterHidden,
   setStrip,
+  toggleHeroItem,
   visibleBlocks,
 } from '../column-layout';
 
@@ -124,5 +129,24 @@ describe('normalizeColumnLayout with hostile input', () => {
     expect(clampWidth('left', NaN)).toBeNull();
     expect(clampWidth('left', '300')).toBeNull();
     expect(clampWidth('left', 300.4)).toBe(300);
+  });
+});
+
+describe('heroItems helpers', () => {
+  it('defaults Classic heroItems and preserves empty arrays on normalize', () => {
+    expect(getHeroItems(defaultColumnLayout('classic'))).toEqual([...DEFAULT_HERO_ITEMS]);
+    expect(normalizeHeroItems(undefined)).toEqual([...DEFAULT_HERO_ITEMS]);
+    expect(normalizeHeroItems([])).toEqual([]);
+    expect(normalizeHeroItems(['ac', 'ac', 'bogus', 123, 'xp'])).toEqual(['ac', 'xp']);
+  });
+  it('toggles and reorders hero banner items', () => {
+    const base = defaultColumnLayout('classic');
+    const added = toggleHeroItem(base, 'xp');
+    expect(getHeroItems(added)).toContain('xp');
+    const removed = toggleHeroItem(added, 'xp');
+    expect(getHeroItems(removed)).not.toContain('xp');
+    const moved = moveHeroItem(base, 'passive', -1);
+    expect(getHeroItems(moved).slice(0, 2)).toEqual(['passive', 'hp']);
+    expect(moveHeroItem(base, 'hp', -1)).toBe(base);
   });
 });

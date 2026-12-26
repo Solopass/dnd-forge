@@ -154,7 +154,7 @@ export function ActionToolbarBlock({
           );
         })()}
       </div>
-      <div className="forge-row-between wrap">
+      <div className="action-toolbar-compact-row">
         <div className="pill-row">
           {(['all', 'attack', 'save', 'heal', 'summon', 'concentration'] as const).map((pill) => (
             <button
@@ -168,7 +168,7 @@ export function ActionToolbarBlock({
           ))}
         </div>
 
-        <div className="pill-row">
+        <div className="pill-row action-toolbar-rollmode">
           {(['disadvantage', 'normal', 'advantage'] as RollMode[]).map((mode) => (
             <button
               key={mode}

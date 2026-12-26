@@ -237,6 +237,7 @@ describe('useSheetStore characterization', () => {
         "renewAutoDmInvites",
         "requestPersist",
         "requestResync",
+        "resetCombatantMovement",
         "resetEncounter",
         "reshuffleDiscards",
         "resolveCombatManeuver",

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
 import { buildManeuverActor, computeGrappleDragAlong, computeShovePushDestination, effectiveSpeedFeet, formatTokenTacticalBadges, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, standUpBlockedReason, type ManeuverActor } from '../combat-maneuvers';
+import { advanceTurn } from '../combat-machine';
 import { measureGridDistanceFeet, computeMoveCostFeet } from '../vtt-aoe';
 import { applySentinelStop, detectOpportunityAttacks, detectSentinelAllyReactions, hasSentinelFeat } from '../opportunity-attack';
 import { parseLiveTableMessage, RELAY_TYPES } from '../live-protocol';
@@ -448,9 +449,22 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
       })
     ).toBeNull();
 
+    expect(
+      parseLiveTableMessage({
+        type: 'combat_action',
+        senderId: 's1',
+        senderName: 'Hero',
+        timestamp: 1,
+        combatantId: 'pc1',
+        action: 'dash',
+      })
+    ).toMatchObject({ action: 'dash', combatantId: 'pc1' });
+
     expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone'] }), 30)).toBeNull();
     expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone', 'Grappled'] }), 30)).toContain('Grappled');
     expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone'] }), 0)).toContain('speed is 0');
+    expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone'] }), 30, 15)).toBeNull();
+    expect(standUpBlockedReason(node({ name: 'Hero', conditions: ['Prone'] }), 30, 10)).toContain('needs 15 ft');
   });
 
   it('drags grappled captives along with the grappler unless blocked', () => {
@@ -504,5 +518,30 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
     expect(releasedOne.releasedNames).toEqual(['Bard']);
     expect(releasedOne.combatants.find((c) => c.id === 'p1')?.grappledById).toBeUndefined();
     expect(releasedOne.combatants.find((c) => c.id === 'p2')?.grappledById).toBe('g1');
+  });
+
+  it('logs when an unused Readied Action expires at the start of the combatant turn', () => {
+    const a = node({
+      id: 'p1',
+      name: 'Ranger',
+      kind: 'pc',
+      movementUsedFeet: 15,
+      readiedAction: { trigger: 'Foe moves', description: 'Longbow shot' },
+    });
+    const b = node({ id: 'm1', name: 'Goblin', kind: 'monster' });
+    const next = advanceTurn({
+      id: 'enc-1',
+      name: 'Test Encounter',
+      round: 1,
+      activeTurnIndex: 1,
+      initiativeRolled: true,
+      combatants: [a, b],
+      activeEffects: [],
+      log: [],
+    });
+    const ranger = next.combatants.find((c) => c.id === 'p1');
+    expect(ranger?.readiedAction).toBeUndefined();
+    expect(ranger?.movementUsedFeet).toBe(0);
+    expect(next.log.some((entry) => entry.message.includes("Ranger's unused Readied Action expired."))).toBe(true);
   });
 });

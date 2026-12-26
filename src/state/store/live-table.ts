@@ -539,20 +539,29 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           (previewMover.dashed ? 2 : 1);
         const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
         const hitDifficultTerrain = (previewMover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0;
-        const overSpeed = moveCost.costFeet > budget;
+        const usedSoFar = previewMover.movementUsedFeet ?? 0;
+        const totalMovedFeet = usedSoFar + moveCost.costFeet;
+        const overSpeed = totalMovedFeet > budget;
+        const costLabel = totalMovedFeet > moveCost.costFeet
+          ? `${totalMovedFeet} ft total (${moveCost.costFeet}+${usedSoFar})`
+          : `${moveCost.costFeet} ft cost`;
         if (isDragging) {
           const dtSuffix = hitDifficultTerrain
             ? ` across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'}`
             : '';
           const dragMsg = overSpeed
-            ? `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${moveCost.costFeet} ft cost, exceeds ${budget} ft drag speed).`
+            ? `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${costLabel}, exceeds ${budget} ft drag speed).`
             : `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (grapple: half speed, ${budget} ft budget).`;
           appendLog(dragMsg, overSpeed ? 'warn' : 'info');
           if (overSpeed) pushToast(dragMsg, 'warn');
         } else if (hitDifficultTerrain) {
-          const dtMsg = `${previewMover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${budget} ft speed` : ''}).`;
+          const dtMsg = `${previewMover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${costLabel}${overSpeed ? `, exceeds ${budget} ft speed` : ''}).`;
           appendLog(dtMsg, overSpeed ? 'warn' : 'info');
           if (overSpeed) pushToast(dtMsg, 'warn');
+        } else if (overSpeed) {
+          const overMsg = `${previewMover.name} moved ${costLabel} (exceeds ${budget} ft speed).`;
+          appendLog(overMsg, 'warn');
+          pushToast(overMsg, 'warn');
         }
       }
       if (brokenNames.length > 0) {
@@ -655,7 +664,19 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       // the session already verified the seat owns msg.combatantId
       const actor = encounterRef.current.combatants.find((c) => c.id === msg.combatantId);
       if (!actor || actor.hp.current <= 0) return;
-      if (msg.action === 'disengage') {
+      if (msg.action === 'dash') {
+        const baseSpeed =
+          actor.speedFeet ??
+          ((actor.characterId ?? actor.id) === rawChar.id ? resolvedSheet.speed.final : 30);
+        const speed = effectiveSpeedFeet(actor, baseSpeed, encounterRef.current.activeEffects);
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === actor.id ? { ...c, dashed: true, turnEconomyUsed: { ...c.turnEconomyUsed, action: true } } : c
+          ),
+        }));
+        appendLog(`${actor.name} takes the Dash action (movement doubled to ${speed * 2} ft).`, 'info');
+      } else if (msg.action === 'disengage') {
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) =>
@@ -684,8 +705,10 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         }));
         appendLog(
           isHostile && target
-            ? `${actor.name} takes the Help action against ${target.name}.`
-            : `${actor.name} takes the Help action.`,
+            ? `${actor.name} takes the Help action against ${target.name} (next attack roll has advantage).`
+            : target
+              ? `${actor.name} helps ${target.name} (advantage on their next ability check).`
+              : `${actor.name} takes the Help action (ally gains advantage on their next ability check).`,
           'info'
         );
       } else if (msg.action === 'ready') {
@@ -701,6 +724,21 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         }));
         appendLog(`${actor.name} readies an action: "${description}" (Trigger: ${trigger}).`, 'info');
       } else if (msg.action === 'trigger_ready' && actor.readiedAction) {
+        if (actor.turnEconomyUsed?.reaction) {
+          const refusedMsg = `${actor.name} cannot trigger their Readied action: Reaction already used this round.`;
+          appendLog(refusedMsg, 'warn');
+          const session = liveSessionRef.current;
+          if (session && msg.senderId) {
+            session.sendTo(msg.senderId, {
+              type: 'seat_notice',
+              senderId: session.senderId,
+              to: msg.senderId,
+              code: 'action_refused',
+              message: refusedMsg,
+            });
+          }
+          return;
+        }
         const { trigger, description } = actor.readiedAction;
         persistEncounter((prev) => ({
           ...prev,
@@ -723,6 +761,9 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             (actor.kind === 'monster' ? c.kind === 'pc' : c.kind === 'monster')
         );
         const maxPassive = hostiles.reduce((max, h) => {
+          if ((h.characterId ?? h.id) === rawChar.id) {
+            return Math.max(max, 10 + resolvedSheet.skills.perception.final);
+          }
           const wisScore = h.monsterMeta?.abilities?.wis;
           const wisMod = wisScore !== undefined ? Math.floor((wisScore - 10) / 2) : 0;
           return Math.max(max, 10 + wisMod);
@@ -800,7 +841,9 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
             actor.speedFeet ??
             ((actor.characterId ?? actor.id) === rawChar.id ? resolvedSheet.speed.final : 30);
           const speed = effectiveSpeedFeet(actor, baseSpeed, encounterRef.current.activeEffects);
-          const blocked = standUpBlockedReason(actor, speed);
+          const turnBudget = speed * (actor.dashed ? 2 : 1);
+          const remaining = Math.max(0, turnBudget - (actor.movementUsedFeet ?? 0));
+          const blocked = standUpBlockedReason(actor, speed, remaining);
           if (blocked) {
             appendLog(blocked, 'warn');
             const session = liveSessionRef.current;

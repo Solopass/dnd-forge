@@ -107,6 +107,7 @@ interface BattlemapModalProps {
   onHideCombatant?: (combatantId?: string) => void;
   onUtilizeCombatant?: (combatantId?: string) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
@@ -183,6 +184,7 @@ export function BattlemapModal({
   onHideCombatant,
   onUtilizeCombatant,
   onSetTokenElevation,
+  onResetTokenMovement,
   onClearTokenCurse,
   onEscapeGrapple,
   onReleaseGrapple,
@@ -1458,6 +1460,7 @@ export function BattlemapModal({
           onSetTokenPortrait={onSetTokenPortrait}
           onSetTokenVision={onSetTokenVision}
           onSetTokenElevation={onSetTokenElevation}
+          onResetTokenMovement={onResetTokenMovement}
           onClearTokenCurse={onClearTokenCurse}
           onTriggerReadyAction={onTriggerReadyAction}
         />

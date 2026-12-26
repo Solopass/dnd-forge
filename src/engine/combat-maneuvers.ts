@@ -333,13 +333,21 @@ const STAND_UP_BLOCKING_CONDITIONS = new Set([
 ]);
 
 /** Returns a human-readable reason why a Prone combatant cannot stand up, or null if standing is allowed. */
-export function standUpBlockedReason(node: CombatantNode, speed: number): string | null {
+export function standUpBlockedReason(
+  node: CombatantNode,
+  speed: number,
+  remainingFeet?: number
+): string | null {
   const blockingCond = node.conditions.find((cond) =>
     STAND_UP_BLOCKING_CONDITIONS.has(cond.trim().toLowerCase())
   );
   if (blockingCond) return `${node.name} cannot stand up while ${blockingCond}.`;
   if (speed <= 0 || node.speedBeforeStop !== undefined) {
     return `${node.name} cannot stand up while speed is 0.`;
+  }
+  const cost = Math.floor(speed / 2);
+  if (remainingFeet !== undefined && remainingFeet < cost) {
+    return `${node.name} needs ${cost} ft to stand up (${Math.max(0, remainingFeet)} ft remaining).`;
   }
   return null;
 }

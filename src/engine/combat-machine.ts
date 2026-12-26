@@ -346,6 +346,10 @@ export function advanceTurn(
           return refreshed ? { ...r, available: true } : r;
         });
 
+        if (c.readiedAction) {
+          nextLog.push(makeLog(nextRound, `${c.name}'s unused Readied Action expired.`));
+        }
+
         return {
           ...c,
           legendaryActions: restoredLa,

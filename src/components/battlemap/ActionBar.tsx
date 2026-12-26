@@ -77,6 +77,8 @@ export function BattlemapActionBar({
         selectedToken.id === ownedCharacterId ||
         selectedToken.characterId === ownedCharacterId)
   );
+  const actionSpent = Boolean(isOwnedSelectedToken && selectedToken?.turnEconomyUsed?.action);
+  const actionHint = actionSpent ? ' (Action already used this turn)' : '';
 
   return (
     <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
@@ -142,13 +144,13 @@ export function BattlemapActionBar({
           {onDashCombatant && (
             <button
               type="button"
-              className="pill"
+              className={`pill ${isOwnedSelectedToken && selectedToken?.dashed ? 'active' : ''}`}
               onClick={() =>
                 onDashCombatant(
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
                 )
               }
-              title="Take the Dash action (doubles movement speed this turn)"
+              title={`Take the Dash action (doubles movement speed this turn)${actionHint}`}
             >
               Dash (2× Move)
             </button>
@@ -162,7 +164,7 @@ export function BattlemapActionBar({
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
                 )
               }
-              title="Take the Disengage action (no opportunity attacks until next turn, except Sentinel)"
+              title={`Take the Disengage action (no opportunity attacks until next turn, except Sentinel)${actionHint}`}
             >
               Disengage
             </button>
@@ -176,7 +178,7 @@ export function BattlemapActionBar({
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
                 )
               }
-              title="Take the Dodge action (attackers have disadvantage until next turn)"
+              title={`Take the Dodge action (attackers have disadvantage until next turn)${actionHint}`}
             >
               Dodge
             </button>
@@ -190,7 +192,7 @@ export function BattlemapActionBar({
                 const targetId = selectedTargetIds.length === 1 && selectedTargetIds[0] !== actorId ? selectedTargetIds[0] : undefined;
                 onHelpCombatant(actorId, targetId);
               }}
-              title="Take the Help action (grant advantage on next attack vs selected target or ally check)"
+              title={`Take the Help action (grant advantage on next attack vs selected target or ally check)${actionHint}`}
             >
               Help
             </button>
@@ -201,7 +203,7 @@ export function BattlemapActionBar({
               className={`pill ${isOwnedSelectedToken && selectedToken?.readiedAction ? 'active' : ''}`}
               aria-expanded={readyOpen}
               onClick={() => setReadyOpen((prev) => !prev)}
-              title="Take the Ready action (prepares a Reaction until start of next turn)"
+              title={`Take the Ready action (prepares a Reaction until start of next turn)${actionHint}`}
             >
               Ready
             </button>
@@ -215,7 +217,7 @@ export function BattlemapActionBar({
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
                 )
               }
-              title="Take the Hide action (Stealth vs hostile Passive Perception)"
+              title={`Take the Hide action (Stealth vs hostile Passive Perception)${actionHint}`}
             >
               Hide
             </button>
@@ -229,7 +231,7 @@ export function BattlemapActionBar({
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
                 )
               }
-              title="Take the Utilize / Use an Object action"
+              title={`Take the Utilize / Use an Object action${actionHint}`}
             >
               Utilize
             </button>
@@ -256,12 +258,14 @@ export function BattlemapActionBar({
           {selectedToken && isOwnedSelectedToken && effectiveSpeedFeet !== undefined && (() => {
             const used = selectedToken.movementUsedFeet ?? 0;
             const remaining = Math.max(0, effectiveSpeedFeet - used);
+            const overBudget = used > effectiveSpeedFeet;
             return (
               <span
-                className="badge"
+                className={`badge${overBudget ? ' badge-warn' : ''}`}
                 title="Effective movement speed after Dash, conditions, active spell effects, and movement spent this turn"
               >
                 Speed: {used > 0 ? `${remaining}/${effectiveSpeedFeet}` : effectiveSpeedFeet} ft
+                {overBudget ? ' (over)' : ''}
                 {baseSpeedFeet !== undefined && effectiveSpeedFeet < baseSpeedFeet
                   ? ` (base ${baseSpeedFeet})`
                   : ''}
@@ -272,7 +276,10 @@ export function BattlemapActionBar({
             selectedToken &&
             isOwnedSelectedToken &&
             selectedToken.conditions.some((c) => c.trim().toLowerCase() === 'prone') && (() => {
-              const blocked = standUpBlockedReason(selectedToken, effectiveSpeedFeet ?? 30);
+              const turnSpeed = effectiveSpeedFeet ?? 30;
+              const standSpeed = selectedToken.dashed ? Math.floor(turnSpeed / 2) : turnSpeed;
+              const remaining = Math.max(0, turnSpeed - (selectedToken.movementUsedFeet ?? 0));
+              const blocked = standUpBlockedReason(selectedToken, standSpeed, remaining);
               return (
                 <button
                   type="button"

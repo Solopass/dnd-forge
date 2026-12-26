@@ -1,11 +1,12 @@
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { computeMoveCostFeet } from '../../engine/vtt-aoe';
+import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import {
   computeGrappleDragAlong,
   effectiveSpeedFeet,
   releaseGrapplesHeldBy,
   releaseOutOfReachGrapples,
 } from '../../engine/combat-maneuvers';
+import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
 import type { LiveTableMessage } from '../../engine/live-sync';
 import type { StoreCore } from './core';
 
@@ -34,16 +35,39 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
       ? releaseOutOfReachGrapples(draggedPreview.combatants, currentEnc.map?.gridFeet ?? 5).releasedNames
       : [];
 
-  const previewMoveCost =
-    previewMover && previewMover.x !== undefined && previewMover.y !== undefined && (previewMover.x !== msg.x || previewMover.y !== msg.y)
-      ? computeMoveCostFeet(
-          { x: previewMover.x, y: previewMover.y },
-          { x: msg.x, y: msg.y },
-          currentEnc.map?.terrainCells ?? [],
-          currentEnc.map?.gridFeet ?? 5,
-          previewMover.elevationFeet ?? 0
-        )
-      : { costFeet: 0, difficultSquares: 0 };
+  const resolveMoverPath = (mover: { x?: number; y?: number }) =>
+    mover.x === undefined || mover.y === undefined
+      ? []
+      : resolveMovePath({ x: mover.x, y: mover.y }, { x: msg.x, y: msg.y }, msg.path);
+
+  const computeTotalMoveCost = (
+    mover: { x?: number; y?: number; elevationFeet?: number },
+    terrainCells: NonNullable<typeof currentEnc.map>['terrainCells'],
+    gridFeet: number
+  ) => {
+    const pathPoints = resolveMoverPath(mover);
+    if (pathPoints.length < 2) return { costFeet: 0, difficultSquares: 0 };
+    return pathPoints.slice(0, -1).reduce(
+      (acc, from, idx) => {
+        const leg = computeMoveCostFeet(
+          from,
+          pathPoints[idx + 1]!,
+          terrainCells ?? [],
+          gridFeet,
+          mover.elevationFeet ?? 0
+        );
+        return {
+          costFeet: acc.costFeet + leg.costFeet,
+          difficultSquares: acc.difficultSquares + leg.difficultSquares,
+        };
+      },
+      { costFeet: 0, difficultSquares: 0 }
+    );
+  };
+
+  const previewMoveCost = previewMover
+    ? computeTotalMoveCost(previewMover, currentEnc.map?.terrainCells ?? [], currentEnc.map?.gridFeet ?? 5)
+    : { costFeet: 0, difficultSquares: 0 };
 
   persistEncounter((prev) => {
     const mover = prev.combatants.find((c) => c.id === msg.combatantId && c.kind === 'pc');
@@ -56,14 +80,8 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
       mover.y === previewMover.y &&
       (mover.elevationFeet ?? 0) === (previewMover.elevationFeet ?? 0)
         ? previewMoveCost
-        : mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== msg.x || mover.y !== msg.y)
-          ? computeMoveCostFeet(
-              { x: mover.x, y: mover.y },
-              { x: msg.x, y: msg.y },
-              prev.map?.terrainCells ?? [],
-              prev.map?.gridFeet ?? 5,
-              mover.elevationFeet ?? 0
-            )
+        : mover
+          ? computeTotalMoveCost(mover, prev.map?.terrainCells ?? [], prev.map?.gridFeet ?? 5)
           : { costFeet: 0, difficultSquares: 0 };
     const moved = prev.combatants.map((c) =>
       c.id === msg.combatantId && c.kind === 'pc'
@@ -142,5 +160,35 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
   }
   if (brokenNames.length > 0) {
     appendLog(`Grapple broken (out of reach): ${brokenNames.join(', ')}.`, 'info');
+  }
+  if (previewMover && previewMover.x !== undefined && previewMover.y !== undefined) {
+    const gridFeet = currentEnc.map?.gridFeet ?? 5;
+    const pathPoints = resolveMoverPath(previewMover);
+    if (pathPoints.length >= 2) {
+      const oaTriggers = collectPathOaTriggers(
+        previewMover,
+        pathPoints,
+        currentEnc.combatants,
+        gridFeet
+      );
+      if (oaTriggers.length > 0) {
+        core.setPendingOaPrompt({
+          moverId: previewMover.id,
+          moverName: previewMover.name,
+          triggers: oaTriggers,
+        });
+        const names = oaTriggers
+          .map((t) => {
+            const attacker = currentEnc.combatants.find((c) => c.id === t.attackerId);
+            return attacker && hasSentinelTrait(attacker)
+              ? `${t.attackerName} [Sentinel: hit stops speed]`
+              : t.attackerName;
+          })
+          .join(', ');
+        const oaMsg = `Opportunity Attack! ${previewMover.name} left the reach of ${names}.`;
+        appendLog(oaMsg, 'warn');
+        pushToast(oaMsg, 'warn');
+      }
+    }
   }
 }

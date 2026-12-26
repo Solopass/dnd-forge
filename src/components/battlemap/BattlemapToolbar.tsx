@@ -95,6 +95,7 @@ export function BattlemapToolbar({
             key={m}
             type="button"
             className={`pill ${mode === m ? 'active' : ''}`}
+            title={m === 'ping' ? 'Ping a map cell (or Alt+Click anywhere from any mode)' : undefined}
             onClick={() => setMode(m)}
           >
             {label}

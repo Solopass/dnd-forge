@@ -170,6 +170,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     pendingConcDc: core.pendingConcDc,
     pendingSentinelPrompt: core.pendingSentinelPrompt,
     clearPendingSentinelPrompt: core.clearPendingSentinelPrompt,
+    pendingOaPrompt: core.pendingOaPrompt,
+    clearPendingOaPrompt: core.clearPendingOaPrompt,
     /** False until the saved characters, encounters and campaigns are loaded; the picker waits for it. */
     startupDone: core.startupDone,
     initiativeAlert: core.initiativeAlert,
@@ -311,6 +313,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     standUpCombatant: combat.standUpCombatant,
     resetCombatantMovement: combat.resetCombatantMovement,
     setCombatantElevation: combat.setCombatantElevation,
+    resolveCombatantFall: combat.resolveCombatantFall,
     clearCombatantCurse: combat.clearCombatantCurse,
     removeCombatant: combat.removeCombatant,
     dropConcentration: combat.dropConcentration,

@@ -467,6 +467,21 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
           : typeof raw['releaseGrapples'] === 'boolean'
             ? raw['releaseGrapples']
             : null;
+      let path: Array<{ x: number; y: number }> | undefined;
+      if (raw['path'] !== undefined) {
+        if (!Array.isArray(raw['path']) || raw['path'].length > 20) return null;
+        const parsed: Array<{ x: number; y: number }> = [];
+        for (const pt of raw['path']) {
+          if (!isObj(pt)) return null;
+          const px = num(pt['x']);
+          const py = num(pt['y']);
+          if (px === null || py === null || !Number.isInteger(px) || !Number.isInteger(py) || px < 0 || px > 200 || py < 0 || py > 200) {
+            return null;
+          }
+          parsed.push({ x: px, y: py });
+        }
+        path = parsed;
+      }
       if (senderName === null || combatantId === null || x === null || y === null || releaseGrapples === null) return null;
       return {
         type,
@@ -476,6 +491,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
         x,
         y,
         ...(releaseGrapples !== undefined ? { releaseGrapples } : {}),
+        ...(path !== undefined ? { path } : {}),
       };
     }
     case 'session_marker': {

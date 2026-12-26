@@ -126,3 +126,27 @@ export function detectSentinelAllyReactions(
   }
   return triggers;
 }
+
+/**
+ * Walks every consecutive leg of a grid path and returns deduplicated
+ * opportunity attack triggers keyed by `attackerId`.
+ */
+export function collectPathOaTriggers(
+  mover: CombatantNode,
+  points: readonly { x: number; y: number }[],
+  combatants: readonly CombatantNode[],
+  gridFeet = 5,
+  reachFor: (attacker: CombatantNode) => number = () => 5
+): OpportunityAttackTrigger[] {
+  if (points.length < 2) return [];
+  const seen = new Set<string>();
+  const triggers: OpportunityAttackTrigger[] = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    for (const t of detectOpportunityAttacks(mover, points[i]!, points[i + 1]!, combatants, gridFeet, reachFor)) {
+      if (seen.has(t.attackerId)) continue;
+      seen.add(t.attackerId);
+      triggers.push(t);
+    }
+  }
+  return triggers;
+}

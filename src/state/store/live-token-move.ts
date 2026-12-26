@@ -1,0 +1,146 @@
+import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
+import { computeMoveCostFeet } from '../../engine/vtt-aoe';
+import {
+  computeGrappleDragAlong,
+  effectiveSpeedFeet,
+  releaseGrapplesHeldBy,
+  releaseOutOfReachGrapples,
+} from '../../engine/combat-maneuvers';
+import type { LiveTableMessage } from '../../engine/live-sync';
+import type { StoreCore } from './core';
+
+type TokenMoveMessage = Extract<LiveTableMessage, { type: 'token_move' }>;
+
+/** Host-side handler for a player's `token_move` message: moves the token, drags/releases grapples, tracks movement used, reveals fog, and logs speed/terrain warnings. */
+export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): void {
+  const { encounterRef, persistEncounter, appendLog, pushToast } = core;
+  const currentEnc = encounterRef.current;
+  const previewMover = currentEnc.combatants.find((c) => c.id === msg.combatantId && c.kind === 'pc');
+  const previewDx = previewMover && previewMover.x !== undefined ? msg.x - previewMover.x : 0;
+  const previewDy = previewMover && previewMover.y !== undefined ? msg.y - previewMover.y : 0;
+  const previewMoved = currentEnc.combatants.map((c) =>
+    c.id === msg.combatantId && c.kind === 'pc' ? { ...c, x: msg.x, y: msg.y } : c
+  );
+  const releasedNames =
+    previewMover && msg.releaseGrapples
+      ? releaseGrapplesHeldBy(previewMoved, msg.combatantId).releasedNames
+      : [];
+  const draggedPreview =
+    previewMover && !msg.releaseGrapples
+      ? computeGrappleDragAlong(previewMoved, msg.combatantId, previewDx, previewDy, currentEnc.map)
+      : { draggedNames: [] as string[], combatants: previewMoved };
+  const brokenNames =
+    previewMover && !msg.releaseGrapples
+      ? releaseOutOfReachGrapples(draggedPreview.combatants, currentEnc.map?.gridFeet ?? 5).releasedNames
+      : [];
+
+  const previewMoveCost =
+    previewMover && previewMover.x !== undefined && previewMover.y !== undefined && (previewMover.x !== msg.x || previewMover.y !== msg.y)
+      ? computeMoveCostFeet(
+          { x: previewMover.x, y: previewMover.y },
+          { x: msg.x, y: msg.y },
+          currentEnc.map?.terrainCells ?? [],
+          currentEnc.map?.gridFeet ?? 5,
+          previewMover.elevationFeet ?? 0
+        )
+      : { costFeet: 0, difficultSquares: 0 };
+
+  persistEncounter((prev) => {
+    const mover = prev.combatants.find((c) => c.id === msg.combatantId && c.kind === 'pc');
+    const dx = mover && mover.x !== undefined ? msg.x - mover.x : 0;
+    const dy = mover && mover.y !== undefined ? msg.y - mover.y : 0;
+    const moveCost =
+      mover &&
+      previewMover &&
+      mover.x === previewMover.x &&
+      mover.y === previewMover.y &&
+      (mover.elevationFeet ?? 0) === (previewMover.elevationFeet ?? 0)
+        ? previewMoveCost
+        : mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== msg.x || mover.y !== msg.y)
+          ? computeMoveCostFeet(
+              { x: mover.x, y: mover.y },
+              { x: msg.x, y: msg.y },
+              prev.map?.terrainCells ?? [],
+              prev.map?.gridFeet ?? 5,
+              mover.elevationFeet ?? 0
+            )
+          : { costFeet: 0, difficultSquares: 0 };
+    const moved = prev.combatants.map((c) =>
+      c.id === msg.combatantId && c.kind === 'pc'
+        ? {
+            ...c,
+            x: msg.x,
+            y: msg.y,
+            ...(moveCost.costFeet > 0
+              ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
+              : {}),
+          }
+        : c
+    );
+    const nextCombatants = !mover
+      ? moved
+      : msg.releaseGrapples
+        ? releaseGrapplesHeldBy(moved, msg.combatantId).combatants
+        : releaseOutOfReachGrapples(
+            computeGrappleDragAlong(moved, msg.combatantId, dx, dy, prev.map).combatants,
+            prev.map?.gridFeet ?? 5
+          ).combatants;
+    if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
+      const visible = computeVisibleCells(
+        nextCombatants,
+        prev.map.cols,
+        prev.map.rows,
+        prev.map.gridFeet,
+        prev.map.terrainCells,
+        visionOptionsOf(prev.map)
+      );
+      const nextFog = prev.map.fogCells.filter((cell) => !visible.has(cell));
+      return {
+        ...prev,
+        combatants: nextCombatants,
+        map: { ...prev.map, fogCells: nextFog },
+      };
+    }
+    return { ...prev, combatants: nextCombatants };
+  });
+
+  if (previewMover && releasedNames.length > 0) {
+    appendLog(`${previewMover.name} released ${releasedNames.join(', ')} before moving (full speed).`, 'info');
+  }
+  if (previewMover) {
+    const moveCost = previewMoveCost;
+    const isDragging = !msg.releaseGrapples && draggedPreview.draggedNames.length > 0;
+    const baseSpeed =
+      effectiveSpeedFeet(previewMover, previewMover.speedFeet, currentEnc.activeEffects) *
+      (previewMover.dashed ? 2 : 1);
+    const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
+    const hitDifficultTerrain = (previewMover.elevationFeet ?? 0) === 0 && moveCost.difficultSquares > 0;
+    const usedSoFar = previewMover.movementUsedFeet ?? 0;
+    const totalMovedFeet = usedSoFar + moveCost.costFeet;
+    const overSpeed = totalMovedFeet > budget;
+    const costLabel = totalMovedFeet > moveCost.costFeet
+      ? `${totalMovedFeet} ft total (${moveCost.costFeet}+${usedSoFar})`
+      : `${moveCost.costFeet} ft cost`;
+    if (isDragging) {
+      const dtSuffix = hitDifficultTerrain
+        ? ` across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'}`
+        : '';
+      const dragMsg = overSpeed
+        ? `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (${costLabel}, exceeds ${budget} ft drag speed).`
+        : `${previewMover.name} drags ${draggedPreview.draggedNames.join(', ')}${dtSuffix} (grapple: half speed, ${budget} ft budget).`;
+      appendLog(dragMsg, overSpeed ? 'warn' : 'info');
+      if (overSpeed) pushToast(dragMsg, 'warn');
+    } else if (hitDifficultTerrain) {
+      const dtMsg = `${previewMover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${costLabel}${overSpeed ? `, exceeds ${budget} ft speed` : ''}).`;
+      appendLog(dtMsg, overSpeed ? 'warn' : 'info');
+      if (overSpeed) pushToast(dtMsg, 'warn');
+    } else if (overSpeed) {
+      const overMsg = `${previewMover.name} moved ${costLabel} (exceeds ${budget} ft speed).`;
+      appendLog(overMsg, 'warn');
+      pushToast(overMsg, 'warn');
+    }
+  }
+  if (brokenNames.length > 0) {
+    appendLog(`Grapple broken (out of reach): ${brokenNames.join(', ')}.`, 'info');
+  }
+}

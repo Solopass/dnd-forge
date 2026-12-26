@@ -256,7 +256,7 @@ export function EncounterBuilderModal({
 
         {tab === 'builder' && (
           <div className="forge-stack">
-            <div className="subpanel forge-row-between" style={{ padding: 10, flexWrap: 'wrap', gap: 8 }}>
+            <div className="subpanel forge-row-between enc-thresholds-bar">
               <div className="forge-row wrap">
                 <span className="badge tabular">Easy {diff.thresholds.easy}</span>
                 <span className="badge tabular">Med {diff.thresholds.medium}</span>
@@ -326,7 +326,7 @@ export function EncounterBuilderModal({
               <div className="forge-row wrap gap-2">
                 <span className="muted-label">Saved Presets:</span>
                 {presets.map((pr) => (
-                  <span key={pr.id} className="subpanel forge-row" style={{ padding: '3px 6px', gap: 4 }}>
+                  <span key={pr.id} className="subpanel forge-row enc-preset-chip">
                     <strong className="text-sm">{pr.name}</strong>
                     <button
                       type="button"
@@ -376,8 +376,7 @@ export function EncounterBuilderModal({
             <div className="forge-row wrap">
               <input
                 type="text"
-                className="input"
-                style={{ flex: '1 1 180px' }}
+                className="input enc-search-input"
                 placeholder="Search monsters by name..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -420,7 +419,7 @@ export function EncounterBuilderModal({
               </select>
             </div>
 
-            <div className="table-wrapper" style={{ maxHeight: 340 }}>
+            <div className="table-wrapper enc-table-wrap">
               <table className="forge-table">
                 <thead>
                   <tr>
@@ -438,7 +437,7 @@ export function EncounterBuilderModal({
                         <div className="forge-row gap-2">
                           {m.imageUrl && <EntityImage src={m.imageUrl} name={m.name} category="monster" size="thumb" />}
                           <span>{m.name}</span>
-                          <span className="badge" style={{ fontSize: 9 }}>{m.ruleset}</span>
+                          <span className="badge enc-ruleset-badge">{m.ruleset}</span>
                         </div>
                       </th>
                       <td data-label="CR" className="tabular">{normalizeCr(m.monsterMeta?.cr ?? '1')}</td>
@@ -482,8 +481,7 @@ export function EncounterBuilderModal({
                 <div className="forge-row wrap gap-2">
                   <input
                     type="text"
-                    className="input"
-                    style={{ flex: '1 1 160px' }}
+                    className="input enc-preset-input"
                     placeholder="Preset name (e.g. Goblin Ambush)..."
                     value={presetName}
                     onChange={(e) => setPresetName(e.target.value)}
@@ -521,7 +519,7 @@ export function EncounterBuilderModal({
         )}
 
         {tab === 'forge' && (
-          <div className="subpanel forge-stack" style={{ padding: 12 }}>
+          <div className="subpanel forge-stack enc-forge-panel">
             {onPrintMonsterCards && (
               <div>
                 <button type="button" className="btn" onClick={onPrintMonsterCards}>
@@ -540,16 +538,14 @@ export function EncounterBuilderModal({
             <div className="forge-row wrap">
               <input
                 type="text"
-                className="input"
-                style={{ flex: '2 1 200px' }}
+                className="input enc-forge-name"
                 placeholder="Monster Name (e.g. Ashfang Drake)"
                 value={mName}
                 onChange={(e) => setMName(e.target.value)}
               />
               <input
                 type="text"
-                className="input"
-                style={{ width: 80 }}
+                className="input enc-w-80"
                 placeholder="CR"
                 value={mCr}
                 onChange={(e) => setMCr(e.target.value)}
@@ -573,8 +569,7 @@ export function EncounterBuilderModal({
                 <span className="muted-label">AC</span>
                 <input
                   type="number"
-                  className="input input-compact"
-                  style={{ width: 64 }}
+                  className="input input-compact enc-w-64"
                   value={mAc}
                   onChange={(e) => setMAc(Number.parseInt(e.target.value, 10) || 10)}
                 />
@@ -583,8 +578,7 @@ export function EncounterBuilderModal({
                 <span className="muted-label">HP</span>
                 <input
                   type="number"
-                  className="input input-compact"
-                  style={{ width: 74 }}
+                  className="input input-compact enc-w-74"
                   value={mHp}
                   onChange={(e) => setMHp(Number.parseInt(e.target.value, 10) || 10)}
                 />
@@ -593,16 +587,14 @@ export function EncounterBuilderModal({
                 <span className="muted-label">DEX</span>
                 <input
                   type="number"
-                  className="input input-compact"
-                  style={{ width: 60 }}
+                  className="input input-compact enc-w-60"
                   value={mDex}
                   onChange={(e) => setMDex(Number.parseInt(e.target.value, 10) || 0)}
                 />
               </label>
               <input
                 type="text"
-                className="input"
-                style={{ flex: '1 1 140px' }}
+                className="input enc-forge-speed"
                 placeholder="Speeds (e.g. 40 ft, Fly 60 ft)"
                 value={mSpeed}
                 onChange={(e) => setMSpeed(e.target.value)}
@@ -611,32 +603,28 @@ export function EncounterBuilderModal({
             <div className="forge-row wrap">
               <input
                 type="text"
-                className="input"
-                style={{ flex: '2 1 160px' }}
+                className="input enc-forge-atk-name"
                 placeholder="Primary Attack Name"
                 value={mAtkName}
                 onChange={(e) => setMAtkName(e.target.value)}
               />
               <input
                 type="text"
-                className="input"
-                style={{ width: 70 }}
+                className="input enc-w-70"
                 placeholder="+Atk"
                 value={mAtkBonus}
                 onChange={(e) => setMAtkBonus(e.target.value)}
               />
               <input
                 type="text"
-                className="input"
-                style={{ width: 100 }}
+                className="input enc-w-100"
                 placeholder="Damage"
                 value={mDmg}
                 onChange={(e) => setMDmg(e.target.value)}
               />
               <input
                 type="text"
-                className="input"
-                style={{ width: 110 }}
+                className="input enc-w-110"
                 placeholder="Type"
                 value={mDmgType}
                 onChange={(e) => setMDmgType(e.target.value)}

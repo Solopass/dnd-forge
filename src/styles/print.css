@@ -76,9 +76,10 @@
 .print-card footer { font-size: 0.75em; color: #444; border-top: 1px solid #bbb; padding-top: 0.03in; }
 
 /* Colour cards unless black and white is chosen */
-.print-doc:not(.print-bw) .print-card[data-card-kind='spell'] .print-card-head { border-left: 0.08in solid #5b4bb7; padding-left: 0.06in; }
-.print-doc:not(.print-bw) .print-card[data-card-kind='item'] .print-card-head { border-left: 0.08in solid #b7863a; padding-left: 0.06in; }
-.print-doc:not(.print-bw) .print-card[data-card-kind='monster'] .print-card-head { border-left: 0.08in solid #a83a3a; padding-left: 0.06in; }
+.print-doc { --print-spell: #5b4bb7; --print-item: #b7863a; --print-monster: #a83a3a; }
+.print-doc:not(.print-bw) .print-card[data-card-kind='spell'] .print-card-head { border-left: 0.08in solid var(--print-spell); padding-left: 0.06in; }
+.print-doc:not(.print-bw) .print-card[data-card-kind='item'] .print-card-head { border-left: 0.08in solid var(--print-item); padding-left: 0.06in; }
+.print-doc:not(.print-bw) .print-card[data-card-kind='monster'] .print-card-head { border-left: 0.08in solid var(--print-monster); padding-left: 0.06in; }
 .print-bw,
 .print-bw * { color: #000 !important; }
 

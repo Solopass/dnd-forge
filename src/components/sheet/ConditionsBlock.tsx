@@ -32,10 +32,10 @@ export function ConditionsBlock({
 
   return (
     <>
-    <div className="forge-row vitals__row-2">
+    <div className="vitals-cond-block">
       <select
         aria-label="Condition to toggle"
-        className="forge-input vitals__input-6"
+        className="forge-input vitals-cond-select"
         value={selectedCondition}
         onChange={(e) => setSelectedCondition(e.target.value)}
       >
@@ -46,34 +46,36 @@ export function ConditionsBlock({
           </option>
         ))}
       </select>
-      <button
-        type="button"
-        className="btn"
-        disabled={selectedCondition === ''}
-        onClick={() => {
-          if (selectedCondition) onToggleCondition(selectedCondition);
-        }}
-      >
-        Toggle Cond
-      </button>
-      <button
-        type="button"
-        className={`btn ${showDefenseEditor ? 'btn-primary' : ''}`}
-        onClick={() => setShowDefenseEditor((v) => !v)}
-        title="Edit damage resistances, immunities, and vulnerabilities"
-      >
-        Defenses
-      </button>
-      {(canWildShape || sheet.wildShapeForm) && (
+      <div className="vitals-cond-actions">
         <button
           type="button"
-          className={`btn ${sheet.wildShapeForm || showWildShapePicker ? 'btn-primary' : ''}`}
-          onClick={() => setShowWildShapePicker((v) => !v)}
-          title="Shift into Wild Shape / Polymorph beast form"
+          className="btn flex-1"
+          disabled={selectedCondition === ''}
+          onClick={() => {
+            if (selectedCondition) onToggleCondition(selectedCondition);
+          }}
         >
-          Wild Shape
+          Toggle Cond
         </button>
-      )}
+        <button
+          type="button"
+          className={`btn btn-defenses flex-1 ${showDefenseEditor ? 'btn-primary' : ''}`}
+          onClick={() => setShowDefenseEditor((v) => !v)}
+          title="Edit damage resistances, immunities, and vulnerabilities"
+        >
+          Defenses
+        </button>
+        {(canWildShape || sheet.wildShapeForm) && (
+          <button
+            type="button"
+            className={`btn flex-1 ${sheet.wildShapeForm || showWildShapePicker ? 'btn-primary' : ''}`}
+            onClick={() => setShowWildShapePicker((v) => !v)}
+            title="Shift into Wild Shape / Polymorph beast form"
+          >
+            Wild Shape
+          </button>
+        )}
+      </div>
     </div>
 
     {sheet.wildShapeForm && (

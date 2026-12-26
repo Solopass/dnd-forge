@@ -1,0 +1,195 @@
+{
+  "id": "char-cli-tamsin",
+  "name": "Tamsin Brightwater",
+  "ruleset": "2014",
+  "species": "Hill Dwarf",
+  "background": "Acolyte",
+  "classes": [
+    {
+      "className": "Cleric",
+      "subclassName": "Life",
+      "level": 3,
+      "hitDie": 8,
+      "casterProgression": "full"
+    }
+  ],
+  "baseAbilities": {
+    "str": 14,
+    "dex": 10,
+    "con": 14,
+    "int": 10,
+    "wis": 15,
+    "cha": 12
+  },
+  "bonusAbilities": {
+    "str": 0,
+    "dex": 0,
+    "con": 2,
+    "int": 0,
+    "wis": 1,
+    "cha": 0
+  },
+  "saveProficiencies": [
+    "wis",
+    "cha"
+  ],
+  "skillProficiencies": {
+    "acrobatics": 0,
+    "animal_handling": 0,
+    "arcana": 0,
+    "athletics": 0,
+    "deception": 0,
+    "history": 0,
+    "insight": 1,
+    "intimidation": 0,
+    "investigation": 0,
+    "medicine": 1,
+    "nature": 0,
+    "perception": 0,
+    "performance": 0,
+    "persuasion": 1,
+    "religion": 1,
+    "sleight_of_hand": 0,
+    "stealth": 0,
+    "survival": 0
+  },
+  "hp": {
+    "current": 27,
+    "max": 27,
+    "temp": 0
+  },
+  "deathSaves": {
+    "successes": 0,
+    "failures": 0
+  },
+  "exhaustion": 0,
+  "inspiration": false,
+  "conditions": [],
+  "defenses": {
+    "resistances": [],
+    "immunities": [],
+    "vulnerabilities": []
+  },
+  "resources": [
+    {
+      "id": "spell_slot_1",
+      "name": "1st-Level Slots",
+      "current": 4,
+      "max": 4,
+      "recovery": "long_rest",
+      "isAutoSpellSlot": true
+    },
+    {
+      "id": "spell_slot_2",
+      "name": "2nd-Level Slots",
+      "current": 2,
+      "max": 2,
+      "recovery": "long_rest",
+      "isAutoSpellSlot": true
+    }
+  ],
+  "items": [
+    {
+      "id": "srd14-spl-bless",
+      "name": "Bless",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "spell",
+      "entries": [
+        "You bless up to three creatures of your choice within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target can roll a d4 and add the number rolled to the attack roll or saving throw."
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-spl-bless",
+          "name": "Bless",
+          "type": "buff",
+          "actionEconomy": "action",
+          "resourceCost": {
+            "poolId": "spell_slot_1",
+            "amount": 1
+          },
+          "description": "Concentration, up to 1 minute. Up to three creatures within 30 feet add 1d4 to attack rolls and saving throws."
+        }
+      ],
+      "spellLevel": 1,
+      "classes": [
+        "Cleric",
+        "Paladin"
+      ],
+      "castingTime": "1 action",
+      "range": "30 feet",
+      "components": "V, S, M",
+      "duration": "Concentration, up to 1 minute",
+      "concentration": true,
+      "ritual": false,
+      "equipped": true,
+      "prepared": true
+    },
+    {
+      "id": "srd14-spl-sacred-flame",
+      "name": "Sacred Flame",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "spell",
+      "entries": [
+        "Flame-like radiance descends on a creature that you can see within range. The target must succeed on a Dexterity saving throw or take 1d8 radiant damage."
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-spl-sacred-flame",
+          "name": "Sacred Flame",
+          "type": "save",
+          "actionEconomy": "action",
+          "saveAbility": "dex",
+          "saveDcFormula": "8+@prof+@spell",
+          "damageFormula": "1d8",
+          "damageType": "radiant",
+          "description": "60 feet range. The target makes a Dexterity saving throw or takes 1d8 radiant damage."
+        }
+      ],
+      "spellLevel": 0,
+      "classes": [
+        "Cleric"
+      ],
+      "castingTime": "1 action",
+      "range": "60 feet",
+      "components": "V, S",
+      "duration": "Instantaneous",
+      "concentration": false,
+      "ritual": false,
+      "equipped": true,
+      "prepared": true
+    },
+    {
+      "id": "srd14-wpn-mace",
+      "name": "Mace",
+      "source": "SRD 5.1",
+      "ruleset": "2014",
+      "category": "weapon",
+      "entries": [
+        "Mace"
+      ],
+      "activities": [
+        {
+          "id": "act-srd14-wpn-mace",
+          "name": "Mace",
+          "type": "attack",
+          "actionEconomy": "action",
+          "attackAbility": "str",
+          "attackBonusFormula": "@mod+@prof",
+          "damageFormula": "1d6+@mod",
+          "damageType": "bludgeoning",
+          "description": "Melee weapon attack, reach 5 ft."
+        }
+      ],
+      "weight": 4,
+      "equipped": true
+    }
+  ],
+  "overrides": {},
+  "details": {
+    "alignment": "Neutral good",
+    "traits": "Steady dwarf cleric who keeps Bless up and watches her allies' flanks.",
+    "appearance": "Braided red hair and a shield bearing a sunburst."
+  }
+}

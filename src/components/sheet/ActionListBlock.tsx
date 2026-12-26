@@ -56,7 +56,7 @@ ECONOMY_SECTIONS.map(({ key, label }) => {
       : sheet.actionsByEconomy[key];
   const items = pool.filter((act) => matchesFilter(act));
   return (
-    <section key={key} className="card">
+    <section key={key} className="card" data-economy={key}>
       <div className="card-header">
         <div className="forge-section-label">
           {label.toUpperCase()} ({items.length})

@@ -7,6 +7,7 @@ import type { AppSectionProps } from './types';
 import { pickImage } from '../../lib/image-upload';
 import { BackupBanner } from './BackupBanner';
 import { AutoDmBanner } from './AutoDmBanner';
+import { HeroBannerChips } from './HeroBannerChips';
 
 export function AppBanners({ store, ui }: AppSectionProps) {
   const {
@@ -90,22 +91,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
               </div>
             </div>
           </div>
-          <div className="forge-row wrap">
-            <button type="button" className="btn" onClick={() => setBuilderOpen(true)}>
-              Build / Stats
-            </button>
-            <button type="button" className="btn" onClick={() => setGearOpen(true)} title="Gear & Spells: equipment, spells and attunement (attuned items out of 3)">
-              Attuned {store.resolvedSheet.attunementCount}/3
-            </button>
-            <button
-              type="button"
-              className={`pill ${showClassicCombat ? 'active' : ''}`}
-              aria-pressed={showClassicCombat}
-              onClick={() => setShowClassicCombat((v) => !v)}
-            >
-              Combat Rail {showClassicCombat ? 'ON' : 'OFF'}
-            </button>
-          </div>
+          <HeroBannerChips store={store} ui={ui} />
         </div>
       )}
 
@@ -122,13 +108,14 @@ export function AppBanners({ store, ui }: AppSectionProps) {
               return (
                 <div
                   key={key}
+                  data-ability={key}
                   className={`ability-tile ${isSaveProf ? 'ability-tile--prof' : ''}`}
                 >
                   <div className="ability-tile-head">
-                    <strong>{key}</strong>
+                    <strong className="ability-tile-label">{key}</strong>
                     <BreakdownTrigger
                       breakdown={store.resolvedSheet.breakdowns[`ability.${key}`]}
-                      className="badge tabular ability-tile-score bd-pin"
+                      className="tabular ability-tile-score bd-pin"
                       ariaLabel={`${key.toUpperCase()} score ${ab.score.final}${store.resolvedSheet.breakdowns[`ability.${key}`] ? `. ${breakdownText(store.resolvedSheet.breakdowns[`ability.${key}`]!)}` : ''}`}
                     >
                       {ab.score.final}
@@ -138,6 +125,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                     <button
                       type="button"
                       className="ability-tile-mod ability-tile-mod-btn tabular"
+                      title={`Roll ${key.toUpperCase()} check`}
                       onClick={() => store.rollCheck({ label: `${key.toUpperCase()} Check`, modifier: checkMod, kind: 'ability', ability: key })}
                     >
                       {modSign}{checkMod}
@@ -146,11 +134,12 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                   <BreakdownTrigger breakdown={store.resolvedSheet.breakdowns[`save.${key}`]} pin={false}>
                     <button
                       type="button"
-                      className={`btn tabular ability-tile-save-btn ${isSaveProf ? 'btn-primary' : ''}`}
+                      className={`tabular ability-tile-save-btn ${isSaveProf ? 'is-prof' : ''}`}
+                      title={`Roll ${key.toUpperCase()} saving throw${isSaveProf ? ' (proficient)' : ''}`}
                       onClick={() => store.rollCheck({ label: `${key.toUpperCase()} Save`, modifier: ab.save.final, kind: 'save', ability: key })}
                     >
-                      {isSaveProf ? '★ ' : 'Sv '}
-                      {saveSign}{ab.save.final}
+                      <span className="ability-tile-save-tag">{isSaveProf ? '★' : 'Sv'}</span>
+                      <span>{saveSign}{ab.save.final}</span>
                     </button>
                   </BreakdownTrigger>
                 </div>
@@ -158,7 +147,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             })}
           </div>
           <div className="beyond-combat-strip">
-            <BreakdownTrigger as="div" breakdown={store.resolvedSheet.breakdowns.ac} className="beyond-stat-box beyond-stat-shield">
+            <BreakdownTrigger as="div" breakdown={store.resolvedSheet.breakdowns.ac} className="beyond-stat-box beyond-stat-shield beyond-stat--ac">
               <span className="stat-tile-label beyond-stat-label-row">
                 <ShieldIcon size={11} /> AC
               </span>
@@ -168,20 +157,20 @@ export function AppBanners({ store, ui }: AppSectionProps) {
               ))}
             </BreakdownTrigger>
             <BreakdownTrigger breakdown={store.resolvedSheet.breakdowns.initiative} pin={false}>
-              <button type="button" className="beyond-stat-box clickable" onClick={store.rollCharacterInitiative}>
+              <button type="button" className="beyond-stat-box clickable beyond-stat--init" onClick={store.rollCharacterInitiative} title="Roll Initiative">
                 <span className="stat-tile-label">INIT</span>
                 <span className="stat-tile-val tabular">
                   {store.resolvedSheet.initiative.final >= 0 ? `+${store.resolvedSheet.initiative.final}` : store.resolvedSheet.initiative.final}
                 </span>
               </button>
             </BreakdownTrigger>
-            <BreakdownTrigger as="div" className="beyond-stat-box" breakdown={store.resolvedSheet.breakdowns.speed}>
+            <BreakdownTrigger as="div" className="beyond-stat-box beyond-stat--speed" breakdown={store.resolvedSheet.breakdowns.speed}>
               <span className="stat-tile-label">SPEED</span>
-              <span className="stat-tile-val tabular">{store.resolvedSheet.speed.final}ft</span>
+              <span className="stat-tile-val tabular">{store.resolvedSheet.speed.final} ft</span>
             </BreakdownTrigger>
             <BreakdownTrigger
               as="div"
-              className="beyond-stat-box"
+              className="beyond-stat-box beyond-stat--spell"
               breakdown={store.resolvedSheet.spellcasting.primaryAbility ? spellDcBreakdowns(store.resolvedSheet) : store.resolvedSheet.breakdowns.prof}
             >
               <span className="stat-tile-label">

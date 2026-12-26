@@ -16,21 +16,21 @@ export function RestBlock({ onTakeRest, onOpenShortRest, onSpendHitDie, restPrev
   const rows = restPreview ? restPreviewRows(restPreview) : [];
   return (
     <>
-      <div className="forge-row vitals__row-2">
+      <div className="forge-row vitals__row-2 rest-btn-row">
         <button
           type="button"
-          className="btn flex-1"
+          className="btn flex-1 btn-rest-short"
           title={shortText}
           onClick={() => (onOpenShortRest ? onOpenShortRest() : onTakeRest('short_rest'))}
         >
           Short Rest
         </button>
-        <button type="button" className="btn flex-1" onClick={onSpendHitDie}>
-          Spend Hit Die
+        <button type="button" className="btn flex-1 btn-rest-hd" onClick={onSpendHitDie}>
+          Hit Die
         </button>
         <button
           type="button"
-          className="btn flex-1"
+          className="btn flex-1 btn-rest-long"
           title={longText}
           onClick={() => onTakeRest('long_rest')}
         >

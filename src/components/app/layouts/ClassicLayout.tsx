@@ -1,7 +1,6 @@
-import { Suspense, cloneElement, isValidElement, useRef } from 'react';
+import { Suspense, useRef } from 'react';
 import { columnShape, resizeColumn } from '../../../engine/column-layout';
 import { ColumnEdge, RightColumn, columnVars, useEdgeTarget } from '../ColumnLayout';
-import type { ReactElement, ReactNode } from 'react';
 import { BattlemapModal } from '../lazy';
 import type { AppLayoutProps } from '../types';
 
@@ -31,28 +30,27 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const findLeft = useEdgeTarget(gridRef, 'aside[aria-label="Character Vitals"]');
   const findRight = useEdgeTarget(gridRef, '.right-column, .right-slot');
-  // the stage pills ride in the board's tab row (they wrap below the tabs when there is no room)
+  // Always pinned at the top of the center pane so players can switch views without scrolling.
   const stageNode = (
-    <div className="pill-row beyond-stage">
-      <button type="button" className={`pill ${!showCenterBattlemap ? 'active' : ''}`} onClick={() => setCenterStage('sheet')}>
-        Actions &amp; Sheet
-      </button>
-      <button type="button" className={`pill ${showCenterBattlemap ? 'active' : ''}`} onClick={() => setCenterStage('battlemap')}>
-        Active Battlemap {isCombatActive ? '• Combat Live' : ''}
-      </button>
-      <button
-        type="button"
-        className={`pill ${centerStage === 'auto' ? 'active' : ''}`}
-        onClick={() => setCenterStage('auto')}
-        title="Automatically show Battlemap above Actions & Sheet when combat is active"
-      >
-        Auto
-      </button>
+    <div className="beyond-stage-bar" role="region" aria-label="View switch">
+      <div className="pill-row beyond-stage">
+        <button type="button" className={`pill ${!showCenterBattlemap ? 'active' : ''}`} onClick={() => setCenterStage('sheet')}>
+          Actions &amp; Sheet
+        </button>
+        <button type="button" className={`pill ${showCenterBattlemap ? 'active' : ''}`} onClick={() => setCenterStage('battlemap')}>
+          Active Battlemap {isCombatActive ? '• Combat Live' : ''}
+        </button>
+        <button
+          type="button"
+          className={`pill ${centerStage === 'auto' ? 'active' : ''}`}
+          onClick={() => setCenterStage('auto')}
+          title="Automatically show Battlemap above Actions & Sheet when combat is active"
+        >
+          Auto
+        </button>
+      </div>
     </div>
   );
-  const boardWithStage = isValidElement(actionBoardNode)
-    ? cloneElement(actionBoardNode as ReactElement<{ stageNode?: ReactNode }>, { stageNode })
-    : actionBoardNode;
   return (
     <>
       <div className="mobile-tab-bar" role="tablist" aria-label="Workspace panels" ref={mobileTablistRef}>
@@ -100,6 +98,7 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
       >
         {vitalsNode}
         <div className="pane center-stage-pane" style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, gap: 10, padding: '10px 12px' }}>
+          {stageNode}
           {showCenterBattlemap ? (
             <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div className="center-battlemap-slot" style={{ flexShrink: 0 }}>
@@ -113,10 +112,10 @@ export function ClassicLayout({ ui, panels }: AppLayoutProps) {
                   />
                 </Suspense>
               </div>
-              {boardWithStage}
+              {actionBoardNode}
             </div>
           ) : (
-            boardWithStage
+            actionBoardNode
           )}
         </div>
         {shape.endsWith('r') && (

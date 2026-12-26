@@ -1,0 +1,221 @@
+/* ============================================================================
+   CUSTOMIZE MODE (Beyond Classic and Unified Command): column shapes, edges, blocks, the edit bar
+   ============================================================================ */
+
+/* Which columns exist (data-cols): sheet blocks on the left, the centre, a right column (combat panel or moved blocks).
+   Desktop only: at 1080 px and narrower the sheet is one column at a time and ignores widths and sides. */
+@media (min-width: 1081px) {
+  .workspace-grid[data-cols="lc"] {
+    grid-template-columns: var(--col-left, minmax(300px, 350px)) minmax(420px, 1fr);
+  }
+  .workspace-grid[data-cols="cr"] {
+    grid-template-columns: minmax(340px, 1fr) var(--col-right, minmax(310px, 375px));
+  }
+  .workspace-grid[data-cols="c"],
+  .unified-sheet-split[data-cols="c"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .unified-shell--icons {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+}
+
+.workspace-grid,
+.unified-sheet-split,
+.unified-main-with-combat {
+  position: relative;
+}
+
+/* Sheet blocks moved to the right: above the combat panel, with their own scroll when tall */
+.right-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.right-column__blocks {
+  flex: 0 1 auto;
+  max-height: 55%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.right-column__blocks > aside {
+  overflow: visible;
+}
+.right-column > .right-slot {
+  flex: 1 1 0;
+}
+
+/* Unified left rail, icons only */
+.unified-rail-btn__label,
+.unified-rail-btn__badge {
+  white-space: nowrap;
+}
+.unified-rail-rule {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 4px 0;
+}
+.unified-shell--icons .unified-rail-btn__label,
+.unified-shell--icons .unified-rail-btn__badge {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.unified-shell--icons .unified-rail-btn {
+  justify-content: center;
+  padding-inline: 4px;
+}
+
+/* Classic with the top strip hidden: the three buttons it carried stay on a thin row */
+.beyond-tools-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* Per-block size: Small / Large are CSS zoom, like the sheet size setting. Never on touch screens (44 px targets). */
+@media (pointer: fine) {
+  [data-block-size="small"] {
+    zoom: 0.88;
+  }
+  [data-block-size="large"] {
+    zoom: 1.15;
+  }
+  .right-column__blocks > aside {
+    zoom: var(--ui-size, 1);
+  }
+}
+.center-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Column edges (drag handles) */
+.column-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inline-size: 8px;
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.column-edge::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: 3px;
+  background: var(--accent-brand);
+  opacity: 0.55;
+}
+.column-edge:hover::after,
+.column-edge:focus-visible::after {
+  opacity: 1;
+  inset-inline: 2px;
+}
+
+/* The edit bar */
+.customize-bar {
+  background: var(--bg-surface);
+  border-bottom: 2px solid var(--accent-brand);
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+.customize-bar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.customize-bar__spacer {
+  flex: 1 1 auto;
+}
+.customize-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.customize-bar__groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.customize-group__title {
+  margin: 0 0 3px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.customize-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.customize-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.customize-row--hidden .customize-row__name {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+.customize-row__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.customize-btn {
+  padding: 1px 6px;
+  min-height: 22px;
+  font-size: 12px;
+}
+.customize-size {
+  inline-size: auto;
+  min-height: 22px;
+  padding: 0 2px;
+  font-size: 12px;
+}
+/* the edge sits in the grid in plain pixels, not inside the zoom of the sheet size setting */
+.unified-sheet-split > .column-edge {
+  zoom: 1;
+}
+
+/* Modular block toolbar in Customize mode: one short row, rarely used options behind the more menu */
+.widget-toolbar__tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.widget-toolbar__select { padding: 1px 4px; font-size: 11px; min-height: 26px; }
+.widget-more { position: relative; }
+.widget-more > summary { cursor: pointer; list-style: none; padding: 0 6px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); line-height: 24px; }
+.widget-more > summary::-webkit-details-marker { display: none; }
+.widget-more__menu { position: absolute; inset-inline-end: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); box-shadow: var(--shadow-sm); }
+.customize-bar__name { inline-size: 160px; }
+
+/* Layout presets dialog */
+.layout-preset-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.layout-preset-row { display: grid; gap: 6px; padding-block-end: 8px; border-block-end: 1px solid var(--border-subtle, #30363d); }
+.layout-preset-row:last-child { border-block-end: 0; }
+.layout-preset-code { inline-size: 100%; font-family: var(--font-mono, monospace); font-size: 12px; }

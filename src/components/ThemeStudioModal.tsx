@@ -163,7 +163,7 @@ export function ThemeStudioModal({
             </button>
           </div>
           {notice && (
-            <span className="badge" style={{ color: 'var(--accent-green)' }}>
+            <span className="badge theme-notice-badge">
               {notice}
             </span>
           )}
@@ -171,13 +171,7 @@ export function ThemeStudioModal({
 
         {tab === 'gallery' && (
           <div className="forge-stack">
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
-                gap: 10,
-              }}
-            >
+            <div className="theme-gallery-grid">
               {allGalleryThemes.map((t) => {
                 const isActive = activeTheme.id === t.id;
                 const isCustomLocal = !t.builtIn && customThemes.some((c) => c.id === t.id);
@@ -192,7 +186,7 @@ export function ThemeStudioModal({
                     }}
                   >
                     <div className="forge-row-between">
-                      <strong style={{ fontSize: 13 }}>{t.name}</strong>
+                      <strong className="theme-card-title">{t.name}</strong>
                       <span className="badge" style={{ color: t.tokens.textSecondary, borderColor: t.tokens.borderSubtle }}>
                         {t.colorScheme.toUpperCase()}
                       </span>
@@ -200,7 +194,7 @@ export function ThemeStudioModal({
                     {t.description && (
                       <div style={{ fontSize: 11, color: t.tokens.textSecondary }}>{t.description}</div>
                     )}
-                    <div className="forge-row" style={{ gap: 5 }}>
+                    <div className="forge-row theme-swatch-row">
                       {[
                         t.tokens.bgBase,
                         t.tokens.bgElevated,
@@ -271,15 +265,11 @@ export function ThemeStudioModal({
 
         {tab === 'editor' && (
           <div className="forge-stack">
-            <div className="subpanel forge-row-between" style={{ padding: '8px 12px', flexWrap: 'wrap', gap: 8 }}>
+            <div className="subpanel forge-row-between theme-contrast-bar">
               <div className="forge-row gap-3 wrap">
                 <span className="forge-section-label">LIVE CONTRAST CHECK</span>
                 <span
-                  className="badge tabular"
-                  style={{
-                    color: contrastLevel === 'LOW' ? 'var(--accent-red)' : 'var(--accent-green)',
-                    borderColor: contrastLevel === 'LOW' ? 'var(--accent-red)' : 'var(--accent-green)',
-                  }}
+                  className={`badge tabular ${contrastLevel === 'LOW' ? 'theme-contrast--low' : 'theme-contrast--ok'}`}
                 >
                   {contrastRatio}:1 ({contrastLevel})
                 </span>
@@ -322,15 +312,9 @@ export function ThemeStudioModal({
 
             <div className="card forge-stack">
               <div className="forge-section-label">COLORS</div>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))',
-                  gap: 8,
-                }}
-              >
+              <div className="theme-colors-grid">
                 {COLOR_FIELDS.map(({ key, label }) => (
-                  <label key={key} className="forge-row-between subpanel" style={{ padding: '5px 8px' }}>
+                  <label key={key} className="forge-row-between subpanel theme-color-row">
                     <span className="text-md">{label}</span>
                     <input
                       type="color"
@@ -350,7 +334,7 @@ export function ThemeStudioModal({
               </div>
             </div>
 
-            <div className="forge-grid-2" style={{ alignItems: 'start' }}>
+            <div className="forge-grid-2 theme-editor-grid">
               <div className="card forge-stack">
                 <div className="forge-section-label">TYPOGRAPHY</div>
                 <label className="forge-field">
@@ -432,7 +416,7 @@ export function ThemeStudioModal({
               <div className="card forge-stack">
                 <div className="forge-section-label">SURFACE, DENSITY &amp; TEXTURE</div>
                 <div>
-                  <div className="forge-label" style={{ marginBottom: 4 }}>DENSITY</div>
+                  <div className="forge-label theme-field-label">DENSITY</div>
                   <div className="pill-row">
                     {(['compact', 'comfortable', 'spacious'] as ThemeDensity[]).map((d) => (
                       <button
@@ -452,7 +436,7 @@ export function ThemeStudioModal({
                   </div>
                 </div>
                 <div>
-                  <div className="forge-label" style={{ marginBottom: 4 }}>CORNER RADIUS</div>
+                  <div className="forge-label theme-field-label">CORNER RADIUS</div>
                   <div className="pill-row">
                     {(['sharp', 'balanced', 'rounded', 'pill'] as ThemeRadiusScale[]).map((r) => (
                       <button
@@ -472,7 +456,7 @@ export function ThemeStudioModal({
                   </div>
                 </div>
                 <div>
-                  <div className="forge-label" style={{ marginBottom: 4 }}>ELEVATION</div>
+                  <div className="forge-label theme-field-label">ELEVATION</div>
                   <div className="pill-row">
                     {(['flat', 'subtle', 'elevated', 'glass'] as ThemeElevation[]).map((el) => (
                       <button
@@ -492,7 +476,7 @@ export function ThemeStudioModal({
                   </div>
                 </div>
                 <div>
-                  <div className="forge-label" style={{ marginBottom: 4 }}>BACKGROUND TEXTURE</div>
+                  <div className="forge-label theme-field-label">BACKGROUND TEXTURE</div>
                   <div className="pill-row">
                     {(['none', 'parchment', 'grid', 'noise'] as ThemeTexture[]).map((tx) => (
                       <button
@@ -518,8 +502,7 @@ export function ThemeStudioModal({
               <input
                 aria-label="Custom theme name"
                 type="text"
-                className="forge-input"
-                style={{ flex: 1, minWidth: 180 }}
+                className="forge-input theme-name-input"
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder="My Custom Theme"
@@ -638,7 +621,7 @@ export function ThemeStudioModal({
               </div>
 
               {decodedPreview && (
-                <div className="subpanel forge-stack" style={{ padding: 10 }}>
+                <div className="subpanel forge-stack theme-preview-box">
                   <div>
                     <strong>{decodedPreview.name}</strong>{' '}
                     <span className="badge">Theme: {decodedPreview.theme.name}</span>{' '}

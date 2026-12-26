@@ -194,14 +194,18 @@ export function computeMoveCostFeet(
   from: { x: number; y: number },
   to: { x: number; y: number },
   terrainCells: readonly { x: number; y: number; kind: string }[] = [],
-  gridFeet = 5
+  gridFeet = 5,
+  elevationFeet = 0
 ): { costFeet: number; difficultSquares: number } {
   if (from.x === to.x && from.y === to.y) {
     return { costFeet: 0, difficultSquares: 0 };
   }
-  const difficultSet = new Set(
-    terrainCells.filter((cell) => cell.kind === 'difficult').map((cell) => `${cell.x},${cell.y}`)
-  );
+  const ignoreDifficult = elevationFeet > 0;
+  const difficultSet = ignoreDifficult
+    ? new Set<string>()
+    : new Set(
+        terrainCells.filter((cell) => cell.kind === 'difficult').map((cell) => `${cell.x},${cell.y}`)
+      );
   let cx = from.x;
   let cy = from.y;
   let costFeet = 0;
@@ -331,6 +335,8 @@ export function computeRangeAndCover(
 
 export interface DragMovementInfo {
   moveCostFeet: number;
+  usedMovementFeet: number;
+  totalMoveFeet: number;
   maxSpeedFeet: number;
   overBudget: boolean;
   oaThreats: string[];
@@ -348,11 +354,14 @@ export function computeDragMovementAndOa(
   const gridFeet = encounter.map?.gridFeet ?? 5;
   const maxSpeedFeet = (baseSpeedFeet ?? node.speedFeet ?? 30) * (node.dashed ? 2 : 1);
   const steps = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
-  const difficultSet = new Set(
-    (encounter.map?.terrainCells ?? [])
-      .filter((c) => c.kind === 'difficult' || c.kind === 'water')
-      .map((c) => `${c.x},${c.y}`)
-  );
+  const ignoreDifficult = (node.elevationFeet ?? 0) > 0;
+  const difficultSet = ignoreDifficult
+    ? new Set<string>()
+    : new Set(
+        (encounter.map?.terrainCells ?? [])
+          .filter((c) => c.kind === 'difficult' || c.kind === 'water')
+          .map((c) => `${c.x},${c.y}`)
+      );
 
   let moveCostFeet = 0;
   for (let i = 1; i <= steps; i++) {
@@ -381,10 +390,15 @@ export function computeDragMovementAndOa(
     }
   }
 
+  const usedMovementFeet = node.movementUsedFeet ?? 0;
+  const totalMoveFeet = usedMovementFeet + moveCostFeet;
+
   return {
     moveCostFeet,
+    usedMovementFeet,
+    totalMoveFeet,
     maxSpeedFeet,
-    overBudget: moveCostFeet > maxSpeedFeet,
+    overBudget: totalMoveFeet > maxSpeedFeet,
     oaThreats,
   };
 }

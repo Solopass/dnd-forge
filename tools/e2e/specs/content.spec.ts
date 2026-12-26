@@ -299,6 +299,49 @@ check('fixes: Report / fix proposes a change, approving it changes the entry, de
   await closeAllDialogs(page);
 });
 
+check('fixes export and import: exported JSON re-imports as proposed, approves, and reverts cleanly', async () => {
+  const { dlg, rows } = await searchCompendium(page, 'Testgrit');
+  await rows.first().click();
+  await dlg.getByRole('button', { name: 'Report / fix' }).click();
+  const editor = dlg.getByTestId('fix-editor');
+  await editor.waitFor();
+  await editor.getByLabel('Text').fill('You shrug off the first hit each day. (exported-fix e2e)');
+  await editor.getByLabel(/^Note/).fill('Round-trip export test');
+  await editor.getByRole('button', { name: 'Propose fix' }).click();
+  await dlg.getByRole('button', { name: /^Proposed \(1\)/ }).waitFor({ timeout: 10_000 });
+
+  const exportBtn = dlg.getByRole('button', { name: 'Export fixes', exact: true });
+  expect(await exportBtn.isDisabled()).toBe(false);
+  const [download] = await Promise.all([page.waitForEvent('download'), exportBtn.click()]);
+  expect(download.suggestedFilename()).toBe('sidereroll-fixes.json');
+  const exportedJson = readFileSync(await download.path(), 'utf8');
+  expect(exportedJson).toContain('exported-fix e2e');
+
+  await dlg.getByRole('button', { name: 'Delete', exact: true }).first().click();
+  await dlg.getByRole('button', { name: /^All \(0\)/ }).waitFor({ timeout: 10_000 });
+  expect(await exportBtn.isDisabled()).toBe(true);
+
+  await dlg.getByLabel('Import fixes file').setInputFiles({
+    name: 'sidereroll-fixes.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(exportedJson),
+  });
+  await dlg.getByRole('status').filter({ hasText: /Imported 1 fix\(es\) as proposed/ }).waitFor({ timeout: 10_000 });
+  await dlg.getByRole('button', { name: /^Proposed \(1\)/ }).waitFor({ timeout: 10_000 });
+
+  await dlg.getByRole('button', { name: 'Approve', exact: true }).click();
+  await dlg.getByRole('button', { name: /^Approved \(1\)/ }).waitFor({ timeout: 10_000 });
+  const found = await searchCompendium(page, 'Testgrit');
+  await found.rows.first().click();
+  expect(await found.dlg.innerText()).toContain('exported-fix e2e');
+
+  await found.dlg.getByRole('button', { name: 'Content & packs…' }).click();
+  await found.dlg.getByRole('button', { name: 'Fixes', exact: true }).click();
+  await found.dlg.getByRole('button', { name: 'Revert to original' }).first().click();
+  await found.dlg.getByRole('button', { name: /^All \(0\)/ }).waitFor({ timeout: 10_000 });
+  await closeAllDialogs(page);
+});
+
 // ---- character export and re-import ---------------------------------------------------------------------------
 
 check('character export and re-import: the JSON file loads back as the same character', async () => {

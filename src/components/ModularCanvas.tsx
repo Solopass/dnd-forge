@@ -119,15 +119,15 @@ export function ModularCanvas({
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
   const togglePin = (id: string) => {
-    setPinnedIds((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      try {
-        localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
-      } catch (err) {
-        onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      }
-      return next;
-    });
+    const next = pinnedIds.includes(id)
+      ? pinnedIds.filter((x) => x !== id)
+      : [...pinnedIds, id];
+    setPinnedIds(next);
+    try {
+      localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
+    } catch (err) {
+      onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+    }
   };
 
   const allActivities: ResolvedActivity[] = [

@@ -315,6 +315,17 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
       )
     ).toEqual({ costFeet: 25, difficultSquares: 2 });
 
+    // Flying tokens ignore ground-level difficult terrain
+    expect(
+      computeMoveCostFeet(
+        { x: 0, y: 0 },
+        { x: 3, y: 0 },
+        [{ x: 1, y: 0, kind: 'difficult' }, { x: 2, y: 0, kind: 'difficult' }],
+        5,
+        10
+      )
+    ).toEqual({ costFeet: 15, difficultSquares: 0 });
+
     const badged = node({
       id: 'pc5',
       name: 'Scout',

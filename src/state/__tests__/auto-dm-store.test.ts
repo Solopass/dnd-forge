@@ -280,3 +280,56 @@ describe('Auto-DM in the store: a seat that goes down rolls its own death saves'
     expect(report?.errors).toEqual([]);
   }, 120_000);
 });
+
+describe('Auto-DM in the store: 3 seats (concentration-trio)', () => {
+  const sessions: Array<{ disconnect(): void }> = [];
+  afterEach(() => {
+    sessions.splice(0).forEach((x) => x.disconnect());
+    setWebRtcTransportForTests(null);
+  });
+
+  it('runs concentration-trio with 3 CLI AI seats (auto, approve, auto) to completion', async () => {
+    const net = new FakeNetwork();
+    setWebRtcTransportForTests(() => net.transport());
+    const h = await setupStore();
+
+    act(() => h.result.current.startAutoDm('concentration-trio', { tickMs: 15, autoApproveMs: 40, pcTimeoutMs: 60_000 }));
+    await waitFor(() => expect(h.result.current.autoDm?.invites.length).toBe(3), { timeout: 20_000 });
+
+    const sims: SimSeat[] = [];
+    for (const [i, name] of ['Ann', 'Bob', 'Cara'].entries()) {
+      const seat = makeSeat(net, name, { client: 'cli', playerId: `pl-trio-${i}` });
+      sessions.push(seat.session);
+      const sim: SimSeat = { seat, name, charId: `trio-char-${i}`, claimed: null, doneKey: '', proposed: false, movedKey: '' };
+      sims.push(sim);
+      const inv = h.result.current.autoDm?.invites[i];
+      const { replyCode } = await seat.session.acceptWebRtcInvite(inv?.code ?? '', name);
+      await act(async () => {
+        expect(await h.result.current.submitAutoDmReply(i, replyCode)).toBe(true);
+      });
+      seat.session.broadcast({
+        type: 'character_share',
+        senderId: seat.session.senderId,
+        senderName: name,
+        character: { ...structuredClone(SEED_CHARACTER), id: sim.charId, name },
+      });
+    }
+
+    const rolled = () => h.result.current.consoleLines.some((l) => l.text.startsWith('Rolled Initiative for all combatants'));
+    const pumpTimer = setInterval(() => sims.forEach((s, i) => pump(s, i, rolled())), 10);
+    try {
+      await waitFor(() => expect(['finished', 'stopped']).toContain(h.result.current.autoDm?.status), { timeout: 80_000, interval: 200 });
+    } finally {
+      clearInterval(pumpTimer);
+    }
+    const run = h.result.current.autoDm;
+    expect(run?.status).toBe('finished');
+    const report = run?.report;
+    expect(report?.scenario).toBe('concentration-trio');
+    expect((report?.invariantFailures ?? []).map((f) => `step ${f.step} ${f.invariant}: ${f.message}`)).toEqual([]);
+    expect(report?.errors).toEqual([]);
+    expect(report?.timeouts).toBe(0);
+    expect(report?.aiTurns.length).toBeGreaterThan(0);
+    expect(report?.endReason).toMatch(/monsters_down|party_down|max_rounds/);
+  }, 120_000);
+});

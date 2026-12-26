@@ -12,35 +12,27 @@ import type { ContentFix } from '../../types/content-fix';
 import { applyFixesToList } from '../../engine/content-fixes';
 import type { ImportPlan } from '../../engine/import-preview';
 import type { ChoosableRuleset } from '../../engine/ruleset-suggestion';
-import { summarizeReport, type ImportReport } from '../../engine/import-pipeline';
+import { type ImportReport } from '../../engine/import-pipeline';
+import { useStoreHydration } from './core-hydration';
 import { ActiveBuffState, RollMode } from '../../types/core';
 import { computeCharacterSheet, syncSpellSlotPools } from '../../engine/rules-math';
-import { BUILTIN_CONTENT_PACKS, RETIRED_BUILTIN_IDS } from '../../engine/srd-packs';
-import { CUSTOM_REPO_CHARACTERS, loadCustomRepoEntities } from '../../engine/custom-content-loader';
-import { fetchCampaignPackFromGitHub, fetchFree5eSpellClassPatch, toInstalledPack } from '../../engine/campaign-repo-sync';
+import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import type { InstalledPack } from '../../types/pack';
 import { HouseRulesConfig, readStoredHouseRules, saveHouseRules } from '../../engine/ruleset-config';
 import { syncClassResourcePools } from '../../engine/classes';
 import { createDefaultCampaign } from '../../engine/dm-tools';
-import { migrateCampaignPacks, type TablePack, type TablePackSyncState } from '../../engine/campaign-packs';
+import { type TablePack, type TablePackSyncState } from '../../engine/campaign-packs';
 import { getStoredTurn } from '../../storage/live-turn';
 import { AiProposalEntry, LiveInviteInfo, LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
-import { buildVariantBaseIndex, migrateCharacterVariants } from '../../engine/magic-variants';
 import {
-  db,
-  removeFree5eIndexJunk,
   saveCampaign,
   saveCharacter,
   appendGameLog,
   saveEncounter,
-  savePack,
-  upsertCompendiumEntities,
 } from '../../storage/db';
 import { readStoredSourcePriority, saveSourcePriority } from '../../storage/source-priority';
 import { APP_VERSION } from '../../version';
-import { entitiesWithCleanNames } from '../../engine/import-normalize';
-import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builtin-fingerprint';
 import type { ConsoleLine, LogOptions, ToastMessage } from './types';
 import type { SessionRecord } from '../../engine/replay';
 import { readBreakdownAudience } from '../../lib/breakdown-audience';
@@ -526,191 +518,26 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     bumpUndoToken();
   }, [bumpUndoToken]);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const [allSaved, savedEncounters, savedCampaigns, savedScenes] = await Promise.all([
-          db.characters.toArray(),
-          db.encounters.toArray(),
-          db.campaigns.toArray(),
-          db.scenes.toArray(),
-        ]);
-        if (active && allSaved.length > 0) {
-          const existingIds = new Set(allSaved.map((c) => c.id));
-          const missingRepoChars = CUSTOM_REPO_CHARACTERS.filter((c) => !existingIds.has(c.id));
-          for (const rc of missingRepoChars) {
-            await saveCharacter(rc);
-          }
-          // Old saves hold "+1 Longsword" as its own item: turn it into the base item + magic bonus.
-          const variantIdx = buildVariantBaseIndex(BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities));
-          const combined: RawCharacterState[] = [];
-          for (const ch of [...allSaved, ...missingRepoChars]) {
-            const m = migrateCharacterVariants(ch, variantIdx);
-            if (m.changed) await saveCharacter(m.character);
-            combined.push(m.character);
-          }
-          setCharacterList(combined);
-          // open the sheet that was open before the reload
-          const lastId = readActiveCharacterId();
-          setRawChar(combined.find((c) => c.id === lastId) ?? combined[0]!);
-        } else {
-          await saveCharacter(initialCharacter);
-          await upsertCompendiumEntities(initialCharacter.items, { trackChange: false });
-          for (const rc of CUSTOM_REPO_CHARACTERS) {
-            await saveCharacter(rc);
-          }
-          if (active && CUSTOM_REPO_CHARACTERS.length > 0) {
-            setCharacterList([initialCharacter, ...CUSTOM_REPO_CHARACTERS]);
-          }
-        }
-        if (active && savedEncounters.length > 0) {
-          setEncounterList(savedEncounters);
-          const primary =
-            savedEncounters.find((e) => e.id === initialEncounter.id) ?? savedEncounters[0]!;
-          setEncounter(primary);
-        } else {
-          await saveEncounter(initialEncounter);
-          if (active) setEncounterList([initialEncounter]);
-        }
-        if (active && savedCampaigns.length > 0) {
-          // older saves have one `externalRepo` and no `packs`: it becomes packs[0]
-          const campaigns: CampaignRecord[] = [];
-          for (const c of savedCampaigns) {
-            const m = migrateCampaignPacks(c);
-            if (m !== c) await saveCampaign(m);
-            campaigns.push(m);
-          }
-          setCampaignList(campaigns);
-          setCampaign(campaigns[0]!);
-        } else {
-          await saveCampaign(defaultCampaign);
-          if (active) setCampaignList([defaultCampaign]);
-        }
-        if (active && savedScenes.length > 0) {
-          setScenes(savedScenes);
-        }
-        const savedDecisions = await db.dupDecisions.toArray();
-        if (active) setDupDecisions(savedDecisions);
-        const savedFixes = await db.contentFixes.toArray();
-        if (active) setContentFixes(savedFixes);
-        const savedPacks = await db.packs.toArray();
-        if (active) setPacks(savedPacks);
-        const basePackEntities = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities);
-        const customRepoEntities = await loadCustomRepoEntities();
-        const combinedEntities = [...basePackEntities, ...customRepoEntities];
-        // built-in rows only change with a new app version: skip re-writing them when the fingerprint
-        // matches and every row is still there (always write in dev, where content files change live)
-        const builtinIds = combinedEntities.map((e) => e.id);
-        const fingerprint = builtinFingerprint(APP_VERSION, builtinIds);
-        let canSkipBuiltins = false;
-        if (!import.meta.env.DEV) {
-          try {
-            if (localStorage.getItem(BUILTIN_FINGERPRINT_KEY) === fingerprint) {
-              const have = await db.compendium.where(':id').anyOf(builtinIds).primaryKeys();
-              canSkipBuiltins = have.length === new Set(builtinIds).size;
-            }
-          } catch {
-            // no storage or a read error: just upsert
-          }
-        }
-        if (!canSkipBuiltins) {
-          await upsertCompendiumEntities(combinedEntities, { trackChange: false });
-          try {
-            localStorage.setItem(BUILTIN_FINGERPRINT_KEY, fingerprint);
-          } catch {
-            // ignore
-          }
-        }
-        await removeFree5eIndexJunk();
-        // rebuildable built-in rows that were retired (sheet copies are untouched)
-        await db.compendium.bulkDelete([...RETIRED_BUILTIN_IDS]);
-        let refreshed = await db.compendium.toArray();
-        // old Free5e syncs stored names like "&#160;&#160;Dulcimer": clean them in place (same ids)
-        const renamed = entitiesWithCleanNames(refreshed);
-        if (renamed.length > 0) {
-          await upsertCompendiumEntities(renamed, { trackChange: false });
-          const renamedById = new Map(renamed.map((e) => [e.id, e]));
-          refreshed = refreshed.map((e) => renamedById.get(e.id) ?? e);
-        }
-        if (active && refreshed.length > 0) {
-          setCompendium(refreshed);
-        } else if (active && customRepoEntities.length > 0) {
-          setCompendium(combinedEntities);
-        }
-
-        const hasFree5e = refreshed.some((e) => e.id.startsWith('free5e-'));
-        const alreadyAutoSynced =
-          typeof localStorage !== 'undefined' &&
-          localStorage.getItem('sidereroll-free5e-autosynced') === '1';
-        // installs from before class spell lists were read: fetch just those pages once, quietly
-        const CLASSES_FLAG = 'sidereroll-free5e-classes-v1';
-        let classesDone = true;
-        try {
-          classesDone = typeof localStorage === 'undefined' || localStorage.getItem(CLASSES_FLAG) === '1';
-        } catch {
-          // no storage: skip the catch-up
-        }
-        if (active && hasFree5e && !classesDone) {
-          void fetchFree5eSpellClassPatch(refreshed.filter((e) => e.id.startsWith('free5e-') && e.category === 'spell'))
-            .then(async (changed) => {
-              if (!active || changed === null) return;
-              if (changed.length > 0) {
-                await upsertCompendiumEntities(changed, { trackChange: false });
-                setCompendium((prev) => {
-                  const map = new Map(changed.map((e) => [e.id, e]));
-                  return prev.map((e) => map.get(e.id) ?? e);
-                });
-                appendLog(`Free5e: added class spell lists to ${changed.length} spells.`, 'info');
-              }
-              try {
-                localStorage.setItem(CLASSES_FLAG, '1');
-              } catch {
-                // ignore
-              }
-            })
-            .catch(() => {
-              // offline: try again next start
-            });
-        }
-        if (active && !hasFree5e && !alreadyAutoSynced) {
-          setFree5eSyncing(true);
-          void fetchCampaignPackFromGitHub({ owner: 'Solopass', repo: 'free5e', branch: 'main' })
-            .then(async (res) => {
-              if (!active || res.entities.length === 0) return;
-              await upsertCompendiumEntities(res.entities, { trackChange: false });
-              const packRecord = toInstalledPack(res, { owner: 'Solopass', repo: 'free5e', branch: 'main' });
-              await savePack(packRecord);
-              setPacks((prev) => [...prev.filter((p) => p.id !== packRecord.id), packRecord]);
-              setCompendium((prev) => {
-                const map = new Map(prev.map((e) => [e.id, e]));
-                for (const e of res.entities) map.set(e.id, e);
-                return Array.from(map.values());
-              });
-              try {
-                localStorage.setItem('sidereroll-free5e-autosynced', '1');
-              } catch {
-                // ignore
-              }
-              appendLog(`Auto-synced ${res.entities.length} Free5e items from Solopass/free5e (${summarizeReport(res.report)}).`, 'info');
-            })
-            .catch(() => {
-              // manual sync button remains available in Packs / DM Hub
-            })
-            .finally(() => {
-              if (active) setFree5eSyncing(false);
-            });
-        }
-      } catch (err) {
-        appendLog(`Storage hydration warning: ${String(err)}`, 'warn');
-      } finally {
-        if (active) setStartupDone(true);
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [initialCharacter, initialEncounter, defaultCampaign, appendLog]);
+  useStoreHydration({
+    initialCharacter,
+    initialEncounter,
+    defaultCampaign,
+    readActiveCharacterId,
+    appendLog,
+    setRawChar,
+    setCharacterList,
+    setEncounter,
+    setEncounterList,
+    setCampaign,
+    setCampaignList,
+    setScenes,
+    setDupDecisions,
+    setContentFixes,
+    setPacks,
+    setCompendium,
+    setFree5eSyncing,
+    setStartupDone,
+  });
 
   const [houseRules, setHouseRules] = useState<HouseRulesConfig>(() => readStoredHouseRules());
 

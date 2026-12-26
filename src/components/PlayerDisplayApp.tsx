@@ -42,18 +42,8 @@ export function PlayerDisplayApp() {
   const activeId = encounter.combatants[encounter.activeTurnIndex]?.id;
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        background: 'var(--bg-base)',
-        color: 'var(--text-primary)',
-        padding: 16,
-        display: 'grid',
-        gap: 14,
-        gridTemplateRows: 'auto 1fr',
-      }}
-    >
-      <header className="panel forge-row-between" style={{ padding: '10px 14px', flexWrap: 'wrap', gap: 8 }}>
+    <main className="player-display-shell">
+      <header className="panel forge-row-between player-display-header">
         <div className="forge-row">
           <strong>{encounter.name}</strong>
           <span className="badge tabular">Round {encounter.round}</span>
@@ -63,7 +53,7 @@ export function PlayerDisplayApp() {
       </header>
 
       <div className="player-display-grid">
-        <section className="panel" style={{ padding: 10 }}>
+        <section className="panel player-display-map">
           <Suspense fallback={null}>
             <BattlemapModal
               isOpen
@@ -88,7 +78,7 @@ export function PlayerDisplayApp() {
           </Suspense>
         </section>
 
-        <aside className="panel forge-stack" style={{ padding: 12 }}>
+        <aside className="panel forge-stack player-display-sidebar">
           <h2 className="panel-title">Initiative Order</h2>
           {visibleCombatants.length === 0 ? (
             <p className="muted-label">No visible combatants yet.</p>
@@ -99,14 +89,10 @@ export function PlayerDisplayApp() {
               return (
                 <div
                   key={c.id}
-                  className="subpanel forge-row-between"
-                  style={{
-                    padding: '8px 10px',
-                    borderColor: isActive ? 'var(--accent-brand)' : undefined,
-                  }}
+                  className={`subpanel forge-row-between player-display-row ${isActive ? 'is-active' : ''}`}
                 >
                   <div>
-                    <div style={{ fontWeight: isActive ? 700 : 500 }}>
+                    <div className={`player-display-name ${isActive ? 'is-active' : ''}`}>
                       {isActive ? '▶ ' : ''}
                       {c.name}
                     </div>
@@ -131,31 +117,23 @@ export function PlayerDisplayApp() {
           role="dialog"
           aria-modal="true"
           aria-label={`Shared Handout: ${sharedHandout.title}`}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(5, 7, 11, 0.78)',
-            display: 'grid',
-            placeItems: 'center',
-            padding: 20,
-            zIndex: 100,
-          }}
+          className="player-display-handout-backdrop"
         >
-          <div className="panel forge-stack" style={{ maxWidth: 640, width: '100%', padding: 18 }}>
+          <div className="panel forge-stack player-display-handout-card">
             <div className="forge-row-between">
               <h2 className="panel-title">{sharedHandout.title}</h2>
               <span className="badge">Shared by {sharedHandout.senderName}</span>
             </div>
-            {sharedHandout.summary && <p style={{ margin: 0, fontWeight: 600 }}>{sharedHandout.summary}</p>}
+            {sharedHandout.summary && <p className="player-display-handout-summary">{sharedHandout.summary}</p>}
             {sharedHandout.imageDataUrl && (
               <img
                 src={sharedHandout.imageDataUrl}
                 alt={sharedHandout.title}
-                style={{ maxWidth: '100%', maxHeight: '52vh', objectFit: 'contain', borderRadius: 8 }}
+                className="player-display-handout-img"
               />
             )}
             {sharedHandout.body && (
-              <p style={{ margin: 0, whiteSpace: 'pre-wrap', color: 'var(--text-secondary)' }}>
+              <p className="player-display-handout-body">
                 {sharedHandout.body}
               </p>
             )}

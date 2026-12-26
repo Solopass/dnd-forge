@@ -1,3 +1,6 @@
+@layer tokens, base, layout, components, overrides, utilities;
+
+@layer tokens {
 :root {
   color-scheme: light dark;
 
@@ -124,11 +127,14 @@
   --radius-lg: 10px;
 
   /* Type and spacing scale (used by utilities.css and components.css) */
+  --fs-2xs: 10px;
   --fs-xs: 10.5px;
   --fs-sm: 11.5px;
   --fs-md: 12.5px;
+  --fs-base: 13px;
   --fs-lg: 14px;
   --fs-xl: 18px;
+  --fs-2xl: 20px;
   --space-1: 4px;
   --space-2: 6px;
   --space-3: 8px;
@@ -141,6 +147,10 @@
 
   --accent-brand: var(--accent-blue);
   --accent-gold: var(--accent-amber);
+  --btn-primary-bg: #2563eb;
+  --btn-primary-border: #60a5fa;
+  --btn-primary-hover-bg: #3b82f6;
+  --btn-primary-hover-border: #93c5fd;
 
   /* Tints of the accents for borders and soft fills; --bg-map is the always-dark battlemap canvas */
   --accent-amber-border: color-mix(in srgb, var(--accent-amber) 50%, transparent);
@@ -207,7 +217,9 @@
   --text-secondary: light-dark(#24292f, #c9d1d9);
   --text-muted: light-dark(#424a53, #adbac7);
 }
+}
 
+@layer base {
 * {
   box-sizing: border-box;
 }
@@ -342,4 +354,5 @@ h1, h2, h3, .forge-section-label, .topbar-brand-badge {
   padding: 0 !important;
   border: 0 !important;
   white-space: nowrap !important;
+}
 }

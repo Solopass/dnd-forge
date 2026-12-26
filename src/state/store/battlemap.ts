@@ -3,6 +3,7 @@ import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketch
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
+import { computeMoveWithRiders } from '../../engine/environment-rules';
 import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
@@ -93,7 +94,7 @@ export function useBattlemapActions(core: StoreCore) {
       const dx = mover && mover.x !== undefined ? x - mover.x : 0;
       const dy = mover && mover.y !== undefined ? y - mover.y : 0;
       const shouldReleaseFirst = Boolean(opts?.releaseGrapples);
-      const movedPreview = currentEnc.combatants.map((c) => (c.id === combatantId ? { ...c, x, y } : c));
+      const movedPreview = computeMoveWithRiders(currentEnc.combatants, combatantId, x, y);
       const releasedFirstPreview = shouldReleaseFirst
         ? releaseGrapplesHeldBy(movedPreview, combatantId)
         : null;
@@ -103,19 +104,24 @@ export function useBattlemapActions(core: StoreCore) {
       const autoReleasedGrapples = shouldReleaseFirst
         ? []
         : releaseOutOfReachGrapples(draggedPreview.combatants, gridFeet).releasedNames;
+      const moverMount = mover?.mountedOnId
+        ? currentEnc.combatants.find((c) => c.id === mover.mountedOnId)
+        : undefined;
+      const autoDismounted = Boolean(
+        moverMount && (moverMount.x !== x || moverMount.y !== y)
+      );
       persistEncounter((prev) => {
-        const moved = prev.combatants.map((c) =>
-          c.id === combatantId
-            ? {
-                ...c,
-                x,
-                y,
-                ...(moveCost.costFeet > 0
-                  ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
-                  : {}),
-              }
-            : c
-        );
+        const movedBase = computeMoveWithRiders(prev.combatants, combatantId, x, y);
+        const moved = movedBase.map((c) => {
+          if (c.id !== combatantId) return c;
+          const nextCost = moveCost.costFeet > 0 ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet } : {};
+          if (autoDismounted && c.mountedOnId) {
+            const { mountedOnId: _old, ...rest } = c;
+            void _old;
+            return { ...rest, ...nextCost };
+          }
+          return moveCost.costFeet > 0 ? { ...c, ...nextCost } : c;
+        });
         const nextCombatants = shouldReleaseFirst
           ? releaseGrapplesHeldBy(moved, combatantId).combatants
           : releaseOutOfReachGrapples(
@@ -143,6 +149,9 @@ export function useBattlemapActions(core: StoreCore) {
           combatants: nextCombatants,
         };
       });
+      if (autoDismounted && mover && moverMount) {
+        appendLog(`${mover.name} dismounted from ${moverMount.name}.`, 'info');
+      }
       if (releasedFirstPreview && releasedFirstPreview.releasedNames.length > 0 && mover) {
         appendLog(`${mover.name} released ${releasedFirstPreview.releasedNames.join(', ')} before moving (full speed).`, 'info');
       }
@@ -213,18 +222,19 @@ export function useBattlemapActions(core: StoreCore) {
       const currentEnc = encounterRef.current ?? encounter;
       const byId = new Map(moves.map((m) => [m.id, m]));
       const gridFeet = currentEnc.map?.gridFeet ?? 5;
-      const autoReleasedGrapples = releaseOutOfReachGrapples(
-        currentEnc.combatants.map((c) => {
+      const applyGroupMove = (combatants: typeof currentEnc.combatants) =>
+        combatants.map((c) => {
           const m = byId.get(c.id);
-          return m ? { ...c, x: m.x, y: m.y } : c;
-        }),
+          if (m) return { ...c, x: m.x, y: m.y };
+          const mountMove = c.mountedOnId ? byId.get(c.mountedOnId) : undefined;
+          return mountMove ? { ...c, x: mountMove.x, y: mountMove.y } : c;
+        });
+      const autoReleasedGrapples = releaseOutOfReachGrapples(
+        applyGroupMove(currentEnc.combatants),
         gridFeet
       ).releasedNames;
       persistEncounter((prev) => {
-        const moved = prev.combatants.map((c) => {
-          const m = byId.get(c.id);
-          return m ? { ...c, x: m.x, y: m.y } : c;
-        });
+        const moved = applyGroupMove(prev.combatants);
         const nextCombatants = releaseOutOfReachGrapples(moved, prev.map?.gridFeet ?? 5).combatants;
         if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
           const visible = computeVisibleCells(

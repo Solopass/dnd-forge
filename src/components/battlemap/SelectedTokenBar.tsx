@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import { formatTokenTacticalBadges, type ManeuverKind } from '../../engine/combat-maneuvers';
+import { computeBreathLimits, computeDismountCostFeet, evaluateSqueezing, isTokenInWater } from '../../engine/environment-rules';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
-import type { CombatantNode } from '../../types/combat';
+import type { CombatantNode, TerrainCell } from '../../types/combat';
 
 interface SelectedTokenBarProps {
   selectedToken: CombatantNode | null;
   combatants?: readonly CombatantNode[];
+  terrainCells?: readonly TerrainCell[];
   tokenLightSelect: ReactNode;
   tokenDarkvisionField: ReactNode;
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
@@ -17,6 +19,7 @@ interface SelectedTokenBarProps {
   onSetTokenPortrait?: (combatantId: string, dataUrl: string | undefined) => void;
   onSetTokenVision?: (combatantId: string, feet: number) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onSetTokenMount?: (combatantId: string, mountId: string | undefined) => void;
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
@@ -26,6 +29,7 @@ interface SelectedTokenBarProps {
 export function SelectedTokenBar({
   selectedToken,
   combatants = [],
+  terrainCells = [],
   tokenLightSelect,
   tokenDarkvisionField,
   onAdjustTokenHp,
@@ -36,6 +40,7 @@ export function SelectedTokenBar({
   onSetTokenPortrait,
   onSetTokenVision,
   onSetTokenElevation,
+  onSetTokenMount,
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
@@ -49,6 +54,13 @@ export function SelectedTokenBar({
     );
   }
   const tacticalBadges = formatTokenTacticalBadges(selectedToken, combatants);
+  const inWater = isTokenInWater(selectedToken, terrainCells);
+  const squeezing = evaluateSqueezing(selectedToken).active;
+  const mountedOn = selectedToken.mountedOnId
+    ? combatants.find((c) => c.id === selectedToken.mountedOnId) ?? null
+    : null;
+  const breathLimits = computeBreathLimits(0);
+  const dismountFeet = computeDismountCostFeet(selectedToken.speedFeet ?? 30);
 
   return (
     <div className="subpanel forge-row-between battlemap__token-strip">
@@ -61,6 +73,78 @@ export function SelectedTokenBar({
             {label}
           </span>
         ))}
+        {mountedOn && (
+          <span
+            className="badge"
+            title={`Mounted on ${mountedOn.name}. Mounting or dismounting costs ${dismountFeet} ft (half speed).`}
+          >
+            Mounted: {mountedOn.name}
+          </span>
+        )}
+        {(() => {
+          const riders = combatants.filter((c) => c.mountedOnId === selectedToken.id);
+          if (riders.length === 0) return null;
+          return (
+            <span
+              className="badge"
+              title={`Carrying ${riders.map((r) => r.name).join(', ')}. Moving this token moves its riders.`}
+            >
+              Mount for: {riders.map((r) => r.name).join(', ')}
+            </span>
+          );
+        })()}
+        {onSetTokenMount && mountedOn && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => onSetTokenMount(selectedToken.id, undefined)}
+            title={`Dismount ${selectedToken.name} from ${mountedOn.name} (costs ${dismountFeet} ft)`}
+          >
+            Dismount
+          </button>
+        )}
+        {onSetTokenMount && !mountedOn && combatants.length > 1 && (
+          <select
+            aria-label={`Mount ${selectedToken.name} on another token`}
+            className="forge-input battlemap__input"
+            value=""
+            onChange={(e) => {
+              const mountId = e.target.value;
+              if (mountId) onSetTokenMount(selectedToken.id, mountId);
+            }}
+          >
+            <option value="">Mount…</option>
+            {combatants
+              .filter((c) => c.id !== selectedToken.id && c.mountedOnId !== selectedToken.id)
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+          </select>
+        )}
+        {inWater && (
+          <span
+            className="badge"
+            title={
+              selectedToken.chokeRoundsRemaining !== undefined
+                ? `Underwater: ${selectedToken.chokeRoundsRemaining} choking round(s) left. Fire resistance when submerged.`
+                : `Underwater: fire resistance when submerged; non-piercing melee without swim speed and non-exempt ranged weapon attacks have disadvantage. Base breath: ${breathLimits.holdMinutes} min / ${breathLimits.chokeRounds} choking round(s) at CON +0.`
+            }
+          >
+            {selectedToken.chokeRoundsRemaining !== undefined
+              ? `In Water (${selectedToken.chokeRoundsRemaining}r)`
+              : 'In Water'}
+          </span>
+        )}
+        {squeezing && (
+          <span
+            className="badge"
+            title="Squeezing: double movement cost, disadvantage on attacks and DEX saves, attackers have advantage"
+          >
+            Squeezing
+          </span>
+        )}
         {onAdjustTokenHp && (
           <div className="forge-row battlemap__row">
             {[-5, -1, 1, 5].map((delta) => (
@@ -68,6 +152,7 @@ export function SelectedTokenBar({
                 key={delta}
                 type="button"
                 className="btn btn-sm battlemap__btn-2"
+                aria-label={`${delta > 0 ? 'Add' : 'Subtract'} ${Math.abs(delta)} HP ${delta > 0 ? 'to' : 'from'} ${selectedToken.name}`}
                 onClick={() => onAdjustTokenHp(selectedToken.id, delta)}
               >
                 {delta > 0 ? `+${delta}` : delta}
@@ -84,6 +169,7 @@ export function SelectedTokenBar({
                   key={cond}
                   type="button"
                   className={`pill ${active ? 'active' : ''}`}
+                  aria-pressed={active}
                   onClick={() => onToggleTokenCondition(selectedToken.id, cond)}
                 >
                   {cond}
@@ -111,6 +197,7 @@ export function SelectedTokenBar({
                 'Paralyzed',
                 'Petrified',
                 'Restrained',
+                'Squeezing',
                 'Unconscious',
               ].map((cond) => (
                 <option key={cond} value={cond}>
@@ -232,32 +319,78 @@ export function SelectedTokenBar({
               />
             </label>
           )}
+          {onSetTokenElevation && (selectedToken.elevationFeet ?? 0) > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onSetTokenElevation(selectedToken.id, 0)}
+              title={`Safely land ${selectedToken.name} at 0 ft (0 damage, e.g. Feather Fall or controlled descent)`}
+            >
+              Land
+            </button>
+          )}
           {onFallToken && (selectedToken.elevationFeet ?? 0) > 0 && (
             <button
               type="button"
               className="btn btn-sm"
               onClick={() => onFallToken(selectedToken.id)}
-              title={`Drop ${selectedToken.name} from ${selectedToken.elevationFeet} ft (roll 1d6/10 ft bludgeoning, max 20d6, land Prone)`}
+              title={`Drop ${selectedToken.name} from ${selectedToken.elevationFeet} ft (F — roll 1d6/10 ft bludgeoning, max 20d6, land Prone)`}
             >
               Fall
             </button>
           )}
           <label className="forge-row">
             <span className="muted-label">Vision (ft)</span>
-            <input
-              type="number"
-              className="input input-compact battlemap__input-3"
-              min={5}
-              max={300}
-              step={5}
-              value={selectedToken.visionFeet ?? 60}
-              onChange={(e) =>
-                onSetTokenVision?.(selectedToken.id, Number.parseInt(e.target.value, 10) || 60)
-              }
+            <VisionInput
+              tokenId={selectedToken.id}
+              visionFeet={selectedToken.visionFeet ?? 60}
+              onCommit={(feet) => onSetTokenVision?.(selectedToken.id, feet)}
             />
           </label>
         </div>
       </div>
     </div>
+  );
+}
+
+function VisionInput({
+  tokenId,
+  visionFeet,
+  onCommit,
+}: {
+  tokenId: string;
+  visionFeet: number;
+  onCommit: (feet: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(visionFeet));
+  useEffect(() => {
+    setDraft(String(visionFeet));
+  }, [tokenId, visionFeet]);
+  return (
+    <input
+      type="number"
+      className="input input-compact battlemap__input-3"
+      min={5}
+      max={300}
+      step={5}
+      value={draft}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const parsed = Number.parseInt(raw, 10);
+        if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 300) {
+          onCommit(parsed);
+        }
+      }}
+      onBlur={() => {
+        const parsed = Number.parseInt(draft, 10);
+        if (!Number.isFinite(parsed) || parsed < 5) {
+          setDraft(String(visionFeet));
+        } else if (parsed > 300) {
+          setDraft('300');
+          onCommit(300);
+        }
+      }}
+    />
   );
 }

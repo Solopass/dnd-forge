@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   tabletopSoundboard,
   type AmbientPresetId,
@@ -12,6 +12,12 @@ export function SoundboardTab() {
   const [boardVol, setBoardVol] = useState(() => tabletopSoundboard.getVolume());
   const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(null);
   const [customAudioName, setCustomAudioName] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+    };
+  }, [customAudioUrl]);
 
   return (
     <div className="forge-grid-2 dm-hub__grid-2">

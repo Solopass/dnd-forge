@@ -55,24 +55,21 @@ function getSettingsDb(): SettingsDatabase {
 }
 
 export async function readBackupMeta(): Promise<BackupMeta> {
-  try {
-    const row = await getSettingsDb().settings.get('meta');
-    return row && typeof row.value === 'object' && row.value !== null ? (row.value as BackupMeta) : {};
-  } catch {
-    return {};
-  }
+  const row = await getSettingsDb().settings.get('meta');
+  return row && typeof row.value === 'object' && row.value !== null ? (row.value as BackupMeta) : {};
 }
 
-/** Merges `patch` into the stored metadata. Pass `clearError: true` to drop `lastError`. */
+/** Merges `patch` into the stored metadata atomically. Pass `clearError: true` to drop `lastError`. */
 export async function saveBackupMeta(patch: Partial<BackupMeta>, options: { clearError?: boolean } = {}): Promise<BackupMeta> {
-  const next: BackupMeta = { ...(await readBackupMeta()), ...patch };
-  if (options.clearError) delete next.lastError;
-  try {
-    await getSettingsDb().settings.put({ id: 'meta', value: next });
-  } catch {
-    // metadata is a convenience; a failed write must not break a backup
-  }
-  return next;
+  const sdb = getSettingsDb();
+  return sdb.transaction('rw', sdb.settings, async () => {
+    const row = await sdb.settings.get('meta');
+    const current = row && typeof row.value === 'object' && row.value !== null ? (row.value as BackupMeta) : {};
+    const next: BackupMeta = { ...current, ...patch };
+    if (options.clearError) delete next.lastError;
+    await sdb.settings.put({ id: 'meta', value: next });
+    return next;
+  });
 }
 
 // ---- folder (File System Access API: Chromium browsers only) ----
@@ -110,11 +107,7 @@ export async function loadBackupFolder(): Promise<BackupDirHandle | null> {
 }
 
 export async function forgetBackupFolder(): Promise<void> {
-  try {
-    await getSettingsDb().settings.delete('folder');
-  } catch {
-    // ignore
-  }
+  await getSettingsDb().settings.delete('folder');
 }
 
 /** Does not prompt. A browser restart usually drops it back to 'prompt'. */
@@ -151,8 +144,16 @@ export async function pruneFolder(handle: BackupDirHandle, now: Date, keepDays =
     if (entry.kind === 'file') names.push(name);
   }
   const doomed = filesToPrune(names, now, keepDays);
-  for (const name of doomed) await handle.removeEntry(name);
-  return doomed;
+  const removed: string[] = [];
+  for (const name of doomed) {
+    try {
+      await handle.removeEntry(name);
+      removed.push(name);
+    } catch {
+      // Keep pruning remaining old backups even if one file cannot be removed.
+    }
+  }
+  return removed;
 }
 
 // ---- download fallback ----

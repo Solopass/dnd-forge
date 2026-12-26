@@ -308,4 +308,146 @@ describe('replay storage', () => {
     expect(await db.replayAssets.count()).toBe(1);
     await db.delete();
   });
+
+  it('rejects invalid or newer backup bundles before replace and reports skipped record types', async () => {
+    const { db, CURRENT_SCHEMA_VERSION, exportFullBundle, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    await db.characters.put({ id: 'keep-me', name: 'Keeper', ruleset: '2024', items: [] } as never);
+
+    await expect(importBackupBundle({ app: 'other', schemaVersion: CURRENT_SCHEMA_VERSION, characters: [] }, 'replace')).rejects.toThrow(/dnd-forge/);
+    await expect(importBackupBundle({ app: 'dnd-forge', schemaVersion: CURRENT_SCHEMA_VERSION + 1, characters: [] }, 'replace')).rejects.toThrow(/Unsupported/);
+    await expect(importBackupBundle({ app: 'dnd-forge', schemaVersion: 0, characters: [] }, 'replace')).rejects.toThrow(/schemaVersion/);
+    expect(await db.characters.count()).toBe(1);
+
+    const bundle = JSON.parse(JSON.stringify(await exportFullBundle())) as Record<string, unknown>;
+    bundle.compendium = [null];
+    bundle.encounters = ['bad'];
+    bundle.campaigns = [{}];
+    bundle.scenes = [123];
+    bundle.dupDecisions = [{ id: 'd1' }];
+    bundle.contentFixes = [{ id: 'f1' }];
+    bundle.packs = [{ id: 'p1' }];
+    bundle.gameLog = [{ text: 'missing fields' }];
+    bundle.replayFrames = [{ sessionId: 's1' }];
+    bundle.replayAssets = [{ hash: 'h1' }];
+    const res = await importBackupBundle(bundle, 'merge');
+    expect(res.warnings.length).toBeGreaterThanOrEqual(10);
+    await db.delete();
+  });
+
+  it('marks data changed when adoptEntityIds updates records', async () => {
+    const { db, adoptEntityIds } = await import('../db');
+    const { pendingChangeSince, resetChangeTracker } = await import('../change-tracker');
+    await db.delete();
+    await db.open();
+    resetChangeTracker();
+    await db.contentFixes.put({ id: 'fix-1', entityId: 'old-1', patch: { name: 'New' }, status: 'approved', updatedAt: 'x' } as never);
+    const done = await adoptEntityIds(new Map([['old-1', 'new-1']]));
+    expect(done.fixes).toBe(1);
+    expect(pendingChangeSince()).not.toBeNull();
+    await db.delete();
+  });
+
+  it('keeps assets referenced by concurrent frame appends when deleting a session', async () => {
+    const { db, appendReplayFrames, deleteReplaySession, getReplayAssets } = await import('../db');
+    await db.delete();
+    await db.open();
+    await appendReplayFrames([frame('s1', 10, { map: 'asset:shared' }, 'key')], { shared: 'data:image/png;base64,SHARED' });
+    await Promise.all([
+      deleteReplaySession('s1'),
+      appendReplayFrames([frame('s2', 20, { map: 'asset:shared' }, 'key')], { shared: 'data:image/png;base64,SHARED' }),
+    ]);
+    const assets = await getReplayAssets(['shared']);
+    expect(assets.shared).toBe('data:image/png;base64,SHARED');
+    await db.delete();
+  });
+
+  it('refuses replace when characters has only malformed entries and keeps replays when replayFrames is empty/invalid', async () => {
+    const { db, CURRENT_SCHEMA_VERSION, appendReplayFrames, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    await db.characters.put({ id: 'keep-me', name: 'Keeper', ruleset: '2024', items: [] } as never);
+    await appendReplayFrames([frame('s1', 10, { id: 'e' }, 'key')], { aaa: 'data:image/png;base64,AAA' });
+
+    await expect(
+      importBackupBundle({ app: 'dnd-forge', schemaVersion: CURRENT_SCHEMA_VERSION, characters: [{}] }, 'replace')
+    ).rejects.toThrow(/no valid characters/i);
+    expect(await db.characters.count()).toBe(1);
+
+    await importBackupBundle(
+      {
+        app: 'dnd-forge',
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        characters: [{ id: 'c2', name: 'New Hero', ruleset: '2024', items: [] }],
+        replayFrames: [],
+        replayAssets: [{ hash: 'bad' }],
+      },
+      'replace'
+    );
+    expect(await db.characters.get('c2')).toBeDefined();
+    expect(await db.replayFrames.count()).toBe(1);
+    expect(await db.replayAssets.count()).toBe(1);
+    await db.delete();
+  });
+
+  it('preserves timestamp ordering when merging gameLog rows', async () => {
+    const { db, CURRENT_SCHEMA_VERSION, appendGameLog, loadGameLog, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    const row = (timestamp: number, text: string) => ({
+      campaignId: 'c1',
+      timestamp,
+      kind: 'chat' as const,
+      senderId: 's1',
+      senderName: 'Ann',
+      visibility: 'public' as const,
+      tone: 'info' as const,
+      text,
+    });
+    await appendGameLog([row(10, 't10'), row(30, 't30')]);
+    await importBackupBundle(
+      {
+        app: 'dnd-forge',
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        characters: [],
+        gameLog: [row(20, 't20'), row(5, 't05'), row(40, 't40')],
+      },
+      'merge'
+    );
+    const ordered = await loadGameLog('c1', { limit: 10 });
+    expect(ordered.map((r) => r.text)).toEqual(['t40', 't30', 't20', 't10', 't05']);
+    await db.delete();
+  });
+
+  it('adoptEntityIds guards missing items, matches only numeric suffixes, and preserves existing dupDecisions', async () => {
+    const { db, adoptEntityIds } = await import('../db');
+    const { nearGroupId } = await import('../../engine/compendium-dedupe');
+    await db.delete();
+    await db.open();
+    await db.characters.bulkPut([
+      { id: 'c-no-items', name: 'Broken', ruleset: '2024' } as never,
+      {
+        id: 'c-with-items',
+        name: 'Mage',
+        ruleset: '2024',
+        items: [{ id: 'x-fire-1700000000000' }, { id: 'x-fire-bolt-123' }],
+      } as never,
+    ]);
+    const oldGroup = nearGroupId(['x-fire', 'other']);
+    const targetGroup = nearGroupId(['new-fire', 'other']);
+    await db.dupDecisions.bulkPut([
+      { id: oldGroup, memberIds: ['x-fire', 'other'], action: 'keep-both', decidedAt: 'old' },
+      { id: targetGroup, memberIds: ['new-fire', 'other'], action: 'keep-one', decidedAt: 'new' },
+    ]);
+
+    const done = await adoptEntityIds(new Map([['x-fire', 'new-fire']]));
+    expect(done.characterItems).toBe(1);
+    const mage = (await db.characters.get('c-with-items')) as unknown as { items: Array<{ id: string }> };
+    expect(mage.items.map((i) => i.id)).toEqual(['new-fire-1700000000000', 'x-fire-bolt-123']);
+    // existing target decision is preserved, not overwritten
+    expect((await db.dupDecisions.get(targetGroup))?.action).toBe('keep-one');
+    expect(await db.dupDecisions.get(oldGroup)).toBeUndefined();
+    await db.delete();
+  });
 });

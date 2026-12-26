@@ -82,6 +82,10 @@ export interface CombatantNode {
   hasSentinel?: boolean;
   /** Explicit ID of the combatant currently grappling this token. */
   grappledById?: string;
+  /** Optional ID of the mount combatant this token is currently riding. */
+  mountedOnId?: string;
+  /** Remaining suffocation/choking rounds when holding breath underwater. */
+  chokeRoundsRemaining?: number;
   /** Helped by an ally: the next attack against this target has advantage. */
   helped?: boolean;
   /** Readied action prepared with the Ready action; cleared at start of next turn. */

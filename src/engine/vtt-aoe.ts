@@ -1,4 +1,5 @@
 import { sizeToGridCells } from './dm-tools';
+import { evaluateSqueezing } from './environment-rules';
 import { CombatantNode, CombatEncounterState } from '../types/combat';
 
 export type AoeShape = 'sphere' | 'cone' | 'line' | 'cube';
@@ -25,23 +26,26 @@ export function parseAoeFromActivity(act: {
   range?: string;
 }): ParsedAoeSpec | null {
   const text = `${act.description ?? ''} ${act.range ?? ''}`;
-  const sphereMatch =
-    text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*(?:radius\s+)?(?:sphere|cylinder|emanation)/i) ??
-    text.match(/(?:radius\s+of\s+|within\s+)(\d+)[\s-]*(?:foot|ft\.?)/i);
-  if (sphereMatch?.[1]) {
-    return { kind: 'sphere', radiusFeet: Math.max(5, Number.parseInt(sphereMatch[1], 10) || 20) };
-  }
   const coneMatch = text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*cone/i);
   if (coneMatch?.[1]) {
     return { kind: 'cone', radiusFeet: Math.max(5, Number.parseInt(coneMatch[1], 10) || 15) };
   }
-  const lineMatch = text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*line/i);
+  const lineMatch =
+    text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*(?:long[,\s]+\d+[\s-]*(?:foot|ft\.?)[\s-]*wide\s+)?line/i);
   if (lineMatch?.[1]) {
     return { kind: 'line', radiusFeet: Math.max(5, Number.parseInt(lineMatch[1], 10) || 30) };
   }
   const cubeMatch = text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*cube/i);
   if (cubeMatch?.[1]) {
     return { kind: 'cube', radiusFeet: Math.max(5, Number.parseInt(cubeMatch[1], 10) || 20) };
+  }
+  const sphereMatch =
+    text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*(?:radius[,\s]+\d+[\s-]*(?:foot|ft\.?)[\s-]*high\s+)?(?:sphere|cylinder|emanation)/i) ??
+    text.match(/(\d+)[\s-]*(?:foot|ft\.?)[\s-]*(?:radius\s+)?(?:sphere|cylinder|emanation)/i) ??
+    text.match(/(?:sphere|cylinder|emanation)\s+with\s+a\s+(\d+)[\s-]*(?:foot|ft\.?)[\s-]*radius/i) ??
+    text.match(/(?:radius\s+of\s+|within\s+)(\d+)[\s-]*(?:foot|ft\.?)/i);
+  if (sphereMatch?.[1]) {
+    return { kind: 'sphere', radiusFeet: Math.max(5, Number.parseInt(sphereMatch[1], 10) || 20) };
   }
   return null;
 }
@@ -73,17 +77,20 @@ export function getCombatantsInAoe(
   const dirY = Math.sin(angleRad);
 
   return combatants.filter((node) => {
-    if (node.hidden) return false;
+    if (node.hidden || node.x === undefined || node.y === undefined) return false;
     const span = sizeToGridCells(node.size);
-    const nx = node.x ?? 0;
-    const ny = node.y ?? 0;
+    const nx = node.x;
+    const ny = node.y;
     const centerX = nx + span / 2;
     const centerY = ny + span / 2;
     const tokenRadiusCells = span / 2;
 
     if (tpl.kind === 'sphere') {
-      const dist = Math.hypot(centerX - originX, centerY - originY);
-      return dist <= sizeCells + tokenRadiusCells * 0.6;
+      const closestX = Math.max(nx, Math.min(originX, nx + span));
+      const closestY = Math.max(ny, Math.min(originY, ny + span));
+      const dzCells = Math.abs(node.elevationFeet ?? 0) / stepFeet;
+      const dist = Math.hypot(closestX - originX, closestY - originY, dzCells);
+      return dist <= sizeCells + 0.05;
     }
 
     if (tpl.kind === 'cube') {
@@ -142,6 +149,8 @@ export function parseAttackRangeFeet(act: {
   const either = /reach\s*\d+\s*(?:ft\.?|feet)?,?\s*or\s*range\s*(\d+(?:\s*\/\s*\d+)?\s*(?:ft\.?|feet))/i.exec(act.description ?? '');
   if (either) return statedRange(either[1]) ?? { normalFeet: 5 };
   const rangeStr = act.range ?? '';
+  const statedFromRange = statedRange(rangeStr);
+  if (statedFromRange) return statedFromRange;
   const descStr = act.description ?? '';
   if (/\bself\b/i.test(rangeStr)) {
     return { normalFeet: Number.POSITIVE_INFINITY };
@@ -195,7 +204,8 @@ export function computeMoveCostFeet(
   to: { x: number; y: number },
   terrainCells: readonly { x: number; y: number; kind: string }[] = [],
   gridFeet = 5,
-  elevationFeet = 0
+  elevationFeet = 0,
+  hasSwimSpeed = false
 ): { costFeet: number; difficultSquares: number } {
   if (from.x === to.x && from.y === to.y) {
     return { costFeet: 0, difficultSquares: 0 };
@@ -205,7 +215,7 @@ export function computeMoveCostFeet(
     ? new Set<string>()
     : new Set(
         terrainCells
-          .filter((cell) => cell.kind === 'difficult' || cell.kind === 'water')
+          .filter((cell) => cell.kind === 'difficult' || (!hasSwimSpeed && cell.kind === 'water'))
           .map((cell) => `${cell.x},${cell.y}`)
       );
   let cx = from.x;
@@ -276,7 +286,7 @@ export function checkLineOfSightAndCover(
 export interface RangeAndCoverInfo {
   distanceFeet: number;
   rangeStatus: 'in_range' | 'long_range' | 'out_of_range';
-  cover: 'none' | 'half' | 'three_quarters';
+  cover: 'none' | 'half' | 'three_quarters' | 'total';
   acBonus: 0 | 2 | 5;
 }
 
@@ -328,7 +338,7 @@ export function computeRangeAndCover(
   }
 
   const cover: RangeAndCoverInfo['cover'] =
-    wallHits >= 2 ? 'three_quarters' : wallHits === 1 ? 'half' : 'none';
+    wallHits >= 3 ? 'total' : wallHits === 2 ? 'three_quarters' : wallHits === 1 ? 'half' : 'none';
   const acBonus: RangeAndCoverInfo['acBonus'] =
     cover === 'three_quarters' ? 5 : cover === 'half' ? 2 : 0;
 
@@ -382,40 +392,66 @@ export function computePathMovementAndOa(
   const gridFeet = encounter.map?.gridFeet ?? 5;
   const maxSpeedFeet = (baseSpeedFeet ?? node.speedFeet ?? 30) * (node.dashed ? 2 : 1);
   const ignoreDifficult = (node.elevationFeet ?? 0) > 0;
+  const hasSwimSpeed = /\bswim\b/i.test(node.monsterMeta?.speeds ?? '');
   const difficultSet = ignoreDifficult
     ? new Set<string>()
     : new Set(
         (encounter.map?.terrainCells ?? [])
-          .filter((c) => c.kind === 'difficult' || c.kind === 'water')
+          .filter((c) => c.kind === 'difficult' || (!hasSwimSpeed && c.kind === 'water'))
           .map((c) => `${c.x},${c.y}`)
       );
 
   let moveCostFeet = 0;
-  const oaThreatSet = new Set<string>();
-  const isAlly = node.kind === 'pc' || node.kind === 'summon';
+  const squeezingMult = evaluateSqueezing(node).moveCostMultiplier;
+  const oaThreatIds = new Set<string>();
+  const oaThreats: string[] = [];
+  const moverIsMonster = isMonsterSide(node, encounter.combatants);
   const eligibleReactors = encounter.combatants.filter((other) => {
-    if (other.id === node.id || other.hidden || other.hp.current <= 0) return false;
-    const otherIsAlly = other.kind === 'pc' || other.kind === 'summon';
-    if (isAlly === otherIsAlly) return false;
+    if (
+      other.id === node.id ||
+      other.hidden ||
+      other.hp.current <= 0 ||
+      other.x === undefined ||
+      other.y === undefined ||
+      other.turnEconomyUsed?.reaction
+    ) {
+      return false;
+    }
+    if (moverIsMonster === isMonsterSide(other, encounter.combatants)) return false;
     return !other.conditions.some((c) =>
-      /incapacitated|stunned|paralyzed|unconscious|petrified/i.test(c)
+      /blinded|incapacitated|stunned|paralyzed|unconscious|petrified/i.test(c)
     );
   });
 
   for (let p = 0; p + 1 < points.length; p++) {
     const from = points[p]!;
     const to = points[p + 1]!;
+    let cx = from.x;
+    let cy = from.y;
     const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
-    for (let i = 1; i <= steps; i++) {
-      const cx = Math.round(from.x + ((to.x - from.x) * i) / steps);
-      const cy = Math.round(from.y + ((to.y - from.y) * i) / steps);
-      moveCostFeet += difficultSet.has(`${cx},${cy}`) ? gridFeet * 2 : gridFeet;
-    }
+    const wasInReach = new Set<string>();
     for (const other of eligibleReactors) {
-      const startDist = measureGridDistanceFeet({ ...node, x: from.x, y: from.y }, other, gridFeet);
-      const endDist = measureGridDistanceFeet({ ...node, x: to.x, y: to.y }, other, gridFeet);
-      if (startDist <= 5 && endDist > 5) {
-        oaThreatSet.add(other.name);
+      if (measureGridDistanceFeet({ ...node, x: cx, y: cy }, other, gridFeet) <= gridFeet) {
+        wasInReach.add(other.id);
+      }
+    }
+    for (let i = 1; i <= steps; i++) {
+      cx += Math.sign(to.x - cx);
+      cy += Math.sign(to.y - cy);
+      const difficultExtra = difficultSet.has(`${cx},${cy}`) ? gridFeet : 0;
+      const squeezingExtra = (squeezingMult - 1) * gridFeet;
+      moveCostFeet += gridFeet + difficultExtra + squeezingExtra;
+      for (const other of eligibleReactors) {
+        const dist = measureGridDistanceFeet({ ...node, x: cx, y: cy }, other, gridFeet);
+        if (dist <= gridFeet) {
+          wasInReach.add(other.id);
+        } else if (wasInReach.has(other.id)) {
+          wasInReach.delete(other.id);
+          if (!oaThreatIds.has(other.id)) {
+            oaThreatIds.add(other.id);
+            oaThreats.push(other.name);
+          }
+        }
       }
     }
   }
@@ -429,7 +465,7 @@ export function computePathMovementAndOa(
     totalMoveFeet,
     maxSpeedFeet,
     overBudget: totalMoveFeet > maxSpeedFeet,
-    oaThreats: Array.from(oaThreatSet),
+    oaThreats,
   };
 }
 
@@ -478,7 +514,7 @@ export function enemyBeside(attacker: CombatantNode, combatants: readonly Combat
       !c.hidden &&
       isMonsterSide(c, combatants) !== side &&
       !c.conditions.some((x) => /^(blinded|incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(x)) &&
-      measureGridDistanceFeet(attacker, c, gridFeet) <= 5
+      measureGridDistanceFeet(attacker, c, gridFeet) <= gridFeet
   );
 }
 

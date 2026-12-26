@@ -9,23 +9,6 @@
   overscroll-behavior: contain;
 }
 
-.pill-row {
-  flex-wrap: wrap;
-}
-
-/* text over a solid accent fill takes the colour that contrasts with it (black or white) */
-.btn-primary,
-.btn-brand,
-.mode-switcher-btn.active,
-.beyond-crest {
-  color: var(--on-accent-brand, #ffffff);
-}
-
-/* an active pill only has a faint tint behind it, so it keeps the normal text colour */
-.pill.active {
-  color: var(--text-primary);
-}
-
 /* the brand is the page's top heading; it keeps the look of the old badge */
 h1.topbar-brand-badge {
   margin: 0;
@@ -128,7 +111,7 @@ h1.topbar-brand-badge {
   cursor: grab;
   user-select: none;
   font-weight: 700;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
@@ -247,12 +230,12 @@ h1.topbar-brand-badge {
   opacity: 0.75;
 }
 
-.widget-resize-handle-corner:hover,
-.widget-resize-handle-corner:focus-visible {
+.widget-resize-handle-corner:hover {
   opacity: 1;
 }
 
 .widget-resize-handle-corner:focus-visible {
+  opacity: 1;
   outline: 2px solid var(--accent-blue);
   outline-offset: 2px;
 }
@@ -263,11 +246,11 @@ h1.topbar-brand-badge {
   inset-inline-end: 8px;
   z-index: 5;
   padding: 2px 7px;
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   border-radius: 999px;
   background: var(--accent-brand);
-  color: var(--on-accent-brand, #ffffff);
+  color: var(--on-accent-brand);
   pointer-events: none;
 }
 
@@ -336,7 +319,7 @@ h1.topbar-brand-badge {
 }
 
 .ability-matrix-head {
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -362,7 +345,7 @@ h1.topbar-brand-badge {
 .ability-matrix-row .btn {
   min-block-size: 26px;
   padding: 2px 6px;
-  font-size: 12px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
@@ -396,7 +379,7 @@ h1.topbar-brand-badge {
 }
 
 .resource-inline-name {
-  font-size: 12px;
+  font-size: var(--fs-md);
   font-weight: 600;
   min-width: 0;
   flex: 1;
@@ -442,7 +425,7 @@ h1.topbar-brand-badge {
 }
 
 .skill-wheel-caption {
-  font-size: 11px;
+  font-size: var(--fs-sm);
   text-align: center;
   min-height: 18px;
   color: var(--text-primary);
@@ -636,7 +619,7 @@ h1.topbar-brand-badge {
 }
 .topbar-customize.active {
   background: var(--accent-brand);
-  color: #ffffff;
+  color: var(--on-accent-brand);
 }
 
 /* Sheet blocks inside a Modular widget: the widget frame is the card, so a block's own card goes flat. */
@@ -670,6 +653,6 @@ h1.topbar-brand-badge {
 
 /* Classic centre tabs: on a 1280 px laptop all six labels fit (icons off, tighter padding) */
 @media (min-width: 1081px) and (max-width: 1439px) {
-  .beyond-tab { padding-inline: 5px; font-size: 11px; gap: 0; }
+  .beyond-tab { padding-inline: 5px; font-size: var(--fs-sm); gap: 0; }
   .beyond-tab svg, .beyond-tab__words { display: none; }
 }

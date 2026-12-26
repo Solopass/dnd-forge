@@ -132,4 +132,110 @@ describe('battlemap combat actions in the store', () => {
     expect(node(h, hero).conditions).toContain('Prone');
     expect(logTexts(h).some((t) => t.includes('falls 30 ft (3d6 = 12) for 12 bludgeoning dmg, lands Prone'))).toBe(true);
   });
+
+  it('handles mount/dismount movement cost, group-drag carry, cycle guards, and orphan cleanup', async () => {
+    const { h, hero, foe } = await table();
+    let third = '';
+    await act(async () => {
+      third = h.result.current.spawnMonsterFromCompendium('Goblin', 1)[0] ?? '';
+    });
+    act(() => h.result.current.moveCombatantToken(third, 6, 6));
+    act(() => h.result.current.resetCombatantMovement(hero));
+
+    // Mount snaps rider to mount and spends half speed (15 ft)
+    act(() => h.result.current.setCombatantMount(hero, foe));
+    expect(node(h, hero).mountedOnId).toBe(foe);
+    expect(node(h, hero).x).toBe(node(h, foe).x);
+    expect(node(h, hero).y).toBe(node(h, foe).y);
+    expect(node(h, hero).movementUsedFeet).toBe(15);
+
+    // Direct 2-cycle blocked
+    act(() => h.result.current.setCombatantMount(foe, hero));
+    expect(node(h, foe).mountedOnId).toBeUndefined();
+
+    // 3-cycle blocked (third -> hero -> foe, so foe -> third must be rejected)
+    act(() => h.result.current.setCombatantMount(third, hero));
+    expect(node(h, third).mountedOnId).toBe(hero);
+    act(() => h.result.current.setCombatantMount(foe, third));
+    expect(node(h, foe).mountedOnId).toBeUndefined();
+
+    // Multi-select drag of only the mount carries the un-selected rider along
+    act(() => h.result.current.moveCombatants([{ id: foe, x: 5, y: 4 }]));
+    expect(node(h, foe)).toMatchObject({ x: 5, y: 4 });
+    expect(node(h, hero)).toMatchObject({ x: 5, y: 4 });
+
+    // Dismount clears mountedOnId and spends half speed (15 + 15 = 30 ft)
+    act(() => h.result.current.setCombatantMount(hero, undefined));
+    expect(node(h, hero).mountedOnId).toBeUndefined();
+    expect(node(h, hero).movementUsedFeet).toBe(30);
+
+    // Removing a mount clears dangling mountedOnId on its rider
+    act(() => h.result.current.setCombatantMount(third, hero));
+    expect(node(h, third).mountedOnId).toBe(hero);
+    act(() => h.result.current.removeCombatant(hero));
+    expect(node(h, third).mountedOnId).toBeUndefined();
+  });
+
+  it('steps and clears chokeRoundsRemaining when starting turns in or out of water', async () => {
+    const { h, hero } = await table();
+    const advanceTo = (id: string) => {
+      const limit = h.result.current.encounter.combatants.length + 1;
+      for (let i = 0; i < limit; i++) {
+        act(() => h.result.current.stepCombatTurn());
+        if (h.result.current.encounter.combatants[h.result.current.encounter.activeTurnIndex]?.id === id) {
+          return;
+        }
+      }
+      throw new Error(`Did not reach ${id} within ${limit} turns`);
+    };
+
+    act(() => h.result.current.setTerrainCell(2, 2, 'water'));
+    act(() => h.result.current.startCombat());
+
+    // Turn 1 onto hero in water: default hero has CON 14 (+2) -> 2 choking rounds left
+    advanceTo(hero);
+    expect(node(h, hero).chokeRoundsRemaining).toBe(2);
+
+    // Next turn on hero in water: 2 -> 1
+    advanceTo(hero);
+    expect(node(h, hero).chokeRoundsRemaining).toBe(1);
+
+    // Next turn on hero in water: 1 -> 0 (suffocating alert)
+    advanceTo(hero);
+    expect(node(h, hero).chokeRoundsRemaining).toBe(0);
+    expect(logTexts(h).some((t) => t.includes('is suffocating'))).toBe(true);
+
+    // Move hero out of water, advance back to hero: counter clears
+    act(() => h.result.current.moveCombatantToken(hero, 1, 1));
+    advanceTo(hero);
+    expect(node(h, hero).chokeRoundsRemaining).toBeUndefined();
+  });
+
+  it('auto-dismounts a rider moved solo and resolves forced-dismount DC 10 DEX saves', async () => {
+    const { h, hero, foe } = await table();
+
+    // Moving a mounted rider away from its mount clears mountedOnId
+    act(() => h.result.current.setCombatantMount(hero, foe));
+    expect(node(h, hero).mountedOnId).toBe(foe);
+    act(() => h.result.current.moveCombatantToken(hero, 5, 5));
+    expect(node(h, hero).mountedOnId).toBeUndefined();
+    expect(logTexts(h).some((t) => t.includes('dismounted from'))).toBe(true);
+
+    // Forced-dismount save failure (roll 1) clears mountedOnId and applies Prone
+    act(() => h.result.current.setCombatantMount(hero, foe));
+    vi.spyOn(Math, 'random').mockReturnValue(0.0);
+    act(() => h.result.current.resolveForcedDismountSave(hero));
+    expect(node(h, hero).mountedOnId).toBeUndefined();
+    expect(node(h, hero).conditions).toContain('Prone');
+    expect(logTexts(h).some((t) => t.includes('fell Prone'))).toBe(true);
+
+    // Forced-dismount save success (roll 20) clears mountedOnId without adding Prone
+    act(() => h.result.current.toggleCombatantCondition(hero, 'Prone'));
+    act(() => h.result.current.setCombatantMount(hero, foe));
+    vi.spyOn(Math, 'random').mockReturnValue(0.95);
+    act(() => h.result.current.resolveForcedDismountSave(hero));
+    expect(node(h, hero).mountedOnId).toBeUndefined();
+    expect(node(h, hero).conditions).not.toContain('Prone');
+    expect(logTexts(h).some((t) => t.includes('landed safely on their feet'))).toBe(true);
+  });
 });

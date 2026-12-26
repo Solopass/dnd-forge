@@ -1,4 +1,4 @@
 /* Split from monolithic stylesheet; order preserves the exact CSS cascade. */
-@import './components-core.css';
-@import './components-log-replay.css';
-@import './components-play.css';
+@import './components-core.css' layer(components);
+@import './components-log-replay.css' layer(components);
+@import './components-play.css' layer(components);

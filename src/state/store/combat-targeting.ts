@@ -2,6 +2,12 @@ import { useCallback } from 'react';
 import { isMagicMissile } from '../../engine/auto-hit';
 import { resolveTargetAuto, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
 import { isDodgeActive, isFlanking } from '../../engine/combat-maneuvers';
+import {
+  evaluateSqueezing,
+  evaluateUnderwaterAttack,
+  isExemptUnderwaterRangedWeapon,
+  isTokenInWater,
+} from '../../engine/environment-rules';
 import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
 import { CombatEncounterState } from '../../types/combat';
 import {
@@ -127,14 +133,19 @@ export function useCombatTargeting(
 
       const inRangeTargets: typeof targets = [];
       const targetDisadvantageReason = new Map<string, string>();
+      const targetUnderwaterDisReasons = new Map<string, string[]>();
+      const attackerInWater = Boolean(attackerNode && isTokenInWater(attackerNode, curEnc.map?.terrainCells));
+      const attackerHasSwim = Boolean(attackerNode && /\bswim\b/i.test(attackerNode.monsterMeta?.speeds ?? ''));
+      const exemptUnderwaterRanged = isExemptUnderwaterRangedWeapon(activity.name, activity.description);
       for (const t of targets) {
         const hasCoords =
           attackerNode?.x !== undefined &&
           attackerNode?.y !== undefined &&
           t.x !== undefined &&
           t.y !== undefined;
+        let distFeet = 5;
         if (hasCoords && attackerNode) {
-          const distFeet = measureGridDistanceFeet(attackerNode, t, gridFeet);
+          distFeet = measureGridDistanceFeet(attackerNode, t, gridFeet);
           if (distFeet > maxRangeFeet) {
             appendLog(
               `${attackerName} → ${t.name} (${activity.name}): Out of range (${distFeet} ft > ${maxRangeFeet} ft).`,
@@ -147,6 +158,30 @@ export function useCombatTargeting(
             targetDisadvantageReason.set(t.id, los.reason ?? 'Obscured / Cover');
           } else if (distFeet > rangeSpec.normalFeet) {
             targetDisadvantageReason.set(t.id, 'Long Range');
+          }
+        }
+        if (attackerInWater && activity.spellLevel === undefined) {
+          const attackKind = isRangedAttack(activity, distFeet) ? 'ranged' : 'melee';
+          const uw = evaluateUnderwaterAttack({
+            attackKind,
+            damageType: activity.damageType,
+            hasSwimSpeed: attackerHasSwim,
+            isExemptRangedWeapon: exemptUnderwaterRanged,
+            beyondNormalRange: hasCoords && distFeet > rangeSpec.normalFeet,
+            targetSubmerged: isTokenInWater(t, curEnc.map?.terrainCells),
+          });
+          if (uw.autoMiss) {
+            appendLog(
+              `${attackerName} → ${t.name} (${activity.name}): Automatic miss (${uw.reasons.join(', ')}).`,
+              'warn'
+            );
+            continue;
+          }
+          if (uw.disadvantage) {
+            targetUnderwaterDisReasons.set(
+              t.id,
+              uw.reasons.filter((r) => !r.includes('submerged target resists fire'))
+            );
           }
         }
         inRangeTargets.push(t);
@@ -166,6 +201,9 @@ export function useCombatTargeting(
         const shot = beside && placed && isRangedAttack(activity, measureGridDistanceFeet(attackerNode, t, gridFeet)) ? [`enemy within 5 ft (${beside.name})`] : [];
         const dodgeDis = isDodgeActive(t, state) ? ['Dodging'] : [];
         const helpAdv = t.helped ? ['Help'] : [];
+        const attackerSqueezingDis = attackerNode && evaluateSqueezing(attackerNode).attackDisadvantage ? ['Squeezing'] : [];
+        const targetSqueezingAdv = evaluateSqueezing({ conditions: state }).attackersHaveAdvantage ? ['Squeezing'] : [];
+        const uwDis = targetUnderwaterDisReasons.get(t.id) ?? [];
         const flanked = Boolean(
           houseRules.flankingRule !== 'off' &&
           attackerNode &&
@@ -176,8 +214,8 @@ export function useCombatTargeting(
           ? (opts?.extraAttackBonusExpr ? `${opts.extraAttackBonusExpr}+2` : '+2')
           : (opts?.extraAttackBonusExpr ?? '');
         const extra: ModeCauses = {
-          advantage: [...onTarget.advantage, ...helpAdv, ...flankAdv],
-          disadvantage: [...onTarget.disadvantage, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis],
+          advantage: [...onTarget.advantage, ...helpAdv, ...flankAdv, ...targetSqueezingAdv],
+          disadvantage: [...onTarget.disadvantage, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis, ...attackerSqueezingDis, ...uwDis],
         };
         // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
         const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
@@ -197,7 +235,8 @@ export function useCombatTargeting(
           defensesOf(t),
           activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined,
           conditionsOf(t),
-          critCause
+          critCause,
+          isTokenInWater(t, curEnc.map?.terrainCells)
         );
         if (outcome.hitSave) {
           const tired = exhaustionNote(t);
@@ -485,7 +524,16 @@ export function useCombatTargeting(
       });
       if (targets.length === 0) return;
       const ability = activity.saveAbility;
-      const outcomes = resolveTargetSaves(activity, targets, explicitDc, undefined, (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined), defensesOf, conditionsOf);
+      const outcomes = resolveTargetSaves(
+        activity,
+        targets,
+        explicitDc,
+        undefined,
+        (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined),
+        defensesOf,
+        conditionsOf,
+        (t) => isTokenInWater(t, encounter.map?.terrainCells)
+      );
       const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
       const hpUpdates = new Map(
         outcomes
@@ -581,7 +629,13 @@ export function useCombatTargeting(
       });
       if (targets.length === 0) return;
       const stopped = new Set(isMagicMissile(activity.name) ? targets.filter(shieldUpOn).map((t) => t.id) : []);
-      const outcomes = resolveTargetAuto(activity, targets, undefined, defensesOf).map((o) => {
+      const outcomes = resolveTargetAuto(
+        activity,
+        targets,
+        undefined,
+        defensesOf,
+        (t) => isTokenInWater(t, encounter.map?.terrainCells)
+      ).map((o) => {
         const node = targets.find((t) => t.id === o.targetId);
         return stopped.has(o.targetId) && node
           ? { ...o, appliedDamage: 0, modifierNote: 'stopped by Shield', nextHp: node.hp.current, tempRemaining: node.hp.temp, concentrationDc: null }
@@ -624,7 +678,7 @@ export function useCombatTargeting(
         askConcentration(o, node, vis);
       }
     },
-    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf, encounter.map?.gridFeet, shieldUpOn]
+    [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf, encounter.map?.gridFeet, encounter.map?.terrainCells, shieldUpOn]
   );
 
   return {

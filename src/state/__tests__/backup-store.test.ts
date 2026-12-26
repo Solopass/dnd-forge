@@ -143,6 +143,52 @@ describe('backup slice', () => {
     expect(res?.ok).toBe(false);
     expect(await db.characters.count()).toBe(before);
   });
+
+  it('always includes replays in before-restore safety backups even when includeReplays is false', async () => {
+    let lastBlob: Blob | undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    URL.createObjectURL = vi.fn((b: Blob | MediaSource) => {
+      lastBlob = b as Blob;
+      return 'blob:x';
+    });
+    URL.revokeObjectURL = vi.fn();
+
+    const h = await setupStore();
+    await db.replayFrames.add({ sessionId: 's1', campaignId: 'c1', timestamp: 1, kind: 'key', data: { id: 'e1' } as never });
+    await act(async () => {
+      await h.result.current.setIncludeReplays(false);
+    });
+    expect(h.result.current.backupStatus.includeReplays).toBe(false);
+
+    const incoming = JSON.stringify({
+      ...(await exportFullBundle()),
+      replayFrames: [{ sessionId: 's2', campaignId: 'c1', timestamp: 2, kind: 'key', data: { id: 'e2' } }],
+    });
+    await act(async () => {
+      const res = await h.result.current.restoreBackupReplace(incoming);
+      expect(res.ok).toBe(true);
+    });
+    const safetyText = await new Promise<string>((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result));
+      r.readAsText(lastBlob!);
+    });
+    expect(JSON.parse(safetyText).replayFrames).toHaveLength(1);
+  });
+
+  it('rejects replace-restore when characters contains only malformed objects', async () => {
+    const h = await setupStore();
+    const before = await db.characters.count();
+    let res: { ok: boolean; error?: string } | undefined;
+    await act(async () => {
+      res = await h.result.current.restoreBackupReplace(
+        JSON.stringify({ app: 'dnd-forge', schemaVersion: 8, characters: [{}] })
+      );
+    });
+    expect(res?.ok).toBe(false);
+    expect(res?.error).toMatch(/no valid characters/i);
+    expect(await db.characters.count()).toBe(before);
+  });
 });
 
 describe('optional private GitHub backup', () => {

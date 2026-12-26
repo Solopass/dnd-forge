@@ -1,4 +1,5 @@
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
+import { computeMountFallSaveDc, isMountAtFallRisk, isTokenAtFallRisk } from '../../engine/environment-rules';
 import { collectPathOaTriggers, hasSentinelTrait, type OpportunityAttackTrigger } from '../../engine/opportunity-attack';
 import { computeMoveCostFeet } from '../../engine/vtt-aoe';
 import type { CombatEncounterState } from '../../types/combat';
@@ -30,17 +31,10 @@ interface BattlemapPromptsProps {
   onToggleCombatantEconomy?: (combatantId: string, slot: 'action' | 'bonus_action' | 'reaction' | 'free' | 'special') => void;
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
   onFallToken?: (combatantId: string) => void;
+  onLandToken?: (combatantId: string) => void;
+  onDismountToken?: (combatantId: string) => void;
+  onResolveForcedDismountSave?: (combatantId: string) => void;
 }
-
-const FALL_RISK_CONDITIONS = new Set([
-  'prone',
-  'stunned',
-  'paralyzed',
-  'unconscious',
-  'petrified',
-  'grappled',
-  'restrained',
-]);
 
 /** Opportunity Attack, Sentinel Reaction, and Grapple Release banners shown above the battlemap grid. */
 export function BattlemapPrompts({
@@ -57,6 +51,9 @@ export function BattlemapPrompts({
   onToggleCombatantEconomy,
   onReleaseGrapple,
   onFallToken,
+  onLandToken,
+  onDismountToken,
+  onResolveForcedDismountSave,
 }: BattlemapPromptsProps) {
   return (
     <>
@@ -129,30 +126,35 @@ export function BattlemapPrompts({
       )}
 
       {pendingSentinelPrompt && pendingSentinelPrompt.triggers.length > 0 && (
-        <div className="subpanel forge-row-between wrap gap-2" role="alert">
-          <span className="badge">
+        <div className="subpanel forge-row-between wrap gap-2">
+          <span className="badge" role="alert">
             Sentinel Reaction: <strong>{pendingSentinelPrompt.attackerName}</strong> attacked{' '}
             <strong>{pendingSentinelPrompt.targetName}</strong> within 5 ft of{' '}
             {pendingSentinelPrompt.triggers.map((t) => t.attackerName).join(', ')}
           </span>
           <div className="forge-row wrap gap-2">
             {onToggleCombatantEconomy &&
-              pendingSentinelPrompt.triggers.map((t) => (
-                <button
-                  key={t.attackerId}
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    const ally = encounter.combatants.find((c) => c.id === t.attackerId);
-                    if (!ally?.turnEconomyUsed?.reaction) {
-                      onToggleCombatantEconomy(t.attackerId, 'reaction');
-                    }
-                    onClearSentinelPrompt?.(t.attackerId);
-                  }}
-                >
-                  Use {t.attackerName} Reaction
-                </button>
-              ))}
+              pendingSentinelPrompt.triggers.map((t) => {
+                const ally = encounter.combatants.find((c) => c.id === t.attackerId);
+                const reactionSpent = Boolean(ally?.turnEconomyUsed?.reaction);
+                return (
+                  <button
+                    key={t.attackerId}
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={reactionSpent}
+                    title={reactionSpent ? `${t.attackerName}'s reaction is already spent` : undefined}
+                    onClick={() => {
+                      if (!reactionSpent) {
+                        onToggleCombatantEconomy(t.attackerId, 'reaction');
+                      }
+                      onClearSentinelPrompt?.(t.attackerId);
+                    }}
+                  >
+                    Use {t.attackerName} Reaction
+                  </button>
+                );
+              })}
             <button type="button" className="btn btn-sm" onClick={() => onClearSentinelPrompt?.()}>
               Dismiss
             </button>
@@ -202,39 +204,83 @@ export function BattlemapPrompts({
       })()}
 
       {onFallToken && !playerView && (() => {
-        const atRisk = encounter.combatants.filter((c) => {
-          if ((c.elevationFeet ?? 0) <= 0) return false;
-          const hasFeatherFall = encounter.activeEffects.some(
-            (e) =>
-              /feather\s*fall/i.test(e.name) &&
-              e.targetCombatantId === c.id
-          );
-          if (hasFeatherFall) return false;
-          if (/hover/i.test(c.name) || (c.monsterMeta?.traits ?? []).some((t) => /hover/i.test(t))) {
-            return false;
-          }
-          if (c.speedBeforeStop !== undefined) return true;
-          return c.conditions.some((cond) => FALL_RISK_CONDITIONS.has(cond.toLowerCase()));
-        });
+        const atRisk = encounter.combatants.filter((c) => isTokenAtFallRisk(c, encounter.activeEffects));
         if (atRisk.length === 0) return null;
         return (
-          <div className="subpanel forge-row-between wrap gap-2" role="alert">
-            <span className="badge">
+          <div className="subpanel forge-row-between wrap gap-2">
+            <span className="badge" role="alert">
               Flying token may fall:{' '}
               {atRisk.map((c) => `${c.name} (${c.elevationFeet} ft)`).join(', ')}
             </span>
             <div className="forge-row wrap gap-2">
               {atRisk.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onFallToken(c.id)}
-                >
-                  Fall {c.name} ({c.elevationFeet} ft)
-                </button>
+                <div key={c.id} className="forge-row gap-1">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onFallToken(c.id)}
+                  >
+                    Fall {c.name} ({c.elevationFeet} ft)
+                  </button>
+                  {onLandToken && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Land ${c.name} safely at 0 ft (0 damage)`}
+                      onClick={() => onLandToken(c.id)}
+                      title={`Safely land ${c.name} at 0 ft (0 damage)`}
+                    >
+                      Land (0 dmg)
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
+          </div>
+        );
+      })()}
+
+      {!playerView && (() => {
+        const ridersAtRisk = encounter.combatants.flatMap((rider) => {
+          if (!rider.mountedOnId) return [];
+          const mount = encounter.combatants.find((c) => c.id === rider.mountedOnId);
+          return mount && isMountAtFallRisk(mount) ? [{ rider, mount }] : [];
+        });
+        if (ridersAtRisk.length === 0) return null;
+        const dc = computeMountFallSaveDc();
+        return (
+          <div className="subpanel forge-row-between wrap gap-2">
+            <span className="badge" role="alert">
+              Forced dismount (DC {dc} DEX save or fall prone):{' '}
+              {ridersAtRisk.map(({ rider, mount }) => `${rider.name} (on ${mount.name})`).join(', ')}
+            </span>
+            {(onResolveForcedDismountSave || onDismountToken) && (
+              <div className="forge-row wrap gap-2">
+                {ridersAtRisk.map(({ rider }) => (
+                  <div key={rider.id} className="forge-row gap-1">
+                    {onResolveForcedDismountSave && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onResolveForcedDismountSave(rider.id)}
+                        title={`Roll DC ${dc} DEX save for ${rider.name}: dismount safely on success or fall Prone on failure`}
+                      >
+                        Save {rider.name} (DC {dc})
+                      </button>
+                    )}
+                    {onDismountToken && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onDismountToken(rider.id)}
+                      >
+                        Dismount {rider.name}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         );
       })()}

@@ -8,6 +8,7 @@ import { doubleDiceForCrit, evaluateDiceExpression } from './dice';
 import { causesOf, explainRollMode, modeWithExtraCauses, rollModeNotes } from './roll-reasons';
 import { monsterSaveBonus } from './monster-abilities';
 import { isDodgeActive } from './combat-maneuvers';
+import { evaluateSqueezing } from './environment-rules';
 
 export interface TargetAttackOutcome {
   targetId: string;
@@ -46,11 +47,26 @@ export function targetSaveState(conditions: readonly string[], ability: AbilityK
     const causes = r.reasons.filter((x) => x.startsWith('AUTO-FAIL: ')).map((x) => x.slice('AUTO-FAIL: '.length));
     return { mode: r.mode, autoFail: true, notes: [`Automatic failure: ${[...new Set(causes)].join(', ')}`] };
   }
-  if (!magicResistance) return { mode: r.mode, autoFail: false, notes: explainRollMode(r.sources, r.mode) };
-  const extra = causesOf([{ kind: 'advantage', cause: 'Magic Resistance' }]);
+  const extraItems: Array<{ kind: 'advantage' | 'disadvantage'; cause: string }> = [];
+  if (magicResistance) extraItems.push({ kind: 'advantage', cause: 'Magic Resistance' });
+  if (ability === 'dex' && evaluateSqueezing({ conditions: [...conditions] }).dexSaveDisadvantage) {
+    extraItems.push({ kind: 'disadvantage', cause: 'Squeezing' });
+  }
+  if (extraItems.length === 0) return { mode: r.mode, autoFail: false, notes: explainRollMode(r.sources, r.mode) };
+  const extra = causesOf(extraItems);
   const own = causesOf(r.sources);
   const mode = modeWithExtraCauses(own, r.mode, extra);
-  return { mode, autoFail: false, notes: rollModeNotes({ advantage: [...own.advantage, ...extra.advantage], disadvantage: own.disadvantage }, mode) };
+  return {
+    mode,
+    autoFail: false,
+    notes: rollModeNotes(
+      {
+        advantage: [...own.advantage, ...extra.advantage],
+        disadvantage: [...own.disadvantage, ...extra.disadvantage],
+      },
+      mode
+    ),
+  };
 }
 
 /** The Magic Resistance trait: advantage on saves against spells. */
@@ -171,12 +187,23 @@ export function adjustDamageForTargetDefenses(
   damageType: string | undefined,
   target: CombatantNode,
   defenses: Defenses | undefined = target.monsterMeta,
-  parts?: DamagePart[]
+  parts?: DamagePart[],
+  submerged = false
 ): { appliedDamage: number; note: string; parts?: DamagePart[] } {
+  const baseResistances = defenses?.resistances ?? [];
+  const effectiveResistances =
+    submerged && !listsType(baseResistances, 'fire') ? [...baseResistances, 'fire'] : baseResistances;
+  const effectiveDefenses: Defenses | undefined =
+    submerged && effectiveResistances !== baseResistances
+      ? { ...defenses, resistances: effectiveResistances }
+      : defenses;
   const types = damageTypesOf(damageType);
   if (types.length > 1) {
     if (parts) {
-      const each = parts.map((p) => ({ type: p.type, ...adjustDamageForTargetDefenses(p.amount, p.type, target, defenses) }));
+      const each = parts.map((p) => ({
+        type: p.type,
+        ...adjustDamageForTargetDefenses(p.amount, p.type, target, effectiveDefenses, undefined, submerged),
+      }));
       return {
         appliedDamage: each.reduce((sum, a) => sum + a.appliedDamage, 0),
         note: each.map((a) => a.note).filter(Boolean).join(' • '),
@@ -184,9 +211,9 @@ export function adjustDamageForTargetDefenses(
       };
     }
     // the split is unknown: a defence counts only when it covers every type in the mix
-    const immune = (t: string) => listsType(defenses?.immunities, t);
-    const resists = (t: string) => listsType(defenses?.resistances, t);
-    const weak = (t: string) => listsType(defenses?.vulnerabilities, t);
+    const immune = (t: string) => listsType(effectiveDefenses?.immunities, t);
+    const resists = (t: string) => listsType(effectiveDefenses?.resistances, t);
+    const weak = (t: string) => listsType(effectiveDefenses?.vulnerabilities, t);
     if (types.every(immune)) return { appliedDamage: 0, note: `Immune (${damageType})` };
     if (types.every((t) => immune(t) || resists(t))) return { appliedDamage: Math.floor(rawDamage / 2), note: `Resistant (${damageType}) ½` };
     if (types.every(weak)) return { appliedDamage: rawDamage * 2, note: `Vulnerable (${damageType}) ×2` };
@@ -194,9 +221,9 @@ export function adjustDamageForTargetDefenses(
     return { appliedDamage: rawDamage, note: partly.length > 0 ? `Full damage, split unknown (${partly.join(', ')})` : '' };
   }
   const cleanType = (damageType ?? '').toLowerCase().trim();
-  const immunities = defenses?.immunities ?? [];
-  const resistances = defenses?.resistances ?? [];
-  const vulnerabilities = defenses?.vulnerabilities ?? [];
+  const immunities = effectiveDefenses?.immunities ?? [];
+  const resistances = effectiveResistances;
+  const vulnerabilities = effectiveDefenses?.vulnerabilities ?? [];
 
   const matches = (list: string[]) =>
     cleanType.length > 0 &&
@@ -208,10 +235,16 @@ export function adjustDamageForTargetDefenses(
   if (matches(immunities)) {
     return { appliedDamage: 0, note: `Immune (${damageType})` };
   }
-  if (matches(resistances)) {
+  const hasResistance = matches(resistances);
+  const hasVulnerability = matches(vulnerabilities);
+  if (hasResistance && hasVulnerability) {
+    const appliedDamage = Math.floor(rawDamage / 2) * 2;
+    return { appliedDamage, note: `Resistant ½ + Vulnerable ×2 (${damageType})` };
+  }
+  if (hasResistance) {
     return { appliedDamage: Math.floor(rawDamage / 2), note: `Resistant (${damageType}) ½` };
   }
-  if (matches(vulnerabilities)) {
+  if (hasVulnerability) {
     return { appliedDamage: rawDamage * 2, note: `Vulnerable (${damageType}) ×2` };
   }
   return { appliedDamage: rawDamage, note: '' };
@@ -253,7 +286,9 @@ export function resolveTargetAttack(
   /** The target's conditions for the save a hit forces; a character's sheet may know more than the token. */
   targetConditions: readonly string[] = target.conditions,
   /** The condition that makes any hit a critical one (Paralyzed, Unconscious, from within 5 feet). */
-  critCause?: string
+  critCause?: string,
+  /** True when the target is submerged in water (grants fire resistance). */
+  submerged = false
 ): TargetAttackOutcome {
   const computedAtk =
     'computedAttackBonus' in activity && typeof activity.computedAttackBonus === 'number'
@@ -285,7 +320,7 @@ export function resolveTargetAttack(
       (expr) => (atkRes.isCrit ? doubleDiceForCrit(expr, critRule) : expr)
     );
     rawDamage = rolled.total;
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses, rolled.parts);
+    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses, rolled.parts, submerged);
     appliedDamage = adjusted.appliedDamage;
     damageParts = adjusted.parts;
     modifierNote = adjusted.note;
@@ -294,8 +329,8 @@ export function resolveTargetAttack(
       masteryNote = MASTERY_HIT_NOTES[weaponMastery];
     }
   } else if (!hit && weaponMastery === 'Graze') {
-    rawDamage = Math.max(1, attackerAbilityMod);
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses);
+    rawDamage = Math.max(0, attackerAbilityMod);
+    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defenses, undefined, submerged);
     appliedDamage = adjusted.appliedDamage;
     modifierNote = adjusted.note;
     defenseNote = adjusted.note;
@@ -305,7 +340,7 @@ export function resolveTargetAttack(
   // The save a hit forces is part of the same hit: one HP change and one concentration check for both.
   let hitSave: HitSaveOutcome | undefined;
   if (hit && activity.hitSave) {
-    const forced = resolveHitSave(activity.hitSave, target, diceRoller, defenses, hitSaveBonus, targetConditions);
+    const forced = resolveHitSave(activity.hitSave, target, diceRoller, defenses, hitSaveBonus, targetConditions, submerged);
     hitSave = forced.outcome;
     if (forced.outcome.appliedDamage > 0) {
       const baseParts =
@@ -326,7 +361,7 @@ export function resolveTargetAttack(
       ? applyDamageToHp(target.hp, appliedDamage)
       : { nextHp: target.hp.current, tempRemaining: target.hp.temp };
   const concentrationDc =
-    appliedDamage > 0 ? Math.max(10, Math.floor(appliedDamage / 2)) : null;
+    appliedDamage > 0 ? Math.min(30, Math.max(10, Math.floor(appliedDamage / 2))) : null;
 
   return {
     ...(hitSave ? { hitSave } : {}),
@@ -355,15 +390,23 @@ function resolveHitSave(
   diceRoller: (expr: string, mode: RollMode) => { total: number },
   defenses: Defenses | undefined,
   ownBonus: number | undefined,
-  conditions: readonly string[]
+  conditions: readonly string[],
+  submerged = false
 ): { rawDamage: number; outcome: HitSaveOutcome } {
   const bonus = ownBonus ?? resolveTargetSaveModifier(target, save.ability);
   const state = targetSaveState(conditions, save.ability);
-  const roll = state.autoFail ? 0 : diceRoller(`1d20${bonus >= 0 ? '+' : ''}${bonus}`, state.mode).total;
+  const dodgeAdv = !state.autoFail && save.ability === 'dex' && isDodgeActive(target, conditions) ? ['Advantage: Dodging'] : [];
+  const stateHadAdv = state.mode === 'advantage' || state.notes.some((n) => n.startsWith('Advantage:'));
+  const stateHadDis = state.mode === 'disadvantage' || state.notes.some((n) => n.startsWith('Disadvantage:'));
+  const notes = [...state.notes, ...dodgeAdv];
+  const hasAdv = stateHadAdv || dodgeAdv.length > 0;
+  const hasDis = stateHadDis;
+  const mode: RollMode = hasAdv && hasDis ? 'normal' : hasAdv ? 'advantage' : hasDis ? 'disadvantage' : 'normal';
+  const roll = state.autoFail ? 0 : diceRoller(`1d20${bonus >= 0 ? '+' : ''}${bonus}`, mode).total;
   const passed = !state.autoFail && roll >= save.dc;
   const rolled = Math.max(0, diceRoller(save.damageFormula, 'normal').total);
   const rawDamage = !passed ? rolled : save.onSuccess === 'half' ? Math.floor(rolled / 2) : 0;
-  const adjusted = adjustDamageForTargetDefenses(rawDamage, save.damageType, target, defenses);
+  const adjusted = adjustDamageForTargetDefenses(rawDamage, save.damageType, target, defenses, undefined, submerged);
   return {
     rawDamage,
     outcome: {
@@ -372,7 +415,7 @@ function resolveHitSave(
       roll,
       passed,
       ...(state.autoFail ? { autoFail: true } : {}),
-      ...(state.notes.length > 0 ? { notes: state.notes } : {}),
+      ...(notes.length > 0 ? { notes } : {}),
       damageType: save.damageType,
       appliedDamage: adjusted.appliedDamage,
       defenseNote: rawDamage > 0 ? adjusted.note : '',
@@ -397,12 +440,20 @@ export function resolveTargetAuto(
   activity: Activity,
   targets: CombatantNode[],
   diceRoller: (expr: string, mode: RollMode) => { total: number } = evaluateDiceExpression,
-  defensesOf?: (target: CombatantNode) => Defenses | undefined
+  defensesOf?: (target: CombatantNode) => Defenses | undefined,
+  submergedOf?: (target: CombatantNode) => boolean
 ): TargetAutoOutcome[] {
   const shares = splitAutoHit(activity.damageFormula ?? '', targets.length, (expr) => diceRoller(expr, 'normal').total);
   return targets.map((target, i) => {
     const share = shares[i]!;
-    const adjusted = adjustDamageForTargetDefenses(share.damage, activity.damageType, target, defensesOf?.(target));
+    const adjusted = adjustDamageForTargetDefenses(
+      share.damage,
+      activity.damageType,
+      target,
+      defensesOf?.(target),
+      undefined,
+      submergedOf?.(target) ?? false
+    );
     const hpRes =
       adjusted.appliedDamage > 0
         ? applyDamageToHp(target.hp, adjusted.appliedDamage)
@@ -416,7 +467,7 @@ export function resolveTargetAuto(
       modifierNote: share.damage > 0 ? adjusted.note : '',
       nextHp: hpRes.nextHp,
       tempRemaining: hpRes.tempRemaining,
-      concentrationDc: adjusted.appliedDamage > 0 ? Math.max(10, Math.floor(adjusted.appliedDamage / 2)) : null,
+      concentrationDc: adjusted.appliedDamage > 0 ? Math.min(30, Math.max(10, Math.floor(adjusted.appliedDamage / 2))) : null,
     };
   });
 }
@@ -436,7 +487,8 @@ export function resolveTargetSaves(
   /** A character's own save bonus (from their sheet); undefined keeps the token's numbers. */
   saveBonusOf?: (target: CombatantNode) => number | undefined,
   defensesOf?: (target: CombatantNode) => Defenses | undefined,
-  conditionsOf: (target: CombatantNode) => readonly string[] = (target) => target.conditions
+  conditionsOf: (target: CombatantNode) => readonly string[] = (target) => target.conditions,
+  submergedOf?: (target: CombatantNode) => boolean
 ): TargetSaveOutcome[] {
   const computedDc =
     'computedSaveDc' in activity && typeof activity.computedSaveDc === 'number'
@@ -464,24 +516,33 @@ export function resolveTargetSaves(
     const notes = [...state.notes];
     if (advReasons.length > 0 || typeMode.dis.length > 0) {
       notes.push(...advReasons, ...typeMode.dis);
-      const hasAdv = state.mode === 'advantage' || advReasons.length > 0;
-      const hasDis = state.mode === 'disadvantage' || typeMode.dis.length > 0;
+      const stateHadAdv = state.mode === 'advantage' || state.notes.some((n) => n.startsWith('Advantage:'));
+      const stateHadDis = state.mode === 'disadvantage' || state.notes.some((n) => n.startsWith('Disadvantage:'));
+      const hasAdv = stateHadAdv || advReasons.length > 0;
+      const hasDis = stateHadDis || typeMode.dis.length > 0;
       mode = hasAdv && hasDis ? 'normal' : hasAdv ? 'advantage' : hasDis ? 'disadvantage' : 'normal';
     }
     const saveRoll = state.autoFail ? 0 : diceRoller(`1d20${modStr}`, mode).total;
     const passed = !state.autoFail && saveRoll >= saveDc;
     const noDamageOnSave =
       activity.spellLevel === 0 ||
-      /\bno damage\b|\btakes? no\b/i.test(activity.description ?? '');
+      /\bno damage\b|\btakes? no damage\b/i.test(activity.description ?? '');
     const rawDamage = passed ? (noDamageOnSave ? 0 : Math.floor(baseDmg / 2)) : baseDmg;
     const parts = base.parts && (rawDamage === baseDmg ? base.parts : rawDamage === 0 ? undefined : halveParts(base.parts, rawDamage));
-    const adjusted = adjustDamageForTargetDefenses(rawDamage, activity.damageType, target, defensesOf?.(target), parts);
+    const adjusted = adjustDamageForTargetDefenses(
+      rawDamage,
+      activity.damageType,
+      target,
+      defensesOf?.(target),
+      parts,
+      submergedOf?.(target) ?? false
+    );
     const hpRes =
       adjusted.appliedDamage > 0
         ? applyDamageToHp(target.hp, adjusted.appliedDamage)
         : { nextHp: target.hp.current, tempRemaining: target.hp.temp };
     const concentrationDc =
-      adjusted.appliedDamage > 0 ? Math.max(10, Math.floor(adjusted.appliedDamage / 2)) : null;
+      adjusted.appliedDamage > 0 ? Math.min(30, Math.max(10, Math.floor(adjusted.appliedDamage / 2))) : null;
 
     return {
       targetId: target.id,

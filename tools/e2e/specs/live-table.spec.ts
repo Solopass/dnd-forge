@@ -379,12 +379,13 @@ check('webrtc: Sentinel 3rd-bullet reaction banner appears when foe attacks adja
   await a.getByRole('button', { name: /^Hit \(\d+\)$/ }).first().click();
 
   // Verify Sentinel Reaction alert banner appears and clears when its Reaction button is clicked
-  const banner = a.getByRole('alert').filter({ hasText: 'Sentinel Reaction:' });
-  await banner.waitFor({ state: 'visible', timeout: 8_000 });
+  const alertText = a.getByRole('alert').filter({ hasText: 'Sentinel Reaction:' });
+  await alertText.waitFor({ state: 'visible', timeout: 8_000 });
+  const banner = a.locator('.subpanel').filter({ has: alertText });
   const useBtn = banner.getByRole('button', { name: 'Use Sentinel Guard Reaction', exact: true });
   await useBtn.waitFor({ state: 'visible', timeout: 5_000 });
   await useBtn.click();
-  await banner.waitFor({ state: 'hidden', timeout: 5_000 });
+  await alertText.waitFor({ state: 'hidden', timeout: 5_000 });
   await closeDialogs(a);
 });
 

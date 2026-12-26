@@ -1,22 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { computeVisibleCells } from '../vtt-vision';
-import { resolveTargetAttack, resolveTargetSaves } from '../target-combat';
+import { adjustDamageForTargetDefenses, resolveTargetAttack, resolveTargetAuto, resolveTargetSaves } from '../target-combat';
 import { isPactMagicPoolId, resolveResourcePoolForCost } from '../rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import {
+  aimAngleDeg,
   checkLineOfSightAndCover,
   computeDragMovementAndOa,
   computeMoveCostFeet,
   computePathMovementAndOa,
   computeRangeAndCover,
+  enemyBeside,
   getCombatantsInAoe,
+  isRangedAttack,
   measureGridDistanceFeet,
+  outOfRange,
   parseAoeFromActivity,
   parseAttackRangeFeet,
+  resolveMovePath,
 } from '../vtt-aoe';
 import { generateRandomEncounter, generateRandomNpc, generateRandomTavern } from '../improv';
 import { tabletopSoundboard } from '../soundboard';
-import { CombatantNode } from '../../types/combat';
+import { CombatantNode, CombatEncounterState } from '../../types/combat';
 import { Activity } from '../../types/compendium';
 
 describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
@@ -400,6 +405,29 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
       cover: 'none',
       acBonus: 0,
     });
+    expect(
+      computeRangeAndCover(
+        pc,
+        enemy,
+        {
+          ...encCover,
+          map: {
+            ...encCover.map,
+            terrainCells: [
+              { x: 4, y: 2, kind: 'wall' as const },
+              { x: 5, y: 2, kind: 'wall' as const },
+              { x: 6, y: 2, kind: 'wall' as const },
+            ],
+          },
+        },
+        { range: '30 ft.' }
+      )
+    ).toEqual({
+      distanceFeet: 30,
+      rangeStatus: 'in_range',
+      cover: 'total',
+      acBonus: 0,
+    });
   });
 
   it('computes drag movement cost with difficult terrain, dash speed, and opportunity attack threats', () => {
@@ -560,5 +588,189 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
         description: 'Takes 1/2 damage on a successful save.',
       })
     ).toEqual({ normalFeet: 150 });
+  });
+
+  it('catches mid-leg OA, dedupes by id, handles AoE wording/precedence, statedRange, resistance+vulnerability, and Graze 0', () => {
+    const pc: CombatantNode = {
+      id: 'pc-1',
+      name: 'Fighter',
+      kind: 'pc',
+      x: 0,
+      y: 0,
+      speedFeet: 30,
+      ac: 16,
+      hp: { current: 30, max: 30, temp: 0 },
+      initiative: 12,
+      dexModifier: 1,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const gobA: CombatantNode = {
+      id: 'gob-a',
+      name: 'Goblin',
+      kind: 'monster',
+      x: 3,
+      y: 1,
+      ac: 15,
+      hp: { current: 7, max: 7, temp: 0 },
+      initiative: 10,
+      dexModifier: 2,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const gobB: CombatantNode = { ...gobA, id: 'gob-b', x: 3, y: 0 };
+    const gobSpent: CombatantNode = {
+      ...gobA,
+      id: 'gob-c',
+      x: 4,
+      y: 1,
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: true, free: false, special: false },
+    };
+    const enc: CombatEncounterState = {
+      id: 'enc-oa',
+      name: 'OA Regression',
+      round: 1,
+      activeTurnIndex: 0,
+      combatants: [pc, gobA, gobB, gobSpent],
+      activeEffects: [],
+      log: [],
+      map: { cols: 10, rows: 10, gridFeet: 5, templates: [], terrainCells: [] },
+    };
+    const oaRes = computePathMovementAndOa(pc, [{ x: 0, y: 0 }, { x: 6, y: 0 }], enc);
+    expect(oaRes.oaThreats).toEqual(['Goblin', 'Goblin']);
+
+    // Squeezing doubles movement cost
+    const squeezingRes = computePathMovementAndOa(
+      { ...pc, conditions: ['Squeezing'] },
+      [{ x: 0, y: 0 }, { x: 2, y: 0 }],
+      enc
+    );
+    expect(squeezingRes.moveCostFeet).toBe(20);
+    // Squeezing + difficult terrain is additive (1 extra ft each => 3x, not 4x)
+    const squeezingDifficultEnc = {
+      ...enc,
+      map: { ...(enc.map ?? { cols: 10, rows: 10, gridFeet: 5, templates: [] }), terrainCells: [{ x: 1, y: 0, kind: 'difficult' as const }, { x: 2, y: 0, kind: 'difficult' as const }] },
+    };
+    const squeezingDiffRes = computePathMovementAndOa(
+      { ...pc, conditions: ['Squeezing'] },
+      [{ x: 0, y: 0 }, { x: 2, y: 0 }],
+      squeezingDifficultEnc
+    );
+    expect(squeezingDiffRes.moveCostFeet).toBe(30);
+
+    // AoE shape precedence and common wording
+    expect(parseAoeFromActivity({ description: 'A 15-foot cone affecting creatures within 5 ft.' })).toEqual({
+      kind: 'cone',
+      radiusFeet: 15,
+    });
+    expect(parseAoeFromActivity({ description: 'A sphere with a 20-foot radius.' })).toEqual({
+      kind: 'sphere',
+      radiusFeet: 20,
+    });
+    expect(parseAoeFromActivity({ description: 'A 100-foot-long, 5-foot-wide Line.' })).toEqual({
+      kind: 'line',
+      radiusFeet: 100,
+    });
+    expect(parseAoeFromActivity({ description: 'A 20-foot-radius, 40-foot-high cylinder.' })).toEqual({
+      kind: 'sphere',
+      radiusFeet: 20,
+    });
+
+    // statedRange applied to `range`
+    expect(parseAttackRangeFeet({ range: '1 mile', description: 'See within 5 ft.' })).toEqual({
+      normalFeet: 5280,
+    });
+    expect(parseAttackRangeFeet({ range: 'Touch', description: 'Glows within 10 feet.' })).toEqual({
+      normalFeet: 5,
+    });
+
+    // Resistance + Vulnerability both apply (resistance first)
+    const dualTarget: CombatantNode = {
+      ...gobA,
+      monsterMeta: { cr: '1/4', ac: 15, hp: 7, dexModifier: 2, resistances: ['fire'], vulnerabilities: ['fire'] },
+    };
+    expect(adjustDamageForTargetDefenses(11, 'fire', dualTarget)).toEqual({
+      appliedDamage: 10,
+      note: 'Resistant ½ + Vulnerable ×2 (fire)',
+    });
+
+    // Graze with modifier <= 0 deals 0 damage
+    const grazeRes = resolveTargetAttack(
+      { id: 'atk-1', name: 'Greatsword', type: 'attack', actionEconomy: 'action', damageFormula: '2d6', damageType: 'slashing' },
+      gobA,
+      'normal',
+      0,
+      () => ({ total: 2, isCrit: false, isFumble: false }),
+      'Graze',
+      0
+    );
+    expect(grazeRes.hit).toBe(false);
+    expect(grazeRes.appliedDamage).toBe(0);
+  });
+
+  it('covers aimAngleDeg, resolveMovePath, isRangedAttack, enemyBeside, outOfRange, resolveTargetAuto, swimmer water cost, and concentration DC 30 cap', () => {
+    expect(aimAngleDeg({ x: 2, y: 2 }, { x: 2, y: 2 })).toBeUndefined();
+    expect(aimAngleDeg({ x: 2, y: 2 }, { x: 4, y: 2 })).toBe(0);
+    expect(aimAngleDeg({ x: 2, y: 2 }, { x: 2, y: 4 })).toBe(90);
+
+    expect(resolveMovePath({ x: 1, y: 1 }, { x: 1, y: 1 })).toEqual([]);
+    expect(resolveMovePath({ x: 1, y: 1 }, { x: 4, y: 1 })).toEqual([{ x: 1, y: 1 }, { x: 4, y: 1 }]);
+    expect(resolveMovePath({ x: 0, y: 0 }, { x: 4, y: 0 }, [{ x: 2, y: 1 }, { x: 3, y: 1 }])).toEqual([
+      { x: 0, y: 0 },
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+      { x: 4, y: 0 },
+    ]);
+
+    expect(isRangedAttack({ attackRange: 'reach 5 ft. or range 20/60 ft.' }, 5)).toBe(false);
+    expect(isRangedAttack({ attackRange: 'reach 5 ft. or range 20/60 ft.' }, 15)).toBe(true);
+
+    const pc: CombatantNode = {
+      id: 'pc-r',
+      name: 'Archer',
+      kind: 'pc',
+      x: 2,
+      y: 2,
+      ac: 15,
+      hp: { current: 20, max: 20, temp: 0 },
+      initiative: 12,
+      dexModifier: 3,
+      conditions: [],
+      turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
+    };
+    const foe: CombatantNode = {
+      ...pc,
+      id: 'gob-adj',
+      name: 'Goblin',
+      kind: 'monster',
+      x: 3,
+      y: 2,
+    };
+    expect(enemyBeside(pc, [pc, foe])?.id).toBe('gob-adj');
+    expect(enemyBeside(pc, [pc, { ...foe, conditions: ['Blinded'] }])).toBeUndefined();
+
+    expect(outOfRange(pc, { ...foe, x: 16, y: 2 }, { attackRange: '60 ft.' })).toBeDefined();
+    expect(outOfRange(pc, { ...foe, x: 5, y: 2 }, { attackRange: '60 ft.' })).toBeUndefined();
+
+    // Water is normal cost for swimmers
+    expect(computeMoveCostFeet({ x: 0, y: 0 }, { x: 2, y: 0 }, [{ x: 1, y: 0, kind: 'water' }], 5, 0, false).costFeet).toBe(15);
+    expect(computeMoveCostFeet({ x: 0, y: 0 }, { x: 2, y: 0 }, [{ x: 1, y: 0, kind: 'water' }], 5, 0, true).costFeet).toBe(10);
+
+    // Concentration DC capped at 30 (2024 rules) and resolveTargetAuto wires submerged
+    const autoRes = resolveTargetAuto(
+      { id: 'mm', name: 'Fire Dart', type: 'save', actionEconomy: 'action', damageFormula: '1d4+80', damageType: 'fire' },
+      [foe],
+      () => ({ total: 80 }),
+      undefined,
+      () => true
+    );
+    expect(autoRes[0]?.appliedDamage).toBe(40);
+    expect(autoRes[0]?.concentrationDc).toBe(20);
+    const hugeAuto = resolveTargetAuto(
+      { id: 'mm2', name: 'Force Burst', type: 'save', actionEconomy: 'action', damageFormula: '1d4+80', damageType: 'force' },
+      [foe],
+      () => ({ total: 80 })
+    );
+    expect(hugeAuto[0]?.concentrationDc).toBe(30);
   });
 });

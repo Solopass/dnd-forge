@@ -13,6 +13,14 @@ import { isHealingBlocked } from '../../engine/curses-and-diseases';
 import { computeFallDamageDice, releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses } from '../../engine/target-combat';
+import {
+  canBreatheUnderwater,
+  computeDismountCostFeet,
+  computeMountFallSaveDc,
+  evaluateSqueezing,
+  isTokenInWater,
+  stepBreathCounter,
+} from '../../engine/environment-rules';
 import { rollCardFromResult } from '../../engine/game-log';
 import { TurnDamage } from '../../types/compendium';
 import { ActionEconomy, RollMode } from '../../types/core';
@@ -294,7 +302,14 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       // the flag lives on the token: without one the character keeps it until they join a fight again
       if (gone?.raging) core.setRagingSheets((prev) => ({ ...prev, [gone.characterId ?? gone.id]: true }));
       persistEncounter((prev) => {
-        const nextCombatants = prev.combatants.filter((c) => c.id !== combatantId);
+        const nextCombatants = prev.combatants
+          .filter((c) => c.id !== combatantId)
+          .map((c) => {
+            if (c.mountedOnId !== combatantId) return c;
+            const { mountedOnId: _old, ...rest } = c;
+            void _old;
+            return rest;
+          });
         return {
           ...prev,
           activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
@@ -444,7 +459,14 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         const t = nextState.combatants.find((c) => c.id === combatantId);
         if (!t || (t.kind !== 'pc' && t.hp.current <= 0)) continue;
         const rolled = Math.max(0, evaluateDiceExpression(td.dice, 'normal').total);
-        const { appliedDamage, note } = adjustDamageForTargetDefenses(rolled, td.type, t, defensesOf(t));
+        const { appliedDamage, note } = adjustDamageForTargetDefenses(
+          rolled,
+          td.type,
+          t,
+          defensesOf(t),
+          undefined,
+          isTokenInWater(t, nextState.map?.terrainCells)
+        );
         const vis: LogVisibility = t.hidden ? 'dm_hidden' : 'public';
         const noteStr = note ? ` [${note}]` : '';
         if (t.id === rawChar.id) {
@@ -497,13 +519,31 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const startingId = moved.combatants[moved.activeTurnIndex]?.id;
     const damagedStart = applyTurnDamages(moved, startingId, 'start');
     const next = rollRepeatSaves(damagedStart, startingId, 'start');
-    persistEncounter(() => next);
-    core.clearPendingSentinelPrompt();
-    core.clearPendingOaPrompt();
-    // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     const starter = next.combatants[next.activeTurnIndex];
     const starterId = starter?.characterId ?? starter?.id;
     const sheet = starter?.kind !== 'pc' ? undefined : starterId === rawChar.id ? core.rawCharRef.current : core.characterList.find((ch) => ch.id === starterId);
+    const starterInWater = starter ? isTokenInWater(starter, next.map?.terrainCells) : false;
+    const starterNeedsBreath = Boolean(starter && starterInWater && !canBreatheUnderwater(starter));
+    const starterConMod = sheet?.baseAbilities?.con !== undefined ? Math.floor((sheet.baseAbilities.con - 10) / 2) : 0;
+    const nextChoke = starter && next.initiativeRolled
+      ? stepBreathCounter(starter.chokeRoundsRemaining, starterConMod, starterNeedsBreath)
+      : starter?.chokeRoundsRemaining;
+    const finalNext =
+      starter && nextChoke !== starter.chokeRoundsRemaining
+        ? {
+            ...next,
+            combatants: next.combatants.map((c) => {
+              if (c.id !== starter.id) return c;
+              const { chokeRoundsRemaining: _old, ...rest } = c;
+              void _old;
+              return nextChoke !== undefined ? { ...rest, chokeRoundsRemaining: nextChoke } : rest;
+            }),
+          }
+        : next;
+    persistEncounter(() => finalNext);
+    core.clearPendingSentinelPrompt();
+    core.clearPendingOaPrompt();
+    // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     if (starter && sheet && endSpellEffects(sheet.items, 'turn') !== sheet.items) {
       syncSavedPcFromCombatant(starter.id, (ch) => ({ ...ch, items: endSpellEffects(ch.items, 'turn') }));
     }
@@ -513,6 +553,15 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         `[Round ${next.round}] ${entry.message}`,
         entry.severity === 'warning' ? 'warn' : entry.severity === 'crit' ? 'crit' : 'info'
       );
+    }
+    if (starter && starterNeedsBreath && next.initiativeRolled && nextChoke !== starter.chokeRoundsRemaining) {
+      if (nextChoke === 0) {
+        const text = `${starter.name} is suffocating (0 choking rounds left — drops to 0 HP).`;
+        appendLog(text, 'warn');
+        core.pushToast(text, 'warn');
+      } else if (nextChoke !== undefined && starter.chokeRoundsRemaining === undefined) {
+        appendLog(`${starter.name} is submerged (${nextChoke} choking round${nextChoke === 1 ? '' : 's'} remaining).`, 'info');
+      }
     }
     if (starter && sheet && starter.hp.current <= 0 && needsDeathSave(sheet.deathSaves)) {
       const text = `${starter.name} is at 0 HP: roll a death save.`;
@@ -566,6 +615,100 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }));
     },
     [persistEncounter]
+  );
+
+  const setCombatantMount = useCallback(
+    (combatantId: string, mountId: string | undefined) => {
+      if (mountId === combatantId) return;
+      const currentEnc = encounterRef.current ?? encounter;
+      const rider = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!rider) return;
+      const costFeet = computeDismountCostFeet(rider.speedFeet ?? 30);
+      if (!mountId) {
+        if (!rider.mountedOnId) return;
+        const oldMount = currentEnc.combatants.find((c) => c.id === rider.mountedOnId);
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            if (c.id !== combatantId) return c;
+            const { mountedOnId: _old, ...rest } = c;
+            void _old;
+            return { ...rest, movementUsedFeet: (c.movementUsedFeet ?? 0) + costFeet };
+          }),
+        }));
+        appendLog(
+          `${rider.name} dismounted${oldMount ? ` from ${oldMount.name}` : ''} (spent ${costFeet} ft movement).`,
+          'info'
+        );
+        return;
+      }
+      const mount = currentEnc.combatants.find((c) => c.id === mountId);
+      if (!mount) return;
+      const visited = new Set<string>([combatantId]);
+      let curId: string | undefined = mount.id;
+      while (curId) {
+        if (visited.has(curId)) return;
+        visited.add(curId);
+        curId = currentEnc.combatants.find((c) => c.id === curId)?.mountedOnId;
+      }
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === combatantId
+            ? {
+                ...c,
+                mountedOnId: mountId,
+                x: mount.x,
+                y: mount.y,
+                movementUsedFeet: (c.movementUsedFeet ?? 0) + costFeet,
+              }
+            : c
+        ),
+      }));
+      appendLog(
+        `${rider.name} mounted ${mount.name} (spent ${costFeet} ft movement).`,
+        'info'
+      );
+    },
+    [encounterRef, encounter, persistEncounter, appendLog]
+  );
+
+  const resolveForcedDismountSave = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const rider = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!rider || !rider.mountedOnId) return;
+      const mount = currentEnc.combatants.find((c) => c.id === rider.mountedOnId);
+      const dc = computeMountFallSaveDc();
+      const squeezeDis = evaluateSqueezing(rider).dexSaveDisadvantage;
+      const r1 = Math.floor(Math.random() * 20) + 1;
+      const r2 = squeezeDis ? Math.floor(Math.random() * 20) + 1 : r1;
+      const d20 = squeezeDis ? Math.min(r1, r2) : r1;
+      const total = d20 + rider.dexModifier;
+      const passed = total >= dc;
+      const rollLabel = squeezeDis
+        ? `min(${r1}, ${r2}) = ${d20}${rider.dexModifier >= 0 ? `+${rider.dexModifier}` : rider.dexModifier}`
+        : `${d20}${rider.dexModifier >= 0 ? `+${rider.dexModifier}` : rider.dexModifier}`;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id !== combatantId) return c;
+          const { mountedOnId: _old, ...rest } = c;
+          void _old;
+          const nextConditions =
+            passed || c.conditions.includes('Prone')
+              ? c.conditions
+              : [...c.conditions, 'Prone'];
+          return { ...rest, conditions: nextConditions };
+        }),
+      }));
+      const fromText = mount ? ` from ${mount.name}` : '';
+      appendLog(
+        `${rider.name} forced dismount${fromText}: DEX save ${rollLabel} = ${total} vs DC ${dc} — ${passed ? 'landed safely on their feet' : 'fell Prone'}.`,
+        passed ? 'info' : 'warn'
+      );
+    },
+    [encounterRef, encounter, persistEncounter, appendLog]
   );
 
   const clearCombatantCurse = useCallback(
@@ -675,6 +818,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     standUpCombatant,
     resetCombatantMovement,
     setCombatantElevation,
+    setCombatantMount,
+    resolveForcedDismountSave,
     resolveCombatantFall,
     clearCombatantCurse,
     removeCombatant,

@@ -65,17 +65,41 @@ export function presetsForBackup(): LayoutPreset[] {
   return readPresets();
 }
 
+export interface RestorePresetsResult {
+  restored: number;
+  skipped: number;
+  error: string | null;
+}
+
 /** Restores presets from a backup bundle's `layoutPresets`. Anything that is not an array is ignored (local presets stay). */
-export function restorePresetsFromBackup(raw: unknown, mode: 'merge' | 'replace'): number {
-  if (!Array.isArray(raw)) return 0;
-  const incoming = raw.slice(0, MAX_PRESETS).map((x) => cleanPreset(x, { keepId: true })).filter((p): p is LayoutPreset => p !== null);
+export function restorePresetsFromBackup(raw: unknown, mode: 'merge' | 'replace'): RestorePresetsResult {
+  if (!Array.isArray(raw)) return { restored: 0, skipped: 0, error: null };
+  const valid = raw
+    .map((x) => cleanPreset(x, { keepId: true }))
+    .filter((p): p is LayoutPreset => p !== null);
+  const seen = new Set<string>();
+  const deduped: LayoutPreset[] = [];
+  for (const p of valid) {
+    if (!seen.has(p.id)) {
+      seen.add(p.id);
+      deduped.push(p);
+    }
+  }
+  const incoming = deduped.slice(0, MAX_PRESETS);
+  const skipped = raw.length - incoming.length;
   if (mode === 'replace') {
-    writePresets(incoming);
-    return incoming.length;
+    if (raw.length > 0 && incoming.length === 0) {
+      return { restored: 0, skipped, error: null };
+    }
+    const error = writePresets(incoming);
+    return { restored: error === null ? incoming.length : 0, skipped, error };
   }
   const have = readPresets();
   const ids = new Set(have.map((p) => p.id));
-  const added = incoming.filter((p) => !ids.has(p.id));
-  writePresets([...have, ...added]);
-  return added.length;
+  const candidates = incoming.filter((p) => !ids.has(p.id));
+  const room = Math.max(0, MAX_PRESETS - have.length);
+  const added = candidates.slice(0, room);
+  const droppedByCap = candidates.length - added.length;
+  const error = writePresets([...have, ...added]);
+  return { restored: error === null ? added.length : 0, skipped: skipped + droppedByCap, error };
 }

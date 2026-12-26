@@ -464,6 +464,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onResolveOpportunityAttack: store.resolveOpportunityAttack,
     pendingSentinelPrompt: store.pendingSentinelPrompt,
     onClearSentinelPrompt: store.clearPendingSentinelPrompt,
+    pendingOaPrompt: store.pendingOaPrompt,
+    onClearOaPrompt: store.clearPendingOaPrompt,
     onEscapeGrapple: store.escapeCombatantGrapple,
     onReleaseGrapple: store.releaseGrapple,
     onStandUpCombatant: store.standUpCombatant,
@@ -479,6 +481,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onHideCombatant: store.hideCombatant,
     onUtilizeCombatant: store.utilizeCombatant,
     onSetTokenElevation: store.setCombatantElevation,
+    onFallToken: store.resolveCombatantFall,
     onResetTokenMovement: store.resetCombatantMovement,
     onClearTokenCurse: store.clearCombatantCurse,
     onOpenPopOutPlayer: () => {

@@ -1,5 +1,5 @@
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
-import { hasSentinelTrait, type OpportunityAttackTrigger } from '../../engine/opportunity-attack';
+import { collectPathOaTriggers, hasSentinelTrait, type OpportunityAttackTrigger } from '../../engine/opportunity-attack';
 import { computeMoveCostFeet } from '../../engine/vtt-aoe';
 import type { CombatEncounterState } from '../../types/combat';
 
@@ -29,7 +29,18 @@ interface BattlemapPromptsProps {
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
   onToggleCombatantEconomy?: (combatantId: string, slot: 'action' | 'bonus_action' | 'reaction' | 'free' | 'special') => void;
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
+  onFallToken?: (combatantId: string) => void;
 }
+
+const FALL_RISK_CONDITIONS = new Set([
+  'prone',
+  'stunned',
+  'paralyzed',
+  'unconscious',
+  'petrified',
+  'grappled',
+  'restrained',
+]);
 
 /** Opportunity Attack, Sentinel Reaction, and Grapple Release banners shown above the battlemap grid. */
 export function BattlemapPrompts({
@@ -45,6 +56,7 @@ export function BattlemapPrompts({
   onResolveOpportunityAttack,
   onToggleCombatantEconomy,
   onReleaseGrapple,
+  onFallToken,
 }: BattlemapPromptsProps) {
   return (
     <>
@@ -188,6 +200,44 @@ export function BattlemapPrompts({
           </div>
         );
       })()}
+
+      {onFallToken && !playerView && (() => {
+        const atRisk = encounter.combatants.filter((c) => {
+          if ((c.elevationFeet ?? 0) <= 0) return false;
+          const hasFeatherFall = encounter.activeEffects.some(
+            (e) =>
+              /feather\s*fall/i.test(e.name) &&
+              e.targetCombatantId === c.id
+          );
+          if (hasFeatherFall) return false;
+          if (/hover/i.test(c.name) || (c.monsterMeta?.traits ?? []).some((t) => /hover/i.test(t))) {
+            return false;
+          }
+          if (c.speedBeforeStop !== undefined) return true;
+          return c.conditions.some((cond) => FALL_RISK_CONDITIONS.has(cond.toLowerCase()));
+        });
+        if (atRisk.length === 0) return null;
+        return (
+          <div className="subpanel forge-row-between wrap gap-2" role="alert">
+            <span className="badge">
+              Flying token may fall:{' '}
+              {atRisk.map((c) => `${c.name} (${c.elevationFeet} ft)`).join(', ')}
+            </span>
+            <div className="forge-row wrap gap-2">
+              {atRisk.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onFallToken(c.id)}
+                >
+                  Fall {c.name} ({c.elevationFeet} ft)
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
     </>
   );
 }
@@ -195,16 +245,20 @@ export function BattlemapPrompts({
 interface BattlemapDragReadoutProps {
   encounter: CombatEncounterState;
   dragPreview: { id: string; x: number; y: number; origX: number; origY: number };
+  waypoints?: ReadonlyArray<{ x: number; y: number }>;
+  isGroupDrag?: boolean;
   gridFeet: number;
   ownedCharacterId?: string;
   activeCharSpeedFeet: number;
   releaseBeforeMoveId: string | null;
 }
 
-/** Status bar below the map showing projected movement cost while dragging a token. */
+/** Status bar below the map showing projected movement cost and OA threats while dragging a token. */
 export function BattlemapDragReadout({
   encounter,
   dragPreview,
+  waypoints = [],
+  isGroupDrag = false,
   gridFeet,
   ownedCharacterId,
   activeCharSpeedFeet,
@@ -212,13 +266,31 @@ export function BattlemapDragReadout({
 }: BattlemapDragReadoutProps) {
   const mover = encounter.combatants.find((c) => c.id === dragPreview.id);
   if (!mover) return null;
-  const moveCost = computeMoveCostFeet(
+  const pathPoints = [
     { x: dragPreview.origX, y: dragPreview.origY },
+    ...waypoints,
     { x: dragPreview.x, y: dragPreview.y },
-    encounter.map?.terrainCells ?? [],
-    gridFeet,
-    mover.elevationFeet ?? 0
-  );
+  ];
+  let totalCostFeet = 0;
+  let totalDifficultSquares = 0;
+  for (let i = 0; i + 1 < pathPoints.length; i++) {
+    const leg = computeMoveCostFeet(
+      pathPoints[i]!,
+      pathPoints[i + 1]!,
+      encounter.map?.terrainCells ?? [],
+      gridFeet,
+      mover.elevationFeet ?? 0
+    );
+    totalCostFeet += leg.costFeet;
+    totalDifficultSquares += leg.difficultSquares;
+  }
+  const oaTriggers = isGroupDrag
+    ? []
+    : collectPathOaTriggers(mover, pathPoints, encounter.combatants, gridFeet);
+  const oaNames = oaTriggers.map((t) => {
+    const attacker = encounter.combatants.find((c) => c.id === t.attackerId);
+    return attacker && hasSentinelTrait(attacker) ? `${t.attackerName} [Sentinel]` : t.attackerName;
+  });
   const rawSpeed =
     mover.speedFeet ??
     (mover.id === ownedCharacterId || mover.characterId === ownedCharacterId
@@ -230,16 +302,28 @@ export function BattlemapDragReadout({
     releaseBeforeMoveId !== dragPreview.id &&
     encounter.combatants.some((c) => c.grappledById === dragPreview.id && c.hp.current > 0);
   const usedSoFar = mover.movementUsedFeet ?? 0;
-  const projectedTotal = usedSoFar + moveCost.costFeet;
+  const projectedTotal = usedSoFar + totalCostFeet;
   const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
   const overBudget = projectedTotal > budget;
+  const hasWarning = overBudget || oaNames.length > 0;
   return (
     <div className="subpanel forge-row-between wrap gap-2" role="status">
-      <span className={`badge${overBudget ? ' badge-warn' : ''}`}>
-        <strong>{mover.name}</strong>: {usedSoFar > 0 ? `${projectedTotal} (${moveCost.costFeet}+${usedSoFar})` : moveCost.costFeet} / {budget} ft
+      <span className={`badge${hasWarning ? ' badge-warn' : ''}`}>
+        <strong>{mover.name}</strong>: {usedSoFar > 0 ? `${projectedTotal} (${totalCostFeet}+${usedSoFar})` : totalCostFeet} / {budget} ft
+        {waypoints.length > 0
+          ? waypoints.length >= 18
+            ? ' [18/18 max]'
+            : ` [${waypoints.length} waypoint${waypoints.length === 1 ? '' : 's'}]`
+          : ''}
         {isDragging ? ' [dragging]' : ''}
-        {moveCost.difficultSquares > 0 ? ` [${moveCost.difficultSquares} difficult]` : ''}
+        {totalDifficultSquares > 0 ? ` [${totalDifficultSquares} difficult]` : ''}
         {overBudget ? ' — exceeds speed' : ''}
+        {oaNames.length > 0 ? ` • OA: ${oaNames.join(', ')}` : ''}
+      </span>
+      <span className="muted-label text-xs">
+        {isGroupDrag
+          ? 'Group drag (waypoints off) · Esc: cancel'
+          : 'Space: drop waypoint · Backspace: undo · Esc: cancel'}
       </span>
     </div>
   );

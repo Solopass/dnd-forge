@@ -4,7 +4,7 @@ import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
 import { computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
-import { detectOpportunityAttacks } from '../engine/opportunity-attack';
+import { collectPathOaTriggers, detectOpportunityAttacks } from '../engine/opportunity-attack';
 import { effectiveSpeedFeet, type ManeuverKind } from '../engine/combat-maneuvers';
 import type { ResolvedActivity } from '../types/character';
 import {
@@ -50,7 +50,12 @@ interface BattlemapModalProps {
   dmTools?: boolean;
   onTogglePlayerView: () => void;
   onClose: () => void;
-  onMoveToken: (combatantId: string, x: number, y: number, opts?: { releaseGrapples?: boolean }) => void;
+  onMoveToken: (
+    combatantId: string,
+    x: number,
+    y: number,
+    opts?: { releaseGrapples?: boolean; path?: ReadonlyArray<{ x: number; y: number }> }
+  ) => void;
   /** DM multi-select: moves several tokens in one step. */
   onMoveTokens?: (moves: Array<{ id: string; x: number; y: number }>) => void;
   /** Light brush: places a map light on the cell, or removes the one already there. */
@@ -108,6 +113,7 @@ interface BattlemapModalProps {
   onHideCombatant?: (combatantId?: string) => void;
   onUtilizeCombatant?: (combatantId?: string) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
@@ -116,6 +122,8 @@ interface BattlemapModalProps {
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
   pendingSentinelPrompt?: SentinelPromptState | null;
   onClearSentinelPrompt?: (attackerId?: string) => void;
+  pendingOaPrompt?: OaPromptState | null;
+  onClearOaPrompt?: (attackerId?: string) => void;
 }
 
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
@@ -180,6 +188,7 @@ export function BattlemapModal({
   onHideCombatant,
   onUtilizeCombatant,
   onSetTokenElevation,
+  onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
   onEscapeGrapple,
@@ -188,6 +197,8 @@ export function BattlemapModal({
   onStandUpCombatant,
   pendingSentinelPrompt,
   onClearSentinelPrompt,
+  pendingOaPrompt,
+  onClearOaPrompt,
 }: BattlemapModalProps) {
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(() => manualZoom ?? 1);
@@ -214,6 +225,7 @@ export function BattlemapModal({
   const [sketchColor, setSketchColor] = useState<string>(SKETCH_COLORS[0]);
   const [activeStroke, setActiveStroke] = useState<MapSketchStroke | null>(null);
   const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number; origX: number; origY: number } | null>(null);
+  const [dragWaypoints, setDragWaypoints] = useState<Array<{ x: number; y: number }>>([]);
   const [measureStart, setMeasureStart] = useState<{ x: number; y: number } | null>(null);
   const [measureEnd, setMeasureEnd] = useState<{ x: number; y: number } | null>(null);
   /** true only while the pointer is down; the finished line stays until the next click or Esc */
@@ -409,6 +421,34 @@ export function BattlemapModal({
   }, [mode]);
 
   useEffect(() => {
+    if (!dragPreview) return;
+    const isGroupDrag = groupSelected && selectedSet.has(dragPreview.id);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === ' ') {
+        if (isGroupDrag) return;
+        e.preventDefault();
+        setDragWaypoints((prev) => {
+          if (prev.length >= 18) return prev;
+          const last = prev[prev.length - 1] ?? { x: dragPreview.origX, y: dragPreview.origY };
+          if (last.x === dragPreview.x && last.y === dragPreview.y) return prev;
+          return [...prev, { x: dragPreview.x, y: dragPreview.y }];
+        });
+      } else if (e.key === 'Backspace') {
+        if (isGroupDrag) return;
+        e.preventDefault();
+        setDragWaypoints((prev) => prev.slice(0, -1));
+      } else if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        setDragPreview(null);
+        setDragWaypoints([]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [dragPreview, groupSelected, selectedSet]);
+
+  useEffect(() => {
     if (!measureStart) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -457,7 +497,7 @@ export function BattlemapModal({
     const { sx, sy } = toSvgCoords(e.clientX, e.clientY);
     const { gx, gy } = toGridCoords(e.clientX, e.clientY);
 
-    if (mode === 'ping') {
+    if (mode === 'ping' || (e.altKey && onPing)) {
       onPing?.(gx, gy);
       return;
     }
@@ -626,23 +666,30 @@ export function BattlemapModal({
           );
         } else {
           const mover = encounter.combatants.find((c) => c.id === dragPreview.id);
+          const pathPoints = [
+            { x: dragPreview.origX, y: dragPreview.origY },
+            ...dragWaypoints,
+            { x: dragPreview.x, y: dragPreview.y },
+          ];
           if (mover) {
-            const triggers = detectOpportunityAttacks(
-              mover,
-              { x: dragPreview.origX, y: dragPreview.origY },
-              { x: dragPreview.x, y: dragPreview.y },
-              encounter.combatants,
-              gridFeet
-            );
+            const triggers = collectPathOaTriggers(mover, pathPoints, encounter.combatants, gridFeet);
             if (triggers.length > 0) setOaPrompt({ moverId: mover.id, moverName: mover.name, triggers });
           }
           const armedForMover = releaseBeforeMoveId === dragPreview.id;
           const dropGrapples = Boolean(e?.altKey || armedForMover);
-          onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y, dropGrapples ? { releaseGrapples: true } : undefined);
+          const moveOpts =
+            dropGrapples || dragWaypoints.length > 0
+              ? {
+                  ...(dropGrapples ? { releaseGrapples: true } : {}),
+                  ...(dragWaypoints.length > 0 ? { path: pathPoints } : {}),
+                }
+              : undefined;
+          onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y, moveOpts);
           if (armedForMover) setReleaseBeforeMoveId(null);
         }
       }
       setDragPreview(null);
+      setDragWaypoints([]);
     }
     if (selectBox) {
       const hit = membersInBox(groupMembers(), selectBox);
@@ -848,6 +895,7 @@ export function BattlemapModal({
           <BattlemapDragCue
             encounter={encounter}
             dragPreview={dragPreview}
+            waypoints={groupSelected && selectedSet.has(dragPreview.id) ? [] : dragWaypoints}
             ownedCharacterId={ownedCharacterId}
             activeCharSpeedFeet={activeCharSpeedFeet}
           />
@@ -951,6 +999,7 @@ export function BattlemapModal({
           onSetTokenPortrait={onSetTokenPortrait}
           onSetTokenVision={onSetTokenVision}
           onSetTokenElevation={onSetTokenElevation}
+          onFallToken={onFallToken}
           onResetTokenMovement={onResetTokenMovement}
           onClearTokenCurse={onClearTokenCurse}
           onTriggerReadyAction={onTriggerReadyAction}
@@ -1099,13 +1148,29 @@ export function BattlemapModal({
         selectedTokenId={selectedTokenId}
         releaseBeforeMoveId={releaseBeforeMoveId}
         setReleaseBeforeMoveId={setReleaseBeforeMoveId}
-        oaPrompt={oaPrompt}
-        setOaPrompt={setOaPrompt}
+        oaPrompt={oaPrompt ?? pendingOaPrompt ?? null}
+        setOaPrompt={(next) => {
+          if (oaPrompt !== null) {
+            setOaPrompt(next);
+          } else if (typeof next === 'function') {
+            const updated = next(pendingOaPrompt ?? null);
+            if (updated === null) onClearOaPrompt?.();
+            else {
+              onClearOaPrompt?.();
+              setOaPrompt(updated);
+            }
+          } else if (next === null) {
+            onClearOaPrompt?.();
+          } else {
+            setOaPrompt(next);
+          }
+        }}
         pendingSentinelPrompt={pendingSentinelPrompt}
         onClearSentinelPrompt={onClearSentinelPrompt}
         onResolveOpportunityAttack={onResolveOpportunityAttack}
         onToggleCombatantEconomy={onToggleCombatantEconomy}
         onReleaseGrapple={onReleaseGrapple}
+        onFallToken={onFallToken}
       />
 
         {svgGrid}
@@ -1115,6 +1180,8 @@ export function BattlemapModal({
             <BattlemapDragReadout
               encounter={encounter}
               dragPreview={dragPreview}
+              waypoints={groupSelected && selectedSet.has(dragPreview.id) ? [] : dragWaypoints}
+              isGroupDrag={groupSelected && selectedSet.has(dragPreview.id)}
               gridFeet={gridFeet}
               ownedCharacterId={ownedCharacterId}
               activeCharSpeedFeet={activeCharSpeedFeet}

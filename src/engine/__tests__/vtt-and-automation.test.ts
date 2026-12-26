@@ -6,6 +6,8 @@ import { BUILTIN_CONTENT_PACKS } from '../srd-packs';
 import {
   checkLineOfSightAndCover,
   computeDragMovementAndOa,
+  computeMoveCostFeet,
+  computePathMovementAndOa,
   computeRangeAndCover,
   getCombatantsInAoe,
   measureGridDistanceFeet,
@@ -484,6 +486,34 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     const flyRes = computeDragMovementAndOa({ ...pc, elevationFeet: 10 }, 2, 2, 7, 2, enc);
     expect(flyRes.moveCostFeet).toBe(25);
     expect(flyRes.overBudget).toBe(false);
+
+    // Multi-leg waypoint path sums difficult terrain across legs and unions OA threats
+    const pathRes = computePathMovementAndOa(
+      pc,
+      [
+        { x: 2, y: 2 },
+        { x: 4, y: 2 },
+        { x: 4, y: 4 },
+      ],
+      enc
+    );
+    expect(pathRes.moveCostFeet).toBe(25); // (3,2)=5 + (4,2)=10 + (4,3)=5 + (4,4)=5
+    expect(pathRes.oaThreats).toEqual(['Orc']);
+    expect(pathRes.overBudget).toBe(false);
+
+    // Water cells count as difficult terrain in computeMoveCostFeet (matching computePathMovementAndOa & auto-dm)
+    expect(
+      computeMoveCostFeet(
+        { x: 2, y: 2 },
+        { x: 5, y: 2 },
+        [
+          { x: 3, y: 2, kind: 'water' },
+          { x: 4, y: 2, kind: 'difficult' },
+        ],
+        5,
+        0
+      )
+    ).toEqual({ costFeet: 25, difficultSquares: 2 });
   });
 
   it('deals 0 on save cantrip pass, ignores empty defense strings, and avoids fraction-in-description range bugs', () => {

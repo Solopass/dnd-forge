@@ -110,4 +110,26 @@ describe('battlemap combat actions in the store', () => {
     expect(node(h, foe).y).toBe(2);
     expect(logTexts(h).some((t) => t.includes('could not be pushed (blocked by an occupied square)'))).toBe(true);
   });
+
+  it('resolves fall damage, clears elevation, marks Prone on damage, and ignores falls under 10 ft', async () => {
+    const { h, hero } = await table();
+
+    // Falling < 10 ft deals no damage and does not knock Prone
+    act(() => h.result.current.setCombatantElevation(hero, 5));
+    act(() => h.result.current.resolveCombatantFall(hero));
+    expect(node(h, hero).elevationFeet).toBe(0);
+    expect(node(h, hero).hp.current).toBe(50);
+    expect(node(h, hero).conditions).not.toContain('Prone');
+    expect(logTexts(h).some((t) => t.includes('drops 5 ft safely'))).toBe(true);
+
+    // Falling 30 ft rolls 3d6 (Math.random = 0.5 -> 4 each -> 12 bludgeoning dmg), marks Prone, syncs sheet HP
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    act(() => h.result.current.setCombatantElevation(hero, 30));
+    act(() => h.result.current.resolveCombatantFall(hero));
+    expect(node(h, hero).elevationFeet).toBe(0);
+    expect(node(h, hero).hp.current).toBe(38);
+    expect(h.result.current.rawChar.hp.current).toBe(38);
+    expect(node(h, hero).conditions).toContain('Prone');
+    expect(logTexts(h).some((t) => t.includes('falls 30 ft (3d6 = 12) for 12 bludgeoning dmg, lands Prone'))).toBe(true);
+  });
 });

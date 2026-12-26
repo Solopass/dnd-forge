@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CombatEncounterState } from '../../types/combat';
+import { BattlemapPrompts } from '../battlemap/BattlemapPrompts';
+
+afterEach(cleanup);
+
+const emptyEconomy = {
+  action: false,
+  bonus_action: false,
+  reaction: false,
+  free: false,
+  special: false,
+};
+
+function makeEncounter(
+  combatants: CombatEncounterState['combatants'],
+  activeEffects: CombatEncounterState['activeEffects'] = []
+): CombatEncounterState {
+  return {
+    id: 'enc-1',
+    name: 'Skies',
+    round: 1,
+    activeTurnIndex: 0,
+    initiativeRolled: true,
+    activeEffects,
+    log: [],
+    combatants,
+  };
+}
+
+describe('BattlemapPrompts fall-risk strip', () => {
+  it('shows Fall button for airborne prone/stopped tokens and calls onFallToken', () => {
+    const onFallToken = vi.fn();
+    const enc = makeEncounter([
+      {
+        id: 'fly-1',
+        name: 'Harpy',
+        kind: 'monster',
+        hp: { current: 20, max: 20, temp: 0 },
+        ac: 11,
+        initiative: 10,
+        dexModifier: 1,
+        speedFeet: 40,
+        elevationFeet: 30,
+        conditions: ['Prone'],
+        turnEconomyUsed: { ...emptyEconomy },
+      },
+      {
+        id: 'ground-1',
+        name: 'Goblin',
+        kind: 'monster',
+        hp: { current: 7, max: 7, temp: 0 },
+        ac: 15,
+        initiative: 8,
+        dexModifier: 2,
+        speedFeet: 30,
+        elevationFeet: 0,
+        conditions: ['Prone'],
+        turnEconomyUsed: { ...emptyEconomy },
+      },
+    ]);
+    render(
+      <BattlemapPrompts
+        encounter={enc}
+        playerView={false}
+        selectedTokenId={null}
+        releaseBeforeMoveId={null}
+        setReleaseBeforeMoveId={vi.fn()}
+        oaPrompt={null}
+        setOaPrompt={vi.fn()}
+        onFallToken={onFallToken}
+      />
+    );
+    const btn = screen.getByRole('button', { name: 'Fall Harpy (30 ft)' });
+    expect(btn).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Goblin/ })).toBeNull();
+    fireEvent.click(btn);
+    expect(onFallToken).toHaveBeenCalledWith('fly-1');
+  });
+
+  it('excludes airborne tokens with Hover or active Feather Fall', () => {
+    const enc = makeEncounter(
+      [
+        {
+          id: 'hover-1',
+          name: 'Beholder',
+          kind: 'monster',
+          hp: { current: 180, max: 180, temp: 0 },
+          ac: 18,
+          initiative: 10,
+          dexModifier: 2,
+          speedFeet: 20,
+          elevationFeet: 20,
+          conditions: ['Prone'],
+          monsterMeta: { ac: 18, hp: 180, dexModifier: 2, traits: ['Hover: cannot fall while hovering'] },
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+        {
+          id: 'ff-1',
+          name: 'Wizard',
+          kind: 'pc',
+          hp: { current: 16, max: 16, temp: 0 },
+          ac: 12,
+          initiative: 14,
+          dexModifier: 2,
+          speedFeet: 30,
+          elevationFeet: 40,
+          conditions: ['Stunned'],
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+      ],
+      [
+        {
+          id: 'eff-1',
+          name: 'Feather Fall',
+          sourceCombatantId: 'ff-1',
+          targetCombatantId: 'ff-1',
+          isConcentration: false,
+          expiration: 'rounds_remaining',
+          roundsRemaining: 10,
+        },
+      ]
+    );
+    render(
+      <BattlemapPrompts
+        encounter={enc}
+        playerView={false}
+        selectedTokenId={null}
+        releaseBeforeMoveId={null}
+        setReleaseBeforeMoveId={vi.fn()}
+        oaPrompt={null}
+        setOaPrompt={vi.fn()}
+        onFallToken={vi.fn()}
+      />
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

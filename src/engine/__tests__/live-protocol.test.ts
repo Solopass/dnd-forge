@@ -93,6 +93,44 @@ describe('parseLiveTableMessage', () => {
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: '2' })).toBeNull();
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: true })).toMatchObject({ type: 'token_move', combatantId: 'c', x: 1, y: 2, releaseGrapples: true });
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: 'yes' })).toBeNull();
+    expect(
+      parseLiveTableMessage({
+        type: 'token_move',
+        ...base,
+        combatantId: 'c',
+        x: 4,
+        y: 2,
+        path: [
+          { x: 1, y: 1 },
+          { x: 2, y: 3 },
+          { x: 4, y: 2 },
+        ],
+      })
+    ).toMatchObject({
+      type: 'token_move',
+      combatantId: 'c',
+      x: 4,
+      y: 2,
+      path: [
+        { x: 1, y: 1 },
+        { x: 2, y: 3 },
+        { x: 4, y: 2 },
+      ],
+    });
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, path: 'bad' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, path: [{ x: 1.5, y: 2 }] })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, path: [{ x: -1, y: 0 }] })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, path: [{ x: 0, y: 201 }] })).toBeNull();
+    expect(
+      parseLiveTableMessage({
+        type: 'token_move',
+        ...base,
+        combatantId: 'c',
+        x: 1,
+        y: 2,
+        path: Array.from({ length: 21 }, (_, i) => ({ x: i, y: 0 })),
+      })
+    ).toBeNull();
     expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: [1], amount: 3, sourceName: 's' })).toBeNull();
   });
 

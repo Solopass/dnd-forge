@@ -246,6 +246,7 @@ export type LiveTableMessageBody =
       x: number;
       y: number;
       releaseGrapples?: boolean;
+      path?: Array<{ x: number; y: number }>;
     }
   | {
       /** The DM started or ended a replay session; players open or close their own session with the same id and number. Host-only. */

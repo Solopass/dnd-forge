@@ -10,7 +10,7 @@ import {
   shapeLine,
 } from '../../engine/hp-change';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
-import { releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
+import { computeFallDamageDice, releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses } from '../../engine/target-combat';
 import { rollCardFromResult } from '../../engine/game-log';
@@ -499,6 +499,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const next = rollRepeatSaves(damagedStart, startingId, 'start');
     persistEncounter(() => next);
     core.clearPendingSentinelPrompt();
+    core.clearPendingOaPrompt();
     // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     const starter = next.combatants[next.activeTurnIndex];
     const starterId = starter?.characterId ?? starter?.id;
@@ -582,6 +583,81 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounterRef, encounter, toggleCombatantCondition, appendLog]
   );
 
+  const resolveCombatantFall = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!target) return;
+      const elev = target.elevationFeet ?? 0;
+      if (elev <= 0) return;
+
+      const { fallFeet, diceCount, formula } = computeFallDamageDice(elev);
+      const vis = rollVisibility(target);
+      if (diceCount === 0) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === combatantId ? { ...c, elevationFeet: 0 } : c
+          ),
+        }));
+        appendLog(`${target.name} drops ${fallFeet} ft safely (no fall damage).`, 'info', { visibility: vis });
+        return;
+      }
+
+      const roll = evaluateDiceExpression(formula, 'normal');
+      const adjusted = adjustDamageForTargetDefenses(roll.total, 'bludgeoning', target, defensesOf(target));
+      const dmg = adjusted.appliedDamage;
+      const targetCharId = target.characterId ?? target.id;
+      const tempAbsorbed = Math.min(target.hp.temp, dmg);
+      const nextTemp = target.hp.temp - tempAbsorbed;
+      const nextHp = Math.max(0, target.hp.current - (dmg - tempAbsorbed));
+      const landProne = dmg > 0 && !target.conditions.includes('Prone');
+      const note = adjusted.note ? ` [${adjusted.note}]` : '';
+
+      persistEncounter((prev) => {
+        let nextCombatants = prev.combatants.map((c) =>
+          c.id !== combatantId
+            ? c
+            : {
+                ...c,
+                elevationFeet: 0,
+                ...(targetCharId !== rawChar.id ? { hp: { ...c.hp, current: nextHp, temp: nextTemp } } : {}),
+                conditions: landProne ? [...c.conditions, 'Prone'] : c.conditions,
+              }
+        );
+        if (nextHp <= 0) {
+          nextCombatants = releaseGrapplesHeldBy(nextCombatants, combatantId).combatants;
+        }
+        return { ...prev, combatants: nextCombatants };
+      });
+
+      if (targetCharId === rawChar.id && dmg > 0) {
+        adjustHp(-dmg);
+      } else if (target.kind === 'pc' && dmg > 0) {
+        syncSavedPcFromCombatant(combatantId, (prevChar) => ({ ...prevChar, ...applyHpDelta(prevChar, -dmg).sheet }));
+      }
+
+      const fallMsg = `${target.name} falls ${fallFeet} ft (${formula} = ${roll.total}${note}) for ${dmg} bludgeoning dmg${landProne ? ', lands Prone' : ''} (HP -> ${nextHp}).`;
+      appendLog(fallMsg, 'roll', {
+        visibility: vis,
+        kind: 'roll',
+        card: rollCardFromResult(
+          `${target.name}: Fall (${fallFeet} ft)`,
+          roll,
+          [`bludgeoning • ${dmg} dmg`, ...(adjusted.note ? [adjusted.note] : [])]
+        ),
+      });
+      if (dmg > 0) {
+        askConcentration(
+          { targetId: target.id, targetName: target.name, nextHp, concentrationDc: Math.max(10, Math.floor(dmg / 2)) },
+          target,
+          vis
+        );
+      }
+    },
+    [encounterRef, encounter, rollVisibility, persistEncounter, appendLog, defensesOf, rawChar.id, adjustHp, syncSavedPcFromCombatant, askConcentration]
+  );
+
   return {
     startCombat,
     addMonsterToEncounter,
@@ -599,6 +675,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     standUpCombatant,
     resetCombatantMovement,
     setCombatantElevation,
+    resolveCombatantFall,
     clearCombatantCurse,
     removeCombatant,
     dropConcentration,

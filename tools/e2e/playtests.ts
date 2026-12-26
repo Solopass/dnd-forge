@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Page } from 'playwright-core';
-import { AUTO_DM_SCENARIOS } from '../../src/engine/auto-dm-scenarios';
+import { AUTO_DM_SCENARIOS, findScenario } from '../../src/engine/auto-dm-scenarios';
 import { closeSession, openApp, openSession, type Session } from './lib/app';
 import { launchChrome, type ChromeHandle } from './lib/chrome';
 import { LOCK, MIN_FREE_GB, PORT, TMP, log, startApp, takeLock, waitForVitest } from './run';
@@ -15,7 +15,7 @@ const E2E = import.meta.dir;
 const ROOT = resolve(E2E, '../..');
 const CLI_DIR = join(ROOT, 'tools/table-cli');
 const SEED = 4242;
-const SEATS = 2;
+const DEFAULT_SEATS = 2;
 const LINK_WAIT_MS = 75_000;
 const SECRET = /DF[OA][12]:\S+/g;
 
@@ -72,18 +72,19 @@ async function runOnce(opts: {
   limitMs: number;
 }): Promise<Row> {
   const { id, real, runName, outDir, limitMs } = opts;
+  const seats = findScenario(id)?.seats ?? DEFAULT_SEATS;
   const t0 = Date.now();
   const s: Session = await openSession();
   const invitesFile = join(TMP, `playtest-${id}.invites`);
   let child: ReturnType<typeof Bun.spawn> | undefined;
   try {
     const page = await openApp(s, { hash: `#autodm=${id}` });
-    for (let i = 0; i < SEATS; i++) await page.locator(`[data-autodm-invite="${i}"]`).waitFor({ state: 'visible', timeout: 150_000 });
+    for (let i = 0; i < seats; i++) await page.locator(`[data-autodm-invite="${i}"]`).waitFor({ state: 'visible', timeout: 150_000 });
     const codes: string[] = [];
-    for (let i = 0; i < SEATS; i++) codes.push(await page.locator(`[data-autodm-invite="${i}"]`).inputValue());
+    for (let i = 0; i < seats; i++) codes.push(await page.locator(`[data-autodm-invite="${i}"]`).inputValue());
     writeFileSync(invitesFile, codes.join('\n') + '\n');
     const args = [
-      'run', 'src/cli.ts', 'playtest', '--scenario', id, '--seats', String(SEATS), '--invites-file', invitesFile,
+      'run', 'src/cli.ts', 'playtest', '--scenario', id, '--seats', String(seats), '--invites-file', invitesFile,
       '--no-stun', '--base', `http://127.0.0.1:${PORT}/`, '--run', runName, '--seed', String(SEED),
       ...(real ? [] : ['--fake-llm']),
     ];
@@ -102,14 +103,14 @@ async function runOnce(opts: {
     // hand each reply code to the page as soon as the child prints it
     const submitted = new Set<number>();
     const t1 = Date.now();
-    while (submitted.size < SEATS) {
+    while (submitted.size < seats) {
       for (const [i, code] of replies) {
         if (submitted.has(i)) continue;
         await page.locator(`[data-autodm-reply="${i}"]`).fill(code);
         await page.locator(`[data-autodm-reply-submit="${i}"]`).click();
         submitted.add(i);
       }
-      if (submitted.size === SEATS) break;
+      if (submitted.size === seats) break;
       if (Date.now() - t1 > 60_000) throw new LinkFailed('the table CLI printed no reply codes within 60 s');
       await Bun.sleep(300);
     }
@@ -168,7 +169,7 @@ async function runOnce(opts: {
     if (dm.scenario !== id || !dm.endReason || !Array.isArray(dm.invariantFailures) || !Array.isArray(dm.errors)) missing.push('the Auto-DM report is missing or incomplete');
     if (dm.endReason === 'no_combatants') missing.push('nobody was in the fight');
     const seatSections = [...reviewText.matchAll(/- anomalies: \d+, errors: \d+/g)].length;
-    if (rev.exitCode !== 0 || seatSections < SEATS) missing.push(`the review covers ${seatSections} of ${SEATS} seats`);
+    if (rev.exitCode !== 0 || seatSections < seats) missing.push(`the review covers ${seatSections} of ${seats} seats`);
     if (missing.length) {
       row.ok = false;
       row.note = [row.note, ...missing].filter(Boolean).join('; ');

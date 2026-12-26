@@ -17,6 +17,7 @@ interface SelectedTokenBarProps {
   onSetTokenPortrait?: (combatantId: string, dataUrl: string | undefined) => void;
   onSetTokenVision?: (combatantId: string, feet: number) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
+  onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
   onTriggerReadyAction?: (combatantId: string) => void;
@@ -35,6 +36,7 @@ export function SelectedTokenBar({
   onSetTokenPortrait,
   onSetTokenVision,
   onSetTokenElevation,
+  onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
   onTriggerReadyAction,
@@ -229,6 +231,16 @@ export function SelectedTokenBar({
                 }
               />
             </label>
+          )}
+          {onFallToken && (selectedToken.elevationFeet ?? 0) > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onFallToken(selectedToken.id)}
+              title={`Drop ${selectedToken.name} from ${selectedToken.elevationFeet} ft (roll 1d6/10 ft bludgeoning, max 20d6, land Prone)`}
+            >
+              Fall
+            </button>
           )}
           <label className="forge-row">
             <span className="muted-label">Vision (ft)</span>

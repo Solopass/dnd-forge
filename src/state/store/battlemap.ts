@@ -1,9 +1,9 @@
 import { useCallback, useEffect } from 'react';
 import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { computeMoveCostFeet } from '../../engine/vtt-aoe';
+import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
-import { detectOpportunityAttacks, hasSentinelTrait } from '../../engine/opportunity-attack';
+import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
 
@@ -29,7 +29,12 @@ export function useBattlemapActions(core: StoreCore) {
   } = core;
 
   const moveCombatantToken = useCallback(
-    (combatantId: string, x: number, y: number, opts?: { releaseGrapples?: boolean }) => {
+    (
+      combatantId: string,
+      x: number,
+      y: number,
+      opts?: { releaseGrapples?: boolean; path?: ReadonlyArray<{ x: number; y: number }> }
+    ) => {
       const session = liveSessionRef.current;
       const role = session?.getState().role ?? liveStatus.role;
       if (role === 'player') {
@@ -52,32 +57,39 @@ export function useBattlemapActions(core: StoreCore) {
             x,
             y,
             ...(opts?.releaseGrapples ? { releaseGrapples: true } : {}),
+            ...(opts?.path && opts.path.length >= 2 ? { path: opts.path.slice(0, 20) } : {}),
           });
         }
       }
       const currentEnc = encounterRef.current ?? encounter;
       const mover = currentEnc.combatants.find((c) => c.id === combatantId);
       const gridFeet = currentEnc.map?.gridFeet ?? 5;
+      const pathPoints =
+        mover && mover.x !== undefined && mover.y !== undefined
+          ? resolveMovePath({ x: mover.x, y: mover.y }, { x, y }, opts?.path)
+          : [];
       const moveCost =
-        mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
-          ? computeMoveCostFeet(
-              { x: mover.x, y: mover.y },
-              { x, y },
-              currentEnc.map?.terrainCells ?? [],
-              gridFeet,
-              mover.elevationFeet ?? 0
+        mover && pathPoints.length >= 2
+          ? pathPoints.slice(0, -1).reduce(
+              (acc, from, idx) => {
+                const leg = computeMoveCostFeet(
+                  from,
+                  pathPoints[idx + 1]!,
+                  currentEnc.map?.terrainCells ?? [],
+                  gridFeet,
+                  mover.elevationFeet ?? 0
+                );
+                return {
+                  costFeet: acc.costFeet + leg.costFeet,
+                  difficultSquares: acc.difficultSquares + leg.difficultSquares,
+                };
+              },
+              { costFeet: 0, difficultSquares: 0 }
             )
           : { costFeet: 0, difficultSquares: 0 };
-      const oaTriggers =
-        mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
-          ? detectOpportunityAttacks(
-              mover,
-              { x: mover.x, y: mover.y },
-              { x, y },
-              currentEnc.combatants,
-              gridFeet
-            )
-          : [];
+      const oaTriggers = mover
+        ? collectPathOaTriggers(mover, pathPoints, currentEnc.combatants, gridFeet)
+        : [];
       const dx = mover && mover.x !== undefined ? x - mover.x : 0;
       const dy = mover && mover.y !== undefined ? y - mover.y : 0;
       const shouldReleaseFirst = Boolean(opts?.releaseGrapples);

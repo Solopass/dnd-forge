@@ -3,6 +3,8 @@
 // browser contexts (own storage) linked over a scripted WebRTC handshake: a hidden foe must never reach the player's page, console or
 // database, the breakdown line goes to the DM only, and a closed tab can rejoin. Codes never appear in logs.
 import { afterAll, beforeAll, expect } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import type { Page } from 'playwright-core';
 import { check, closeSession, linkSessions, openApp, openSession, setRole, useSession, waitForStartup, type Session } from '../lib/app';
 import { clickToken, dragToken, mapSvg, openBattlemap, tokenCell, tokenTitle } from '../lib/battlemap';
@@ -402,6 +404,79 @@ check('webrtc: closing the player\'s tab marks the seat lost; a rejoin invite br
   expect(await dlg2.locator('ul[aria-label="Players"]').innerText()).toContain('token: Test Paladin');
   await closeDialogs(a);
   await closeDialogs(b);
+});
+
+check('webrtc: human browser player clicks End turn alongside a live AI seat (table-cli)', async () => {
+  const cliDir = resolve(import.meta.dir, '../../table-cli');
+  const brennaPath = join(cliDir, 'examples/characters/brenna-fighter.json');
+  const brenna = JSON.parse(readFileSync(brennaPath, 'utf8')) as Record<string, unknown>;
+  await setRole(a, 'player');
+  await importCharacter(a, brenna);
+  await setRole(a, 'dm');
+  await a.getByRole('button', { name: '+ Party' }).click();
+
+  const hostDlg = await openLiveTable(a, 'Remote WebRTC (No Server)');
+  await hostDlg.getByRole('button', { name: 'Invite a player' }).click();
+  const inviteBox = hostDlg.locator('textarea[aria-label^="Invite code for"]').last();
+  await inviteBox.waitFor({ state: 'visible', timeout: 20_000 });
+  for (let i = 0; i < 100 && (await inviteBox.inputValue()).length <= 20; i++) await a.waitForTimeout(150);
+  const inviteCode = await inviteBox.inputValue();
+
+  const child = Bun.spawn(
+    [
+      'bun', 'run', 'src/cli.ts', 'join', inviteCode,
+      '--character', brennaPath,
+      '--name', 'Brenna AI',
+      '--fake-llm', '--no-stun',
+      '--run', 'e2e-human-plus-ai',
+    ],
+    { cwd: cliDir, stdout: 'pipe', stderr: 'pipe' }
+  );
+  try {
+    let replyCode = '';
+    const dec = new TextDecoder();
+    let buf = '';
+    const reader = (child.stdout as ReadableStream<Uint8Array>).getReader();
+    const deadline = Date.now() + 45_000;
+    while (!replyCode && Date.now() < deadline) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const m = /DFA[12]:[A-Za-z0-9_\-+/=.]+/.exec(buf);
+      if (m) replyCode = m[0];
+    }
+    reader.releaseLock();
+    expect(replyCode.length).toBeGreaterThan(20);
+
+    await hostDlg.getByLabel("Paste a player's reply").fill(replyCode);
+    await hostDlg.getByRole('button', { name: 'Link player' }).click().catch(() => undefined);
+    await waitForPeers(a, 2, 60_000);
+
+    const dlg = await openLiveTable(a, 'Remote WebRTC (No Server)');
+    const playersText = await dlg.locator('ul[aria-label="Players"]').innerText();
+    expect(playersText).toContain('Test Paladin');
+    expect(playersText).toContain('Brenna AI');
+    await dlg.getByLabel('AI mode for Brenna AI').selectOption('auto');
+    await closeDialogs(a);
+    await closeDialogs(b);
+
+    // Ensure combat is started and both Test Paladin (human) and Brenna AI take turns
+    const startBtn = a.locator('.combat-drawer').getByRole('button', { name: 'Start combat' });
+    if (await startBtn.isVisible().catch(() => false)) await startBtn.click();
+
+    await advanceTurnTo(a, 'Test Paladin');
+    const endTurn = b.getByRole('button', { name: 'End turn' }).first();
+    await endTurn.waitFor({ state: 'visible', timeout: 10_000 });
+    await endTurn.click();
+    await seeText(a, 'Test Paladin ended their turn.', 10_000);
+
+    await advanceTurnTo(a, 'Brenna Ashford');
+    await seeText(a, /Brenna Ashford ended their turn\./, 25_000);
+  } finally {
+    child.kill();
+    await closeDialogs(a);
+    await closeDialogs(b);
+  }
 });
 
 afterAll(async () => {

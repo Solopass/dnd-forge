@@ -188,7 +188,7 @@ export function measureGridDistanceFeet(
 
 /**
  * Computes movement cost in feet from `from` to `to` along a Chebyshev grid path,
- * charging 2× `gridFeet` for every entered cell whose terrain kind is `'difficult'`.
+ * charging 2× `gridFeet` for every entered cell whose terrain kind is `'difficult'` or `'water'`.
  */
 export function computeMoveCostFeet(
   from: { x: number; y: number },
@@ -204,7 +204,9 @@ export function computeMoveCostFeet(
   const difficultSet = ignoreDifficult
     ? new Set<string>()
     : new Set(
-        terrainCells.filter((cell) => cell.kind === 'difficult').map((cell) => `${cell.x},${cell.y}`)
+        terrainCells
+          .filter((cell) => cell.kind === 'difficult' || cell.kind === 'water')
+          .map((cell) => `${cell.x},${cell.y}`)
       );
   let cx = from.x;
   let cy = from.y;
@@ -342,18 +344,43 @@ export interface DragMovementInfo {
   oaThreats: string[];
 }
 
-export function computeDragMovementAndOa(
+export interface GridPoint {
+  x: number;
+  y: number;
+}
+
+/**
+ * Normalizes a movement path so its first point always matches `start` and its
+ * last point always matches `end`. Falls back to `[start, end]` when no
+ * multi-point path is provided (or `[]` when `start` equals `end`).
+ */
+export function resolveMovePath(
+  start: GridPoint,
+  end: GridPoint,
+  rawPath?: readonly GridPoint[]
+): GridPoint[] {
+  if (rawPath && rawPath.length >= 2) {
+    const anchored = [...rawPath];
+    if (anchored[0]!.x !== start.x || anchored[0]!.y !== start.y) anchored.unshift(start);
+    const last = anchored[anchored.length - 1]!;
+    if (last.x !== end.x || last.y !== end.y) anchored.push(end);
+    return anchored;
+  }
+  return start.x !== end.x || start.y !== end.y ? [start, end] : [];
+}
+
+/**
+ * Computes cumulative movement cost, speed budget, and opportunity attack threats
+ * along a multi-leg path of grid points (origin -> waypoint(s) -> destination).
+ */
+export function computePathMovementAndOa(
   node: CombatantNode,
-  fromX: number,
-  fromY: number,
-  toX: number,
-  toY: number,
+  points: readonly GridPoint[],
   encounter: CombatEncounterState,
   baseSpeedFeet?: number
 ): DragMovementInfo {
   const gridFeet = encounter.map?.gridFeet ?? 5;
   const maxSpeedFeet = (baseSpeedFeet ?? node.speedFeet ?? 30) * (node.dashed ? 2 : 1);
-  const steps = Math.max(Math.abs(toX - fromX), Math.abs(toY - fromY));
   const ignoreDifficult = (node.elevationFeet ?? 0) > 0;
   const difficultSet = ignoreDifficult
     ? new Set<string>()
@@ -364,29 +391,32 @@ export function computeDragMovementAndOa(
       );
 
   let moveCostFeet = 0;
-  for (let i = 1; i <= steps; i++) {
-    const cx = Math.round(fromX + ((toX - fromX) * i) / steps);
-    const cy = Math.round(fromY + ((toY - fromY) * i) / steps);
-    moveCostFeet += difficultSet.has(`${cx},${cy}`) ? gridFeet * 2 : gridFeet;
-  }
-
+  const oaThreatSet = new Set<string>();
   const isAlly = node.kind === 'pc' || node.kind === 'summon';
-  const oaThreats: string[] = [];
-  for (const other of encounter.combatants) {
-    if (other.id === node.id || other.hidden || other.hp.current <= 0) continue;
+  const eligibleReactors = encounter.combatants.filter((other) => {
+    if (other.id === node.id || other.hidden || other.hp.current <= 0) return false;
     const otherIsAlly = other.kind === 'pc' || other.kind === 'summon';
-    if (isAlly === otherIsAlly) continue;
-    if (
-      other.conditions.some((c) =>
-        /incapacitated|stunned|paralyzed|unconscious|petrified/i.test(c)
-      )
-    ) {
-      continue;
+    if (isAlly === otherIsAlly) return false;
+    return !other.conditions.some((c) =>
+      /incapacitated|stunned|paralyzed|unconscious|petrified/i.test(c)
+    );
+  });
+
+  for (let p = 0; p + 1 < points.length; p++) {
+    const from = points[p]!;
+    const to = points[p + 1]!;
+    const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
+    for (let i = 1; i <= steps; i++) {
+      const cx = Math.round(from.x + ((to.x - from.x) * i) / steps);
+      const cy = Math.round(from.y + ((to.y - from.y) * i) / steps);
+      moveCostFeet += difficultSet.has(`${cx},${cy}`) ? gridFeet * 2 : gridFeet;
     }
-    const startDist = measureGridDistanceFeet({ ...node, x: fromX, y: fromY }, other, gridFeet);
-    const endDist = measureGridDistanceFeet({ ...node, x: toX, y: toY }, other, gridFeet);
-    if (startDist <= 5 && endDist > 5) {
-      oaThreats.push(other.name);
+    for (const other of eligibleReactors) {
+      const startDist = measureGridDistanceFeet({ ...node, x: from.x, y: from.y }, other, gridFeet);
+      const endDist = measureGridDistanceFeet({ ...node, x: to.x, y: to.y }, other, gridFeet);
+      if (startDist <= 5 && endDist > 5) {
+        oaThreatSet.add(other.name);
+      }
     }
   }
 
@@ -399,8 +429,28 @@ export function computeDragMovementAndOa(
     totalMoveFeet,
     maxSpeedFeet,
     overBudget: totalMoveFeet > maxSpeedFeet,
-    oaThreats,
+    oaThreats: Array.from(oaThreatSet),
   };
+}
+
+export function computeDragMovementAndOa(
+  node: CombatantNode,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  encounter: CombatEncounterState,
+  baseSpeedFeet?: number
+): DragMovementInfo {
+  return computePathMovementAndOa(
+    node,
+    [
+      { x: fromX, y: fromY },
+      { x: toX, y: toY },
+    ],
+    encounter,
+    baseSpeedFeet
+  );
 }
 
 /** Characters, their companions and NPCs on one side, monsters on the other. */

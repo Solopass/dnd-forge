@@ -38,8 +38,10 @@ What worked as planned:
 9. **(Fixed) Melee without moving first.** *Fixed:* when the character has a melee attack (reach 10 ft or less), the creature list gets a last column for each foe: `in reach`, `move to X,Y (N ft)` (the cheapest free cell within reach that the speed allows), `only with Dash: move to X,Y (N ft)` or `too far this turn` (`approachesToFoes` in `movement.ts`, about 25 characters a foe). Original finding: The AI sometimes swings a longsword at a target 10 ft away instead of moving first, which happened twice in dark-dungeon and spells-and-saves. The retry always fixed it. *Fix (prompt):* in the turn view, show "reach after moving" for each foe (whether it is reachable this turn with a move), so the model sees "move then attack" directly.
 
 ## Not covered yet
-- **Covered by tests (not yet run against a live local LLM):** `concentration-trio` (`src/engine/auto-dm-scenarios.ts`) adds a 3rd seat (`tools/table-cli/examples/characters/tamsin-cleric.json`, Cleric 3 with concentration spell `Bless`), runs 3 seats with `['auto', 'approve', 'auto']`, and raises `maxRounds` to 20. Exercised in `tools/table-cli/test/playtest.test.ts` (including an approved `ai_proposal`) and `src/state/__tests__/auto-dm-store.test.ts`.
-- **Still open:** a human browser player clicking End turn by hand alongside AI seats at the same table, and running `concentration-trio` end-to-end against a real LLM (`sol-fast`).
+- **Verified (2026-12-26):**
+  - `concentration-trio` (`src/engine/auto-dm-scenarios.ts`, 3 seats `['auto', 'approve', 'auto']`) ran end-to-end against live `sol-fast` via `bun run e2e playtests --scenario concentration-trio --real`: **PASS** (`monsters_down`, 4 rounds, 0 broken rules, 0 timeouts, 0 errors, 0 dodge fallbacks, 0 anomalies, 99 s). `tools/e2e/playtests.ts` now reads each scenario's `seats` count instead of hardcoding `2`.
+  - Human browser player clicking `End turn` alongside a live `table-cli` AI seat (`--fake-llm`) over WebRTC is now covered and passing in `tools/e2e/specs/live-table.spec.ts` (`webrtc: human browser player clicks End turn alongside a live AI seat (table-cli)`).
+- **Still open (needs external hardware/files):** real D&D Beyond PDF import (`docs/UI_AUDIT.md` C7, needs a real exported DDB PDF) and two-laptop Live Table check (needs two physical machines).
 
 ## Round 1 rerun (2026-12-03, after the first fixes)
 

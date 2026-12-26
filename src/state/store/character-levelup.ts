@@ -247,11 +247,11 @@ export function useCharacterLevelUp(core: StoreCore) {
       };
 
       const curChar = rawCharRef.current ?? rawChar;
+      const built = buildNext(curChar);
       // worked out on the sheet as it is now, with the automatic pools in line, so new slots and class resources show
-      const summary = summarizeLevelUp(withSyncedPools(curChar, core.packs), withSyncedPools(buildNext(curChar), core.packs));
+      const summary = summarizeLevelUp(withSyncedPools(curChar, core.packs), withSyncedPools(built, core.packs));
       persistCharacter(buildNext);
 
-      const built = buildNext(curChar);
       const nextMax = built.hp.max;
       const nextCurrent = built.hp.current;
       persistEncounter((prev) => ({

@@ -30,7 +30,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          vendor: ['react', 'react-dom', 'dexie'],
+          vendor: ['react', 'react-dom', 'react-dom/client', 'dexie'],
           rulesEngine: [
             // srd-packs and classes need each other's shared modules: in two chunks they import each other in a loop
             './src/engine/srd-packs.ts',
@@ -42,6 +42,14 @@ export default defineConfig({
           ],
           spellClasses: ['./src/engine/srd-spell-class-lookup.ts', './src/engine/srd-spell-classes.ts'],
           dmHub: ['./src/engine/dm-tools.ts'],
+          importers: [
+            './src/engine/import-pipeline.ts',
+            './src/engine/import-normalize.ts',
+            './src/engine/ddb-pdf-importer.ts',
+            './src/engine/five-tools-adapter.ts',
+            './src/engine/pack-manifest.ts',
+            './src/engine/campaign-repo-sync.ts',
+          ],
         },
       },
     },

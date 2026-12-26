@@ -20,8 +20,8 @@ import { Tracer, createFileSink, defaultRunId, runDirFor, safeName } from './tra
 import type { Rng } from '../../../src/engine/dice';
 import { createSeededRng } from '../../../src/engine/encounter-math';
 
-/** The synthetic example characters, one per seat (a fighter, then a wizard). */
-export const EXAMPLE_CHARACTER_FILES = ['brenna-fighter.json', 'pip-wizard.json'] as const;
+/** The synthetic example characters, one per seat (a fighter, a wizard, then a cleric with concentration). */
+export const EXAMPLE_CHARACTER_FILES = ['brenna-fighter.json', 'pip-wizard.json', 'tamsin-cleric.json'] as const;
 
 export function exampleCharacters(count: number): RawCharacterState[] {
   if (!Number.isInteger(count) || count < 1 || count > EXAMPLE_CHARACTER_FILES.length) {

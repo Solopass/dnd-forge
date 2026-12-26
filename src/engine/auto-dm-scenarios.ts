@@ -105,7 +105,25 @@ const lastStand: Scenario = {
   end: { minRounds: 0, maxRounds: 30 },
 };
 
-export const AUTO_DM_SCENARIOS: readonly Scenario[] = [skirmish, spellsAndSaves, darkDungeon, tableTools, lastStand];
+const concentrationTrio: Scenario = {
+  id: 'concentration-trio',
+  title: 'Concentration trio',
+  description: '3 seats (auto, approve, auto) against a longer mixed fight to cover concentration spells, approve-mode turns, and 3+ seat play.',
+  seed: 1606,
+  seats: 3,
+  seatModes: ['auto', 'approve', 'auto'],
+  autoApproveMs: 1500,
+  map: open(20, 12),
+  seatLights: [],
+  monsters: [
+    { key: 'goblins', name: 'Goblin', count: 2, at: { x: 9, y: 2 } },
+    { key: 'wolves', name: 'Wolf', count: 2, at: { x: 10, y: 5 } },
+  ],
+  beats: [],
+  end: { minRounds: 0, maxRounds: 20 },
+};
+
+export const AUTO_DM_SCENARIOS: readonly Scenario[] = [skirmish, spellsAndSaves, darkDungeon, tableTools, lastStand, concentrationTrio];
 
 export function findScenario(id: string): Scenario | undefined {
   return AUTO_DM_SCENARIOS.find((s) => s.id === id);

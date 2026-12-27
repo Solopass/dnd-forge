@@ -2,6 +2,8 @@ import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
 import {
   canBreatheUnderwater,
   computeMountFallSaveDc,
+  evaluateSqueezing,
+  hasCombatantSwimSpeed,
   isMountAtFallRisk,
   isTokenAtFallRisk,
   isTokenInWater,
@@ -360,13 +362,17 @@ export function BattlemapDragReadout({
   ];
   let totalCostFeet = 0;
   let totalDifficultSquares = 0;
+  const hasSwimSpeed = hasCombatantSwimSpeed(mover, encounter.activeEffects);
+  const squeezing = evaluateSqueezing(mover).active;
   for (let i = 0; i + 1 < pathPoints.length; i++) {
     const leg = computeMoveCostFeet(
       pathPoints[i]!,
       pathPoints[i + 1]!,
       encounter.map?.terrainCells ?? [],
       gridFeet,
-      mover.elevationFeet ?? 0
+      mover.elevationFeet ?? 0,
+      hasSwimSpeed,
+      squeezing
     );
     totalCostFeet += leg.costFeet;
     totalDifficultSquares += leg.difficultSquares;
@@ -392,7 +398,15 @@ export function BattlemapDragReadout({
   const projectedTotal = usedSoFar + totalCostFeet;
   const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
   const overBudget = projectedTotal > budget;
-  const hasWarning = overBudget || oaNames.length > 0;
+  const carriedRiders = encounter.combatants.filter((c) => c.mountedOnId === mover.id);
+  const soloMount = mover.mountedOnId
+    ? encounter.combatants.find((c) => c.id === mover.mountedOnId)
+    : undefined;
+  const willAutoDismount = Boolean(
+    mover.mountedOnId &&
+      (!soloMount || soloMount.x !== dragPreview.x || soloMount.y !== dragPreview.y)
+  );
+  const hasWarning = overBudget || oaNames.length > 0 || willAutoDismount;
   return (
     <div className="subpanel forge-row-between wrap gap-2" role="status">
       <span className={`badge${hasWarning ? ' badge-warn' : ''}`}>
@@ -405,6 +419,8 @@ export function BattlemapDragReadout({
         {isDragging ? ' [dragging]' : ''}
         {totalDifficultSquares > 0 ? ` [${totalDifficultSquares} difficult]` : ''}
         {overBudget ? ' — exceeds speed' : ''}
+        {carriedRiders.length > 0 ? ` • Carrying ${carriedRiders.map((r) => r.name).join(', ')}` : ''}
+        {willAutoDismount ? ' • Solo drag will dismount' : ''}
         {oaNames.length > 0 ? ` • OA: ${oaNames.join(', ')}` : ''}
       </span>
       <span className="muted-label text-xs">

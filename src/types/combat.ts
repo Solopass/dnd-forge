@@ -84,6 +84,10 @@ export interface CombatantNode {
   grappledById?: string;
   /** Optional ID of the mount combatant this token is currently riding. */
   mountedOnId?: string;
+  /** Controlled mounts share their rider's initiative (Dash/Disengage/Dodge only); independent mounts act on their own turn. */
+  mountControl?: 'controlled' | 'independent';
+  /** Optional long-term holding-breath countdown in rounds (10 * hold minutes). */
+  breathRoundsRemaining?: number;
   /** Remaining suffocation/choking rounds when holding breath underwater. */
   chokeRoundsRemaining?: number;
   /** Helped by an ally: the next attack against this target has advantage. */

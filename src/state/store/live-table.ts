@@ -36,8 +36,9 @@ export function applyRemoteTokenMount(
       ...prev,
       combatants: prev.combatants.map((c) => {
         if (c.id !== msg.combatantId) return c;
-        const { mountedOnId: _old, ...rest } = c;
+        const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
         void _old;
+        void _oldCtrl;
         return rest;
       }),
     };

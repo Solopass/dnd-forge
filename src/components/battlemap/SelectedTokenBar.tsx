@@ -1,7 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import { formatTokenTacticalBadges, type ManeuverKind } from '../../engine/combat-maneuvers';
-import { computeBreathLimits, computeDismountCostFeet, evaluateSqueezing, isTokenInWater } from '../../engine/environment-rules';
+import {
+  computeBreathLimits,
+  computeDismountCostFeet,
+  computeJumpDistances,
+  evaluateSqueezing,
+  isTokenInWater,
+} from '../../engine/environment-rules';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
 import type { CombatantNode, TerrainCell } from '../../types/combat';
 
@@ -10,6 +16,7 @@ interface SelectedTokenBarProps {
   combatants?: readonly CombatantNode[];
   terrainCells?: readonly TerrainCell[];
   pcConMods?: Readonly<Record<string, number>>;
+  pcStrScores?: Readonly<Record<string, number>>;
   tokenLightSelect: ReactNode;
   tokenDarkvisionField: ReactNode;
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
@@ -21,6 +28,7 @@ interface SelectedTokenBarProps {
   onSetTokenVision?: (combatantId: string, feet: number) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
   onSetTokenMount?: (combatantId: string, mountId: string | undefined) => void;
+  onSetTokenMountControl?: (combatantId: string, control: 'controlled' | 'independent') => void;
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
@@ -32,6 +40,7 @@ export function SelectedTokenBar({
   combatants = [],
   terrainCells = [],
   pcConMods,
+  pcStrScores,
   tokenLightSelect,
   tokenDarkvisionField,
   onAdjustTokenHp,
@@ -43,6 +52,7 @@ export function SelectedTokenBar({
   onSetTokenVision,
   onSetTokenElevation,
   onSetTokenMount,
+  onSetTokenMountControl,
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
@@ -69,6 +79,11 @@ export function SelectedTokenBar({
   const breathConMod = pcConMod ?? (monsterConScore !== undefined ? Math.floor((monsterConScore - 10) / 2) : 0);
   const breathLimits = computeBreathLimits(breathConMod);
   const conModLabel = breathConMod >= 0 ? `+${breathConMod}` : String(breathConMod);
+  const strScore =
+    selectedToken.kind === 'pc'
+      ? pcStrScores?.[selectedToken.characterId ?? selectedToken.id]
+      : selectedToken.monsterMeta?.abilities?.str;
+  const jumpDist = strScore !== undefined ? computeJumpDistances(strScore, true) : null;
   const dismountFeet = computeDismountCostFeet(selectedToken.speedFeet ?? 30);
 
   return (
@@ -88,6 +103,33 @@ export function SelectedTokenBar({
             title={`Mounted on ${mountedOn.name}. Mounting or dismounting costs ${dismountFeet} ft (half speed).`}
           >
             Mounted: {mountedOn.name}
+          </span>
+        )}
+        {onSetTokenMountControl && mountedOn && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              onSetTokenMountControl(
+                selectedToken.id,
+                selectedToken.mountControl === 'controlled' ? 'independent' : 'controlled'
+              )
+            }
+            title={
+              selectedToken.mountControl === 'controlled'
+                ? `Controlled mount (shares ${selectedToken.name}'s initiative; Dash/Disengage/Dodge only). Click to switch to Independent.`
+                : `Independent mount (keeps its own turn). Click to switch to Controlled and sync initiative.`
+            }
+          >
+            {selectedToken.mountControl === 'controlled' ? 'Controlled' : 'Independent'}
+          </button>
+        )}
+        {jumpDist && (
+          <span
+            className="badge"
+            title={`Running jump (STR ${strScore}): Long ${jumpDist.longJumpFeet} ft, High ${jumpDist.highJumpFeet} ft (halved from standing).`}
+          >
+            Jump {jumpDist.longJumpFeet}/{jumpDist.highJumpFeet} ft
           </span>
         )}
         {(() => {

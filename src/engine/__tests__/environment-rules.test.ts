@@ -3,11 +3,13 @@ import {
   canBreatheUnderwater,
   computeBreathLimits,
   computeDismountCostFeet,
+  computeHoldBreathRounds,
   computeJumpDistances,
   computeMountFallSaveDc,
   computeMoveWithRiders,
   evaluateSqueezing,
   evaluateUnderwaterAttack,
+  hasCombatantSwimSpeed,
   isExemptUnderwaterRangedWeapon,
   isMountAtFallRisk,
   isTokenAtFallRisk,
@@ -201,5 +203,28 @@ describe('environment-rules', () => {
     expect(canBreatheUnderwater({ conditions: [], monsterMeta: meta(['Water Breathing']) })).toBe(true);
     expect(canBreatheUnderwater({ conditions: ['Water Breathing'] })).toBe(true);
     expect(canBreatheUnderwater({ conditions: ['Prone'], monsterMeta: meta(['Pack Tactics']) })).toBe(false);
+  });
+
+  it('computes hold-breath rounds and detects swim speed from speeds, conditions, or active effects', () => {
+    expect(computeHoldBreathRounds(2)).toBe(30);
+    expect(computeHoldBreathRounds(-2)).toBe(5);
+
+    expect(
+      hasCombatantSwimSpeed({ id: 'a', conditions: [], monsterMeta: { ac: 11, hp: 11, dexModifier: 1, speeds: '10 ft., swim 40 ft.' } })
+    ).toBe(true);
+    expect(hasCombatantSwimSpeed({ id: 'b', conditions: ['Swim Speed'] })).toBe(true);
+    expect(
+      hasCombatantSwimSpeed(
+        { id: 'c', conditions: [] },
+        [{ name: 'Water Walk', targetCombatantId: 'c' }]
+      )
+    ).toBe(true);
+    expect(
+      hasCombatantSwimSpeed(
+        { id: 'd', conditions: [] },
+        [{ name: 'Water Walk', targetCombatantId: 'other' }]
+      )
+    ).toBe(false);
+    expect(hasCombatantSwimSpeed({ id: 'e', conditions: [] })).toBe(false);
   });
 });

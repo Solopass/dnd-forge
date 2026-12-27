@@ -287,6 +287,7 @@ describe('useSheetStore characterization', () => {
         "setCombatantInitiative",
         "setCombatantLight",
         "setCombatantMount",
+        "setCombatantMountControl",
         "setCombatantPortrait",
         "setCombatantSize",
         "setCombatantVision",

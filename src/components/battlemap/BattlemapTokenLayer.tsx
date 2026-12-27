@@ -313,10 +313,18 @@ export function BattlemapTokenLayer({
                   fill: '#7c3aed',
                 });
               }
+              if ((node.elevationFeet ?? 0) > 0) {
+                badges.push({
+                  key: 'elev',
+                  label: `E:${node.elevationFeet}`,
+                  title: `Elevated ${node.elevationFeet} ft above the grid`,
+                  fill: '#475569',
+                });
+              }
               if (badges.length === 0) return null;
               let cursorX = cx - r;
               return badges.map((b) => {
-                const width = b.label.length > 1 ? 15 : 11;
+                const width = b.label.length >= 4 ? 21 : b.label.length > 1 ? 15 : 11;
                 const bx = cursorX + width / 2 - 4;
                 cursorX += width + 2;
                 const by = cy - r + 1;

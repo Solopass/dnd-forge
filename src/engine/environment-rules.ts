@@ -197,6 +197,25 @@ export function canBreatheUnderwater(
   );
 }
 
+/** Holding-breath duration in combat rounds (6 seconds per round, 10 rounds per minute). */
+export function computeHoldBreathRounds(constitutionModifier: number): number {
+  return Math.max(5, Math.round(computeBreathLimits(constitutionModifier).holdMinutes * 10));
+}
+
+/** True when a combatant has a swim speed from its stat block, condition, or an active effect. */
+export function hasCombatantSwimSpeed(
+  node: Pick<CombatantNode, 'id' | 'conditions' | 'monsterMeta'>,
+  activeEffects: readonly Pick<ActiveEffect, 'name' | 'targetCombatantId'>[] = []
+): boolean {
+  if (/\bswim\b/i.test(node.monsterMeta?.speeds ?? '')) return true;
+  if (node.conditions.some((c) => /\bswim(ming)?\s+speed\b/i.test(c))) return true;
+  return activeEffects.some(
+    (e) =>
+      e.targetCombatantId === node.id &&
+      /\b(swim(ming)?\s+speed|water\s+walk)\b/i.test(e.name)
+  );
+}
+
 /** Steps a token's breath/choking round countdown while submerged; clears when out of water. */
 export function stepBreathCounter(
   currentRounds: number | undefined,

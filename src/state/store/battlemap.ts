@@ -3,7 +3,14 @@ import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketch
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
-import { computeMoveWithRiders, evaluateSqueezing } from '../../engine/environment-rules';
+import {
+  computeBreathLimits,
+  computeMoveWithRiders,
+  evaluateSqueezing,
+  hasCombatantSwimSpeed,
+  isTokenInWater,
+  canBreatheUnderwater,
+} from '../../engine/environment-rules';
 import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
@@ -72,7 +79,7 @@ export function useBattlemapActions(core: StoreCore) {
       const moveCost =
         mover && pathPoints.length >= 2
           ? (() => {
-              const hasSwimSpeed = /\bswim\b/i.test(mover.monsterMeta?.speeds ?? '');
+              const hasSwimSpeed = hasCombatantSwimSpeed(mover, currentEnc.activeEffects);
               const squeezing = evaluateSqueezing(mover).active;
               return pathPoints.slice(0, -1).reduce(
                 (acc, from, idx) => {
@@ -122,8 +129,9 @@ export function useBattlemapActions(core: StoreCore) {
           if (c.id !== combatantId) return c;
           const nextCost = moveCost.costFeet > 0 ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet } : {};
           if (autoDismounted && c.mountedOnId) {
-            const { mountedOnId: _old, ...rest } = c;
+            const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
             void _old;
+            void _oldCtrl;
             return { ...rest, ...nextCost };
           }
           return moveCost.costFeet > 0 ? { ...c, ...nextCost } : c;
@@ -167,6 +175,28 @@ export function useBattlemapActions(core: StoreCore) {
             combatantId,
           });
         }
+      }
+      if (
+        mover &&
+        mover.chokeRoundsRemaining === undefined &&
+        mover.breathRoundsRemaining === undefined &&
+        !canBreatheUnderwater(mover) &&
+        !isTokenInWater(mover, currentEnc.map?.terrainCells) &&
+        isTokenInWater({ ...mover, x, y }, currentEnc.map?.terrainCells)
+      ) {
+        const sheet =
+          mover.kind !== 'pc'
+            ? undefined
+            : (mover.characterId ?? mover.id) === rawChar.id
+              ? rawChar
+              : core.characterList.find((ch) => ch.id === (mover.characterId ?? mover.id));
+        const conScore = sheet?.baseAbilities?.con ?? mover.monsterMeta?.abilities?.con;
+        const conMod = conScore !== undefined ? Math.floor((conScore - 10) / 2) : 0;
+        const limits = computeBreathLimits(conMod);
+        appendLog(
+          `${mover.name} entered water (breath limit: ${limits.holdMinutes} min hold / ${limits.chokeRounds} choking round${limits.chokeRounds === 1 ? '' : 's'}).`,
+          'info'
+        );
       }
       if (releasedFirstPreview && releasedFirstPreview.releasedNames.length > 0 && mover) {
         appendLog(`${mover.name} released ${releasedFirstPreview.releasedNames.join(', ')} before moving (full speed).`, 'info');

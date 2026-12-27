@@ -2,7 +2,7 @@
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CombatEncounterState } from '../../types/combat';
-import { BattlemapPrompts } from '../battlemap/BattlemapPrompts';
+import { BattlemapDragReadout, BattlemapPrompts } from '../battlemap/BattlemapPrompts';
 
 afterEach(cleanup);
 
@@ -216,5 +216,128 @@ describe('BattlemapPrompts fall-risk strip', () => {
     expect(screen.queryByRole('button', { name: /Lurker/ })).toBeNull();
     fireEvent.click(btn);
     expect(onAdjustTokenHp).toHaveBeenCalledWith('choke-1', -16);
+  });
+});
+
+describe('BattlemapDragReadout movement cost parity', () => {
+  it('applies squeezing extra cost and ignores water difficult terrain for swim speeds', () => {
+    const enc: CombatEncounterState = {
+      ...makeEncounter([
+        {
+          id: 'sq-1',
+          name: 'Knight',
+          kind: 'pc',
+          x: 0,
+          y: 0,
+          hp: { current: 20, max: 20, temp: 0 },
+          ac: 18,
+          initiative: 10,
+          dexModifier: 0,
+          speedFeet: 30,
+          conditions: ['Squeezing'],
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+        {
+          id: 'sw-1',
+          name: 'Merfolk',
+          kind: 'monster',
+          x: 0,
+          y: 0,
+          hp: { current: 11, max: 11, temp: 0 },
+          ac: 11,
+          initiative: 9,
+          dexModifier: 1,
+          speedFeet: 40,
+          conditions: [],
+          monsterMeta: { ac: 11, hp: 11, dexModifier: 1, speeds: '10 ft., swim 40 ft.' },
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+      ]),
+      map: {
+        cols: 10,
+        rows: 10,
+        gridFeet: 5,
+        templates: [],
+        terrainCells: [{ x: 1, y: 0, kind: 'water' }],
+      },
+    };
+    const { rerender } = render(
+      <BattlemapDragReadout
+        encounter={enc}
+        dragPreview={{ id: 'sq-1', origX: 0, origY: 0, x: 2, y: 0 }}
+        gridFeet={5}
+        activeCharSpeedFeet={30}
+        releaseBeforeMoveId={null}
+      />
+    );
+    // 2 squares: 1 water (10+5=15) + 1 open (5+5=10) = 25 ft
+    expect(screen.getByRole('status').textContent).toContain('25 / 30 ft');
+
+    rerender(
+      <BattlemapDragReadout
+        encounter={enc}
+        dragPreview={{ id: 'sw-1', origX: 0, origY: 0, x: 2, y: 0 }}
+        gridFeet={5}
+        activeCharSpeedFeet={40}
+        releaseBeforeMoveId={null}
+      />
+    );
+    // Swim speed ignores water difficult terrain: 2 open squares = 10 ft
+    expect(screen.getByRole('status').textContent).toContain('10 / 40 ft');
+  });
+
+  it('shows Carrying names for mounts and Solo drag will dismount for mounted riders', () => {
+    const enc = makeEncounter([
+      {
+        id: 'mount-1',
+        name: 'Warhorse',
+        kind: 'monster',
+        x: 2,
+        y: 2,
+        hp: { current: 19, max: 19, temp: 0 },
+        ac: 11,
+        initiative: 12,
+        dexModifier: 1,
+        speedFeet: 60,
+        conditions: [],
+        turnEconomyUsed: { ...emptyEconomy },
+      },
+      {
+        id: 'rider-1',
+        name: 'Paladin',
+        kind: 'pc',
+        x: 2,
+        y: 2,
+        mountedOnId: 'mount-1',
+        hp: { current: 28, max: 28, temp: 0 },
+        ac: 18,
+        initiative: 12,
+        dexModifier: 0,
+        speedFeet: 30,
+        conditions: [],
+        turnEconomyUsed: { ...emptyEconomy },
+      },
+    ]);
+    const { rerender } = render(
+      <BattlemapDragReadout
+        encounter={enc}
+        dragPreview={{ id: 'mount-1', origX: 2, origY: 2, x: 4, y: 2 }}
+        gridFeet={5}
+        activeCharSpeedFeet={60}
+        releaseBeforeMoveId={null}
+      />
+    );
+    expect(screen.getByRole('status').textContent).toContain('Carrying Paladin');
+
+    rerender(
+      <BattlemapDragReadout
+        encounter={enc}
+        dragPreview={{ id: 'rider-1', origX: 2, origY: 2, x: 4, y: 2 }}
+        gridFeet={5}
+        activeCharSpeedFeet={30}
+        releaseBeforeMoveId={null}
+      />
+    );
+    expect(screen.getByRole('status').textContent).toContain('Solo drag will dismount');
   });
 });

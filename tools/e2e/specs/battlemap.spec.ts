@@ -219,3 +219,27 @@ check('DM: Dash doubles speed, Reset Move clears spent movement, and + Condition
   await seeText(page, /Speed: 60 ft/);
   await closeDialogs(page);
 });
+
+check('DM: mount a token, toggle Controlled/Independent, verify M badge, and dismount', async () => {
+  await setRole(page, 'dm');
+  if (!(await mapSvg(page).isVisible().catch(() => false))) await openBattlemap(page);
+  const pal = await tokenCell(page, 'Test Paladin');
+  const p = await cellPoint(page, pal!.col, pal!.row);
+  await page.mouse.click(p.x, p.y);
+  await page.waitForTimeout(200);
+
+  await page.getByLabel('Mount Test Paladin on another token').selectOption({ label: 'Armorer Artificer' });
+  await page.waitForTimeout(200);
+  await seeText(page, /Mounted: Armorer Artificer/);
+  expect(await mapSvg(page).locator('text').allTextContents()).toContain('M');
+
+  const ctrlBtn = page.getByRole('button', { name: 'Independent', exact: true });
+  await expect(ctrlBtn.isVisible()).resolves.toBe(true);
+  await ctrlBtn.click();
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('button', { name: 'Controlled', exact: true }).isVisible()).resolves.toBe(true);
+
+  await page.getByRole('button', { name: 'Dismount', exact: true }).click();
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('button', { name: 'Dismount', exact: true }).isVisible()).resolves.toBe(false);
+});

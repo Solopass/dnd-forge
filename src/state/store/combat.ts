@@ -526,18 +526,34 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const starterNeedsBreath = Boolean(starter && starterInWater && !canBreatheUnderwater(starter));
     const starterConScore = sheet?.baseAbilities?.con ?? starter?.monsterMeta?.abilities?.con;
     const starterConMod = starterConScore !== undefined ? Math.floor((starterConScore - 10) / 2) : 0;
-    const nextChoke = starter && next.initiativeRolled
-      ? stepBreathCounter(starter.chokeRoundsRemaining, starterConMod, starterNeedsBreath)
-      : starter?.chokeRoundsRemaining;
+    const nextBreath =
+      starter && next.initiativeRolled
+        ? !starterNeedsBreath
+          ? undefined
+          : starter.breathRoundsRemaining !== undefined && starter.breathRoundsRemaining > 0
+            ? starter.breathRoundsRemaining - 1
+            : starter.breathRoundsRemaining
+        : starter?.breathRoundsRemaining;
+    const nextChoke =
+      starter && next.initiativeRolled
+        ? nextBreath !== undefined && nextBreath > 0
+          ? starter.chokeRoundsRemaining
+          : stepBreathCounter(starter.chokeRoundsRemaining, starterConMod, starterNeedsBreath)
+        : starter?.chokeRoundsRemaining;
     const finalNext =
-      starter && nextChoke !== starter.chokeRoundsRemaining
+      starter && (nextChoke !== starter.chokeRoundsRemaining || nextBreath !== starter.breathRoundsRemaining)
         ? {
             ...next,
             combatants: next.combatants.map((c) => {
               if (c.id !== starter.id) return c;
-              const { chokeRoundsRemaining: _old, ...rest } = c;
-              void _old;
-              return nextChoke !== undefined ? { ...rest, chokeRoundsRemaining: nextChoke } : rest;
+              const { chokeRoundsRemaining: _oldChoke, breathRoundsRemaining: _oldBreath, ...rest } = c;
+              void _oldChoke;
+              void _oldBreath;
+              return {
+                ...rest,
+                ...(nextBreath !== undefined ? { breathRoundsRemaining: nextBreath } : {}),
+                ...(nextChoke !== undefined ? { chokeRoundsRemaining: nextChoke } : {}),
+              };
             }),
           }
         : next;
@@ -555,13 +571,19 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         entry.severity === 'warning' ? 'warn' : entry.severity === 'crit' ? 'crit' : 'info'
       );
     }
-    if (starter && starterNeedsBreath && next.initiativeRolled && nextChoke !== starter.chokeRoundsRemaining) {
-      if (nextChoke === 0) {
-        const text = `${starter.name} is suffocating (0 choking rounds left — drops to 0 HP).`;
+    if (starter && starterNeedsBreath && next.initiativeRolled) {
+      if (nextBreath === 0 && (starter.breathRoundsRemaining ?? 0) > 0) {
+        const text = `${starter.name} ran out of breath and is now choking (${nextChoke} round${nextChoke === 1 ? '' : 's'} left).`;
         appendLog(text, 'warn');
         core.pushToast(text, 'warn');
-      } else if (nextChoke !== undefined && starter.chokeRoundsRemaining === undefined) {
-        appendLog(`${starter.name} is submerged (${nextChoke} choking round${nextChoke === 1 ? '' : 's'} remaining).`, 'info');
+      } else if (nextChoke !== starter.chokeRoundsRemaining) {
+        if (nextChoke === 0) {
+          const text = `${starter.name} is suffocating (0 choking rounds left — drops to 0 HP).`;
+          appendLog(text, 'warn');
+          core.pushToast(text, 'warn');
+        } else if (nextChoke !== undefined && starter.chokeRoundsRemaining === undefined) {
+          appendLog(`${starter.name} is submerged (${nextChoke} choking round${nextChoke === 1 ? '' : 's'} remaining).`, 'info');
+        }
       }
     }
     if (starter && sheet && starter.hp.current <= 0 && needsDeathSave(sheet.deathSaves)) {
@@ -632,8 +654,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           ...prev,
           combatants: prev.combatants.map((c) => {
             if (c.id !== combatantId) return c;
-            const { mountedOnId: _old, ...rest } = c;
+            const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
             void _old;
+            void _oldCtrl;
             return { ...rest, movementUsedFeet: (c.movementUsedFeet ?? 0) + costFeet };
           }),
         }));
@@ -746,8 +769,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         ...prev,
         combatants: prev.combatants.map((c) => {
           if (c.id !== combatantId) return c;
-          const { mountedOnId: _old, ...rest } = c;
+          const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
           void _old;
+          void _oldCtrl;
           const nextConditions =
             passed || c.conditions.includes('Prone')
               ? c.conditions
@@ -772,6 +796,33 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       }
     },
     [encounterRef, encounter, persistEncounter, appendLog, liveSessionRef, rawChar.name]
+  );
+
+  const setCombatantMountControl = useCallback(
+    (combatantId: string, control: 'controlled' | 'independent') => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const rider = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!rider || !rider.mountedOnId) return;
+      const mount = currentEnc.combatants.find((c) => c.id === rider.mountedOnId);
+      if (!mount) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id === combatantId) return { ...c, mountControl: control };
+          if (control === 'controlled' && c.id === mount.id) {
+            return { ...c, initiative: rider.initiative };
+          }
+          return c;
+        }),
+      }));
+      appendLog(
+        control === 'controlled'
+          ? `${mount.name} set as controlled mount for ${rider.name} (shares initiative ${rider.initiative}; Dash/Disengage/Dodge only).`
+          : `${mount.name} set as independent mount for ${rider.name}.`,
+        'info'
+      );
+    },
+    [encounterRef, encounter, persistEncounter, appendLog]
   );
 
   const clearCombatantCurse = useCallback(
@@ -882,6 +933,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     resetCombatantMovement,
     setCombatantElevation,
     setCombatantMount,
+    setCombatantMountControl,
     resolveForcedDismountSave,
     resolveCombatantFall,
     clearCombatantCurse,

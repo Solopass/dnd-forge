@@ -283,4 +283,31 @@ describe('battlemap combat actions in the store', () => {
     }
     expect(node(h, ogre).chokeRoundsRemaining).toBe(expectedChoke);
   });
+
+  it('syncs mount initiative on controlled mode, clears mountControl on dismount, and logs entering water', async () => {
+    const { h, hero, foe } = await table();
+
+    act(() => {
+      h.result.current.setCombatantInitiative(hero, 18);
+      h.result.current.setCombatantInitiative(foe, 7);
+      h.result.current.setCombatantMount(hero, foe);
+    });
+    expect(node(h, hero).mountedOnId).toBe(foe);
+
+    act(() => h.result.current.setCombatantMountControl(hero, 'controlled'));
+    expect(node(h, hero).mountControl).toBe('controlled');
+    expect(node(h, foe).initiative).toBe(18);
+
+    act(() => h.result.current.setCombatantMountControl(hero, 'independent'));
+    expect(node(h, hero).mountControl).toBe('independent');
+
+    act(() => h.result.current.setCombatantMount(hero, undefined));
+    expect(node(h, hero).mountedOnId).toBeUndefined();
+    expect(node(h, hero).mountControl).toBeUndefined();
+
+    // Entering water logs breath limit once
+    act(() => h.result.current.setTerrainCell(5, 5, 'water'));
+    act(() => h.result.current.moveCombatantToken(hero, 5, 5));
+    expect(logTexts(h).some((t) => t.includes('entered water (breath limit:'))).toBe(true);
+  });
 });

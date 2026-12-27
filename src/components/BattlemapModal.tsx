@@ -114,11 +114,13 @@ interface BattlemapModalProps {
   onUtilizeCombatant?: (combatantId?: string) => void;
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
   onSetTokenMount?: (combatantId: string, mountId: string | undefined) => void;
+  onSetTokenMountControl?: (combatantId: string, control: 'controlled' | 'independent') => void;
   onResolveForcedDismountSave?: (combatantId: string) => void;
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
   pcConMods?: Readonly<Record<string, number>>;
+  pcStrScores?: Readonly<Record<string, number>>;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
   onStandUpCombatant?: (combatantId?: string) => void;
@@ -192,11 +194,13 @@ export function BattlemapModal({
   onUtilizeCombatant,
   onSetTokenElevation,
   onSetTokenMount,
+  onSetTokenMountControl,
   onResolveForcedDismountSave,
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
   pcConMods,
+  pcStrScores,
   onEscapeGrapple,
   onReleaseGrapple,
   onResolveOpportunityAttack,
@@ -1057,6 +1061,7 @@ export function BattlemapModal({
           combatants={encounter.combatants}
           terrainCells={encounter.map?.terrainCells}
           pcConMods={pcConMods}
+          pcStrScores={pcStrScores}
           tokenLightSelect={tokenLightSelect}
           tokenDarkvisionField={tokenDarkvisionField}
           onAdjustTokenHp={onAdjustTokenHp}
@@ -1068,6 +1073,7 @@ export function BattlemapModal({
           onSetTokenVision={onSetTokenVision}
           onSetTokenElevation={onSetTokenElevation}
           onSetTokenMount={onSetTokenMount}
+          onSetTokenMountControl={onSetTokenMountControl}
           onFallToken={onFallToken}
           onResetTokenMovement={onResetTokenMovement}
           onClearTokenCurse={onClearTokenCurse}

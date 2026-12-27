@@ -482,6 +482,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onUtilizeCombatant: store.utilizeCombatant,
     onSetTokenElevation: store.setCombatantElevation,
     onSetTokenMount: store.setCombatantMount,
+    onSetTokenMountControl: store.setCombatantMountControl,
     onResolveForcedDismountSave: store.resolveForcedDismountSave,
     onFallToken: store.resolveCombatantFall,
     onResetTokenMovement: store.resetCombatantMovement,
@@ -490,6 +491,11 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       [...store.characterList, store.rawChar]
         .filter((ch) => ch.baseAbilities?.con !== undefined)
         .map((ch) => [ch.id, Math.floor((ch.baseAbilities.con - 10) / 2)])
+    ),
+    pcStrScores: Object.fromEntries(
+      [...store.characterList, store.rawChar]
+        .filter((ch) => ch.baseAbilities?.str !== undefined)
+        .map((ch) => [ch.id, ch.baseAbilities.str])
     ),
     onOpenPopOutPlayer: () => {
       window.open('?player=1', 'dnd-forge-player-display', 'width=1280,height=800');

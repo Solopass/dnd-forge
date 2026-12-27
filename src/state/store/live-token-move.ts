@@ -7,8 +7,9 @@ import {
   releaseOutOfReachGrapples,
 } from '../../engine/combat-maneuvers';
 import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
-import { computeMoveWithRiders, evaluateSqueezing } from '../../engine/environment-rules';
+import { computeMoveWithRiders, evaluateSqueezing, hasCombatantSwimSpeed } from '../../engine/environment-rules';
 import type { LiveTableMessage } from '../../engine/live-sync';
+import type { CombatantNode } from '../../types/combat';
 import type { StoreCore } from './core';
 
 type TokenMoveMessage = Extract<LiveTableMessage, { type: 'token_move' }>;
@@ -42,13 +43,13 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
       : resolveMovePath({ x: mover.x, y: mover.y }, { x: msg.x, y: msg.y }, msg.path);
 
   const computeTotalMoveCost = (
-    mover: { x?: number; y?: number; elevationFeet?: number; conditions: string[]; monsterMeta?: { speeds?: string } },
+    mover: Pick<CombatantNode, 'id' | 'x' | 'y' | 'elevationFeet' | 'conditions' | 'monsterMeta'>,
     terrainCells: NonNullable<typeof currentEnc.map>['terrainCells'],
     gridFeet: number
   ) => {
     const pathPoints = resolveMoverPath(mover);
     if (pathPoints.length < 2) return { costFeet: 0, difficultSquares: 0 };
-    const hasSwimSpeed = /\bswim\b/i.test(mover.monsterMeta?.speeds ?? '');
+    const hasSwimSpeed = hasCombatantSwimSpeed(mover, currentEnc.activeEffects);
     const squeezing = evaluateSqueezing(mover).active;
     return pathPoints.slice(0, -1).reduce(
       (acc, from, idx) => {
@@ -107,8 +108,9 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
           : {}),
       };
       if (shouldDismount) {
-        const { mountedOnId: _old, ...rest } = next;
+        const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = next;
         void _old;
+        void _oldCtrl;
         return rest;
       }
       return next;

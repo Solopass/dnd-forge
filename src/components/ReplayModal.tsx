@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ModalDialog } from './ModalDialog';
 import { GameLogCard } from './GameLogCard';
+import { ReplayScriptPanel } from './ReplayScriptPanel';
 import { BattlemapModal } from './app/lazy';
 import type { CampaignRecord } from '../types/campaign';
 import type { CombatEncounterState } from '../types/combat';
@@ -33,6 +34,9 @@ export interface ReplayApi {
   onDelete: (id: string) => Promise<void>;
   autoRecord: boolean;
   onSetAutoRecord: (on: boolean) => void;
+  activeCharacterName?: string;
+  onAddMacro?: (label: string, expr: string) => import('../state/store/table-tools').TableToolResult;
+  onAddScriptMacro?: (label: string, script: string) => import('../state/store/table-tools').TableToolResult;
 }
 
 interface ReplayModalProps {
@@ -70,6 +74,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
   const [asPlayers, setAsPlayers] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [scriptOpen, setScriptOpen] = useState(false);
   const tRef = useRef(0);
   const logEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -99,6 +104,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
       setPlaying(false);
       setSelected(null);
       setData(null);
+      setScriptOpen(false);
     }
   }, [isOpen]);
 
@@ -117,6 +123,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
     setPlaying(false);
     setLoading(true);
     setAsPlayers(false);
+    setScriptOpen(false);
     const from = entryStart(entry);
     const to = entry.kind === 'recorded' ? (entry.session.endedAt ?? Date.now()) : entry.endedAt;
     const loaded = await api.loadData({
@@ -232,6 +239,17 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
             </button>
           </div>
         )}
+        <button
+          type="button"
+          className="btn"
+          aria-expanded={scriptOpen}
+          onClick={() => {
+            setPlaying(false);
+            setScriptOpen((v) => !v);
+          }}
+        >
+          {scriptOpen ? 'Close script' : 'Create script'}
+        </button>
       </div>
       <div className="replay__scrub">
         <input
@@ -404,6 +422,18 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
             {timeline && (
               <>
                 {controls}
+                {scriptOpen && (
+                  <ReplayScriptPanel
+                    timeline={timeline}
+                    currentTime={t}
+                    shown={shown}
+                    playerView={playerView}
+                    {...(api.activeCharacterName ? { activeCharacterName: api.activeCharacterName } : {})}
+                    {...(api.onAddMacro ? { onAddMacro: api.onAddMacro } : {})}
+                    {...(api.onAddScriptMacro ? { onAddScriptMacro: api.onAddScriptMacro } : {})}
+                    onClose={() => setScriptOpen(false)}
+                  />
+                )}
                 <div className="replay__stage">
                   <div className="replay__map" aria-label="Replayed battlemap">
                     {shown ? (

@@ -353,6 +353,9 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               onDelete: store.deleteSessionReplay,
               autoRecord: store.autoRecordSessions,
               onSetAutoRecord: store.setAutoRecordSessions,
+              activeCharacterName: store.rawChar.name,
+              onAddMacro: store.addMacro,
+              onAddScriptMacro: store.addScriptMacro,
             }}
           />
         </Suspense>

@@ -42,6 +42,8 @@ export interface RunOptions {
   run?: string;
   /** Where `runs/` lives (default: next to `src/`). */
   runsRoot?: string;
+  /** Print concise live event lines as the seat connects, acts, and receives table messages. */
+  watch?: boolean;
 }
 
 export const RUNS_ROOT = path.resolve(import.meta.dir, '../runs');
@@ -68,6 +70,7 @@ options for both
   --no-stun       skip the public STUN servers (same-computer or same-network tables)
   --think         let the model think out loud first (default off: sol-fast then needs ~2 s a turn instead of ~15 s)
   --run NAME      trace folder tools/table-cli/runs/NAME (default: a timestamp); every seat writes <seat>.jsonl there
+  --watch         print concise live event lines (rolls, chat, turns, notices, actions) while running
 
 playtest: seats for an Auto-DM run. Open <base>#autodm=<id> in the app (the command prints the URL), then give the invites on stdin (one per line or the pasted
   banner text; every DFO1:/DFO2: code is taken, in order: seat N gets invite N) or with --invites-file F. It prints "REPLY N: DFA2:..." per seat, plays until the
@@ -82,7 +85,7 @@ The command prints one reply code (and a #reply= link) per seat: paste it into t
 function parseFlags(argv: string[]): { positional: string[]; flags: Map<string, string | true> } {
   const flags = new Map<string, string | true>();
   const positional: string[] = [];
-  const boolFlags = new Set(['manual', 'fake-llm', 'no-stun', 'think', 'help', 'inject-errors']);
+  const boolFlags = new Set(['manual', 'fake-llm', 'no-stun', 'think', 'help', 'inject-errors', 'watch']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a.startsWith('--')) {
@@ -161,6 +164,20 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
       alive.delete(seat);
       if (alive.size === 0) finish();
     });
+    if (opts.watch) {
+      const tag = `[watch ${label}]`;
+      const emit = (text: string) => human(`${new Date().toISOString().slice(11, 19)} ${tag} ${text}`);
+      seat.on('connected', () => emit('connected'));
+      seat.on('mode', (mode: string) => emit(`mode -> ${mode}`));
+      seat.on('notice', (n: { code: string; message: string }) => emit(`notice (${n.code}): ${n.message}`));
+      seat.on('roll_request', (r: { label: string; abilityOrSkill: string; dc?: number }) => emit(`roll_request: ${r.label} (${r.abilityOrSkill}${r.dc !== undefined ? ` DC ${r.dc}` : ''})`));
+      seat.on('chat', (m: { senderName: string; text: string }) => emit(`chat ${m.senderName}: ${m.text}`));
+      seat.on('sent', (m: { type: string; action?: string; combatantId?: string; mountId?: string }) => {
+        if (m.type === 'heartbeat' || m.type === 'chunk') return;
+        const extra = m.type === 'combat_action' && m.action ? ` (${m.action})` : m.type === 'token_mount' ? (m.mountId ? ` (mount ${m.mountId})` : ' (dismount)') : '';
+        emit(`sent ${m.type}${extra}`);
+      });
+    }
     let code: string;
     try {
       code = await seat.accept(cfg.invite);
@@ -216,7 +233,7 @@ export async function main(argv: string[]): Promise<number> {
     const base: string = flagStr(flags, 'base') ?? DEFAULT_BASE;
     const llmUrl = flagStr(flags, 'llm-url') ?? DEFAULT_LLM_URL;
     const run = flagStr(flags, 'run');
-    const common = { fakeLlm: flags.has('fake-llm'), noStun: flags.has('no-stun'), think: flags.has('think'), ...(run ? { run } : {}) };
+    const common = { fakeLlm: flags.has('fake-llm'), noStun: flags.has('no-stun'), think: flags.has('think'), watch: flags.has('watch'), ...(run ? { run } : {}) };
     if (command === 'join') {
       const invite = positional[0];
       const charSrc = flagStr(flags, 'character');

@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { createSeededRng } from '../../engine/encounter-math';
 import { cardsFromText } from '../../engine/table-tools';
 import { drawCard, findCard, parseDecks, reconcileDeckState, reshuffleDiscard, sanitizeDeckStates, shuffleDeck as shuffleDeckPure, type DeckState } from '../../engine/card-decks';
-import { makeMacro } from '../../engine/character-macros';
+import { makeMacro, makeScriptMacro } from '../../engine/character-macros';
 import type { LogVisibility, RollCard } from '../../engine/game-log';
 import { parseRollTables, rollOnTable, slugifyTableText } from '../../engine/roll-tables';
 import {
@@ -330,6 +330,17 @@ export function useTableToolsActions(core: StoreCore) {
     [persistCharacter, rawChar.macros]
   );
 
+  const addScriptMacro = useCallback(
+    (label: string, script: string): TableToolResult => {
+      const made = makeScriptMacro(`macro-${Date.now().toString(36)}-${newSeed().toString(36).slice(0, 4)}`, label, script);
+      if (!made.ok) return made;
+      if ((rawChar.macros ?? []).length >= 30) return { ok: false, error: 'A character can have up to 30 macros.' };
+      persistCharacter((prev) => ({ ...prev, macros: [...(prev.macros ?? []), made.macro] }));
+      return { ok: true };
+    },
+    [persistCharacter, rawChar.macros]
+  );
+
   const removeMacro = useCallback(
     (id: string) => {
       persistCharacter((prev) => {
@@ -354,6 +365,7 @@ export function useTableToolsActions(core: StoreCore) {
     drawFromDeck,
     dealCard,
     addMacro,
+    addScriptMacro,
     removeMacro,
   };
 }

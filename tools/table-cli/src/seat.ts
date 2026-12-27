@@ -5,7 +5,7 @@
 import { EventEmitter } from 'node:events';
 import type { Rng } from '../../../src/engine/dice';
 import type { RollCard } from '../../../src/engine/game-log';
-import { LiveTableSession, type AiMode, type AiProposalAction, type LiveTableMessage, type SeatNoticeCode } from '../../../src/engine/live-sync';
+import { LiveTableSession, type AiMode, type AiProposalAction, type LiveCombatActionKind, type LiveTableMessage, type SeatNoticeCode } from '../../../src/engine/live-sync';
 import type { LiveTransport } from '../../../src/engine/live-transport';
 import type { Activity } from '../../../src/types/compendium';
 import type { RawCharacterState } from '../../../src/types/character';
@@ -208,6 +208,63 @@ export class TableSeat extends EventEmitter {
     const me = this.state.me();
     if (!me) return false;
     this.send({ type: 'token_move', senderId: this.session.senderId, senderName: this.name, combatantId: me.id, x, y });
+    return true;
+  }
+
+  combatAction(action: LiveCombatActionKind, opts?: { targetId?: string; trigger?: string; description?: string; didHit?: boolean }) {
+    const me = this.state.me();
+    if (!me) return false;
+    this.send({
+      type: 'combat_action',
+      senderId: this.session.senderId,
+      senderName: this.name,
+      combatantId: me.id,
+      action,
+      ...(opts?.targetId ? { targetId: opts.targetId } : {}),
+      ...(opts?.trigger ? { trigger: opts.trigger } : {}),
+      ...(opts?.description ? { description: opts.description } : {}),
+      ...(opts?.didHit !== undefined ? { didHit: opts.didHit } : {}),
+    });
+    return true;
+  }
+
+  mount(mountId: string, mountControl?: 'controlled' | 'independent') {
+    const me = this.state.me();
+    if (!me) return false;
+    this.send({
+      type: 'token_mount',
+      senderId: this.session.senderId,
+      senderName: this.name,
+      combatantId: me.id,
+      mountId,
+      ...(mountControl ? { mountControl } : {}),
+    });
+    return true;
+  }
+
+  dismount() {
+    const me = this.state.me();
+    if (!me) return false;
+    this.send({
+      type: 'token_mount',
+      senderId: this.session.senderId,
+      senderName: this.name,
+      combatantId: me.id,
+    });
+    return true;
+  }
+
+  setLight(brightFeet: number, dimFeet: number) {
+    const me = this.state.me();
+    if (!me) return false;
+    this.send({ type: 'token_light', senderId: this.session.senderId, senderName: this.name, combatantId: me.id, brightFeet, dimFeet });
+    return true;
+  }
+
+  setRage(on: boolean) {
+    const me = this.state.me();
+    if (!me) return false;
+    this.send({ type: 'token_rage', senderId: this.session.senderId, senderName: this.name, combatantId: me.id, on });
     return true;
   }
 

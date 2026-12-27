@@ -316,6 +316,7 @@ describe('useSheetStore characterization', () => {
         "standUpCombatant",
         "startAutoDm",
         "startCombat",
+        "startCombatantHoldBreath",
         "startEncounterAlert",
         "startSession",
         "startupDone",

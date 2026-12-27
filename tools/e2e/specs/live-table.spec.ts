@@ -98,6 +98,8 @@ check('same computer: the roll breakdown line goes to the DM only (not to the th
 check('same computer: End turn from the player reaches the DM on that player\'s turn', async () => {
   await closeDialogs(dm);
   await dm.locator('.combat-drawer').getByRole('button', { name: 'Start combat' }).click();
+  // wait for the Start combat sync to reach p1 before checking End turn (avoids clicking a stale button)
+  await seeText(p1, 'ROLL INITIATIVE');
   // pass turns as the DM until it is the paladin's, then the player's End turn button shows
   const endTurn = p1.getByRole('button', { name: 'End turn' }).first();
   for (let i = 0; i < 5 && !(await endTurn.isVisible().catch(() => false)); i++) {

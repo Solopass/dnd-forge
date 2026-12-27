@@ -82,7 +82,10 @@ function rawEntities(parsed: unknown): Obj[] {
   const walk = (v: unknown) => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (isObj(v)) {
-      if (looksLikeEntity(v)) out.push(v);
+      if (looksLikeEntity(v)) {
+        out.push(v);
+        return;
+      }
       for (const child of Object.values(v)) if (typeof child === 'object' && child !== null) walk(child);
     }
   };
@@ -109,8 +112,11 @@ export async function loadPackEntities(files: Readonly<Record<string, string>>, 
 }
 
 /** Sets `value` at a patch path on a raw JSON entity. Returns an error text, or null when it was set. */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function setRawPath(raw: Obj, path: string, value: unknown): string | null {
   const parts = path.split('.');
+  if (parts.some((p) => UNSAFE_KEYS.has(p))) return `unsafe path "${path}"`;
   const unset = value === null;
   if (parts[0] === 'activities') {
     const acts = Array.isArray(raw.activities) ? raw.activities.filter(isObj) : [];

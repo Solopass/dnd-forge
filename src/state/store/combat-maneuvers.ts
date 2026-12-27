@@ -11,6 +11,7 @@ import {
   type ManeuverKind,
 } from '../../engine/combat-maneuvers';
 import { applySentinelStop, hasSentinelTrait } from '../../engine/opportunity-attack';
+import { computeMoveWithRiders } from '../../engine/environment-rules';
 import { measureGridDistanceFeet } from '../../engine/vtt-aoe';
 import type { StoreCore } from './core';
 
@@ -72,19 +73,27 @@ export function useCombatManeuvers(
               (cell) => cell.x === dest.x && cell.y === dest.y && cell.kind === 'wall'
             );
             const occupied = currentEnc.combatants.some(
-              (c) => c.id !== target.id && c.hp.current > 0 && c.x === dest.x && c.y === dest.y
+              (c) =>
+                c.id !== target.id &&
+                c.mountedOnId !== target.id &&
+                c.hp.current > 0 &&
+                c.x === dest.x &&
+                c.y === dest.y &&
+                Math.abs((c.elevationFeet ?? 0) - (target.elevationFeet ?? 0)) < 5
             );
             if (inBounds && !blockedByWall && !occupied) {
+              const pushedPreview = computeMoveWithRiders(
+                currentEnc.combatants,
+                target.id,
+                dest.x,
+                dest.y
+              );
               const pushedReleasedNames = releaseOutOfReachGrapples(
-                currentEnc.combatants.map((c) =>
-                  c.id === target.id ? { ...c, x: dest.x, y: dest.y } : c
-                ),
+                pushedPreview,
                 currentEnc.map?.gridFeet ?? 5
               ).releasedNames;
               persistEncounter((prev) => {
-                const moved = prev.combatants.map((c) =>
-                  c.id === target.id ? { ...c, x: dest.x, y: dest.y } : c
-                );
+                const moved = computeMoveWithRiders(prev.combatants, target.id, dest.x, dest.y);
                 const { combatants: afterRelease } = releaseOutOfReachGrapples(
                   moved,
                   prev.map?.gridFeet ?? 5

@@ -322,7 +322,7 @@ export interface ItemDraft {
   kind: 'item';
   id?: string;
   name: string;
-  category: 'weapon' | 'armor' | 'shield' | 'gear';
+  category: 'weapon' | 'armor' | 'shield' | 'gear' | 'infusion';
   weight: string;
   cost: string;
   rarity: ItemRarity;

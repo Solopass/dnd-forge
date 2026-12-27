@@ -5,6 +5,7 @@ import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
 import {
   computeBreathLimits,
+  computeHoldBreathRounds,
   computeMoveWithRiders,
   evaluateSqueezing,
   hasCombatantSwimSpeed,
@@ -123,18 +124,73 @@ export function useBattlemapActions(core: StoreCore) {
       const autoDismounted = Boolean(
         mover?.mountedOnId && (!moverMount || moverMount.x !== x || moverMount.y !== y)
       );
+      const moverIdsMoving = new Set<string>([combatantId]);
+      const moveQueue = [combatantId];
+      while (moveQueue.length > 0) {
+        const cur = moveQueue.shift()!;
+        for (const c of currentEnc.combatants) {
+          if (c.mountedOnId === cur && !moverIdsMoving.has(c.id)) {
+            moverIdsMoving.add(c.id);
+            moveQueue.push(c.id);
+          }
+        }
+      }
+      const breathInitById = new Map<string, number>();
+      const terrain = currentEnc.map?.terrainCells;
+      for (const c of currentEnc.combatants) {
+        if (!moverIdsMoving.has(c.id)) continue;
+        if (
+          c.chokeRoundsRemaining !== undefined ||
+          c.breathRoundsRemaining !== undefined ||
+          canBreatheUnderwater(c) ||
+          isTokenInWater(c, terrain) ||
+          !isTokenInWater({ ...c, x, y }, terrain)
+        ) {
+          continue;
+        }
+        const sheet =
+          c.kind !== 'pc'
+            ? undefined
+            : (c.characterId ?? c.id) === rawChar.id
+              ? rawChar
+              : core.characterList.find((ch) => ch.id === (c.characterId ?? c.id));
+        const conScore =
+          sheet?.baseAbilities?.con !== undefined
+            ? sheet.baseAbilities.con + (sheet.bonusAbilities?.con ?? 0)
+            : c.monsterMeta?.abilities?.con;
+        const conMod = conScore !== undefined ? Math.floor((conScore - 10) / 2) : 0;
+        breathInitById.set(c.id, computeHoldBreathRounds(conMod));
+      }
+      const enteringWater = Boolean(mover && breathInitById.has(mover.id));
+      const enteringSheet =
+        !enteringWater || !mover || mover.kind !== 'pc'
+          ? undefined
+          : (mover.characterId ?? mover.id) === rawChar.id
+            ? rawChar
+            : core.characterList.find((ch) => ch.id === (mover.characterId ?? mover.id));
+      const enteringConScore = enteringSheet?.baseAbilities?.con !== undefined
+        ? enteringSheet.baseAbilities.con + (enteringSheet.bonusAbilities?.con ?? 0)
+        : mover?.monsterMeta?.abilities?.con;
+      const enteringConMod = enteringConScore !== undefined ? Math.floor((enteringConScore - 10) / 2) : 0;
       persistEncounter((prev) => {
         const movedBase = computeMoveWithRiders(prev.combatants, combatantId, x, y);
         const moved = movedBase.map((c) => {
-          if (c.id !== combatantId) return c;
+          const initRounds = breathInitById.get(c.id);
+          const breathInit =
+            initRounds !== undefined && c.breathRoundsRemaining === undefined && c.chokeRoundsRemaining === undefined
+              ? { breathRoundsRemaining: initRounds }
+              : {};
+          if (c.id !== combatantId) {
+            return Object.keys(breathInit).length > 0 ? { ...c, ...breathInit } : c;
+          }
           const nextCost = moveCost.costFeet > 0 ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet } : {};
           if (autoDismounted && c.mountedOnId) {
             const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
             void _old;
             void _oldCtrl;
-            return { ...rest, ...nextCost };
+            return { ...rest, ...nextCost, ...breathInit };
           }
-          return moveCost.costFeet > 0 ? { ...c, ...nextCost } : c;
+          return moveCost.costFeet > 0 || Object.keys(breathInit).length > 0 ? { ...c, ...nextCost, ...breathInit } : c;
         });
         const nextCombatants = shouldReleaseFirst
           ? releaseGrapplesHeldBy(moved, combatantId).combatants
@@ -176,23 +232,8 @@ export function useBattlemapActions(core: StoreCore) {
           });
         }
       }
-      if (
-        mover &&
-        mover.chokeRoundsRemaining === undefined &&
-        mover.breathRoundsRemaining === undefined &&
-        !canBreatheUnderwater(mover) &&
-        !isTokenInWater(mover, currentEnc.map?.terrainCells) &&
-        isTokenInWater({ ...mover, x, y }, currentEnc.map?.terrainCells)
-      ) {
-        const sheet =
-          mover.kind !== 'pc'
-            ? undefined
-            : (mover.characterId ?? mover.id) === rawChar.id
-              ? rawChar
-              : core.characterList.find((ch) => ch.id === (mover.characterId ?? mover.id));
-        const conScore = sheet?.baseAbilities?.con ?? mover.monsterMeta?.abilities?.con;
-        const conMod = conScore !== undefined ? Math.floor((conScore - 10) / 2) : 0;
-        const limits = computeBreathLimits(conMod);
+      if (enteringWater && mover) {
+        const limits = computeBreathLimits(enteringConMod);
         appendLog(
           `${mover.name} entered water (breath limit: ${limits.holdMinutes} min hold / ${limits.chokeRounds} choking round${limits.chokeRounds === 1 ? '' : 's'}).`,
           'info'

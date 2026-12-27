@@ -291,6 +291,7 @@ export function BattlemapActionBar({
               <button
                 type="button"
                 className="pill"
+                disabled={blockMountAction}
                 onClick={() => {
                   const grapplerId =
                     selectedTargetIds.length === 1 && selectedTargetIds[0] !== selectedToken.id
@@ -298,7 +299,7 @@ export function BattlemapActionBar({
                       : undefined;
                   onEscapeGrapple(selectedToken.id, grapplerId);
                 }}
-                title="Spend your Action to attempt to escape the Grapple"
+                title={`Spend your Action to attempt to escape the Grapple${mountBlockHint}`}
               >
                 Escape Grapple
               </button>
@@ -350,24 +351,27 @@ export function BattlemapActionBar({
               <button
                 type="button"
                 className="pill"
+                disabled={blockMountAction}
                 onClick={() => onResolveManeuver('grapple', selectedTargetIds[0]!)}
-                title="Attempt to Grapple the selected target"
+                title={`Attempt to Grapple the selected target${mountBlockHint}`}
               >
                 Grapple
               </button>
               <button
                 type="button"
                 className="pill"
+                disabled={blockMountAction}
                 onClick={() => onResolveManeuver('shove_prone', selectedTargetIds[0]!)}
-                title="Attempt to Shove the selected target Prone"
+                title={`Attempt to Shove the selected target Prone${mountBlockHint}`}
               >
                 Shove (Prone)
               </button>
               <button
                 type="button"
                 className="pill"
+                disabled={blockMountAction}
                 onClick={() => onResolveManeuver('shove_push', selectedTargetIds[0]!)}
-                title="Attempt to Shove the selected target 5 ft away"
+                title={`Attempt to Shove the selected target 5 ft away${mountBlockHint}`}
               >
                 Shove (Push)
               </button>

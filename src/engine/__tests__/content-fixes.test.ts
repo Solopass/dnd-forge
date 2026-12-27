@@ -158,6 +158,24 @@ describe('createFix and fix files', () => {
     expect(bad.skipped).toHaveLength(3);
     expect(parseFixesFile({ nope: 1 }, new Set()).skipped).toHaveLength(1);
   });
+
+  it('ignores effectActive in hashes and rejects unsafe or provenance patch paths', () => {
+    const a = spell();
+    expect(hashEntity({ ...a, effectActive: true })).toBe(hashEntity(a));
+    const bad = parseFixesFile(
+      {
+        fixes: [
+          { entityId: 'a', patch: { '__proto__': { polluted: true } }, baseSnapshotHash: 'h' },
+          { entityId: 'a', patch: { 'activities.act1.constructor': 'x' }, baseSnapshotHash: 'h' },
+          { entityId: 'a', patch: { packId: 'other-pack' }, baseSnapshotHash: 'h' },
+        ],
+      },
+      new Set()
+    );
+    expect(bad.fixes).toEqual([]);
+    expect(bad.skipped).toHaveLength(3);
+    expect(applyFixes(a, [{ id: 'bad', entityId: a.id, baseSnapshotHash: hashEntity(a), patch: { packId: 'evil' }, note: 'x', author: 'x', status: 'approved', createdAt: '', reviewedAt: '' }]).packId).toBe(a.packId);
+  });
 });
 
 describe('entityIdForSheetItem', () => {

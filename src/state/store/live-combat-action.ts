@@ -103,7 +103,10 @@ export function handleRemoteCombatAction(core: StoreCore, msg: CombatActionMessa
     }));
     appendLog(`${actor.name} triggers their Readied action (Reaction): "${description}" (Trigger: ${trigger}).`, 'info');
   } else if (msg.action === 'hide') {
-    const stealthBonus = actor.dexModifier;
+    const stealthBonus =
+      (actor.characterId ?? actor.id) === rawChar.id
+        ? resolvedSheet.skills.stealth.final
+        : actor.dexModifier;
     const roll = Math.floor(Math.random() * 20) + 1;
     const total = roll + stealthBonus;
     const hostiles = encounterRef.current.combatants.filter(

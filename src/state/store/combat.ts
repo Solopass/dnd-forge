@@ -16,6 +16,7 @@ import { adjustDamageForTargetDefenses } from '../../engine/target-combat';
 import {
   canBreatheUnderwater,
   computeDismountCostFeet,
+  computeHoldBreathRounds,
   computeMountFallSaveDc,
   evaluateSqueezing,
   isTokenInWater,
@@ -231,10 +232,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const adding = target ? !target.conditions.includes(condition) : false;
       const breaksConc =
         adding &&
-        (condition === 'Incapacitated' ||
-          condition === 'Paralyzed' ||
-          condition === 'Stunned' ||
-          condition === 'Unconscious');
+        /^(incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(condition.trim());
       const hadConc = current.activeEffects.some(
         (e) => e.sourceCombatantId === combatantId && e.isConcentration
       );
@@ -306,8 +304,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           .filter((c) => c.id !== combatantId)
           .map((c) => {
             if (c.mountedOnId !== combatantId) return c;
-            const { mountedOnId: _old, ...rest } = c;
+            const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
             void _old;
+            void _oldCtrl;
             return rest;
           });
         return {
@@ -469,7 +468,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         );
         const vis: LogVisibility = t.hidden ? 'dm_hidden' : 'public';
         const noteStr = note ? ` [${note}]` : '';
-        if (t.id === rawChar.id) {
+        if ((t.characterId ?? t.id) === rawChar.id) {
           adjustHp(-appliedDamage);
           const freshHp = core.rawCharRef.current.hp;
           const line = `${t.name}: ${appliedDamage} ${td.type} damage from ${eff.name} (${when} of turn, rolled ${rolled})${noteStr} (HP -> ${freshHp.current}).`;
@@ -524,15 +523,19 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const sheet = starter?.kind !== 'pc' ? undefined : starterId === rawChar.id ? core.rawCharRef.current : core.characterList.find((ch) => ch.id === starterId);
     const starterInWater = starter ? isTokenInWater(starter, next.map?.terrainCells) : false;
     const starterNeedsBreath = Boolean(starter && starterInWater && !canBreatheUnderwater(starter));
-    const starterConScore = sheet?.baseAbilities?.con ?? starter?.monsterMeta?.abilities?.con;
+    const starterConScore = sheet?.baseAbilities?.con !== undefined
+      ? sheet.baseAbilities.con + (sheet.bonusAbilities?.con ?? 0)
+      : starter?.monsterMeta?.abilities?.con;
     const starterConMod = starterConScore !== undefined ? Math.floor((starterConScore - 10) / 2) : 0;
     const nextBreath =
       starter && next.initiativeRolled
         ? !starterNeedsBreath
           ? undefined
-          : starter.breathRoundsRemaining !== undefined && starter.breathRoundsRemaining > 0
-            ? starter.breathRoundsRemaining - 1
-            : starter.breathRoundsRemaining
+          : starter.breathRoundsRemaining === undefined && starter.chokeRoundsRemaining === undefined
+            ? Math.max(0, computeHoldBreathRounds(starterConMod) - 1)
+            : starter.breathRoundsRemaining !== undefined && starter.breathRoundsRemaining > 0
+              ? starter.breathRoundsRemaining - 1
+              : starter.breathRoundsRemaining
         : starter?.breathRoundsRemaining;
     const nextChoke =
       starter && next.initiativeRolled
@@ -827,7 +830,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         };
       });
       const session = liveSessionRef.current;
-      if (session && session.getState().role !== 'idle') {
+      const secret = session?.getState().role === 'host' && (rider.hidden || mount.hidden);
+      if (session && session.getState().role !== 'idle' && !secret) {
         session.broadcast({
           type: 'token_mount',
           senderId: session.senderId,
@@ -906,23 +910,39 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const adjusted = adjustDamageForTargetDefenses(roll.total, 'bludgeoning', target, defensesOf(target));
       const dmg = adjusted.appliedDamage;
       const targetCharId = target.characterId ?? target.id;
+      const isSavedPc = target.kind === 'pc' && targetCharId !== rawChar.id;
+      const pcSheet = isSavedPc
+        ? shapedSheet(target) ?? core.characterList.find((c) => c.id === targetCharId)
+        : undefined;
+      const fallAfter = isSavedPc && dmg > 0
+        ? applyHpDelta(
+            {
+              hp: { ...(pcSheet?.hp ?? target.hp), current: target.hp.current, temp: target.hp.temp, max: target.hp.max },
+              wildShapeForm: pcSheet?.wildShapeForm,
+              deathSaves: pcSheet?.deathSaves ?? { successes: 0, failures: 0 },
+            },
+            -dmg
+          )
+        : null;
       const tempAbsorbed = Math.min(target.hp.temp, dmg);
-      const nextTemp = target.hp.temp - tempAbsorbed;
-      const nextHp = Math.max(0, target.hp.current - (dmg - tempAbsorbed));
+      const nextTemp = fallAfter ? fallAfter.sheet.hp.temp : target.hp.temp - tempAbsorbed;
+      const nextHp = fallAfter ? fallAfter.sheet.hp.current : Math.max(0, target.hp.current - (dmg - tempAbsorbed));
       const landProne = dmg > 0 && !target.conditions.includes('Prone');
       const note = adjusted.note ? ` [${adjusted.note}]` : '';
 
       persistEncounter((prev) => {
-        let nextCombatants = prev.combatants.map((c) =>
-          c.id !== combatantId
-            ? c
-            : {
-                ...c,
-                elevationFeet: 0,
-                ...(targetCharId !== rawChar.id ? { hp: { ...c.hp, current: nextHp, temp: nextTemp } } : {}),
-                conditions: landProne ? [...c.conditions, 'Prone'] : c.conditions,
-              }
-        );
+        let nextCombatants = prev.combatants.map((c) => {
+          if (c.mountedOnId === combatantId) {
+            return { ...c, elevationFeet: 0 };
+          }
+          if (c.id !== combatantId) return c;
+          return {
+            ...c,
+            elevationFeet: 0,
+            ...(targetCharId !== rawChar.id ? { hp: { ...c.hp, current: nextHp, temp: nextTemp } } : {}),
+            conditions: landProne ? [...c.conditions, 'Prone'] : c.conditions,
+          };
+        });
         if (nextHp <= 0) {
           nextCombatants = releaseGrapplesHeldBy(nextCombatants, combatantId).combatants;
         }
@@ -931,7 +951,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
 
       if (targetCharId === rawChar.id && dmg > 0) {
         adjustHp(-dmg);
-      } else if (target.kind === 'pc' && dmg > 0) {
+      } else if (isSavedPc && dmg > 0) {
+        if (fallAfter?.shape) {
+          appendLog(shapeLine(fallAfter.shape, target.name), fallAfter.shape.reverted ? 'warn' : 'info');
+        } else {
+          reportDeathHit(combatantId, target.name, deathFailuresFrom(target.hp, dmg));
+        }
         syncSavedPcFromCombatant(combatantId, (prevChar) => ({ ...prevChar, ...applyHpDelta(prevChar, -dmg).sheet }));
       }
 
@@ -953,7 +978,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         );
       }
     },
-    [encounterRef, encounter, rollVisibility, persistEncounter, appendLog, defensesOf, rawChar.id, adjustHp, syncSavedPcFromCombatant, askConcentration]
+    [encounterRef, encounter, rollVisibility, persistEncounter, appendLog, defensesOf, rawChar.id, adjustHp, syncSavedPcFromCombatant, shapedSheet, reportDeathHit, core.characterList, askConcentration]
   );
 
   return {

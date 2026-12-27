@@ -730,6 +730,7 @@ export function buildCharacterFromDdbFields(
     getField('FeaturesTraits3'),
     getField('FeaturesTraits4'),
     getField('Actions1'),
+    getField('Actions2'),
   ]
     .filter(Boolean)
     .join('\n');

@@ -164,8 +164,12 @@ export function normalizeIncomingCharacter(
     const macros = sanitizeMacros(raw.macros);
     if (macros) character.macros = macros;
     else delete character.macros;
-    if (character.details && typeof character.details.appearance !== 'string') delete character.details.appearance;
-    else if (character.details?.appearance) character.details.appearance = character.details.appearance.slice(0, 6000);
+    if (character.details && typeof character.details === 'object' && !Array.isArray(character.details)) {
+      if (typeof character.details.appearance !== 'string') delete character.details.appearance;
+      else if (character.details.appearance) character.details.appearance = character.details.appearance.slice(0, 6000);
+    } else if (character.details !== undefined) {
+      delete character.details;
+    }
     return { character, problems, warnings, rulesetNamed };
   }
 

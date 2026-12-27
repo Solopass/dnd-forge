@@ -206,8 +206,10 @@ export function normalizeColumnLayout(kind: ColumnLayoutKind, input: unknown): C
 /** At least one sheet block and one centre section stay visible. */
 function ensureVisible(kind: ColumnLayoutKind, cfg: ColumnLayoutConfig): ColumnLayoutConfig {
   let next = cfg;
-  if (!availableBlocks(kind, cfg).some((b) => !b.hidden)) {
-    next = { ...next, blocks: next.blocks.map((b, i) => (i === 0 ? { ...b, hidden: false } : b)) };
+  const avail = availableBlocks(kind, cfg);
+  if (!avail.some((b) => !b.hidden) && avail.length > 0) {
+    const firstId = avail[0]!.id;
+    next = { ...next, blocks: next.blocks.map((b) => (b.id === firstId ? { ...b, hidden: false } : b)) };
   }
   if (!next.center.some((c) => !c.hidden)) {
     next = { ...next, center: next.center.map((c, i) => (i === 0 ? { ...c, hidden: false } : c)) };

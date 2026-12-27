@@ -384,7 +384,7 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     const sm = entity.entries[0]?.match(schoolRe);
     const school = sm ? cap((sm[1] ?? sm[2] ?? '').toLowerCase()) : '';
     const body = sm ? entity.entries.slice(1) : entity.entries;
-    const description = (act?.upcastDicePerLevel ? body.filter((e) => !/^At Higher Levels/i.test(e)) : body).join('\n');
+    const description = body.join('\n');
     return {
       ...d,
       ...common,
@@ -417,7 +417,7 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       feat: entity.category === 'feat' ? featToDraft(entity.feat) : blankFeatDraft(),
     };
   }
-  const itemCategories: readonly ItemCategory[] = ['weapon', 'armor', 'shield', 'gear'];
+  const itemCategories: readonly ItemCategory[] = ['weapon', 'armor', 'shield', 'gear', 'infusion'];
   const category = (itemCategories as readonly string[]).includes(entity.category) ? (entity.category as ItemDraft['category']) : 'gear';
   if (!['weapon', 'armor', 'shield', 'gear', 'feat', 'feature', 'infusion'].includes(entity.category)) return null;
   const d = blankItemDraft();

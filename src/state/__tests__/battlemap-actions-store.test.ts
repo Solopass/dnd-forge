@@ -192,22 +192,19 @@ describe('battlemap combat actions in the store', () => {
     act(() => h.result.current.setTerrainCell(2, 2, 'water'));
     act(() => h.result.current.startCombat());
 
-    // Turn 1 onto hero in water: default hero has CON 14 (+2) -> 2 choking rounds left
+    // Turn 1 onto hero in water: default hero has CON 14 (+2) -> 30 hold-breath rounds (29 remaining after turn 1)
     advanceTo(hero);
-    expect(node(h, hero).chokeRoundsRemaining).toBe(2);
+    expect(node(h, hero).breathRoundsRemaining).toBe(29);
+    expect(node(h, hero).chokeRoundsRemaining).toBeUndefined();
 
-    // Next turn on hero in water: 2 -> 1
+    // Next turn on hero in water: 29 -> 28
     advanceTo(hero);
-    expect(node(h, hero).chokeRoundsRemaining).toBe(1);
-
-    // Next turn on hero in water: 1 -> 0 (suffocating alert)
-    advanceTo(hero);
-    expect(node(h, hero).chokeRoundsRemaining).toBe(0);
-    expect(logTexts(h).some((t) => t.includes('is suffocating'))).toBe(true);
+    expect(node(h, hero).breathRoundsRemaining).toBe(28);
 
     // Move hero out of water, advance back to hero: counter clears
     act(() => h.result.current.moveCombatantToken(hero, 1, 1));
     advanceTo(hero);
+    expect(node(h, hero).breathRoundsRemaining).toBeUndefined();
     expect(node(h, hero).chokeRoundsRemaining).toBeUndefined();
   });
 
@@ -262,7 +259,7 @@ describe('battlemap combat actions in the store', () => {
     });
     expect(ogre).not.toBe('');
     const ogreCon = node(h, ogre).monsterMeta?.abilities?.con;
-    const expectedChoke = ogreCon !== undefined ? Math.max(1, Math.floor((ogreCon - 10) / 2)) : 1;
+    const expectedHold = ogreCon !== undefined ? Math.max(5, (1 + Math.max(0, Math.floor((ogreCon - 10) / 2))) * 10) : 5;
     expect(ogreCon).toBeGreaterThanOrEqual(14);
     act(() => {
       h.result.current.moveCombatantToken(ogre, 4, 2);
@@ -274,14 +271,14 @@ describe('battlemap combat actions in the store', () => {
       if (h.result.current.encounter.combatants[h.result.current.encounter.activeTurnIndex]?.id === ogre) break;
       act(() => h.result.current.stepCombatTurn());
     }
-    if (node(h, ogre).chokeRoundsRemaining === undefined) {
+    if (node(h, ogre).breathRoundsRemaining === undefined) {
       act(() => h.result.current.stepCombatTurn());
       for (let i = 0; i < limit; i++) {
         if (h.result.current.encounter.combatants[h.result.current.encounter.activeTurnIndex]?.id === ogre) break;
         act(() => h.result.current.stepCombatTurn());
       }
     }
-    expect(node(h, ogre).chokeRoundsRemaining).toBe(expectedChoke);
+    expect(node(h, ogre).breathRoundsRemaining).toBe(expectedHold - 1);
   });
 
   it('syncs mount initiative on controlled mode, clears mountControl on dismount, and logs entering water', async () => {
@@ -309,5 +306,16 @@ describe('battlemap combat actions in the store', () => {
     act(() => h.result.current.setTerrainCell(5, 5, 'water'));
     act(() => h.result.current.moveCombatantToken(hero, 5, 5));
     expect(logTexts(h).some((t) => t.includes('entered water (breath limit:'))).toBe(true);
+  });
+
+  it('initializes breathRoundsRemaining on riders carried into water by a mount', async () => {
+    const { h, hero, foe } = await table();
+    act(() => {
+      h.result.current.setCombatantMount(hero, foe);
+      h.result.current.setTerrainCell(5, 5, 'water');
+    });
+    act(() => h.result.current.moveCombatantToken(foe, 5, 5));
+    expect(node(h, foe).breathRoundsRemaining).toBeGreaterThanOrEqual(5);
+    expect(node(h, hero).breathRoundsRemaining).toBeGreaterThanOrEqual(5);
   });
 });

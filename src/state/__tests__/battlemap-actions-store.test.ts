@@ -318,4 +318,25 @@ describe('battlemap combat actions in the store', () => {
     expect(node(h, foe).breathRoundsRemaining).toBeGreaterThanOrEqual(5);
     expect(node(h, hero).breathRoundsRemaining).toBeGreaterThanOrEqual(5);
   });
+
+  it('supports manual hold-breath off water, ticks down on turn start, and clears on Surface / Gasp', async () => {
+    const { h, hero } = await table();
+    act(() => h.result.current.startCombat());
+    act(() => h.result.current.startCombatantHoldBreath(hero));
+    const initial = node(h, hero).breathRoundsRemaining;
+    expect(node(h, hero).holdingBreath).toBe(true);
+    expect(initial).toBe(30);
+
+    const limit = h.result.current.encounter.combatants.length + 1;
+    for (let i = 0; i < limit; i++) {
+      act(() => h.result.current.stepCombatTurn());
+      if (h.result.current.encounter.combatants[h.result.current.encounter.activeTurnIndex]?.id === hero) break;
+    }
+    expect(node(h, hero).breathRoundsRemaining).toBe(29);
+    expect(node(h, hero).holdingBreath).toBe(true);
+
+    act(() => h.result.current.clearCombatantBreath(hero));
+    expect(node(h, hero).holdingBreath).toBeUndefined();
+    expect(node(h, hero).breathRoundsRemaining).toBeUndefined();
+  });
 });

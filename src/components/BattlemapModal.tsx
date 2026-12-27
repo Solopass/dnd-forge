@@ -119,6 +119,7 @@ interface BattlemapModalProps {
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
+  onHoldTokenBreath?: (combatantId: string) => void;
   onClearTokenBreath?: (combatantId: string) => void;
   pcConMods?: Readonly<Record<string, number>>;
   pcStrScores?: Readonly<Record<string, number>>;
@@ -200,6 +201,7 @@ export function BattlemapModal({
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
+  onHoldTokenBreath,
   onClearTokenBreath,
   pcConMods,
   pcStrScores,
@@ -1082,6 +1084,7 @@ export function BattlemapModal({
           onFallToken={onFallToken}
           onResetTokenMovement={onResetTokenMovement}
           onClearTokenCurse={onClearTokenCurse}
+          onHoldTokenBreath={onHoldTokenBreath}
           onClearTokenBreath={onClearTokenBreath}
           onTriggerReadyAction={onTriggerReadyAction}
         />

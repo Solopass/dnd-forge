@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import { formatTokenTacticalBadges, type ManeuverKind } from '../../engine/combat-maneuvers';
 import {
+  canBreatheUnderwater,
   computeBreathLimits,
   computeDismountCostFeet,
   computeJumpDistances,
@@ -35,6 +36,7 @@ interface SelectedTokenBarProps {
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
+  onHoldTokenBreath?: (combatantId: string) => void;
   onClearTokenBreath?: (combatantId: string) => void;
   onTriggerReadyAction?: (combatantId: string) => void;
 }
@@ -63,6 +65,7 @@ export function SelectedTokenBar({
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
+  onHoldTokenBreath,
   onClearTokenBreath,
   onTriggerReadyAction,
 }: SelectedTokenBarProps) {
@@ -256,6 +259,30 @@ export function SelectedTokenBar({
                 ? `In Water (Breath: ${selectedToken.breathRoundsRemaining}r)`
                 : 'In Water'}
           </span>
+        )}
+        {!inWater && (selectedToken.holdingBreath || selectedToken.breathRoundsRemaining !== undefined || selectedToken.chokeRoundsRemaining !== undefined) && (
+          <span
+            className="badge"
+            title={
+              selectedToken.chokeRoundsRemaining !== undefined
+                ? `Choking: ${selectedToken.chokeRoundsRemaining} round(s) left before dropping to 0 HP.`
+                : `Holding breath: ${selectedToken.breathRoundsRemaining ?? 0} round(s) left before choking (${breathLimits.chokeRounds} choking round(s) at CON ${conModLabel}).`
+            }
+          >
+            {selectedToken.chokeRoundsRemaining !== undefined
+              ? `Choking: ${selectedToken.chokeRoundsRemaining}r`
+              : `Holding Breath: ${selectedToken.breathRoundsRemaining ?? 0}r`}
+          </span>
+        )}
+        {onHoldTokenBreath && !inWater && !canBreatheUnderwater(selectedToken) && selectedToken.breathRoundsRemaining === undefined && selectedToken.chokeRoundsRemaining === undefined && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            title={`Manually hold breath off water (${breathLimits.holdMinutes} min / ${breathLimits.chokeRounds} choking round(s) at CON ${conModLabel})`}
+            onClick={() => onHoldTokenBreath(selectedToken.id)}
+          >
+            Hold Breath
+          </button>
         )}
         {onClearTokenBreath && (selectedToken.breathRoundsRemaining !== undefined || selectedToken.chokeRoundsRemaining !== undefined) && (
           <button

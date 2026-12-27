@@ -86,6 +86,8 @@ export interface CombatantNode {
   mountedOnId?: string;
   /** Controlled mounts share their rider's initiative (Dash/Disengage/Dodge only); independent mounts act on their own turn. */
   mountControl?: 'controlled' | 'independent';
+  /** True when the player manually started holding breath off water (e.g., gas cloud or suffocation hazard). */
+  holdingBreath?: boolean;
   /** Optional long-term holding-breath countdown in rounds (10 * hold minutes). */
   breathRoundsRemaining?: number;
   /** Remaining suffocation/choking rounds when holding breath underwater. */

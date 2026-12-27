@@ -270,6 +270,16 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       if (breaksConc && hadConc) {
         appendLog(`${condition} automatically ended ${target?.name ?? 'Combatant'}'s Concentration.`, 'warn');
       }
+      if (target && condition.trim().toLowerCase() === 'prone' && !target.conditions.includes(condition)) {
+        const riders = current.combatants.filter((c) => c.mountedOnId === combatantId);
+        if (riders.length > 0) {
+          const dc = computeMountFallSaveDc();
+          appendLog(
+            `${target.name} fell Prone — riders (${riders.map((r) => r.name).join(', ')}) must make a DC ${dc} DEX save or fall Prone!`,
+            'warn'
+          );
+        }
+      }
     },
     [rawChar.id, encounter.combatants, encounter.activeEffects, toggleCondition, syncSavedPcFromCombatant, persistEncounter, appendLog]
   );
@@ -522,7 +532,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const starterId = starter?.characterId ?? starter?.id;
     const sheet = starter?.kind !== 'pc' ? undefined : starterId === rawChar.id ? core.rawCharRef.current : core.characterList.find((ch) => ch.id === starterId);
     const starterInWater = starter ? isTokenInWater(starter, next.map?.terrainCells) : false;
-    const starterNeedsBreath = Boolean(starter && starterInWater && !canBreatheUnderwater(starter));
+    const starterNeedsBreath = Boolean(starter && !canBreatheUnderwater(starter) && (starterInWater || starter.holdingBreath));
     const starterConScore = sheet?.baseAbilities?.con !== undefined
       ? sheet.baseAbilities.con + (sheet.bonusAbilities?.con ?? 0)
       : starter?.monsterMeta?.abilities?.con;
@@ -549,11 +559,13 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             ...next,
             combatants: next.combatants.map((c) => {
               if (c.id !== starter.id) return c;
-              const { chokeRoundsRemaining: _oldChoke, breathRoundsRemaining: _oldBreath, ...rest } = c;
+              const { holdingBreath: _oldHold, chokeRoundsRemaining: _oldChoke, breathRoundsRemaining: _oldBreath, ...rest } = c;
+              void _oldHold;
               void _oldChoke;
               void _oldBreath;
               return {
                 ...rest,
+                ...(starterNeedsBreath && c.holdingBreath ? { holdingBreath: true } : {}),
                 ...(nextBreath !== undefined ? { breathRoundsRemaining: nextBreath } : {}),
                 ...(nextChoke !== undefined ? { chokeRoundsRemaining: nextChoke } : {}),
               };
@@ -866,17 +878,51 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [encounterRef, encounter, toggleCombatantCondition, appendLog]
   );
 
+  const startCombatantHoldBreath = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!target) return;
+      if (canBreatheUnderwater(target)) return;
+      if (target.breathRoundsRemaining !== undefined || target.chokeRoundsRemaining !== undefined) return;
+      const targetId = target.characterId ?? target.id;
+      const sheet =
+        target.kind !== 'pc'
+          ? undefined
+          : targetId === rawChar.id
+            ? core.rawCharRef.current
+            : core.characterList.find((ch) => ch.id === targetId);
+      const conScore =
+        sheet?.baseAbilities?.con !== undefined
+          ? sheet.baseAbilities.con + (sheet.bonusAbilities?.con ?? 0)
+          : target.monsterMeta?.abilities?.con;
+      const conMod = conScore !== undefined ? Math.floor((conScore - 10) / 2) : 0;
+      const rounds = computeHoldBreathRounds(conMod);
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === combatantId ? { ...c, holdingBreath: true, breathRoundsRemaining: rounds } : c
+        ),
+      }));
+      appendLog(`${target.name} begins holding their breath (${rounds} rounds).`, 'info');
+    },
+    [encounterRef, encounter, rawChar.id, core.rawCharRef, core.characterList, persistEncounter, appendLog]
+  );
+
   const clearCombatantBreath = useCallback(
     (combatantId: string) => {
       const currentEnc = encounterRef.current ?? encounter;
       const target = currentEnc.combatants.find((c) => c.id === combatantId);
       if (!target) return;
-      if (target.breathRoundsRemaining === undefined && target.chokeRoundsRemaining === undefined) return;
+      if (!target.holdingBreath && target.breathRoundsRemaining === undefined && target.chokeRoundsRemaining === undefined) return;
       persistEncounter((prev) => ({
         ...prev,
         combatants: prev.combatants.map((c) => {
           if (c.id !== combatantId) return c;
-          const { breathRoundsRemaining: _oldBreath, chokeRoundsRemaining: _oldChoke, ...rest } = c;
+          const { holdingBreath: _oldHold, breathRoundsRemaining: _oldBreath, chokeRoundsRemaining: _oldChoke, ...rest } = c;
+          void _oldHold;
+          void _oldBreath;
+          void _oldChoke;
           return rest;
         }),
       }));
@@ -1003,6 +1049,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     resolveForcedDismountSave,
     resolveCombatantFall,
     clearCombatantCurse,
+    startCombatantHoldBreath,
     clearCombatantBreath,
     removeCombatant,
     dropConcentration,

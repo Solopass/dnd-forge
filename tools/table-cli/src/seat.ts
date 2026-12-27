@@ -268,6 +268,20 @@ export class TableSeat extends EventEmitter {
     return true;
   }
 
+  setBreath(holding: boolean, rounds?: number) {
+    const me = this.state.me();
+    if (!me) return false;
+    this.send({
+      type: 'token_breath',
+      senderId: this.session.senderId,
+      senderName: this.name,
+      combatantId: me.id,
+      holding,
+      ...(holding && rounds !== undefined ? { rounds: Math.max(1, Math.min(600, Math.round(rounds))) } : {}),
+    });
+    return true;
+  }
+
   targetAttack(p: {
     targetIds: string[];
     activity: Activity;

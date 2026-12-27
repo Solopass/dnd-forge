@@ -7,6 +7,7 @@ import { preserveActiveTurnIndex } from './combat-helpers';
 import { isIncapacitating, mergePlayerConditions, replaceConcentration } from '../../engine/effect-conditions';
 import { addDeathFailures, deathFailureLine, needsDeathSave } from '../../engine/hp-change';
 import { endSpellEffects } from '../../engine/spell-effects';
+import { canBreatheUnderwater } from '../../engine/environment-rules';
 import { LiveSessionEvent, LiveTableMessage, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import { tabletopSoundboard } from '../../engine/soundboard';
@@ -568,6 +569,28 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       persistEncounter((prev) => ({
         ...prev,
         combatants: prev.combatants.map((c) => (c.id === msg.combatantId && c.kind === 'pc' && c.hp.current > 0 ? { ...c, raging: msg.on } : c)),
+      }));
+      return;
+    }
+
+    if (msg.type === 'token_breath' && role === 'host') {
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id !== msg.combatantId || c.kind !== 'pc') return c;
+          if (!msg.holding) {
+            if (!c.holdingBreath && c.breathRoundsRemaining === undefined && c.chokeRoundsRemaining === undefined) return c;
+            const { holdingBreath: _oldHold, breathRoundsRemaining: _oldBreath, chokeRoundsRemaining: _oldChoke, ...rest } = c;
+            void _oldHold;
+            void _oldBreath;
+            void _oldChoke;
+            return rest;
+          }
+          if (canBreatheUnderwater(c)) return c;
+          if (c.breathRoundsRemaining !== undefined || c.chokeRoundsRemaining !== undefined) return c;
+          const rounds = msg.rounds !== undefined ? Math.max(1, Math.min(600, Math.round(msg.rounds))) : 10;
+          return { ...c, holdingBreath: true, breathRoundsRemaining: rounds };
+        }),
       }));
       return;
     }

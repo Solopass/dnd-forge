@@ -307,6 +307,15 @@ export type LiveTableMessageBody =
       on: boolean;
     }
   | {
+      /** A player's hold-breath / surface toggle for the token they claimed; the host puts it on the token. */
+      type: 'token_breath';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
+      holding: boolean;
+      rounds?: number;
+    }
+  | {
       /** A player's tactical combat action for the token they claimed; the host applies it to the encounter. */
       type: 'combat_action';
       senderId: string;

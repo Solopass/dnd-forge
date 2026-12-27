@@ -350,6 +350,10 @@ export class LiveTableSession {
         this.notifySeat(seat, 'action_refused', 'The Rage switch was ignored: it only works for your claimed token.');
         return;
       }
+      if (msg.type === 'token_breath' && claimed !== msg.combatantId) {
+        this.notifySeat(seat, 'action_refused', 'The breath toggle was ignored: it only works for your claimed token.');
+        return;
+      }
       if (msg.type === 'combat_action' && claimed !== msg.combatantId) {
         this.notifySeat(seat, 'action_refused', 'That combat action was ignored: it only works for your claimed token.');
         return;

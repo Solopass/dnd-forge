@@ -66,20 +66,22 @@ export function runDismountAction(seat: TableSeat, view: TurnView): { ok: true }
   return { ok: true };
 }
 
-/** Announces holding breath using the 5e duration formula (`max(0.5, 1 + CON mod)` minutes). */
+/** Announces holding breath using the 5e duration formula (`max(0.5, 1 + CON mod)` minutes) and syncs `token_breath`. */
 export function runHoldBreath(seat: TableSeat, view: TurnView): { ok: true; minutes: number; rounds: number } {
   const conMod = view.sheet.abilities.con.modifier;
   const minutes = Math.max(0.5, 1 + conMod);
   const rounds = Math.round(minutes * 10);
+  seat.setBreath(true, rounds);
   seat.chat(`*${view.character.name} holds their breath (${minutes} min / ${rounds} rounds).*`);
   return { ok: true, minutes, rounds };
 }
 
-/** Surfaces / gasps for air when holding breath (guarded against non-holding state). */
+/** Surfaces / gasps for air when holding breath (guarded against non-holding state) and syncs `token_breath`. */
 export function runSurface(seat: TableSeat, view: TurnView): { ok: true } | { ok: false; error: string } {
   if (!view.me.holdingBreath && view.me.breathRoundsRemaining === undefined && view.me.chokeRoundsRemaining === undefined) {
     return { ok: false, error: `${view.character.name} is not currently holding breath` };
   }
+  seat.setBreath(false);
   seat.chat(`*${view.character.name} surfaces and catches their breath.*`);
   return { ok: true };
 }

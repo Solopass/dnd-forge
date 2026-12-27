@@ -748,13 +748,16 @@ describe('Tactical VTT Line-of-Sight & Target-Aware Combat', () => {
     };
     expect(enemyBeside(pc, [pc, foe])?.id).toBe('gob-adj');
     expect(enemyBeside(pc, [pc, { ...foe, conditions: ['Blinded'] }])).toBeUndefined();
+    expect(enemyBeside(pc, [pc, foe], 10)).toBeUndefined();
 
     expect(outOfRange(pc, { ...foe, x: 16, y: 2 }, { attackRange: '60 ft.' })).toBeDefined();
     expect(outOfRange(pc, { ...foe, x: 5, y: 2 }, { attackRange: '60 ft.' })).toBeUndefined();
 
-    // Water is normal cost for swimmers
+    // Water is normal cost for swimmers; squeezing adds +gridFeet per step (additive with difficult terrain)
     expect(computeMoveCostFeet({ x: 0, y: 0 }, { x: 2, y: 0 }, [{ x: 1, y: 0, kind: 'water' }], 5, 0, false).costFeet).toBe(15);
     expect(computeMoveCostFeet({ x: 0, y: 0 }, { x: 2, y: 0 }, [{ x: 1, y: 0, kind: 'water' }], 5, 0, true).costFeet).toBe(10);
+    expect(computeMoveCostFeet({ x: 0, y: 0 }, { x: 2, y: 0 }, [], 5, 0, false, true).costFeet).toBe(20);
+    expect(computeMoveCostFeet({ x: 0, y: 0 }, { x: 2, y: 0 }, [{ x: 1, y: 0, kind: 'difficult' }], 5, 0, false, true).costFeet).toBe(25);
 
     // Concentration DC capped at 30 (2024 rules) and resolveTargetAuto wires submerged
     const autoRes = resolveTargetAuto(

@@ -9,6 +9,7 @@ interface SelectedTokenBarProps {
   selectedToken: CombatantNode | null;
   combatants?: readonly CombatantNode[];
   terrainCells?: readonly TerrainCell[];
+  pcConMods?: Readonly<Record<string, number>>;
   tokenLightSelect: ReactNode;
   tokenDarkvisionField: ReactNode;
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
@@ -30,6 +31,7 @@ export function SelectedTokenBar({
   selectedToken,
   combatants = [],
   terrainCells = [],
+  pcConMods,
   tokenLightSelect,
   tokenDarkvisionField,
   onAdjustTokenHp,
@@ -59,7 +61,14 @@ export function SelectedTokenBar({
   const mountedOn = selectedToken.mountedOnId
     ? combatants.find((c) => c.id === selectedToken.mountedOnId) ?? null
     : null;
-  const breathLimits = computeBreathLimits(0);
+  const pcConMod =
+    selectedToken.kind === 'pc'
+      ? pcConMods?.[selectedToken.characterId ?? selectedToken.id]
+      : undefined;
+  const monsterConScore = selectedToken.monsterMeta?.abilities?.con;
+  const breathConMod = pcConMod ?? (monsterConScore !== undefined ? Math.floor((monsterConScore - 10) / 2) : 0);
+  const breathLimits = computeBreathLimits(breathConMod);
+  const conModLabel = breathConMod >= 0 ? `+${breathConMod}` : String(breathConMod);
   const dismountFeet = computeDismountCostFeet(selectedToken.speedFeet ?? 30);
 
   return (
@@ -115,7 +124,17 @@ export function SelectedTokenBar({
           >
             <option value="">Mount…</option>
             {combatants
-              .filter((c) => c.id !== selectedToken.id && c.mountedOnId !== selectedToken.id)
+              .filter((c) => {
+                if (c.id === selectedToken.id) return false;
+                const visited = new Set<string>([selectedToken.id]);
+                let curId: string | undefined = c.id;
+                while (curId) {
+                  if (visited.has(curId)) return false;
+                  visited.add(curId);
+                  curId = combatants.find((other) => other.id === curId)?.mountedOnId;
+                }
+                return true;
+              })
               .map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -129,7 +148,7 @@ export function SelectedTokenBar({
             title={
               selectedToken.chokeRoundsRemaining !== undefined
                 ? `Underwater: ${selectedToken.chokeRoundsRemaining} choking round(s) left. Fire resistance when submerged.`
-                : `Underwater: fire resistance when submerged; non-piercing melee without swim speed and non-exempt ranged weapon attacks have disadvantage. Base breath: ${breathLimits.holdMinutes} min / ${breathLimits.chokeRounds} choking round(s) at CON +0.`
+                : `Underwater: fire resistance when submerged; non-piercing melee without swim speed and non-exempt ranged weapon attacks have disadvantage. Base breath: ${breathLimits.holdMinutes} min / ${breathLimits.chokeRounds} choking round(s) at CON ${conModLabel}.`
             }
           >
             {selectedToken.chokeRoundsRemaining !== undefined

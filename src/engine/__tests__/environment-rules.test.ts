@@ -170,6 +170,7 @@ describe('environment-rules', () => {
       [
         { id: 'horse', x: 1, y: 1 },
         { id: 'knight', x: 1, y: 1, mountedOnId: 'horse' },
+        { id: 'imp', x: 1, y: 1, mountedOnId: 'knight' },
         { id: 'goblin', x: 5, y: 5 },
       ],
       'horse',
@@ -179,6 +180,7 @@ describe('environment-rules', () => {
     expect(moved).toEqual([
       { id: 'horse', x: 4, y: 3 },
       { id: 'knight', x: 4, y: 3, mountedOnId: 'horse' },
+      { id: 'imp', x: 4, y: 3, mountedOnId: 'knight' },
       { id: 'goblin', x: 5, y: 5 },
     ]);
 
@@ -193,10 +195,11 @@ describe('environment-rules', () => {
   });
 
   it('recognizes Amphibious and Water Breathing traits or conditions', () => {
+    const meta = (traits: string[]) => ({ ac: 10, hp: 10, dexModifier: 0, traits });
     expect(canBreatheUnderwater({ conditions: [] })).toBe(false);
-    expect(canBreatheUnderwater({ conditions: [], monsterMeta: { traits: ['Amphibious'] } })).toBe(true);
-    expect(canBreatheUnderwater({ conditions: [], monsterMeta: { traits: ['Water Breathing'] } })).toBe(true);
+    expect(canBreatheUnderwater({ conditions: [], monsterMeta: meta(['Amphibious']) })).toBe(true);
+    expect(canBreatheUnderwater({ conditions: [], monsterMeta: meta(['Water Breathing']) })).toBe(true);
     expect(canBreatheUnderwater({ conditions: ['Water Breathing'] })).toBe(true);
-    expect(canBreatheUnderwater({ conditions: ['Prone'], monsterMeta: { traits: ['Pack Tactics'] } })).toBe(false);
+    expect(canBreatheUnderwater({ conditions: ['Prone'], monsterMeta: meta(['Pack Tactics']) })).toBe(false);
   });
 });

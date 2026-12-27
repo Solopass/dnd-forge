@@ -205,7 +205,8 @@ export function computeMoveCostFeet(
   terrainCells: readonly { x: number; y: number; kind: string }[] = [],
   gridFeet = 5,
   elevationFeet = 0,
-  hasSwimSpeed = false
+  hasSwimSpeed = false,
+  squeezing = false
 ): { costFeet: number; difficultSquares: number } {
   if (from.x === to.x && from.y === to.y) {
     return { costFeet: 0, difficultSquares: 0 };
@@ -222,15 +223,16 @@ export function computeMoveCostFeet(
   let cy = from.y;
   let costFeet = 0;
   let difficultSquares = 0;
+  const squeezingExtra = squeezing ? gridFeet : 0;
   const maxSteps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
   for (let step = 0; step < maxSteps; step++) {
     cx += Math.sign(to.x - cx);
     cy += Math.sign(to.y - cy);
     if (difficultSet.has(`${cx},${cy}`)) {
       difficultSquares += 1;
-      costFeet += gridFeet * 2;
+      costFeet += gridFeet * 2 + squeezingExtra;
     } else {
-      costFeet += gridFeet;
+      costFeet += gridFeet + squeezingExtra;
     }
   }
   return { costFeet, difficultSquares };
@@ -514,7 +516,7 @@ export function enemyBeside(attacker: CombatantNode, combatants: readonly Combat
       !c.hidden &&
       isMonsterSide(c, combatants) !== side &&
       !c.conditions.some((x) => /^(blinded|incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(x)) &&
-      measureGridDistanceFeet(attacker, c, gridFeet) <= gridFeet
+      measureGridDistanceFeet(attacker, c, gridFeet) <= 5
   );
 }
 

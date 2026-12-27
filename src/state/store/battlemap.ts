@@ -3,7 +3,7 @@ import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketch
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
-import { computeMoveWithRiders } from '../../engine/environment-rules';
+import { computeMoveWithRiders, evaluateSqueezing } from '../../engine/environment-rules';
 import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
@@ -71,22 +71,28 @@ export function useBattlemapActions(core: StoreCore) {
           : [];
       const moveCost =
         mover && pathPoints.length >= 2
-          ? pathPoints.slice(0, -1).reduce(
-              (acc, from, idx) => {
-                const leg = computeMoveCostFeet(
-                  from,
-                  pathPoints[idx + 1]!,
-                  currentEnc.map?.terrainCells ?? [],
-                  gridFeet,
-                  mover.elevationFeet ?? 0
-                );
-                return {
-                  costFeet: acc.costFeet + leg.costFeet,
-                  difficultSquares: acc.difficultSquares + leg.difficultSquares,
-                };
-              },
-              { costFeet: 0, difficultSquares: 0 }
-            )
+          ? (() => {
+              const hasSwimSpeed = /\bswim\b/i.test(mover.monsterMeta?.speeds ?? '');
+              const squeezing = evaluateSqueezing(mover).active;
+              return pathPoints.slice(0, -1).reduce(
+                (acc, from, idx) => {
+                  const leg = computeMoveCostFeet(
+                    from,
+                    pathPoints[idx + 1]!,
+                    currentEnc.map?.terrainCells ?? [],
+                    gridFeet,
+                    mover.elevationFeet ?? 0,
+                    hasSwimSpeed,
+                    squeezing
+                  );
+                  return {
+                    costFeet: acc.costFeet + leg.costFeet,
+                    difficultSquares: acc.difficultSquares + leg.difficultSquares,
+                  };
+                },
+                { costFeet: 0, difficultSquares: 0 }
+              );
+            })()
           : { costFeet: 0, difficultSquares: 0 };
       const oaTriggers = mover
         ? collectPathOaTriggers(mover, pathPoints, currentEnc.combatants, gridFeet)
@@ -108,7 +114,7 @@ export function useBattlemapActions(core: StoreCore) {
         ? currentEnc.combatants.find((c) => c.id === mover.mountedOnId)
         : undefined;
       const autoDismounted = Boolean(
-        moverMount && (moverMount.x !== x || moverMount.y !== y)
+        mover?.mountedOnId && (!moverMount || moverMount.x !== x || moverMount.y !== y)
       );
       persistEncounter((prev) => {
         const movedBase = computeMoveWithRiders(prev.combatants, combatantId, x, y);
@@ -149,8 +155,18 @@ export function useBattlemapActions(core: StoreCore) {
           combatants: nextCombatants,
         };
       });
-      if (autoDismounted && mover && moverMount) {
-        appendLog(`${mover.name} dismounted from ${moverMount.name}.`, 'info');
+      if (autoDismounted && mover) {
+        appendLog(`${mover.name} dismounted${moverMount ? ` from ${moverMount.name}` : ''}.`, 'info');
+        const session = liveSessionRef.current;
+        const secret = session?.getState().role === 'host' && mover.hidden;
+        if (session && session.getState().role !== 'idle' && !secret) {
+          session.broadcast({
+            type: 'token_mount',
+            senderId: session.senderId,
+            senderName: rawChar.name,
+            combatantId,
+          });
+        }
       }
       if (releasedFirstPreview && releasedFirstPreview.releasedNames.length > 0 && mover) {
         appendLog(`${mover.name} released ${releasedFirstPreview.releasedNames.join(', ')} before moving (full speed).`, 'info');

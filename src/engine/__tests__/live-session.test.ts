@@ -481,6 +481,22 @@ describe('what a player receives (redacted encounter) and token_light ownership'
     expect(host.received.filter((m) => m.type === 'token_light')).toHaveLength(1);
   });
 
+  it('accepts token_mount only for the token the sender claimed', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    sessions.push(host.session, ann.session);
+    await connect(host, ann);
+    ann.session.broadcast({ type: 'claim_token', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'c1' });
+    await flush(10);
+    ann.session.broadcast({ type: 'token_mount', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'c2', mountId: 'horse' });
+    await flush(10);
+    expect(host.received.some((m) => m.type === 'token_mount')).toBe(false);
+    ann.session.broadcast({ type: 'token_mount', senderId: ann.session.senderId, senderName: 'Ann', combatantId: 'c1', mountId: 'horse' });
+    await flush(10);
+    expect(host.received.filter((m) => m.type === 'token_mount')).toHaveLength(1);
+  });
+
   it('rebinds a disconnected seat via forSeatId even when the player rejoins with a new playerId', async () => {
     const net = new FakeNetwork();
     const host = makeSeat(net, 'DM');

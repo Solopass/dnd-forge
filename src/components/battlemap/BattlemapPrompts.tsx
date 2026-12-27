@@ -1,5 +1,11 @@
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
-import { computeMountFallSaveDc, isMountAtFallRisk, isTokenAtFallRisk } from '../../engine/environment-rules';
+import {
+  canBreatheUnderwater,
+  computeMountFallSaveDc,
+  isMountAtFallRisk,
+  isTokenAtFallRisk,
+  isTokenInWater,
+} from '../../engine/environment-rules';
 import { collectPathOaTriggers, hasSentinelTrait, type OpportunityAttackTrigger } from '../../engine/opportunity-attack';
 import { computeMoveCostFeet } from '../../engine/vtt-aoe';
 import type { CombatEncounterState } from '../../types/combat';
@@ -34,6 +40,7 @@ interface BattlemapPromptsProps {
   onLandToken?: (combatantId: string) => void;
   onDismountToken?: (combatantId: string) => void;
   onResolveForcedDismountSave?: (combatantId: string) => void;
+  onAdjustTokenHp?: (combatantId: string, delta: number) => void;
 }
 
 /** Opportunity Attack, Sentinel Reaction, and Grapple Release banners shown above the battlemap grid. */
@@ -54,6 +61,7 @@ export function BattlemapPrompts({
   onLandToken,
   onDismountToken,
   onResolveForcedDismountSave,
+  onAdjustTokenHp,
 }: BattlemapPromptsProps) {
   return (
     <>
@@ -281,6 +289,39 @@ export function BattlemapPrompts({
                 ))}
               </div>
             )}
+          </div>
+        );
+      })()}
+
+      {onAdjustTokenHp && !playerView && (() => {
+        const suffocating = encounter.combatants.filter(
+          (c) =>
+            !c.hidden &&
+            c.hp.current > 0 &&
+            c.chokeRoundsRemaining === 0 &&
+            isTokenInWater(c, encounter.map?.terrainCells) &&
+            !canBreatheUnderwater(c)
+        );
+        if (suffocating.length === 0) return null;
+        return (
+          <div className="subpanel forge-row-between wrap gap-2">
+            <span className="badge" role="alert">
+              Suffocating (0 choking rounds left — drops to 0 HP):{' '}
+              {suffocating.map((c) => c.name).join(', ')}
+            </span>
+            <div className="forge-row wrap gap-2">
+              {suffocating.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onAdjustTokenHp(c.id, -(c.hp.current + (c.hp.temp ?? 0)))}
+                  title={`Set ${c.name} to 0 HP due to suffocation`}
+                >
+                  Drop {c.name} to 0 HP
+                </button>
+              ))}
+            </div>
           </div>
         );
       })()}

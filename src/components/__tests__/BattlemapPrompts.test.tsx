@@ -137,4 +137,84 @@ describe('BattlemapPrompts fall-risk strip', () => {
     );
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('shows Drop to 0 HP button for visible suffocating tokens in water and excludes water breathers', () => {
+    const onAdjustTokenHp = vi.fn();
+    const enc: CombatEncounterState = {
+      ...makeEncounter([
+        {
+          id: 'choke-1',
+          name: 'Bandit',
+          kind: 'monster',
+          x: 1,
+          y: 1,
+          hp: { current: 11, max: 11, temp: 5 },
+          ac: 12,
+          initiative: 10,
+          dexModifier: 1,
+          speedFeet: 30,
+          conditions: [],
+          chokeRoundsRemaining: 0,
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+        {
+          id: 'fish-1',
+          name: 'Merfolk',
+          kind: 'monster',
+          x: 1,
+          y: 1,
+          hp: { current: 11, max: 11, temp: 0 },
+          ac: 11,
+          initiative: 9,
+          dexModifier: 1,
+          speedFeet: 10,
+          conditions: [],
+          chokeRoundsRemaining: 0,
+          monsterMeta: { ac: 11, hp: 11, dexModifier: 1, traits: ['Amphibious'] },
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+        {
+          id: 'hidden-1',
+          name: 'Lurker',
+          kind: 'monster',
+          x: 1,
+          y: 1,
+          hidden: true,
+          hp: { current: 10, max: 10, temp: 0 },
+          ac: 12,
+          initiative: 8,
+          dexModifier: 1,
+          speedFeet: 30,
+          conditions: [],
+          chokeRoundsRemaining: 0,
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+      ]),
+      map: {
+        cols: 10,
+        rows: 10,
+        gridFeet: 5,
+        templates: [],
+        terrainCells: [{ x: 1, y: 1, kind: 'water' }],
+      },
+    };
+    render(
+      <BattlemapPrompts
+        encounter={enc}
+        playerView={false}
+        selectedTokenId={null}
+        releaseBeforeMoveId={null}
+        setReleaseBeforeMoveId={vi.fn()}
+        oaPrompt={null}
+        setOaPrompt={vi.fn()}
+        onAdjustTokenHp={onAdjustTokenHp}
+      />
+    );
+    const btn = screen.getByRole('button', { name: 'Drop Bandit to 0 HP' });
+    expect(btn).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Merfolk/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Lurker/ })).toBeNull();
+    fireEvent.click(btn);
+    expect(onAdjustTokenHp).toHaveBeenCalledWith('choke-1', -16);
+  });
 });

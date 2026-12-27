@@ -118,6 +118,7 @@ interface BattlemapModalProps {
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
+  pcConMods?: Readonly<Record<string, number>>;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
   onStandUpCombatant?: (combatantId?: string) => void;
@@ -195,6 +196,7 @@ export function BattlemapModal({
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
+  pcConMods,
   onEscapeGrapple,
   onReleaseGrapple,
   onResolveOpportunityAttack,
@@ -1054,6 +1056,7 @@ export function BattlemapModal({
           selectedToken={selectedToken}
           combatants={encounter.combatants}
           terrainCells={encounter.map?.terrainCells}
+          pcConMods={pcConMods}
           tokenLightSelect={tokenLightSelect}
           tokenDarkvisionField={tokenDarkvisionField}
           onAdjustTokenHp={onAdjustTokenHp}
@@ -1242,6 +1245,7 @@ export function BattlemapModal({
         onLandToken={onSetTokenElevation ? (id) => onSetTokenElevation(id, 0) : undefined}
         onDismountToken={onSetTokenMount ? (id) => onSetTokenMount(id, undefined) : undefined}
         onResolveForcedDismountSave={onResolveForcedDismountSave}
+        onAdjustTokenHp={onAdjustTokenHp}
       />
 
         {svgGrid}

@@ -93,6 +93,19 @@ describe('parseLiveTableMessage', () => {
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: '2' })).toBeNull();
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: true })).toMatchObject({ type: 'token_move', combatantId: 'c', x: 1, y: 2, releaseGrapples: true });
     expect(parseLiveTableMessage({ type: 'token_move', ...base, combatantId: 'c', x: 1, y: 2, releaseGrapples: 'yes' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c1', mountId: 'h1', extra: 1 })).toEqual({
+      type: 'token_mount',
+      ...base,
+      combatantId: 'c1',
+      mountId: 'h1',
+    });
+    expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c1' })).toEqual({
+      type: 'token_mount',
+      ...base,
+      combatantId: 'c1',
+    });
+    expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c1', mountId: 123 })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c'.repeat(200) })).toBeNull();
     expect(
       parseLiveTableMessage({
         type: 'token_move',

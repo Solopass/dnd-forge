@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CombatEncounterState } from '../../types/combat';
 import { handleRemoteTokenMove } from '../store/live-token-move';
+import { applyRemoteTokenMount } from '../store/live-table';
 import type { StoreCore } from '../store/core';
 
 const emptyEconomy = {
@@ -67,11 +68,18 @@ function makeMockCore(initial: CombatEncounterState) {
   const appendLog = vi.fn();
   const pushToast = vi.fn();
   const setPendingOaPrompt = vi.fn();
+  const broadcast = vi.fn();
   const core = {
     encounterRef: { current },
     persistEncounter: (updater: (prev: CombatEncounterState) => CombatEncounterState) => {
       current = updater(current);
       core.encounterRef.current = current;
+    },
+    liveSessionRef: {
+      current: {
+        getState: () => ({ role: 'host' as const }),
+        broadcast,
+      },
     },
     appendLog,
     pushToast,
@@ -83,6 +91,7 @@ function makeMockCore(initial: CombatEncounterState) {
     appendLog,
     pushToast,
     setPendingOaPrompt,
+    broadcast,
   };
 }
 
@@ -178,5 +187,103 @@ describe('handleRemoteTokenMove', () => {
     expect(aria.y).toBe(1);
     expect(aria.movementUsedFeet).toBe(25);
     expect(setPendingOaPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-dismounts a solo-moving rider and carries riders when a mount moves remotely', () => {
+    const base = makeEncounter();
+    const withMount: CombatEncounterState = {
+      ...base,
+      combatants: base.combatants.map((c) =>
+        c.id === 'pc-1' ? { ...c, mountedOnId: 'mon-1', x: 2, y: 2 } : c
+      ),
+    };
+    const { core, getEncounter, appendLog, broadcast } = makeMockCore(withMount);
+    handleRemoteTokenMove(core, {
+      type: 'token_move',
+      senderId: 'p1',
+      senderName: 'Aria',
+      combatantId: 'pc-1',
+      x: 5,
+      y: 2,
+    });
+    const ariaAfter = getEncounter().combatants.find((c) => c.id === 'pc-1')!;
+    expect(ariaAfter.mountedOnId).toBeUndefined();
+    expect(ariaAfter.x).toBe(5);
+    expect(ariaAfter.y).toBe(2);
+    expect(appendLog).toHaveBeenCalledWith('Aria dismounted from Guard Captain.', 'info');
+    expect(broadcast).toHaveBeenCalledWith({
+      type: 'token_mount',
+      senderId: 'p1',
+      senderName: 'Aria',
+      combatantId: 'pc-1',
+    });
+
+    // When a PC mount moves, riders mounted on it move along
+    const withRider: CombatEncounterState = {
+      ...base,
+      combatants: base.combatants.map((c) =>
+        c.id === 'mon-1' ? { ...c, mountedOnId: 'pc-1', x: 1, y: 1 } : c
+      ),
+    };
+    const mountRun = makeMockCore(withRider);
+    handleRemoteTokenMove(mountRun.core, {
+      type: 'token_move',
+      senderId: 'p1',
+      senderName: 'Aria',
+      combatantId: 'pc-1',
+      x: 4,
+      y: 3,
+    });
+    expect(mountRun.getEncounter().combatants.find((c) => c.id === 'pc-1')).toMatchObject({ x: 4, y: 3 });
+    expect(mountRun.getEncounter().combatants.find((c) => c.id === 'mon-1')).toMatchObject({ x: 4, y: 3 });
+  });
+});
+
+describe('applyRemoteTokenMount', () => {
+  it('mounts, dismounts, blocks cycles, and rejects hidden mounts on host', () => {
+    const base = makeEncounter();
+    // Mount pc-1 onto mon-1 (snaps coordinates)
+    const mounted = applyRemoteTokenMount(
+      base,
+      { type: 'token_mount', senderId: 'p1', senderName: 'Aria', combatantId: 'pc-1', mountId: 'mon-1' },
+      'host'
+    );
+    expect(mounted.combatants.find((c) => c.id === 'pc-1')).toMatchObject({ mountedOnId: 'mon-1', x: 2, y: 2 });
+
+    // Host rejects hidden mount
+    const withHidden: CombatEncounterState = {
+      ...base,
+      combatants: base.combatants.map((c) => (c.id === 'mon-1' ? { ...c, hidden: true } : c)),
+    };
+    const blockedHidden = applyRemoteTokenMount(
+      withHidden,
+      { type: 'token_mount', senderId: 'p1', senderName: 'Aria', combatantId: 'pc-1', mountId: 'mon-1' },
+      'host'
+    );
+    expect(blockedHidden.combatants.find((c) => c.id === 'pc-1')?.mountedOnId).toBeUndefined();
+
+    // Host rejects non-PC rider
+    const blockedNpc = applyRemoteTokenMount(
+      base,
+      { type: 'token_mount', senderId: 'p1', senderName: 'Aria', combatantId: 'mon-1', mountId: 'pc-1' },
+      'host'
+    );
+    expect(blockedNpc.combatants.find((c) => c.id === 'mon-1')?.mountedOnId).toBeUndefined();
+
+    // Player applies cycle guard (mon-1 cannot mount pc-1 while pc-1 is mounted on mon-1)
+    const blockedCycle = applyRemoteTokenMount(
+      mounted,
+      { type: 'token_mount', senderId: 'dm', senderName: 'DM', combatantId: 'mon-1', mountId: 'pc-1' },
+      'player'
+    );
+    expect(blockedCycle.combatants.find((c) => c.id === 'mon-1')?.mountedOnId).toBeUndefined();
+
+    // Dismount clears mountedOnId
+    const dismounted = applyRemoteTokenMount(
+      mounted,
+      { type: 'token_mount', senderId: 'p1', senderName: 'Aria', combatantId: 'pc-1' },
+      'host'
+    );
+    expect(dismounted.combatants.find((c) => c.id === 'pc-1')?.mountedOnId).toBeUndefined();
   });
 });

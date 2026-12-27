@@ -524,7 +524,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const sheet = starter?.kind !== 'pc' ? undefined : starterId === rawChar.id ? core.rawCharRef.current : core.characterList.find((ch) => ch.id === starterId);
     const starterInWater = starter ? isTokenInWater(starter, next.map?.terrainCells) : false;
     const starterNeedsBreath = Boolean(starter && starterInWater && !canBreatheUnderwater(starter));
-    const starterConMod = sheet?.baseAbilities?.con !== undefined ? Math.floor((sheet.baseAbilities.con - 10) / 2) : 0;
+    const starterConScore = sheet?.baseAbilities?.con ?? starter?.monsterMeta?.abilities?.con;
+    const starterConMod = starterConScore !== undefined ? Math.floor((starterConScore - 10) / 2) : 0;
     const nextChoke = starter && next.initiativeRolled
       ? stepBreathCounter(starter.chokeRoundsRemaining, starterConMod, starterNeedsBreath)
       : starter?.chokeRoundsRemaining;
@@ -640,6 +641,16 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           `${rider.name} dismounted${oldMount ? ` from ${oldMount.name}` : ''} (spent ${costFeet} ft movement).`,
           'info'
         );
+        const session = liveSessionRef.current;
+        const secret = session?.getState().role === 'host' && rider.hidden;
+        if (session && session.getState().role !== 'idle' && !secret) {
+          session.broadcast({
+            type: 'token_mount',
+            senderId: session.senderId,
+            senderName: rawChar.name,
+            combatantId,
+          });
+        }
         return;
       }
       const mount = currentEnc.combatants.find((c) => c.id === mountId);
@@ -650,6 +661,32 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         if (visited.has(curId)) return;
         visited.add(curId);
         curId = currentEnc.combatants.find((c) => c.id === curId)?.mountedOnId;
+      }
+      const warnings: string[] = [];
+      const sizeOrder: Record<string, number> = {
+        tiny: 0,
+        small: 1,
+        medium: 2,
+        large: 3,
+        huge: 4,
+        gargantuan: 5,
+      };
+      const riderSize = (rider.size ?? rider.monsterMeta?.size ?? 'medium').toLowerCase();
+      const mountSize = (mount.size ?? mount.monsterMeta?.size ?? 'medium').toLowerCase();
+      if ((sizeOrder[mountSize] ?? 2) <= (sizeOrder[riderSize] ?? 2)) {
+        warnings.push(`${mount.name} (${mountSize}) is not at least one size larger than ${rider.name} (${riderSize})`);
+      }
+      if (
+        rider.x !== undefined &&
+        rider.y !== undefined &&
+        mount.x !== undefined &&
+        mount.y !== undefined
+      ) {
+        const gridFeet = currentEnc.map?.gridFeet ?? 5;
+        const distFeet = Math.max(Math.abs(rider.x - mount.x), Math.abs(rider.y - mount.y)) * gridFeet;
+        if (distFeet > 5) {
+          warnings.push(`${mount.name} is ${distFeet} ft away (must be within 5 ft)`);
+        }
       }
       persistEncounter((prev) => ({
         ...prev,
@@ -669,8 +706,24 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         `${rider.name} mounted ${mount.name} (spent ${costFeet} ft movement).`,
         'info'
       );
+      if (warnings.length > 0) {
+        const warnText = `Mount warning for ${rider.name}: ${warnings.join('; ')}.`;
+        appendLog(warnText, 'warn');
+        core.pushToast(warnText, 'warn');
+      }
+      const session = liveSessionRef.current;
+      const secret = session?.getState().role === 'host' && (rider.hidden || mount.hidden);
+      if (session && session.getState().role !== 'idle' && !secret) {
+        session.broadcast({
+          type: 'token_mount',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+          mountId,
+        });
+      }
     },
-    [encounterRef, encounter, persistEncounter, appendLog]
+    [encounterRef, encounter, persistEncounter, appendLog, liveSessionRef, rawChar.name, core.pushToast]
   );
 
   const resolveForcedDismountSave = useCallback(
@@ -707,8 +760,18 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         `${rider.name} forced dismount${fromText}: DEX save ${rollLabel} = ${total} vs DC ${dc} — ${passed ? 'landed safely on their feet' : 'fell Prone'}.`,
         passed ? 'info' : 'warn'
       );
+      const session = liveSessionRef.current;
+      const secret = session?.getState().role === 'host' && rider.hidden;
+      if (session && session.getState().role !== 'idle' && !secret) {
+        session.broadcast({
+          type: 'token_mount',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+        });
+      }
     },
-    [encounterRef, encounter, persistEncounter, appendLog]
+    [encounterRef, encounter, persistEncounter, appendLog, liveSessionRef, rawChar.name]
   );
 
   const clearCombatantCurse = useCallback(

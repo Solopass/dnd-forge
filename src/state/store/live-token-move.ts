@@ -7,6 +7,7 @@ import {
   releaseOutOfReachGrapples,
 } from '../../engine/combat-maneuvers';
 import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
+import { computeMoveWithRiders, evaluateSqueezing } from '../../engine/environment-rules';
 import type { LiveTableMessage } from '../../engine/live-sync';
 import type { StoreCore } from './core';
 
@@ -41,12 +42,14 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
       : resolveMovePath({ x: mover.x, y: mover.y }, { x: msg.x, y: msg.y }, msg.path);
 
   const computeTotalMoveCost = (
-    mover: { x?: number; y?: number; elevationFeet?: number },
+    mover: { x?: number; y?: number; elevationFeet?: number; conditions: string[]; monsterMeta?: { speeds?: string } },
     terrainCells: NonNullable<typeof currentEnc.map>['terrainCells'],
     gridFeet: number
   ) => {
     const pathPoints = resolveMoverPath(mover);
     if (pathPoints.length < 2) return { costFeet: 0, difficultSquares: 0 };
+    const hasSwimSpeed = /\bswim\b/i.test(mover.monsterMeta?.speeds ?? '');
+    const squeezing = evaluateSqueezing(mover).active;
     return pathPoints.slice(0, -1).reduce(
       (acc, from, idx) => {
         const leg = computeMoveCostFeet(
@@ -54,7 +57,9 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
           pathPoints[idx + 1]!,
           terrainCells ?? [],
           gridFeet,
-          mover.elevationFeet ?? 0
+          mover.elevationFeet ?? 0,
+          hasSwimSpeed,
+          squeezing
         );
         return {
           costFeet: acc.costFeet + leg.costFeet,
@@ -83,18 +88,32 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
         : mover
           ? computeTotalMoveCost(mover, prev.map?.terrainCells ?? [], prev.map?.gridFeet ?? 5)
           : { costFeet: 0, difficultSquares: 0 };
-    const moved = prev.combatants.map((c) =>
-      c.id === msg.combatantId && c.kind === 'pc'
-        ? {
-            ...c,
-            x: msg.x,
-            y: msg.y,
-            ...(moveCost.costFeet > 0
-              ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
-              : {}),
-          }
-        : c
+    const mount = mover?.mountedOnId
+      ? prev.combatants.find((c) => c.id === mover.mountedOnId)
+      : undefined;
+    const shouldDismount = Boolean(
+      mover &&
+      mover.mountedOnId &&
+      (!mount || mount.x !== msg.x || mount.y !== msg.y)
     );
+    const movedRaw = prev.combatants.map((c) => {
+      if (c.id !== msg.combatantId || c.kind !== 'pc') return c;
+      const next = {
+        ...c,
+        x: msg.x,
+        y: msg.y,
+        ...(moveCost.costFeet > 0
+          ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
+          : {}),
+      };
+      if (shouldDismount) {
+        const { mountedOnId: _old, ...rest } = next;
+        void _old;
+        return rest;
+      }
+      return next;
+    });
+    const moved = mover ? computeMoveWithRiders(movedRaw, msg.combatantId, msg.x, msg.y) : movedRaw;
     const nextCombatants = !mover
       ? moved
       : msg.releaseGrapples
@@ -122,6 +141,21 @@ export function handleRemoteTokenMove(core: StoreCore, msg: TokenMoveMessage): v
     return { ...prev, combatants: nextCombatants };
   });
 
+  if (previewMover?.mountedOnId) {
+    const previewMount = currentEnc.combatants.find((c) => c.id === previewMover.mountedOnId);
+    if (!previewMount || previewMount.x !== msg.x || previewMount.y !== msg.y) {
+      appendLog(`${previewMover.name} dismounted${previewMount ? ` from ${previewMount.name}` : ''}.`, 'info');
+      const session = core.liveSessionRef?.current;
+      if (!previewMover.hidden && session && session.getState().role === 'host') {
+        session.broadcast({
+          type: 'token_mount',
+          senderId: msg.senderId,
+          senderName: msg.senderName,
+          combatantId: msg.combatantId,
+        });
+      }
+    }
+  }
   if (previewMover && releasedNames.length > 0) {
     appendLog(`${previewMover.name} released ${releasedNames.join(', ')} before moving (full speed).`, 'info');
   }

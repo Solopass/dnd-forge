@@ -486,6 +486,11 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onFallToken: store.resolveCombatantFall,
     onResetTokenMovement: store.resetCombatantMovement,
     onClearTokenCurse: store.clearCombatantCurse,
+    pcConMods: Object.fromEntries(
+      [...store.characterList, store.rawChar]
+        .filter((ch) => ch.baseAbilities?.con !== undefined)
+        .map((ch) => [ch.id, Math.floor((ch.baseAbilities.con - 10) / 2)])
+    ),
     onOpenPopOutPlayer: () => {
       window.open('?player=1', 'dnd-forge-player-display', 'width=1280,height=800');
     },

@@ -1,5 +1,6 @@
 import { getQualitativeHealthLabel, sizeToGridCells } from '../../engine/dm-tools';
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
+import { evaluateSqueezing, isTokenInWater } from '../../engine/environment-rules';
 import type { CombatEncounterState, CombatantNode } from '../../types/combat';
 import { TokenPortrait } from '../EntityImage';
 import { CELL_PX, getInitials, getTokenColor, type MapMode } from './battlemapUtils';
@@ -282,6 +283,70 @@ export function BattlemapTokenLayer({
                 />
               );
             })}
+            {(() => {
+              const badges: Array<{ key: string; label: string; title: string; fill: string }> = [];
+              if (node.mountedOnId) {
+                const mountName = encounter.combatants.find((c) => c.id === node.mountedOnId)?.name;
+                badges.push({
+                  key: 'mounted',
+                  label: 'M',
+                  title: mountName ? `Mounted on ${mountName}` : 'Mounted',
+                  fill: '#d97706',
+                });
+              }
+              if (isTokenInWater(node, encounter.map?.terrainCells)) {
+                badges.push({
+                  key: 'water',
+                  label: node.chokeRoundsRemaining !== undefined ? `${node.chokeRoundsRemaining}r` : 'W',
+                  title:
+                    node.chokeRoundsRemaining !== undefined
+                      ? `In water (${node.chokeRoundsRemaining} choking round${node.chokeRoundsRemaining === 1 ? '' : 's'} left)`
+                      : 'In water',
+                  fill: node.chokeRoundsRemaining === 0 ? '#dc2626' : '#0284c7',
+                });
+              }
+              if (evaluateSqueezing(node).active) {
+                badges.push({
+                  key: 'squeeze',
+                  label: 'SQ',
+                  title: 'Squeezing (2x move cost, dis. on attacks & DEX saves)',
+                  fill: '#7c3aed',
+                });
+              }
+              if (badges.length === 0) return null;
+              let cursorX = cx - r;
+              return badges.map((b) => {
+                const width = b.label.length > 1 ? 15 : 11;
+                const bx = cursorX + width / 2 - 4;
+                cursorX += width + 2;
+                const by = cy - r + 1;
+                return (
+                  <g key={`${node.id}-env-${b.key}`} className="no-pointer">
+                    <title>{b.title}</title>
+                    <rect
+                      x={bx - width / 2}
+                      y={by - 5}
+                      width={width}
+                      height={10}
+                      rx={3}
+                      fill={b.fill}
+                      stroke="var(--bg-base-dark)"
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={bx}
+                      y={by + 2.8}
+                      textAnchor="middle"
+                      fill="#ffffff"
+                      fontSize={6.5}
+                      fontWeight={800}
+                    >
+                      {b.label}
+                    </text>
+                  </g>
+                );
+              });
+            })()}
           </g>
         );
       })}

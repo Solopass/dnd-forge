@@ -576,6 +576,13 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || combatantId === null || brightFeet === null || dimFeet === null) return null;
       return { type, ...base, senderName, combatantId, brightFeet, dimFeet };
     }
+    case 'token_mount': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      const rawMountId = raw['mountId'];
+      const mountId = rawMountId === undefined ? undefined : str(rawMountId, ID_MAX);
+      if (senderName === null || combatantId === null || mountId === null) return null;
+      return { type, ...base, senderName, combatantId, ...(mountId !== undefined ? { mountId } : {}) };
+    }
     case 'target_attack': {
       const attackerName = str(raw['attackerName'], NAME_MAX);
       const targetIds = strList(raw['targetIds'], 100, ID_MAX);

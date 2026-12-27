@@ -165,16 +165,25 @@ export function isMountAtFallRisk(mount: Pick<CombatantNode, 'hp' | 'conditions'
   return mount.conditions.some((c) => MOUNT_FALL_CONDITIONS.has(c.trim().toLowerCase()));
 }
 
-/** Moves a mount and any tokens with `mountedOnId === moverId` to `(x, y)`. */
+/** Moves a mount and any tokens mounted on it (directly or indirectly) to `(x, y)`. */
 export function computeMoveWithRiders<T extends Pick<CombatantNode, 'id' | 'x' | 'y' | 'mountedOnId'>>(
   combatants: readonly T[],
   moverId: string,
   x: number,
   y: number
 ): T[] {
-  return combatants.map((c) =>
-    c.id === moverId || c.mountedOnId === moverId ? { ...c, x, y } : c
-  );
+  const movingIds = new Set<string>([moverId]);
+  const queue = [moverId];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    for (const c of combatants) {
+      if (c.mountedOnId === current && !movingIds.has(c.id)) {
+        movingIds.add(c.id);
+        queue.push(c.id);
+      }
+    }
+  }
+  return combatants.map((c) => (movingIds.has(c.id) ? { ...c, x, y } : c));
 }
 
 /** True when a creature has the Amphibious or Water Breathing trait/condition. */

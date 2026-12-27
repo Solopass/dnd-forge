@@ -238,4 +238,49 @@ describe('battlemap combat actions in the store', () => {
     expect(node(h, hero).conditions).not.toContain('Prone');
     expect(logTexts(h).some((t) => t.includes('landed safely on their feet'))).toBe(true);
   });
+
+  it('logs non-blocking mount size/reach warnings and uses monster CON for breath countdown', async () => {
+    const { h, hero, foe } = await table();
+
+    // Goblin is small and hero is medium (at 2,2 and 3,2 -> 5 ft): mounting logs size warning but still mounts
+    act(() => h.result.current.setCombatantMount(hero, foe));
+    expect(node(h, hero).mountedOnId).toBe(foe);
+    expect(logTexts(h).some((t) => t.includes('Mount warning') && t.includes('not at least one size larger'))).toBe(true);
+
+    // Move hero 15 ft away and mount again -> reach warning logged, still mounts
+    act(() => h.result.current.setCombatantMount(hero, undefined));
+    act(() => h.result.current.moveCombatantToken(hero, 6, 2));
+    act(() => h.result.current.setCombatantMount(hero, foe));
+    expect(node(h, hero).mountedOnId).toBe(foe);
+    expect(logTexts(h).some((t) => t.includes('15 ft away (must be within 5 ft)'))).toBe(true);
+
+    // Monster CON modifier (spawn Ogre from compendium) drives initial choking rounds
+    act(() => h.result.current.setCombatantMount(hero, undefined));
+    let ogre = '';
+    await act(async () => {
+      ogre = h.result.current.spawnMonsterFromCompendium('Ogre', 1)[0] ?? '';
+    });
+    expect(ogre).not.toBe('');
+    const ogreCon = node(h, ogre).monsterMeta?.abilities?.con;
+    const expectedChoke = ogreCon !== undefined ? Math.max(1, Math.floor((ogreCon - 10) / 2)) : 1;
+    expect(ogreCon).toBeGreaterThanOrEqual(14);
+    act(() => {
+      h.result.current.moveCombatantToken(ogre, 4, 2);
+      h.result.current.setTerrainCell(4, 2, 'water');
+    });
+    act(() => h.result.current.startCombat());
+    const limit = h.result.current.encounter.combatants.length + 1;
+    for (let i = 0; i < limit; i++) {
+      if (h.result.current.encounter.combatants[h.result.current.encounter.activeTurnIndex]?.id === ogre) break;
+      act(() => h.result.current.stepCombatTurn());
+    }
+    if (node(h, ogre).chokeRoundsRemaining === undefined) {
+      act(() => h.result.current.stepCombatTurn());
+      for (let i = 0; i < limit; i++) {
+        if (h.result.current.encounter.combatants[h.result.current.encounter.activeTurnIndex]?.id === ogre) break;
+        act(() => h.result.current.stepCombatTurn());
+      }
+    }
+    expect(node(h, ogre).chokeRoundsRemaining).toBe(expectedChoke);
+  });
 });

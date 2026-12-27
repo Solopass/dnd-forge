@@ -342,7 +342,7 @@ export class LiveTableSession {
       const seat = this.seatOfLink(linkId);
       // a player may only act through the token they claimed (check before relaying!)
       const claimed = seat?.claimedTokenId ?? null;
-      if ((msg.type === 'token_light' || msg.type === 'token_move') && claimed !== msg.combatantId) {
+      if ((msg.type === 'token_light' || msg.type === 'token_move' || msg.type === 'token_mount') && claimed !== msg.combatantId) {
         this.notifySeat(seat, 'move_refused', claimed === null ? 'The move was ignored: you have not claimed a token yet.' : `The move was ignored: your claimed token is "${claimed}", not "${msg.combatantId}".`);
         return;
       }

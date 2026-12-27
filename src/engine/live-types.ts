@@ -327,6 +327,13 @@ export type LiveTableMessageBody =
       dimFeet: number;
     }
   | {
+      type: 'token_mount';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
+      mountId?: string;
+    }
+  | {
       type: 'target_attack';
       senderId: string;
       senderName: string;

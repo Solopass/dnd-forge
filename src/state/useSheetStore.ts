@@ -172,6 +172,9 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     clearPendingSentinelPrompt: core.clearPendingSentinelPrompt,
     pendingOaPrompt: core.pendingOaPrompt,
     clearPendingOaPrompt: core.clearPendingOaPrompt,
+    pendingRepeatSavePrompts: core.pendingRepeatSavePrompts,
+    clearPendingRepeatSavePrompt: core.clearPendingRepeatSavePrompt,
+    resolveRepeatSavePrompt: combat.resolveRepeatSavePrompt,
     /** False until the saved characters, encounters and campaigns are loaded; the picker waits for it. */
     startupDone: core.startupDone,
     initiativeAlert: core.initiativeAlert,

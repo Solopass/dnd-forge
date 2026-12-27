@@ -25,6 +25,19 @@ export interface SentinelPromptState {
   triggers: OpportunityAttackTrigger[];
 }
 
+export interface RepeatSavePromptState {
+  id: string;
+  combatantId: string;
+  combatantName: string;
+  effectId: string;
+  effectName: string;
+  conditions: string[];
+  ability: string;
+  dc: number;
+  when: 'start' | 'end';
+  spell?: boolean;
+}
+
 interface BattlemapPromptsProps {
   encounter: CombatEncounterState;
   playerView: boolean;
@@ -35,6 +48,9 @@ interface BattlemapPromptsProps {
   setOaPrompt: (next: OaPromptState | null | ((prev: OaPromptState | null) => OaPromptState | null)) => void;
   pendingSentinelPrompt?: SentinelPromptState | null;
   onClearSentinelPrompt?: (attackerId?: string) => void;
+  pendingRepeatSavePrompts?: RepeatSavePromptState[];
+  onResolveRepeatSavePrompt?: (promptId: string, outcome?: 'roll' | 'pass' | 'fail') => void;
+  onClearRepeatSavePrompt?: (promptId?: string) => void;
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
   onToggleCombatantEconomy?: (combatantId: string, slot: 'action' | 'bonus_action' | 'reaction' | 'free' | 'special') => void;
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
@@ -45,7 +61,7 @@ interface BattlemapPromptsProps {
   onAdjustTokenHp?: (combatantId: string, delta: number) => void;
 }
 
-/** Opportunity Attack, Sentinel Reaction, and Grapple Release banners shown above the battlemap grid. */
+/** Opportunity Attack, Sentinel Reaction, Repeat Save, and Grapple Release banners shown above the battlemap grid. */
 export function BattlemapPrompts({
   encounter,
   playerView,
@@ -56,6 +72,9 @@ export function BattlemapPrompts({
   setOaPrompt,
   pendingSentinelPrompt,
   onClearSentinelPrompt,
+  pendingRepeatSavePrompts = [],
+  onResolveRepeatSavePrompt,
+  onClearRepeatSavePrompt,
   onResolveOpportunityAttack,
   onToggleCombatantEconomy,
   onReleaseGrapple,
@@ -325,6 +344,69 @@ export function BattlemapPrompts({
               ))}
             </div>
           </div>
+        );
+      })()}
+      {!playerView && (() => {
+        const visibleRepeatSavePrompts = pendingRepeatSavePrompts.filter(
+          (p) =>
+            encounter.combatants.some((c) => c.id === p.combatantId) &&
+            encounter.activeEffects.some(
+              (e) => e.id === p.effectId && e.targetCombatantId === p.combatantId && e.repeatSave
+            )
+        );
+        if (visibleRepeatSavePrompts.length === 0) return null;
+        return (
+        <div className="subpanel forge-row-between wrap gap-2" role="alert">
+          <span className="badge">
+            Condition save{visibleRepeatSavePrompts.length > 1 ? 's' : ''}:{' '}
+            {visibleRepeatSavePrompts
+              .map((p) => `${p.combatantName} — ${p.effectName} (DC ${p.dc} ${p.ability.toUpperCase()}, ${p.when} of turn)`)
+              .join(' · ')}
+          </span>
+          <div className="forge-row wrap gap-2">
+            {visibleRepeatSavePrompts.map((p) => (
+              <div key={p.id} className="forge-row gap-1">
+                {onResolveRepeatSavePrompt && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onResolveRepeatSavePrompt(p.id, 'roll')}
+                      title={`Roll ${p.ability.toUpperCase()} save (DC ${p.dc}) for ${p.combatantName} against ${p.effectName}`}
+                    >
+                      Roll {p.combatantName}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onResolveRepeatSavePrompt(p.id, 'pass')}
+                      title={`Mark ${p.combatantName}'s save against ${p.effectName} as passed`}
+                    >
+                      Pass
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onResolveRepeatSavePrompt(p.id, 'fail')}
+                      title={`Mark ${p.combatantName}'s save against ${p.effectName} as failed`}
+                    >
+                      Fail
+                    </button>
+                  </>
+                )}
+                {onClearRepeatSavePrompt && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onClearRepeatSavePrompt(p.id)}
+                  >
+                    Dismiss
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
         );
       })()}
     </>

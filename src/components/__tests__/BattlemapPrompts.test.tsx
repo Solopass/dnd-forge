@@ -341,3 +341,86 @@ describe('BattlemapDragReadout movement cost parity', () => {
     expect(screen.getByRole('status').textContent).toContain('Solo drag will dismount');
   });
 });
+
+describe('BattlemapPrompts repeat condition save banner', () => {
+  it('renders Roll, Pass, Fail, and Dismiss controls for queued repeat saves', () => {
+    const onResolve = vi.fn();
+    const onClear = vi.fn();
+    const enc: CombatEncounterState = {
+      ...makeEncounter([
+        {
+          id: 'pc-1',
+          name: 'Bryn',
+          kind: 'pc',
+          x: 0,
+          y: 0,
+          hp: { current: 20, max: 20, temp: 0 },
+          ac: 14,
+          initiative: 10,
+          dexModifier: 2,
+          conditions: ['Paralyzed'],
+          turnEconomyUsed: { ...emptyEconomy },
+        },
+      ]),
+      activeEffects: [
+        {
+          id: 'eff-1',
+          name: 'Hold Person',
+          sourceCombatantId: 'caster-1',
+          targetCombatantId: 'pc-1',
+          isConcentration: true,
+          expiration: 'end_of_target_turn',
+          conditions: ['Paralyzed'],
+          repeatSave: { ability: 'wis', dc: 14, when: 'end', spell: true },
+        },
+      ],
+    };
+    render(
+      <BattlemapPrompts
+        encounter={enc}
+        playerView={false}
+        selectedTokenId={null}
+        releaseBeforeMoveId={null}
+        setReleaseBeforeMoveId={vi.fn()}
+        oaPrompt={null}
+        setOaPrompt={vi.fn()}
+        pendingRepeatSavePrompts={[
+          {
+            id: 'pc-1:eff-1:end',
+            combatantId: 'pc-1',
+            combatantName: 'Bryn',
+            effectId: 'eff-1',
+            effectName: 'Hold Person',
+            conditions: ['Paralyzed'],
+            ability: 'wis',
+            dc: 14,
+            when: 'end',
+          },
+          {
+            id: 'pc-2:stale-eff:end',
+            combatantId: 'pc-2',
+            combatantName: 'Ghost',
+            effectId: 'stale-eff',
+            effectName: 'Ended Spell',
+            conditions: ['Frightened'],
+            ability: 'wis',
+            dc: 12,
+            when: 'end',
+          },
+        ]}
+        onResolveRepeatSavePrompt={onResolve}
+        onClearRepeatSavePrompt={onClear}
+      />
+    );
+    expect(screen.getByRole('alert').textContent).toContain('Bryn — Hold Person (DC 14 WIS, end of turn)');
+    expect(screen.getByRole('alert').textContent).not.toContain('Ghost');
+    fireEvent.click(screen.getByRole('button', { name: 'Roll Bryn' }));
+    expect(onResolve).toHaveBeenCalledWith('pc-1:eff-1:end', 'roll');
+    fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
+    expect(onResolve).toHaveBeenCalledWith('pc-1:eff-1:end', 'pass');
+    fireEvent.click(screen.getByRole('button', { name: 'Fail' }));
+    expect(onResolve).toHaveBeenCalledWith('pc-1:eff-1:end', 'fail');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(onClear).toHaveBeenCalledWith('pc-1:eff-1:end');
+  });
+});

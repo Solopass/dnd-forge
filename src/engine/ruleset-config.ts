@@ -8,6 +8,7 @@ export interface HouseRulesConfig {
   flankingRule: 'off' | 'advantage' | 'plus2';
   critRule: 'standard' | 'crunchy';
   encumbrance: 'off' | 'standard' | 'variant';
+  repeatSavePrompts: 'auto' | 'prompt_pcs' | 'prompt_all';
 }
 
 export const RULESET_2014_DEFAULTS: HouseRulesConfig = {
@@ -18,6 +19,7 @@ export const RULESET_2014_DEFAULTS: HouseRulesConfig = {
   flankingRule: 'off',
   critRule: 'standard',
   encumbrance: 'off',
+  repeatSavePrompts: 'auto',
 };
 
 export const RULESET_2024_DEFAULTS: HouseRulesConfig = {
@@ -28,6 +30,7 @@ export const RULESET_2024_DEFAULTS: HouseRulesConfig = {
   flankingRule: 'off',
   critRule: 'standard',
   encumbrance: 'off',
+  repeatSavePrompts: 'auto',
 };
 
 export const HOUSE_RULES_STORAGE_KEY = 'dnd-forge-house-rules';
@@ -150,6 +153,17 @@ export const RULE_DEFINITIONS: RuleChoiceOption[] = [
       { value: 'off', label: 'Off (Not tracked)', detail: 'No weight readout or penalties.' },
       { value: 'standard', label: 'Carrying Capacity (15 lb x STR)', detail: 'Shows the load and warns when it goes over capacity; no other penalty.' },
       { value: 'variant', label: 'Variant Encumbrance (SRD 5.1)', detail: 'Over 5 x STR: -10 ft Speed. Over 10 x STR: -20 ft Speed and Disadvantage on ability checks, attacks and STR/DEX/CON saves.' },
+    ],
+  },
+  {
+    key: 'repeatSavePrompts',
+    title: 'Turn-Start/End Condition Saves',
+    summary2014vs2024:
+      'Auto-roll repeating saves on turn start/end to keep combat fast, or prompt first so players can spend Inspiration, Flash of Genius, or Lucky before rolling.',
+    options: [
+      { value: 'auto', label: 'Auto-roll (Default)', detail: 'Roll repeating condition saves automatically when advancing turns.' },
+      { value: 'prompt_pcs', label: 'Prompt for PCs', detail: 'Pause and show a Roll / Pass / Fail banner for player characters; auto-roll monsters and NPCs.' },
+      { value: 'prompt_all', label: 'Prompt for All', detail: 'Show a Roll / Pass / Fail banner for every combatant with a repeating save.' },
     ],
   },
 ];

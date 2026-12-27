@@ -2,6 +2,7 @@
 import { evaluateDiceExpression } from '../../../src/engine/dice';
 import { planActivityRoll, rollActivity } from '../../../src/engine/activity-roll';
 import { rollCardFromResult, rollCardText } from '../../../src/engine/game-log';
+import type { LiveCombatActionKind } from '../../../src/engine/live-sync';
 import type { SkillKey } from '../../../src/types/core';
 import { activityForTarget, type CheckedDecision, type TurnView } from './ai-prompt';
 import type { TableSeat } from './seat';
@@ -26,8 +27,97 @@ export async function executeDecision(seat: TableSeat, view: TurnView, d: Checke
     return;
   }
   const label: Record<string, string> = { dash: 'Dash', dodge: 'Dodge', disengage: 'Disengage', help: 'Help' };
+  if (a.type === 'dash' || a.type === 'dodge' || a.type === 'disengage' || a.type === 'help') {
+    seat.combatAction(a.type, a.targetId ? { targetId: a.targetId } : undefined);
+  }
   seat.chat(a.type === 'none' ? `*${name} waits.*` : `*${name} takes the ${label[a.type] ?? a.type} action.*`);
   if (d.say) seat.chat(d.say);
+}
+
+/** Sends a tactical `combat_action` message (Dash, Disengage, Dodge, Help, Hide, Utilize, Escape Grapple, Stand Up, Ready, etc.). */
+export function runCombatAction(
+  seat: TableSeat,
+  action: LiveCombatActionKind,
+  opts?: { targetId?: string; trigger?: string; description?: string; didHit?: boolean }
+): boolean {
+  return seat.combatAction(action, opts);
+}
+
+/** Sends `token_mount` to mount another combatant on the map. */
+export function runMountAction(
+  seat: TableSeat,
+  view: TurnView,
+  mountId: string,
+  mountControl?: 'controlled' | 'independent'
+): { ok: true; mountId: string; mountName: string; mountControl?: 'controlled' | 'independent' } | { ok: false; error: string } {
+  if (!mountId) return { ok: false, error: 'mount needs a mountId' };
+  if (mountId === view.me.id) return { ok: false, error: 'cannot mount yourself' };
+  const target = view.enc.combatants.find((c) => c.id === mountId);
+  if (!target) return { ok: false, error: `unknown mount "${mountId}"` };
+  seat.mount(mountId, mountControl);
+  seat.chat(`*${view.character.name} mounts ${target.name}${mountControl ? ` (${mountControl})` : ''}.*`);
+  return { ok: true, mountId: target.id, mountName: target.name, ...(mountControl ? { mountControl } : {}) };
+}
+
+/** Sends `token_mount` with no `mountId` to dismount. */
+export function runDismountAction(seat: TableSeat, view: TurnView): { ok: true } {
+  seat.dismount();
+  seat.chat(`*${view.character.name} dismounts.*`);
+  return { ok: true };
+}
+
+/** Announces holding breath using the 5e duration formula (`max(0.5, 1 + CON mod)` minutes) and syncs `token_breath`. */
+export function runHoldBreath(seat: TableSeat, view: TurnView): { ok: true; minutes: number; rounds: number } {
+  const conMod = view.sheet.abilities.con.modifier;
+  const minutes = Math.max(0.5, 1 + conMod);
+  const rounds = Math.round(minutes * 10);
+  seat.setBreath(true, rounds);
+  seat.chat(`*${view.character.name} holds their breath (${minutes} min / ${rounds} rounds).*`);
+  return { ok: true, minutes, rounds };
+}
+
+/** Surfaces / gasps for air when holding breath (guarded against non-holding state) and syncs `token_breath`. */
+export function runSurface(seat: TableSeat, view: TurnView): { ok: true } | { ok: false; error: string } {
+  if (!view.me.holdingBreath && view.me.breathRoundsRemaining === undefined && view.me.chokeRoundsRemaining === undefined) {
+    return { ok: false, error: `${view.character.name} is not currently holding breath` };
+  }
+  seat.setBreath(false);
+  seat.chat(`*${view.character.name} surfaces and catches their breath.*`);
+  return { ok: true };
+}
+
+/** Resolves a repeat condition save prompt by rolling the save or declaring pass/fail. */
+export function runResolveRepeatSave(
+  seat: TableSeat,
+  promptId: string,
+  outcome: 'roll' | 'pass' | 'fail' = 'roll',
+  ability = 'wis'
+): { ok: true; promptId: string; outcome: 'roll' | 'pass' | 'fail'; total?: number } | { ok: false; error: string } {
+  if (!promptId.trim()) return { ok: false, error: 'resolve_repeat_save needs a promptId' };
+  if (outcome === 'roll') {
+    const total = rollCheck(seat, 'save', ability, `Repeat save (${promptId})`);
+    if (total === null) return { ok: false, error: `unknown ability "${ability}"` };
+    seat.chat(`*${seat.name} resolves repeat save ${promptId} (rolled ${total}).*`);
+    return { ok: true, promptId, outcome, total };
+  }
+  seat.chat(`*${seat.name} reports repeat save ${promptId}: ${outcome.toUpperCase()}.*`);
+  return { ok: true, promptId, outcome };
+}
+
+/** Rolls Athletics and announces a Shove or Grapple attempt against a target combatant. */
+export function runShoveOrGrapple(
+  seat: TableSeat,
+  view: TurnView,
+  kind: 'shove' | 'grapple',
+  targetId: string
+): { ok: true; kind: 'shove' | 'grapple'; targetId: string; targetName: string; total: number } | { ok: false; error: string } {
+  if (!targetId) return { ok: false, error: `${kind} needs a targetId` };
+  if (targetId === view.me.id) return { ok: false, error: `cannot ${kind} yourself` };
+  const target = view.enc.combatants.find((c) => c.id === targetId);
+  if (!target) return { ok: false, error: `unknown target "${targetId}"` };
+  const total = rollCheck(seat, 'check', 'athletics', `${kind === 'shove' ? 'Shove' : 'Grapple'} vs ${target.name}`) ?? 0;
+  seat.chat(`*${view.character.name} attempts to ${kind} ${target.name} (Athletics ${total}).*`);
+  return { ok: true, kind, targetId: target.id, targetName: target.name, total };
 }
 
 /** An attack or save goes to the DM as `target_attack` / `target_save` (the DM's table resolves it); anything else is rolled here and sent as a roll card. */

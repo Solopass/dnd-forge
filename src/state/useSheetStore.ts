@@ -19,6 +19,7 @@ import { useCompanionActions } from './store/companions';
 import { useTableToolsActions } from './store/table-tools';
 import { useReplayActions } from './store/replay';
 import { useAutoDmActions } from './store/auto-dm';
+import { useCommandRunner } from './store/command-runner';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
@@ -68,6 +69,32 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     endSession: replay.endSession,
     shuffleDeck: tableTools.shuffleDeck,
     dealCard: tableTools.dealCard,
+  });
+  const commandRunner = useCommandRunner({
+    liveRole: core.liveStatus.role === 'idle' ? 'none' : core.liveStatus.role,
+    ownedTokenId: core.claimedTokenId ?? core.rawChar.id,
+    encounterRef: core.encounterRef,
+    houseRules: core.houseRules,
+    updateHouseRules: core.updateHouseRules,
+    rollInlineExpression: activities.rollInlineExpression,
+    appendLog: core.appendLog,
+    dashCombatant: activities.dashCombatant,
+    disengageCombatant: activities.disengageCombatant,
+    dodgeCombatant: activities.dodgeCombatant,
+    helpCombatant: activities.helpCombatant,
+    hideCombatant: activities.hideCombatant,
+    utilizeCombatant: activities.utilizeCombatant,
+    endMyTurn: liveTable.endMyTurn,
+    stepCombatTurn: combat.stepCombatTurn,
+    moveCombatantToken: battlemap.moveCombatantToken,
+    setCombatantElevation: combat.setCombatantElevation,
+    setCombatantMount: combat.setCombatantMount,
+    setCombatantMountControl: combat.setCombatantMountControl,
+    startCombatantHoldBreath: combat.startCombatantHoldBreath,
+    clearCombatantBreath: combat.clearCombatantBreath,
+    toggleCombatantCondition: combat.toggleCombatantCondition,
+    adjustCombatantHp: combat.adjustCombatantHp,
+    resolveRepeatSavePrompt: combat.resolveRepeatSavePrompt,
   });
 
   return {
@@ -393,6 +420,10 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     drawFromDeck: tableTools.drawFromDeck,
     dealCard: tableTools.dealCard,
     addMacro: tableTools.addMacro,
+    addScriptMacro: tableTools.addScriptMacro,
     removeMacro: tableTools.removeMacro,
+    runCommandScript: commandRunner.runCommandScript,
+    cancelCommandRun: commandRunner.cancelCommandRun,
+    runningCommandScript: commandRunner.runningCommandScript,
   };
 }

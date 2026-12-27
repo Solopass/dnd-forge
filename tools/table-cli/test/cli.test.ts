@@ -82,4 +82,64 @@ describe('manual / agent mode commands', () => {
     expect(await handleCommand(s.seat, { cmd: 'act', activityId: 'act-srd14-wpn-javelin', target: 'goblin-1' })).toMatchObject({ ok: false, code: 'not_your_turn' });
     expect(await handleCommand(s.seat, { cmd: 'dance' })).toMatchObject({ ok: false });
   });
+
+  test('v2.31-v2.33 manual commands: mount, dismount, hold_breath, surface, shove, grapple, resolve_repeat_save, combat actions', async () => {
+    const t = makeTable();
+    closers.push(() => t.host.session.disconnect());
+    const s = await seatAi(t, brennaSheet(), { model: 'fake', llm: createFakeLlm() });
+    closers.push(() => s.seat.close());
+    await until(() => t.host.session.getSeat(s.seatId)?.claimedTokenId === BRENNA_ID, 'claim');
+
+    // mount & dismount
+    expect(await handleCommand(s.seat, { cmd: 'mount', mountId: BRENNA_ID })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'mount', mountId: 'no-such-horse' })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'mount', mountId: 'char-cli-pip', mountControl: 'controlled' })).toMatchObject({
+      ok: true,
+      mountId: 'char-cli-pip',
+      mountControl: 'controlled',
+    });
+    expect(await handleCommand(s.seat, { cmd: 'dismount' })).toMatchObject({ ok: true });
+    await until(() => t.of('token_mount').length === 2, 'mount and dismount');
+    expect(t.of('token_mount')[0]).toMatchObject({ combatantId: BRENNA_ID, mountId: 'char-cli-pip', mountControl: 'controlled' });
+    expect(t.of('token_mount')[1]).toMatchObject({ combatantId: BRENNA_ID });
+    expect((t.of('token_mount')[1] as Record<string, unknown>)['mountId']).toBeUndefined();
+
+    // combat_action forwarding (dodge, dash, escape_grapple, stand_up)
+    expect(await handleCommand(s.seat, { cmd: 'dodge' })).toMatchObject({ ok: true, action: 'dodge' });
+    expect(await handleCommand(s.seat, { cmd: 'escape_grapple', targetId: 'goblin-1' })).toMatchObject({ ok: true, action: 'escape_grapple' });
+    expect(await handleCommand(s.seat, { cmd: 'stand_up' })).toMatchObject({ ok: true, action: 'stand_up' });
+    await until(() => t.of('combat_action').length === 3, 'combat actions');
+    expect(t.of('combat_action').map((m) => (m as { action?: string }).action)).toEqual(['dodge', 'escape_grapple', 'stand_up']);
+
+    // hold_breath and surface guard
+    expect(await handleCommand(s.seat, { cmd: 'surface' })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'hold_breath' })).toMatchObject({ ok: true, minutes: 3, rounds: 30 });
+    const enc = playerEncounter();
+    t.setEncounter({
+      ...enc,
+      combatants: enc.combatants.map((c) => (c.id === BRENNA_ID ? { ...c, holdingBreath: true } : c)),
+    });
+    t.push();
+    await until(() => s.seat.state.me()?.holdingBreath === true, 'holdingBreath synced');
+    expect(await handleCommand(s.seat, { cmd: 'surface' })).toMatchObject({ ok: true });
+
+    // shove & grapple
+    expect(await handleCommand(s.seat, { cmd: 'shove', targetId: 'goblin-1' })).toMatchObject({ ok: true, targetId: 'goblin-1' });
+    expect(await handleCommand(s.seat, { cmd: 'grapple', targetId: 'goblin-1' })).toMatchObject({ ok: true, targetId: 'goblin-1' });
+    expect(await handleCommand(s.seat, { cmd: 'grapple', targetId: BRENNA_ID })).toMatchObject({ ok: false });
+
+    // resolve_repeat_save
+    expect(await handleCommand(s.seat, { cmd: 'resolve_repeat_save', promptId: '' })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'resolve_repeat_save', promptId: 'p-1', outcome: 'typo' })).toMatchObject({ ok: false });
+    expect(await handleCommand(s.seat, { cmd: 'resolve_repeat_save', promptId: 'p-1', outcome: 'pass' })).toMatchObject({
+      ok: true,
+      promptId: 'p-1',
+      outcome: 'pass',
+    });
+    expect(await handleCommand(s.seat, { cmd: 'resolve_repeat_save', promptId: 'p-2', outcome: 'roll', ability: 'wis' })).toMatchObject({
+      ok: true,
+      promptId: 'p-2',
+      outcome: 'roll',
+    });
+  });
 });

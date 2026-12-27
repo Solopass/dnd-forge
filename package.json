@@ -20,6 +20,7 @@
     "table": "bun run tools/table-cli/src/cli.ts",
     "sim": "bun run tools/combat-sim/run.ts",
     "e2e": "bun run tools/e2e/run.ts",
+    "e2e:watch": "bun run tools/e2e/run.ts --watch",
     "free5e:feat-data": "bun run scripts/free5e-feat-data.ts"
   },
   "dependencies": {

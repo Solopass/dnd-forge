@@ -152,7 +152,16 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   );
 
   const macroNode = (
-    <MacroBar macros={store.rawChar.macros ?? []} onRoll={store.rollInlineExpression} onAdd={store.addMacro} onRemove={store.removeMacro} />
+    <MacroBar
+      macros={store.rawChar.macros ?? []}
+      onRoll={store.rollInlineExpression}
+      onAdd={store.addMacro}
+      onRemove={store.removeMacro}
+      onRunScript={store.runCommandScript}
+      onCancelScript={store.cancelCommandRun}
+      runningScript={store.runningCommandScript}
+      onAddScript={store.addScriptMacro}
+    />
   );
 
   const liveRole = store.liveStatus.role;

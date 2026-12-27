@@ -1,9 +1,12 @@
-/** Per-character macros: a named dice expression the sheet rolls with one click ("Sneak attack" = 3d6). Pure engine file. */
+/** Per-character macros: a named dice expression ("Sneak attack" = 3d6) or an optional multi-step command script. Pure engine file. */
+import { parseCommandScript } from './command-api';
 
 export interface CharacterMacro {
   id: string;
   label: string;
   expr: string;
+  /** Optional multi-step command script (JSON array or line-by-line DSL). When set, clicking runs the script instead of rolling `expr`. */
+  script?: string;
 }
 
 export const MACRO_LIMITS = { count: 30, label: 40, expr: 60 } as const;
@@ -30,9 +33,16 @@ export function sanitizeMacros(raw: unknown): CharacterMacro[] | undefined {
     if (!item || typeof item !== 'object') continue;
     const o = item as Record<string, unknown>;
     const label = typeof o.label === 'string' ? o.label.trim().slice(0, MACRO_LIMITS.label) : '';
-    const expr = typeof o.expr === 'string' ? cleanMacroExpression(o.expr) : '';
     const id = typeof o.id === 'string' && o.id.trim() ? o.id.trim().slice(0, 60) : '';
-    if (!label || !id || seen.has(id) || !isValidMacroExpression(expr)) continue;
+    if (!label || !id || seen.has(id)) continue;
+    if (typeof o.script === 'string' && o.script.trim()) {
+      if (!parseCommandScript(o.script).ok) continue;
+      seen.add(id);
+      out.push({ id, label, expr: '', script: o.script });
+      continue;
+    }
+    const expr = typeof o.expr === 'string' ? cleanMacroExpression(o.expr) : '';
+    if (!isValidMacroExpression(expr)) continue;
     seen.add(id);
     out.push({ id, label, expr });
   }
@@ -41,11 +51,20 @@ export function sanitizeMacros(raw: unknown): CharacterMacro[] | undefined {
 
 export type MacroDraft = { ok: true; macro: CharacterMacro } | { ok: false; error: string };
 
-/** Builds a new macro from what the user typed; `id` comes from the caller (no randomness in the engine). */
+/** Builds a new dice macro from what the user typed; `id` comes from the caller (no randomness in the engine). */
 export function makeMacro(id: string, label: string, expr: string): MacroDraft {
   const l = label.trim().slice(0, MACRO_LIMITS.label);
   if (!l) return { ok: false, error: 'Give the macro a name.' };
   const e = cleanMacroExpression(expr);
   if (!isValidMacroExpression(e)) return { ok: false, error: 'Use dice math like 2d6+3 or 1d20+5.' };
   return { ok: true, macro: { id, label: l, expr: e } };
+}
+
+/** Builds a new multi-step command-script macro; validates the script with `parseCommandScript`. */
+export function makeScriptMacro(id: string, label: string, script: string): MacroDraft {
+  const l = label.trim().slice(0, MACRO_LIMITS.label);
+  if (!l) return { ok: false, error: 'Give the macro a name.' };
+  const parsed = parseCommandScript(script);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  return { ok: true, macro: { id, label: l, expr: '', script: script.trim() } };
 }

@@ -3,10 +3,20 @@
  * One command per input line, either JSON (`{"cmd":"move","x":3,"y":4}`) or plain words (`move 3 4`).
  * Every command answers with a `{"event":"result",...}` line; table events stream as their own lines.
  */
-import { executeDecision, rollCheck } from './actions';
+import {
+  executeDecision,
+  rollCheck,
+  runCombatAction,
+  runDismountAction,
+  runHoldBreath,
+  runMountAction,
+  runResolveRepeatSave,
+  runShoveOrGrapple,
+  runSurface,
+} from './actions';
 import { buildTurnView, checkDecision, describeOptions, makeError, visibleOthers, type DecisionError, type TurnDecision } from './ai-prompt';
 import { clampMove, hasPosition } from './movement';
-import type { LiveTableMessage } from '../../../src/engine/live-sync';
+import { LIVE_COMBAT_ACTIONS, type LiveCombatActionKind, type LiveTableMessage } from '../../../src/engine/live-sync';
 import type { TableSeat } from './seat';
 import { healthWord } from './table-state';
 
@@ -25,7 +35,19 @@ export function describeState(seat: TableSeat): Json {
     connected: seat.connected,
     mode: seat.mode,
     character: me
-      ? { name: me.name, hp: me.hp, ac: me.ac, speedFeet: me.speedFeet ?? st.sheet().speed.final, conditions: me.conditions, x: me.x ?? null, y: me.y ?? null, tokenId: me.id }
+      ? {
+          name: me.name,
+          hp: me.hp,
+          ac: me.ac,
+          speedFeet: me.speedFeet ?? st.sheet().speed.final,
+          conditions: me.conditions,
+          x: me.x ?? null,
+          y: me.y ?? null,
+          tokenId: me.id,
+          mountedOnId: me.mountedOnId ?? null,
+          mountControl: me.mountControl ?? null,
+          holdingBreath: me.holdingBreath ?? false,
+        }
       : { name: st.character.name, tokenId: null, note: 'no token yet: the DM has not added this character to the fight' },
     round: enc?.round ?? null,
     activeTurn: active ? { id: active.id, name: active.name } : null,
@@ -45,6 +67,10 @@ function words(line: string): Json {
   if (cmd === 'act') return { cmd, activityId: w[0], ...(w[1] ? { target: w[1] } : {}) };
   if (cmd === 'check') return w[0]?.toLowerCase() === 'save' ? { cmd, kind: 'save', what: w[1] } : { cmd, what: w[0] };
   if (cmd === 'say') return { cmd, text: w.join(' ') };
+  if (cmd === 'mount') return { cmd, mountId: w[0], ...(w[1] ? { mountControl: w[1] } : {}) };
+  if (cmd === 'shove' || cmd === 'grapple') return { cmd, targetId: w[0] };
+  if (cmd === 'help') return { cmd, ...(w[0] ? { targetId: w[0] } : {}) };
+  if (cmd === 'resolve_repeat_save') return { cmd, promptId: w[0], ...(w[1] ? { outcome: w[1] } : {}), ...(w[2] ? { ability: w[2] } : {}) };
   return { cmd };
 }
 
@@ -101,6 +127,48 @@ export async function handleCommand(seat: TableSeat, raw: Json): Promise<Json> {
       seat.chat(text);
       return ok();
     }
+    case 'mount': {
+      if (!view) return fail('no token on the map yet');
+      const mountId = String(raw['mountId'] ?? '');
+      const ctrlRaw = raw['mountControl'];
+      const mountControl = ctrlRaw === 'controlled' || ctrlRaw === 'independent' ? ctrlRaw : undefined;
+      if (ctrlRaw !== undefined && !mountControl) return fail('mountControl must be "controlled" or "independent"');
+      const res = runMountAction(seat, view, mountId, mountControl);
+      return res.ok ? ok({ mountId: res.mountId, mountName: res.mountName, ...(res.mountControl ? { mountControl: res.mountControl } : {}) }) : fail(res.error);
+    }
+    case 'dismount': {
+      if (!view) return fail('no token on the map yet');
+      runDismountAction(seat, view);
+      return ok();
+    }
+    case 'hold_breath': {
+      if (!view) return fail('no token on the map yet');
+      const res = runHoldBreath(seat, view);
+      return ok({ minutes: res.minutes, rounds: res.rounds });
+    }
+    case 'surface': {
+      if (!view) return fail('no token on the map yet');
+      const res = runSurface(seat, view);
+      return res.ok ? ok() : fail(res.error);
+    }
+    case 'shove':
+    case 'grapple': {
+      if (!view) return fail('no token on the map yet');
+      const targetId = String(raw['targetId'] ?? raw['target'] ?? '');
+      const res = runShoveOrGrapple(seat, view, cmd, targetId);
+      return res.ok ? ok({ targetId: res.targetId, targetName: res.targetName, total: res.total }) : fail(res.error);
+    }
+    case 'resolve_repeat_save': {
+      const promptId = String(raw['promptId'] ?? '');
+      const outRaw = raw['outcome'];
+      if (outRaw !== undefined && outRaw !== 'roll' && outRaw !== 'pass' && outRaw !== 'fail') {
+        return fail('outcome must be "roll", "pass", or "fail"');
+      }
+      const outcome: 'roll' | 'pass' | 'fail' = outRaw ?? 'roll';
+      const ability = typeof raw['ability'] === 'string' && raw['ability'].trim() ? raw['ability'].trim() : 'wis';
+      const res = runResolveRepeatSave(seat, promptId, outcome, ability);
+      return res.ok ? ok({ promptId: res.promptId, outcome: res.outcome, ...(res.total !== undefined ? { total: res.total } : {}) }) : fail(res.error);
+    }
     case 'end': {
       // tells the table, and the DM with turn_done (the host only takes it from the seat whose token is the active one)
       seat.chat(`*${seat.name} ends their turn.*`);
@@ -108,8 +176,23 @@ export async function handleCommand(seat: TableSeat, raw: Json): Promise<Json> {
       if (me) seat.turnDone(me.id);
       return ok();
     }
-    default:
-      return fail(`unknown command "${cmd}" (state, log, move, act, check, say, end)`);
+    default: {
+      if ((LIVE_COMBAT_ACTIONS as readonly string[]).includes(cmd)) {
+        if (!view) return fail('no token on the map yet');
+        const targetId = typeof raw['targetId'] === 'string' ? raw['targetId'] : typeof raw['target'] === 'string' ? raw['target'] : undefined;
+        const trigger = typeof raw['trigger'] === 'string' ? raw['trigger'] : undefined;
+        const description = typeof raw['description'] === 'string' ? raw['description'] : undefined;
+        const didHit = typeof raw['didHit'] === 'boolean' ? raw['didHit'] : undefined;
+        runCombatAction(seat, cmd as LiveCombatActionKind, {
+          ...(targetId ? { targetId } : {}),
+          ...(trigger ? { trigger } : {}),
+          ...(description ? { description } : {}),
+          ...(didHit !== undefined ? { didHit } : {}),
+        });
+        return ok({ action: cmd });
+      }
+      return fail(`unknown command "${cmd}" (state, log, move, act, check, say, end, mount, dismount, hold_breath, surface, shove, grapple, resolve_repeat_save, ${LIVE_COMBAT_ACTIONS.join(', ')})`);
+    }
   }
 }
 

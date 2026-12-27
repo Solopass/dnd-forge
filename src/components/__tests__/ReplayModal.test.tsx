@@ -137,4 +137,26 @@ describe('ReplayModal', () => {
     await screen.findByLabelText('Replay position');
     expect(screen.queryByRole('button', { name: 'Player view' })).toBeNull();
   });
+
+  it('opens Create script panel, generates DSL from the replay, and saves a script macro', async () => {
+    const onAddScriptMacro = vi.fn(() => ({ ok: true as const }));
+    const onAddMacro = vi.fn(() => ({ ok: true as const }));
+    const a = api({ activeCharacterName: 'Ann', onAddScriptMacro, onAddMacro });
+    render(<ReplayModal isOpen onClose={() => {}} api={a} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Watch' }));
+    await screen.findByLabelText('Replay position');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create script' }));
+    const panel = screen.getByRole('region', { name: 'Create script from replay' });
+    fireEvent.change(within(panel).getByLabelText('Script actor'), { target: { value: '' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Whole session' }));
+
+    const textarea = within(panel).getByLabelText('Generated command script') as HTMLTextAreaElement;
+    await waitFor(() => expect(textarea.value).toContain('move g1 6 6'));
+
+    fireEvent.change(within(panel).getByLabelText('Replay script macro name'), { target: { value: 'Ann Opening' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save as Script Macro' }));
+    expect(onAddScriptMacro).toHaveBeenCalledWith('Ann Opening', textarea.value);
+    expect(within(panel).getByText('Saved as script macro.')).toBeTruthy();
+  });
 });

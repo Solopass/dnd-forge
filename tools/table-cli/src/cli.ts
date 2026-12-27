@@ -15,9 +15,11 @@ import { DEFAULT_LLM_URL, createHttpLlm, type LlmClient } from './llm';
 import { runManual, type Json } from './manual';
 import { playtestUrl, readInvitesFrom, extractInvites, replyLink, runPlaytest, validateScenario } from './playtest';
 import { reviewRun } from './review';
+import { runScriptOnSeat, waitForSeatToken } from './script';
 import { TableSeat } from './seat';
 import { createCliTransport } from './transport';
 import { Tracer, createFileSink, defaultRunId, runDirFor, safeName } from './trace';
+import { checkCommandPermission, parseCommandScript } from '../../../src/engine/command-api';
 import type { RawCharacterState } from '../../../src/types/character';
 
 export const DEFAULT_BASE = 'https://solopass.github.io/dnd-forge/';
@@ -30,6 +32,8 @@ export interface SeatConfig {
   name?: string;
   model?: string;
   manual?: boolean;
+  /** Optional DSL or JSON command script (MacroBar / Replay-to-Script) to run once connected. */
+  script?: string;
 }
 
 export interface RunOptions {
@@ -42,6 +46,8 @@ export interface RunOptions {
   run?: string;
   /** Where `runs/` lives (default: next to `src/`). */
   runsRoot?: string;
+  /** Print concise live event lines as the seat connects, acts, and receives table messages. */
+  watch?: boolean;
 }
 
 export const RUNS_ROOT = path.resolve(import.meta.dir, '../runs');
@@ -53,6 +59,7 @@ export const USAGE = `Sidereroll table CLI
   bun run table join "<invite link or DFO2 code>" --character <sheet.json | DFC1 code> [options]
   bun run table seats <table.json> [options]
   bun run table review <runDir> [--dm <auto-dm-report.json>]
+  bun run table validate-script <file> [--role player|dm]
   bun run table playtest --scenario <id> [--seats 2] [--model sol-fast] [--run NAME] [--base URL] [--fake-llm] [--inject-errors] [--invites-file F] [--dm F] [--seed N]
 
 join options
@@ -60,6 +67,7 @@ join options
   --name N        the name shown in the DM's player list (default: the character's name)
   --ai MODEL      play with this model (default ${DEFAULT_MODEL}; for example sol-smart)
   --manual        no AI: JSON lines on stdin/stdout (state, log, move, act, check, say, end)
+  --script FILE   no AI: run a MacroBar / Replay-to-Script DSL or JSON command script once connected, then exit
 
 options for both
   --base URL      page the #reply= link points to (default ${DEFAULT_BASE}; local dev: http://127.0.0.1:5198/)
@@ -68,6 +76,7 @@ options for both
   --no-stun       skip the public STUN servers (same-computer or same-network tables)
   --think         let the model think out loud first (default off: sol-fast then needs ~2 s a turn instead of ~15 s)
   --run NAME      trace folder tools/table-cli/runs/NAME (default: a timestamp); every seat writes <seat>.jsonl there
+  --watch         print concise live event lines (rolls, chat, turns, notices, actions) while running
 
 playtest: seats for an Auto-DM run. Open <base>#autodm=<id> in the app (the command prints the URL), then give the invites on stdin (one per line or the pasted
   banner text; every DFO1:/DFO2: code is taken, in order: seat N gets invite N) or with --invites-file F. It prints "REPLY N: DFA2:..." per seat, plays until the
@@ -76,13 +85,15 @@ playtest: seats for an Auto-DM run. Open <base>#autodm=<id> in the app (the comm
 
 review: reads <runDir>/*.jsonl and writes <runDir>/report.md (per-seat numbers, errors and anomalies, the 5 worst turns; --dm merges an Auto-DM JSON report)
 
-table.json: { "base": "...", "llm": { "url": "..." }, "seats": [ { "name": "...", "join": "<invite>", "character": "path/or/DFC1", "model": "sol-fast", "manual": false } ] }
+validate-script: parses a DSL or JSON command script offline and checks permissions for --role player (default) or dm.
+
+table.json: { "base": "...", "llm": { "url": "..." }, "seats": [ { "name": "...", "join": "<invite>", "character": "path/or/DFC1", "model": "sol-fast", "manual": false, "script": "path/to/turn.dsl" } ] }
 The command prints one reply code (and a #reply= link) per seat: paste it into the DM's Live Table dialog.`;
 
 function parseFlags(argv: string[]): { positional: string[]; flags: Map<string, string | true> } {
   const flags = new Map<string, string | true>();
   const positional: string[] = [];
-  const boolFlags = new Set(['manual', 'fake-llm', 'no-stun', 'think', 'help', 'inject-errors']);
+  const boolFlags = new Set(['manual', 'fake-llm', 'no-stun', 'think', 'help', 'inject-errors', 'watch']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a.startsWith('--')) {
@@ -120,12 +131,26 @@ export function seatConfigsFromFile(file: string): { seats: SeatConfig[]; base?:
     const join = typeof s['join'] === 'string' ? s['join'].trim() : '';
     if (!join || /^paste/i.test(join)) throw new Error(`Seat ${i + 1} in ${file}: put the DM's invite code or link in "join".`);
     if (typeof s['character'] !== 'string') throw new Error(`Seat ${i + 1} in ${file}: "character" must be a file path or a DFC1 code.`);
+    const manual = s['manual'] === true;
+    const model = typeof s['model'] === 'string' ? s['model'] : undefined;
+    const scriptPath = typeof s['script'] === 'string' ? s['script'].trim() : undefined;
+    if ([manual, Boolean(model), Boolean(scriptPath)].filter(Boolean).length > 1) {
+      throw new Error(`Seat ${i + 1} in ${file}: use only one of "manual", "model", or "script".`);
+    }
+    let script: string | undefined;
+    if (scriptPath) {
+      const resolved = path.resolve(dir, scriptPath);
+      script = fs.readFileSync(resolved, 'utf8');
+      const checked = parseCommandScript(script);
+      if (!checked.ok) throw new Error(`Seat ${i + 1} in ${file} (${scriptPath}): ${checked.error}`);
+    }
     return {
       invite: join,
       character: loadCharacter(s['character'], dir),
       ...(typeof s['name'] === 'string' ? { name: s['name'] } : {}),
-      ...(typeof s['model'] === 'string' ? { model: s['model'] } : {}),
-      ...(s['manual'] === true ? { manual: true } : {}),
+      ...(model ? { model } : {}),
+      ...(manual ? { manual: true } : {}),
+      ...(script !== undefined ? { script } : {}),
     };
   });
   return {
@@ -136,7 +161,8 @@ export function seatConfigsFromFile(file: string): { seats: SeatConfig[]; base?:
 }
 
 /** Joins every configured seat and keeps running until all are lost or the process is stopped. */
-export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise<void> {
+export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise<{ failed: boolean }> {
+  let failed = false;
   const manualOnly = configs.length === 1 && configs[0]?.manual === true;
   const stdoutJson = (obj: Json) => process.stdout.write(`${JSON.stringify(obj)}\n`);
   const human = (line: string) => (manualOnly ? process.stderr.write(`${line}\n`) : process.stdout.write(`${line}\n`));
@@ -161,6 +187,20 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
       alive.delete(seat);
       if (alive.size === 0) finish();
     });
+    if (opts.watch) {
+      const tag = `[watch ${label}]`;
+      const emit = (text: string) => human(`${new Date().toISOString().slice(11, 19)} ${tag} ${text}`);
+      seat.on('connected', () => emit('connected'));
+      seat.on('mode', (mode: string) => emit(`mode -> ${mode}`));
+      seat.on('notice', (n: { code: string; message: string }) => emit(`notice (${n.code}): ${n.message}`));
+      seat.on('roll_request', (r: { label: string; abilityOrSkill: string; dc?: number }) => emit(`roll_request: ${r.label} (${r.abilityOrSkill}${r.dc !== undefined ? ` DC ${r.dc}` : ''})`));
+      seat.on('chat', (m: { senderName: string; text: string }) => emit(`chat ${m.senderName}: ${m.text}`));
+      seat.on('sent', (m: { type: string; action?: string; combatantId?: string; mountId?: string }) => {
+        if (m.type === 'heartbeat' || m.type === 'chunk') return;
+        const extra = m.type === 'combat_action' && m.action ? ` (${m.action})` : m.type === 'token_mount' ? (m.mountId ? ` (mount ${m.mountId})` : ' (dismount)') : '';
+        emit(`sent ${m.type}${extra}`);
+      });
+    }
     let code: string;
     try {
       code = await seat.accept(cfg.invite);
@@ -171,7 +211,39 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
     if (cfg.manual) {
       const rl = readline.createInterface({ input: process.stdin });
       stdoutJson({ event: 'reply', seat: label, code, link: replyLink(opts.base, code) });
-      void runManual(seat, rl, stdoutJson).then(() => seat.emit('lost', 'input ended'));
+      seat.once('lost', () => rl.close());
+      void runManual(seat, rl, stdoutJson)
+        .finally(() => rl.close())
+        .then(() => seat.emit('lost', 'input ended'));
+    } else if (cfg.script) {
+      const scriptText = cfg.script;
+      const controller = new AbortController();
+      const abort = () => controller.abort();
+      seat.once('lost', abort);
+      seat.once('closed', abort);
+      human(`[${label}] waiting for token on the map to run script...`);
+      void waitForSeatToken(seat, CONNECT_TIMEOUT_MS).then(async (ready) => {
+        if (!ready) {
+          seat.off('lost', abort);
+          seat.off('closed', abort);
+          failed = true;
+          human(`[${label}] script aborted: seat disconnected or no token arrived before timeout.`);
+          seat.emit('lost', 'script aborted');
+          return;
+        }
+        try {
+          const res = await runScriptOnSeat(seat, scriptText, {
+            signal: controller.signal,
+            onStep: (entry) => human(`[${label}] ${entry.ok ? 'OK' : 'ERR'} ${entry.index + 1}. ${entry.message}`),
+          });
+          if (!res.ok) failed = true;
+          human(res.ok ? `[${label}] script done: ${res.executed} step(s).` : `[${label}] script failed at step ${(res.failedAt ?? 0) + 1}: ${res.error}`);
+          seat.emit('lost', res.ok ? 'script complete' : 'script failed');
+        } finally {
+          seat.off('lost', abort);
+          seat.off('closed', abort);
+        }
+      });
     } else {
       const model = cfg.model ?? DEFAULT_MODEL;
       let fileName = safeName(label);
@@ -203,6 +275,7 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
   clearTimeout(timer);
   for (const m of monitors) m.dispose();
   for (const s of seats) s.close();
+  return { failed };
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -216,7 +289,7 @@ export async function main(argv: string[]): Promise<number> {
     const base: string = flagStr(flags, 'base') ?? DEFAULT_BASE;
     const llmUrl = flagStr(flags, 'llm-url') ?? DEFAULT_LLM_URL;
     const run = flagStr(flags, 'run');
-    const common = { fakeLlm: flags.has('fake-llm'), noStun: flags.has('no-stun'), think: flags.has('think'), ...(run ? { run } : {}) };
+    const common = { fakeLlm: flags.has('fake-llm'), noStun: flags.has('no-stun'), think: flags.has('think'), watch: flags.has('watch'), ...(run ? { run } : {}) };
     if (command === 'join') {
       const invite = positional[0];
       const charSrc = flagStr(flags, 'character');
@@ -224,18 +297,63 @@ export async function main(argv: string[]): Promise<number> {
       const character = loadCharacter(charSrc);
       const ai = flagStr(flags, 'ai');
       const manual = flags.has('manual');
-      if (manual && ai) throw new Error('Use --manual or --ai, not both.');
-      await runSeats(
-        [{ invite, character, ...(flagStr(flags, 'name') ? { name: flagStr(flags, 'name') as string } : {}), ...(ai ? { model: ai } : {}), ...(manual ? { manual: true } : {}) }],
+      const scriptFile = flagStr(flags, 'script');
+      if ([Boolean(manual), Boolean(ai), Boolean(scriptFile)].filter(Boolean).length > 1) {
+        throw new Error('Use only one of --manual, --ai, or --script.');
+      }
+      let script: string | undefined;
+      if (scriptFile) {
+        script = fs.readFileSync(scriptFile, 'utf8');
+        const checked = parseCommandScript(script);
+        if (!checked.ok) throw new Error(`${scriptFile}: ${checked.error}`);
+      }
+      const res = await runSeats(
+        [
+          {
+            invite,
+            character,
+            ...(flagStr(flags, 'name') ? { name: flagStr(flags, 'name') as string } : {}),
+            ...(ai ? { model: ai } : {}),
+            ...(manual ? { manual: true } : {}),
+            ...(script !== undefined ? { script } : {}),
+          },
+        ],
         { base, llmUrl, ...common }
       );
-      return 0;
+      return res.failed ? 1 : 0;
     }
     if (command === 'seats') {
       const file = positional[0];
       if (!file) throw new Error('seats needs a table.json file (see tools/table-cli/examples/two-goblin-hunters.json).');
       const cfg = seatConfigsFromFile(file);
-      await runSeats(cfg.seats, { base: flagStr(flags, 'base') ?? cfg.base ?? DEFAULT_BASE, llmUrl: flagStr(flags, 'llm-url') ?? cfg.llmUrl ?? DEFAULT_LLM_URL, ...common });
+      const res = await runSeats(cfg.seats, { base: flagStr(flags, 'base') ?? cfg.base ?? DEFAULT_BASE, llmUrl: flagStr(flags, 'llm-url') ?? cfg.llmUrl ?? DEFAULT_LLM_URL, ...common });
+      return res.failed ? 1 : 0;
+    }
+    if (command === 'validate-script') {
+      const file = positional[0];
+      if (!file) throw new Error('validate-script needs a script file path (DSL or JSON).');
+      const roleRaw = (flagStr(flags, 'role') ?? 'player').toLowerCase();
+      if (roleRaw !== 'player' && roleRaw !== 'dm') throw new Error('--role must be "player" or "dm".');
+      const raw = fs.readFileSync(file, 'utf8');
+      const parsed = parseCommandScript(raw);
+      if (!parsed.ok) {
+        console.error(`Invalid script (${file}): ${parsed.error}`);
+        return 1;
+      }
+      if (roleRaw === 'player') {
+        const ctx = { liveRole: 'player' as const, ownedTokenId: 'self' };
+        const errors: string[] = [];
+        for (let i = 0; i < parsed.commands.length; i++) {
+          const perm = checkCommandPermission(parsed.commands[i]!, ctx);
+          if (!perm.ok) errors.push(`Step ${i + 1} (${parsed.commands[i]!.type}): ${perm.error}`);
+        }
+        if (errors.length > 0) {
+          console.error(`Permission check failed (${file}, role=player):`);
+          for (const err of errors) console.error(`  - ${err}`);
+          return 1;
+        }
+      }
+      console.log(`Valid script (${file}, role=${roleRaw}): ${parsed.commands.length} command(s).`);
       return 0;
     }
     if (command === 'review') {

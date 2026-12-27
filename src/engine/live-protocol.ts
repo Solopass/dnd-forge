@@ -541,6 +541,20 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || combatantId === null || typeof raw['on'] !== 'boolean') return null;
       return { type, ...base, senderName, combatantId, on: raw['on'] };
     }
+    case 'token_breath': {
+      const combatantId = str(raw['combatantId'], ID_MAX);
+      if (senderName === null || combatantId === null || typeof raw['holding'] !== 'boolean') return null;
+      const roundsRaw = raw['rounds'];
+      if (roundsRaw !== undefined && (typeof roundsRaw !== 'number' || !Number.isFinite(roundsRaw) || roundsRaw < 1 || roundsRaw > 600)) return null;
+      return {
+        type,
+        ...base,
+        senderName,
+        combatantId,
+        holding: raw['holding'],
+        ...(roundsRaw !== undefined ? { rounds: Math.round(roundsRaw) } : {}),
+      };
+    }
     case 'combat_action': {
       const combatantId = str(raw['combatantId'], ID_MAX);
       const action = raw['action'];

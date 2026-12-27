@@ -140,7 +140,10 @@ export function startMemorySampler(rootPids: number[]): { peakMb(): number; stop
 }
 
 async function main(): Promise<number> {
-  const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  const rawArgs = process.argv.slice(2);
+  const watch = rawArgs.includes('--watch') || process.env.E2E_WATCH === '1';
+  if (watch) process.env.E2E_WATCH = '1';
+  const args = rawArgs.filter((a) => !a.startsWith('--'));
   const specs = listSpecs(args);
   if (freemem() < MIN_FREE_GB * 1024 ** 3) throw new Error(`only ${(freemem() / 1024 ** 3).toFixed(1)} GB RAM free; need ${MIN_FREE_GB} GB`);
   takeLock();
@@ -158,6 +161,7 @@ async function main(): Promise<number> {
     server = await startApp();
     // Live Table over WebRTC needs host candidates without mDNS names (DNS is blocked) and timers that run in background tabs
     const webrtc = specs.includes('live-table.spec.ts');
+    if (watch) log('watch mode enabled: opening visible Chrome window');
     chrome = await launchChrome(join(TMP, 'profile'), webrtc ? WEBRTC_CHROME_ARGS : []);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const runDir = join(E2E, 'runs', stamp);
@@ -172,7 +176,14 @@ async function main(): Promise<number> {
         cwd: E2E,
         stdout: 'inherit',
         stderr: 'inherit',
-        env: { ...process.env, E2E_CDP_URL: chrome.cdpUrl, E2E_BASE_URL: `http://127.0.0.1:${PORT}/`, E2E_RUN_DIR: runDir, E2E_SPEC: name },
+        env: {
+          ...process.env,
+          ...(watch ? { E2E_WATCH: '1' } : {}),
+          E2E_CDP_URL: chrome.cdpUrl,
+          E2E_BASE_URL: `http://127.0.0.1:${PORT}/`,
+          E2E_RUN_DIR: runDir,
+          E2E_SPEC: name,
+        },
       });
       const code = await p.exited;
       if (code !== 0) crashed.push(name);

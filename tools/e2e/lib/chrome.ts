@@ -27,15 +27,16 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-/** Headless Chrome, debug port on 127.0.0.1 only, blank profile, no network except 127.0.0.1. */
+/** Launches Chrome (headless by default, visible window with E2E_WATCH=1), debug port on 127.0.0.1 only, blank profile, no network except 127.0.0.1. */
 export async function launchChrome(profileDir: string, extraArgs: string[] = []): Promise<ChromeHandle> {
   rmSync(profileDir, { recursive: true, force: true });
   mkdirSync(profileDir, { recursive: true });
   const port = await freePort();
+  const watch = process.env.E2E_WATCH === '1';
   const proc = Bun.spawn(
     [
       findChrome(),
-      '--headless=new',
+      ...(watch ? ['--window-size=1440,900'] : ['--headless=new']),
       `--remote-debugging-port=${port}`,
       '--remote-debugging-address=127.0.0.1',
       `--user-data-dir=${profileDir}`,

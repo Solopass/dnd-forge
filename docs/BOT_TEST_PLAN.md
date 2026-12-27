@@ -1,10 +1,10 @@
-# Sidereroll test plan for a browser bot (written 2026-12-08, for v1.68)
+# Sidereroll test plan for a browser bot (updated 2026-12-27, for v2.33)
 
 Paste this whole file to the tester bot. It is written so the bot follows scripts with expected results instead of wandering, and so every finding comes back in the same shape.
 
 ## Ground rules for the bot
 
-- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v1.68 or later, stop and say so.
+- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v2.33 or later, stop and say so.
 - Start each mission from a clean state: clear the site's data (IndexedDB and localStorage) and reload, unless the mission says to keep the data.
 - Keep the browser console open. Any red error is a finding, even when the screen looks fine.
 - Do every step as written. Do not skip a step because an earlier one failed; note the failure and go on.
@@ -136,8 +136,17 @@ Do this with one mid-level caster that has gear, spells and a pool.
 6. Add 60 items and 40 spells to one sheet and 30 monsters to one encounter. Report anything that takes longer than a second to respond.
 7. Reload in the middle of a level-up, in the middle of a short rest, and with a dialog open. Expect no half-applied change.
 
+## Mission 9: mounted combat, breath & repeat condition saves (15 min, v2.31–v2.33)
+
+1. Select a token on the battlemap and mount it on another token. Switch between **Controlled** and **Independent**; in Controlled mode, verify **Mount Dash**, **Mount Disengage**, and **Mount Dodge** buttons appear.
+2. Knock a ridden mount **Prone** (or drop it to 0 HP). Expect a **Forced dismount (DC 10 DEX save or fall prone)** banner with **Save** and **Dismount** buttons.
+3. With a grounded token off water (without underwater breathing), click **Hold Breath**. Expect the `Holding Breath: Nr` badge and **Surface / Gasp** button; click **Surface / Gasp** and confirm the badge clears.
+4. Put a token in `water` cells and step turns until choking reaches 0. Expect the suffocation alert banner with a **Drop to 0 HP** button (creatures with water breathing are immune).
+5. In **Ruleset Differences & Custom House Rules**, set **Turn-Start/End Condition Saves** to **Prompt for PCs**. Apply a repeating-save effect (e.g., *Hold Person*) to a PC, advance turns, and verify the banner offers **Roll**, **Pass**, **Fail**, and **Dismiss**. Drop concentration or remove the combatant and confirm the stale banner disappears.
+
 ## What only the owner can check (about 15 minutes)
 
-1. **Backups:** Settings > Backups > choose a folder, run a backup, change a character's name, then restore the backup. The old name should come back. Close and reopen the browser: the app should ask for the folder again with one click, not write silently.
-2. **Paper:** print one character sheet and one page of spell cards. Check nothing is cut off at the page edges.
-3. **Two laptops:** one starts a Live Table, the other joins by link or code. Move a token, roll an attack, whisper, end a turn. Then close the lid on the player laptop for a minute and open it: it should reconnect by itself.
+1. **D&D Beyond PDF import:** Export a real D&D Beyond character PDF and run it through the importer.
+2. **Backups:** Settings > Backups > choose a folder, run a backup, change a character's name, then restore the backup. The old name should come back. Close and reopen the browser: the app should ask for the folder again with one click, not write silently.
+3. **Paper:** print one character sheet and one page of spell cards. Check nothing is cut off at the page edges.
+4. **Two laptops:** one starts a Live Table, the other joins by link or code. Move a token, roll an attack, whisper, end a turn. Then close the lid on the player laptop for a minute and open it: it should reconnect by itself.

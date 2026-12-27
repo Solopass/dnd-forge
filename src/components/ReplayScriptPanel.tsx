@@ -106,7 +106,7 @@ export function ReplayScriptPanel({
     if (!onAddScriptMacro) return;
     setError('');
     setStatus('');
-    const res = onAddScriptMacro(scriptName || 'Replay macro', draft);
+    const res = onAddScriptMacro(scriptName.trim() || 'Replay macro', draft);
     if (res.ok) {
       setScriptName('');
       setStatus('Saved as script macro.');

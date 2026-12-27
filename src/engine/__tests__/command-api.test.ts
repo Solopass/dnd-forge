@@ -79,6 +79,7 @@ describe('command-api permissions & runner', () => {
     expect(checkCommandPermission({ type: 'hold_breath', tokenId: 'goblin-1' }, ctx).ok).toBe(false);
     expect(checkCommandPermission({ type: 'set_house_rule', key: 'repeatSavePrompts', value: 'auto' }, ctx).ok).toBe(false);
     expect(checkCommandPermission({ type: 'resolve_repeat_save', promptId: 'p1', outcome: 'pass' }, ctx).ok).toBe(false);
+    expect(checkCommandPermission({ type: 'hold_breath', tokenId: 'self' }, { liveRole: 'player', ownedTokenId: '' }).ok).toBe(false);
   });
 
   it('runs commands sequentially, stops on permission error by default, and respects abort signal', async () => {
@@ -135,5 +136,31 @@ describe('command-api permissions & runner', () => {
     expect(res.aborted).toBe(true);
     expect(res.executed).toBe(0);
     expect(res.failedAt).toBe(0);
+  });
+
+  it('resolves character aliases before checking player permissions in runCommands', async () => {
+    const handlers = makeHandlers();
+    handlers.resolveTokenId = vi.fn((ref) => {
+      if (!ref || ref === 'self' || ref === 'Aria') return 'pc-1';
+      if (ref === 'Goblin') return 'gob-1';
+      return ref;
+    });
+
+    const allowed = await runCommands(
+      [{ type: 'hold_breath', tokenId: 'Aria' }],
+      handlers,
+      { liveRole: 'player', ownedTokenId: 'pc-1' }
+    );
+    expect(allowed.ok).toBe(true);
+    expect(handlers.holdBreath).toHaveBeenCalledWith('pc-1');
+
+    const blocked = await runCommands(
+      [{ type: 'hold_breath', tokenId: 'Goblin' }],
+      handlers,
+      { liveRole: 'player', ownedTokenId: 'pc-1' }
+    );
+    expect(blocked.ok).toBe(false);
+    expect(blocked.executed).toBe(0);
+    expect(blocked.failedAt).toBe(0);
   });
 });

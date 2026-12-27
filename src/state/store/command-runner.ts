@@ -75,7 +75,7 @@ export function useCommandRunner(deps: CommandRunnerDeps) {
         return match ? match.id : ref;
       };
 
-      let latestHouseRules = depsRef.current.houseRules;
+      const pendingRules: Partial<HouseRulesConfig> = {};
       const coerceHouseRuleValue = (key: keyof HouseRulesConfig, rawValue: string): HouseRulesConfig[keyof HouseRulesConfig] => {
         const def = RULE_DEFINITIONS.find((r) => r.key === key);
         const match = def?.options.find((o) => String(o.value) === rawValue);
@@ -104,8 +104,8 @@ export function useCommandRunner(deps: CommandRunnerDeps) {
         adjustHp: (id, delta) => depsRef.current.adjustCombatantHp(id, delta),
         resolveRepeatSave: (promptId, outcome) => depsRef.current.resolveRepeatSavePrompt(promptId, outcome),
         setHouseRule: (key, value) => {
-          latestHouseRules = { ...latestHouseRules, [key]: coerceHouseRuleValue(key, value) };
-          depsRef.current.updateHouseRules(latestHouseRules);
+          (pendingRules as Record<string, HouseRulesConfig[keyof HouseRulesConfig]>)[key] = coerceHouseRuleValue(key, value);
+          depsRef.current.updateHouseRules({ ...depsRef.current.houseRules, ...pendingRules });
         },
       };
 

@@ -188,7 +188,10 @@ export async function runSeats(configs: SeatConfig[], opts: RunOptions): Promise
     if (cfg.manual) {
       const rl = readline.createInterface({ input: process.stdin });
       stdoutJson({ event: 'reply', seat: label, code, link: replyLink(opts.base, code) });
-      void runManual(seat, rl, stdoutJson).then(() => seat.emit('lost', 'input ended'));
+      seat.once('lost', () => rl.close());
+      void runManual(seat, rl, stdoutJson)
+        .finally(() => rl.close())
+        .then(() => seat.emit('lost', 'input ended'));
     } else {
       const model = cfg.model ?? DEFAULT_MODEL;
       let fileName = safeName(label);

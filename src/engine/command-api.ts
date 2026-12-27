@@ -404,7 +404,8 @@ export function parseCommandScript(raw: string): ParseCommandResult {
 /** Checks Live Table player permissions before executing a command. */
 export function checkCommandPermission(cmd: GameCommand, ctx: CommandContext): { ok: true } | { ok: false; error: string } {
   if (ctx.liveRole !== 'player') return { ok: true };
-  const isOwn = (id: string | undefined) => !id || id === 'self' || id === ctx.ownedTokenId;
+  const isOwn = (id: string | undefined) =>
+    Boolean(ctx.ownedTokenId) && (!id || id === 'self' || id === ctx.ownedTokenId);
   switch (cmd.type) {
     case 'set_house_rule':
       return { ok: false, error: 'Players cannot change house rules during a Live Table.' };
@@ -416,14 +417,14 @@ export function checkCommandPermission(cmd: GameCommand, ctx: CommandContext): {
     case 'help':
     case 'hide':
     case 'utilize':
-      return isOwn(cmd.tokenId) ? { ok: true } : { ok: false, error: 'Players can only act with their own token.' };
+      return isOwn(cmd.tokenId) ? { ok: true } : { ok: false, error: ctx.ownedTokenId ? 'Players can only act with their own token.' : 'Claim a token before running token commands during a Live Table.' };
     case 'move_token':
     case 'set_elevation':
     case 'hold_breath':
     case 'surface_breath':
     case 'toggle_condition':
     case 'adjust_hp':
-      return isOwn(cmd.tokenId) ? { ok: true } : { ok: false, error: `Players can only modify their own token (${ctx.ownedTokenId}).` };
+      return isOwn(cmd.tokenId) ? { ok: true } : { ok: false, error: ctx.ownedTokenId ? `Players can only modify their own token (${ctx.ownedTokenId}).` : 'Claim a token before running token commands during a Live Table.' };
     case 'mount':
     case 'dismount':
     case 'set_mount_control':
@@ -470,7 +471,16 @@ export async function runCommands(
       return { ok: false, executed, aborted: true, failedAt: i, error: 'Script cancelled.', log };
     }
     const cmd = commands[i]!;
-    const perm = checkCommandPermission(cmd, ctx);
+    const resolvedCmd: GameCommand = (() => {
+      if ('tokenId' in cmd && cmd.tokenId !== undefined) {
+        return { ...cmd, tokenId: handlers.resolveTokenId(cmd.tokenId) };
+      }
+      if ('riderId' in cmd) {
+        return { ...cmd, riderId: handlers.resolveTokenId(cmd.riderId) };
+      }
+      return cmd;
+    })();
+    const perm = checkCommandPermission(resolvedCmd, ctx);
     if (!perm.ok) {
       const entry: CommandStepLog = { index: i, type: cmd.type, ok: false, message: perm.error };
       log.push(entry);

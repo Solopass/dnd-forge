@@ -175,4 +175,18 @@ describe('replay-to-script', () => {
     expect(macros).toEqual([{ label: 'Sneak Attack', expr: '3d6' }]);
     expect(formatCommandDsl({ type: 'toggle_condition', tokenId: 'self', condition: 'Frightened' })).toBe('condition self "Frightened"');
   });
+
+  it('still collapses consecutive move_token steps when includeWaits is true', () => {
+    const aria = makeUnit({ id: 'pc-1', name: 'Aria', x: 0, y: 0 });
+    const timeline = buildTimeline(
+      [
+        makeKeyFrame(1000, makeEncounter(1, 0, [aria]), 1),
+        makeKeyFrame(1500, makeEncounter(1, 0, [{ ...aria, x: 2, y: 0 }]), 2),
+        makeKeyFrame(2500, makeEncounter(1, 0, [{ ...aria, x: 4, y: 1 }]), 3),
+      ],
+      []
+    );
+    const res = extractScriptFromReplay(timeline, { actorRef: 'pc-1', collapseMoves: true, includeWaits: true });
+    expect(res.commands).toEqual([{ type: 'move_token', tokenId: 'self', x: 4, y: 1 }]);
+  });
 });

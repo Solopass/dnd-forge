@@ -326,7 +326,7 @@ export function extractScriptFromReplay(timeline: Timeline, opts: ReplayScriptOp
           });
           skippedHidden += s;
           if (commands.length > 0) {
-            pushWait(step.at);
+            let pushedNonCollapse = false;
             for (const cmd of commands) {
               if (
                 collapseMoves &&
@@ -337,6 +337,10 @@ export function extractScriptFromReplay(timeline: Timeline, opts: ReplayScriptOp
               ) {
                 rawCommands[rawCommands.length - 1] = cmd;
               } else {
+                if (!pushedNonCollapse) {
+                  pushWait(step.at);
+                  pushedNonCollapse = true;
+                }
                 rawCommands.push(cmd);
               }
             }

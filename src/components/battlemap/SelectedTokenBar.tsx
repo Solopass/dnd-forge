@@ -29,9 +29,13 @@ interface SelectedTokenBarProps {
   onSetTokenElevation?: (combatantId: string, feet: number) => void;
   onSetTokenMount?: (combatantId: string, mountId: string | undefined) => void;
   onSetTokenMountControl?: (combatantId: string, control: 'controlled' | 'independent') => void;
+  onDashCombatant?: (combatantId?: string) => void;
+  onDisengageCombatant?: (combatantId?: string) => void;
+  onDodgeCombatant?: (combatantId?: string) => void;
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
+  onClearTokenBreath?: (combatantId: string) => void;
   onTriggerReadyAction?: (combatantId: string) => void;
 }
 
@@ -53,9 +57,13 @@ export function SelectedTokenBar({
   onSetTokenElevation,
   onSetTokenMount,
   onSetTokenMountControl,
+  onDashCombatant,
+  onDisengageCombatant,
+  onDodgeCombatant,
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
+  onClearTokenBreath,
   onTriggerReadyAction,
 }: SelectedTokenBarProps) {
   if (!selectedToken) {
@@ -124,24 +132,71 @@ export function SelectedTokenBar({
             {selectedToken.mountControl === 'controlled' ? 'Controlled' : 'Independent'}
           </button>
         )}
+        {mountedOn && selectedToken.mountControl === 'controlled' && (onDashCombatant || onDisengageCombatant || onDodgeCombatant) && (
+          <div className="forge-row battlemap__row" role="group" aria-label={`Controlled mount actions for ${mountedOn.name}`}>
+            {onDashCombatant && (
+              <button
+                type="button"
+                className="pill"
+                title={`${mountedOn.name} takes the Dash action`}
+                onClick={() => onDashCombatant(mountedOn.id)}
+              >
+                Mount Dash
+              </button>
+            )}
+            {onDisengageCombatant && (
+              <button
+                type="button"
+                className="pill"
+                title={`${mountedOn.name} takes the Disengage action`}
+                onClick={() => onDisengageCombatant(mountedOn.id)}
+              >
+                Mount Disengage
+              </button>
+            )}
+            {onDodgeCombatant && (
+              <button
+                type="button"
+                className="pill"
+                title={`${mountedOn.name} takes the Dodge action`}
+                onClick={() => onDodgeCombatant(mountedOn.id)}
+              >
+                Mount Dodge
+              </button>
+            )}
+          </div>
+        )}
         {jumpDist && (
           <span
             className="badge"
-            title={`Running jump (STR ${strScore}): Long ${jumpDist.longJumpFeet} ft, High ${jumpDist.highJumpFeet} ft (halved from standing).`}
+            title={`Running jump (STR ${strScore}): Long ${jumpDist.longJumpFeet} ft, High ${jumpDist.highJumpFeet} ft. Standing jump (no 10 ft run-up): Long ${Math.floor(jumpDist.longJumpFeet / 2)} ft, High ${Math.floor(jumpDist.highJumpFeet / 2)} ft.`}
           >
-            Jump {jumpDist.longJumpFeet}/{jumpDist.highJumpFeet} ft
+            Jump {jumpDist.longJumpFeet}/{jumpDist.highJumpFeet} ft (st. {Math.floor(jumpDist.longJumpFeet / 2)}/{Math.floor(jumpDist.highJumpFeet / 2)})
           </span>
         )}
         {(() => {
           const riders = combatants.filter((c) => c.mountedOnId === selectedToken.id);
           if (riders.length === 0) return null;
+          const speedZero = selectedToken.conditions.filter((cond) =>
+            /^(grappled|restrained|paralyzed|petrified|stunned|unconscious)$/i.test(cond.trim())
+          );
           return (
-            <span
-              className="badge"
-              title={`Carrying ${riders.map((r) => r.name).join(', ')}. Moving this token moves its riders.`}
-            >
-              Mount for: {riders.map((r) => r.name).join(', ')}
-            </span>
+            <>
+              <span
+                className="badge"
+                title={`Carrying ${riders.map((r) => r.name).join(', ')}. Moving this token moves its riders.`}
+              >
+                Mount for: {riders.map((r) => r.name).join(', ')}
+              </span>
+              {speedZero.length > 0 && (
+                <span
+                  className="badge"
+                  title={`Speed is 0 (${speedZero.join(', ')}): cannot carry riders until freed.`}
+                >
+                  Mount immobilized ({speedZero.join(', ')})
+                </span>
+              )}
+            </>
           );
         })()}
         {onSetTokenMount && mountedOn && (
@@ -190,13 +245,27 @@ export function SelectedTokenBar({
             title={
               selectedToken.chokeRoundsRemaining !== undefined
                 ? `Underwater: ${selectedToken.chokeRoundsRemaining} choking round(s) left. Fire resistance when submerged.`
-                : `Underwater: fire resistance when submerged; non-piercing melee without swim speed and non-exempt ranged weapon attacks have disadvantage. Base breath: ${breathLimits.holdMinutes} min / ${breathLimits.chokeRounds} choking round(s) at CON ${conModLabel}.`
+                : selectedToken.breathRoundsRemaining !== undefined
+                  ? `Holding breath underwater: ${selectedToken.breathRoundsRemaining} round(s) left before choking (${breathLimits.chokeRounds} choking round(s) at CON ${conModLabel}). Fire resistance when submerged.`
+                  : `Underwater: fire resistance when submerged; non-piercing melee without swim speed and non-exempt ranged weapon attacks have disadvantage. Base breath: ${breathLimits.holdMinutes} min / ${breathLimits.chokeRounds} choking round(s) at CON ${conModLabel}.`
             }
           >
             {selectedToken.chokeRoundsRemaining !== undefined
-              ? `In Water (${selectedToken.chokeRoundsRemaining}r)`
-              : 'In Water'}
+              ? `In Water (Choke: ${selectedToken.chokeRoundsRemaining}r)`
+              : selectedToken.breathRoundsRemaining !== undefined
+                ? `In Water (Breath: ${selectedToken.breathRoundsRemaining}r)`
+                : 'In Water'}
           </span>
+        )}
+        {onClearTokenBreath && (selectedToken.breathRoundsRemaining !== undefined || selectedToken.chokeRoundsRemaining !== undefined) && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            title="Clear breath-holding and choking counters when this token surfaces or gets air"
+            onClick={() => onClearTokenBreath(selectedToken.id)}
+          >
+            Surface / Gasp
+          </button>
         )}
         {squeezing && (
           <span

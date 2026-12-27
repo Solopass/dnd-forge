@@ -35,6 +35,7 @@ interface BattlemapActionBarProps {
   effectiveSpeedFeet?: number;
   baseSpeedFeet?: number;
   targetCoverHint?: string;
+  isControlledMount?: boolean;
 }
 
 export function BattlemapActionBar({
@@ -67,10 +68,18 @@ export function BattlemapActionBar({
   effectiveSpeedFeet,
   baseSpeedFeet,
   targetCoverHint,
+  isControlledMount,
 }: BattlemapActionBarProps) {
   const [readyOpen, setReadyOpen] = useState(false);
   const [readyTrigger, setReadyTrigger] = useState('When an enemy moves or acts');
   const [readyDescription, setReadyDescription] = useState('Readied attack or spell');
+  const [strictMountRules, setStrictMountRules] = useState(() => {
+    try {
+      return localStorage.getItem('dnd-forge-strict-mount-rules') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const isOwnedSelectedToken = Boolean(
     selectedToken &&
       (!playerView ||
@@ -79,11 +88,44 @@ export function BattlemapActionBar({
   );
   const actionSpent = Boolean(isOwnedSelectedToken && selectedToken?.turnEconomyUsed?.action);
   const actionHint = actionSpent ? ' (Action already used this turn)' : '';
+  const blockMountAction = Boolean(isControlledMount && strictMountRules);
+  const mountBlockHint = blockMountAction
+    ? ' (Disabled: controlled mounts can only take Dash, Disengage, or Dodge.)'
+    : '';
 
   return (
     <div className="subpanel battlemap__action-row forge-row-between wrap gap-2">
       {showActionPicker && (
         <div className="forge-row wrap gap-2">
+          {isControlledMount && (
+            <>
+              <span
+                className="badge"
+                title="Under 5e rules, a controlled mount can only take the Dash, Disengage, or Dodge action on its turn."
+              >
+                Controlled mount: Dash / Disengage / Dodge only
+              </span>
+              <button
+                type="button"
+                className={`pill ${strictMountRules ? 'active' : ''}`}
+                aria-pressed={strictMountRules}
+                title="Toggle strict enforcement to disable actions other than Dash, Disengage, and Dodge for a controlled mount"
+                onClick={() =>
+                  setStrictMountRules((prev) => {
+                    const next = !prev;
+                    try {
+                      localStorage.setItem('dnd-forge-strict-mount-rules', String(next));
+                    } catch {
+                      // best effort
+                    }
+                    return next;
+                  })
+                }
+              >
+                {strictMountRules ? 'Strict ON' : 'Enforce'}
+              </button>
+            </>
+          )}
           <select
             aria-label="Choose attack or spell on battlemap"
             className="forge-input battlemap__input"
@@ -120,6 +162,8 @@ export function BattlemapActionBar({
             <button
               type="button"
               className="btn btn-primary"
+              disabled={blockMountAction}
+              title={blockMountAction ? `Controlled mounts can only take Dash, Disengage, or Dodge.` : undefined}
               onClick={() => {
                 const aoe = parseAoeFromActivity(selectedAction);
                 if (aoe) {
@@ -187,12 +231,13 @@ export function BattlemapActionBar({
             <button
               type="button"
               className="pill"
+              disabled={blockMountAction}
               onClick={() => {
                 const actorId = selectedToken && !playerView ? selectedToken.id : ownedCharacterId;
                 const targetId = selectedTargetIds.length === 1 && selectedTargetIds[0] !== actorId ? selectedTargetIds[0] : undefined;
                 onHelpCombatant(actorId, targetId);
               }}
-              title={`Take the Help action (grant advantage on next attack vs selected target or ally check)${actionHint}`}
+              title={`Take the Help action (grant advantage on next attack vs selected target or ally check)${actionHint}${mountBlockHint}`}
             >
               Help
             </button>
@@ -201,9 +246,10 @@ export function BattlemapActionBar({
             <button
               type="button"
               className={`pill ${isOwnedSelectedToken && selectedToken?.readiedAction ? 'active' : ''}`}
+              disabled={blockMountAction}
               aria-expanded={readyOpen}
               onClick={() => setReadyOpen((prev) => !prev)}
-              title={`Take the Ready action (prepares a Reaction until start of next turn)${actionHint}`}
+              title={`Take the Ready action (prepares a Reaction until start of next turn)${actionHint}${mountBlockHint}`}
             >
               Ready
             </button>
@@ -212,12 +258,13 @@ export function BattlemapActionBar({
             <button
               type="button"
               className={`pill ${isOwnedSelectedToken && selectedToken?.hidden ? 'active' : ''}`}
+              disabled={blockMountAction}
               onClick={() =>
                 onHideCombatant(
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
                 )
               }
-              title={`Take the Hide action (Stealth vs hostile Passive Perception)${actionHint}`}
+              title={`Take the Hide action (Stealth vs hostile Passive Perception)${actionHint}${mountBlockHint}`}
             >
               Hide
             </button>
@@ -226,12 +273,13 @@ export function BattlemapActionBar({
             <button
               type="button"
               className="pill"
+              disabled={blockMountAction}
               onClick={() =>
                 onUtilizeCombatant(
                   selectedToken && !playerView ? selectedToken.id : ownedCharacterId
                 )
               }
-              title={`Take the Utilize / Use an Object action${actionHint}`}
+              title={`Take the Utilize / Use an Object action${actionHint}${mountBlockHint}`}
             >
               Utilize
             </button>
@@ -328,7 +376,7 @@ export function BattlemapActionBar({
           {playerView && tokenLightSelect}
         </div>
       )}
-      {readyOpen && onReadyCombatantAction && (
+      {readyOpen && !blockMountAction && onReadyCombatantAction && (
         <form
           className="forge-row wrap gap-2"
           aria-label="Ready action details"

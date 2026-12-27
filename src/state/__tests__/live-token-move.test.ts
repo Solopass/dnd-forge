@@ -285,5 +285,16 @@ describe('applyRemoteTokenMount', () => {
       'host'
     );
     expect(dismounted.combatants.find((c) => c.id === 'pc-1')?.mountedOnId).toBeUndefined();
+
+    // mountControl: 'controlled' sets rider mountControl and syncs mount initiative to rider
+    const controlled = applyRemoteTokenMount(
+      base,
+      { type: 'token_mount', senderId: 'p1', senderName: 'Aria', combatantId: 'pc-1', mountId: 'mon-1', mountControl: 'controlled' },
+      'host'
+    );
+    expect(controlled.combatants.find((c) => c.id === 'pc-1')?.mountControl).toBe('controlled');
+    expect(controlled.combatants.find((c) => c.id === 'mon-1')?.initiative).toBe(
+      controlled.combatants.find((c) => c.id === 'pc-1')?.initiative
+    );
   });
 });

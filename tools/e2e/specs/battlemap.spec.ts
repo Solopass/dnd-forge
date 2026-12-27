@@ -238,8 +238,42 @@ check('DM: mount a token, toggle Controlled/Independent, verify M badge, and dis
   await ctrlBtn.click();
   await page.waitForTimeout(200);
   await expect(page.getByRole('button', { name: 'Controlled', exact: true }).isVisible()).resolves.toBe(true);
+  await expect(page.getByRole('button', { name: 'Mount Dash', exact: true }).isVisible()).resolves.toBe(true);
+  await expect(page.getByRole('button', { name: 'Mount Disengage', exact: true }).isVisible()).resolves.toBe(true);
+  await expect(page.getByRole('button', { name: 'Mount Dodge', exact: true }).isVisible()).resolves.toBe(true);
 
   await page.getByRole('button', { name: 'Dismount', exact: true }).click();
   await page.waitForTimeout(200);
   await expect(page.getByRole('button', { name: 'Dismount', exact: true }).isVisible()).resolves.toBe(false);
+});
+
+check('DM: Fog All covers the grid and Clear Fog removes it; Fog Paint adds fog cells', async () => {
+  await openMapTools(page);
+  await page.getByRole('button', { name: 'Fog All', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Clear Fog \(240\)$/ }).isVisible()).resolves.toBe(true);
+  await page.getByRole('button', { name: /^Clear Fog \(240\)$/ }).click();
+  await expect(page.getByRole('button', { name: /^Clear Fog \(/ }).isVisible()).resolves.toBe(false);
+
+  await page.getByLabel('Fog and terrain brush').selectOption('fog_paint');
+  await dragCells(page, [0, 0], [2, 0], 6);
+  await openMapTools(page);
+  await expect(page.getByRole('button', { name: /^Clear Fog \([1-9]\d*\)$/ }).isVisible()).resolves.toBe(true);
+  await page.getByRole('button', { name: /^Clear Fog \(/ }).click();
+  await closeMapTools(page);
+  await modeButton(page, 'Move').click();
+});
+
+check('DM: save, load, and delete a battlemap scene', async () => {
+  await openMapTools(page);
+  await page.getByRole('button', { name: 'Map, Scenes & Grid', exact: true }).click();
+  await page.getByPlaceholder('Scene name...').fill('E2E Tavern');
+  await page.getByRole('button', { name: 'Save Scene', exact: true }).click();
+
+  const sceneSelect = page.getByLabel('Select battlemap scene');
+  await sceneSelect.waitFor({ state: 'visible', timeout: 5_000 });
+  await sceneSelect.selectOption({ label: 'E2E Tavern' });
+  await page.getByRole('button', { name: 'Load Scene', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Del Scene', exact: true }).click();
+  await sceneSelect.waitFor({ state: 'hidden', timeout: 5_000 });
 });

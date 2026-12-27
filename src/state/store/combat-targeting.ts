@@ -5,6 +5,7 @@ import { isDodgeActive, isFlanking } from '../../engine/combat-maneuvers';
 import {
   evaluateSqueezing,
   evaluateUnderwaterAttack,
+  hasCombatantSwimSpeed,
   isExemptUnderwaterRangedWeapon,
   isTokenInWater,
 } from '../../engine/environment-rules';
@@ -135,7 +136,7 @@ export function useCombatTargeting(
       const targetDisadvantageReason = new Map<string, string>();
       const targetUnderwaterDisReasons = new Map<string, string[]>();
       const attackerInWater = Boolean(attackerNode && isTokenInWater(attackerNode, curEnc.map?.terrainCells));
-      const attackerHasSwim = Boolean(attackerNode && /\bswim\b/i.test(attackerNode.monsterMeta?.speeds ?? ''));
+      const attackerHasSwim = Boolean(attackerNode && hasCombatantSwimSpeed(attackerNode, curEnc.activeEffects));
       const exemptUnderwaterRanged = isExemptUnderwaterRangedWeapon(activity.name, activity.description);
       for (const t of targets) {
         const hasCoords =

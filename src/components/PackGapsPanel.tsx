@@ -3,6 +3,15 @@ import type { InstalledPack } from '../types/pack';
 import type { CompendiumEntity } from '../types/compendium';
 import type { ContentFixApi } from './ContentFixesReview';
 import { GAP_CODES, countGaps, findGapRows, withClass, withWeight } from '../engine/pack-gaps';
+import { fixPackJson, type SafeRepairCode } from '../engine/pack-autofix';
+
+const AUTOFIX_LABEL: Record<SafeRepairCode, string> = {
+  'cr-fraction': 'CR format',
+  'dice-format': 'Dice format',
+  'id-slug': 'Missing ID',
+  'format-tags': 'Markup tags',
+  encoding: 'Encoding',
+};
 
 const CODE_LABEL: Record<string, string> = {
   'spell-no-classes': 'No class list',
@@ -54,6 +63,54 @@ export function PackGapsPanel({
   const shown = inPack.filter((r) => r.code === code);
   const byId = useMemo(() => new Map(entities.map((e) => [e.id, e])), [entities]);
 
+  const autofixPreview = useMemo(() => {
+    const scope = packId === 'all' ? entities : entities.filter((e) => e.packId === packId);
+    const usedIds = new Set(entities.map((e) => e.id).filter(Boolean));
+    const totals: Partial<Record<SafeRepairCode, number>> = {};
+    const items: Array<{ entity: CompendiumEntity; fixed: CompendiumEntity; counts: Partial<Record<SafeRepairCode, number>> }> = [];
+    for (const entity of scope) {
+      const res = fixPackJson(JSON.stringify(entity), { packId: entity.packId, usedIds });
+      if (!res.text) continue;
+      let fixed: CompendiumEntity;
+      try {
+        fixed = JSON.parse(res.text) as CompendiumEntity;
+      } catch {
+        continue;
+      }
+      for (const [k, v] of Object.entries(res.counts) as Array<[SafeRepairCode, number]>) {
+        totals[k] = (totals[k] ?? 0) + v;
+      }
+      items.push({ entity, fixed, counts: res.counts });
+    }
+    return { items, totals };
+  }, [entities, packId]);
+
+  const proposeAutofixes = async () => {
+    if (autofixPreview.items.length === 0) return;
+    setBusy(true);
+    let ok = 0;
+    const errors: string[] = [];
+    try {
+      for (const { entity, fixed, counts: itemCounts } of autofixPreview.items) {
+        const summary = Object.entries(itemCounts)
+          .map(([k, v]) => `${AUTOFIX_LABEL[k as SafeRepairCode] ?? k}: ${v}`)
+          .join(', ');
+        try {
+          const r = await fixApi.propose(entity.id, fixed, `Safe mechanical autofix (${summary})`);
+          if (r.ok) ok++;
+          else errors.push(`${entity.name}: ${r.error}`);
+        } catch (err) {
+          errors.push(`${entity.name}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      setMessage(
+        `${ok} autofix${ok === 1 ? '' : 'es'} proposed${errors.length ? `; ${errors.length} refused (${errors[0]})` : ''}. Review them in the Fixes tab.`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggle = (id: string) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -74,14 +131,21 @@ export function PackGapsPanel({
     setBusy(true);
     let ok = 0;
     const errors: string[] = [];
-    for (const e of targets) {
-      const r = await fixApi.propose(e.id, edit(e), note);
-      if (r.ok) ok++;
-      else errors.push(`${e.name}: ${r.error}`);
+    try {
+      for (const e of targets) {
+        try {
+          const r = await fixApi.propose(e.id, edit(e), note);
+          if (r.ok) ok++;
+          else errors.push(`${e.name}: ${r.error}`);
+        } catch (err) {
+          errors.push(`${e.name}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      setPicked(new Set());
+      setMessage(`${ok} fix${ok === 1 ? '' : 'es'} proposed${errors.length ? `; ${errors.length} refused (${errors[0]})` : ''}. Review them in the Fixes tab.`);
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
-    setPicked(new Set());
-    setMessage(`${ok} fix${ok === 1 ? '' : 'es'} proposed${errors.length ? `; ${errors.length} refused (${errors[0]})` : ''}. Review them in the Fixes tab.`);
   };
 
   const weightNum = Number(weight);
@@ -185,6 +249,48 @@ export function PackGapsPanel({
           </ul>
         </>
       )}
+      <div className="packs-panel__autofix" aria-label="Mechanical autofix preview">
+        <div className="forge-row gap-2 wrap">
+          <strong>Mechanical autofix preview</strong>
+          {autofixPreview.items.length === 0 ? (
+            <span className="forge-muted text-xs">No safe mechanical repairs detected.</span>
+          ) : (
+            <>
+              <span className="packs-panel__meta tabular">
+                {autofixPreview.items.length} entr{autofixPreview.items.length === 1 ? 'y' : 'ies'}
+              </span>
+              {(Object.entries(autofixPreview.totals) as Array<[SafeRepairCode, number]>).map(([k, v]) => (
+                <span key={k} className="badge">
+                  {AUTOFIX_LABEL[k] ?? k}: {v}
+                </span>
+              ))}
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={proposeAutofixes}>
+                Propose autofixes ({autofixPreview.items.length})
+              </button>
+            </>
+          )}
+        </div>
+        {autofixPreview.items.length > 0 && (
+          <ul className="packs-panel__list spell-list-editor__rows">
+            {autofixPreview.items.slice(0, 20).map(({ entity, counts: itemCounts }) => (
+              <li key={`autofix-${entity.id}`} className="forge-row gap-2">
+                <strong>{entity.name}</strong>
+                <span className="badge">{entity.category}</span>
+                <span className="forge-muted text-xs">
+                  {Object.entries(itemCounts)
+                    .map(([k, v]) => `${AUTOFIX_LABEL[k as SafeRepairCode] ?? k} (${v})`)
+                    .join(', ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {autofixPreview.items.length > 20 && (
+          <p className="forge-muted text-xs">
+            +{autofixPreview.items.length - 20} more entr{autofixPreview.items.length - 20 === 1 ? 'y' : 'ies'} will also be proposed.
+          </p>
+        )}
+      </div>
       {message && (
         <p className="packs-panel__message" role="status">
           {message}

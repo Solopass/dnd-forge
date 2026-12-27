@@ -208,5 +208,57 @@ describe('Live Table dialog: copy-paste joining', () => {
       expect(screen.getByText('JOIN A TABLE (PLAYER)').parentElement?.className).toContain('live-order-first');
     });
   });
+
+  it('hides dead copy controls, offers one-click New invite, and clears multiple dead invites', async () => {
+    const onCreate = vi.fn(async () => ({ peerId: 'rtc-new', inviteCode: 'DFO2:new' }));
+    const onDismiss = vi.fn();
+    const dead1: LiveInviteInfo = { peerId: 'rtc-old-1', code: 'DFO2:old1', label: 'Player 1', status: 'expired', createdAt: 0, expiresAt: 0 };
+    const dead2: LiveInviteInfo = { peerId: 'rtc-old-2', code: 'DFO2:old2', label: 'Player 2', status: 'failed', createdAt: 0, expiresAt: 0 };
+    render(modal({ onCreateWebRtcInvite: onCreate, onDismissInvite: onDismiss }, { role: 'host', invites: [dead1, dead2] }));
+
+    expect(screen.queryByRole('button', { name: 'Copy invite link' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy invite code' })).toBeNull();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'New invite' })[0] as HTMLElement);
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onDismiss).toHaveBeenCalledWith('rtc-old-1'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear dead invites' }));
+    expect(onDismiss).toHaveBeenCalledWith('rtc-old-2');
+  });
+
+  it('keeps the dead invite card if creating a replacement invite fails', async () => {
+    const onCreate = vi.fn(async () => {
+      throw new Error('WebRTC unavailable');
+    });
+    const onDismiss = vi.fn();
+    const onLog = vi.fn();
+    const dead: LiveInviteInfo = { peerId: 'rtc-dead', code: 'DFO2:old', label: 'Player 1', status: 'failed', createdAt: 0, expiresAt: 0 };
+    render(modal({ onCreateWebRtcInvite: onCreate, onDismissInvite: onDismiss, onLog }, { role: 'host', invites: [dead] }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'New invite' }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledTimes(1));
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(onLog).toHaveBeenCalledWith('WebRTC error: WebRTC unavailable', 'warn');
+  });
+
+  it('disables New invite while a replacement invite is being created', async () => {
+    let resolveInvite!: (v: { peerId: string; inviteCode: string }) => void;
+    const onCreate = vi.fn(
+      () => new Promise<{ peerId: string; inviteCode: string }>((res) => { resolveInvite = res; })
+    );
+    const onDismiss = vi.fn();
+    const dead: LiveInviteInfo = { peerId: 'rtc-slow', code: 'DFO2:old', label: 'Player 1', status: 'expired', createdAt: 0, expiresAt: 0 };
+    render(modal({ onCreateWebRtcInvite: onCreate, onDismissInvite: onDismiss }, { role: 'host', invites: [dead] }));
+
+    const btn = screen.getByRole('button', { name: 'New invite' });
+    fireEvent.click(btn);
+    fireEvent.click(screen.getByRole('button', { name: 'Creating...' }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole('button', { name: 'Creating...' }) as HTMLButtonElement).disabled).toBe(true);
+
+    resolveInvite({ peerId: 'rtc-fresh', inviteCode: 'DFO2:fresh' });
+    await waitFor(() => expect(onDismiss).toHaveBeenCalledWith('rtc-slow'));
+  });
 });
 

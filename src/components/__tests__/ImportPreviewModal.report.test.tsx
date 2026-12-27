@@ -39,4 +39,23 @@ describe('import preview: pack doctor report', () => {
     expect(box.textContent).toContain('3 entries kept as they were');
     expect(box.textContent).toContain('items/broken.json');
   });
+
+  it('displays import warnings such as unmapped PDF fields', () => {
+    const piped = runImportPipeline(JSON.stringify([{ name: 'Aria Sheet', category: 'gear' }]));
+    const report = {
+      ...buildImportReport(piped),
+      warnings: ['2 unmapped PDF fields skipped: CustomBox, MysteryTag.'],
+    };
+    render(
+      <ImportPreviewModal
+        pending={{ label: 'aria.pdf', plan: planEntityImport(piped.accepted, []), report, commit: async () => undefined }}
+        onChooseRuleset={vi.fn()}
+        onImport={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    const warnings = screen.getByTestId('import-warnings');
+    expect(warnings.textContent).toContain('1 warning');
+    expect(warnings.textContent).toContain('2 unmapped PDF fields skipped: CustomBox, MysteryTag.');
+  });
 });

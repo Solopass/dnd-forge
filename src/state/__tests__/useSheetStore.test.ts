@@ -113,6 +113,7 @@ describe('useSheetStore characterization', () => {
         "claimedTokenId",
         "clearAllFog",
         "clearBackupFolder",
+        "clearCombatantBreath",
         "clearCombatantCurse",
         "clearConsoleLog",
         "clearIncomingLiveCode",

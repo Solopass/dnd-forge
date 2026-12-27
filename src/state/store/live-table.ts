@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { dropConcentrationForCombatant } from '../../engine/combat-machine';
+import { dropConcentrationForCombatant, sortInitiativeOrder } from '../../engine/combat-machine';
+import { preserveActiveTurnIndex } from './combat-helpers';
 import { isIncapacitating, mergePlayerConditions, replaceConcentration } from '../../engine/effect-conditions';
 import { addDeathFailures, deathFailureLine, needsDeathSave } from '../../engine/hp-change';
 import { endSpellEffects } from '../../engine/spell-effects';
@@ -52,11 +53,29 @@ export function applyRemoteTokenMount(
     visited.add(curId);
     curId = prev.combatants.find((c) => c.id === curId)?.mountedOnId;
   }
+  const updated = prev.combatants.map((c) => {
+    if (c.id === msg.combatantId) {
+      return {
+        ...c,
+        mountedOnId: mount.id,
+        x: mount.x,
+        y: mount.y,
+        ...(msg.mountControl !== undefined ? { mountControl: msg.mountControl } : {}),
+      };
+    }
+    if (msg.mountControl === 'controlled' && c.id === mount.id) {
+      return { ...c, initiative: rider.initiative };
+    }
+    return c;
+  });
+  if (msg.mountControl !== 'controlled') {
+    return { ...prev, combatants: updated };
+  }
+  const nextCombatants = sortInitiativeOrder(updated);
   return {
     ...prev,
-    combatants: prev.combatants.map((c) =>
-      c.id === msg.combatantId ? { ...c, mountedOnId: mount.id, x: mount.x, y: mount.y } : c
-    ),
+    activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
+    combatants: nextCombatants,
   };
 }
 
@@ -613,6 +632,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
               senderName: msg.senderName,
               combatantId: msg.combatantId,
               ...(msg.mountId !== undefined ? { mountId: msg.mountId } : {}),
+              ...(msg.mountControl !== undefined ? { mountControl: msg.mountControl } : {}),
             });
           }
         }

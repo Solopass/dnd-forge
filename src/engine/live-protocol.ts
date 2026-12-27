@@ -580,8 +580,22 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const combatantId = str(raw['combatantId'], ID_MAX);
       const rawMountId = raw['mountId'];
       const mountId = rawMountId === undefined ? undefined : str(rawMountId, ID_MAX);
-      if (senderName === null || combatantId === null || mountId === null) return null;
-      return { type, ...base, senderName, combatantId, ...(mountId !== undefined ? { mountId } : {}) };
+      const rawControl = raw['mountControl'];
+      const mountControl =
+        rawControl === undefined
+          ? undefined
+          : rawControl === 'controlled' || rawControl === 'independent'
+            ? rawControl
+            : null;
+      if (senderName === null || combatantId === null || mountId === null || mountControl === null) return null;
+      return {
+        type,
+        ...base,
+        senderName,
+        combatantId,
+        ...(mountId !== undefined ? { mountId } : {}),
+        ...(mountControl !== undefined ? { mountControl } : {}),
+      };
     }
     case 'target_attack': {
       const attackerName = str(raw['attackerName'], NAME_MAX);

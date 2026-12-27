@@ -332,6 +332,7 @@ export type LiveTableMessageBody =
       senderName: string;
       combatantId: string;
       mountId?: string;
+      mountControl?: 'controlled' | 'independent';
     }
   | {
       type: 'target_attack';

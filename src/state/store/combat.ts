@@ -805,16 +805,38 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       if (!rider || !rider.mountedOnId) return;
       const mount = currentEnc.combatants.find((c) => c.id === rider.mountedOnId);
       if (!mount) return;
-      persistEncounter((prev) => ({
-        ...prev,
-        combatants: prev.combatants.map((c) => {
+      persistEncounter((prev) => {
+        const latestRider = prev.combatants.find((c) => c.id === combatantId);
+        const latestMountId = latestRider?.mountedOnId;
+        if (!latestRider || !latestMountId) return prev;
+        const updated = prev.combatants.map((c) => {
           if (c.id === combatantId) return { ...c, mountControl: control };
-          if (control === 'controlled' && c.id === mount.id) {
-            return { ...c, initiative: rider.initiative };
+          if (control === 'controlled' && c.id === latestMountId) {
+            return { ...c, initiative: latestRider.initiative };
           }
           return c;
-        }),
-      }));
+        });
+        if (control !== 'controlled') {
+          return { ...prev, combatants: updated };
+        }
+        const nextCombatants = sortInitiativeOrder(updated);
+        return {
+          ...prev,
+          activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
+          combatants: nextCombatants,
+        };
+      });
+      const session = liveSessionRef.current;
+      if (session && session.getState().role !== 'idle') {
+        session.broadcast({
+          type: 'token_mount',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+          mountId: mount.id,
+          mountControl: control,
+        });
+      }
       appendLog(
         control === 'controlled'
           ? `${mount.name} set as controlled mount for ${rider.name} (shares initiative ${rider.initiative}; Dash/Disengage/Dodge only).`
@@ -822,7 +844,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         'info'
       );
     },
-    [encounterRef, encounter, persistEncounter, appendLog]
+    [encounterRef, encounter, persistEncounter, appendLog, liveSessionRef, rawChar.name]
   );
 
   const clearCombatantCurse = useCallback(
@@ -838,6 +860,25 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       appendLog(`Removed curse/healing block from ${target.name} (${blockedConds.join(', ')}).`, 'info');
     },
     [encounterRef, encounter, toggleCombatantCondition, appendLog]
+  );
+
+  const clearCombatantBreath = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!target) return;
+      if (target.breathRoundsRemaining === undefined && target.chokeRoundsRemaining === undefined) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id !== combatantId) return c;
+          const { breathRoundsRemaining: _oldBreath, chokeRoundsRemaining: _oldChoke, ...rest } = c;
+          return rest;
+        }),
+      }));
+      appendLog(`${target.name} surfaces and catches their breath.`, 'info');
+    },
+    [encounterRef, encounter, persistEncounter, appendLog]
   );
 
   const resolveCombatantFall = useCallback(
@@ -937,6 +978,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     resolveForcedDismountSave,
     resolveCombatantFall,
     clearCombatantCurse,
+    clearCombatantBreath,
     removeCombatant,
     dropConcentration,
     rollConcentrationSave,

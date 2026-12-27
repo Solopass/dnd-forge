@@ -318,6 +318,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     resolveForcedDismountSave: combat.resolveForcedDismountSave,
     resolveCombatantFall: combat.resolveCombatantFall,
     clearCombatantCurse: combat.clearCombatantCurse,
+    clearCombatantBreath: combat.clearCombatantBreath,
     removeCombatant: combat.removeCombatant,
     dropConcentration: combat.dropConcentration,
     rollConcentrationSave: combat.rollConcentrationSave,

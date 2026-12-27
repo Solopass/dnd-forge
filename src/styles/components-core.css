@@ -239,6 +239,7 @@
 .packs-panel__danger { color: var(--accent-red); }
 .packs-panel__add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .packs-panel__field { flex: 1 1 220px; }
+.packs-panel__autofix { margin-top: 12px; }
 
 /* EntityImage: fixed-size art boxes with a fallback */
 .entity-image { margin: 0; display: flex; flex-direction: column; align-items: center; flex: none; }

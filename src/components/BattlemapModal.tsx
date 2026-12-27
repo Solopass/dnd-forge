@@ -119,6 +119,7 @@ interface BattlemapModalProps {
   onFallToken?: (combatantId: string) => void;
   onResetTokenMovement?: (combatantId: string) => void;
   onClearTokenCurse?: (combatantId: string) => void;
+  onClearTokenBreath?: (combatantId: string) => void;
   pcConMods?: Readonly<Record<string, number>>;
   pcStrScores?: Readonly<Record<string, number>>;
   onEscapeGrapple?: (escapeeId: string, grapplerId?: string) => void;
@@ -199,6 +200,7 @@ export function BattlemapModal({
   onFallToken,
   onResetTokenMovement,
   onClearTokenCurse,
+  onClearTokenBreath,
   pcConMods,
   pcStrScores,
   onEscapeGrapple,
@@ -1074,9 +1076,13 @@ export function BattlemapModal({
           onSetTokenElevation={onSetTokenElevation}
           onSetTokenMount={onSetTokenMount}
           onSetTokenMountControl={onSetTokenMountControl}
+          onDashCombatant={onDashCombatant}
+          onDisengageCombatant={onDisengageCombatant}
+          onDodgeCombatant={onDodgeCombatant}
           onFallToken={onFallToken}
           onResetTokenMovement={onResetTokenMovement}
           onClearTokenCurse={onClearTokenCurse}
+          onClearTokenBreath={onClearTokenBreath}
           onTriggerReadyAction={onTriggerReadyAction}
         />
       )}
@@ -1112,6 +1118,12 @@ export function BattlemapModal({
           }
           onAddTemplate={onAddTemplate}
           onSetTargets={onSetTargets}
+          isControlledMount={Boolean(
+            selectedToken &&
+              encounter.combatants.some(
+                (c) => c.mountedOnId === selectedToken.id && c.mountControl === 'controlled',
+              ),
+          )}
           baseSpeedFeet={
             selectedToken
               ? (selectedToken.speedFeet ??

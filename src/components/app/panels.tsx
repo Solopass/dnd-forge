@@ -487,6 +487,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onFallToken: store.resolveCombatantFall,
     onResetTokenMovement: store.resetCombatantMovement,
     onClearTokenCurse: store.clearCombatantCurse,
+    onClearTokenBreath: store.clearCombatantBreath,
     pcConMods: Object.fromEntries(
       [...store.characterList, store.rawChar]
         .filter((ch) => ch.baseAbilities?.con !== undefined)

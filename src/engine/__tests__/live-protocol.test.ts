@@ -104,6 +104,14 @@ describe('parseLiveTableMessage', () => {
       ...base,
       combatantId: 'c1',
     });
+    expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c1', mountId: 'h1', mountControl: 'controlled' })).toEqual({
+      type: 'token_mount',
+      ...base,
+      combatantId: 'c1',
+      mountId: 'h1',
+      mountControl: 'controlled',
+    });
+    expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c1', mountId: 'h1', mountControl: 'flying' })).toBeNull();
     expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c1', mountId: 123 })).toBeNull();
     expect(parseLiveTableMessage({ type: 'token_mount', ...base, combatantId: 'c'.repeat(200) })).toBeNull();
     expect(

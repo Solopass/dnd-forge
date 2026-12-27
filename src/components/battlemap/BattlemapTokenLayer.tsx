@@ -295,14 +295,21 @@ export function BattlemapTokenLayer({
                 });
               }
               if (isTokenInWater(node, encounter.map?.terrainCells)) {
+                const isChoking = node.chokeRoundsRemaining !== undefined;
+                const isHolding = !isChoking && node.breathRoundsRemaining !== undefined;
                 badges.push({
                   key: 'water',
-                  label: node.chokeRoundsRemaining !== undefined ? `${node.chokeRoundsRemaining}r` : 'W',
-                  title:
-                    node.chokeRoundsRemaining !== undefined
-                      ? `In water (${node.chokeRoundsRemaining} choking round${node.chokeRoundsRemaining === 1 ? '' : 's'} left)`
+                  label: isChoking
+                    ? `${node.chokeRoundsRemaining}r`
+                    : isHolding
+                      ? `B:${node.breathRoundsRemaining}`
+                      : 'W',
+                  title: isChoking
+                    ? `In water (${node.chokeRoundsRemaining} choking round${node.chokeRoundsRemaining === 1 ? '' : 's'} left)`
+                    : isHolding
+                      ? `Holding breath (${node.breathRoundsRemaining} round${node.breathRoundsRemaining === 1 ? '' : 's'} left before choking)`
                       : 'In water',
-                  fill: node.chokeRoundsRemaining === 0 ? '#dc2626' : '#0284c7',
+                  fill: isChoking && node.chokeRoundsRemaining === 0 ? '#dc2626' : '#0284c7',
                 });
               }
               if (evaluateSqueezing(node).active) {

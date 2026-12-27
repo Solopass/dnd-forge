@@ -464,6 +464,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onResolveOpportunityAttack: store.resolveOpportunityAttack,
     pendingSentinelPrompt: store.pendingSentinelPrompt,
     onClearSentinelPrompt: store.clearPendingSentinelPrompt,
+    pendingOaPrompt: store.pendingOaPrompt,
+    onClearOaPrompt: store.clearPendingOaPrompt,
     onEscapeGrapple: store.escapeCombatantGrapple,
     onReleaseGrapple: store.releaseGrapple,
     onStandUpCombatant: store.standUpCombatant,
@@ -479,8 +481,23 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onHideCombatant: store.hideCombatant,
     onUtilizeCombatant: store.utilizeCombatant,
     onSetTokenElevation: store.setCombatantElevation,
+    onSetTokenMount: store.setCombatantMount,
+    onSetTokenMountControl: store.setCombatantMountControl,
+    onResolveForcedDismountSave: store.resolveForcedDismountSave,
+    onFallToken: store.resolveCombatantFall,
     onResetTokenMovement: store.resetCombatantMovement,
     onClearTokenCurse: store.clearCombatantCurse,
+    onClearTokenBreath: store.clearCombatantBreath,
+    pcConMods: Object.fromEntries(
+      [...store.characterList, store.rawChar]
+        .filter((ch) => ch.baseAbilities?.con !== undefined)
+        .map((ch) => [ch.id, Math.floor((ch.baseAbilities.con + (ch.bonusAbilities?.con ?? 0) - 10) / 2)])
+    ),
+    pcStrScores: Object.fromEntries(
+      [...store.characterList, store.rawChar]
+        .filter((ch) => ch.baseAbilities?.str !== undefined)
+        .map((ch) => [ch.id, ch.baseAbilities.str + (ch.bonusAbilities?.str ?? 0)])
+    ),
     onOpenPopOutPlayer: () => {
       window.open('?player=1', 'dnd-forge-player-display', 'width=1280,height=800');
     },

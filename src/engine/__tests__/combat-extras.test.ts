@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { drainAmountForRule, parseMaxHpReduction } from '../hp-change';
 import { isHealingBlocked, parseOngoingDrainClause } from '../curses-and-diseases';
-import { buildManeuverActor, computeGrappleDragAlong, computeShovePushDestination, effectiveSpeedFeet, formatTokenTacticalBadges, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, standUpBlockedReason, type ManeuverActor } from '../combat-maneuvers';
+import { buildManeuverActor, computeFallDamageDice, computeGrappleDragAlong, computeShovePushDestination, effectiveSpeedFeet, formatTokenTacticalBadges, isDodgeActive, isFlanking, releaseGrapplesHeldBy, releaseOutOfReachGrapples, resolveGrappleEscape, resolveGrappleOrShove, standUpBlockedReason, type ManeuverActor } from '../combat-maneuvers';
 import { advanceTurn } from '../combat-machine';
 import { measureGridDistanceFeet, computeMoveCostFeet } from '../vtt-aoe';
 import { applySentinelStop, detectOpportunityAttacks, detectSentinelAllyReactions, hasSentinelFeat } from '../opportunity-attack';
@@ -554,5 +554,15 @@ describe('Disengage, Sentinel, Escape Grapple, and Long Rest curses', () => {
     expect(ranger?.readiedAction).toBeUndefined();
     expect(ranger?.movementUsedFeet).toBe(0);
     expect(next.log.some((entry) => entry.message.includes("Ranger's unused Readied Action expired."))).toBe(true);
+  });
+
+  it('computes 5e fall damage dice capped at 20d6', () => {
+    expect(computeFallDamageDice(-10)).toEqual({ fallFeet: 0, diceCount: 0, formula: '0' });
+    expect(computeFallDamageDice(0)).toEqual({ fallFeet: 0, diceCount: 0, formula: '0' });
+    expect(computeFallDamageDice(9)).toEqual({ fallFeet: 9, diceCount: 0, formula: '0' });
+    expect(computeFallDamageDice(10)).toEqual({ fallFeet: 10, diceCount: 1, formula: '1d6' });
+    expect(computeFallDamageDice(35)).toEqual({ fallFeet: 35, diceCount: 3, formula: '3d6' });
+    expect(computeFallDamageDice(200)).toEqual({ fallFeet: 200, diceCount: 20, formula: '20d6' });
+    expect(computeFallDamageDice(300)).toEqual({ fallFeet: 300, diceCount: 20, formula: '20d6' });
   });
 });

@@ -1,10 +1,10 @@
-# Manual test checklist (v2.28)
+# Manual test checklist (v2.32)
 
 Things the automated tests cover but no one has clicked through yet. Tick them off as you go, and write what broke next to the item.
 
 ## Setup
 - **Two computers or two browsers:** for Live Table, use two laptops, or two *different* browsers on one PC (for example Chrome for the DM and Edge for the player). Two tabs in one browser share the same database, so recording and campaigns overwrite each other.
-- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.28** (reload twice if it still shows the old version: the PWA cache).
+- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.32** (reload twice if it still shows the old version: the PWA cache).
 - **Backup first:** Settings > Backups > **Back up now**.
 
 ## 1. Live Table (DM + 1–2 players)
@@ -34,6 +34,9 @@ Things the automated tests cover but no one has clicked through yet. Tick them o
 - [ ] **End of the fight:** the console shows the XP and each character's share.
 - [ ] **Rests on the map:** Short and Long Rest work in Unified's Tactical VTT view.
 - [ ] **Battlemap combat actions:** Disengage (suppresses OA except Sentinel), Dodge (DEX save advantage), Help (attack advantage), Ready (inline trigger/action form + **Trigger Ready** spends reaction), Hide, Utilize, Escape Grapple, Shove (Push), **Elev (ft)** 3D distance, and **Clear Curse** (blocks Long Rest healing while Mummy Rot is active).
+- [ ] **Mounted combat (v2.31–v2.32):** mount/dismount spends half speed; size/reach warnings log without blocking; moving a mount drags nested riders; moving a rider alone auto-dismounts (and clears dangling `mountedOnId`); knocking a mount prone/0 HP shows the forced-dismount **Save (DC 10)** prompt; mount dropdown hides indirect cycle targets; non-hidden mounts/dismounts sync to peers via `token_mount`.
+- [ ] **Water, breath & suffocation (v2.31–v2.32):** grounded tokens in `water` cells show the `In Water` / `Nr` badge and step `chokeRoundsRemaining` on turn start using PC/monster CON modifier (Amphibious / Water Breathing exempt); at `0` rounds left, DM sees the **Suffocating — Drop to 0 HP** prompt (subtracting HP + temp HP); submerged targets resist fire damage.
+- [ ] **Squeezing & swim movement parity (v2.32):** drag cue and deducted `movementUsedFeet` match for `Squeezing` (additive `+gridFeet` per step with difficult terrain) and swimmers in water (normal cost); `enemyBeside` stays 5 ft even on 10 ft/square grids.
 
 ## 2. Session replay
 - [ ] **Session numbers:** the DM presses **Start session** while a player is connected, and the player's top bar also shows REC with the same session number.

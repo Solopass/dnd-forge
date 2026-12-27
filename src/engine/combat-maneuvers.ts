@@ -484,3 +484,21 @@ export function computeGrappleDragAlong(
     }),
   };
 }
+
+/**
+ * 5e fall damage formula: 1d6 bludgeoning per 10 ft fallen, capped at 20d6.
+ * Falling less than 10 ft deals 0 damage.
+ */
+export function computeFallDamageDice(elevationFeet: number): {
+  fallFeet: number;
+  diceCount: number;
+  formula: string;
+} {
+  const fallFeet = Math.max(0, Math.floor(elevationFeet));
+  const diceCount = Math.min(20, Math.floor(fallFeet / 10));
+  return {
+    fallFeet,
+    diceCount,
+    formula: diceCount > 0 ? `${diceCount}d6` : '0',
+  };
+}

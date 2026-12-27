@@ -95,6 +95,8 @@ export function BattlemapToolbar({
             key={m}
             type="button"
             className={`pill ${mode === m ? 'active' : ''}`}
+            aria-pressed={mode === m}
+            title={m === 'ping' ? 'Ping a map cell (or Alt+Click anywhere from any mode)' : undefined}
             onClick={() => setMode(m)}
           >
             {label}
@@ -106,6 +108,7 @@ export function BattlemapToolbar({
               key={col}
               type="button"
               aria-label={`Sketch color ${col}`}
+              aria-pressed={sketchColor === col}
               className="btn btn-sm battlemap__btn"
               style={{ background: col, border: sketchColor === col ? '2px solid var(--text-primary-dark)' : '1px solid var(--border-subtle-dark)' }}
               onClick={() => setSketchColor(col)}
@@ -171,7 +174,7 @@ export function BattlemapToolbar({
                 Clear AoE ({templates.length})
               </button>
             )}
-            {sketches.length > 0 && (
+            {sketches.length > 0 && onClearSketches && (
               <button type="button" className="btn" onClick={onClearSketches}>
                 Clear Sketch ({sketches.length})
               </button>
@@ -189,6 +192,7 @@ export function BattlemapToolbar({
                     mode === 'fog_reveal' ||
                     mode === 'wall' ||
                     mode === 'difficult' ||
+                    mode === 'water' ||
                     mode === 'door' ||
                     mode === 'erase_terrain'
                       ? mode
@@ -205,6 +209,7 @@ export function BattlemapToolbar({
                   <option value="wall">Wall</option>
                   <option value="door">Door (Toggleable)</option>
                   <option value="difficult">Difficult Terrain</option>
+                  <option value="water">Water (Difficult)</option>
                   <option value="erase_terrain">Erase Terrain</option>
                 </select>
                 <button type="button" className="btn" onClick={onFillAllFog}>Fog All</button>

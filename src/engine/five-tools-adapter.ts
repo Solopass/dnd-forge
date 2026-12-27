@@ -157,8 +157,8 @@ function classify5eToolsItem(
   acFlatBonus?: number;
   activities: Activity[];
 } {
-  const itemType = typeof rec.type === 'string' ? rec.type.toUpperCase() : '';
-  const propList = Array.isArray(rec.property) ? rec.property.map((p) => String(p).toUpperCase()) : [];
+  const itemType = (typeof rec.type === 'string' ? (rec.type.split('|')[0] ?? '') : '').toUpperCase();
+  const propList = Array.isArray(rec.property) ? rec.property.map((p) => (String(p).split('|')[0] ?? '').toUpperCase()) : [];
 
   if (itemType === 'M' || itemType === 'R') {
     const ability: AbilityKey = propList.includes('F') || itemType === 'R' ? 'dex' : 'str';

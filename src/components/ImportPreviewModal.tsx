@@ -102,6 +102,19 @@ export function ImportPreviewModal({ pending, onImport, onChooseRuleset, onCance
                   </ul>
                 </details>
               )}
+              {report.warnings.length > 0 && (
+                <details data-testid="import-warnings" open>
+                  <summary>
+                    {report.warnings.length} warning{report.warnings.length === 1 ? '' : 's'}
+                  </summary>
+                  <ul className="forge-muted">
+                    {report.warnings.slice(0, LIST_CAP).map((w, i) => (
+                      <li key={`${w}-${i}`}>{w}</li>
+                    ))}
+                    {report.warnings.length > LIST_CAP && <li>and {report.warnings.length - LIST_CAP} more</li>}
+                  </ul>
+                </details>
+              )}
             </div>
           )}
           {plan.exact.length > 0 && (

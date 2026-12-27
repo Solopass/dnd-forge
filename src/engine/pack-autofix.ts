@@ -59,7 +59,10 @@ export function collectIds(text: string): string[] {
   const walk = (v: unknown) => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (isObj(v)) {
-      if (looksLikeEntity(v) && typeof v.id === 'string' && v.id.trim()) out.push(v.id.trim());
+      if (looksLikeEntity(v)) {
+        if (typeof v.id === 'string' && v.id.trim()) out.push(v.id.trim());
+        return;
+      }
       for (const child of Object.values(v)) if (typeof child === 'object' && child !== null) walk(child);
     }
   };
@@ -142,7 +145,10 @@ export function fixPackJson(text: string, ctx: AutofixContext): AutofixResult {
   const walk = (v: unknown) => {
     if (Array.isArray(v)) v.forEach(walk);
     else if (isObj(v)) {
-      if (looksLikeEntity(v)) fixEntity(v);
+      if (looksLikeEntity(v)) {
+        fixEntity(v);
+        return;
+      }
       for (const child of Object.values(v)) if (typeof child === 'object' && child !== null) walk(child);
     }
   };

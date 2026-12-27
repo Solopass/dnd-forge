@@ -1,5 +1,5 @@
 /* Split from monolithic stylesheet; order preserves the exact CSS cascade. */
-@import './layout-base.css';
-@import './layout-modals.css';
-@import './layout-theme.css';
-@import './layout-customize.css';
+@import './layout-base.css' layer(layout);
+@import './layout-modals.css' layer(layout);
+@import './layout-theme.css' layer(layout);
+@import './layout-customize.css' layer(layout);

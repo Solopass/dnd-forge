@@ -18,3 +18,7 @@ HANDOFF.md
 
 # Combat simulator logs
 /tools/combat-sim/runs/
+
+# Repomix AI Unifier audit instructions (local workflow)
+REPOMIX_INSTRUCTIONS.md
+finished-repomix-files/

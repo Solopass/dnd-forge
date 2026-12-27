@@ -74,9 +74,15 @@ export const BattlemapTerrainAndGrid: React.FC<{
             height={CELL_PX - 2}
             rx={3}
             fill={fill}
-            stroke={cell.kind === 'wall' ? 'var(--text-secondary-dark)' : 'var(--accent-amber-dark)'}
+            stroke={
+              cell.kind === 'wall'
+                ? 'var(--text-secondary-dark)'
+                : cell.kind === 'water'
+                  ? 'var(--accent-blue-dark)'
+                  : 'var(--accent-amber-dark)'
+            }
             strokeWidth={cell.kind === 'wall' ? 1.5 : 1}
-            strokeDasharray={cell.kind === 'difficult' ? '4 2' : undefined}
+            strokeDasharray={cell.kind === 'difficult' ? '4 2' : cell.kind === 'water' ? '2 2' : undefined}
           />
         </g>
       );

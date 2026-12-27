@@ -2,7 +2,8 @@ import { useRef } from 'react';
 import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { dropConcentrationForCombatant } from '../../engine/combat-machine';
+import { dropConcentrationForCombatant, sortInitiativeOrder } from '../../engine/combat-machine';
+import { preserveActiveTurnIndex } from './combat-helpers';
 import { isIncapacitating, mergePlayerConditions, replaceConcentration } from '../../engine/effect-conditions';
 import { addDeathFailures, deathFailureLine, needsDeathSave } from '../../engine/hp-change';
 import { endSpellEffects } from '../../engine/spell-effects';
@@ -20,6 +21,63 @@ import { handleRemoteCombatAction } from './live-combat-action';
 import { useLiveSessionControls } from './live-session';
 
 export { LIVE_PLAYER_ID_KEY, getOrCreateLivePlayerId } from './live-session';
+
+export function applyRemoteTokenMount(
+  prev: CombatEncounterState,
+  msg: Extract<LiveTableMessage, { type: 'token_mount' }>,
+  role: 'host' | 'player'
+): CombatEncounterState {
+  if (msg.mountId === msg.combatantId) return prev;
+  const rider = prev.combatants.find((c) => c.id === msg.combatantId);
+  if (!rider) return prev;
+  if (role === 'host' && rider.kind !== 'pc') return prev;
+  if (!msg.mountId) {
+    if (!rider.mountedOnId) return prev;
+    return {
+      ...prev,
+      combatants: prev.combatants.map((c) => {
+        if (c.id !== msg.combatantId) return c;
+        const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
+        void _old;
+        void _oldCtrl;
+        return rest;
+      }),
+    };
+  }
+  const mount = prev.combatants.find((c) => c.id === msg.mountId);
+  if (!mount || (role === 'host' && mount.hidden)) return prev;
+  const visited = new Set<string>([msg.combatantId]);
+  let curId: string | undefined = mount.id;
+  while (curId) {
+    if (visited.has(curId)) return prev;
+    visited.add(curId);
+    curId = prev.combatants.find((c) => c.id === curId)?.mountedOnId;
+  }
+  const updated = prev.combatants.map((c) => {
+    if (c.id === msg.combatantId) {
+      return {
+        ...c,
+        mountedOnId: mount.id,
+        x: mount.x,
+        y: mount.y,
+        ...(msg.mountControl !== undefined ? { mountControl: msg.mountControl } : {}),
+      };
+    }
+    if (msg.mountControl === 'controlled' && c.id === mount.id) {
+      return { ...c, initiative: rider.initiative };
+    }
+    return c;
+  });
+  if (msg.mountControl !== 'controlled') {
+    return { ...prev, combatants: updated };
+  }
+  const nextCombatants = sortInitiativeOrder(updated);
+  return {
+    ...prev,
+    activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
+    combatants: nextCombatants,
+  };
+}
 
 export type LiveTableDeps = Pick<ReturnType<typeof useContentImportActions>, 'importSingleCharacter' | 'syncTablePacks' | 'uninstallPack'> & Pick<ReturnType<typeof useCombatActions>, 'targetAttackCombatants' | 'targetSaveCombatants' | 'targetAutoCombatants' | 'healCombatants'>;
 
@@ -554,6 +612,31 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         }
         return { ...prev, combatants: nextCombatants };
       });
+      return;
+    }
+
+    if (msg.type === 'token_mount' && (role === 'host' || role === 'player')) {
+      if (typeof msg.combatantId !== 'string') return;
+      if (msg.mountId !== undefined && typeof msg.mountId !== 'string') return;
+      const prevEnc = core.encounterRef.current;
+      const nextEnc = applyRemoteTokenMount(prevEnc, msg, role);
+      if (nextEnc !== prevEnc) {
+        persistEncounter((prev) => applyRemoteTokenMount(prev, msg, role));
+        if (role === 'host') {
+          const rider = nextEnc.combatants.find((c) => c.id === msg.combatantId);
+          const session = liveSessionRef.current;
+          if (rider && !rider.hidden && session && session.getState().role === 'host') {
+            session.broadcast({
+              type: 'token_mount',
+              senderId: msg.senderId,
+              senderName: msg.senderName,
+              combatantId: msg.combatantId,
+              ...(msg.mountId !== undefined ? { mountId: msg.mountId } : {}),
+              ...(msg.mountControl !== undefined ? { mountControl: msg.mountControl } : {}),
+            });
+          }
+        }
+      }
       return;
     }
 

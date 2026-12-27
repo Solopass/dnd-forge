@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   folderPermission,
   folderPickerSupported,
+  forgetBackupFolder,
   pruneFolder,
   readBackupMeta,
   requestFolderPermission,
@@ -59,6 +60,23 @@ describe('backup folder helpers', () => {
     expect([...files.keys()].sort()).toEqual(['photo.png', 'sidereroll-backup-2026-11-29.json', 'sidereroll-backup-2026-11-30.json']);
   });
 
+  it('continues pruning remaining old backups after an individual removal failure', async () => {
+    const { handle, files } = fakeFolder({
+      'sidereroll-backup-2026-01-01.json': 'locked',
+      'sidereroll-backup-2026-01-02.json': 'old',
+      'sidereroll-backup-2026-11-29.json': 'recent',
+    });
+    const origRemove = handle.removeEntry.bind(handle);
+    handle.removeEntry = async (name: string) => {
+      if (name === 'sidereroll-backup-2026-01-01.json') throw new Error('EACCES');
+      return origRemove(name);
+    };
+    const removed = await pruneFolder(handle, new Date(2026, 10, 30, 9), 14);
+    expect(removed).toEqual(['sidereroll-backup-2026-01-02.json']);
+    expect(files.has('sidereroll-backup-2026-01-01.json')).toBe(true);
+    expect(files.has('sidereroll-backup-2026-11-29.json')).toBe(true);
+  });
+
   it('reports and requests permission', async () => {
     const { handle } = fakeFolder({}, 'prompt');
     expect(await folderPermission(handle)).toBe('prompt');
@@ -67,6 +85,18 @@ describe('backup folder helpers', () => {
 
   it('has no folder picker in jsdom', () => {
     expect(folderPickerSupported()).toBe(false);
+  });
+
+  it('propagates delete errors from forgetBackupFolder', async () => {
+    await saveBackupMeta({ lastBackupAt: 1 });
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementationOnce(() => {
+      throw new Error('delete boom');
+    });
+    try {
+      await expect(forgetBackupFolder()).rejects.toThrow('delete boom');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

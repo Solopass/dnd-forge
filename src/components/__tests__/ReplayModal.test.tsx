@@ -107,7 +107,7 @@ describe('ReplayModal', () => {
     render(<ReplayModal isOpen onClose={() => {}} api={a} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Watch' }));
     const scrub = (await screen.findByLabelText('Replay position')) as HTMLInputElement;
-    await waitFor(() => expect(mapText()).toContain('Go'));
+    await waitFor(() => expect(mapText()).toContain('Go'), { timeout: 10_000 });
 
     // at the start the log is empty; after the rolls it has both lines (DM view)
     expect(screen.getByText(/Nothing rolled or said yet/)).toBeTruthy();

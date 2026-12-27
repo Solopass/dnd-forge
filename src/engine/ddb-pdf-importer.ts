@@ -40,6 +40,25 @@ export interface PdfImportSummary {
   character: RawCharacterState;
   extractedFieldsCount: number;
   warnings: string[];
+  unmappedFields?: string[];
+}
+
+const KNOWN_DDB_KEY_PATTERN =
+  /^(?:charactername(?:\s*\d+)?|name|race|species|background|classlevel|class\s+level|class\s*&\s*level|(?:str|dex|con|int|wis|cha)(?:score)?|strength|dexterity|constitution|intelligence|wisdom|charisma|(?:max|current|temp)hp|hp(?:max|current|temp)|ac|speed|senses|initiative|profbonus|pass(?:ive)?perc|hd|hitdice|cp|sp|ep|gp|pp|spell(?:header|name|castingability|savedc|atkbonus|slots|prepare|source|range|save|hit|duration|components|notes)\d*|eq(?:name|qty|weight)\d*|wpn\d*\s*(?:name|atk(?:bonus)?|dmg|damage)(?:\s*\d+)?|actions\d*|featuresandtraits\d*|personality|ideals|bonds|flaws|backstory|allies|additionalnotes|proficiencieslang|save[\w\s]*prof|st\s*prof)$/i;
+
+/** Returns sorted non-empty PDF AcroForm field names that do not match known D&D Beyond importer keys. */
+export function findUnmappedDdbFields(fields: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const [rawKey, rawVal] of Object.entries(fields)) {
+    if (!rawVal || !rawVal.trim()) continue;
+    const key = rawKey.trim();
+    if (!key) continue;
+    if (KNOWN_DDB_KEY_PATTERN.test(key)) continue;
+    const cleanedSkill = key.replace(/prof|check|box|skill/gi, '').trim();
+    if (PDF_SKILL_MAP.some(({ pattern }) => pattern.test(cleanedSkill))) continue;
+    out.push(key);
+  }
+  return out.sort((a, b) => a.localeCompare(b));
 }
 
 const PDF_SKILL_MAP: Array<{ pattern: RegExp; key: SkillKey }> = [
@@ -711,6 +730,7 @@ export function buildCharacterFromDdbFields(
     getField('FeaturesTraits3'),
     getField('FeaturesTraits4'),
     getField('Actions1'),
+    getField('Actions2'),
   ]
     .filter(Boolean)
     .join('\n');
@@ -847,11 +867,18 @@ export function buildCharacterFromDdbFields(
 
   char.items = importedItems;
   char.resources = syncSpellSlotPools(char.classes, char.resources, char.ruleset);
+  const unmappedFields = findUnmappedDdbFields(fields);
+  if (unmappedFields.length > 0) {
+    const preview = unmappedFields.slice(0, 8).join(', ');
+    const more = unmappedFields.length > 8 ? ` (+${unmappedFields.length - 8} more)` : '';
+    warnings.push(`${unmappedFields.length} unmapped PDF field${unmappedFields.length === 1 ? '' : 's'} skipped: ${preview}${more}.`);
+  }
 
   return {
     character: char,
     extractedFieldsCount: Object.keys(fields).length,
     warnings,
+    ...(unmappedFields.length > 0 ? { unmappedFields } : {}),
   };
 }
 

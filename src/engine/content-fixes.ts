@@ -13,11 +13,14 @@ const NON_CONTENT_FIELDS = new Set([
   'equipped',
   'prepared',
   'attuned',
+  'effectActive',
   'quantity',
   'container',
   'magicBonus',
   'customName',
 ]);
+
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function stableStringify(value: unknown): string {
   if (value === undefined) return 'null';
@@ -138,12 +141,14 @@ export function buildPatch(base: CompendiumEntity, edited: CompendiumEntity): Co
 export function applyPatch(entity: CompendiumEntity, patch: ContentFixPatch): CompendiumEntity {
   const out = structuredClone(entity) as CompendiumEntity & Record<string, unknown>;
   for (const [path, value] of Object.entries(patch)) {
+    if (!isPatchablePath(path)) continue;
     const parts = path.split('.');
     const unset = value === null;
     if (parts[0] === 'activities' && parts.length >= 3) {
       const act = out.activities.find((a) => a.id === parts[1]);
       if (!act) continue;
       const key = parts.slice(2).join('.');
+      if (UNSAFE_KEYS.has(key)) continue;
       if (unset) delete (act as unknown as Record<string, unknown>)[key];
       else (act as unknown as Record<string, unknown>)[key] = structuredClone(value);
     } else if (parts[0] === 'monsterMeta' && parts.length === 2) {
@@ -302,6 +307,8 @@ export function parseFixesFile(
     if (typeof f.patch !== 'object' || f.patch === null || Array.isArray(f.patch) || Object.keys(f.patch).length === 0) {
       return void skipped.push(`#${i + 1}: empty or missing patch`);
     }
+    const badKey = Object.keys(f.patch).find((k) => !isPatchablePath(k));
+    if (badKey) return void skipped.push(`#${i + 1}: unpatchable path "${badKey}"`);
     if (typeof f.baseSnapshotHash !== 'string') return void skipped.push(`#${i + 1}: no baseSnapshotHash`);
     let id = typeof f.id === 'string' && f.id ? f.id : newFixId();
     if (taken.has(id)) id = newFixId(Date.now() + i);
@@ -329,6 +336,7 @@ export function parseFixesFile(
  */
 export function isPatchablePath(path: string): boolean {
   const parts = path.split('.');
+  if (parts.some((p) => UNSAFE_KEYS.has(p))) return false;
   const head = parts[0] ?? '';
   if (head === 'activities') return parts.length >= 3 && parts.slice(1).every(Boolean);
   if (head === 'monsterMeta') return parts.length === 2 && !!parts[1];

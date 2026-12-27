@@ -56,19 +56,22 @@ export function CharacterBuilderDrawer({
   };
 
   const adjustClassLevel = (className: string, delta: number) => {
+    const cur = character.classes.find((c) => c.className === className);
+    if (!cur) return;
+    if (delta < 0 && character.classes.length === 1 && cur.level + delta <= 0) return;
     onUpdateCharacter((prev) => {
       const updated = prev.classes
         .map((cls) =>
           cls.className === className ? { ...cls, level: Math.max(0, cls.level + delta) } : cls
         )
         .filter((cls) => cls.level > 0);
-      const nextClasses = updated.length > 0 ? updated : prev.classes;
+      if (updated.length === 0) return prev;
       const conScore = prev.baseAbilities.con + prev.bonusAbilities.con;
-      const newMaxHp = computeFixedMaxHp(nextClasses, conScore, prev.items);
+      const newMaxHp = computeFixedMaxHp(updated, conScore, prev.items);
       const hpDiff = newMaxHp - prev.hp.max;
       return {
         ...prev,
-        classes: nextClasses,
+        classes: updated,
         hp: {
           ...prev.hp,
           max: newMaxHp,
@@ -243,7 +246,17 @@ export function CharacterBuilderDrawer({
                     </span>
                   </div>
                   <div className="forge-row">
-                    <button type="button" className="btn" onClick={() => adjustClassLevel(cls.className, -1)}>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={character.classes.length === 1 && cls.level <= 1}
+                      title={
+                        character.classes.length === 1 && cls.level <= 1
+                          ? 'A character must have at least 1 total level.'
+                          : undefined
+                      }
+                      onClick={() => adjustClassLevel(cls.className, -1)}
+                    >
                       -1
                     </button>
                     <button type="button" className="btn btn-primary" onClick={() => adjustClassLevel(cls.className, 1)}>

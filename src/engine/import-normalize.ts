@@ -938,8 +938,17 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
   }
   if (raw.weapon !== undefined && raw.weapon !== null) {
     if (category === 'weapon') {
+      const rawActivitiesText = Array.isArray(raw.activities)
+        ? raw.activities
+            .map((a) => (isObj(a) && typeof a.description === 'string' ? a.description : ''))
+            .filter(Boolean)
+            .join(' ')
+        : '';
       const weapon = sanitizeWeapon(raw.weapon, notes, () =>
-        guessRangedWeapon(entity.name, `${entity.activities.map((a) => a.description ?? '').join(' ')} ${entity.entries.join(' ')}`)
+        guessRangedWeapon(
+          entity.name,
+          `${entity.activities.map((a) => a.description ?? '').join(' ')} ${rawActivitiesText} ${entity.entries.join(' ')}`
+        )
       );
       if (weapon) entity.weapon = weapon;
     } else {
@@ -999,7 +1008,7 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
       const target = isObj(m) ? str(m.target, 100) : undefined;
       const value = isObj(m) ? toNumber(m.value) : undefined;
       const formulaRaw = isObj(m) && typeof m.formula === 'string' ? m.formula.trim() : '';
-      if (isObj(m) && target && formulaRaw && !value) {
+      if (isObj(m) && target && formulaRaw && (!value || value.n === 0)) {
         // a number written with formula tokens (Alert: initiative + @prof)
         const condition = str(m.condition, 200);
         if (!isKnownModifierTarget(target)) {

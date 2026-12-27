@@ -10,9 +10,18 @@ import {
   shapeLine,
 } from '../../engine/hp-change';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
-import { releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
+import { computeFallDamageDice, releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses } from '../../engine/target-combat';
+import {
+  canBreatheUnderwater,
+  computeDismountCostFeet,
+  computeHoldBreathRounds,
+  computeMountFallSaveDc,
+  evaluateSqueezing,
+  isTokenInWater,
+  stepBreathCounter,
+} from '../../engine/environment-rules';
 import { rollCardFromResult } from '../../engine/game-log';
 import { TurnDamage } from '../../types/compendium';
 import { ActionEconomy, RollMode } from '../../types/core';
@@ -223,10 +232,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const adding = target ? !target.conditions.includes(condition) : false;
       const breaksConc =
         adding &&
-        (condition === 'Incapacitated' ||
-          condition === 'Paralyzed' ||
-          condition === 'Stunned' ||
-          condition === 'Unconscious');
+        /^(incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(condition.trim());
       const hadConc = current.activeEffects.some(
         (e) => e.sourceCombatantId === combatantId && e.isConcentration
       );
@@ -294,7 +300,15 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       // the flag lives on the token: without one the character keeps it until they join a fight again
       if (gone?.raging) core.setRagingSheets((prev) => ({ ...prev, [gone.characterId ?? gone.id]: true }));
       persistEncounter((prev) => {
-        const nextCombatants = prev.combatants.filter((c) => c.id !== combatantId);
+        const nextCombatants = prev.combatants
+          .filter((c) => c.id !== combatantId)
+          .map((c) => {
+            if (c.mountedOnId !== combatantId) return c;
+            const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
+            void _old;
+            void _oldCtrl;
+            return rest;
+          });
         return {
           ...prev,
           activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
@@ -444,10 +458,17 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         const t = nextState.combatants.find((c) => c.id === combatantId);
         if (!t || (t.kind !== 'pc' && t.hp.current <= 0)) continue;
         const rolled = Math.max(0, evaluateDiceExpression(td.dice, 'normal').total);
-        const { appliedDamage, note } = adjustDamageForTargetDefenses(rolled, td.type, t, defensesOf(t));
+        const { appliedDamage, note } = adjustDamageForTargetDefenses(
+          rolled,
+          td.type,
+          t,
+          defensesOf(t),
+          undefined,
+          isTokenInWater(t, nextState.map?.terrainCells)
+        );
         const vis: LogVisibility = t.hidden ? 'dm_hidden' : 'public';
         const noteStr = note ? ` [${note}]` : '';
-        if (t.id === rawChar.id) {
+        if ((t.characterId ?? t.id) === rawChar.id) {
           adjustHp(-appliedDamage);
           const freshHp = core.rawCharRef.current.hp;
           const line = `${t.name}: ${appliedDamage} ${td.type} damage from ${eff.name} (${when} of turn, rolled ${rolled})${noteStr} (HP -> ${freshHp.current}).`;
@@ -497,12 +518,52 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const startingId = moved.combatants[moved.activeTurnIndex]?.id;
     const damagedStart = applyTurnDamages(moved, startingId, 'start');
     const next = rollRepeatSaves(damagedStart, startingId, 'start');
-    persistEncounter(() => next);
-    core.clearPendingSentinelPrompt();
-    // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     const starter = next.combatants[next.activeTurnIndex];
     const starterId = starter?.characterId ?? starter?.id;
     const sheet = starter?.kind !== 'pc' ? undefined : starterId === rawChar.id ? core.rawCharRef.current : core.characterList.find((ch) => ch.id === starterId);
+    const starterInWater = starter ? isTokenInWater(starter, next.map?.terrainCells) : false;
+    const starterNeedsBreath = Boolean(starter && starterInWater && !canBreatheUnderwater(starter));
+    const starterConScore = sheet?.baseAbilities?.con !== undefined
+      ? sheet.baseAbilities.con + (sheet.bonusAbilities?.con ?? 0)
+      : starter?.monsterMeta?.abilities?.con;
+    const starterConMod = starterConScore !== undefined ? Math.floor((starterConScore - 10) / 2) : 0;
+    const nextBreath =
+      starter && next.initiativeRolled
+        ? !starterNeedsBreath
+          ? undefined
+          : starter.breathRoundsRemaining === undefined && starter.chokeRoundsRemaining === undefined
+            ? Math.max(0, computeHoldBreathRounds(starterConMod) - 1)
+            : starter.breathRoundsRemaining !== undefined && starter.breathRoundsRemaining > 0
+              ? starter.breathRoundsRemaining - 1
+              : starter.breathRoundsRemaining
+        : starter?.breathRoundsRemaining;
+    const nextChoke =
+      starter && next.initiativeRolled
+        ? nextBreath !== undefined && nextBreath > 0
+          ? starter.chokeRoundsRemaining
+          : stepBreathCounter(starter.chokeRoundsRemaining, starterConMod, starterNeedsBreath)
+        : starter?.chokeRoundsRemaining;
+    const finalNext =
+      starter && (nextChoke !== starter.chokeRoundsRemaining || nextBreath !== starter.breathRoundsRemaining)
+        ? {
+            ...next,
+            combatants: next.combatants.map((c) => {
+              if (c.id !== starter.id) return c;
+              const { chokeRoundsRemaining: _oldChoke, breathRoundsRemaining: _oldBreath, ...rest } = c;
+              void _oldChoke;
+              void _oldBreath;
+              return {
+                ...rest,
+                ...(nextBreath !== undefined ? { breathRoundsRemaining: nextBreath } : {}),
+                ...(nextChoke !== undefined ? { chokeRoundsRemaining: nextChoke } : {}),
+              };
+            }),
+          }
+        : next;
+    persistEncounter(() => finalNext);
+    core.clearPendingSentinelPrompt();
+    core.clearPendingOaPrompt();
+    // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     if (starter && sheet && endSpellEffects(sheet.items, 'turn') !== sheet.items) {
       syncSavedPcFromCombatant(starter.id, (ch) => ({ ...ch, items: endSpellEffects(ch.items, 'turn') }));
     }
@@ -512,6 +573,21 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         `[Round ${next.round}] ${entry.message}`,
         entry.severity === 'warning' ? 'warn' : entry.severity === 'crit' ? 'crit' : 'info'
       );
+    }
+    if (starter && starterNeedsBreath && next.initiativeRolled) {
+      if (nextBreath === 0 && (starter.breathRoundsRemaining ?? 0) > 0) {
+        const text = `${starter.name} ran out of breath and is now choking (${nextChoke} round${nextChoke === 1 ? '' : 's'} left).`;
+        appendLog(text, 'warn');
+        core.pushToast(text, 'warn');
+      } else if (nextChoke !== starter.chokeRoundsRemaining) {
+        if (nextChoke === 0) {
+          const text = `${starter.name} is suffocating (0 choking rounds left — drops to 0 HP).`;
+          appendLog(text, 'warn');
+          core.pushToast(text, 'warn');
+        } else if (nextChoke !== undefined && starter.chokeRoundsRemaining === undefined) {
+          appendLog(`${starter.name} is submerged (${nextChoke} choking round${nextChoke === 1 ? '' : 's'} remaining).`, 'info');
+        }
+      }
     }
     if (starter && sheet && starter.hp.current <= 0 && needsDeathSave(sheet.deathSaves)) {
       const text = `${starter.name} is at 0 HP: roll a death save.`;
@@ -567,6 +643,214 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     [persistEncounter]
   );
 
+  const setCombatantMount = useCallback(
+    (combatantId: string, mountId: string | undefined) => {
+      if (mountId === combatantId) return;
+      const currentEnc = encounterRef.current ?? encounter;
+      const rider = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!rider) return;
+      const costFeet = computeDismountCostFeet(rider.speedFeet ?? 30);
+      if (!mountId) {
+        if (!rider.mountedOnId) return;
+        const oldMount = currentEnc.combatants.find((c) => c.id === rider.mountedOnId);
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => {
+            if (c.id !== combatantId) return c;
+            const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
+            void _old;
+            void _oldCtrl;
+            return { ...rest, movementUsedFeet: (c.movementUsedFeet ?? 0) + costFeet };
+          }),
+        }));
+        appendLog(
+          `${rider.name} dismounted${oldMount ? ` from ${oldMount.name}` : ''} (spent ${costFeet} ft movement).`,
+          'info'
+        );
+        const session = liveSessionRef.current;
+        const secret = session?.getState().role === 'host' && rider.hidden;
+        if (session && session.getState().role !== 'idle' && !secret) {
+          session.broadcast({
+            type: 'token_mount',
+            senderId: session.senderId,
+            senderName: rawChar.name,
+            combatantId,
+          });
+        }
+        return;
+      }
+      const mount = currentEnc.combatants.find((c) => c.id === mountId);
+      if (!mount) return;
+      const visited = new Set<string>([combatantId]);
+      let curId: string | undefined = mount.id;
+      while (curId) {
+        if (visited.has(curId)) return;
+        visited.add(curId);
+        curId = currentEnc.combatants.find((c) => c.id === curId)?.mountedOnId;
+      }
+      const warnings: string[] = [];
+      const sizeOrder: Record<string, number> = {
+        tiny: 0,
+        small: 1,
+        medium: 2,
+        large: 3,
+        huge: 4,
+        gargantuan: 5,
+      };
+      const riderSize = (rider.size ?? rider.monsterMeta?.size ?? 'medium').toLowerCase();
+      const mountSize = (mount.size ?? mount.monsterMeta?.size ?? 'medium').toLowerCase();
+      if ((sizeOrder[mountSize] ?? 2) <= (sizeOrder[riderSize] ?? 2)) {
+        warnings.push(`${mount.name} (${mountSize}) is not at least one size larger than ${rider.name} (${riderSize})`);
+      }
+      if (
+        rider.x !== undefined &&
+        rider.y !== undefined &&
+        mount.x !== undefined &&
+        mount.y !== undefined
+      ) {
+        const gridFeet = currentEnc.map?.gridFeet ?? 5;
+        const distFeet = Math.max(Math.abs(rider.x - mount.x), Math.abs(rider.y - mount.y)) * gridFeet;
+        if (distFeet > 5) {
+          warnings.push(`${mount.name} is ${distFeet} ft away (must be within 5 ft)`);
+        }
+      }
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === combatantId
+            ? {
+                ...c,
+                mountedOnId: mountId,
+                x: mount.x,
+                y: mount.y,
+                movementUsedFeet: (c.movementUsedFeet ?? 0) + costFeet,
+              }
+            : c
+        ),
+      }));
+      appendLog(
+        `${rider.name} mounted ${mount.name} (spent ${costFeet} ft movement).`,
+        'info'
+      );
+      if (warnings.length > 0) {
+        const warnText = `Mount warning for ${rider.name}: ${warnings.join('; ')}.`;
+        appendLog(warnText, 'warn');
+        core.pushToast(warnText, 'warn');
+      }
+      const session = liveSessionRef.current;
+      const secret = session?.getState().role === 'host' && (rider.hidden || mount.hidden);
+      if (session && session.getState().role !== 'idle' && !secret) {
+        session.broadcast({
+          type: 'token_mount',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+          mountId,
+        });
+      }
+    },
+    [encounterRef, encounter, persistEncounter, appendLog, liveSessionRef, rawChar.name, core.pushToast]
+  );
+
+  const resolveForcedDismountSave = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const rider = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!rider || !rider.mountedOnId) return;
+      const mount = currentEnc.combatants.find((c) => c.id === rider.mountedOnId);
+      const dc = computeMountFallSaveDc();
+      const squeezeDis = evaluateSqueezing(rider).dexSaveDisadvantage;
+      const r1 = Math.floor(Math.random() * 20) + 1;
+      const r2 = squeezeDis ? Math.floor(Math.random() * 20) + 1 : r1;
+      const d20 = squeezeDis ? Math.min(r1, r2) : r1;
+      const total = d20 + rider.dexModifier;
+      const passed = total >= dc;
+      const rollLabel = squeezeDis
+        ? `min(${r1}, ${r2}) = ${d20}${rider.dexModifier >= 0 ? `+${rider.dexModifier}` : rider.dexModifier}`
+        : `${d20}${rider.dexModifier >= 0 ? `+${rider.dexModifier}` : rider.dexModifier}`;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id !== combatantId) return c;
+          const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
+          void _old;
+          void _oldCtrl;
+          const nextConditions =
+            passed || c.conditions.includes('Prone')
+              ? c.conditions
+              : [...c.conditions, 'Prone'];
+          return { ...rest, conditions: nextConditions };
+        }),
+      }));
+      const fromText = mount ? ` from ${mount.name}` : '';
+      appendLog(
+        `${rider.name} forced dismount${fromText}: DEX save ${rollLabel} = ${total} vs DC ${dc} — ${passed ? 'landed safely on their feet' : 'fell Prone'}.`,
+        passed ? 'info' : 'warn'
+      );
+      const session = liveSessionRef.current;
+      const secret = session?.getState().role === 'host' && rider.hidden;
+      if (session && session.getState().role !== 'idle' && !secret) {
+        session.broadcast({
+          type: 'token_mount',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+        });
+      }
+    },
+    [encounterRef, encounter, persistEncounter, appendLog, liveSessionRef, rawChar.name]
+  );
+
+  const setCombatantMountControl = useCallback(
+    (combatantId: string, control: 'controlled' | 'independent') => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const rider = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!rider || !rider.mountedOnId) return;
+      const mount = currentEnc.combatants.find((c) => c.id === rider.mountedOnId);
+      if (!mount) return;
+      persistEncounter((prev) => {
+        const latestRider = prev.combatants.find((c) => c.id === combatantId);
+        const latestMountId = latestRider?.mountedOnId;
+        if (!latestRider || !latestMountId) return prev;
+        const updated = prev.combatants.map((c) => {
+          if (c.id === combatantId) return { ...c, mountControl: control };
+          if (control === 'controlled' && c.id === latestMountId) {
+            return { ...c, initiative: latestRider.initiative };
+          }
+          return c;
+        });
+        if (control !== 'controlled') {
+          return { ...prev, combatants: updated };
+        }
+        const nextCombatants = sortInitiativeOrder(updated);
+        return {
+          ...prev,
+          activeTurnIndex: preserveActiveTurnIndex(prev.combatants, prev.activeTurnIndex, nextCombatants),
+          combatants: nextCombatants,
+        };
+      });
+      const session = liveSessionRef.current;
+      const secret = session?.getState().role === 'host' && (rider.hidden || mount.hidden);
+      if (session && session.getState().role !== 'idle' && !secret) {
+        session.broadcast({
+          type: 'token_mount',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          combatantId,
+          mountId: mount.id,
+          mountControl: control,
+        });
+      }
+      appendLog(
+        control === 'controlled'
+          ? `${mount.name} set as controlled mount for ${rider.name} (shares initiative ${rider.initiative}; Dash/Disengage/Dodge only).`
+          : `${mount.name} set as independent mount for ${rider.name}.`,
+        'info'
+      );
+    },
+    [encounterRef, encounter, persistEncounter, appendLog, liveSessionRef, rawChar.name]
+  );
+
   const clearCombatantCurse = useCallback(
     (combatantId: string) => {
       const currentEnc = encounterRef.current ?? encounter;
@@ -580,6 +864,121 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       appendLog(`Removed curse/healing block from ${target.name} (${blockedConds.join(', ')}).`, 'info');
     },
     [encounterRef, encounter, toggleCombatantCondition, appendLog]
+  );
+
+  const clearCombatantBreath = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!target) return;
+      if (target.breathRoundsRemaining === undefined && target.chokeRoundsRemaining === undefined) return;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id !== combatantId) return c;
+          const { breathRoundsRemaining: _oldBreath, chokeRoundsRemaining: _oldChoke, ...rest } = c;
+          return rest;
+        }),
+      }));
+      appendLog(`${target.name} surfaces and catches their breath.`, 'info');
+    },
+    [encounterRef, encounter, persistEncounter, appendLog]
+  );
+
+  const resolveCombatantFall = useCallback(
+    (combatantId: string) => {
+      const currentEnc = encounterRef.current ?? encounter;
+      const target = currentEnc.combatants.find((c) => c.id === combatantId);
+      if (!target) return;
+      const elev = target.elevationFeet ?? 0;
+      if (elev <= 0) return;
+
+      const { fallFeet, diceCount, formula } = computeFallDamageDice(elev);
+      const vis = rollVisibility(target);
+      if (diceCount === 0) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === combatantId ? { ...c, elevationFeet: 0 } : c
+          ),
+        }));
+        appendLog(`${target.name} drops ${fallFeet} ft safely (no fall damage).`, 'info', { visibility: vis });
+        return;
+      }
+
+      const roll = evaluateDiceExpression(formula, 'normal');
+      const adjusted = adjustDamageForTargetDefenses(roll.total, 'bludgeoning', target, defensesOf(target));
+      const dmg = adjusted.appliedDamage;
+      const targetCharId = target.characterId ?? target.id;
+      const isSavedPc = target.kind === 'pc' && targetCharId !== rawChar.id;
+      const pcSheet = isSavedPc
+        ? shapedSheet(target) ?? core.characterList.find((c) => c.id === targetCharId)
+        : undefined;
+      const fallAfter = isSavedPc && dmg > 0
+        ? applyHpDelta(
+            {
+              hp: { ...(pcSheet?.hp ?? target.hp), current: target.hp.current, temp: target.hp.temp, max: target.hp.max },
+              wildShapeForm: pcSheet?.wildShapeForm,
+              deathSaves: pcSheet?.deathSaves ?? { successes: 0, failures: 0 },
+            },
+            -dmg
+          )
+        : null;
+      const tempAbsorbed = Math.min(target.hp.temp, dmg);
+      const nextTemp = fallAfter ? fallAfter.sheet.hp.temp : target.hp.temp - tempAbsorbed;
+      const nextHp = fallAfter ? fallAfter.sheet.hp.current : Math.max(0, target.hp.current - (dmg - tempAbsorbed));
+      const landProne = dmg > 0 && !target.conditions.includes('Prone');
+      const note = adjusted.note ? ` [${adjusted.note}]` : '';
+
+      persistEncounter((prev) => {
+        let nextCombatants = prev.combatants.map((c) => {
+          if (c.mountedOnId === combatantId) {
+            return { ...c, elevationFeet: 0 };
+          }
+          if (c.id !== combatantId) return c;
+          return {
+            ...c,
+            elevationFeet: 0,
+            ...(targetCharId !== rawChar.id ? { hp: { ...c.hp, current: nextHp, temp: nextTemp } } : {}),
+            conditions: landProne ? [...c.conditions, 'Prone'] : c.conditions,
+          };
+        });
+        if (nextHp <= 0) {
+          nextCombatants = releaseGrapplesHeldBy(nextCombatants, combatantId).combatants;
+        }
+        return { ...prev, combatants: nextCombatants };
+      });
+
+      if (targetCharId === rawChar.id && dmg > 0) {
+        adjustHp(-dmg);
+      } else if (isSavedPc && dmg > 0) {
+        if (fallAfter?.shape) {
+          appendLog(shapeLine(fallAfter.shape, target.name), fallAfter.shape.reverted ? 'warn' : 'info');
+        } else {
+          reportDeathHit(combatantId, target.name, deathFailuresFrom(target.hp, dmg));
+        }
+        syncSavedPcFromCombatant(combatantId, (prevChar) => ({ ...prevChar, ...applyHpDelta(prevChar, -dmg).sheet }));
+      }
+
+      const fallMsg = `${target.name} falls ${fallFeet} ft (${formula} = ${roll.total}${note}) for ${dmg} bludgeoning dmg${landProne ? ', lands Prone' : ''} (HP -> ${nextHp}).`;
+      appendLog(fallMsg, 'roll', {
+        visibility: vis,
+        kind: 'roll',
+        card: rollCardFromResult(
+          `${target.name}: Fall (${fallFeet} ft)`,
+          roll,
+          [`bludgeoning • ${dmg} dmg`, ...(adjusted.note ? [adjusted.note] : [])]
+        ),
+      });
+      if (dmg > 0) {
+        askConcentration(
+          { targetId: target.id, targetName: target.name, nextHp, concentrationDc: Math.max(10, Math.floor(dmg / 2)) },
+          target,
+          vis
+        );
+      }
+    },
+    [encounterRef, encounter, rollVisibility, persistEncounter, appendLog, defensesOf, rawChar.id, adjustHp, syncSavedPcFromCombatant, shapedSheet, reportDeathHit, core.characterList, askConcentration]
   );
 
   return {
@@ -599,7 +998,12 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     standUpCombatant,
     resetCombatantMovement,
     setCombatantElevation,
+    setCombatantMount,
+    setCombatantMountControl,
+    resolveForcedDismountSave,
+    resolveCombatantFall,
     clearCombatantCurse,
+    clearCombatantBreath,
     removeCombatant,
     dropConcentration,
     rollConcentrationSave,

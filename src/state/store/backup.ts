@@ -22,7 +22,7 @@ import {
   type FolderPermission,
 } from '../../storage/backup-target';
 import { markBackedUp, pendingChangeSince } from '../../storage/change-tracker';
-import { db, exportFullBundle, importBackupBundle, saveCampaign, saveEncounter, upsertCompendiumEntities } from '../../storage/db';
+import { CURRENT_SCHEMA_VERSION, db, exportFullBundle, importBackupBundle, saveCampaign, saveEncounter, upsertCompendiumEntities } from '../../storage/db';
 import type { StoreCore } from './core';
 import type { useContentImportActions } from './content-import';
 
@@ -129,18 +129,26 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       const startedAt = Date.now();
       const now = new Date(startedAt);
       try {
-        const includeReplays = (await readBackupMeta()).includeReplays !== false;
+        const includeReplays = reason === 'before-restore' ? true : (await readBackupMeta()).includeReplays !== false;
         const json = JSON.stringify(slimBundle(await exportFullBundle({ includeReplays })));
         const fileName = reason === 'before-restore' ? `sidereroll-before-restore-${startedAt}.json` : backupFileName(now);
         let target: BackupTargetKind;
         if (folder && folderUsable) {
-          await writeBackupToFolder(folder, fileName, json);
-          target = 'folder';
           try {
-            const removed = await pruneFolder(folder, now, 14);
-            if (removed.length > 0) appendLog(`Removed ${removed.length} old backup file(s) from the backup folder.`, 'info');
-          } catch {
-            // pruning is housekeeping; the backup itself succeeded
+            await writeBackupToFolder(folder, fileName, json);
+            target = 'folder';
+            try {
+              const removed = await pruneFolder(folder, now, 14);
+              if (removed.length > 0) appendLog(`Removed ${removed.length} old backup file(s) from the backup folder.`, 'info');
+            } catch {
+              // pruning is housekeeping; the backup itself succeeded
+            }
+          } catch (folderErr) {
+            if (reason === 'auto') throw folderErr;
+            const folderMessage = folderErr instanceof Error ? folderErr.message : String(folderErr);
+            appendLog(`Could not write to backup folder "${folder.name}" (${folderMessage}); downloading backup instead.`, 'warn');
+            downloadBackupFile(fileName, json);
+            target = 'download';
           }
         } else {
           downloadBackupFile(fileName, json);
@@ -176,7 +184,12 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         return { ok: true, target, fileName };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        await saveBackupMeta({ lastError: message });
+        try {
+          await saveBackupMeta({ lastError: message });
+        } catch (metaErr) {
+          const metaMessage = metaErr instanceof Error ? metaErr.message : String(metaErr);
+          appendLog(`Could not save backup error metadata: ${metaMessage}`, 'warn');
+        }
         patchStatus({ error: message });
         appendLog(`Backup failed: ${message}`, 'warn');
         return { ok: false, error: message };
@@ -229,38 +242,58 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
   }, [setPermission, runBackupNow]);
 
   const clearBackupFolder = useCallback(async () => {
-    folderRef.current = null;
-    await forgetBackupFolder();
-    patchStatus({ folderName: null });
-    setPermission('none');
-    appendLog('Stopped using a backup folder. Backups will download as files instead.', 'info');
+    try {
+      await forgetBackupFolder();
+      folderRef.current = null;
+      patchStatus({ folderName: null });
+      setPermission('none');
+      appendLog('Stopped using a backup folder. Backups will download as files instead.', 'info');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      patchStatus({ error: message });
+      appendLog(`Could not forget backup folder: ${message}`, 'warn');
+      throw err;
+    }
   }, [patchStatus, setPermission, appendLog]);
 
   /** Saves (or, with an empty string, clears) the "owner/repo" of the optional private GitHub backup. */
   const setGithubBackupRepo = useCallback(
     async (input: string): Promise<{ ok: true } | { ok: false; error: string }> => {
       const trimmed = input.trim();
-      if (!trimmed) {
-        await saveBackupMeta({ githubRepo: undefined });
-        patchStatus({ githubRepo: '', githubError: null });
+      try {
+        if (!trimmed) {
+          await saveBackupMeta({ githubRepo: undefined });
+          patchStatus({ githubRepo: '', githubError: null });
+          return { ok: true };
+        }
+        const slug = parseRepoSlug(trimmed);
+        if (!slug) return { ok: false, error: 'Enter the repo as owner/repo.' };
+        await saveBackupMeta({ githubRepo: `${slug.owner}/${slug.repo}` });
+        patchStatus({ githubRepo: `${slug.owner}/${slug.repo}`, githubError: null });
         return { ok: true };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        patchStatus({ error: message });
+        appendLog(`Could not save GitHub backup setting: ${message}`, 'warn');
+        return { ok: false, error: message };
       }
-      const slug = parseRepoSlug(trimmed);
-      if (!slug) return { ok: false, error: 'Enter the repo as owner/repo.' };
-      await saveBackupMeta({ githubRepo: `${slug.owner}/${slug.repo}` });
-      patchStatus({ githubRepo: `${slug.owner}/${slug.repo}`, githubError: null });
-      return { ok: true };
     },
-    [patchStatus]
+    [appendLog, patchStatus]
   );
 
   /** The "Include replays" checkbox: whether backups carry the recorded sessions. */
   const setIncludeReplays = useCallback(
     async (on: boolean) => {
-      await saveBackupMeta({ includeReplays: on });
-      patchStatus({ includeReplays: on });
+      try {
+        await saveBackupMeta({ includeReplays: on });
+        patchStatus({ includeReplays: on });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        patchStatus({ error: message });
+        appendLog(`Could not save replay backup setting: ${message}`, 'warn');
+      }
     },
-    [patchStatus]
+    [appendLog, patchStatus]
   );
 
   const requestPersist = useCallback(async (): Promise<boolean> => {
@@ -281,23 +314,54 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       } catch {
         return { ok: false, error: 'That file is not valid JSON.' };
       }
-      const bundle = parsed as { app?: unknown; characters?: unknown; packs?: unknown } | null;
-      if (typeof bundle !== 'object' || bundle === null || bundle.app !== 'dnd-forge') {
+      const bundle = parsed as { app?: unknown; schemaVersion?: unknown; characters?: unknown; packs?: unknown } | null;
+      if (typeof bundle !== 'object' || bundle === null || Array.isArray(bundle) || bundle.app !== 'dnd-forge') {
         return { ok: false, error: 'That file is not a Sidereroll backup.' };
       }
-      if (!Array.isArray(bundle.characters) || bundle.characters.length === 0) {
-        return { ok: false, error: 'That backup has no characters, so nothing was replaced.' };
+      if (
+        typeof bundle.schemaVersion !== 'number' ||
+        !Number.isInteger(bundle.schemaVersion) ||
+        bundle.schemaVersion < 1 ||
+        bundle.schemaVersion > CURRENT_SCHEMA_VERSION
+      ) {
+        return {
+          ok: false,
+          error: `Unsupported backup schemaVersion (${String(bundle.schemaVersion)}). This app supports versions 1-${CURRENT_SCHEMA_VERSION}.`,
+        };
+      }
+      const hasValidCharacter =
+        Array.isArray(bundle.characters) &&
+        bundle.characters.some(
+          (c) =>
+            typeof c === 'object' &&
+            c !== null &&
+            typeof (c as { id?: unknown }).id === 'string' &&
+            typeof (c as { name?: unknown }).name === 'string'
+        );
+      if (!hasValidCharacter) {
+        return { ok: false, error: 'That backup has no valid characters, so nothing was replaced.' };
       }
       const safety = await runBackup('before-restore');
       if (!safety.ok) return { ok: false, error: `Could not save a safety backup first (${safety.error}). Nothing was replaced.` };
+      let summary: Awaited<ReturnType<typeof importBackupBundle>>;
       try {
-        const summary = await importBackupBundle(parsed, 'replace');
+        summary = await importBackupBundle(parsed, 'replace');
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        appendLog(`Restore failed: ${message}`, 'warn');
+        return { ok: false, error: message };
+      }
+      const followUpErrors: string[] = [];
+      try {
         // slim backups leave out the rows the app rebuilds on start: put the built-in content back
         const builtins = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...(await loadCustomRepoEntities())];
         await upsertCompendiumEntities(builtins, { trackChange: false });
         if ((await db.encounters.count()) === 0) await saveEncounter(encounterRef.current);
         if ((await db.campaigns.count()) === 0) await saveCampaign(defaultCampaign);
-
+      } catch (err) {
+        followUpErrors.push(err instanceof Error ? err.message : String(err));
+      }
+      try {
         const [chars, compendium, encounters, campaigns, scenes, decisions, fixes, packs] = await Promise.all([
           db.characters.toArray(),
           db.compendium.toArray(),
@@ -309,21 +373,18 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
           db.packs.toArray(),
         ]);
         setCharacterList(chars);
-        setRawChar(chars[0]!);
+        if (chars[0]) setRawChar(chars[0]);
         setCompendium(compendium);
         setEncounterList(encounters);
-        setEncounter(encounters.find((e) => e.id === encounterRef.current.id) ?? encounters[0]!);
+        const nextEncounter = encounters.find((e) => e.id === encounterRef.current.id) ?? encounters[0];
+        if (nextEncounter) setEncounter(nextEncounter);
         const migrated = campaigns.map(migrateCampaignPacks);
         setCampaignList(migrated);
-        setCampaign(migrated[0]!);
+        if (migrated[0]) setCampaign(migrated[0]);
         setScenes(scenes);
         setDupDecisions(decisions);
         setContentFixes(fixes);
         setPacks(packs);
-        pastRef.current = [];
-        futureRef.current = [];
-        setHistoryCounts({ past: 0, future: 0 });
-        bumpUndoToken();
 
         const hadFree5e = packs.some((p) => p.id === 'free5e');
         if (hadFree5e && !compendium.some((e) => e.id.startsWith('free5e-'))) {
@@ -331,14 +392,24 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
             // the Packs dialog has a manual sync button
           });
         }
-        const text = `Restored ${summary.importedCharacters} character(s), ${summary.importedEntities} custom compendium item(s), ${summary.importedEncounters} encounter(s). Your previous data was saved first (${safety.fileName}).`;
-        appendLog(text, 'info');
-        return { ok: true, summary: text };
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        appendLog(`Restore failed: ${message}`, 'warn');
-        return { ok: false, error: message };
+        followUpErrors.push(err instanceof Error ? err.message : String(err));
+      } finally {
+        pastRef.current = [];
+        futureRef.current = [];
+        setHistoryCounts({ past: 0, future: 0 });
+        bumpUndoToken();
       }
+      const baseText = `Restored ${summary.importedCharacters} character(s), ${summary.importedEntities} custom compendium item(s), ${summary.importedEncounters} encounter(s). Your previous data was saved first (${safety.fileName}).`;
+      for (const w of summary.warnings) appendLog(w, 'warn');
+      if (followUpErrors.length > 0) {
+        const detail = followUpErrors.join('; ');
+        const text = `${baseText} Follow-up step(s) failed: ${detail}`;
+        appendLog(`Backup restored, but follow-up failed: ${detail}`, 'warn');
+        return { ok: true, summary: text };
+      }
+      appendLog(baseText, 'info');
+      return { ok: true, summary: baseText };
     },
     [
       runBackup,
@@ -370,7 +441,14 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     let active = true;
     (async () => {
       const persisted = await requestPersistentStorage();
-      const meta = await readBackupMeta();
+      let meta: Awaited<ReturnType<typeof readBackupMeta>> = {};
+      let metaError: string | null = null;
+      try {
+        meta = await readBackupMeta();
+      } catch (err) {
+        metaError = err instanceof Error ? err.message : String(err);
+        appendLog(`Could not read backup settings: ${metaError}`, 'warn');
+      }
       const handle = await loadBackupFolder();
       if (!active) return;
       lastAtRef.current = meta.lastBackupAt ?? null;
@@ -384,7 +462,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         folderName: handle?.name ?? null,
         permission: perm,
         persisted,
-        error: meta.lastError ?? null,
+        error: metaError ?? meta.lastError ?? null,
         folderSupported: folderPickerSupported(),
         ready: true,
         githubRepo: meta.githubRepo ?? '',
@@ -401,7 +479,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     return () => {
       active = false;
     };
-  }, [startupDone, patchStatus, runBackup]);
+  }, [startupDone, appendLog, patchStatus, runBackup]);
 
   // When the tab is hidden or closed: back up if changes have been piling up. No timers.
   useEffect(() => {

@@ -159,7 +159,7 @@
 }
 .customize-group__title {
   margin: 0 0 3px;
-  font-size: 11px;
+  font-size: var(--fs-sm);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -184,7 +184,7 @@
 .customize-row__name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-md);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -192,13 +192,13 @@
 .customize-btn {
   padding: 1px 6px;
   min-height: 22px;
-  font-size: 12px;
+  font-size: var(--fs-md);
 }
 .customize-size {
   inline-size: auto;
   min-height: 22px;
   padding: 0 2px;
-  font-size: 12px;
+  font-size: var(--fs-md);
 }
 /* the edge sits in the grid in plain pixels, not inside the zoom of the sheet size setting */
 .unified-sheet-split > .column-edge {
@@ -207,7 +207,7 @@
 
 /* Modular block toolbar in Customize mode: one short row, rarely used options behind the more menu */
 .widget-toolbar__tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.widget-toolbar__select { padding: 1px 4px; font-size: 11px; min-height: 26px; }
+.widget-toolbar__select { padding: 1px 4px; font-size: var(--fs-sm); min-height: 26px; }
 .widget-more { position: relative; }
 .widget-more > summary { cursor: pointer; list-style: none; padding: 0 6px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); line-height: 24px; }
 .widget-more > summary::-webkit-details-marker { display: none; }
@@ -216,6 +216,6 @@
 
 /* Layout presets dialog */
 .layout-preset-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.layout-preset-row { display: grid; gap: 6px; padding-block-end: 8px; border-block-end: 1px solid var(--border-subtle, #30363d); }
+.layout-preset-row { display: grid; gap: 6px; padding-block-end: 8px; border-block-end: 1px solid var(--border-subtle); }
 .layout-preset-row:last-child { border-block-end: 0; }
-.layout-preset-code { inline-size: 100%; font-family: var(--font-mono, monospace); font-size: 12px; }
+.layout-preset-code { inline-size: 100%; font-family: var(--font-mono, monospace); font-size: var(--fs-md); }

@@ -1,9 +1,18 @@
 import { useCallback, useEffect } from 'react';
 import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { computeMoveCostFeet } from '../../engine/vtt-aoe';
+import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
-import { detectOpportunityAttacks, hasSentinelTrait } from '../../engine/opportunity-attack';
+import {
+  computeBreathLimits,
+  computeHoldBreathRounds,
+  computeMoveWithRiders,
+  evaluateSqueezing,
+  hasCombatantSwimSpeed,
+  isTokenInWater,
+  canBreatheUnderwater,
+} from '../../engine/environment-rules';
+import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
 
@@ -29,7 +38,12 @@ export function useBattlemapActions(core: StoreCore) {
   } = core;
 
   const moveCombatantToken = useCallback(
-    (combatantId: string, x: number, y: number, opts?: { releaseGrapples?: boolean }) => {
+    (
+      combatantId: string,
+      x: number,
+      y: number,
+      opts?: { releaseGrapples?: boolean; path?: ReadonlyArray<{ x: number; y: number }> }
+    ) => {
       const session = liveSessionRef.current;
       const role = session?.getState().role ?? liveStatus.role;
       if (role === 'player') {
@@ -52,36 +66,49 @@ export function useBattlemapActions(core: StoreCore) {
             x,
             y,
             ...(opts?.releaseGrapples ? { releaseGrapples: true } : {}),
+            ...(opts?.path && opts.path.length >= 2 ? { path: opts.path.slice(0, 20) } : {}),
           });
         }
       }
       const currentEnc = encounterRef.current ?? encounter;
       const mover = currentEnc.combatants.find((c) => c.id === combatantId);
       const gridFeet = currentEnc.map?.gridFeet ?? 5;
-      const moveCost =
-        mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
-          ? computeMoveCostFeet(
-              { x: mover.x, y: mover.y },
-              { x, y },
-              currentEnc.map?.terrainCells ?? [],
-              gridFeet,
-              mover.elevationFeet ?? 0
-            )
-          : { costFeet: 0, difficultSquares: 0 };
-      const oaTriggers =
-        mover && mover.x !== undefined && mover.y !== undefined && (mover.x !== x || mover.y !== y)
-          ? detectOpportunityAttacks(
-              mover,
-              { x: mover.x, y: mover.y },
-              { x, y },
-              currentEnc.combatants,
-              gridFeet
-            )
+      const pathPoints =
+        mover && mover.x !== undefined && mover.y !== undefined
+          ? resolveMovePath({ x: mover.x, y: mover.y }, { x, y }, opts?.path)
           : [];
+      const moveCost =
+        mover && pathPoints.length >= 2
+          ? (() => {
+              const hasSwimSpeed = hasCombatantSwimSpeed(mover, currentEnc.activeEffects);
+              const squeezing = evaluateSqueezing(mover).active;
+              return pathPoints.slice(0, -1).reduce(
+                (acc, from, idx) => {
+                  const leg = computeMoveCostFeet(
+                    from,
+                    pathPoints[idx + 1]!,
+                    currentEnc.map?.terrainCells ?? [],
+                    gridFeet,
+                    mover.elevationFeet ?? 0,
+                    hasSwimSpeed,
+                    squeezing
+                  );
+                  return {
+                    costFeet: acc.costFeet + leg.costFeet,
+                    difficultSquares: acc.difficultSquares + leg.difficultSquares,
+                  };
+                },
+                { costFeet: 0, difficultSquares: 0 }
+              );
+            })()
+          : { costFeet: 0, difficultSquares: 0 };
+      const oaTriggers = mover
+        ? collectPathOaTriggers(mover, pathPoints, currentEnc.combatants, gridFeet)
+        : [];
       const dx = mover && mover.x !== undefined ? x - mover.x : 0;
       const dy = mover && mover.y !== undefined ? y - mover.y : 0;
       const shouldReleaseFirst = Boolean(opts?.releaseGrapples);
-      const movedPreview = currentEnc.combatants.map((c) => (c.id === combatantId ? { ...c, x, y } : c));
+      const movedPreview = computeMoveWithRiders(currentEnc.combatants, combatantId, x, y);
       const releasedFirstPreview = shouldReleaseFirst
         ? releaseGrapplesHeldBy(movedPreview, combatantId)
         : null;
@@ -91,19 +118,80 @@ export function useBattlemapActions(core: StoreCore) {
       const autoReleasedGrapples = shouldReleaseFirst
         ? []
         : releaseOutOfReachGrapples(draggedPreview.combatants, gridFeet).releasedNames;
+      const moverMount = mover?.mountedOnId
+        ? currentEnc.combatants.find((c) => c.id === mover.mountedOnId)
+        : undefined;
+      const autoDismounted = Boolean(
+        mover?.mountedOnId && (!moverMount || moverMount.x !== x || moverMount.y !== y)
+      );
+      const moverIdsMoving = new Set<string>([combatantId]);
+      const moveQueue = [combatantId];
+      while (moveQueue.length > 0) {
+        const cur = moveQueue.shift()!;
+        for (const c of currentEnc.combatants) {
+          if (c.mountedOnId === cur && !moverIdsMoving.has(c.id)) {
+            moverIdsMoving.add(c.id);
+            moveQueue.push(c.id);
+          }
+        }
+      }
+      const breathInitById = new Map<string, number>();
+      const terrain = currentEnc.map?.terrainCells;
+      for (const c of currentEnc.combatants) {
+        if (!moverIdsMoving.has(c.id)) continue;
+        if (
+          c.chokeRoundsRemaining !== undefined ||
+          c.breathRoundsRemaining !== undefined ||
+          canBreatheUnderwater(c) ||
+          isTokenInWater(c, terrain) ||
+          !isTokenInWater({ ...c, x, y }, terrain)
+        ) {
+          continue;
+        }
+        const sheet =
+          c.kind !== 'pc'
+            ? undefined
+            : (c.characterId ?? c.id) === rawChar.id
+              ? rawChar
+              : core.characterList.find((ch) => ch.id === (c.characterId ?? c.id));
+        const conScore =
+          sheet?.baseAbilities?.con !== undefined
+            ? sheet.baseAbilities.con + (sheet.bonusAbilities?.con ?? 0)
+            : c.monsterMeta?.abilities?.con;
+        const conMod = conScore !== undefined ? Math.floor((conScore - 10) / 2) : 0;
+        breathInitById.set(c.id, computeHoldBreathRounds(conMod));
+      }
+      const enteringWater = Boolean(mover && breathInitById.has(mover.id));
+      const enteringSheet =
+        !enteringWater || !mover || mover.kind !== 'pc'
+          ? undefined
+          : (mover.characterId ?? mover.id) === rawChar.id
+            ? rawChar
+            : core.characterList.find((ch) => ch.id === (mover.characterId ?? mover.id));
+      const enteringConScore = enteringSheet?.baseAbilities?.con !== undefined
+        ? enteringSheet.baseAbilities.con + (enteringSheet.bonusAbilities?.con ?? 0)
+        : mover?.monsterMeta?.abilities?.con;
+      const enteringConMod = enteringConScore !== undefined ? Math.floor((enteringConScore - 10) / 2) : 0;
       persistEncounter((prev) => {
-        const moved = prev.combatants.map((c) =>
-          c.id === combatantId
-            ? {
-                ...c,
-                x,
-                y,
-                ...(moveCost.costFeet > 0
-                  ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet }
-                  : {}),
-              }
-            : c
-        );
+        const movedBase = computeMoveWithRiders(prev.combatants, combatantId, x, y);
+        const moved = movedBase.map((c) => {
+          const initRounds = breathInitById.get(c.id);
+          const breathInit =
+            initRounds !== undefined && c.breathRoundsRemaining === undefined && c.chokeRoundsRemaining === undefined
+              ? { breathRoundsRemaining: initRounds }
+              : {};
+          if (c.id !== combatantId) {
+            return Object.keys(breathInit).length > 0 ? { ...c, ...breathInit } : c;
+          }
+          const nextCost = moveCost.costFeet > 0 ? { movementUsedFeet: (c.movementUsedFeet ?? 0) + moveCost.costFeet } : {};
+          if (autoDismounted && c.mountedOnId) {
+            const { mountedOnId: _old, mountControl: _oldCtrl, ...rest } = c;
+            void _old;
+            void _oldCtrl;
+            return { ...rest, ...nextCost, ...breathInit };
+          }
+          return moveCost.costFeet > 0 || Object.keys(breathInit).length > 0 ? { ...c, ...nextCost, ...breathInit } : c;
+        });
         const nextCombatants = shouldReleaseFirst
           ? releaseGrapplesHeldBy(moved, combatantId).combatants
           : releaseOutOfReachGrapples(
@@ -131,6 +219,26 @@ export function useBattlemapActions(core: StoreCore) {
           combatants: nextCombatants,
         };
       });
+      if (autoDismounted && mover) {
+        appendLog(`${mover.name} dismounted${moverMount ? ` from ${moverMount.name}` : ''}.`, 'info');
+        const session = liveSessionRef.current;
+        const secret = session?.getState().role === 'host' && mover.hidden;
+        if (session && session.getState().role !== 'idle' && !secret) {
+          session.broadcast({
+            type: 'token_mount',
+            senderId: session.senderId,
+            senderName: rawChar.name,
+            combatantId,
+          });
+        }
+      }
+      if (enteringWater && mover) {
+        const limits = computeBreathLimits(enteringConMod);
+        appendLog(
+          `${mover.name} entered water (breath limit: ${limits.holdMinutes} min hold / ${limits.chokeRounds} choking round${limits.chokeRounds === 1 ? '' : 's'}).`,
+          'info'
+        );
+      }
       if (releasedFirstPreview && releasedFirstPreview.releasedNames.length > 0 && mover) {
         appendLog(`${mover.name} released ${releasedFirstPreview.releasedNames.join(', ')} before moving (full speed).`, 'info');
       }
@@ -201,18 +309,19 @@ export function useBattlemapActions(core: StoreCore) {
       const currentEnc = encounterRef.current ?? encounter;
       const byId = new Map(moves.map((m) => [m.id, m]));
       const gridFeet = currentEnc.map?.gridFeet ?? 5;
-      const autoReleasedGrapples = releaseOutOfReachGrapples(
-        currentEnc.combatants.map((c) => {
+      const applyGroupMove = (combatants: typeof currentEnc.combatants) =>
+        combatants.map((c) => {
           const m = byId.get(c.id);
-          return m ? { ...c, x: m.x, y: m.y } : c;
-        }),
+          if (m) return { ...c, x: m.x, y: m.y };
+          const mountMove = c.mountedOnId ? byId.get(c.mountedOnId) : undefined;
+          return mountMove ? { ...c, x: mountMove.x, y: mountMove.y } : c;
+        });
+      const autoReleasedGrapples = releaseOutOfReachGrapples(
+        applyGroupMove(currentEnc.combatants),
         gridFeet
       ).releasedNames;
       persistEncounter((prev) => {
-        const moved = prev.combatants.map((c) => {
-          const m = byId.get(c.id);
-          return m ? { ...c, x: m.x, y: m.y } : c;
-        });
+        const moved = applyGroupMove(prev.combatants);
         const nextCombatants = releaseOutOfReachGrapples(moved, prev.map?.gridFeet ?? 5).combatants;
         if (prev.map?.dynamicVision && prev.map?.autoRevealFog && prev.map.fogCells?.length) {
           const visible = computeVisibleCells(

@@ -1,5 +1,14 @@
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
-import { hasSentinelTrait, type OpportunityAttackTrigger } from '../../engine/opportunity-attack';
+import {
+  canBreatheUnderwater,
+  computeMountFallSaveDc,
+  evaluateSqueezing,
+  hasCombatantSwimSpeed,
+  isMountAtFallRisk,
+  isTokenAtFallRisk,
+  isTokenInWater,
+} from '../../engine/environment-rules';
+import { collectPathOaTriggers, hasSentinelTrait, type OpportunityAttackTrigger } from '../../engine/opportunity-attack';
 import { computeMoveCostFeet } from '../../engine/vtt-aoe';
 import type { CombatEncounterState } from '../../types/combat';
 
@@ -29,6 +38,11 @@ interface BattlemapPromptsProps {
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
   onToggleCombatantEconomy?: (combatantId: string, slot: 'action' | 'bonus_action' | 'reaction' | 'free' | 'special') => void;
   onReleaseGrapple?: (grapplerId: string, captiveId?: string) => void;
+  onFallToken?: (combatantId: string) => void;
+  onLandToken?: (combatantId: string) => void;
+  onDismountToken?: (combatantId: string) => void;
+  onResolveForcedDismountSave?: (combatantId: string) => void;
+  onAdjustTokenHp?: (combatantId: string, delta: number) => void;
 }
 
 /** Opportunity Attack, Sentinel Reaction, and Grapple Release banners shown above the battlemap grid. */
@@ -45,6 +59,11 @@ export function BattlemapPrompts({
   onResolveOpportunityAttack,
   onToggleCombatantEconomy,
   onReleaseGrapple,
+  onFallToken,
+  onLandToken,
+  onDismountToken,
+  onResolveForcedDismountSave,
+  onAdjustTokenHp,
 }: BattlemapPromptsProps) {
   return (
     <>
@@ -117,30 +136,35 @@ export function BattlemapPrompts({
       )}
 
       {pendingSentinelPrompt && pendingSentinelPrompt.triggers.length > 0 && (
-        <div className="subpanel forge-row-between wrap gap-2" role="alert">
-          <span className="badge">
+        <div className="subpanel forge-row-between wrap gap-2">
+          <span className="badge" role="alert">
             Sentinel Reaction: <strong>{pendingSentinelPrompt.attackerName}</strong> attacked{' '}
             <strong>{pendingSentinelPrompt.targetName}</strong> within 5 ft of{' '}
             {pendingSentinelPrompt.triggers.map((t) => t.attackerName).join(', ')}
           </span>
           <div className="forge-row wrap gap-2">
             {onToggleCombatantEconomy &&
-              pendingSentinelPrompt.triggers.map((t) => (
-                <button
-                  key={t.attackerId}
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    const ally = encounter.combatants.find((c) => c.id === t.attackerId);
-                    if (!ally?.turnEconomyUsed?.reaction) {
-                      onToggleCombatantEconomy(t.attackerId, 'reaction');
-                    }
-                    onClearSentinelPrompt?.(t.attackerId);
-                  }}
-                >
-                  Use {t.attackerName} Reaction
-                </button>
-              ))}
+              pendingSentinelPrompt.triggers.map((t) => {
+                const ally = encounter.combatants.find((c) => c.id === t.attackerId);
+                const reactionSpent = Boolean(ally?.turnEconomyUsed?.reaction);
+                return (
+                  <button
+                    key={t.attackerId}
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={reactionSpent}
+                    title={reactionSpent ? `${t.attackerName}'s reaction is already spent` : undefined}
+                    onClick={() => {
+                      if (!reactionSpent) {
+                        onToggleCombatantEconomy(t.attackerId, 'reaction');
+                      }
+                      onClearSentinelPrompt?.(t.attackerId);
+                    }}
+                  >
+                    Use {t.attackerName} Reaction
+                  </button>
+                );
+              })}
             <button type="button" className="btn btn-sm" onClick={() => onClearSentinelPrompt?.()}>
               Dismiss
             </button>
@@ -188,6 +212,121 @@ export function BattlemapPrompts({
           </div>
         );
       })()}
+
+      {onFallToken && !playerView && (() => {
+        const atRisk = encounter.combatants.filter((c) => isTokenAtFallRisk(c, encounter.activeEffects));
+        if (atRisk.length === 0) return null;
+        return (
+          <div className="subpanel forge-row-between wrap gap-2">
+            <span className="badge" role="alert">
+              Flying token may fall:{' '}
+              {atRisk.map((c) => `${c.name} (${c.elevationFeet} ft)`).join(', ')}
+            </span>
+            <div className="forge-row wrap gap-2">
+              {atRisk.map((c) => (
+                <div key={c.id} className="forge-row gap-1">
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => onFallToken(c.id)}
+                  >
+                    Fall {c.name} ({c.elevationFeet} ft)
+                  </button>
+                  {onLandToken && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      aria-label={`Land ${c.name} safely at 0 ft (0 damage)`}
+                      onClick={() => onLandToken(c.id)}
+                      title={`Safely land ${c.name} at 0 ft (0 damage)`}
+                    >
+                      Land (0 dmg)
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
+      {!playerView && (() => {
+        const ridersAtRisk = encounter.combatants.flatMap((rider) => {
+          if (!rider.mountedOnId) return [];
+          const mount = encounter.combatants.find((c) => c.id === rider.mountedOnId);
+          return mount && isMountAtFallRisk(mount) ? [{ rider, mount }] : [];
+        });
+        if (ridersAtRisk.length === 0) return null;
+        const dc = computeMountFallSaveDc();
+        return (
+          <div className="subpanel forge-row-between wrap gap-2">
+            <span className="badge" role="alert">
+              Forced dismount (DC {dc} DEX save or fall prone):{' '}
+              {ridersAtRisk.map(({ rider, mount }) => `${rider.name} (on ${mount.name})`).join(', ')}
+            </span>
+            {(onResolveForcedDismountSave || onDismountToken) && (
+              <div className="forge-row wrap gap-2">
+                {ridersAtRisk.map(({ rider }) => (
+                  <div key={rider.id} className="forge-row gap-1">
+                    {onResolveForcedDismountSave && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onResolveForcedDismountSave(rider.id)}
+                        title={`Roll DC ${dc} DEX save for ${rider.name}: dismount safely on success or fall Prone on failure`}
+                      >
+                        Save {rider.name} (DC {dc})
+                      </button>
+                    )}
+                    {onDismountToken && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onDismountToken(rider.id)}
+                      >
+                        Dismount {rider.name}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {onAdjustTokenHp && !playerView && (() => {
+        const suffocating = encounter.combatants.filter(
+          (c) =>
+            !c.hidden &&
+            c.hp.current > 0 &&
+            c.chokeRoundsRemaining === 0 &&
+            isTokenInWater(c, encounter.map?.terrainCells) &&
+            !canBreatheUnderwater(c)
+        );
+        if (suffocating.length === 0) return null;
+        return (
+          <div className="subpanel forge-row-between wrap gap-2">
+            <span className="badge" role="alert">
+              Suffocating (0 choking rounds left — drops to 0 HP):{' '}
+              {suffocating.map((c) => c.name).join(', ')}
+            </span>
+            <div className="forge-row wrap gap-2">
+              {suffocating.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onAdjustTokenHp(c.id, -(c.hp.current + (c.hp.temp ?? 0)))}
+                  title={`Set ${c.name} to 0 HP due to suffocation`}
+                >
+                  Drop {c.name} to 0 HP
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
     </>
   );
 }
@@ -195,16 +334,20 @@ export function BattlemapPrompts({
 interface BattlemapDragReadoutProps {
   encounter: CombatEncounterState;
   dragPreview: { id: string; x: number; y: number; origX: number; origY: number };
+  waypoints?: ReadonlyArray<{ x: number; y: number }>;
+  isGroupDrag?: boolean;
   gridFeet: number;
   ownedCharacterId?: string;
   activeCharSpeedFeet: number;
   releaseBeforeMoveId: string | null;
 }
 
-/** Status bar below the map showing projected movement cost while dragging a token. */
+/** Status bar below the map showing projected movement cost and OA threats while dragging a token. */
 export function BattlemapDragReadout({
   encounter,
   dragPreview,
+  waypoints = [],
+  isGroupDrag = false,
   gridFeet,
   ownedCharacterId,
   activeCharSpeedFeet,
@@ -212,13 +355,35 @@ export function BattlemapDragReadout({
 }: BattlemapDragReadoutProps) {
   const mover = encounter.combatants.find((c) => c.id === dragPreview.id);
   if (!mover) return null;
-  const moveCost = computeMoveCostFeet(
+  const pathPoints = [
     { x: dragPreview.origX, y: dragPreview.origY },
+    ...waypoints,
     { x: dragPreview.x, y: dragPreview.y },
-    encounter.map?.terrainCells ?? [],
-    gridFeet,
-    mover.elevationFeet ?? 0
-  );
+  ];
+  let totalCostFeet = 0;
+  let totalDifficultSquares = 0;
+  const hasSwimSpeed = hasCombatantSwimSpeed(mover, encounter.activeEffects);
+  const squeezing = evaluateSqueezing(mover).active;
+  for (let i = 0; i + 1 < pathPoints.length; i++) {
+    const leg = computeMoveCostFeet(
+      pathPoints[i]!,
+      pathPoints[i + 1]!,
+      encounter.map?.terrainCells ?? [],
+      gridFeet,
+      mover.elevationFeet ?? 0,
+      hasSwimSpeed,
+      squeezing
+    );
+    totalCostFeet += leg.costFeet;
+    totalDifficultSquares += leg.difficultSquares;
+  }
+  const oaTriggers = isGroupDrag
+    ? []
+    : collectPathOaTriggers(mover, pathPoints, encounter.combatants, gridFeet);
+  const oaNames = oaTriggers.map((t) => {
+    const attacker = encounter.combatants.find((c) => c.id === t.attackerId);
+    return attacker && hasSentinelTrait(attacker) ? `${t.attackerName} [Sentinel]` : t.attackerName;
+  });
   const rawSpeed =
     mover.speedFeet ??
     (mover.id === ownedCharacterId || mover.characterId === ownedCharacterId
@@ -230,16 +395,38 @@ export function BattlemapDragReadout({
     releaseBeforeMoveId !== dragPreview.id &&
     encounter.combatants.some((c) => c.grappledById === dragPreview.id && c.hp.current > 0);
   const usedSoFar = mover.movementUsedFeet ?? 0;
-  const projectedTotal = usedSoFar + moveCost.costFeet;
+  const projectedTotal = usedSoFar + totalCostFeet;
   const budget = isDragging ? Math.floor(baseSpeed / 2) : baseSpeed;
   const overBudget = projectedTotal > budget;
+  const carriedRiders = encounter.combatants.filter((c) => c.mountedOnId === mover.id);
+  const soloMount = mover.mountedOnId
+    ? encounter.combatants.find((c) => c.id === mover.mountedOnId)
+    : undefined;
+  const willAutoDismount = Boolean(
+    mover.mountedOnId &&
+      (!soloMount || soloMount.x !== dragPreview.x || soloMount.y !== dragPreview.y)
+  );
+  const hasWarning = overBudget || oaNames.length > 0 || willAutoDismount;
   return (
     <div className="subpanel forge-row-between wrap gap-2" role="status">
-      <span className={`badge${overBudget ? ' badge-warn' : ''}`}>
-        <strong>{mover.name}</strong>: {usedSoFar > 0 ? `${projectedTotal} (${moveCost.costFeet}+${usedSoFar})` : moveCost.costFeet} / {budget} ft
+      <span className={`badge${hasWarning ? ' badge-warn' : ''}`}>
+        <strong>{mover.name}</strong>: {usedSoFar > 0 ? `${projectedTotal} (${totalCostFeet}+${usedSoFar})` : totalCostFeet} / {budget} ft
+        {waypoints.length > 0
+          ? waypoints.length >= 18
+            ? ' [18/18 max]'
+            : ` [${waypoints.length} waypoint${waypoints.length === 1 ? '' : 's'}]`
+          : ''}
         {isDragging ? ' [dragging]' : ''}
-        {moveCost.difficultSquares > 0 ? ` [${moveCost.difficultSquares} difficult]` : ''}
+        {totalDifficultSquares > 0 ? ` [${totalDifficultSquares} difficult]` : ''}
         {overBudget ? ' — exceeds speed' : ''}
+        {carriedRiders.length > 0 ? ` • Carrying ${carriedRiders.map((r) => r.name).join(', ')}` : ''}
+        {willAutoDismount ? ' • Solo drag will dismount' : ''}
+        {oaNames.length > 0 ? ` • OA: ${oaNames.join(', ')}` : ''}
+      </span>
+      <span className="muted-label text-xs">
+        {isGroupDrag
+          ? 'Group drag (waypoints off) · Esc: cancel'
+          : 'Space: drop waypoint · Backspace: undo · Esc: cancel'}
       </span>
     </div>
   );

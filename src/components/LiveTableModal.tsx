@@ -146,6 +146,7 @@ export function LiveTableModal({
   const [joinNote, setJoinNote] = useState('');
   const [hostNote, setHostNote] = useState('');
   const [confirmKickId, setConfirmKickId] = useState('');
+  const [replacingInvitePeerId, setReplacingInvitePeerId] = useState<string | null>(null);
   const [lastLive, setLastLive] = useState<LastLive | null>(readLastLive);
   const rememberLast = (role: 'host' | 'player') => {
     const next: LastLive = { role, name: activeCharacter.name };
@@ -569,21 +570,66 @@ export function LiveTableModal({
                 >
                   Invite a player
                 </button>
-                {(liveStatus.invites ?? []).map((inv) => (
-                  <div key={inv.peerId} className="card forge-stack" aria-label={`Invite ${inv.label}`}>
-                    <div className="forge-row-between wrap">
-                      <strong>{inv.label}</strong>
-                      <span className="forge-muted">{inviteStatusText(inv)}</span>
-                    </div>
-                    {inv.status !== 'connected' && (
-                      <>
-                        <textarea readOnly rows={2} className="forge-input" aria-label={`Invite code for ${inv.label}`} value={inv.code} />
+                {onDismissInvite && (liveStatus.invites ?? []).filter((i) => i.status === 'expired' || i.status === 'failed').length >= 2 && (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      for (const dead of liveStatus.invites ?? []) {
+                        if (dead.status === 'expired' || dead.status === 'failed') onDismissInvite(dead.peerId);
+                      }
+                    }}
+                  >
+                    Clear dead invites
+                  </button>
+                )}
+                {(liveStatus.invites ?? []).map((inv) => {
+                  const isDead = inv.status === 'expired' || inv.status === 'failed';
+                  return (
+                    <div key={inv.peerId} className="card forge-stack" aria-label={`Invite ${inv.label}`}>
+                      <div className="forge-row-between wrap">
+                        <strong>{inv.label}</strong>
+                        <span className="forge-muted">{inviteStatusText(inv)}</span>
+                      </div>
+                      {inv.status !== 'connected' && !isDead && (
+                        <>
+                          <textarea readOnly rows={2} className="forge-input" aria-label={`Invite code for ${inv.label}`} value={inv.code} />
+                          <div className="forge-row wrap">
+                            <button type="button" className="btn" onClick={() => void copyText('Invite Link', buildLiveLink(linkBase, 'join', inv.code))}>
+                              Copy invite link
+                            </button>
+                            <button type="button" className="btn" onClick={() => void copyText('Invite Code', inv.code)}>
+                              Copy invite code
+                            </button>
+                            {onDismissInvite && (
+                              <button type="button" className="btn" onClick={() => onDismissInvite(inv.peerId)}>
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                      {isDead && (
                         <div className="forge-row wrap">
-                          <button type="button" className="btn" onClick={() => void copyText('Invite Link', buildLiveLink(linkBase, 'join', inv.code))}>
-                            Copy invite link
-                          </button>
-                          <button type="button" className="btn" onClick={() => void copyText('Invite Code', inv.code)}>
-                            Copy invite code
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={replacingInvitePeerId === inv.peerId}
+                            onClick={async () => {
+                              setReplacingInvitePeerId(inv.peerId);
+                              try {
+                                await onCreateWebRtcInvite();
+                                onDismissInvite?.(inv.peerId);
+                                rememberLast('host');
+                                setHostNote('');
+                              } catch (err) {
+                                onLog(`WebRTC error: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+                              } finally {
+                                setReplacingInvitePeerId((cur) => (cur === inv.peerId ? null : cur));
+                              }
+                            }}
+                          >
+                            {replacingInvitePeerId === inv.peerId ? 'Creating...' : 'New invite'}
                           </button>
                           {onDismissInvite && (
                             <button type="button" className="btn" onClick={() => onDismissInvite(inv.peerId)}>
@@ -591,10 +637,10 @@ export function LiveTableModal({
                             </button>
                           )}
                         </div>
-                      </>
-                    )}
-                  </div>
-                ))}
+                      )}
+                    </div>
+                  );
+                })}
                 <textarea
                   rows={2}
                   className="forge-input"

@@ -37,8 +37,9 @@ const NO_DEATH_SAVES = { successes: 0, failures: 0 };
  */
 export function deathFailuresFrom(hp: HpSheet['hp'], damage: number, crit = false): number {
   const through = damage - hp.temp;
-  if (through <= 0 || hp.max <= 0) return 0;
-  if (through - hp.current >= hp.max) return 3;
+  const max = effectiveMaxHp(hp);
+  if (through <= 0 || max <= 0) return 0;
+  if (through - hp.current >= max) return 3;
   return hp.current > 0 ? 0 : crit ? 2 : 1;
 }
 

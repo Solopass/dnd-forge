@@ -314,7 +314,10 @@ export function parsePackManifest(raw: unknown): ManifestResult {
   let campaign: string | undefined;
   if (o.campaign !== undefined) {
     if (typeof o.campaign !== 'string' || !o.campaign.trim()) errors.push('"campaign" must be a file path.');
-    else campaign = normalizePackPath(o.campaign);
+    else {
+      const checked = checkPathList('campaign', [o.campaign], errors);
+      campaign = checked[0];
+    }
   }
 
   let subclasses: PackSubclassDefinition[] | undefined;

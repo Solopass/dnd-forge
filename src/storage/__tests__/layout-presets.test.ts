@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cleanPreset, type LayoutPreset } from '../../engine/layout-preset';
 import { BUILTIN_LAYOUT_PRESETS, SAVED_LAYOUTS_STORAGE_KEY } from '../../engine/layout-engine';
-import { PRESETS_KEY, readPresets, writePresets } from '../layout-presets';
+import { PRESETS_KEY, readPresets, restorePresetsFromBackup, writePresets } from '../layout-presets';
 import { exportFullBundle, importBackupBundle, db } from '../db';
 
 const mk = (name: string): LayoutPreset => cleanPreset({ name, base: 'classic' })!;
@@ -62,10 +62,59 @@ describe('layout presets in backups', () => {
     writePresets([mine]);
     const bundle = JSON.parse(JSON.stringify(await exportFullBundle())) as { layoutPresets: unknown[] };
     bundle.layoutPresets = [mine, { id: 'x1', name: '<b>New</b>', base: 'unified', columns: { leftWidth: 99999 } }, 'junk'];
-    await importBackupBundle(bundle, 'merge');
+    const res = await importBackupBundle(bundle, 'merge');
+    expect(res.warnings.some((w) => w.includes('layout preset'))).toBe(true);
     const list = readPresets();
     expect(list).toHaveLength(2);
     expect(list.find((p) => p.id === 'x1')!.name).not.toContain('<');
     expect(list.find((p) => p.id === 'x1')!.columns!.leftWidth).toBe(560);
+  });
+
+  it('reports localStorage write errors from restorePresetsFromBackup via import warnings', async () => {
+    const bundle = JSON.parse(JSON.stringify(await exportFullBundle())) as { layoutPresets: unknown[] };
+    bundle.layoutPresets = [mk('Blocked')];
+    const origSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === PRESETS_KEY) throw new Error('QuotaExceededError');
+      return origSetItem.call(this, key, value);
+    };
+    try {
+      const res = await importBackupBundle(bundle, 'replace');
+      expect(res.warnings.some((w) => w.includes('Could not restore layout presets'))).toBe(true);
+    } finally {
+      Storage.prototype.setItem = origSetItem;
+    }
+  });
+
+  it('does not wipe local presets when replace receives only invalid entries', () => {
+    writePresets([mk('Keep')]);
+    const res = restorePresetsFromBackup(['junk', { bad: true }], 'replace');
+    expect(res).toEqual({ restored: 0, skipped: 2, error: null });
+    expect(readPresets().map((p) => p.name)).toEqual(['Keep']);
+  });
+
+  it('validates before slicing to MAX_PRESETS and reports actual restored count after truncation', () => {
+    const validAfterJunk = [
+      ...Array.from({ length: 5 }, () => 'junk'),
+      ...Array.from({ length: 30 }, (_, i) => ({ id: `v${i}`, name: `Valid ${i}`, base: 'classic' })),
+    ];
+    const replaceRes = restorePresetsFromBackup(validAfterJunk, 'replace');
+    expect(replaceRes.restored).toBe(30);
+    expect(replaceRes.skipped).toBe(5);
+    expect(readPresets()).toHaveLength(30);
+
+    // merge when 29 already exist and 3 new valid presets arrive -> only 1 actually kept
+    writePresets(Array.from({ length: 29 }, (_, i) => ({ ...mk(`Keep ${i}`), id: `k${i}` })));
+    const mergeRes = restorePresetsFromBackup(
+      [
+        { id: 'm1', name: 'M1', base: 'classic' },
+        { id: 'm2', name: 'M2', base: 'classic' },
+        { id: 'm3', name: 'M3', base: 'classic' },
+      ],
+      'merge'
+    );
+    expect(mergeRes.restored).toBe(1);
+    expect(mergeRes.skipped).toBe(2);
+    expect(readPresets()).toHaveLength(30);
   });
 });

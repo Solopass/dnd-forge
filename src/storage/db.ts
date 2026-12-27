@@ -274,7 +274,7 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
   const remap = (id: string): string => {
     const direct = map.get(id);
     if (direct) return direct;
-    const hit = prefixes.find((old) => id.startsWith(`${old}-`));
+    const hit = prefixes.find((old) => id.startsWith(`${old}-`) && /^[a-z0-9]+$/i.test(id.slice(old.length + 1)));
     return hit ? `${map.get(hit)!}${id.slice(hit.length)}` : id;
   };
   await db.transaction('rw', [db.contentFixes, db.dupDecisions, db.characters], async () => {
@@ -282,26 +282,38 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
     for (const f of fixes) f.entityId = map.get(f.entityId)!;
     if (fixes.length > 0) await db.contentFixes.bulkPut(fixes);
     done.fixes = fixes.length;
-    const decisions = (await db.dupDecisions.toArray()).filter((d) => d.memberIds.some((m) => map.has(m)) || (d.keepId !== undefined && map.has(d.keepId)));
+    const allDecisions = await db.dupDecisions.toArray();
+    const existingDecisionIds = new Set(allDecisions.map((d) => d.id));
+    const decisions = allDecisions.filter((d) => d.memberIds.some((m) => map.has(m)) || (d.keepId !== undefined && map.has(d.keepId)));
     const staleDecisionIds: string[] = [];
+    const toPut: DuplicateDecision[] = [];
     for (const d of decisions) {
       const oldGroupId = nearGroupId(d.memberIds);
-      d.memberIds = d.memberIds.map((m) => map.get(m) ?? m);
-      if (d.keepId !== undefined && map.has(d.keepId)) d.keepId = map.get(d.keepId)!;
+      const nextMemberIds = d.memberIds.map((m) => map.get(m) ?? m);
+      const nextKeepId = d.keepId !== undefined && map.has(d.keepId) ? map.get(d.keepId)! : d.keepId;
+      d.memberIds = nextMemberIds;
+      d.keepId = nextKeepId;
       if (d.id === oldGroupId) {
-        const nextId = nearGroupId(d.memberIds);
+        const nextId = nearGroupId(nextMemberIds);
         if (nextId !== d.id) {
           staleDecisionIds.push(d.id);
+          existingDecisionIds.delete(d.id);
+          if (existingDecisionIds.has(nextId)) {
+            continue;
+          }
           d.id = nextId;
+          existingDecisionIds.add(nextId);
         }
       }
+      toPut.push(d);
     }
     if (staleDecisionIds.length > 0) await db.dupDecisions.bulkDelete(staleDecisionIds);
-    if (decisions.length > 0) await db.dupDecisions.bulkPut(decisions);
-    done.decisions = decisions.length;
+    if (toPut.length > 0) await db.dupDecisions.bulkPut(toPut);
+    done.decisions = toPut.length;
     const characters = await db.characters.toArray();
     const changed: RawCharacterState[] = [];
     for (const ch of characters) {
+      if (!Array.isArray(ch.items)) continue;
       let touched = false;
       const items = ch.items.map((it) => {
         const next = remap(it.id);
@@ -314,6 +326,9 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
     }
     if (changed.length > 0) await db.characters.bulkPut(changed);
   });
+  if (done.fixes > 0 || done.decisions > 0 || done.characterItems > 0) {
+    noteDataChanged();
+  }
   return done;
 }
 
@@ -440,15 +455,18 @@ export async function getReplayAssets(hashes: string[]): Promise<Record<string, 
  * Returns how many frames and pictures were removed.
  */
 export async function deleteReplaySession(sessionId: string): Promise<{ frames: number; assets: number }> {
-  const frames = await db.replayFrames.where('sessionId').equals(sessionId).delete();
-  const stillUsed = new Set<string>();
-  await db.replayFrames.each((f) => {
-    for (const h of assetHashesIn(f.data)) stillUsed.add(h);
+  const result = await db.transaction('rw', [db.replayFrames, db.replayAssets], async () => {
+    const frames = await db.replayFrames.where('sessionId').equals(sessionId).delete();
+    const stillUsed = new Set<string>();
+    await db.replayFrames.each((f) => {
+      for (const h of assetHashesIn(f.data)) stillUsed.add(h);
+    });
+    const unused = (await db.replayAssets.toCollection().primaryKeys()).filter((h) => !stillUsed.has(h));
+    if (unused.length > 0) await db.replayAssets.bulkDelete(unused);
+    return { frames, assets: unused.length };
   });
-  const unused = (await db.replayAssets.toCollection().primaryKeys()).filter((h) => !stillUsed.has(h));
-  if (unused.length > 0) await db.replayAssets.bulkDelete(unused);
   noteDataChanged();
-  return { frames, assets: unused.length };
+  return result;
 }
 
 export async function exportFullBundle(options: { includeReplays?: boolean } = {}): Promise<BackupBundle> {
@@ -492,11 +510,23 @@ export async function importBackupBundle(
   rawJson: unknown,
   mode: 'merge' | 'replace'
 ): Promise<{ importedCharacters: number; importedEntities: number; importedEncounters: number; warnings: string[] }> {
-  if (typeof rawJson !== 'object' || rawJson === null) {
+  if (typeof rawJson !== 'object' || rawJson === null || Array.isArray(rawJson)) {
     throw new Error('Invalid JSON payload: expected a root object.');
   }
 
   const candidate = rawJson as Partial<BackupBundle>;
+  if (candidate.app !== 'dnd-forge') {
+    throw new Error('Invalid backup bundle: expected app "dnd-forge".');
+  }
+  const version = candidate.schemaVersion;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw new Error(`Invalid backup bundle schemaVersion: expected an integer between 1 and ${CURRENT_SCHEMA_VERSION}.`);
+  }
+  if (version > CURRENT_SCHEMA_VERSION) {
+    throw new Error(
+      `Unsupported backup bundle schemaVersion ${version} (this app supports up to version ${CURRENT_SCHEMA_VERSION}).`
+    );
+  }
   const warnings: string[] = [];
 
   const validCharacters = Array.isArray(candidate.characters)
@@ -590,8 +620,27 @@ export async function importBackupBundle(
       )
     : [];
 
-  if (Array.isArray(candidate.characters) && validCharacters.length < candidate.characters.length) {
-    warnings.push(`Skipped ${candidate.characters.length - validCharacters.length} malformed character record(s).`);
+  const pushSkippedWarning = (raw: unknown, validCount: number, label: string): void => {
+    if (Array.isArray(raw) && validCount < raw.length) {
+      warnings.push(`Skipped ${raw.length - validCount} malformed ${label} record(s).`);
+    } else if (raw !== undefined && !Array.isArray(raw)) {
+      warnings.push(`Ignored invalid ${label} field: expected an array.`);
+    }
+  };
+  pushSkippedWarning(candidate.characters, validCharacters.length, 'character');
+  pushSkippedWarning(candidate.compendium, validCompendium.length, 'compendium');
+  pushSkippedWarning(candidate.encounters, validEncounters.length, 'encounter');
+  pushSkippedWarning(candidate.campaigns, validCampaigns.length, 'campaign');
+  pushSkippedWarning(candidate.scenes, validScenes.length, 'scene');
+  pushSkippedWarning(candidate.dupDecisions, validDecisions.length, 'duplicate decision');
+  pushSkippedWarning(candidate.contentFixes, validFixes.length, 'content fix');
+  pushSkippedWarning(candidate.packs, validPacks.length, 'pack');
+  pushSkippedWarning(candidate.gameLog, validGameLog.length, 'game log');
+  pushSkippedWarning(candidate.replayFrames, validReplayFrames.length, 'replay frame');
+  pushSkippedWarning(candidate.replayAssets, validReplayAssets.length, 'replay asset');
+
+  if (mode === 'replace' && Array.isArray(candidate.characters) && candidate.characters.length > 0 && validCharacters.length === 0) {
+    throw new Error('Invalid backup bundle: no valid characters found; refusing to replace existing data.');
   }
 
   await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog, db.replayFrames, db.replayAssets], async () => {
@@ -605,9 +654,9 @@ export async function importBackupBundle(
       await db.contentFixes.clear();
       await db.packs.clear();
       await db.gameLog.clear();
-      // a backup made without replays has no replay keys: it must not wipe the replays that are here
-      if (Array.isArray(candidate.replayFrames)) await db.replayFrames.clear();
-      if (Array.isArray(candidate.replayAssets)) await db.replayAssets.clear();
+      // a backup made without replays (or with empty/invalid replay arrays) must not wipe the replays that are here
+      if (validReplayFrames.length > 0) await db.replayFrames.clear();
+      if (validReplayAssets.length > 0) await db.replayAssets.clear();
     }
     if (validCharacters.length > 0) {
       await db.characters.bulkPut(structuredClone(validCharacters));
@@ -638,10 +687,18 @@ export async function importBackupBundle(
         // keep the original `seq` so the order of play is exactly as it was
         await db.gameLog.bulkPut(structuredClone(validGameLog));
       } else {
-        // merge: new `seq` numbers, and a line already in the log (same time, sender and text) is not added twice
-        const have = new Set((await db.gameLog.toArray()).map((r) => `${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
+        // merge: preserve timestamp ordering across existing and imported rows, skipping lines already in the log
+        const existing = await db.gameLog.toArray();
+        const have = new Set(existing.map((r) => `${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
         const fresh = validGameLog.filter((r) => !have.has(`${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
-        await db.gameLog.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as GameLogEvent));
+        if (fresh.length > 0) {
+          const combined = [...existing, ...fresh]
+            .map((r, idx) => ({ r, idx }))
+            .sort((a, b) => a.r.timestamp - b.r.timestamp || (a.r.seq ?? Number.MAX_SAFE_INTEGER) - (b.r.seq ?? Number.MAX_SAFE_INTEGER) || a.idx - b.idx)
+            .map(({ r: { seq: _seq, ...rest } }) => structuredClone(rest) as GameLogEvent);
+          await db.gameLog.clear();
+          await db.gameLog.bulkAdd(combined);
+        }
       }
     }
     if (validReplayAssets.length > 0) {
@@ -658,7 +715,19 @@ export async function importBackupBundle(
       }
     }
   });
-  if (Array.isArray(candidate.layoutPresets)) restorePresetsFromBackup(candidate.layoutPresets, mode);
+  if (candidate.layoutPresets !== undefined) {
+    if (Array.isArray(candidate.layoutPresets)) {
+      const presetRes = restorePresetsFromBackup(candidate.layoutPresets, mode);
+      if (presetRes.skipped > 0) {
+        warnings.push(`Skipped ${presetRes.skipped} malformed or excess layout preset record(s).`);
+      }
+      if (presetRes.error !== null) {
+        warnings.push(`Could not restore layout presets: ${presetRes.error}`);
+      }
+    } else {
+      warnings.push('Ignored invalid layoutPresets field: expected an array.');
+    }
+  }
   noteDataChanged();
 
   return {

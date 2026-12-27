@@ -246,6 +246,7 @@ export type LiveTableMessageBody =
       x: number;
       y: number;
       releaseGrapples?: boolean;
+      path?: Array<{ x: number; y: number }>;
     }
   | {
       /** The DM started or ended a replay session; players open or close their own session with the same id and number. Host-only. */
@@ -324,6 +325,14 @@ export type LiveTableMessageBody =
       combatantId: string;
       brightFeet: number;
       dimFeet: number;
+    }
+  | {
+      type: 'token_mount';
+      senderId: string;
+      senderName: string;
+      combatantId: string;
+      mountId?: string;
+      mountControl?: 'controlled' | 'independent';
     }
   | {
       type: 'target_attack';

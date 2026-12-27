@@ -1,6 +1,6 @@
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
 import { sizeToGridCells } from '../../engine/dm-tools';
-import { computeDragMovementAndOa, computeRangeAndCover } from '../../engine/vtt-aoe';
+import { computePathMovementAndOa, computeRangeAndCover, type GridPoint } from '../../engine/vtt-aoe';
 import type { ResolvedActivity } from '../../types/character';
 import type { CombatEncounterState } from '../../types/combat';
 import { CELL_PX, type MapMode } from './battlemapUtils';
@@ -42,11 +42,13 @@ export function BattlemapRangeCoverBadge({
   const mx = (ax + tx) / 2;
   const my = (ay + ty) / 2;
   const coverLabel =
-    info.cover === 'three_quarters'
-      ? ' • 3/4 Cover (+5 AC)'
-      : info.cover === 'half'
-        ? ' • Half Cover (+2 AC)'
-        : '';
+    info.cover === 'total'
+      ? ' • Total Cover (Blocked)'
+      : info.cover === 'three_quarters'
+        ? ' • 3/4 Cover (+5 AC)'
+        : info.cover === 'half'
+          ? ' • Half Cover (+2 AC)'
+          : '';
   const rangeLabel =
     info.rangeStatus === 'out_of_range'
       ? ' [Out of Range]'
@@ -55,7 +57,7 @@ export function BattlemapRangeCoverBadge({
         : '';
   const badgeText = `${info.distanceFeet} ft${rangeLabel}${coverLabel}`;
   const lineStroke =
-    info.rangeStatus === 'out_of_range'
+    info.rangeStatus === 'out_of_range' || info.cover === 'total'
       ? 'var(--accent-red-dark)'
       : info.rangeStatus === 'long_range'
         ? 'var(--accent-amber-dark)'
@@ -98,14 +100,18 @@ export function BattlemapRangeCoverBadge({
 interface BattlemapDragCueProps {
   encounter: CombatEncounterState;
   dragPreview: { id: string; x: number; y: number; origX: number; origY: number };
+  waypoints?: readonly GridPoint[];
+  isGroupDrag?: boolean;
   ownedCharacterId?: string;
   activeCharSpeedFeet: number;
 }
 
-/** Dashed drag vector and floating cost/OA badge while dragging a token. */
+/** Dashed drag vector (multi-leg with waypoints) and floating cost/OA badge while dragging a token. */
 export function BattlemapDragCue({
   encounter,
   dragPreview,
+  waypoints = [],
+  isGroupDrag = false,
   ownedCharacterId,
   activeCharSpeedFeet,
 }: BattlemapDragCueProps) {
@@ -117,32 +123,47 @@ export function BattlemapDragCue({
     (dragged.id === ownedCharacterId || dragged.characterId === ownedCharacterId
       ? activeCharSpeedFeet
       : 30);
-  const info = computeDragMovementAndOa(
+  const pathPoints: GridPoint[] = [
+    { x: dragPreview.origX, y: dragPreview.origY },
+    ...waypoints,
+    { x: dragPreview.x, y: dragPreview.y },
+  ];
+  const info = computePathMovementAndOa(
     dragged,
-    dragPreview.origX,
-    dragPreview.origY,
-    dragPreview.x,
-    dragPreview.y,
+    pathPoints,
     encounter,
     effectiveSpeedFeet(dragged, rawSpeed, encounter.activeEffects)
   );
-  const ox = (dragPreview.origX + span / 2) * CELL_PX;
-  const oy = (dragPreview.origY + span / 2) * CELL_PX;
+  const svgPoints = pathPoints
+    .map((p) => `${(p.x + span / 2) * CELL_PX},${(p.y + span / 2) * CELL_PX}`)
+    .join(' ');
   const nx = (dragPreview.x + span / 2) * CELL_PX;
   const ny = (dragPreview.y + span / 2) * CELL_PX;
-  const oaSuffix = info.oaThreats.length > 0 ? ` • ⚠ OA (${info.oaThreats.join(', ')})` : '';
+  const oaThreats = isGroupDrag ? [] : info.oaThreats;
+  const oaSuffix = oaThreats.length > 0 ? ` • ⚠ OA (${oaThreats.join(', ')})` : '';
   const costText =
     info.usedMovementFeet > 0
       ? `${info.totalMoveFeet} (${info.moveCostFeet}+${info.usedMovementFeet})`
       : `${info.moveCostFeet}`;
   const label = `${costText}/${info.maxSpeedFeet} ft${oaSuffix}`;
   const color =
-    info.oaThreats.length > 0 || info.overBudget
+    oaThreats.length > 0 || info.overBudget
       ? 'var(--accent-red-dark)'
       : 'var(--accent-blue-dark)';
   return (
     <g className="no-pointer">
-      <line x1={ox} y1={oy} x2={nx} y2={ny} stroke={color} strokeWidth={2} strokeDasharray="4 4" />
+      <polyline points={svgPoints} fill="none" stroke={color} strokeWidth={2} strokeDasharray="4 4" />
+      {waypoints.map((wp, i) => (
+        <circle
+          key={`${wp.x},${wp.y}-${i}`}
+          cx={(wp.x + span / 2) * CELL_PX}
+          cy={(wp.y + span / 2) * CELL_PX}
+          r={4}
+          fill={color}
+          stroke="var(--bg-base-dark)"
+          strokeWidth={1.5}
+        />
+      ))}
       <rect
         x={nx - Math.max(44, label.length * 3.5)}
         y={ny - span * CELL_PX * 0.5 - 24}

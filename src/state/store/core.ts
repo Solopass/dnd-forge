@@ -210,6 +210,24 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     });
   }, []);
 
+  /** Host: Opportunity Attack prompt triggered by a remote player's `token_move`. */
+  const [pendingOaPrompt, setPendingOaPrompt] = useState<{
+    moverId: string;
+    moverName: string;
+    triggers: { attackerId: string; attackerName: string; reachFeet: number }[];
+  } | null>(null);
+  const clearPendingOaPrompt = useCallback((attackerId?: string) => {
+    if (!attackerId) {
+      setPendingOaPrompt(null);
+      return;
+    }
+    setPendingOaPrompt((prev) => {
+      if (!prev) return null;
+      const remaining = prev.triggers.filter((t) => t.attackerId !== attackerId);
+      return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
+    });
+  }, []);
+
   /** Host: the player whose token is active said their turn is over (the turn strip shows it for that round only). */
   const [lastTurnDone, setLastTurnDone] = useState<{ combatantId: string; round: number } | null>(null);
 
@@ -975,6 +993,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     pendingSentinelPrompt,
     setPendingSentinelPrompt,
     clearPendingSentinelPrompt,
+    pendingOaPrompt,
+    setPendingOaPrompt,
+    clearPendingOaPrompt,
     lastTurnDone,
     setLastTurnDone,
     initiativeAlert,

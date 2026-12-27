@@ -14,7 +14,7 @@ import type { ImportPlan } from '../../engine/import-preview';
 import type { ChoosableRuleset } from '../../engine/ruleset-suggestion';
 import { type ImportReport } from '../../engine/import-pipeline';
 import { useStoreHydration } from './core-hydration';
-import { ActiveBuffState, RollMode } from '../../types/core';
+import { AbilityKey, ActiveBuffState, RollMode } from '../../types/core';
 import { computeCharacterSheet, syncSpellSlotPools } from '../../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import type { InstalledPack } from '../../types/pack';
@@ -226,6 +226,27 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       const remaining = prev.triggers.filter((t) => t.attackerId !== attackerId);
       return remaining.length > 0 ? { ...prev, triggers: remaining } : null;
     });
+  }, []);
+
+  /** Repeat condition saves held back for manual confirmation before rolling. */
+  const [pendingRepeatSavePrompts, setPendingRepeatSavePrompts] = useState<Array<{
+    id: string;
+    combatantId: string;
+    combatantName: string;
+    effectId: string;
+    effectName: string;
+    conditions: string[];
+    ability: AbilityKey;
+    dc: number;
+    when: 'start' | 'end';
+    spell?: boolean;
+  }>>([]);
+  const clearPendingRepeatSavePrompt = useCallback((promptId?: string) => {
+    if (!promptId) {
+      setPendingRepeatSavePrompts([]);
+      return;
+    }
+    setPendingRepeatSavePrompts((prev) => prev.filter((p) => p.id !== promptId));
   }, []);
 
   /** Host: the player whose token is active said their turn is over (the turn strip shows it for that round only). */
@@ -996,6 +1017,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     pendingOaPrompt,
     setPendingOaPrompt,
     clearPendingOaPrompt,
+    pendingRepeatSavePrompts,
+    setPendingRepeatSavePrompts,
+    clearPendingRepeatSavePrompt,
     lastTurnDone,
     setLastTurnDone,
     initiativeAlert,

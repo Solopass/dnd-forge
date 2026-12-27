@@ -284,7 +284,7 @@ export function SelectedTokenBar({
             Hold Breath
           </button>
         )}
-        {onClearTokenBreath && (selectedToken.breathRoundsRemaining !== undefined || selectedToken.chokeRoundsRemaining !== undefined) && (
+        {onClearTokenBreath && (selectedToken.holdingBreath || selectedToken.breathRoundsRemaining !== undefined || selectedToken.chokeRoundsRemaining !== undefined) && (
           <button
             type="button"
             className="btn btn-sm"

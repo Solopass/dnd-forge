@@ -24,7 +24,7 @@ import { BattlemapTerrainAndGrid, BattlemapVisionAndFog } from './battlemap/Batt
 import { BattlemapAoeLayers } from './battlemap/BattlemapAoeLayers';
 import { BattlemapTokenLayer } from './battlemap/BattlemapTokenLayer';
 import { BattlemapDragCue, BattlemapRangeCoverBadge } from './battlemap/BattlemapCues';
-import { BattlemapDragReadout, BattlemapPrompts, type OaPromptState, type SentinelPromptState } from './battlemap/BattlemapPrompts';
+import { BattlemapDragReadout, BattlemapPrompts, type OaPromptState, type RepeatSavePromptState, type SentinelPromptState } from './battlemap/BattlemapPrompts';
 import {
   AmbientLight,
   BattlemapScene,
@@ -131,6 +131,9 @@ interface BattlemapModalProps {
   onClearSentinelPrompt?: (attackerId?: string) => void;
   pendingOaPrompt?: OaPromptState | null;
   onClearOaPrompt?: (attackerId?: string) => void;
+  pendingRepeatSavePrompts?: RepeatSavePromptState[];
+  onResolveRepeatSavePrompt?: (promptId: string, outcome?: 'roll' | 'pass' | 'fail') => void;
+  onClearRepeatSavePrompt?: (promptId?: string) => void;
 }
 
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
@@ -213,6 +216,9 @@ export function BattlemapModal({
   onClearSentinelPrompt,
   pendingOaPrompt,
   onClearOaPrompt,
+  pendingRepeatSavePrompts,
+  onResolveRepeatSavePrompt,
+  onClearRepeatSavePrompt,
 }: BattlemapModalProps) {
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(() => manualZoom ?? 1);
@@ -1259,6 +1265,9 @@ export function BattlemapModal({
         }}
         pendingSentinelPrompt={pendingSentinelPrompt}
         onClearSentinelPrompt={onClearSentinelPrompt}
+        pendingRepeatSavePrompts={pendingRepeatSavePrompts}
+        onResolveRepeatSavePrompt={onResolveRepeatSavePrompt}
+        onClearRepeatSavePrompt={onClearRepeatSavePrompt}
         onResolveOpportunityAttack={onResolveOpportunityAttack}
         onToggleCombatantEconomy={onToggleCombatantEconomy}
         onReleaseGrapple={onReleaseGrapple}

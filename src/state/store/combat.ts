@@ -24,7 +24,7 @@ import {
 } from '../../engine/environment-rules';
 import { rollCardFromResult } from '../../engine/game-log';
 import { TurnDamage } from '../../types/compendium';
-import { ActionEconomy, RollMode } from '../../types/core';
+import { AbilityKey, ActionEconomy, RollMode } from '../../types/core';
 import { exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/conditions';
 import { causesOf, rollModeNotes } from '../../engine/roll-reasons';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
@@ -426,7 +426,22 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     (state: CombatEncounterState, combatantId: string | undefined, when: 'start' | 'end'): CombatEncounterState => {
       const t = state.combatants.find((c) => c.id === combatantId);
       if (!t || isDefeated(t)) return state;
+      const shouldPrompt =
+        houseRules.repeatSavePrompts === 'prompt_all' ||
+        (houseRules.repeatSavePrompts === 'prompt_pcs' && t.kind === 'pc');
       const changed = new Map<string, ActiveEffect | null>();
+      const toPrompt: Array<{
+        id: string;
+        combatantId: string;
+        combatantName: string;
+        effectId: string;
+        effectName: string;
+        conditions: string[];
+        ability: AbilityKey;
+        dc: number;
+        when: 'start' | 'end';
+        spell?: boolean;
+      }> = [];
       for (const eff of repeatSavesOf(state, t.id, when)) {
         const { ability, dc, spell, skipFirst, tally } = eff.repeatSave!;
         if (skipFirst) {
@@ -434,15 +449,30 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           changed.set(eff.id, { ...eff, repeatSave: { ability, dc, when, ...(spell ? { spell } : {}) } });
           continue;
         }
+        if (shouldPrompt) {
+          toPrompt.push({
+            id: `${t.id}:${eff.id}:${when}`,
+            combatantId: t.id,
+            combatantName: t.name,
+            effectId: eff.id,
+            effectName: eff.name,
+            conditions: eff.conditions ?? [],
+            ability,
+            dc,
+            when,
+            ...(spell ? { spell: true } : {}),
+          });
+          continue;
+        }
         const r = rollSaveFor(t, ability, dc, spell === true);
         const next = afterRepeatSave(state, eff, r.passed);
         changed.set(eff.id, next);
-        const what = eff.conditions!.join(' and ');
+        const what = (eff.conditions ?? []).join(' and ') || eff.name;
         const count = next?.repeatSave?.tally;
         const result = !next
           ? `No longer ${what}`
           : next.id !== eff.id
-            ? `Now ${next.conditions!.join(' and ')}`
+            ? `Now ${(next.conditions ?? []).join(' and ') || next.name}`
             : `Still ${what}${count ? ` (${count.passed} passed, ${count.failed} failed of ${tally!.of})` : ''}`;
         const text = `${t.name}: ${ability.toUpperCase()} save ${r.autoFail ? 'fails' : r.total} vs DC ${dc} against ${eff.name}. ${result}.`;
         appendLog(text, r.passed ? 'info' : 'warn', {
@@ -451,9 +481,67 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
           card: { label: `${t.name}: ${eff.name} save`, mode: r.mode, total: r.total, notes: [...r.notes, `DC ${dc}: ${r.passed ? 'passed' : 'failed'}. ${result}`] },
         });
       }
+      if (toPrompt.length > 0) {
+        core.setPendingRepeatSavePrompts((prev) => {
+          const existing = new Set(prev.map((p) => p.id));
+          return [...prev, ...toPrompt.filter((p) => !existing.has(p.id))];
+        });
+        appendLog(
+          `${t.name}: ${toPrompt.length} repeating save${toPrompt.length === 1 ? '' : 's'} awaiting prompt (${toPrompt.map((p) => `${p.effectName} DC ${p.dc} ${p.ability.toUpperCase()}`).join(', ')}).`,
+          'info',
+          { visibility: rollVisibility(t) }
+        );
+      }
       return changed.size > 0 ? settleEffectConditions(state, { ...state, activeEffects: state.activeEffects.flatMap((e) => (changed.has(e.id) ? (changed.get(e.id) ?? []) : e)) }) : state;
     },
-    [rollSaveFor, appendLog, rollVisibility]
+    [rollSaveFor, appendLog, rollVisibility, houseRules.repeatSavePrompts, core.setPendingRepeatSavePrompts]
+  );
+
+  const resolveRepeatSavePrompt = useCallback(
+    (promptId: string, outcome: 'roll' | 'pass' | 'fail' = 'roll') => {
+      const prompt = core.pendingRepeatSavePrompts.find((p) => p.id === promptId);
+      core.clearPendingRepeatSavePrompt(promptId);
+      if (!prompt) return;
+      const current = core.encounterRef.current ?? encounter;
+      const t = current.combatants.find((c) => c.id === prompt.combatantId);
+      const eff = current.activeEffects.find(
+        (e) => e.id === prompt.effectId && e.targetCombatantId === prompt.combatantId
+      );
+      if (!t || !eff || !eff.repeatSave) return;
+      const { ability, dc, spell, tally } = eff.repeatSave;
+      const r =
+        outcome === 'roll'
+          ? rollSaveFor(t, ability, dc, spell === true)
+          : { passed: outcome === 'pass', autoFail: false, mode: 'normal' as const, total: outcome === 'pass' ? dc : dc - 1, notes: [`Manually marked ${outcome === 'pass' ? 'passed' : 'failed'}`] };
+      const next = afterRepeatSave(current, eff, r.passed);
+      const what = (eff.conditions ?? []).join(' and ') || eff.name;
+      const count = next?.repeatSave?.tally;
+      const result = !next
+        ? `No longer ${what}`
+        : next.id !== eff.id
+          ? `Now ${(next.conditions ?? []).join(' and ') || next.name}`
+          : `Still ${what}${count ? ` (${count.passed} passed, ${count.failed} failed of ${tally!.of})` : ''}`;
+      const text =
+        outcome === 'roll'
+          ? `${t.name}: ${ability.toUpperCase()} save ${r.autoFail ? 'fails' : r.total} vs DC ${dc} against ${eff.name}. ${result}.`
+          : `${t.name}: ${ability.toUpperCase()} save vs DC ${dc} against ${eff.name} manually ${r.passed ? 'passed' : 'failed'}. ${result}.`;
+      persistEncounter((prev) =>
+        settleEffectConditions(prev, {
+          ...prev,
+          activeEffects: prev.activeEffects.flatMap((e) => (e.id === eff.id ? (next ?? []) : e)),
+        })
+      );
+      appendLog(text, r.passed ? 'info' : 'warn', {
+        visibility: rollVisibility(t),
+        ...(outcome === 'roll'
+          ? {
+              kind: 'roll' as const,
+              card: { label: `${t.name}: ${eff.name} save`, mode: r.mode, total: r.total, notes: [...r.notes, `DC ${dc}: ${r.passed ? 'passed' : 'failed'}. ${result}`] },
+            }
+          : {}),
+      });
+    },
+    [core.pendingRepeatSavePrompts, core.clearPendingRepeatSavePrompt, core.encounterRef, encounter, rollSaveFor, persistEncounter, appendLog, rollVisibility]
   );
 
   /** Applies repeating damage from active effects at the start or end of a combatant's turn. */
@@ -1032,6 +1120,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     addMonsterToEncounter,
     spawnMonsterFromCompendium,
     stepCombatTurn,
+    resolveRepeatSavePrompt,
     healCombatants,
     adjustCombatantHp,
     setCombatantInitiative,

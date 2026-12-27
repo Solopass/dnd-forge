@@ -146,4 +146,18 @@ describe('SelectedTokenBar', () => {
     );
     expect(screen.getByText('Mount immobilized (Grappled)')).toBeTruthy();
   });
+
+  it('shows Surface / Gasp when holdingBreath is true even without round counters', () => {
+    const onClearTokenBreath = vi.fn();
+    render(
+      <SelectedTokenBar
+        selectedToken={makeNode({ holdingBreath: true })}
+        onClearTokenBreath={onClearTokenBreath}
+        tokenLightSelect={null}
+        tokenDarkvisionField={null}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Surface / Gasp' }));
+    expect(onClearTokenBreath).toHaveBeenCalledWith('pc-1');
+  });
 });

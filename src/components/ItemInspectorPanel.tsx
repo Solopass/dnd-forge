@@ -24,7 +24,7 @@ interface ItemInspectorPanelProps {
   onUpdateContainer: (id: string, container: string) => void;
   onDepositToPartyStash: (id: string) => void;
   onRemoveItem: (id: string) => void;
-  onUpdateMagic?: (id: string, patch: { magicBonus?: 0 | 1 | 2 | 3; customName?: string }) => void;
+  onUpdateMagic?: (id: string, patch: { magicBonus?: 0 | 1 | 2 | 3; customName?: string; acFormula?: CompendiumEntity['acFormula'] | null }) => void;
   /** Opens the Report / fix editor for the compendium entry this item came from (omitted when it is not from the compendium). */
   onReportFix?: (item: CompendiumEntity) => void;
   onBackToCombat?: () => void;
@@ -282,6 +282,45 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
               if (e.target.value.trim() !== (item.customName ?? '')) onUpdateMagic(item.id, { customName: e.target.value });
             }}
           />
+          {item.category === 'armor' && (!item.acFormula || /\([^)]*\bor\b[^)]*\)|\((?:any\s+)?(?:light|medium|heavy)\b/i.test(item.entries?.[0] ?? '')) && (
+            <select
+              aria-label="Base armor"
+              className="forge-input magic-row__bonus"
+              value={item.acFormula ? `${item.acFormula.base}:${item.acFormula.dexCap ?? 'none'}` : ''}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (!val) {
+                  onUpdateMagic(item.id, { acFormula: null });
+                  return;
+                }
+                const [baseStr, capStr] = val.split(':');
+                onUpdateMagic(item.id, {
+                  acFormula: {
+                    base: Number(baseStr),
+                    dexCap: capStr === 'none' ? null : Number(capStr),
+                  },
+                });
+              }}
+            >
+              <option value="">Base armor...</option>
+              <optgroup label="Light">
+                <option value="11:none">Padded / Leather (11 + DEX)</option>
+                <option value="12:none">Studded Leather (12 + DEX)</option>
+              </optgroup>
+              <optgroup label="Medium">
+                <option value="12:2">Hide (12 + DEX max 2)</option>
+                <option value="13:2">Chain Shirt (13 + DEX max 2)</option>
+                <option value="14:2">Scale Mail / Breastplate (14 + DEX max 2)</option>
+                <option value="15:2">Half Plate (15 + DEX max 2)</option>
+              </optgroup>
+              <optgroup label="Heavy">
+                <option value="14:0">Ring Mail (14)</option>
+                <option value="16:0">Chain Mail (16)</option>
+                <option value="17:0">Splint (17)</option>
+                <option value="18:0">Plate (18)</option>
+              </optgroup>
+            </select>
+          )}
         </div>
       )}
 

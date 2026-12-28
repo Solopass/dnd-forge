@@ -1,8 +1,9 @@
-// Smoke E2E for Load Starter Party (Character Manager) and authoring/casting a choice-element upcastStep=2 spell.
+// Smoke E2E for Load Starter Party (2014 + 2024), choice-element upcastStep=2 spell, ItemInspectorPanel damage type, and Base armor picker.
 import { afterAll, beforeAll, expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 import { check, closeSession, openApp, openSession, setLayout, waitForStartup, type Session } from '../lib/app';
 import { closeDialogs } from '../lib/live';
+import { searchCompendium } from '../lib/content';
 
 let s: Session;
 let page: Page;
@@ -16,7 +17,7 @@ afterAll(async () => {
   await closeSession(s);
 });
 
-check('Load Starter Party adds all 4 SRD starter characters and disables when loaded', async () => {
+check('Load Starter Party adds all 4 SRD 2014 and 2024 starter characters and disables independently', async () => {
   await page.getByRole('button', { name: /^Roster/ }).click();
   const dlg = page.locator('dialog[open]', { hasText: /Character Manager/ });
   await dlg.waitFor({ state: 'visible', timeout: 10_000 });
@@ -29,10 +30,22 @@ check('Load Starter Party adds all 4 SRD starter characters and disables when lo
   await doneBtn.waitFor({ state: 'visible', timeout: 10_000 });
   expect(await doneBtn.isDisabled()).toBe(true);
 
-  const text = await dlg.innerText();
+  const text14 = await dlg.innerText();
   for (const name of ['Bram Ironvale', 'Talia Dawnkeep', 'Wren Quickstep', 'Orin Ashleaf']) {
-    expect(text).toContain(name);
+    expect(text14).toContain(name);
   }
+
+  const rulesetSelect = dlg.getByLabel('Starter party ruleset');
+  await rulesetSelect.selectOption('2024');
+  const load24Btn = dlg.getByRole('button', { name: 'Load Starter Party', exact: true });
+  await load24Btn.waitFor({ state: 'visible', timeout: 5_000 });
+  expect(await load24Btn.isDisabled()).toBe(false);
+  await load24Btn.click();
+
+  const done24Btn = dlg.getByRole('button', { name: 'Starter Party Loaded', exact: true });
+  await done24Btn.waitFor({ state: 'visible', timeout: 10_000 });
+  expect(await done24Btn.isDisabled()).toBe(true);
+
   await closeDialogs(page);
 });
 
@@ -79,4 +92,30 @@ check('Homebrew Spell Builder saves a choice-element upcastStep=2 spell and shee
       expect(await rowScope.innerText()).toContain('4d6');
     }
   }
+});
+
+check('ItemInspectorPanel reflects picked damage type for Test Step Bolt', async () => {
+  await page.getByText('Test Step Bolt', { exact: true }).first().click();
+  const inspectorPicker = page.locator('.inspector-upcast-select[aria-label="Damage type for Test Step Bolt"]');
+  await inspectorPicker.waitFor({ state: 'visible', timeout: 10_000 });
+  await inspectorPicker.selectOption('cold');
+  expect(await inspectorPicker.inputValue()).toBe('cold');
+  const preview = inspectorPicker.locator('xpath=ancestor::div[contains(@class,"subpanel")][1]/div[1]');
+  expect((await preview.innerText()).toLowerCase()).toContain('3d6 cold');
+});
+
+check('ItemInspectorPanel shows Base armor picker for Adamantine Armor and saves selection', async () => {
+  await closeDialogs(page);
+  const { dlg, rows } = await searchCompendium(page, 'Adamantine Armor');
+  await rows.first().waitFor({ state: 'visible', timeout: 10_000 });
+  await rows.first().click();
+  await dlg.getByRole('button', { name: '+ Sheet', exact: true }).click();
+  await closeDialogs(page);
+
+  await page.getByRole('tab', { name: /^Inventory$/i }).click();
+  await page.getByText('Adamantine Armor', { exact: true }).first().click();
+  const baseArmor = page.getByLabel('Base armor');
+  await baseArmor.waitFor({ state: 'visible', timeout: 10_000 });
+  await baseArmor.selectOption('18:0');
+  expect(await baseArmor.inputValue()).toBe('18:0');
 });

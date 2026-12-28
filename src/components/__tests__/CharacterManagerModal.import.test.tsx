@@ -78,4 +78,35 @@ describe('Character JSON import (audit C5)', () => {
     const loadedBtn = view.getByRole('button', { name: 'Starter Party Loaded' });
     expect((loadedBtn as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('switches between 2014 and 2024 starter party rulesets and tracks loaded state independently', async () => {
+    const onLoadStarterParty = vi.fn(async () => {});
+    const view = render(
+      <CharacterManagerModal
+        isOpen
+        onClose={() => {}}
+        characters={[SEED_CHARACTER]}
+        activeCharacterId={SEED_CHARACTER.id}
+        onSelectCharacter={() => {}}
+        onOpenNewCharacter={() => {}}
+        onOpenBuilderForActive={() => {}}
+        onDuplicateCharacter={async () => {}}
+        onDeleteCharacter={async () => {}}
+        onImportDdbPdf={async () => {}}
+        onLoadStarterParty={onLoadStarterParty}
+        starterPartyLoaded
+        starterParty2024Loaded={false}
+        onImportCharacterJsonText={async () => true}
+      />
+    );
+    expect((view.getByRole('button', { name: 'Starter Party Loaded' }) as HTMLButtonElement).disabled).toBe(true);
+
+    const rulesetSelect = view.getByLabelText('Starter party ruleset') as HTMLSelectElement;
+    fireEvent.change(rulesetSelect, { target: { value: '2024' } });
+
+    const load2024Btn = view.getByRole('button', { name: 'Load Starter Party' }) as HTMLButtonElement;
+    expect(load2024Btn.disabled).toBe(false);
+    fireEvent.click(load2024Btn);
+    await waitFor(() => expect(onLoadStarterParty).toHaveBeenCalledWith('2024'));
+  });
 });

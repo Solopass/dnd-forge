@@ -243,7 +243,7 @@ export function useCharacterItemActions(core: StoreCore) {
   );
 
   const updateItemMagic = useCallback(
-    (itemId: string, patch: { magicBonus?: MagicBonus; customName?: string }) => {
+    (itemId: string, patch: { magicBonus?: MagicBonus; customName?: string; acFormula?: CompendiumEntity['acFormula'] | null }) => {
       persistCharacter((prev) => ({
         ...prev,
         items: prev.items.map((it) => {
@@ -258,6 +258,10 @@ export function useCharacterItemActions(core: StoreCore) {
             const n = patch.customName.trim();
             if (n) next.customName = n;
             else delete next.customName;
+          }
+          if (patch.acFormula !== undefined) {
+            if (patch.acFormula === null) delete next.acFormula;
+            else next.acFormula = patch.acFormula;
           }
           return next;
         }),

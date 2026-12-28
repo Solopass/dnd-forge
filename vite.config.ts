@@ -29,27 +29,15 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-dom/client', 'dexie'],
-          rulesEngine: [
-            // srd-packs and classes need each other's shared modules: in two chunks they import each other in a loop
-            './src/engine/srd-packs.ts',
-            './src/engine/rules-math.ts',
-            './src/engine/combat-machine.ts',
-            './src/engine/classes.ts',
-            './src/engine/dice.ts',
-            './src/engine/live-sync.ts',
-          ],
-          spellClasses: ['./src/engine/srd-spell-class-lookup.ts', './src/engine/srd-spell-classes.ts'],
-          dmHub: ['./src/engine/dm-tools.ts'],
-          importers: [
-            './src/engine/import-pipeline.ts',
-            './src/engine/import-normalize.ts',
-            './src/engine/ddb-pdf-importer.ts',
-            './src/engine/five-tools-adapter.ts',
-            './src/engine/pack-manifest.ts',
-            './src/engine/campaign-repo-sync.ts',
-          ],
+        manualChunks(id) {
+          const p = id.replace(/\\/g, '/');
+          if (/\/node_modules\/(react|react-dom|dexie)\//.test(p)) return 'vendor';
+          if (/\/src\/engine\/(srd-packs|rules-math|combat-machine|classes|dice|live-sync)\.ts$/.test(p)) return 'rulesEngine';
+          if (/\/src\/engine\/(srd-spell-class-lookup|srd-spell-classes)\.ts$/.test(p)) return 'spellClasses';
+          if (/\/src\/engine\/dm-tools\.ts$/.test(p)) return 'dmHub';
+          if (/\/src\/engine\/(import-pipeline|import-normalize|ddb-pdf-importer|five-tools-adapter|pack-manifest|campaign-repo-sync)\.ts$/.test(p)) return 'importers';
+          if (/\/src\/(state|storage)\//.test(p)) return 'store';
+          return undefined;
         },
       },
     },

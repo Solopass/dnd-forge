@@ -140,18 +140,26 @@ export function validateCustomContentDir(repoRoot: string): ValidationReport {
   return report;
 }
 
-const PACK_SKIP_DIRS = new Set(['node_modules', '.git', '.github', '.vscode', 'dist']);
+const PACK_SKIP_DIRS = new Set(['node_modules', '.git', '.github', '.vscode', 'dist', '_templates']);
+const BUILTIN_SKIP_ROOT_FILES = new Set(['AI_FORMAT_GUIDE.md', 'BULK_CONTENT_IMPORT_GUIDE.md']);
 const PACK_BINARY = /\.(png|jpe?g|gif|webp|svg|ico|pdf|zip|woff2?|ttf|mp3|ogg|wav|mp4)$/i;
+
+function isBuiltinCustomContentDir(dir: string): boolean {
+  const builtinRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'custom-content');
+  return path.resolve(dir).toLowerCase() === builtinRoot.toLowerCase();
+}
 
 /** Every text file under `dir`, keyed by forward-slash path relative to it. */
 function readPackFiles(dir: string): Record<string, string> {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
     throw new Error(`Pack folder not found or is not a directory: ${dir}`);
   }
+  const isBuiltinRoot = isBuiltinCustomContentDir(dir);
   const files: Record<string, string> = {};
   const walk = (current: string) => {
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       if (entry.name.startsWith('.') || PACK_SKIP_DIRS.has(entry.name)) continue;
+      if (isBuiltinRoot && current === dir && BUILTIN_SKIP_ROOT_FILES.has(entry.name)) continue;
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (!PACK_BINARY.test(entry.name) && fs.statSync(full).size < 20 * 1024 * 1024) {
@@ -274,7 +282,8 @@ export function loadBundledSrdEntities(): CompendiumEntity[] {
 /** Builds the Markdown quality report of a pack folder. `againstDirs` are other packs to compare with, on top of the SRD built-ins. */
 export async function runPackReport(dir: string, againstDirs: readonly string[] = []): Promise<{ markdown: string; summary: string; analysis: Awaited<ReturnType<typeof loadPackFolder>>; againstCount: number }> {
   const analysis = await loadPackFolder(dir);
-  const against = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...loadBundledSrdEntities()];
+  const bundledSrd = isBuiltinCustomContentDir(dir) ? [] : loadBundledSrdEntities();
+  const against = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...bundledSrd];
   for (const other of againstDirs) against.push(...(await loadPackFolder(other)).result.accepted);
   const r = analysis.report;
   const markdown = buildQualityReport({

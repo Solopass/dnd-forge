@@ -36,6 +36,8 @@ import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { featChoiceSpec } from '../../engine/feat-choices';
 import { buildPackSpellListIndex, spellOnClassList } from '../../engine/classes';
 import { FeatChoicesDialog } from '../FeatChoicesDialog';
+import starterParty from '../../custom-content/characters/starter-party.json';
+import starterParty2024 from '../../custom-content/characters/starter-party-2024.json';
 
 const FIRST_RUN_KEY = 'sidereroll-first-run-done';
 
@@ -421,6 +423,17 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onDuplicateCharacter={store.duplicateCharacter}
           onDeleteCharacter={store.deleteCharacter}
           onImportDdbPdf={store.importDdbPdfFile}
+          starterPartyLoaded={starterParty.every((c) => store.characterList.some((ch) => ch.id === c.id))}
+          starterParty2024Loaded={starterParty2024.every((c) => store.characterList.some((ch) => ch.id === c.id))}
+          onLoadStarterParty={async (ruleset = '2014') => {
+            const party = ruleset === '2024' ? starterParty2024 : starterParty;
+            const fileName = ruleset === '2024' ? 'starter-party-2024.json' : 'starter-party.json';
+            const existingIds = new Set(store.characterList.map((c) => c.id));
+            const missing = party.filter((c) => !existingIds.has(c.id));
+            for (const raw of missing) {
+              await store.importCharacterJsonText(JSON.stringify(raw), fileName);
+            }
+          }}
           onImportCharacterJsonText={store.importCharacterJsonText}
           onExportMarkdown={(c) => {
             const profSkills = Object.entries(c.skillProficiencies)

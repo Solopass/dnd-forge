@@ -407,10 +407,18 @@ export function resolveFormulaVariables(
     '@wis': abilityMods.wis,
     '@cha': abilityMods.cha,
   };
+  // Resolve tiered cantrip expressions (@cantrip(1d8|1d10|1d12|2d6)) before prefix token replacement.
+  const tiered = formula.replace(
+    /(?<!\{)@cantrip\(([^)|]+)\|([^)|]+)\|([^)|]+)\|([^)|]+)\)/gi,
+    (_m, t1: string, t2: string, t3: string, t4: string) => {
+      const idx = Math.max(0, Math.min(3, Math.floor(cantripDice) - 1));
+      return [t1, t2, t3, t4][idx]!.trim();
+    }
+  );
   // FORMULA_TOKENS keeps longer tokens before the ones they start with (@spell_dc before @spell).
   return FORMULA_TOKENS.reduce(
     (text, token) => text.replace(new RegExp(`(?<!\\{)${token}`, 'gi'), String(values[token])),
-    formula
+    tiered
   );
 }
 

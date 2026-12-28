@@ -24,6 +24,10 @@ describe('Bucket 1 & 2: Core 5e Mechanics & Content Depth', () => {
     expect(scaleDiceForUpcast('1d4 + 4', '1d4', 1)).toBe('2d4 + 4');
     expect(scaleDiceForUpcast('10d6 + 40', '3d6', 1)).toBe('13d6 + 40');
     expect(scaleDiceForUpcast('8d6', '1d6', 0)).toBe('8d6');
+    expect(scaleDiceForUpcast('3d6', '1d6', 1, 2)).toBe('3d6');
+    expect(scaleDiceForUpcast('3d6', '1d6', 2, 2)).toBe('4d6');
+    expect(scaleDiceForUpcast('3d6', '1d6', 3, 2)).toBe('4d6');
+    expect(scaleDiceForUpcast('1d8 + 3', '1d8', 4, 2)).toBe('3d8 + 3');
   });
 
   it('supports Champion Fighter expanded crit threshold (19-20 at Lv3, 18-20 at Lv15)', () => {

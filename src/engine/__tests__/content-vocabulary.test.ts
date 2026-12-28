@@ -32,6 +32,18 @@ describe('formula tokens', () => {
     expect(resolveFormulaVariables('@CANTRIPd8', MODS, 3, undefined, 0, 1)).toBe('1d8');
   });
 
+  it('resolves tiered @cantrip(t1|t2|t3|t4) expressions by character level', () => {
+    expect(resolveFormulaVariables('@cantrip(1d8|1d10|1d12|2d6)', MODS, 2, undefined, 0, 1)).toBe('1d8');
+    expect(resolveFormulaVariables('@cantrip(1d8|1d10|1d12|2d6)', MODS, 3, undefined, 0, 5)).toBe('1d10');
+    expect(resolveFormulaVariables('@cantrip(1d8|1d10|1d12|2d6)', MODS, 4, undefined, 0, 11)).toBe('1d12');
+    expect(resolveFormulaVariables('@cantrip(1d8|1d10|1d12|2d6)', MODS, 6, undefined, 0, 17)).toBe('2d6');
+    expect(resolveFormulaVariables('@cantrip(0|1d6|2d6|3d6)', MODS, 2, undefined, 0, 4)).toBe('0');
+    expect(resolveFormulaVariables('@cantrip(0|1d6|2d6|3d6)', MODS, 3, undefined, 0, 5)).toBe('1d6');
+    expect(resolveFormulaVariables('@cantrip(0|1d6|2d6|3d6)', MODS, 4, undefined, 0, 11)).toBe('2d6');
+    expect(resolveFormulaVariables('@cantrip(0|1d6|2d6|3d6)', MODS, 6, undefined, 0, 17)).toBe('3d6');
+    expect(unknownFormulaTokens('@cantrip(1d8|1d10|1d12|2d6)')).toEqual([]);
+  });
+
   it('does not touch {@roll tags', () => {
     expect(resolveFormulaVariables('{@dice 1d6} @prof', MODS, 2, undefined, 0, 1)).toBe('{@dice 1d6} 2');
   });

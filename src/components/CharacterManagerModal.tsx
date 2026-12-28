@@ -14,6 +14,9 @@ interface CharacterManagerModalProps {
   onDuplicateCharacter: (targetId?: string) => Promise<void>;
   onDeleteCharacter: (id: string) => Promise<void>;
   onImportDdbPdf: (file: File) => Promise<void>;
+  onLoadStarterParty?: (ruleset?: Ruleset) => Promise<void>;
+  starterPartyLoaded?: boolean;
+  starterParty2024Loaded?: boolean;
   /** Reads a picked character JSON file; the store looks up its gear and spells and reports what it could not use. */
   onImportCharacterJsonText: (text: string, fileName: string) => Promise<boolean>;
   onExportMarkdown?: (char: RawCharacterState) => void;
@@ -32,6 +35,9 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
   onDuplicateCharacter,
   onDeleteCharacter,
   onImportDdbPdf,
+  onLoadStarterParty,
+  starterPartyLoaded = false,
+  starterParty2024Loaded,
   onImportCharacterJsonText,
   onExportMarkdown,
   onPushToCampaignRepo,
@@ -40,6 +46,8 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
   const [query, setQuery] = useState('');
   const [rulesetFilter, setRulesetFilter] = useState<'all' | Ruleset>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [loadingStarter, setLoadingStarter] = useState(false);
+  const [starterRuleset, setStarterRuleset] = useState<Ruleset>('2014');
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -100,6 +108,40 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
             >
               Import JSON
             </button>
+            {onLoadStarterParty && (() => {
+              const selectedLoaded = starterRuleset === '2024' ? Boolean(starterParty2024Loaded) : starterPartyLoaded;
+              return (
+                <>
+                  {starterParty2024Loaded !== undefined && (
+                    <select
+                      aria-label="Starter party ruleset"
+                      className="forge-input"
+                      value={starterRuleset}
+                      onChange={(e) => setStarterRuleset(e.target.value as Ruleset)}
+                    >
+                      <option value="2014">2014</option>
+                      <option value="2024">2024</option>
+                    </select>
+                  )}
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={loadingStarter || selectedLoaded}
+                    title={selectedLoaded ? `All 4 SRD ${starterRuleset} starter characters are already loaded` : `Add Bram (Fighter), Talia (Cleric), Wren (Rogue), and Orin (Wizard) for ${starterRuleset}`}
+                    onClick={async () => {
+                      setLoadingStarter(true);
+                      try {
+                        await onLoadStarterParty(starterRuleset);
+                      } finally {
+                        setLoadingStarter(false);
+                      }
+                    }}
+                  >
+                    {selectedLoaded ? 'Starter Party Loaded' : loadingStarter ? 'Loading...' : 'Load Starter Party'}
+                  </button>
+                </>
+              );
+            })()}
             <input
               ref={pdfInputRef}
               type="file"

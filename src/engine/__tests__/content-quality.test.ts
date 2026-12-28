@@ -124,10 +124,12 @@ describe('content contract codes', () => {
     expect(codes(withActivity({}, { damageFormula: '2d6+@mod' }))).not.toContain('unknown-formula-token');
   });
 
-  it('flags damage with no damage type on spells and weapons, but not heals', () => {
+  it('flags damage with no damage type on spells and weapons, but not heals or choice-type spells', () => {
     expect(codes(withActivity({}, { damageType: undefined }))).toContain('damage-no-type');
     expect(codes(withActivity({}, { type: 'heal', damageType: undefined }))).not.toContain('damage-no-type');
     expect(codes(ent({ name: 'Axe', category: 'weapon', weight: 1, activities: [{ id: 'a', name: 'Hit', type: 'attack', actionEconomy: 'action', damageFormula: '1d8' }] }))).toContain('damage-no-type');
+    expect(codes(withActivity({ entries: ['On a hit, the target takes 1d8 damage of a type you choose: Acid, Cold, or Fire.'] }, { damageType: undefined }))).not.toContain('damage-no-type');
+    expect(codes(withActivity({ entries: ['It can be Force damage or the weapon\'s normal damage type.'] }, { damageType: undefined }))).not.toContain('damage-no-type');
   });
 
   it('flags a cantrip whose text scales but whose formula does not', () => {

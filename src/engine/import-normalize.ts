@@ -205,7 +205,7 @@ export type FormulaResult =
   | { kind: 'repaired'; value: string; note: string }
   | { kind: 'invalid'; note: string };
 
-const FORMULA_TERM = '(?:\\d*d\\d+(?:k[hl]\\d+)?|\\d+|@(?:str|dex|con|int|wis|cha|mod|prof|spell_dc|spell_atk|spell|lvl|cantrip(?:d\\d+)?))';
+const FORMULA_TERM = '(?:\\d*d\\d+(?:k[hl]\\d+)?|\\d+|@(?:str|dex|con|int|wis|cha|mod|prof|spell_dc|spell_atk|spell|lvl|cantrip(?:\\([^)|]+\\|[^)|]+\\|[^)|]+\\|[^)|]+\\)|d\\d+)?))';
 const FORMULA_FULL = new RegExp(`^[+-]?${FORMULA_TERM}(?:[+-]${FORMULA_TERM})*$`);
 const FORMULA_LEADING = new RegExp(`^([+-]?${FORMULA_TERM}(?:[+-]${FORMULA_TERM})*)(?=[^\\w@+-]|[a-z]|$)`);
 
@@ -387,6 +387,9 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
       act[key] = res.value;
     }
   }
+  if (typeof raw.upcastStep === 'number' && Number.isFinite(raw.upcastStep) && Math.floor(raw.upcastStep) > 1) {
+    act.upcastStep = Math.floor(raw.upcastStep);
+  }
   for (const key of ['attackAbility', 'saveAbility'] as const) {
     const value = raw[key];
     if (value === undefined || value === null || value === '') continue;
@@ -399,6 +402,15 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
     act.damageType = dmgType;
     // monster actions may name an effect ("restrained"), so only items and spells are checked
     if (checkDamageType && !isKnownDamageType(dmgType)) notes.push(`activity "${name}": damage type "${dmgType.slice(0, 30)}" is not a known damage type`);
+  }
+  if (Array.isArray(raw.damageTypeOptions)) {
+    const options = [...new Set(
+      raw.damageTypeOptions
+        .map((t) => str(t, 60)?.toLowerCase())
+        .filter((t): t is string => typeof t === 'string' && (!checkDamageType || isKnownDamageType(t)))
+    )];
+    if (options.length > 1) act.damageTypeOptions = options;
+    else if (options.length === 1 && !act.damageType) act.damageType = options[0];
   }
   const summon = str(raw.summonTemplateId, MAX_ID_LENGTH);
   if (summon) act.summonTemplateId = summon;

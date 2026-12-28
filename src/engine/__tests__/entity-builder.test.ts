@@ -173,10 +173,24 @@ describe('entityToDraft round trip', () => {
   });
 
   it('spell and item round trips are stable', () => {
-    const spell = build({ ...blankSpellDraft(), name: 'Ash Lance', level: '2', effect: 'attack', damage: '2d8', damageType: 'fire', upcast: '1d8', classes: ['Wizard'], description: 'A lance.' });
+    const spell = build({ ...blankSpellDraft(), name: 'Ash Lance', level: '2', effect: 'attack', damage: '2d8', damageType: 'fire', upcast: '1d8', upcastStep: '2', classes: ['Wizard'], description: 'A lance.' });
+    expect(spell.activities[0]?.upcastStep).toBe(2);
     expect(build(entityToDraft(spell)!)).toEqual(spell);
+    const choiceSpell = build({ ...blankSpellDraft(), name: 'Prismatic Dart', level: '1', effect: 'attack', damage: '3d6', damageTypeOptions: ['acid', 'cold', 'fire'], classes: ['Wizard'], description: 'Choose an element.' });
+    expect(choiceSpell.activities[0]?.damageTypeOptions).toEqual(['acid', 'cold', 'fire']);
+    expect(choiceSpell.activities[0]?.damageType).toBeUndefined();
+    expect(build(entityToDraft(choiceSpell)!)).toEqual(choiceSpell);
     const item = build({ ...blankItemDraft(), name: 'Ember Wand', category: 'gear', rarity: 'uncommon', attunement: true, charges: '7', cost: '500 gp', description: 'Spend a charge.' });
     expect(build(entityToDraft(item)!)).toEqual(item);
+  });
+
+  it('rejects invalid upcastStep values', () => {
+    const zero = draftToEntity({ ...blankSpellDraft(), name: 'Test', level: '2', effect: 'attack', damage: '1d6', upcast: '1d6', upcastStep: '0' });
+    expect(zero.ok).toBe(false);
+    if (!zero.ok) expect(zero.errors.upcastStep).toBeTruthy();
+    const bad = draftToEntity({ ...blankSpellDraft(), name: 'Test', level: '2', effect: 'attack', damage: '1d6', upcast: '1d6', upcastStep: 'two' });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.errors.upcastStep).toBeTruthy();
   });
 
   it('weapon fields are carried and round trip', () => {

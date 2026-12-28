@@ -10,6 +10,7 @@ import {
   isTokenInWater,
 } from '../../engine/environment-rules';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
+import { distance3dFt, resolveMountRules } from '../../engine/tactics';
 import type { CombatantNode, TerrainCell } from '../../types/combat';
 
 interface SelectedTokenBarProps {
@@ -108,14 +109,41 @@ export function SelectedTokenBar({
             {label}
           </span>
         ))}
-        {mountedOn && (
-          <span
-            className="badge"
-            title={`Mounted on ${mountedOn.name}. Mounting or dismounting costs ${dismountFeet} ft (half speed).`}
-          >
-            Mounted: {mountedOn.name}
-          </span>
-        )}
+        {mountedOn && (() => {
+          const mountRules = resolveMountRules(
+            mountedOn.speedFeet ?? 30,
+            selectedToken.mountControl === 'controlled' ? 'controlled' : 'independent'
+          );
+          return (
+            <span
+              className="badge"
+              title={`Mounted on ${mountedOn.name} (${mountRules.control}, speed ${mountRules.effectiveSpeedFt} ft; ${mountRules.actions.join(', ')}; ${mountRules.sharesTurn ? 'shares turn' : 'independent turn'}). Mounting or dismounting costs ${dismountFeet} ft (half speed).`}
+            >
+              Mounted: {mountedOn.name}
+            </span>
+          );
+        })()}
+        {(selectedToken.elevationFeet ?? 0) > 0 && Number.isFinite(selectedToken.x) && Number.isFinite(selectedToken.y) && (() => {
+          let nearest: { name: string; ft: number; eucFt: number } | null = null;
+          for (const other of combatants) {
+            if (other.id === selectedToken.id || other.hidden || !Number.isFinite(other.x) || !Number.isFinite(other.y)) continue;
+            const posA = { x: selectedToken.x as number, y: selectedToken.y as number, elevationFt: selectedToken.elevationFeet ?? 0 };
+            const posB = { x: other.x as number, y: other.y as number, elevationFt: other.elevationFeet ?? 0 };
+            const ft = distance3dFt(posA, posB, 5, 'grid');
+            if (!nearest || ft < nearest.ft) {
+              nearest = { name: other.name, ft, eucFt: distance3dFt(posA, posB, 5, 'euclidean') };
+            }
+          }
+          if (!nearest) return null;
+          return (
+            <span
+              className="badge tabular"
+              title={`3D distance to nearest token (${nearest.name}): ${nearest.ft} ft (5e grid) / ${nearest.eucFt} ft (true diagonal)`}
+            >
+              3D: {nearest.ft} ft → {nearest.name}
+            </span>
+          );
+        })()}
         {onSetTokenMountControl && mountedOn && (
           <button
             type="button"

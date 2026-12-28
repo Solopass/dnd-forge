@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { checkSpellComponent, parseSpellComponents } from '../spell-components';
-import { classifyReactionTrigger, findReactionPrompts } from '../reactions';
-import { bastionFacilityLimit, estimateScrollScribing, estimateTravelHours, getTravelPace } from '../downtime-rules';
+import { checkSpellComponent, getConsumableComponentDeduction, parseSpellComponents } from '../spell-components';
+import { classifyReactionTrigger, findReactionPrompts, matchCombatEventReactions } from '../reactions';
+import { bastionFacilityLimit, estimateScrollScribing, estimateTravelHours, getTravelPace, rollBastionEvent } from '../downtime-rules';
 import { distance3dFt, resolveMountRules } from '../tactics';
 import { dividePartyXp, findConcentrationCleanupEffects, splitCurrency } from '../party-tools';
 import type { ResolvedActivity } from '../../types/character';
@@ -36,6 +36,22 @@ describe('spell-components', () => {
     expect(present.ok).toBe(true);
     expect(present.matchingItemId).toBe('itm-diamond');
     expect(present.warning).toContain('Consumes');
+
+    expect(
+      getConsumableComponentDeduction('V, S, M (a diamond worth 300 gp, which the spell consumes)', [
+        { id: 'itm-diamond', name: 'Diamond (300 gp)', category: 'gear', quantity: 2 },
+      ])
+    ).toEqual({ itemId: 'itm-diamond', itemName: 'Diamond (300 gp)', delta: -1, remainingAfter: 1 });
+    expect(
+      getConsumableComponentDeduction('V, S, M (a diamond worth 300 gp, which the spell consumes)', [
+        { id: 'itm-diamond', name: 'Diamond (300 gp)', category: 'gear', quantity: 0 },
+      ])
+    ).toBeNull();
+    expect(
+      checkSpellComponent('V, S, M (rare chalks and inks infused with precious gems worth 50 gp, which the spell consumes)', [
+        { id: 'itm-boots', name: 'Boots with Fur', category: 'gear', quantity: 1 },
+      ]).ok
+    ).toBe(false);
   });
 });
 
@@ -72,6 +88,20 @@ describe('reactions', () => {
       'hit_by_attack'
     );
     expect(prompts.map((p) => p.activity.name)).toEqual(['Shield']);
+    expect(
+      matchCombatEventReactions(
+        {
+          actionsByEconomy: {
+            action: [],
+            bonus_action: [],
+            reaction: [makeAct('a1', 'Shield', 'reaction'), makeAct('a3', 'Counterspell', 'reaction'), makeAct('a4', 'Custom Parry', 'reaction')],
+            free: [],
+            special: [],
+          },
+        },
+        'spell_cast'
+      ).map((p) => p.activity.name)
+    ).toEqual(['Counterspell']);
   });
 });
 
@@ -85,6 +115,11 @@ describe('downtime-rules', () => {
     expect(bastionFacilityLimit(4)).toBe(0);
     expect(bastionFacilityLimit(5)).toBe(2);
     expect(bastionFacilityLimit(17)).toBe(6);
+    expect(rollBastionEvent(25).name).toBe('All Is Well');
+    expect(rollBastionEvent(52).name).toBe('Attack');
+    expect(rollBastionEvent(100).name).toBe('Treasure');
+    expect(rollBastionEvent(-10).roll).toBe(1);
+    expect(rollBastionEvent(999).roll).toBe(100);
   });
 });
 

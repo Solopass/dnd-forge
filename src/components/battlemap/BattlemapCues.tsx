@@ -1,5 +1,6 @@
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
 import { sizeToGridCells } from '../../engine/dm-tools';
+import { distance3dFt } from '../../engine/tactics';
 import { computePathMovementAndOa, computeRangeAndCover, type GridPoint } from '../../engine/vtt-aoe';
 import type { ResolvedActivity } from '../../types/character';
 import type { CombatEncounterState } from '../../types/combat';
@@ -35,6 +36,29 @@ export function BattlemapRangeCoverBadge({
   const info = computeRangeAndCover(attacker, hovered, encounter, selectedAction);
   const aSpan = sizeToGridCells(attacker.size);
   const tSpan = sizeToGridCells(hovered.size);
+  const aElev = attacker.elevationFeet ?? 0;
+  const hElev = hovered.elevationFeet ?? 0;
+  const hasElevDiff =
+    aElev !== hElev &&
+    Number.isFinite(attacker.x) &&
+    Number.isFinite(attacker.y) &&
+    Number.isFinite(hovered.x) &&
+    Number.isFinite(hovered.y);
+  let elev3dLabel = '';
+  if (hasElevDiff) {
+    const ax0 = attacker.x as number;
+    const ay0 = attacker.y as number;
+    const hx0 = hovered.x as number;
+    const hy0 = hovered.y as number;
+    const dxCells = ax0 + aSpan - 1 < hx0 ? hx0 - (ax0 + aSpan - 1) : hx0 + tSpan - 1 < ax0 ? ax0 - (hx0 + tSpan - 1) : 0;
+    const dyCells = ay0 + aSpan - 1 < hy0 ? hy0 - (ay0 + aSpan - 1) : hy0 + tSpan - 1 < ay0 ? ay0 - (hy0 + tSpan - 1) : 0;
+    elev3dLabel = ` • 3D: ${distance3dFt(
+      { x: 0, y: 0, elevationFt: aElev },
+      { x: dxCells, y: dyCells, elevationFt: hElev },
+      5,
+      'grid'
+    )} ft`;
+  }
   const ax = ((attacker.x ?? 0) + aSpan / 2) * CELL_PX;
   const ay = ((attacker.y ?? 0) + aSpan / 2) * CELL_PX;
   const tx = ((hovered.x ?? 0) + tSpan / 2) * CELL_PX;
@@ -55,7 +79,7 @@ export function BattlemapRangeCoverBadge({
       : info.rangeStatus === 'long_range'
         ? ' [Long Range]'
         : '';
-  const badgeText = `${info.distanceFeet} ft${rangeLabel}${coverLabel}`;
+  const badgeText = `${info.distanceFeet} ft${elev3dLabel}${rangeLabel}${coverLabel}`;
   const lineStroke =
     info.rangeStatus === 'out_of_range' || info.cover === 'total'
       ? 'var(--accent-red-dark)'

@@ -79,3 +79,35 @@ export function bastionFacilityLimit(characterLevel: number): number {
   if (lvl < 17) return 5;
   return 6;
 }
+
+export interface BastionEventResult {
+  roll: number;
+  name: string;
+  summary: string;
+}
+
+export const BASTION_EVENTS_2024: ReadonlyArray<{ min: number; max: number; name: string; summary: string }> = [
+  { min: 1, max: 50, name: 'All Is Well', summary: 'No incident occurs. The Bastion operates normally this turn.' },
+  { min: 51, max: 55, name: 'Attack', summary: 'A hostile force assaults the Bastion. Check Bastion Defenders (d6 losses on defeat).' },
+  { min: 56, max: 58, name: 'Criminal Hireling', summary: 'One hireling commits a crime. Pay 1d6 × 100 gp bribe or lose them.' },
+  { min: 59, max: 63, name: 'Extraordinary Opportunity', summary: 'A rare chance arises; spend 500 gp to gain a benefit or rumor.' },
+  { min: 64, max: 72, name: 'Friendly Visitors', summary: 'Travelers request shelter or aid and pay 1d6 × 100 gp.' },
+  { min: 73, max: 76, name: 'Guest', summary: 'A notable guest arrives with a favor, secret, or temporary boon.' },
+  { min: 77, max: 79, name: 'Lost Hirelings', summary: 'A special facility loses its hirelings until replaced next turn.' },
+  { min: 80, max: 83, name: 'Magical Discovery', summary: 'Hirelings uncover an uncommon potion or spell scroll.' },
+  { min: 84, max: 91, name: 'Refugees', summary: '2d4 refugees seek sanctuary and offer 1d6 × 10 gp or labor.' },
+  { min: 92, max: 98, name: 'Request for Aid', summary: 'A local leader asks for help; lending Defenders earns 1d6 × 100 gp.' },
+  { min: 99, max: 100, name: 'Treasure', summary: 'Roll on the Treasure table or claim a random rolled valuable item.' },
+];
+
+/** Rolls on the 2024 Bastion Turn Event table (d100). Pass `roll` (1..100) for deterministic checks. */
+export function rollBastionEvent(roll?: number): BastionEventResult {
+  const clamped =
+    roll !== undefined && Number.isFinite(roll)
+      ? Math.max(1, Math.min(100, Math.floor(roll)))
+      : Math.floor(Math.random() * 100) + 1;
+  const entry =
+    BASTION_EVENTS_2024.find((e) => clamped >= e.min && clamped <= e.max) ??
+    BASTION_EVENTS_2024[0]!;
+  return { roll: clamped, name: entry.name, summary: entry.summary };
+}

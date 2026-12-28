@@ -69,7 +69,10 @@ export function parseSpellComponents(raw?: string): ParsedSpellComponents {
 function normalizeMaterialWords(text: string): string[] {
   return text
     .toLowerCase()
-    .replace(/\b(?:a|an|the|of|worth|at|least|which|spell|consumes|gp|sp|cp|pp|ep|for|each|and|or)\b/g, ' ')
+    .replace(
+      /\b(?:a|an|the|of|worth|at|least|which|spell|consumes?|gp|sp|cp|pp|ep|for|each|and|or|with|that|from|into|onto|upon|some|such|this|then|them|have|been|will|both|cost|value|total|used|more|than|made|make|over|under|same|only|also|when|where)\b/g,
+      ' '
+    )
     .replace(/[^a-z\s]/g, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 4);
@@ -119,4 +122,18 @@ export function checkSpellComponent(
     ...(parsed.gpValue !== undefined ? { gpValue: parsed.gpValue } : {}),
     warning: `Check inventory: ${detail}${parsed.materialText ? ` (${parsed.materialText})` : ''}.`,
   };
+}
+
+/** Returns a single-unit inventory deduction descriptor when a spell consumes a matched material component. */
+export function getConsumableComponentDeduction(
+  componentsRaw: string | undefined,
+  items: readonly Pick<CompendiumEntity, 'id' | 'name' | 'category' | 'quantity'>[]
+): { itemId: string; itemName: string; delta: -1; remainingAfter: number } | null {
+  const check = checkSpellComponent(componentsRaw, items);
+  if (!check.consumed || !check.matchingItemId) return null;
+  const item = items.find((it) => it.id === check.matchingItemId);
+  if (!item) return null;
+  const qty = Math.max(0, item.quantity ?? 1);
+  if (qty <= 0) return null;
+  return { itemId: item.id, itemName: item.name, delta: -1, remainingAfter: qty - 1 };
 }

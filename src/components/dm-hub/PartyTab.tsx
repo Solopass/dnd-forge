@@ -5,6 +5,7 @@ import { dividePartyXp, splitCurrency } from '../../engine/party-tools';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import type { CampaignRecord, ExternalRepoConfig } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
+import type { SkillKey } from '../../types/core';
 
 interface PartyTabProps {
   campaign: CampaignRecord;
@@ -31,6 +32,11 @@ export function PartyTab({
   const [splitCp, setSplitCp] = useState('0');
   const [splitXp, setSplitXp] = useState('0');
   const [splitCount, setSplitCount] = useState(String(Math.max(1, characterList.length || 4)));
+  const [groupSkill, setGroupSkill] = useState<SkillKey>('stealth');
+  const [groupDc, setGroupDc] = useState('12');
+  const [groupResults, setGroupResults] = useState<
+    Array<{ id: string; name: string; d20: number; mod: number; total: number }>
+  >([]);
 
   const partySize = Math.max(1, Number.parseInt(splitCount, 10) || characterList.length || 4);
   const coinShare = splitCurrency(
@@ -42,6 +48,28 @@ export function PartyTab({
     partySize
   );
   const xpShare = dividePartyXp(Number.parseInt(splitXp, 10) || 0, partySize);
+
+  const GROUP_SKILLS: ReadonlyArray<{ key: SkillKey; label: string }> = [
+    { key: 'stealth', label: 'Stealth' },
+    { key: 'perception', label: 'Perception' },
+    { key: 'athletics', label: 'Athletics' },
+    { key: 'acrobatics', label: 'Acrobatics' },
+    { key: 'insight', label: 'Insight' },
+    { key: 'investigation', label: 'Investigation' },
+    { key: 'persuasion', label: 'Persuasion' },
+    { key: 'survival', label: 'Survival' },
+  ];
+
+  const rollGroupCheck = () => {
+    const rows = characterList.map((ch) => {
+      const sheet = computeCharacterSheet(ch);
+      const mod = sheet.skills[groupSkill]?.final ?? 0;
+      const d20 = Math.floor(Math.random() * 20) + 1;
+      const total = d20 + mod;
+      return { id: ch.id, name: ch.name, d20, mod, total };
+    });
+    setGroupResults(rows);
+  };
 
   return (
     <div className="forge-stack">
@@ -156,6 +184,68 @@ export function PartyTab({
           </span>
         </div>
       </details>
+
+      {characterList.length > 0 && (
+        <details className="card forge-stack">
+          <summary className="forge-section-label mb-0">
+            GROUP SKILL CHECK
+          </summary>
+          <div className="forge-row wrap gap-2">
+            <select
+              aria-label="Group check skill"
+              className="forge-input dm-hub__input-9"
+              value={groupSkill}
+              onChange={(e) => {
+                setGroupSkill(e.target.value as SkillKey);
+                setGroupResults([]);
+              }}
+            >
+              {GROUP_SKILLS.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            <label className="forge-row gap-2 text-sm">
+              <span className="forge-muted">DC:</span>
+              <input
+                aria-label="Group check DC"
+                type="number"
+                min={1}
+                className="forge-input tabular dm-hub__input-3"
+                value={groupDc}
+                onChange={(e) => setGroupDc(e.target.value)}
+              />
+            </label>
+            <button type="button" className="btn btn-primary" onClick={rollGroupCheck}>
+              Roll Group Check
+            </button>
+          </div>
+          {groupResults.length > 0 && (() => {
+            const currentDc = Math.max(1, Number.parseInt(groupDc, 10) || 10);
+            const evaluated = groupResults.map((r) => ({ ...r, passed: r.total >= currentDc }));
+            const passCount = evaluated.filter((r) => r.passed).length;
+            const groupPassed = passCount >= Math.ceil(evaluated.length / 2);
+            return (
+              <div className="forge-stack gap-1 text-sm">
+                <div>
+                  <strong>{groupPassed ? 'Group Succeeds' : 'Group Fails'}</strong>{' '}
+                  <span className="forge-muted">
+                    ({passCount}/{evaluated.length} met DC {currentDc})
+                  </span>
+                </div>
+                <div className="forge-row wrap gap-2">
+                  {evaluated.map((r) => (
+                    <span key={r.id} className={`badge tabular ${r.passed ? '' : 'badge--danger'}`}>
+                      {r.name}: {r.total} ({r.d20}{r.mod >= 0 ? `+${r.mod}` : r.mod}) {r.passed ? 'PASS' : 'FAIL'}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+        </details>
+      )}
 
       {onPromptPartyRoll && (
         <div className="card forge-stack">

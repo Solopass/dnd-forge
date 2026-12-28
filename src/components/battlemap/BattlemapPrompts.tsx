@@ -9,6 +9,7 @@ import {
   isTokenInWater,
 } from '../../engine/environment-rules';
 import { collectPathOaTriggers, hasSentinelTrait, type OpportunityAttackTrigger } from '../../engine/opportunity-attack';
+import type { CombatReactionEvent, ReactionPrompt } from '../../engine/reactions';
 import { computeMoveCostFeet } from '../../engine/vtt-aoe';
 import type { CombatEncounterState } from '../../types/combat';
 
@@ -48,6 +49,13 @@ interface BattlemapPromptsProps {
   setOaPrompt: (next: OaPromptState | null | ((prev: OaPromptState | null) => OaPromptState | null)) => void;
   pendingSentinelPrompt?: SentinelPromptState | null;
   onClearSentinelPrompt?: (attackerId?: string) => void;
+  pendingReactionPrompt?: {
+    combatantId: string;
+    combatantName: string;
+    event: CombatReactionEvent;
+    prompts: ReactionPrompt[];
+  } | null;
+  onClearReactionPrompt?: () => void;
   pendingRepeatSavePrompts?: RepeatSavePromptState[];
   onResolveRepeatSavePrompt?: (promptId: string, outcome?: 'roll' | 'pass' | 'fail') => void;
   onClearRepeatSavePrompt?: (promptId?: string) => void;
@@ -72,6 +80,8 @@ export function BattlemapPrompts({
   setOaPrompt,
   pendingSentinelPrompt,
   onClearSentinelPrompt,
+  pendingReactionPrompt,
+  onClearReactionPrompt,
   pendingRepeatSavePrompts = [],
   onResolveRepeatSavePrompt,
   onClearRepeatSavePrompt,
@@ -86,6 +96,43 @@ export function BattlemapPrompts({
 }: BattlemapPromptsProps) {
   return (
     <>
+      {pendingReactionPrompt && pendingReactionPrompt.prompts.length > 0 && (() => {
+        const actor = encounter.combatants.find((c) => c.id === pendingReactionPrompt.combatantId);
+        const reactionSpent = Boolean(actor?.turnEconomyUsed?.reaction);
+        const eventLabel = pendingReactionPrompt.event.replace(/_/g, ' ');
+        return (
+          <div className="subpanel forge-row-between wrap gap-2" role="alert">
+            <span className="text-sm">
+              Reaction Trigger ({eventLabel}): <strong>{pendingReactionPrompt.combatantName}</strong>{' '}
+              {pendingReactionPrompt.prompts.map((p) => p.activity.name).join(', ')}
+            </span>
+            <div className="forge-row gap-2 wrap">
+              {onToggleCombatantEconomy && pendingReactionPrompt.prompts.map((p) => (
+                <button
+                  key={p.activity.id}
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={reactionSpent}
+                  title={reactionSpent ? `${pendingReactionPrompt.combatantName}'s reaction is already spent` : p.hint}
+                  onClick={() => {
+                    if (!reactionSpent) {
+                      onToggleCombatantEconomy(pendingReactionPrompt.combatantId, 'reaction');
+                      onClearReactionPrompt?.();
+                    }
+                  }}
+                >
+                  Use {p.activity.name}
+                </button>
+              ))}
+              {onClearReactionPrompt && (
+                <button type="button" className="btn btn-sm" onClick={onClearReactionPrompt}>
+                  Dismiss
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })()}
       {oaPrompt && oaPrompt.triggers.length > 0 && (
         <div className="subpanel forge-row-between wrap gap-2" role="alert">
           <span className="badge">

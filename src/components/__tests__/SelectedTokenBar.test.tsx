@@ -160,4 +160,59 @@ describe('SelectedTokenBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Surface / Gasp' }));
     expect(onClearTokenBreath).toHaveBeenCalledWith('pc-1');
   });
+
+  it('computes 3D distance badge to nearest visible token and skips hidden or NaN tokens', () => {
+    const flyer = makeNode({ id: 'flyer', name: 'Aarakocra', x: 0, y: 0, elevationFeet: 20 });
+    const hiddenClose = makeNode({ id: 'gob-h', name: 'Hidden Goblin', kind: 'monster', hidden: true, x: 1, y: 0, elevationFeet: 0 });
+    const badCoord = makeNode({ id: 'bad', name: 'Bad Token', kind: 'monster', x: Number.NaN, y: 0, elevationFeet: 0 });
+    const visibleFoe = makeNode({ id: 'orc', name: 'Orc', kind: 'monster', x: 3, y: 0, elevationFeet: 0 });
+
+    render(
+      <SelectedTokenBar
+        selectedToken={flyer}
+        combatants={[flyer, hiddenClose, badCoord, visibleFoe]}
+        tokenLightSelect={null}
+        tokenDarkvisionField={null}
+      />
+    );
+
+    const badge = screen.getByText('3D: 20 ft → Orc');
+    expect(badge.getAttribute('title')).toContain('5e grid');
+    expect(badge.getAttribute('title')).toContain('25 ft (true diagonal)');
+    expect(screen.queryByText(/Hidden Goblin/)).toBeNull();
+    expect(screen.queryByText(/NaN/)).toBeNull();
+  });
+
+  it('aligns Mounted badge tooltip with Independent default when mountControl is undefined', () => {
+    const mount = makeNode({ id: 'mount-1', name: 'Warhorse', kind: 'monster', speedFeet: 60 });
+    const rider = makeNode({ mountedOnId: 'mount-1' });
+
+    const { rerender } = render(
+      <SelectedTokenBar
+        selectedToken={rider}
+        combatants={[rider, mount]}
+        onSetTokenMountControl={vi.fn()}
+        tokenLightSelect={null}
+        tokenDarkvisionField={null}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'Independent' })).toBeTruthy();
+    const badge = screen.getByText('Mounted: Warhorse');
+    expect(badge.getAttribute('title')).toContain('(independent, speed 60 ft');
+    expect(badge.getAttribute('title')).toContain('independent turn');
+
+    rerender(
+      <SelectedTokenBar
+        selectedToken={makeNode({ mountedOnId: 'mount-1', mountControl: 'controlled' })}
+        combatants={[rider, mount]}
+        onSetTokenMountControl={vi.fn()}
+        tokenLightSelect={null}
+        tokenDarkvisionField={null}
+      />
+    );
+    expect(badge.getAttribute('title')).toContain('(controlled, speed 60 ft');
+    expect(badge.getAttribute('title')).toContain('Dash, Disengage, Dodge');
+    expect(badge.getAttribute('title')).toContain('shares turn');
+  });
 });

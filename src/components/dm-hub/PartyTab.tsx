@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CampaignPacksPanel, type CampaignPacksApi } from '../CampaignPacksPanel';
 import { buildCampaignPackTemplate, parseRepoSlug } from '../../engine/campaign-repo-sync';
+import { dividePartyXp, splitCurrency } from '../../engine/party-tools';
 import { computeCharacterSheet } from '../../engine/rules-math';
 import type { CampaignRecord, ExternalRepoConfig } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
@@ -25,6 +26,22 @@ export function PartyTab({
   onPushCampaignRepo,
 }: PartyTabProps) {
   const [promptDc, setPromptDc] = useState('12');
+  const [splitGp, setSplitGp] = useState('0');
+  const [splitSp, setSplitSp] = useState('0');
+  const [splitCp, setSplitCp] = useState('0');
+  const [splitXp, setSplitXp] = useState('0');
+  const [splitCount, setSplitCount] = useState(String(Math.max(1, characterList.length || 4)));
+
+  const partySize = Math.max(1, Number.parseInt(splitCount, 10) || characterList.length || 4);
+  const coinShare = splitCurrency(
+    {
+      gp: Number.parseInt(splitGp, 10) || 0,
+      sp: Number.parseInt(splitSp, 10) || 0,
+      cp: Number.parseInt(splitCp, 10) || 0,
+    },
+    partySize
+  );
+  const xpShare = dividePartyXp(Number.parseInt(splitXp, 10) || 0, partySize);
 
   return (
     <div className="forge-stack">
@@ -90,6 +107,55 @@ export function PartyTab({
           </div>
         )}
       </div>
+
+      <details className="card forge-stack">
+        <summary className="forge-section-label mb-0">
+          COIN SPLIT &amp; XP DIVIDER
+        </summary>
+        <div className="forge-row wrap gap-2">
+          <label className="forge-row gap-2 text-sm">
+            <span className="forge-muted">Party:</span>
+            <input
+              aria-label="Split party size"
+              type="number"
+              min={1}
+              className="forge-input tabular dm-hub__input-3"
+              value={splitCount}
+              onChange={(e) => setSplitCount(e.target.value)}
+            />
+          </label>
+          <label className="forge-row gap-2 text-sm">
+            <span className="forge-muted">gp:</span>
+            <input aria-label="Split gold" type="number" min={0} className="forge-input tabular dm-hub__input-3" value={splitGp} onChange={(e) => setSplitGp(e.target.value)} />
+          </label>
+          <label className="forge-row gap-2 text-sm">
+            <span className="forge-muted">sp:</span>
+            <input aria-label="Split silver" type="number" min={0} className="forge-input tabular dm-hub__input-3" value={splitSp} onChange={(e) => setSplitSp(e.target.value)} />
+          </label>
+          <label className="forge-row gap-2 text-sm">
+            <span className="forge-muted">cp:</span>
+            <input aria-label="Split copper" type="number" min={0} className="forge-input tabular dm-hub__input-3" value={splitCp} onChange={(e) => setSplitCp(e.target.value)} />
+          </label>
+          <span className="text-sm tabular">
+            Each:{' '}
+            <strong>
+              {coinShare.perMember.pp > 0 ? `${coinShare.perMember.pp} pp ` : ''}
+              {coinShare.perMember.gp} gp, {coinShare.perMember.sp} sp, {coinShare.perMember.cp} cp
+            </strong>
+            {coinShare.remainderCp > 0 ? ` (${coinShare.remainderCp} cp leftover)` : ''}
+          </span>
+        </div>
+        <div className="forge-row wrap gap-2">
+          <label className="forge-row gap-2 text-sm">
+            <span className="forge-muted">Total XP:</span>
+            <input aria-label="Total encounter XP" type="number" min={0} className="forge-input tabular dm-hub__input-3" value={splitXp} onChange={(e) => setSplitXp(e.target.value)} />
+          </label>
+          <span className="text-sm tabular">
+            Each: <strong>{xpShare.perMemberXp} XP</strong>
+            {xpShare.remainderXp > 0 ? ` (${xpShare.remainderXp} XP leftover)` : ''}
+          </span>
+        </div>
+      </details>
 
       {onPromptPartyRoll && (
         <div className="card forge-stack">

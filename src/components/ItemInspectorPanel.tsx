@@ -6,6 +6,7 @@ import type { FieldChange } from '../engine/content-fixes';
 import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { canHaveMagicBonus, clampMagicBonus, displayItemName } from '../engine/magic-variants';
+import { checkSpellComponent } from '../engine/spell-components';
 import { EntityImage } from './EntityImage';
 import { DamageTypeSelect } from './sheet/DamageTypeSelect';
 import { useSheetRefresh } from './SheetRefreshContext';
@@ -359,11 +360,19 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
               <span className="forge-muted">Range:</span> <strong>{item.range}</strong>
             </div>
           )}
-          {item.components && (
-            <div>
-              <span className="forge-muted">Components:</span> <strong>{item.components}</strong>
-            </div>
-          )}
+          {item.components && (() => {
+            const compCheck = isSpell ? checkSpellComponent(item.components, sheetItems ?? [item]) : null;
+            return (
+              <div>
+                <span className="forge-muted">Components:</span> <strong>{item.components}</strong>
+                {compCheck?.warning && (
+                  <div className="forge-muted text-sm" role="status">
+                    {compCheck.warning}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           {item.duration && (
             <div>
               <span className="forge-muted">Duration:</span> <strong>{item.duration}</strong>

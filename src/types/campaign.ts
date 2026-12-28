@@ -52,6 +52,8 @@ export interface DowntimeProject {
   ownerName: string;
   title: string;
   kind: 'craft' | 'scribe' | 'train' | 'bastion';
+  /** Optional 2024 Bastion order when `kind === 'bastion'`. */
+  bastionOrder?: 'craft' | 'empower' | 'harvest' | 'maintain' | 'recruit' | 'research' | 'trade';
   daysDone: number;
   daysTotal: number;
   notes?: string;

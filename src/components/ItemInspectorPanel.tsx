@@ -366,8 +366,17 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
               <div>
                 <span className="forge-muted">Components:</span> <strong>{item.components}</strong>
                 {compCheck?.warning && (
-                  <div className="forge-muted text-sm" role="status">
-                    {compCheck.warning}
+                  <div className="forge-row gap-2 wrap forge-muted text-sm" role="status">
+                    <span>{compCheck.warning}</span>
+                    {compCheck.consumed && compCheck.matchingItemId && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onUpdateQuantity(compCheck.matchingItemId!, -1)}
+                      >
+                        Consume 1
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

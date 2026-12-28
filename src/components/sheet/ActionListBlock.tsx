@@ -1,4 +1,5 @@
 import type { ResolvedActivity, ResolvedCharacterSheet } from '../../types/character';
+import { findReactionPrompts } from '../../engine/reactions';
 import { ActivityRow, ECONOMY_SECTIONS, type ActionListState } from './action-list';
 
 export interface ActionListBlockProps {
@@ -62,6 +63,17 @@ ECONOMY_SECTIONS.map(({ key, label }) => {
           {label.toUpperCase()} ({items.length})
         </div>
       </div>
+      {key === 'reaction' && items.length > 0 && (() => {
+        const prompts = findReactionPrompts({
+          actionsByEconomy: { ...sheet.actionsByEconomy, reaction: items },
+        }).filter((p) => p.trigger !== 'custom');
+        if (prompts.length === 0) return null;
+        return (
+          <div className="action-economy__div muted-label">
+            Triggers: {prompts.map((p) => `${p.activity.name} — ${p.hint}`).join(' • ')}
+          </div>
+        );
+      })()}
       {items.length === 0 ? (
         <div className="action-economy__div">No matching actions.</div>
       ) : (

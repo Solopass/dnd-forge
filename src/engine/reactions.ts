@@ -51,3 +51,31 @@ export function findReactionPrompts(
   }
   return prompts;
 }
+
+export type CombatReactionEvent =
+  | 'attack_hit'
+  | 'damage_taken'
+  | 'elemental_damage'
+  | 'spell_cast'
+  | 'leaves_reach'
+  | 'falling'
+  | 'failed_check_or_save';
+
+const EVENT_TO_TRIGGERS: Record<CombatReactionEvent, readonly ReactionTrigger[]> = {
+  attack_hit: ['hit_by_attack'],
+  damage_taken: ['takes_damage'],
+  elemental_damage: ['takes_elemental_damage', 'takes_damage'],
+  spell_cast: ['creature_casts_spell'],
+  leaves_reach: ['creature_leaves_reach'],
+  falling: ['falling'],
+  failed_check_or_save: ['failed_check_or_save'],
+};
+
+/** Evaluates which reactions on a sheet can respond to a live combat event (omits generic custom reactions). */
+export function matchCombatEventReactions(
+  sheet: Pick<ResolvedCharacterSheet, 'actionsByEconomy'>,
+  event: CombatReactionEvent
+): ReactionPrompt[] {
+  const allowed = new Set(EVENT_TO_TRIGGERS[event]);
+  return findReactionPrompts(sheet).filter((p) => allowed.has(p.trigger));
+}

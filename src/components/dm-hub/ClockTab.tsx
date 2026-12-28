@@ -1,5 +1,11 @@
 import { useState } from 'react';
 import { formatWorldClock } from '../../engine/dm-tools';
+import {
+  BASTION_ORDERS,
+  rollBastionEvent,
+  type BastionEventResult,
+  type BastionOrder,
+} from '../../engine/downtime-rules';
 import type { CampaignRecord, DowntimeProject } from '../../types/campaign';
 
 interface ClockTabProps {
@@ -28,7 +34,9 @@ export function ClockTab({
   const [dtOwner, setDtOwner] = useState('');
   const [dtTitle, setDtTitle] = useState('');
   const [dtKind, setDtKind] = useState<DowntimeProject['kind']>('craft');
+  const [dtBastionOrder, setDtBastionOrder] = useState<BastionOrder>('craft');
   const [dtDays, setDtDays] = useState('5');
+  const [lastBastionEvent, setLastBastionEvent] = useState<BastionEventResult | null>(null);
 
   return (
     <div className="forge-stack">
@@ -114,16 +122,36 @@ export function ClockTab({
       <div className="card forge-stack">
         <div className="forge-row-between wrap">
           <div className="forge-section-label">DOWNTIME, CRAFTING &amp; BASTIONS</div>
-          {onAdvanceDowntime && (
+          <div className="forge-row wrap gap-2">
             <button
               type="button"
-              className="btn btn-primary"
-              onClick={() => onAdvanceDowntime(1)}
+              className="btn"
+              onClick={() => setLastBastionEvent(rollBastionEvent())}
             >
-              +1 Day Progress
+              Roll Bastion Event (d100)
             </button>
-          )}
+            {onAdvanceDowntime && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onAdvanceDowntime(1)}
+              >
+                +1 Day Progress
+              </button>
+            )}
+          </div>
         </div>
+        {lastBastionEvent && (
+          <div className="subpanel forge-row-between wrap gap-2 text-sm" role="status">
+            <span>
+              <strong className="tabular">d100: {lastBastionEvent.roll}</strong> —{' '}
+              <strong>{lastBastionEvent.name}</strong>: {lastBastionEvent.summary}
+            </span>
+            <button type="button" className="btn btn-sm" onClick={() => setLastBastionEvent(null)}>
+              Clear
+            </button>
+          </div>
+        )}
 
         {onUpsertDowntime && (
           <div className="forge-row wrap">
@@ -147,13 +175,31 @@ export function ClockTab({
               aria-label="Downtime project kind"
               className="forge-input dm-hub__input-9"
               value={dtKind}
-              onChange={(e) => setDtKind(e.target.value as DowntimeProject['kind'])}
+              onChange={(e) => {
+                const next = e.target.value as DowntimeProject['kind'];
+                setDtKind(next);
+                if (next === 'bastion') setDtDays('7');
+              }}
             >
               <option value="craft">Craft</option>
               <option value="scribe">Scribe</option>
               <option value="train">Train</option>
               <option value="bastion">Bastion</option>
             </select>
+            {dtKind === 'bastion' && (
+              <select
+                aria-label="2024 Bastion order"
+                className="forge-input dm-hub__input-9"
+                value={dtBastionOrder}
+                onChange={(e) => setDtBastionOrder(e.target.value as BastionOrder)}
+              >
+                {BASTION_ORDERS.map((order) => (
+                  <option key={order} value={order}>
+                    {order.charAt(0).toUpperCase() + order.slice(1)}
+                  </option>
+                ))}
+              </select>
+            )}
             <input
               aria-label="Downtime total days"
               type="number"
@@ -172,8 +218,9 @@ export function ClockTab({
                   ownerName: dtOwner.trim() || activeCharacterName,
                   title: dtTitle.trim(),
                   kind: dtKind,
+                  ...(dtKind === 'bastion' ? { bastionOrder: dtBastionOrder } : {}),
                   daysDone: 0,
-                  daysTotal: Math.max(1, Number.parseInt(dtDays, 10) || 5),
+                  daysTotal: Math.max(1, Number.parseInt(dtDays, 10) || (dtKind === 'bastion' ? 7 : 5)),
                 });
                 setDtTitle('');
               }}
@@ -198,6 +245,9 @@ export function ClockTab({
                     <div className="dm-hub__div-2">
                       {proj.title}{' '}
                       <span className="badge">{proj.kind.toUpperCase()}</span>{' '}
+                      {proj.bastionOrder && (
+                        <span className="badge">{proj.bastionOrder.toUpperCase()}</span>
+                      )}{' '}
                       {complete && (
                         <span className="badge dm-hub__badge">
                           COMPLETE

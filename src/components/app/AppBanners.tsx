@@ -1,5 +1,7 @@
 import { spellDcBreakdowns, spellDcLabel } from '../../engine/spell-dc-label';
 import { activeSpellEffectNotes } from '../../engine/spell-effects';
+import { concentrationOf } from '../../engine/combat-machine';
+import { findConcentrationCleanupEffects } from '../../engine/party-tools';
 import { breakdownText } from '../../engine/stat-breakdown';
 import { BreakdownTrigger } from '../sheet/StatBreakdown';
 import { ShieldIcon } from '../Icons';
@@ -231,6 +233,23 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             </span>
             <span>
               Roll Constitution saving throw vs <strong className="tabular">DC {store.pendingConcDc}</strong>
+              {(() => {
+                const conc = concentrationOf(store.encounter, store.rawChar.id, store.rawChar.conditions);
+                if (!conc?.spellName) return null;
+                const ownEffects = store.encounter.activeEffects
+                  .filter((e) => e.sourceCombatantId === store.rawChar.id && e.isConcentration)
+                  .map((e) => ({ id: e.id, label: e.name, sourceSpell: e.name }));
+                const spellNames = [...new Set(ownEffects.map((e) => e.label))];
+                const cleanup = spellNames.flatMap((name) => findConcentrationCleanupEffects(name, ownEffects));
+                const effectNames = [...new Set(cleanup.map((e) => e.label))];
+                const label = effectNames.length > 0 ? effectNames.join(', ') : conc.spellName;
+                const targetSummary = conc.targetNames.length > 0 ? ` on ${conc.targetNames.join(', ')}` : '';
+                return (
+                  <span className="muted-label">
+                    {' '}• Dropping clears <strong>{label}</strong>{targetSummary}
+                  </span>
+                );
+              })()}
             </span>
           </div>
           <div className="forge-row gap-2">

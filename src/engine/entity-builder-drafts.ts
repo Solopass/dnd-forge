@@ -262,8 +262,11 @@ export interface SpellDraft {
   saveAbility: AbilityKey;
   damage: string;
   damageType: string;
+  /** Optional selectable damage types at cast time (e.g. ["acid", "cold", "fire"]). */
+  damageTypeOptions?: string[];
   /** Extra dice per slot level above the spell's level ("1d6"). */
   upcast: string;
+  upcastStep?: string;
   description: string;
   imageUrl: string;
   rider: RiderDraft;

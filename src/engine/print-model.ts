@@ -200,12 +200,15 @@ export function buildSpellCards(spells: CompendiumEntity[]): PrintCard[] {
     if (s.components) stats.push({ label: 'Components', value: s.components });
     if (s.duration) stats.push({ label: 'Duration', value: `${s.concentration ? 'Concentration, ' : ''}${s.duration}` });
     if (act) {
-      const dmg = damageText(act);
+      const dmgBase = damageText(act);
+      const dmg = dmgBase && !act.damageType && act.damageTypeOptions?.length ? `${dmgBase} (${act.damageTypeOptions.join('/')})` : dmgBase;
       if (dmg) stats.push({ label: act.type === 'heal' ? 'Healing' : 'Damage', value: dmg });
       if (act.saveAbility) stats.push({ label: 'Save', value: act.saveAbility.toUpperCase() });
     }
-    const upcast = s.activities.find((a) => a.upcastDicePerLevel)?.upcastDicePerLevel;
-    const body = [entryText(s), upcast ? `At higher levels: +${upcast} per slot level.` : ''].filter(Boolean).join('\n\n');
+    const upcastAct = s.activities.find((a) => a.upcastDicePerLevel);
+    const upcast = upcastAct?.upcastDicePerLevel;
+    const upcastUnit = upcastAct?.upcastStep && upcastAct.upcastStep > 1 ? `${upcastAct.upcastStep} slot levels` : 'slot level';
+    const body = [entryText(s), upcast ? `At higher levels: +${upcast} per ${upcastUnit}.` : ''].filter(Boolean).join('\n\n');
     const tags = [s.ritual ? 'Ritual' : '', s.concentration ? 'Concentration' : ''].filter(Boolean).join(', ');
     return seedToCards({
       id: s.id,

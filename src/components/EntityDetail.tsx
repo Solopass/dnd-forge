@@ -56,9 +56,11 @@ export function EntityPreview({ entity }: { entity: CompendiumEntity }) {
               <span className="forge-muted tabular text-sm">
                 {a.attackBonusFormula ? `${a.attackBonusFormula} to hit` : ''}
                 {a.saveDcFormula ? `${a.saveAbility?.toUpperCase()} save, DC ${a.saveDcFormula}` : ''}
-                {a.damageFormula ? ` • ${a.damageFormula}${a.damageType ? ` ${a.damageType}` : ''}` : ''}
+                {a.damageFormula
+                  ? ` • ${a.damageFormula}${a.damageType ? ` ${a.damageType}` : a.damageTypeOptions?.length ? ` (${a.damageTypeOptions.join('/')})` : ''}`
+                  : ''}
                 {a.hitSave ? ` • ${hitSaveText(a.hitSave)}` : ''}
-                {a.upcastDicePerLevel ? ` • +${a.upcastDicePerLevel} per slot level` : ''}
+                {a.upcastDicePerLevel ? ` • +${a.upcastDicePerLevel} per ${a.upcastStep && a.upcastStep > 1 ? `${a.upcastStep} slot levels` : 'slot level'}` : ''}
               </span>
             </div>
           ))}

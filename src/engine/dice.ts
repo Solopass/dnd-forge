@@ -50,9 +50,12 @@ export function doubleDiceForCrit(
 export function scaleDiceForUpcast(
   baseFormula: string,
   perLevelDice: string | undefined,
-  extraLevels: number
+  extraLevels: number,
+  step = 1
 ): string {
-  if (!perLevelDice || extraLevels <= 0) return baseFormula;
+  const safeStep = Number.isFinite(step) && step >= 1 ? Math.floor(step) : 1;
+  const tiers = Math.floor(extraLevels / safeStep);
+  if (!perLevelDice || tiers <= 0) return baseFormula;
 
   const extraDiceBySides = new Map<number, number>();
   let extraFlat = 0;
@@ -70,9 +73,9 @@ export function scaleDiceForUpcast(
       const absCount = countRaw?.replace(/^[+-]/, '') ?? '';
       const count = absCount === '' ? 1 : Number.parseInt(absCount, 10);
       const sides = Number.parseInt(sidesRaw, 10);
-      extraDiceBySides.set(sides, (extraDiceBySides.get(sides) ?? 0) + sign * count * extraLevels);
+      extraDiceBySides.set(sides, (extraDiceBySides.get(sides) ?? 0) + sign * count * tiers);
     } else if (flatRaw !== undefined) {
-      extraFlat += Number.parseInt(flatRaw, 10) * extraLevels;
+      extraFlat += Number.parseInt(flatRaw, 10) * tiers;
     }
   }
 

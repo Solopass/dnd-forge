@@ -92,9 +92,11 @@ function buildSpellActivity(rec: Record<string, unknown>, entries: string[], slu
   const formula = (heals ? (diceMatch?.[1] ?? dmgMatch?.[1]) : (dmgMatch?.[1] ?? undefined))?.trim();
   const save = Array.isArray(rec.savingThrow) ? ABILITY_BY_NAME[String(rec.savingThrow[0]).toLowerCase()] : undefined;
   const isAttack = Array.isArray(rec.spellAttack) && rec.spellAttack.length > 0;
-  const scale = (typeof rec.entriesHigherLevel === 'object' ? JSON.stringify(rec.entriesHigherLevel) : '').match(/\{@scale(?:damage|dice)\s+[^|}]+\|[^|}]*\|([^}|]+)/i);
+  const higherText = typeof rec.entriesHigherLevel === 'object' ? JSON.stringify(rec.entriesHigherLevel) : '';
+  const scale = higherText.match(/\{@scale(?:damage|dice)\s+[^|}]+\|[^|}]*\|([^}|]+)/i);
   const type: Activity['type'] = heals ? 'heal' : save ? 'save' : isAttack ? 'attack' : 'utility';
   const damageType = typeof rec.damageInflict === 'object' && Array.isArray(rec.damageInflict) ? String(rec.damageInflict[0]) : undefined;
+  const scaleStep = /\bfor every (?:two|2) slot levels?\b/i.test(higherText) ? 2 : undefined;
   return {
     id: `act-${slug}`,
     name: String(rec.name),
@@ -104,7 +106,7 @@ function buildSpellActivity(rec: Record<string, unknown>, entries: string[], slu
     ...(isAttack ? { attackBonusFormula: '@prof+@spell' } : {}),
     ...(formula ? { damageFormula: formula } : {}),
     ...(damageType ? { damageType } : {}),
-    ...(scale?.[1] ? { upcastDicePerLevel: scale[1].trim() } : {}),
+    ...(scale?.[1] ? { upcastDicePerLevel: scale[1].trim(), ...(scaleStep ? { upcastStep: scaleStep } : {}) } : {}),
     ...(level > 0 ? { resourceCost: { poolId: `spell_slot_${level}`, amount: 1 } } : {}),
     description: entries[0] ?? String(rec.name),
   };

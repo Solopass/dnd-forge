@@ -35,4 +35,47 @@ describe('Character JSON import (audit C5)', () => {
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => expect(onImportCharacterJsonText).toHaveBeenCalledWith('{oops', 'bad.json'));
   });
+
+  it('calls onLoadStarterParty when clicking Load Starter Party and disables once loaded', async () => {
+    const onLoadStarterParty = vi.fn(async () => {});
+    const view = render(
+      <CharacterManagerModal
+        isOpen
+        onClose={() => {}}
+        characters={[SEED_CHARACTER]}
+        activeCharacterId={SEED_CHARACTER.id}
+        onSelectCharacter={() => {}}
+        onOpenNewCharacter={() => {}}
+        onOpenBuilderForActive={() => {}}
+        onDuplicateCharacter={async () => {}}
+        onDeleteCharacter={async () => {}}
+        onImportDdbPdf={async () => {}}
+        onLoadStarterParty={onLoadStarterParty}
+        onImportCharacterJsonText={async () => true}
+      />
+    );
+    const btn = view.getByRole('button', { name: 'Load Starter Party' });
+    fireEvent.click(btn);
+    await waitFor(() => expect(onLoadStarterParty).toHaveBeenCalledTimes(1));
+
+    view.rerender(
+      <CharacterManagerModal
+        isOpen
+        onClose={() => {}}
+        characters={[SEED_CHARACTER]}
+        activeCharacterId={SEED_CHARACTER.id}
+        onSelectCharacter={() => {}}
+        onOpenNewCharacter={() => {}}
+        onOpenBuilderForActive={() => {}}
+        onDuplicateCharacter={async () => {}}
+        onDeleteCharacter={async () => {}}
+        onImportDdbPdf={async () => {}}
+        onLoadStarterParty={onLoadStarterParty}
+        starterPartyLoaded
+        onImportCharacterJsonText={async () => true}
+      />
+    );
+    const loadedBtn = view.getByRole('button', { name: 'Starter Party Loaded' });
+    expect((loadedBtn as HTMLButtonElement).disabled).toBe(true);
+  });
 });

@@ -20,16 +20,15 @@ const CODES = ['unknown-modifier-target', 'unknown-formula-token', 'damage-no-ty
 const ALLOWED: ReadonlyArray<{ ids: string[]; code: string; reason: string }> = [
   {
     code: 'cantrip-no-scaling',
-    ids: ['srd14-spl-eldritch-blast', 'srd24-spl-eldritch-blast', 'srd24-spl-shillelagh', 'srd24-spl-true-strike'],
-    reason: 'Eldritch Blast adds beams (not dice); Shillelagh changes the weapon die; True Strike adds a separate extra-damage die.',
+    ids: ['srd14-spl-eldritch-blast', 'srd24-spl-eldritch-blast'],
+    reason: 'Eldritch Blast adds beams (not dice).',
   },
   {
     code: 'damage-no-type',
     ids: [
       'srd14-spl-alter-self', 'srd24-spl-alter-self', 'srd14-spl-enlarge-reduce', 'srd24-spl-enlarge-reduce',
       'srd14-spl-fire-shield', 'srd14-spl-forbiddance', 'srd24-spl-forbiddance', 'srd14-spl-glyph-of-warding', 'srd24-spl-glyph-of-warding',
-      'srd24-spl-chromatic-orb', 'srd24-spl-conjure-elemental', 'srd24-spl-conjure-minor-elementals', 'srd24-spl-dragon-s-breath', 'srd24-spl-sorcerous-burst',
-      'srd24-spl-delayed-blast-fireball',
+      'srd24-spl-conjure-elemental', 'srd24-spl-conjure-minor-elementals',
     ],
     reason: 'The damage type is the caster\'s choice, one of several, or the wielded weapon\'s type, so no single type fits the activity.',
   },
@@ -39,17 +38,9 @@ const ALLOWED: ReadonlyArray<{ ids: string[]; code: string; reason: string }> = 
     reason: 'The extra damage is the weapon\'s type (Hunter\'s Mark) or the animated or summoned creature\'s own attacks, not one type the spell names.',
   },
   {
-    code: 'activity-type-mismatch',
-    ids: [
-      'srd14-spl-prismatic-wall', 'srd14-spl-wall-of-ice', 'srd24-spl-conjure-animals', 'srd24-spl-enlarge-reduce', 'srd24-spl-prismatic-spray',
-      'srd24-spl-prismatic-wall', 'srd24-spl-storm-of-vengeance', 'srd24-spl-symbol', 'srd24-spl-wall-of-ice',
-    ],
-    reason: 'The text names several different saving throws (or a side-effect save), so one save type and ability would be a guess; srd-data-fix reports them and leaves them alone.',
-  },
-  {
     code: 'spell-no-upcast',
-    ids: ['srd14-spl-flame-blade', 'srd14-spl-spiritual-weapon', 'srd14-spl-wall-of-ice', 'srd24-spl-animate-objects'],
-    reason: 'The damage grows per two slot levels, or by a different amount for each of two damage kinds or creature sizes: not one dice-per-level value.',
+    ids: ['srd24-spl-animate-objects'],
+    reason: 'The damage grows by a different amount for each creature size: not one dice-per-level value.',
   },
   {
     code: 'spell-no-upcast',

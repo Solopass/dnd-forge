@@ -1,4 +1,5 @@
 import { BreakdownTrigger } from './StatBreakdown';
+import { DamageTypeSelect } from './DamageTypeSelect';
 import type { StatBreakdown } from '../../types/breakdown';
 import { useEffect, useState } from 'react';
 import { parse5eToolsEntries } from '../../engine/tags';
@@ -207,9 +208,16 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
       : [];
   const chosenSlot = upcastOverrides[act.id] ?? baseSlotLvl;
   const extraLevels = baseSlotLvl > 0 ? Math.max(0, chosenSlot - baseSlotLvl) : 0;
+  const damageOptions = act.damageTypeOptions && act.damageTypeOptions.length > 1 ? act.damageTypeOptions : [];
+  const [chosenDamageType, setChosenDamageType] = useState<string>(damageOptions[0] ?? act.damageType ?? '');
+  const selectedDamageType =
+    damageOptions.length > 0
+      ? (damageOptions.includes(chosenDamageType) ? chosenDamageType : damageOptions[0]!)
+      : (act.damageType ?? '');
+  const effectiveAct = damageOptions.length > 0 && selectedDamageType ? { ...act, damageType: selectedDamageType } : act;
   const previewDamage =
     act.computedDamage && act.upcastDicePerLevel && extraLevels > 0
-      ? scaleDiceForUpcast(act.computedDamage, act.upcastDicePerLevel, extraLevels)
+      ? scaleDiceForUpcast(act.computedDamage, act.upcastDicePerLevel, extraLevels, act.upcastStep)
       : act.computedDamage;
 
   const rowBreakdowns = [act.breakdowns?.attack, act.breakdowns?.saveDc, act.breakdowns?.damage].filter((b): b is StatBreakdown => Boolean(b));
@@ -283,6 +291,13 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
             Ritual
           </button>
         )}
+        <DamageTypeSelect
+          actName={act.name}
+          options={damageOptions}
+          value={selectedDamageType}
+          className="action-economy__input"
+          onChange={setChosenDamageType}
+        />
         {higherSlots.length > 1 && (
           <select
             aria-label={`Cast level for ${act.name}`}
@@ -304,12 +319,12 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
           <button
             type="button"
             className="btn btn-primary tabular forge-nowrap"
-            aria-label={useButtonName(act.name, formatActivityActionLabel(act, previewDamage))}
+            aria-label={useButtonName(act.name, formatActivityActionLabel(effectiveAct, previewDamage))}
             onClick={() =>
-              onTriggerActivity(act, chosenSlot > baseSlotLvl ? chosenSlot : undefined)
+              onTriggerActivity(effectiveAct, chosenSlot > baseSlotLvl ? chosenSlot : undefined)
             }
           >
-            {formatActivityActionLabel(act, previewDamage)}
+            {formatActivityActionLabel(effectiveAct, previewDamage)}
           </button>
         </BreakdownTrigger>
       </div>

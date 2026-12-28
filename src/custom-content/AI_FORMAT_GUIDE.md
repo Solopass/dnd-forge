@@ -80,7 +80,8 @@ Rules:
   For weapons include activities[0] with type "attack", attackBonusFormula "@mod+@prof", attackAbility "str"|"dex", damageFormula "1d8+@mod", damageType "...". Optional "weaponMastery": "Cleave"|"Graze"|"Nick"|"Push"|"Sap"|"Slow"|"Topple"|"Vex".
   Also include "weapon": { "kind": "simple"|"martial", "ranged": false, "properties": [...], "range": { "normal": 20, "long": 60 } (thrown or ranged only), "versatileDamage": "1d10" (versatile only) }. properties: ammunition, finesse, heavy, light, loading, reach, special, thrown, two-handed, versatile. A finesse weapon uses the better of STR and DEX.
   damageType: acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder (healing for heals).
-  Formula tokens: @spell_dc @spell_atk @prof @mod @spell @lvl @cantrip @str @dex @con @int @wis @cha. Nothing else is replaced.
+  Formula tokens: @spell_dc @spell_atk @prof @mod @spell @lvl @cantrip @cantrip(t1|t2|t3|t4) @str @dex @con @int @wis @cha. Nothing else is replaced.
+  Tiered cantrip example: "@cantrip(1d8|1d10|1d12|2d6)" picks tier 1/2/3/4 at levels 1/5/11/17 (or "@cantrip(0|1d6|2d6|3d6)").
   Modifier targets: ac.bonus, save.all, speed.walk, initiative, attack.all, attack.ranged, damage.melee, spell.attack, spell.dc, check.all, crit.threshold, ability.<str|dex|con|int|wis|cha>.min. Conditions: wearing_armor, unarmored_no_shield.
   For armor include "acFormula": { "base": 14, "dexCap": 2 } (dexCap: null for light, 2 for medium, 0 for heavy).
   For shields use "category": "shield" and "acFlatBonus": 2 (no acFormula). Armor example: "acFormula": { "base": 14, "dexCap": 2 }.
@@ -117,6 +118,7 @@ Rules:
     ],
     "entries": ["Spell description text."]
   }
+  Optional activity fields: "upcastStep": 2 (adds upcastDicePerLevel once per 2 slot levels above base, e.g. Flame Blade / Spiritual Weapon) and "damageTypeOptions": ["acid", "cold", "fire", "lightning", "poison", "thunder"] (adds a cast-time element picker).
 
 - FEAT / FEATURE (save to src/custom-content/features/<slug>.json):
   category: "feat" or "feature" (or "background" / "species").

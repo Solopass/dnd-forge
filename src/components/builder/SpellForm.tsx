@@ -85,6 +85,31 @@ export function SpellForm({ draft, errors, extraClasses, onChange }: Props) {
               </Field>
             )}
             <TextField label="Extra dice per slot level above" value={draft.upcast} onChange={(upcast) => set({ upcast })} error={errors.upcast} placeholder="1d6" tabular />
+            {draft.upcast.trim() && (
+              <TextField label="Every N slot levels" value={draft.upcastStep ?? ''} onChange={(upcastStep) => set({ upcastStep })} error={errors.upcastStep} placeholder="1" tabular />
+            )}
+          </div>
+        )}
+        {draft.effect !== 'none' && draft.effect !== 'heal' && (
+          <div className="forge-stack">
+            <div className="forge-section-label">SELECTABLE DAMAGE TYPES (optional — shows a picker when 2+ are checked)</div>
+            <div className="forge-row wrap gap-2">
+              {DAMAGE_TYPES.map((t) => {
+                const selected = draft.damageTypeOptions ?? [];
+                const checked = selected.includes(t);
+                return (
+                  <CheckField
+                    key={t}
+                    label={t.charAt(0).toUpperCase() + t.slice(1)}
+                    checked={checked}
+                    onChange={(on) => {
+                      const next = on ? [...selected, t] : selected.filter((x) => x !== t);
+                      set({ damageTypeOptions: next.length > 0 ? next : undefined });
+                    }}
+                  />
+                );
+              })}
+            </div>
           </div>
         )}
         <datalist id="builder-spell-damage-types">

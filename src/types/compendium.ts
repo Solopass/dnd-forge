@@ -98,7 +98,11 @@ export interface Activity {
   saveDcFormula?: string;
   damageFormula?: string;
   damageType?: string;
+  /** Selectable damage types at cast time (e.g. Chromatic Orb, Dragon's Breath, Sorcerous Burst). */
+  damageTypeOptions?: string[];
   upcastDicePerLevel?: string;
+  /** Number of slot levels above base required per upcastDicePerLevel increment (default 1; e.g. 2 for Flame Blade). */
+  upcastStep?: number;
   spellLevel?: number;
   summonTemplateId?: string;
   description?: string;

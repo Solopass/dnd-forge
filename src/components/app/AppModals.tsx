@@ -36,6 +36,7 @@ import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { featChoiceSpec } from '../../engine/feat-choices';
 import { buildPackSpellListIndex, spellOnClassList } from '../../engine/classes';
 import { FeatChoicesDialog } from '../FeatChoicesDialog';
+import starterParty from '../../custom-content/characters/starter-party.json';
 
 const FIRST_RUN_KEY = 'sidereroll-first-run-done';
 
@@ -421,6 +422,14 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onDuplicateCharacter={store.duplicateCharacter}
           onDeleteCharacter={store.deleteCharacter}
           onImportDdbPdf={store.importDdbPdfFile}
+          starterPartyLoaded={starterParty.every((c) => store.characterList.some((ch) => ch.id === c.id))}
+          onLoadStarterParty={async () => {
+            const existingIds = new Set(store.characterList.map((c) => c.id));
+            const missing = starterParty.filter((c) => !existingIds.has(c.id));
+            for (const raw of missing) {
+              await store.importCharacterJsonText(JSON.stringify(raw), 'starter-party.json');
+            }
+          }}
           onImportCharacterJsonText={store.importCharacterJsonText}
           onExportMarkdown={(c) => {
             const profSkills = Object.entries(c.skillProficiencies)

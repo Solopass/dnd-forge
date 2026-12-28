@@ -37,6 +37,7 @@ function makeSpell(
     damageFormula?: string;
     damageType?: string;
     upcastDicePerLevel?: string;
+    upcastStep?: number;
     heal?: boolean;
     acFormula?: AcFormulaRule;
     description: string;
@@ -81,6 +82,7 @@ function makeSpell(
         damageFormula: opts.damageFormula,
         damageType: opts.damageType,
         upcastDicePerLevel: opts.upcastDicePerLevel,
+        ...(opts.upcastStep ? { upcastStep: opts.upcastStep } : {}),
         description: opts.description,
       },
     ],
@@ -473,6 +475,8 @@ export const BUILTIN_CONTENT_PACKS: ContentPack[] = [
         attack: true,
         damageFormula: '1d8 + @spell',
         damageType: 'force',
+        upcastDicePerLevel: '1d8',
+        upcastStep: 2,
         description: '60 ft. Spectral weapon strikes for {@damage 1d8+@spell} force damage.',
       }),
       makeSpell('srd-spell-hold-person', 'Hold Person', 2, 'action', {

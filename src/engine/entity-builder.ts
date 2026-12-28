@@ -228,6 +228,11 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
   const damage = checkFormula(d.damage, 'damage', errors, false);
   if (d.effect === 'heal' && !trim(d.damage)) errors.damage = 'Enter the healing dice, like 1d8.';
   const upcast = checkFormula(d.upcast, 'upcast', errors, false);
+  const upcastStepTrimmed = upcast ? trim(d.upcastStep ?? '') : '';
+  const upcastStepNum = upcastStepTrimmed ? intOf(upcastStepTrimmed) : null;
+  if (upcastStepTrimmed && (upcastStepNum === null || upcastStepNum < 1)) {
+    errors.upcastStep = 'Must be a whole number of 1 or more.';
+  }
   const id = newHomebrewId(name, d.id, opts.now);
   const rider = riderFromDraft(d.rider, name, id, errors);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -235,6 +240,14 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
   const lvl = level!;
   const description = lines(d.description);
   const schoolLine = trim(d.school) ? (lvl === 0 ? `${cap(trim(d.school))} cantrip` : `${ordinal(lvl)}-level ${trim(d.school).toLowerCase()}`) : '';
+  const upcastStep = upcastStepNum !== null && upcastStepNum > 1 ? upcastStepNum : undefined;
+  const damageTypeOptions = d.effect !== 'heal' && d.effect !== 'none' && d.damageTypeOptions?.length
+    ? [...new Set(d.damageTypeOptions.map((t) => trim(t).toLowerCase()).filter(Boolean))]
+    : [];
+  const hasChoiceTypes = damage && damageTypeOptions.length > 1;
+  const singleDamageType = !hasChoiceTypes && damage
+    ? (damageTypeOptions[0] ?? (trim(d.damageType) ? trim(d.damageType).toLowerCase() : ''))
+    : '';
   const activity: Activity = {
     id: `act-${id}`,
     name,
@@ -243,8 +256,9 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
     ...(d.effect === 'attack' ? { attackBonusFormula: '@prof+@spell' } : {}),
     ...(d.effect === 'save' ? { saveAbility: d.saveAbility, saveDcFormula: '8+@prof+@spell' } : {}),
     ...(damage ? { damageFormula: damage } : {}),
-    ...(damage && trim(d.damageType) ? { damageType: trim(d.damageType).toLowerCase() } : {}),
-    ...(upcast ? { upcastDicePerLevel: upcast } : {}),
+    ...(singleDamageType ? { damageType: singleDamageType } : {}),
+    ...(hasChoiceTypes ? { damageTypeOptions } : {}),
+    ...(upcast ? { upcastDicePerLevel: upcast, ...(upcastStep ? { upcastStep } : {}) } : {}),
     ...(lvl >= 1 ? { resourceCost: { poolId: `spell_slot_${lvl}`, amount: 1 } } : {}),
     description: description.join('\n') || name,
   };
@@ -402,7 +416,9 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       saveAbility: act?.saveAbility ?? 'dex',
       damage: act?.damageFormula ?? '',
       damageType: act?.damageType ?? '',
+      ...(act?.damageTypeOptions?.length ? { damageTypeOptions: [...act.damageTypeOptions] } : {}),
       upcast: act?.upcastDicePerLevel ?? '',
+      ...(act?.upcastStep && act.upcastStep > 1 ? { upcastStep: String(act.upcastStep) } : {}),
       description,
       rider: riderToDraft(entity.rider, Boolean(opts.copy)),
     };

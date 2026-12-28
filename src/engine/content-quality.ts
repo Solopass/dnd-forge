@@ -33,6 +33,8 @@ const blank = (v: string | undefined): boolean => v === undefined || v.trim() ==
 /** Two words glued together ("AjarNette"), digits inside a word ("Sw0rd") or stray symbols: a typical OCR / copy-paste scar. */
 const GLUED_WORD = /^(?!(?:Mc|Mac|De|Di|La|Le|Von|Van|O)[A-Z])[A-Z][a-z]{2,}[A-Z][a-z]{2,}$/;
 const DIGIT_IN_WORD = /[A-Za-z][0-9][A-Za-z]|[A-Za-z][|¢©®¶][A-Za-z]/;
+const CHOICE_DAMAGE_TYPE =
+  /\b(?:damage\s+type|type\s+of\s+damage)\s+(?:of\s+your\s+choice|you\s+choose)\b|\bof\s+a\s+type\s+you\s+choose\b|\bchoose\s+(?:a|one)\s+(?:damage\s+type|of\s+the\s+following\s+damage\s+types)\b|\bweapon['’]?s\s+normal\s+damage\s+type\b|\b(?:you\s+choose|choose)\b[^.]{0,40}\b(?:acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\b/i;
 
 export function looksOcrDamaged(name: string): boolean {
   if (DIGIT_IN_WORD.test(name)) return true;
@@ -135,7 +137,8 @@ function contentContractIssues(e: CompendiumEntity, activities: readonly Activit
   }
 
   if (e.category === 'spell' || e.category === 'weapon') {
-    const untyped = activities.find((a) => a.damageFormula && a.type !== 'heal' && blank(a.damageType) && !(e.category === 'spell' && diceNotDamage(text, a.damageFormula)));
+    const isChoiceDamage = e.category === 'spell' && CHOICE_DAMAGE_TYPE.test(text);
+    const untyped = activities.find((a) => a.damageFormula && a.type !== 'heal' && blank(a.damageType) && !isChoiceDamage && !(e.category === 'spell' && diceNotDamage(text, a.damageFormula)));
     if (untyped) add('damage-no-type', 'medium', `Activity "${untyped.name}" has damage but no damage type.`);
   }
 

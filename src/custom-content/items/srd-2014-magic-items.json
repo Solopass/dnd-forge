@@ -214,7 +214,11 @@
       "Armor (plate), legendary (requires attunement)",
       "You have resistance to nonmagical damage while you wear this armor. Additionally, you can use an action to make yourself immune to nonmagical damage for 10 minutes or until you are no longer wearing the armor. Once this special action is used, it can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 18,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd14-mi-arm-armor-of-resistance",
@@ -253,7 +257,11 @@
       "While wearing this armor, you have resistance to  one of the following damage types: bludgeoning, piercing, or slashing. The GM chooses the type or determines it randomly.",
       "***Curse.*** This armor is cursed, a fact that is revealed only when an identify spell is cast on the armor or you attune to it. Attuning to the armor curses you until you are targeted by the remove curse spell or similar magic; removing the armor fails to end the curse. While cursed, you have vulnerability to two of the three damage types associated with the armor (not the one to which it grants resistance)."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 18,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd14-mi-arm-arrow-catching-shield",
@@ -1360,7 +1368,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, and you can understand and speak Abyssal. In addition, the armor's clawed gauntlets turn unarmed strikes with your hands into magic weapons that deal slashing damage, with a +1 bonus to attack rolls and damage rolls and a damage die of 1d8.",
       "***Curse.*** Once you don this cursed armor, you can't doff it unless you are targeted by the remove curse spell or similar magic. While wearing the armor, you have disadvantage on attack rolls against demons and on saving throws against their spells and special abilities."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 18,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd14-mi-gear-dimensional-shackles",
@@ -1401,7 +1413,11 @@
       "| Silver | Cold |",
       "| White | Cold |"
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-black-dragon-scale-mail",
@@ -1416,7 +1432,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to acid damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest black dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-blue-dragon-scale-mail",
@@ -1431,7 +1451,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to lightning damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest blue dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-brass-dragon-scale-mail",
@@ -1446,7 +1470,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to fire damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest brass dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-bronze-dragon-scale-mail",
@@ -1461,7 +1489,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to lightning damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest bronze dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-copper-dragon-scale-mail",
@@ -1476,7 +1508,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to acid damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest copper dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-gold-dragon-scale-mail",
@@ -1491,7 +1527,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to fire damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest gold dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-green-dragon-scale-mail",
@@ -1506,7 +1546,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to poison damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest green dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-red-dragon-scale-mail",
@@ -1521,7 +1565,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to fire damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest red dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-silver-dragon-scale-mail",
@@ -1536,7 +1584,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to cold damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest silver dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-arm-white-dragon-scale-mail",
@@ -1551,7 +1603,11 @@
       "While wearing this armor, you gain a +1 bonus to AC, you have advantage on saving throws against the Frightful Presence and breath weapons of dragons, and you have resistance to cold damage.",
       "Additionally, you can focus your senses as an action to magically discern the distance and direction to the closest white dragon within 30 miles of you. This special action can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-wpn-dragon-slayer",
@@ -1632,7 +1688,11 @@
       "Armor (plate), very rare",
       "While wearing this armor, you gain a +2 bonus to AC. In addition, if an effect moves you against your will along the ground, you can use your reaction to reduce the distance you are moved by up to 10 feet."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 18,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd14-mi-wpn-dwarven-thrower",
@@ -1781,7 +1841,11 @@
       "Armor (chain shirt), rare",
       "You gain a +1 bonus to AC while you wear this armor. You are considered proficient with this armor even if you lack proficiency with medium armor."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 13,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd14-mi-gear-eversmoking-bottle",
@@ -2266,7 +2330,11 @@
       "Armor (studded leather), rare",
       "While wearing this armor, you gain a +1 bonus to AC. You can also use a bonus action to speak the armor's command word and cause the armor to assume the appearance of a normal set of clothing or some other kind of armor. You decide what it looks like, including color, style, and accessories, but the armor retains its normal bulk and weight. The illusory appearance lasts until you use this property again or remove the armor."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 12,
+      "dexCap": null
+    }
   },
   {
     "id": "srd14-mi-gear-gloves-of-missile-snaring",
@@ -3481,7 +3549,11 @@
       "Armor (plate), legendary (requires attunement)",
       "While you're wearing this armor, you can speak its command word as an action to gain the effect of the etherealness spell, which last for 10 minutes or until you remove the armor or use an action to speak the command word again. This property of the armor can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 18,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd14-mi-gear-portable-hole",

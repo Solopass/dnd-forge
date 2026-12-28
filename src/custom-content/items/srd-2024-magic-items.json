@@ -252,7 +252,11 @@
       "You have Resistance to Bludgeoning, Piercing, and Slashing damage while you wear this armor.",
       "Metal Shell. You can take a Magic action to give yourself Immunity to Bludgeoning, Piercing, and Slashing damage for 10 minutes or until you are no longer wearing the armor. Once this property is used, it can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 18,
+      "dexCap": 0
+    }
   },
   {
     "id": "srd24-mi-arm-armor-of-resistance",
@@ -1123,7 +1127,11 @@
       "| Silver | Cold |",
       "| White | Cold |"
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 14,
+      "dexCap": 2
+    }
   },
   {
     "id": "srd24-mi-gear-dragon-slayer",
@@ -1518,7 +1526,11 @@
       "Armor (Studded Leather Armor)",
       "While wearing this armor, you gain a +1 bonus to Armor Class. You can also take a Bonus Action to cause the armor to assume the appearance of a normal set of clothing or some other kind of armor. You decide what it looks like-including color, style, and accessories-but the armor retains its normal bulk and weight. The illusory appearance lasts until you use this property again or doff the armor."
     ],
-    "activities": []
+    "activities": [],
+    "acFormula": {
+      "base": 12,
+      "dexCap": null
+    }
   },
   {
     "id": "srd24-mi-gear-gloves-of-missile-snaring",

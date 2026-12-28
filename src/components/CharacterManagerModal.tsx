@@ -14,6 +14,8 @@ interface CharacterManagerModalProps {
   onDuplicateCharacter: (targetId?: string) => Promise<void>;
   onDeleteCharacter: (id: string) => Promise<void>;
   onImportDdbPdf: (file: File) => Promise<void>;
+  onLoadStarterParty?: () => Promise<void>;
+  starterPartyLoaded?: boolean;
   /** Reads a picked character JSON file; the store looks up its gear and spells and reports what it could not use. */
   onImportCharacterJsonText: (text: string, fileName: string) => Promise<boolean>;
   onExportMarkdown?: (char: RawCharacterState) => void;
@@ -32,6 +34,8 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
   onDuplicateCharacter,
   onDeleteCharacter,
   onImportDdbPdf,
+  onLoadStarterParty,
+  starterPartyLoaded = false,
   onImportCharacterJsonText,
   onExportMarkdown,
   onPushToCampaignRepo,
@@ -40,6 +44,7 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
   const [query, setQuery] = useState('');
   const [rulesetFilter, setRulesetFilter] = useState<'all' | Ruleset>('all');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [loadingStarter, setLoadingStarter] = useState(false);
   const pdfInputRef = useRef<HTMLInputElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -100,6 +105,24 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
             >
               Import JSON
             </button>
+            {onLoadStarterParty && (
+              <button
+                type="button"
+                className="btn"
+                disabled={loadingStarter || starterPartyLoaded}
+                title={starterPartyLoaded ? 'All 4 SRD starter characters are already loaded' : 'Add Bram (Fighter), Talia (Cleric), Wren (Rogue), and Orin (Wizard)'}
+                onClick={async () => {
+                  setLoadingStarter(true);
+                  try {
+                    await onLoadStarterParty();
+                  } finally {
+                    setLoadingStarter(false);
+                  }
+                }}
+              >
+                {starterPartyLoaded ? 'Starter Party Loaded' : loadingStarter ? 'Loading...' : 'Load Starter Party'}
+              </button>
+            )}
             <input
               ref={pdfInputRef}
               type="file"

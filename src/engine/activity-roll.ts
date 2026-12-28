@@ -209,7 +209,7 @@ export function planActivityRoll(
   // Target path: the combat code rolls the attack and the damage per target.
   const rawBaseDamage = activity.computedDamage ?? activity.damageFormula;
   let targetDamage = rawBaseDamage
-    ? scaleDiceForUpcast(rawBaseDamage, activity.upcastDicePerLevel, extraLevels)
+    ? scaleDiceForUpcast(rawBaseDamage, activity.upcastDicePerLevel, extraLevels, activity.upcastStep)
     : undefined;
   if (targeted && hasAttack && activity.type === 'attack' && targetDamage) {
     for (const r of damageRiders) {
@@ -231,7 +231,7 @@ export function planActivityRoll(
 
   // Self-rolled damage / healing.
   if (!handledTargetAttack && !handledTargetSave && activity.computedDamage) {
-    let formula = scaleDiceForUpcast(activity.computedDamage, activity.upcastDicePerLevel, extraLevels);
+    let formula = scaleDiceForUpcast(activity.computedDamage, activity.upcastDicePerLevel, extraLevels, activity.upcastStep);
     const buffNotes: string[] = [];
     for (const r of damageRiders) {
       formula = `${formula} + ${r.damageBonus}`;
@@ -242,7 +242,11 @@ export function planActivityRoll(
       formula,
       kind: activity.type === 'heal' ? 'Healing' : 'Damage',
       ...(activity.damageType ? { type: activity.damageType } : {}),
-      upcastTag: extraLevels > 0 && activity.upcastDicePerLevel ? ` [UPCAST +${extraLevels}]` : '',
+      upcastTag:
+        Math.floor(extraLevels / (Number.isFinite(activity.upcastStep) && (activity.upcastStep ?? 1) >= 1 ? Math.floor(activity.upcastStep!) : 1)) > 0 &&
+        activity.upcastDicePerLevel
+          ? ` [UPCAST +${extraLevels}]`
+          : '',
       buffNotes,
     });
     if (activity.type === 'heal') plan.healExpr = formula;

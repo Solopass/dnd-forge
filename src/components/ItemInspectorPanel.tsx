@@ -7,6 +7,7 @@ import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { canHaveMagicBonus, clampMagicBonus, displayItemName } from '../engine/magic-variants';
 import { EntityImage } from './EntityImage';
+import { DamageTypeSelect } from './sheet/DamageTypeSelect';
 import { useSheetRefresh } from './SheetRefreshContext';
 
 interface ItemInspectorPanelProps {
@@ -73,6 +74,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   onBackToCombat,
 }) => {
   const [upcastLevel, setUpcastLevel] = useState<number | null>(null);
+  const [damageTypes, setDamageTypes] = useState<Record<string, string>>({});
   const refreshApi = useSheetRefresh();
 
   if (!item) {
@@ -388,9 +390,16 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                 : [];
             const chosenSlot = upcastLevel ?? baseSlotLvl;
             const extraLevels = baseSlotLvl > 0 ? Math.max(0, chosenSlot - baseSlotLvl) : 0;
+            const damageOptions = act.damageTypeOptions && act.damageTypeOptions.length > 1 ? act.damageTypeOptions : [];
+            const storedDamageType = damageTypes[act.id];
+            const chosenDamageType =
+              damageOptions.length > 0
+                ? (storedDamageType && damageOptions.includes(storedDamageType) ? storedDamageType : damageOptions[0]!)
+                : (act.damageType ?? '');
+            const effectiveAct = damageOptions.length > 0 && chosenDamageType ? { ...act, damageType: chosenDamageType } : act;
             const previewDamage =
               act.computedDamage && act.upcastDicePerLevel && extraLevels > 0
-                ? scaleDiceForUpcast(act.computedDamage, act.upcastDicePerLevel, extraLevels)
+                ? scaleDiceForUpcast(act.computedDamage, act.upcastDicePerLevel, extraLevels, act.upcastStep)
                 : act.computedDamage;
 
             return (
@@ -401,10 +410,17 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                     {act.computedAttackBonus !== null &&
                       `Hit ${act.computedAttackBonus >= 0 ? `+${act.computedAttackBonus}` : act.computedAttackBonus}`}
                     {act.computedSaveDc !== null && `DC ${act.computedSaveDc} ${act.saveAbility?.toUpperCase()}`}
-                    {previewDamage && ` • ${previewDamage} ${act.damageType ?? ''}`}
+                    {previewDamage && ` • ${previewDamage} ${effectiveAct.damageType ?? ''}`}
                   </div>
                 </div>
                 <div className="forge-row gap-1">
+                  <DamageTypeSelect
+                    actName={act.name}
+                    options={damageOptions}
+                    value={chosenDamageType}
+                    className="inspector-upcast-select"
+                    onChange={(next) => setDamageTypes((prev) => ({ ...prev, [act.id]: next }))}
+                  />
                   {higherSlots.length > 1 && (
                     <select
                       aria-label="Upcast slot level"
@@ -423,7 +439,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                     <button
                       type="button"
                       className="btn"
-                      onClick={() => onTriggerActivity(act, undefined, true)}
+                      onClick={() => onTriggerActivity(effectiveAct, undefined, true)}
                     >
                       Ritual
                     </button>
@@ -431,7 +447,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                   <button
                     type="button"
                     className="btn btn-primary"
-                    onClick={() => onTriggerActivity(act, baseSlotLvl > 0 ? chosenSlot : undefined)}
+                    onClick={() => onTriggerActivity(effectiveAct, baseSlotLvl > 0 ? chosenSlot : undefined)}
                     aria-label={`${act.type === 'attack' ? 'Attack' : act.type === 'save' ? 'Cast' : act.type === 'heal' ? 'Heal' : 'Use'} ${act.name}`}
                   >
                     {act.type === 'attack'

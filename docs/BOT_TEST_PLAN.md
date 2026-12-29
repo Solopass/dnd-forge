@@ -1,10 +1,10 @@
-# Sidereroll test plan for a browser bot (updated 2026-12-29, for v2.54)
+# Sidereroll test plan for a browser bot (updated 2026-12-29, for v2.56)
 
 Paste this whole file to the tester bot. It is written so the bot follows scripts with expected results instead of wandering, and so every finding comes back in the same shape.
 
 ## Ground rules for the bot
 
-- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v2.54 or later, stop and say so.
+- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v2.56 or later, stop and say so.
 - Start each mission from a clean state: clear the site's data (IndexedDB and localStorage) and reload, unless the mission says to keep the data.
 - Keep the browser console open. Any red error is a finding, even when the screen looks fine.
 - Do every step as written. Do not skip a step because an earlier one failed; note the failure and go on.
@@ -144,13 +144,16 @@ Do this with one mid-level caster that has gear, spells and a pool.
 4. Put a token in `water` cells and step turns until choking reaches 0. Expect the suffocation alert banner with a **Drop to 0 HP** button (creatures with water breathing are immune).
 5. In **Ruleset Differences & Custom House Rules**, set **Turn-Start/End Condition Saves** to **Prompt for PCs**. Apply a repeating-save effect (e.g., *Hold Person*) to a PC, advance turns, and verify the banner offers **Roll**, **Pass**, **Fail**, and **Dismiss**. Drop concentration or remove the combatant and confirm the stale banner disappears.
 
-## Mission 10: recent additions (15 min, v2.50–v2.54)
+## Mission 10: recent additions (20 min, v2.50–v2.56)
 
 1. **Icons & pictures (v2.50):** Open a spell, item, or monster in the Homebrew Builder or inspector and confirm custom icons/images render cleanly and persist after reload.
 2. **Unified nav & VTT vitals (v2.51):** Switch to **Unified Command** layout; confirm the nav bar sits at the top and VTT vitals collapse/expand cleanly.
-3. **Beyond Classic news ticker (v2.52):** Switch to **Beyond Classic** layout; verify the scrolling ticker renders, speed control changes scroll pace, and Customize modes toggle feeds on/off.
-4. **Themes & AI Designer (v2.53):** Open **Theme Studio**; change a semantic button color or recolor override, confirm live preview updates and persists across reload.
+3. **Beyond Classic news ticker (v2.52, v2.56):** Switch to **Beyond Classic** layout; verify the scrolling ticker renders (including **HP** and **Inspiration** feeds), speed control changes scroll pace, and Customize modes toggle feeds on/off.
+4. **Themes, AI Designer & preview sandbox (v2.53, v2.56):** Open **Theme Studio**; change a semantic button color or recolor override, confirm the live preview sandbox updates without going stale and persists across reload.
 5. **Life Drain & Harm max HP reduction (v2.54):** Run a `Clay Golem` Slam (2014), `Wight` Life Drain, or `Harm` (2014/2024) against a PC. Confirm reduced effective max HP caps healing, `Harm` never drops max HP below 1, and Long Rest restores max HP.
+6. **Turn reminders & dice tray (v2.56):** Verify turn reminders appear when a turn starts and the dice tray overlay opens, rolls, and closes cleanly.
+7. **VTT secret doors & elevation (v2.56):** Draw a window, door, and secret door on the battlemap; switch to **Player View** and confirm the secret door is masked (never leaks) while elevation updates 3D distances.
+8. **Encounter risk strip, Binder backlinks & replay recap (v2.56):** Open Encounter Builder and confirm the risk strip displays cleanly with valid CR/XP (no `NaN`); verify `[[wiki]]` backlinks in Campaign Binder and recap generation inside Replay.
 
 ## What only the owner can check (about 15 minutes)
 

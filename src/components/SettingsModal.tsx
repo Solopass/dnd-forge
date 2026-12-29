@@ -13,6 +13,7 @@ import { DEFAULT_SOURCE_PRIORITY, SOURCE_TIER_LABELS, type SourceTier } from '..
 import { moveSourceTier } from '../storage/source-priority';
 import { ModalDialog } from './ModalDialog';
 import { BackupSettings, type BackupControls } from './BackupSettings';
+import { LegalNotice } from './LegalNotice';
 
 type SchemeChoice = 'system' | 'light' | 'dark';
 
@@ -566,6 +567,13 @@ export function SettingsModal({
               </button>
             )}
           </div>
+        </div>
+
+        <div className="card forge-stack">
+          <div className="card-header">
+            <div className="forge-section-label">ABOUT &amp; LICENSING</div>
+          </div>
+          <LegalNotice />
         </div>
       </div>
     </ModalDialog>

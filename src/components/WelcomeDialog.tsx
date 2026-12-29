@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ModalDialog } from './ModalDialog';
+import { UNOFFICIAL_DISCLAIMER } from './LegalNotice';
 
 export type WelcomeLayout = 'classic' | 'unified' | 'modular';
 
@@ -84,6 +85,9 @@ export function WelcomeDialog({ isOpen, onClose, onChoose, onSelectRole }: Welco
             Skip
           </button>
         </div>
+        <p className="forge-muted text-sm">
+          {UNOFFICIAL_DISCLAIMER} SRD 5.1 &amp; 5.2 content is used under CC-BY-4.0 (full notices in Settings).
+        </p>
       </div>
     </ModalDialog>
   );

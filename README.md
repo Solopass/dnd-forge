@@ -52,3 +52,7 @@ This work includes material taken from the System Reference Document 5.1 (“SRD
 This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 
 Free5e (optionally synced from `Solopass/free5e`) is licensed under CC-BY-4.0. A public pack repository must only contain content you have the right to publish; see the [pack guide](docs/PACK_GUIDE.md).
+
+## Privacy
+
+Sidereroll has no accounts, no ads, no analytics, and no tracking cookies. Your characters, maps, and settings stay in your browser's IndexedDB and `localStorage`. The hosted app is served by GitHub Pages; Free5e auto-sync and custom GitHub packs fetch from GitHub (any optional GitHub token stays in your browser and is sent only to GitHub). When you choose to use Live Table, WebRTC peer-to-peer connections (and any signaling/STUN/TURN server) may expose IP addresses to the relay and other players at the table. Optional custom audio URLs fetch directly from the host you enter.

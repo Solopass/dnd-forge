@@ -1,13 +1,12 @@
 import { Suspense, useRef } from 'react';
 import { resizeColumn } from '../../../engine/column-layout';
-import { BackpackIcon, BookIcon, DiceIcon, MapIcon, SettingsIcon, SwordsIcon } from '../../Icons';
+import { BackpackIcon, DiceIcon, MapIcon, SettingsIcon, SwordsIcon } from '../../Icons';
 import { BattlemapModal } from '../lazy';
 import { ColumnEdge, RightColumn, columnVars, useEdgeTarget } from '../ColumnLayout';
 import type { AppLayoutProps } from '../types';
 
 export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
   const {
-    setPaletteOpen,
     setBuilderOpen,
     setGearOpen,
     setEncounterBuilderOpen,
@@ -42,7 +41,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           type="button"
           className={`unified-rail-btn ${unifiedView === 'sheet' ? 'active' : ''}`}
           aria-label="Play Sheet"
-          title="Play Sheet"
+          title="Play Sheet (character vitals and actions)"
           aria-current={unifiedView === 'sheet' ? 'page' : undefined}
           onClick={() => setUnifiedView('sheet')}
         >
@@ -53,12 +52,12 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
           type="button"
           className={`unified-rail-btn ${unifiedView === 'vtt' ? 'active' : ''}`}
           aria-label="Tactical VTT"
-          title="Tactical VTT"
+          title="Tactical VTT (full battlemap and combat view)"
           aria-current={unifiedView === 'vtt' ? 'page' : undefined}
           onClick={() => setUnifiedView('vtt')}
         >
           <span className="forge-row gap-2"><MapIcon size={14} /> <span className="unified-rail-btn__label">Tactical VTT</span></span>
-          <span className="badge unified-rail-btn__badge">{isCombatActive ? `Live R${store.encounter.round}` : `Rnd ${store.encounter.round}`}</span>
+          <span className={`badge unified-rail-btn__badge ${isCombatActive ? 'unified-rail-btn__badge--live' : ''}`}>{isCombatActive ? `Live R${store.encounter.round}` : `Rnd ${store.encounter.round}`}</span>
         </button>
         <hr className="unified-rail-rule" />
         <button type="button" className="unified-rail-btn" title="Build & Stats" aria-label="Build & Stats" onClick={() => setBuilderOpen(true)}>
@@ -73,31 +72,19 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
             <span className="forge-row gap-2"><DiceIcon size={14} /> <span className="unified-rail-btn__label">Encounter Forge</span></span>
           </button>
         )}
-        <button type="button" className="unified-rail-btn" title="Compendium" aria-label="Compendium" onClick={() => setPaletteOpen(true)}>
-          <span className="forge-row gap-2"><BookIcon size={14} /> <span className="unified-rail-btn__label">Compendium</span></span>
-        </button>
       </nav>
 
       <div className="unified-main-with-combat" ref={mainRef}>
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, height: '100%', overflow: 'hidden' }}>
+        <div className="unified-main-col">
           {unifiedView !== 'sheet' && (
-            <div
-              className="subpanel forge-row-between"
-              style={{
-                margin: '10px 14px 0',
-                padding: '6px 10px',
-                flexWrap: 'wrap',
-                gap: 8,
-                flexShrink: 0,
-              }}
-            >
+            <div className="subpanel forge-row-between unified-vtt-bar">
               <div className="forge-row gap-3 wrap">
                 <span className="badge tabular">
                   Round {store.encounter.round} • Turn:{' '}
                   {store.encounter.combatants[store.encounter.activeTurnIndex]?.name ?? 'None'}
                 </span>
                 {store.consoleLines.length > 0 && (
-                  <span className="forge-muted" style={{ fontSize: 11, maxWidth: 460, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span className="forge-muted unified-vtt-latest">
                     Latest: {store.consoleLines[0]?.text}
                   </span>
                 )}
@@ -108,7 +95,7 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
             </div>
           )}
           {unifiedView === 'sheet' && (
-            <div className="unified-sheet-split" ref={splitRef} data-cols={vitalsNode ? "lc" : "c"} style={{ flex: 1, minHeight: 0 }}>
+            <div className="unified-sheet-split" ref={splitRef} data-cols={vitalsNode ? "lc" : "c"}>
               {vitalsNode}
               {actionBoardNode}
               {columns.editing && !flat && vitalsNode && (
@@ -117,12 +104,21 @@ export function UnifiedLayout({ store, ui, panels }: AppLayoutProps) {
             </div>
           )}
           {unifiedView === 'vtt' && (
-            <div className="pane center-stage-pane" style={{ padding: '10px 14px', flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="subpanel forge-stack unified-vtt-hp">
-                {sheetBlocks.hpNode}
-                {sheetBlocks.restNode}
-              </div>
-              <div className="center-battlemap-slot" style={{ flexShrink: 0 }}>
+            <div className="pane center-stage-pane unified-vtt-pane">
+              <details className="subpanel unified-vtt-hp">
+                <summary className="unified-vtt-hp__summary">
+                  <span className="forge-section-label">Vitals &amp; Rest</span>
+                  <span className="badge tabular">
+                    HP {store.resolvedSheet.hp.current}/{store.resolvedSheet.hp.max}
+                    {store.resolvedSheet.hp.temp > 0 ? ` (+${store.resolvedSheet.hp.temp})` : ''}
+                  </span>
+                </summary>
+                <div className="forge-stack unified-vtt-hp__body">
+                  {sheetBlocks.hpNode}
+                  {sheetBlocks.restNode}
+                </div>
+              </details>
+              <div className="center-battlemap-slot unified-vtt-map-slot">
                 <Suspense fallback={null}>
                   <BattlemapModal
                     isOpen

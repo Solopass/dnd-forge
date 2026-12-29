@@ -15,9 +15,6 @@
   .unified-sheet-split[data-cols="c"] {
     grid-template-columns: minmax(0, 1fr);
   }
-  .unified-shell--icons {
-    grid-template-columns: 56px minmax(0, 1fr);
-  }
 }
 
 .workspace-grid,
@@ -47,16 +44,18 @@
   flex: 1 1 0;
 }
 
-/* Unified left rail, icons only */
+/* Unified nav bar, icons only */
 .unified-rail-btn__label,
 .unified-rail-btn__badge {
   white-space: nowrap;
 }
 .unified-rail-rule {
-  width: 100%;
+  width: 1px;
+  height: 20px;
   border: 0;
-  border-top: 1px solid var(--border-subtle);
-  margin: 4px 0;
+  border-left: 1px solid var(--border-subtle);
+  margin: 0 4px;
+  flex-shrink: 0;
 }
 .unified-shell--icons .unified-rail-btn__label,
 .unified-shell--icons .unified-rail-btn__badge {
@@ -68,7 +67,7 @@
 }
 .unified-shell--icons .unified-rail-btn {
   justify-content: center;
-  padding-inline: 4px;
+  padding-inline: 10px;
 }
 
 /* Classic with the top strip hidden: the three buttons it carried stay on a thin row */

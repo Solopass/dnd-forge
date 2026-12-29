@@ -46,8 +46,8 @@ export function DmLayout({ store, ui, panels }: AppLayoutProps) {
           </button>
         ))}
 
-        <hr style={{ width: '100%', border: 0, borderTop: '1px solid var(--border-subtle)', margin: '6px 0' }} />
-        <div className="forge-section-label" style={{ paddingLeft: 4, marginBottom: 2 }}>
+        <hr className="dm-rail-rule" />
+        <div className="forge-section-label dm-party-label">
           PARTY ({store.characterList.length})
         </div>
         {store.characterList.map((pc) => {
@@ -55,7 +55,7 @@ export function DmLayout({ store, ui, panels }: AppLayoutProps) {
           return (
             <div key={pc.id} className="dm-party-mini-card">
               <div className="forge-row-between gap-1">
-                <strong style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <strong className="dm-party-mini-card__name">
                   {pc.name}
                 </strong>
                 <span className="badge tabular">AC {resolved.ac.final}</span>
@@ -74,8 +74,7 @@ export function DmLayout({ store, ui, panels }: AppLayoutProps) {
               })()}
               <button
                 type="button"
-                className="btn"
-                style={{ width: '100%', fontSize: 11, padding: '3px 6px' }}
+                className="btn dm-party-mini-card__open"
                 onClick={() => void openPcSheetFromDm(pc.id)}
               >
                 Open Sheet

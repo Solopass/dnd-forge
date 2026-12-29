@@ -67,6 +67,6 @@ describe('CustomizeBar', () => {
     expect(screen.getByRole('group', { name: 'Top stats strip' })).toBeTruthy();
     unmount();
     render(<Host kind="unified" onSaved={() => {}} />);
-    expect(screen.getByRole('group', { name: 'Left rail' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Nav bar' })).toBeTruthy();
   });
 });

@@ -631,8 +631,42 @@ h1.topbar-brand-badge {
 }
 
 .unified-vtt-hp {
-  padding: 8px 10px;
+  padding: 6px 10px;
   flex-shrink: 0;
+}
+
+.unified-vtt-hp__summary {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.unified-vtt-hp__summary > .badge {
+  margin-left: auto;
+}
+
+.unified-vtt-hp__summary::-webkit-details-marker {
+  display: none;
+}
+
+.unified-vtt-hp__summary::before {
+  content: '▸';
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: 4px;
+  transition: transform 120ms ease;
+}
+
+.unified-vtt-hp[open] > .unified-vtt-hp__summary::before {
+  transform: rotate(90deg);
+}
+
+.unified-vtt-hp__body {
+  margin-top: 8px;
 }
 
 /* Sheet size setting (Settings > Sheet size, `--ui-size`): zoom on the sheet regions only. Never on the battlemap, dialogs,

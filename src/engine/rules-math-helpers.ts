@@ -269,7 +269,20 @@ export function applyRestRecovery(
     const recovers =
       pool.recovery === 'short_rest' ||
       (restType === 'long_rest' && (pool.recovery === 'long_rest' || pool.recovery === 'dawn'));
-    return recovers ? { ...pool, current: pool.max } : pool;
+    if (!recovers) return pool;
+
+    // 2014 PHB: a long rest restores spent Hit Dice equal to half your total level (minimum 1).
+    if (pool.id === 'hit_dice' && restType === 'long_rest' && raw.ruleset === '2014') {
+      const gained = Math.max(1, Math.floor(pool.max / 2));
+      return { ...pool, current: Math.min(pool.max, pool.current + gained) };
+    }
+
+    // 2024 PHB: a short rest restores 1 expended use of Second Wind; a long rest restores all uses.
+    if (pool.id === 'auto_class_second_wind' && restType === 'short_rest' && raw.ruleset === '2024') {
+      return { ...pool, current: Math.min(pool.max, pool.current + 1) };
+    }
+
+    return { ...pool, current: pool.max };
   });
 
   // No SRD spell with a sheet effect lasts past a long rest (Mage Armor: 8 hours).
@@ -419,7 +432,10 @@ export function resolveFormulaVariables(
   return FORMULA_TOKENS.reduce(
     (text, token) => text.replace(new RegExp(`(?<!\\{)${token}`, 'gi'), String(values[token])),
     tiered
-  );
+  )
+    .replace(/\+-/g, '-')
+    .replace(/-\+/g, '-')
+    .replace(/--/g, '+');
 }
 
 export function evaluateSimpleMath(expr: string): number {

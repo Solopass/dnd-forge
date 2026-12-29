@@ -140,6 +140,8 @@ export function hasToughFeat(items: readonly { id: string }[] | undefined): bool
 export const SRD_PASSIVE_MODIFIERS: Readonly<Record<string, PassiveModifierRule[]>> = {
   // SRD 5.2 Alert: "you can add your Proficiency Bonus to the roll" when you roll Initiative
   'srd24-feat-alert': [{ target: 'initiative', value: 0, formula: '@prof' }],
+  // SRD 5.2 Defense: "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class."
+  'srd24-feat-defense': [{ target: 'ac.bonus', value: 1, condition: 'wearing_armor' }],
   // hand-made Mobile: "Your speed increases by 10 feet"
   'srd-feat-mobile': [{ target: 'speed.walk', value: 10 }],
   // hand-made Tough: +2 HP for every level

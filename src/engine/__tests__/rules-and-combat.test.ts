@@ -260,6 +260,60 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`;
     expect(rested.resources[0]?.current).toBe(3);
   });
 
+  it('restores half Hit Dice (min 1) on 2014 long rest and all on 2024 long rest', () => {
+    const base: RawCharacterState = {
+      id: 'hd-test',
+      name: 'Fighter',
+      ruleset: '2014',
+      species: 'Human',
+      background: 'Soldier',
+      classes: [],
+      baseAbilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      bonusAbilities: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+      saveProficiencies: [],
+      skillProficiencies: {} as RawCharacterState['skillProficiencies'],
+      hp: { current: 20, max: 40, temp: 0 },
+      deathSaves: { successes: 0, failures: 0 },
+      exhaustion: 0,
+      conditions: [],
+      resources: [{ id: 'hit_dice', name: 'Hit Dice', current: 1, max: 5, recovery: 'long_rest', isAutoClassPool: true }],
+      items: [],
+      overrides: {},
+    };
+    expect(applyRestRecovery(base, 'long_rest').resources[0]?.current).toBe(3); // 1 + floor(5/2)
+    expect(applyRestRecovery({ ...base, ruleset: '2024' }, 'long_rest').resources[0]?.current).toBe(5);
+    expect(
+      applyRestRecovery(
+        { ...base, resources: [{ id: 'hit_dice', name: 'Hit Dice', current: 0, max: 1, recovery: 'long_rest', isAutoClassPool: true }] },
+        'long_rest'
+      ).resources[0]?.current
+    ).toBe(1); // minimum 1
+  });
+
+  it('restores 1 Second Wind use on 2024 short rest and all on 2024 long rest', () => {
+    const char: RawCharacterState = {
+      id: 'sw-test',
+      name: 'Fighter',
+      ruleset: '2024',
+      species: 'Human',
+      background: 'Soldier',
+      classes: [],
+      baseAbilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      bonusAbilities: { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 },
+      saveProficiencies: [],
+      skillProficiencies: {} as RawCharacterState['skillProficiencies'],
+      hp: { current: 20, max: 40, temp: 0 },
+      deathSaves: { successes: 0, failures: 0 },
+      exhaustion: 0,
+      conditions: [],
+      resources: [{ id: 'auto_class_second_wind', name: 'Second Wind', current: 1, max: 3, recovery: 'short_rest', isAutoClassPool: true }],
+      items: [],
+      overrides: {},
+    };
+    expect(applyRestRecovery(char, 'short_rest').resources[0]?.current).toBe(2);
+    expect(applyRestRecovery(char, 'long_rest').resources[0]?.current).toBe(3);
+  });
+
   it('doubles dice expressions on critical hits without doubling flat bonuses', () => {
     expect(doubleDiceForCrit('1d8 + 5')).toBe('2d8 + 5');
     expect(doubleDiceForCrit('2d6 + 1d4 - 1')).toBe('4d6 + 2d4 - 1');

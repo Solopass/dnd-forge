@@ -562,6 +562,12 @@ export async function fetchPackFromGitHub(
     if (err instanceof RepoFileNotFoundError) rememberNoPack(missingKey);
     const treeFallback = await fetchFree5eTreeFromGitHub(pinned, token, sha);
     if (treeFallback) return treeFallback;
+    if (err instanceof RepoFileNotFoundError) {
+      const refLabel = config.branch?.trim() || 'main';
+      throw new Error(
+        `No pack.json or ${packPath} found in ${config.owner}/${config.repo} (branch: ${refLabel}). Check the repository name, branch, and pack layout.`
+      );
+    }
     throw err;
   }
   const legacy = convertLegacyManifest(rawManifest, { owner: config.owner, repo: config.repo });

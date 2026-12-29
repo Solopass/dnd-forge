@@ -18,6 +18,8 @@ const NON_CONTENT_FIELDS = new Set([
   'container',
   'magicBonus',
   'customName',
+  'searchTokens',
+  'originalName',
 ]);
 
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -188,7 +190,8 @@ export function applyFixes(entity: CompendiumEntity, fixes: readonly ContentFix[
   if (mine.length === 0) return entity;
   let out = entity;
   for (const f of mine) out = applyPatch(out, f.patch);
-  return { ...out, fixedBy: mine.map((f) => f.id) };
+  const renamed = out.name !== entity.name ? { originalName: entity.name } : {};
+  return { ...out, ...renamed, fixedBy: mine.map((f) => f.id) } as CompendiumEntity;
 }
 
 /** applyFixes over a whole list (the effective compendium). Entries without a fix are returned as they are. */

@@ -304,6 +304,16 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         core.pushToast(msg, 'info');
         return;
       }
+      // Do not spend a slot when a costly/consumed material component is missing from inventory.
+      if (!asRitual && activity.spellMeta?.components) {
+        const preCheck = checkSpellComponent(activity.spellMeta.components, rawChar.items);
+        if (!preCheck.ok && (preCheck.consumed || preCheck.costly)) {
+          const msg = `${activity.name}: ${preCheck.warning ?? 'Missing required material component.'} Nothing was spent.`;
+          appendLog(msg, 'warn');
+          core.pushToast(msg, 'warn');
+          return;
+        }
+      }
       let spentNote = '';
       const baseSlotMatch = activity.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
       const parsedPoolLevel = baseSlotMatch?.[1] ? Number.parseInt(baseSlotMatch[1], 10) : 0;
@@ -393,9 +403,11 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
               onClick: () => {
                 persistCharacter((prev) => ({
                   ...prev,
-                  items: prev.items.map((it) =>
-                    it.id === itemId ? { ...it, quantity: Math.max(0, (it.quantity ?? 1) - 1) } : it
-                  ),
+                  items: prev.items.flatMap((it) => {
+                    if (it.id !== itemId) return [it];
+                    const nextQty = (it.quantity ?? 1) - 1;
+                    return nextQty > 0 ? [{ ...it, quantity: nextQty }] : [];
+                  }),
                 }));
                 appendLog(`Consumed 1 ${itemName} for ${activity.name}.`, 'info');
               },

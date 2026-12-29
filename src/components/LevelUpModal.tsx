@@ -7,6 +7,7 @@ import {
   getMergedSubclassPresets,
   listClassDefinitions,
   spellOnClassList,
+  subclassLevelFor,
 } from '../engine/classes';
 import { computeSpellLimits } from '../engine/spell-limits';
 import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot, pickedCount } from '../engine/class-choices';
@@ -52,7 +53,7 @@ export function LevelUpModal({
   const [rolledHpDie, setRolledHpDie] = useState<number | null>(null);
   const [subclassInput, setSubclassInput] = useState('');
   const [applyGrants, setApplyGrants] = useState(true);
-  const [asiMode, setAsiMode] = useState<'none' | 'plus2' | 'plus1x2' | 'feat'>('plus2');
+  const [asiMode, setAsiMode] = useState<'none' | 'plus2' | 'plus1x2' | 'feat'>('none');
   const [asiPrimary, setAsiPrimary] = useState<AbilityKey>('str');
   const [asiSecondary, setAsiSecondary] = useState<AbilityKey>('con');
   const [selectedFeatId, setSelectedFeatIdRaw] = useState('');
@@ -82,6 +83,7 @@ export function LevelUpModal({
     setHpMode('fixed');
     setRolledHpDie(null);
     setSubclassInput('');
+    setAsiMode('none');
     setSelectedFeatId('');
     setFeatFilter('');
     setShowAllFeats(false);
@@ -191,7 +193,10 @@ export function LevelUpModal({
     () => buildPackSpellListIndex(installedPacks),
     [installedPacks]
   );
-  const needsSubclassPrompt = !existingEntry?.subclassName && subclasses.length > 0 && newClassLevel >= 2;
+  const needsSubclassPrompt =
+    !existingEntry?.subclassName &&
+    subclasses.length > 0 &&
+    newClassLevel >= subclassLevelFor(selectedClass, character.ruleset);
   const choiceSlots = useMemo(
     () => choiceSlotsForLevel(selectedClass, newClassLevel, character.ruleset),
     [selectedClass, newClassLevel, character.ruleset]

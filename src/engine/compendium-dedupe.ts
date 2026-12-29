@@ -93,7 +93,8 @@ const ARMOR_SUFFIX_ALIASES = new Set([
 ]);
 
 export function exactKey(e: CompendiumEntity): string {
-  let norm = normalizeEntityName(e.name);
+  const baseName = (e as CompendiumEntity & { originalName?: string }).originalName ?? e.name;
+  let norm = normalizeEntityName(baseName);
   if (e.category === 'armor' && norm.endsWith('armor')) {
     const stem = norm.slice(0, -5);
     if (ARMOR_SUFFIX_ALIASES.has(stem)) norm = stem;
@@ -207,12 +208,50 @@ export function dedupeCompendium(
 // ---------------------------------------------------------------- near duplicates
 
 const POSSESSIVE_PREFIX = /^[A-Z][\w-]*'s\s+/;
+const GENERIC_ITEM_NOUNS = new Set([
+  'pack',
+  'tools',
+  'supplies',
+  'kit',
+  'set',
+  'bag',
+  'box',
+  'case',
+  'book',
+  'deck',
+  'gear',
+  'flask',
+  'vial',
+  'potion',
+  'scroll',
+  'ring',
+  'rod',
+  'staff',
+  'wand',
+  'amulet',
+  'belt',
+  'boots',
+  'cloak',
+  'gloves',
+  'helm',
+  'robe',
+  'stone',
+  'sword',
+  'axe',
+  'bow',
+  'dagger',
+  'shield',
+  'armor',
+]);
 
 /** Name without a leading possessive ("Melf's Acid Arrow" -> "Acid Arrow") and without a trailing "(...)" note. */
 export function stripPossessiveAndNotes(name: string): string {
   const base = name.replace(/\s*\([^)]*\)\s*$/, '').trim();
   const stripped = base.replace(POSSESSIVE_PREFIX, '');
-  return stripped.length >= 3 ? stripped : base;
+  if (stripped.length < 3) return base;
+  // Keep possessive when removing it leaves only a generic noun ("Carpenter's Tools", "Explorer's Pack").
+  if (GENERIC_ITEM_NOUNS.has(normalizeEntityName(stripped))) return base;
+  return stripped;
 }
 
 function bigrams(s: string): Map<string, number> {
@@ -252,7 +291,7 @@ export function nameSimilarity(a: string, b: string): number {
   return Math.max(jaccard, dice);
 }
 
-export const NEAR_DUPLICATE_THRESHOLD = 0.85;
+export const NEAR_DUPLICATE_THRESHOLD = 0.9;
 
 function crValue(e: CompendiumEntity): number | undefined {
   const cr = e.monsterMeta?.cr;

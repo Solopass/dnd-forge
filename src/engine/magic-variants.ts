@@ -168,16 +168,27 @@ export function parseMagicWeaponChoices(
       e.category === 'weapon' &&
       e.ruleset === item.ruleset &&
       e.id !== item.id &&
+      Boolean(e.weapon) &&
+      e.activities.length > 0 &&
+      norm(e.name) !== 'net' &&
       !parseVariantName(e.name) &&
       !e.requiresAttunement &&
       !e.magicBonus &&
       !(/\bweapon\s*\(/i.test(e.entries[0] ?? ''))
   );
 
+  // Fold "Crossbow, hand" and "Hand Crossbow" into one canonical base-weapon key, preferring natural order.
+  const canonicalWeaponKey = (name: string): string => {
+    const comma = /^([^,]+),\s*(.+)$/.exec(name.trim());
+    return norm(comma ? `${comma[2]} ${comma[1]}` : name);
+  };
   const byNorm = new Map<string, CompendiumEntity>();
   for (const w of plainWeapons) {
-    const key = norm(w.name);
-    if (!byNorm.has(key)) byNorm.set(key, w);
+    const key = canonicalWeaponKey(w.name);
+    const existing = byNorm.get(key);
+    if (!existing || (existing.name.includes(',') && !w.name.includes(','))) {
+      byNorm.set(key, w);
+    }
   }
   const unique = Array.from(byNorm.values());
 

@@ -186,4 +186,13 @@ describe('entityIdForSheetItem', () => {
     expect(entityIdForSheetItem('other-lq3k2a9z', known)).toBeNull();
     expect(entityIdForSheetItem('syn-spark-x', known)).toBeNull();
   });
+
+  it('ignores Dexie searchTokens when hashing so first-session fixes stay valid after reload', () => {
+    const base = spell();
+    const withTokens = { ...base, searchTokens: 'synthetic spark fire' } as CompendiumEntity;
+    expect(hashEntity(withTokens)).toBe(hashEntity(base));
+    const fix = fixOf(base, edit(base, (c) => { c.range = '60 feet'; }));
+    expect(isStale(fix, withTokens)).toBe(false);
+    expect(applyFixes(withTokens, [fix]).range).toBe('60 feet');
+  });
 });

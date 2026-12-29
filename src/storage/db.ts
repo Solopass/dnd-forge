@@ -42,7 +42,7 @@ export function normalizeSearchQuery(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/\{@\w+\s+([^}]+)\}/g, '$1')
-    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/[^a-z0-9\s+-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

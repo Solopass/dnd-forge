@@ -51,6 +51,7 @@ function gear(
     damageType?: string;
     saveAbility?: AbilityKey;
     saveDcFormula?: string;
+    weight?: number;
   }
 ): CompendiumEntity {
   return {
@@ -60,6 +61,7 @@ function gear(
     ruleset: '2014',
     category: 'gear',
     equipped: true,
+    ...(opts?.weight !== undefined ? { weight: opts.weight } : {}),
     activities: opts?.damageFormula || opts?.type
       ? [
           {
@@ -276,7 +278,7 @@ export const SRD_EXPANSION_PACKS: ContentPack[] = [
       gear('srd-gear-thieves-tools', "Thieves' Tools", 'Proficiency lets you add your Proficiency Bonus to checks to disarm traps or open locks.'),
       gear('srd-gear-arcane-focus', 'Arcane Focus', 'Crystal, orb, rod, staff, or wand used as a spellcasting focus.'),
       gear('srd-gear-holy-symbol', 'Holy Symbol', 'Amulet, emblem, or reliquary used by clerics and paladins.'),
-      gear('srd-gear-explorers-pack', "Explorer's Pack", 'Backpack, bedroll, mess kit, tinderbox, 10 torches, 10 days rations, waterskin, 50 ft hempen rope.'),
+      gear('srd-gear-explorers-pack', "Explorer's Pack", 'Backpack, bedroll, mess kit, tinderbox, 10 torches, 10 days rations, waterskin, 50 ft hempen rope.', { weight: 59 }),
     ],
   },
   {

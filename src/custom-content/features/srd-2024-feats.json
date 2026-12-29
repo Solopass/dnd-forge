@@ -178,6 +178,13 @@
     "source": "SRD 5.2",
     "ruleset": "2024",
     "category": "feat",
+    "modifiers": [
+      {
+        "target": "ac.bonus",
+        "value": 1,
+        "condition": "wearing_armor"
+      }
+    ],
     "feat": {
       "type": "fighting_style"
     },

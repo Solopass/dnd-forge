@@ -67,7 +67,7 @@ describe('PacksPanel', () => {
     fireEvent.click(screen.getByText('Uninstall'));
     expect(api.uninstall).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText(/Remove its 7 entries/));
-    await waitFor(() => expect(api.uninstall).toHaveBeenCalledWith('synthetic'));
+    await waitFor(() => expect(api.uninstall).toHaveBeenCalledWith('synthetic', { removeFromSheets: false, removeCharacters: false }));
   });
 
   it('Keep cancels an uninstall', () => {

@@ -338,6 +338,39 @@ function hasNegationContrast(a: string, b: string): boolean {
  * after stripping a possessive prefix / trailing note, or similar by >= 0.90, and the same spell
  * level / monster CR whenever both entries state one.
  */
+const CONTRAST_WORD_GROUPS: ReadonlyArray<ReadonlySet<string>> = [
+  new Set(['air', 'earth', 'fire', 'water']),
+  new Set(['black', 'blue', 'brass', 'bronze', 'copper', 'gold', 'green', 'red', 'silver', 'white']),
+  new Set(['lesser', 'greater']),
+  new Set(['minor', 'major']),
+  new Set(['good', 'evil', 'lawful', 'chaotic']),
+  new Set(['light', 'dark']),
+  new Set(['hot', 'cold', 'frost', 'flame']),
+];
+
+function hasWordGroupContrast(a: string, b: string): boolean {
+  const words = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+  const wa = words(a);
+  const wb = words(b);
+  if (wa.length !== wb.length) return false;
+  let contrasted = false;
+  for (let i = 0; i < wa.length; i++) {
+    const x = wa[i]!;
+    const y = wb[i]!;
+    if (x === y) continue;
+    const sameGroup = CONTRAST_WORD_GROUPS.some((g) => g.has(x) && g.has(y));
+    if (!sameGroup) return false;
+    contrasted = true;
+  }
+  return contrasted;
+}
+
 export function areNearDuplicates(a: CompendiumEntity, b: CompendiumEntity): boolean {
   if (a === b || a.category !== b.category || !sameRulesetFamily(a, b)) return false;
   if (a.ruleset === b.ruleset && normalizeEntityName(a.name) === normalizeEntityName(b.name)) return false;
@@ -347,10 +380,17 @@ export function areNearDuplicates(a: CompendiumEntity, b: CompendiumEntity): boo
   const ca = crValue(a);
   const cb = crValue(b);
   if (ca !== undefined && cb !== undefined && ca !== cb) return false;
+  // Monsters with materially different AC or HP are distinct creatures, not duplicates.
+  if (a.monsterMeta && b.monsterMeta) {
+    if (Math.abs(a.monsterMeta.ac - b.monsterMeta.ac) > 2) return false;
+    const maxHp = Math.max(a.monsterMeta.hp, b.monsterMeta.hp);
+    if (maxHp > 0 && Math.abs(a.monsterMeta.hp - b.monsterMeta.hp) / maxHp > 0.25) return false;
+  }
   const sa = stripPossessiveAndNotes(a.name);
   const sb = stripPossessiveAndNotes(b.name);
-  // Antonym pairs like "Armor of Invulnerability" vs "Armor of Vulnerability" are never duplicates.
-  if (hasNegationContrast(sa, sb)) return false;
+  // Antonym or elemental/color pairs ("Armor of Invulnerability" vs "Armor of Vulnerability",
+  // "Air Elemental" vs "Fire Elemental") are never duplicates.
+  if (hasNegationContrast(sa, sb) || hasWordGroupContrast(sa, sb)) return false;
   if (normalizeEntityName(sa) === normalizeEntityName(sb)) return true;
   return nameSimilarity(sa, sb) >= NEAR_DUPLICATE_THRESHOLD;
 }

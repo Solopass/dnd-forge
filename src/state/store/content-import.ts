@@ -803,13 +803,50 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
 
   /** Removes exactly this pack's entries. Fixes and duplicate decisions pointing at them stay, marked orphaned. */
   const uninstallPack = useCallback(
-    async (packId: string): Promise<PackActionResult> => {
+    async (
+      packId: string,
+      opts?: { removeFromSheets?: boolean; removeCharacters?: boolean }
+    ): Promise<PackActionResult> => {
       const pack = packs.find((p) => p.id === packId);
       if (!pack) return { ok: false, error: 'That pack is not installed.' };
       try {
         const removed = await removePackFromDb(packId);
+        const removedIds = new Set(removed);
         setCompendium((prev) => prev.filter((e) => e.packId !== packId));
         setPacks((prev) => prev.filter((p) => p.id !== packId));
+
+        if (opts?.removeFromSheets || opts?.removeCharacters) {
+          const allChars = await db.characters.toArray();
+          const packPrefix = `${packId}:`;
+          const isPackChar = (c: (typeof allChars)[number]) =>
+            c.id.startsWith(packPrefix) ||
+            (c as (typeof allChars)[number] & { packId?: string }).packId === packId;
+          for (const ch of allChars) {
+            if (opts?.removeCharacters && isPackChar(ch)) {
+              await db.characters.delete(ch.id);
+              continue;
+            }
+            if (opts?.removeFromSheets) {
+              const filtered = ch.items.filter(
+                (it) => it.packId !== packId && !removedIds.has(it.id)
+              );
+              if (filtered.length !== ch.items.length) {
+                await db.characters.put({ ...ch, items: filtered });
+              }
+            }
+          }
+          const remaining = await db.characters.toArray();
+          core.setCharacterList(remaining);
+          if (opts?.removeFromSheets) {
+            core.persistCharacter((prev) => ({
+              ...prev,
+              items: prev.items.filter(
+                (it) => it.packId !== packId && !removedIds.has(it.id)
+              ),
+            }));
+          }
+        }
+
         setContentFixes(await db.contentFixes.toArray());
         setDupDecisions(await db.dupDecisions.toArray());
         appendLog(`Uninstalled pack "${pack.name}" (${removed.length} entries removed).`, 'info');
@@ -821,7 +858,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         return { ok: false, error: msg };
       }
     },
-    [packs, appendLog, pushToast, setCompendium, setPacks, setContentFixes, setDupDecisions]
+    [packs, core, appendLog, pushToast, setCompendium, setPacks, setContentFixes, setDupDecisions]
   );
 
   /**

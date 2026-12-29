@@ -2,6 +2,8 @@ import { spellDcBreakdowns, spellDcLabel } from '../../engine/spell-dc-label';
 import { BreakdownTrigger } from './StatBreakdown';
 import type { RawCharacterState, ResolvedActivity, ResolvedCharacterSheet } from '../../types/character';
 import type { ItemCategory } from '../../types/compendium';
+import { defaultIconForEntity } from '../../engine/icon-catalog';
+import { EntityImage } from '../EntityImage';
 import { ActivityRow, ECONOMY_SECTIONS, isSpellActivity, type ActionListState } from './action-list';
 
 export interface SpellsBlockProps {
@@ -210,6 +212,7 @@ export function SpellsBlock({
               {allSpells.map((sp) => (
                 <div key={sp.id} className="forge-list-row action-economy__list-row">
                   <div className="forge-row gap-2 wrap">
+                    <EntityImage src={sp.imageUrl} icon={sp.icon ?? defaultIconForEntity(sp)} name={sp.name} category="spell" size="badge" />
                     <span className="badge tabular text-xs">
                       {(sp.spellLevel ?? 0) === 0 ? 'Cantrip' : `L${sp.spellLevel}`}
                     </span>

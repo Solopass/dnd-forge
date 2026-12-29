@@ -7,16 +7,22 @@
  * discard pile, so "Reshuffle discards" returns the used cards to play.
  */
 
+import { pickIconRef, pickImageRef } from './image-ref';
+
 export interface DeckCard {
   /** Unique within the deck (copies of a card get `#2`, `#3`...). */
   id: string;
   name: string;
   text?: string;
+  imageUrl?: string;
+  icon?: string;
 }
 
 export interface DeckDef {
   id: string;
   name: string;
+  imageUrl?: string;
+  icon?: string;
   cards: DeckCard[];
 }
 
@@ -118,13 +124,19 @@ export function parseDecks(raw: unknown): { decks: DeckDef[]; errors: string[] }
     }
     const cards: DeckCard[] = [];
     const used = new Set<string>();
-    const add = (cardName: string, text: string | undefined, count: number) => {
+    const add = (cardName: string, text: string | undefined, count: number, media?: { imageUrl?: string; icon?: string }) => {
       const base = slug(cardName) || 'card';
       for (let n = 0; n < count && cards.length < DECK_LIMITS.cards; n++) {
         let cid = n === 0 ? base : `${base}#${n + 1}`;
         for (let k = 2; used.has(cid); k++) cid = `${base}~${k}`;
         used.add(cid);
-        cards.push({ id: cid, name: cardName, ...(text ? { text } : {}) });
+        cards.push({
+          id: cid,
+          name: cardName,
+          ...(text ? { text } : {}),
+          ...(media?.imageUrl ? { imageUrl: media.imageUrl } : {}),
+          ...(media?.icon ? { icon: media.icon } : {}),
+        });
       }
     };
     for (const c of Array.isArray(o.cards) ? o.cards : []) {
@@ -136,7 +148,9 @@ export function parseDecks(raw: unknown): { decks: DeckDef[]; errors: string[] }
         const n = typeof co.name === 'string' ? co.name.trim().slice(0, DECK_LIMITS.name) : '';
         const text = typeof co.text === 'string' && co.text.trim() ? co.text.trim().slice(0, DECK_LIMITS.text) : undefined;
         const count = typeof co.count === 'number' && Number.isFinite(co.count) ? Math.min(60, Math.max(1, Math.floor(co.count))) : 1;
-        if (n) add(n, text, count);
+        const cardImage = pickImageRef(co, { keepRelative: true });
+        const cardIcon = pickIconRef(co, { keepRelative: true });
+        if (n) add(n, text, count, { imageUrl: cardImage, icon: cardIcon });
       }
     }
     if (cards.length === 0) {
@@ -144,7 +158,15 @@ export function parseDecks(raw: unknown): { decks: DeckDef[]; errors: string[] }
       return;
     }
     seenDeck.add(id);
-    decks.push({ id, name, cards });
+    const deckImage = pickImageRef(o, { keepRelative: true });
+    const deckIcon = pickIconRef(o, { keepRelative: true });
+    decks.push({
+      id,
+      name,
+      ...(deckImage ? { imageUrl: deckImage } : {}),
+      ...(deckIcon ? { icon: deckIcon } : {}),
+      cards,
+    });
   });
   return { decks, errors };
 }

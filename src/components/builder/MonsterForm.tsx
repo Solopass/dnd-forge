@@ -13,6 +13,7 @@ import {
   type MonsterDraft,
 } from '../../engine/entity-builder';
 import { AreaField, CheckField, Field, SelectField, TextField, opts } from './fields';
+import { MediaFields } from './MediaFields';
 
 interface Props {
   draft: MonsterDraft;
@@ -244,7 +245,14 @@ export function MonsterForm({ draft, errors, onChange }: Props) {
         </div>
       </div>
 
-      <TextField label="Image URL or path (optional)" value={draft.imageUrl} onChange={(imageUrl) => set({ imageUrl })} placeholder="./images/monsters/my-monster.png or https://..." />
+      <MediaFields
+        name={draft.name}
+        category="monster"
+        imageUrl={draft.imageUrl}
+        artCredit={draft.artCredit}
+        icon={draft.icon}
+        onChange={set}
+      />
     </div>
   );
 }

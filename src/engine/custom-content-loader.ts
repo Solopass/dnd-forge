@@ -4,7 +4,7 @@ import { RawCharacterState } from '../types/character';
 import type { ThemeDefinition } from '../types/theme';
 import type { WorkspaceLayoutConfig } from '../types/layout';
 import { normalizeEntries } from './entries';
-import { pickImageRef } from './image-ref';
+import { pickIconRef, pickImageRef } from './image-ref';
 import { applySrdItemEffects } from './srd-item-modifiers';
 import { normalizeIncomingCharacter, type ClassLookup } from './character-adapter';
 export { normalizeEntries };
@@ -78,6 +78,7 @@ export function normalizeCustomEntity(
       : `custom-${category}-${slugify(name)}`;
 
   const imageUrl = pickImageRef(raw, { keepRelative: true });
+  const icon = pickIconRef(raw, { keepRelative: true });
 
   return {
     ...(raw as unknown as CompendiumEntity),
@@ -85,6 +86,7 @@ export function normalizeCustomEntity(
     name,
     category,
     imageUrl,
+    ...(icon ? { icon } : {}),
     source: typeof raw.source === 'string' && raw.source.trim() ? raw.source.trim() : 'Custom Repo',
     ruleset: raw.ruleset === '2024' ? '2024' : '2014',
     activities: Array.isArray(raw.activities) ? (raw.activities as CompendiumEntity['activities']) : [],

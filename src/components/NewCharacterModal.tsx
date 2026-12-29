@@ -16,6 +16,7 @@ import { InstalledPack } from '../types/pack';
 import { backgroundAbilityPoints, creationPicksToInput } from '../engine/creation-feats';
 import { featLevelsFor } from '../engine/feats';
 import { CreationFeatsSection, EMPTY_CREATION_FEATS, type CreationFeatsState } from './CreationFeatsSection';
+import { EntityImage } from './EntityImage';
 import { choiceOptionKey, choiceSlotsUpToLevel, ChoiceSlot } from '../engine/class-choices';
 import { evaluateDiceExpression } from '../engine/dice';
 import {
@@ -282,21 +283,29 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
             <div className="card forge-grid-3">
               <label className="forge-field">
                 <span className="forge-label">CLASS</span>
-                <select
-                  className="forge-input"
-                  value={className}
-                  onChange={(e) => {
-                    setClassName(e.target.value);
-                    setSubclassName('');
-                    resetChoices();
-                  }}
-                >
-                  {classList.map((c) => (
-                    <option key={c.className} value={c.className}>
-                      {c.className} (d{c.hitDie})
-                    </option>
-                  ))}
-                </select>
+                <div className="forge-row gap-2">
+                  <EntityImage
+                    src={selectedClass.imageUrl}
+                    icon={selectedClass.icon ?? 'crown'}
+                    name={selectedClass.className}
+                    size="thumb"
+                  />
+                  <select
+                    className="forge-input"
+                    value={className}
+                    onChange={(e) => {
+                      setClassName(e.target.value);
+                      setSubclassName('');
+                      resetChoices();
+                    }}
+                  >
+                    {classList.map((c) => (
+                      <option key={c.className} value={c.className}>
+                        {c.className} (d{c.hitDie})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </label>
 
               <label className="forge-field">

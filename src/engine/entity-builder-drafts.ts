@@ -243,6 +243,8 @@ export interface MonsterDraft {
   actions: MonsterActionDraft[];
   legendaryActionsMax: string;
   imageUrl: string;
+  artCredit?: string;
+  icon?: string;
 }
 
 export interface SpellDraft {
@@ -269,6 +271,8 @@ export interface SpellDraft {
   upcastStep?: string;
   description: string;
   imageUrl: string;
+  artCredit?: string;
+  icon?: string;
   rider: RiderDraft;
 }
 
@@ -296,6 +300,8 @@ export interface FeatureDraft {
   category: 'feature' | 'feat';
   description: string;
   imageUrl: string;
+  artCredit?: string;
+  icon?: string;
   rider: RiderDraft;
   /** Feat data (used when `category` is 'feat'). */
   feat: FeatDraft;
@@ -352,6 +358,8 @@ export interface ItemDraft {
   charges: string;
   description: string;
   imageUrl: string;
+  artCredit?: string;
+  icon?: string;
 }
 
 export type BuilderDraft = MonsterDraft | SpellDraft | ItemDraft | FeatureDraft;

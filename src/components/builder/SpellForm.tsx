@@ -7,6 +7,7 @@ import {
   type SpellDraft,
 } from '../../engine/entity-builder';
 import { AreaField, CheckField, Field, SelectField, TextField, opts } from './fields';
+import { MediaFields } from './MediaFields';
 import { RiderSection } from './RiderSection';
 
 interface Props {
@@ -122,7 +123,14 @@ export function SpellForm({ draft, errors, extraClasses, onChange }: Props) {
       <RiderSection rider={draft.rider} errors={errors} fallbackLabel={draft.name} onChange={(rider) => set({ rider })} />
 
       <AreaField label="Description" rows={5} value={draft.description} onChange={(description) => set({ description })} placeholder="What the spell does. A new line starts a new paragraph." />
-      <TextField label="Image URL or path (optional)" value={draft.imageUrl} onChange={(imageUrl) => set({ imageUrl })} />
+      <MediaFields
+        name={draft.name}
+        category="spell"
+        imageUrl={draft.imageUrl}
+        artCredit={draft.artCredit}
+        icon={draft.icon}
+        onChange={set}
+      />
     </div>
   );
 }

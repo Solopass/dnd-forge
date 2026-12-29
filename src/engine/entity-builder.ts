@@ -203,6 +203,8 @@ function featureToEntity(d: FeatureDraft, opts: DraftOptions): DraftResult {
       ruleset: 'homebrew',
       category: d.category,
       ...(trim(d.imageUrl) ? { imageUrl: trim(d.imageUrl) } : {}),
+      ...(trim(d.artCredit ?? '') ? { artCredit: trim(d.artCredit ?? '') } : {}),
+      ...(trim(d.icon ?? '') ? { icon: trim(d.icon ?? '') } : {}),
       entries: lines(d.description),
       activities: [],
       ...(feat ? { feat } : {}),
@@ -269,6 +271,8 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
     ruleset: 'homebrew',
     category: 'spell',
     ...(trim(d.imageUrl) ? { imageUrl: trim(d.imageUrl) } : {}),
+    ...(trim(d.artCredit ?? '') ? { artCredit: trim(d.artCredit ?? '') } : {}),
+    ...(trim(d.icon ?? '') ? { icon: trim(d.icon ?? '') } : {}),
     spellLevel: lvl,
     ...(trim(d.castingTime) ? { castingTime: trim(d.castingTime) } : {}),
     ...(trim(d.range) ? { range: trim(d.range) } : {}),
@@ -346,6 +350,8 @@ function itemToEntity(d: ItemDraft, opts: DraftOptions): DraftResult {
     ruleset: 'homebrew',
     category: d.category,
     ...(trim(d.imageUrl) ? { imageUrl: trim(d.imageUrl) } : {}),
+    ...(trim(d.artCredit ?? '') ? { artCredit: trim(d.artCredit ?? '') } : {}),
+    ...(trim(d.icon ?? '') ? { icon: trim(d.icon ?? '') } : {}),
     ...(trim(d.weight) ? { weight: Number(d.weight) } : {}),
     ...(d.attunement ? { requiresAttunement: true } : {}),
     ...(d.category === 'weapon'
@@ -387,6 +393,8 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     ...(opts.copy ? {} : { id: entity.id }),
     name: opts.copy ? `${entity.name} (copy)` : entity.name,
     imageUrl: entity.imageUrl ?? '',
+    artCredit: entity.artCredit ?? '',
+    icon: entity.icon ?? '',
   };
   if (entity.category === 'monster') {
     return monsterEntityToDraft(entity, common);

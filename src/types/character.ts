@@ -223,6 +223,9 @@ export interface RawCharacterState {
 export interface ResolvedActivity extends Activity {
   parentItemId: string;
   parentItemName: string;
+  parentCategory?: CompendiumEntity['category'];
+  parentImageUrl?: string;
+  parentIcon?: string;
   /** Where the parent item came from ("from Fighter 2", "granted by Magic Initiate"); absent when not recorded. */
   sourceNote?: string;
   weaponMastery?: WeaponMastery;

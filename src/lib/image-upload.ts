@@ -6,12 +6,18 @@
 
 export const MAX_EDGE_MAP = 1600;
 export const MAX_EDGE_SMALL = 512; // avatars and token portraits
+export const MAX_EDGE_ICON = 128; // compact entity icons
 export const TARGET_BYTES = 300 * 1024;
+export const TARGET_BYTES_ICON = 40 * 1024;
 const QUALITIES = [0.85, 0.75, 0.65, 0.55, 0.45];
 
-export type UploadKind = 'map' | 'avatar';
+export type UploadKind = 'map' | 'avatar' | 'icon';
 
-export const maxEdgeFor = (kind: UploadKind): number => (kind === 'avatar' ? MAX_EDGE_SMALL : MAX_EDGE_MAP);
+export const maxEdgeFor = (kind: UploadKind): number =>
+  kind === 'icon' ? MAX_EDGE_ICON : kind === 'avatar' ? MAX_EDGE_SMALL : MAX_EDGE_MAP;
+
+export const targetBytesFor = (kind: UploadKind): number =>
+  kind === 'icon' ? TARGET_BYTES_ICON : TARGET_BYTES;
 
 /** Size after fitting inside maxEdge on the longer side; never enlarges. */
 export function planDownscale(width: number, height: number, maxEdge: number): { width: number; height: number } {
@@ -89,7 +95,7 @@ export async function fileToImageDataUrl(file: File, kind: UploadKind): Promise<
     const ctx = canvas.getContext('2d');
     if (!ctx) return original;
     ctx.drawImage(img, 0, 0, width, height);
-    const out = encodeWithinBudget(canvas);
+    const out = encodeWithinBudget(canvas, targetBytesFor(kind));
     // Keep the original when recompression did not help (small, already-optimised files).
     return dataUrlBytes(out) < dataUrlBytes(original) ? out : original;
   } catch {

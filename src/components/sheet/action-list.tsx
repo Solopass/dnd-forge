@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { parse5eToolsEntries } from '../../engine/tags';
 import { scaleDiceForUpcast } from '../../engine/dice';
 import type { ResolvedActivity, ResolvedCharacterSheet } from '../../types/character';
+import { defaultIconForEntity } from '../../engine/icon-catalog';
+import { EntityImage } from '../EntityImage';
 
 export type ActionFilter = 'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration';
 
@@ -224,7 +226,14 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
 
   return (
     <div key={act.id} className="forge-list-row">
-      <div>
+      <div className="forge-row gap-2 wrap">
+        <EntityImage
+          src={act.parentImageUrl}
+          icon={act.parentIcon ?? defaultIconForEntity({ category: act.parentCategory ?? (isSpellActivity(act) ? 'spell' : 'feature'), name: act.parentItemName, activities: [act] })}
+          name={act.parentItemName}
+          category={act.parentCategory ?? (isSpellActivity(act) ? 'spell' : 'feature')}
+          size="badge"
+        />
         {onInspectItem ? (
           <button
             type="button"

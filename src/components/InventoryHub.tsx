@@ -7,6 +7,8 @@ import { RawCharacterState } from '../types/character';
 import { CompendiumEntity, ItemCategory } from '../types/compendium';
 import { carryLevelLabel, CarryLoad } from '../engine/encumbrance';
 import { displayItemName } from '../engine/magic-variants';
+import { defaultIconForEntity } from '../engine/icon-catalog';
+import { EntityImage } from './EntityImage';
 import { useSheetRefresh } from './SheetRefreshContext';
 
 interface InventoryHubProps {
@@ -226,29 +228,30 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               filteredPersonal.map((item) => (
                 <div key={item.id} className="forge-list-row">
                   <div className="inv-item-main">
-                    {onInspectItem ? (
-                      <button
-                        type="button"
-                        onClick={() => onInspectItem(item.id)}
-                        className="inv-item-link"
-                        title="Open full details in right Inspector panel"
-                      >
+                    <div className="forge-row gap-2 wrap">
+                      <EntityImage src={item.imageUrl} icon={item.icon ?? defaultIconForEntity(item)} name={item.name} category={item.category} size="badge" />
+                      {onInspectItem ? (
+                        <button
+                          type="button"
+                          onClick={() => onInspectItem(item.id)}
+                          className="inv-item-link"
+                          title="Open full details in right Inspector panel"
+                        >
+                          <strong>{displayItemName(item)}</strong>
+                        </button>
+                      ) : (
                         <strong>{displayItemName(item)}</strong>
-                      </button>
-                    ) : (
-                      <strong>{displayItemName(item)}</strong>
-                    )}{' '}
-                    {staleIds.has(item.id) && (
-                      <>
+                      )}
+                      {staleIds.has(item.id) && (
                         <span className="badge sheet-refresh__badge" title="The compendium entry changed. Open the item to see what and update it.">
                           Update available
-                        </span>{' '}
-                      </>
-                    )}
-                    <span className="forge-muted text-xs">
-                      {item.category.toUpperCase()}
-                      {item.container ? ` • ${item.container}` : ''}
-                    </span>
+                        </span>
+                      )}
+                      <span className="forge-muted text-xs">
+                        {item.category.toUpperCase()}
+                        {item.container ? ` • ${item.container}` : ''}
+                      </span>
+                    </div>
                     {itemInactiveNote(item, items) && (
                       <div className="item-note" data-testid="item-inactive-note">{itemInactiveNote(item, items)}</div>
                     )}

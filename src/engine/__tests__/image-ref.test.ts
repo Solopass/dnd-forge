@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickImageRef, sanitizeArtCredit, sanitizeImageRef } from '../image-ref';
+import { pickIconRef, pickImageRef, sanitizeArtCredit, sanitizeIconRef, sanitizeImageRef } from '../image-ref';
 import { sanitizeEntity } from '../import-normalize';
 import { resolveRepoAssetUrl } from '../campaign-repo-sync';
 import { loadCustomRepoEntities } from '../custom-content-loader';
@@ -42,6 +42,16 @@ describe('sanitizeImageRef', () => {
     expect(resolveRepoAssetUrl('./a/b.png', { owner: 'o', repo: 'r', branch: 'deadbeef' })).toBe('https://raw.githubusercontent.com/o/r/deadbeef/a/b.png');
     expect(resolveRepoAssetUrl('javascript:1', { owner: 'o', repo: 'r' })).toBeUndefined();
   });
+
+  it('sanitizeIconRef and pickIconRef accept built-in keys and valid image refs', () => {
+    const repo = { owner: 'Solopass', repo: 'pack', ref: 'abc123' };
+    expect(sanitizeIconRef('Flame')).toBe('flame');
+    expect(sanitizeIconRef('https://example.com/i.png')).toBe('https://example.com/i.png');
+    expect(sanitizeIconRef('./images/i.png', { repo })).toBe('https://raw.githubusercontent.com/Solopass/pack/abc123/images/i.png');
+    expect(sanitizeIconRef('not-an-icon')).toBeUndefined();
+    expect(sanitizeIconRef('javascript:1')).toBeUndefined();
+    expect(pickIconRef({ icon: 'invalid', iconUrl: 'shield' })).toBe('shield');
+  });
 });
 
 describe('importers apply the image rules', () => {
@@ -51,10 +61,12 @@ describe('importers apply the image rules', () => {
       if (r.ok === false) throw new Error(r.reason);
       return r.entity;
     };
-    const good = ent({ name: 'Orb', category: 'gear', image: 'https://a.com/o.png', artCredit: 'By Me' });
+    const good = ent({ name: 'Orb', category: 'gear', image: 'https://a.com/o.png', artCredit: 'By Me', icon: 'gem' });
     expect(good.imageUrl).toBe('https://a.com/o.png');
     expect(good.artCredit).toBe('By Me');
-    expect(ent({ name: 'Orb2', category: 'gear', imageUrl: 'javascript:alert(1)' }).imageUrl).toBeUndefined();
+    expect(good.icon).toBe('gem');
+    expect(ent({ name: 'Orb2', category: 'gear', imageUrl: 'javascript:alert(1)', icon: 'bogus-key' }).imageUrl).toBeUndefined();
+    expect(ent({ name: 'Orb2', category: 'gear', imageUrl: 'javascript:alert(1)', icon: 'bogus-key' }).icon).toBeUndefined();
   });
 
   it('bundled SRD content has no unserved /api image paths', async () => {

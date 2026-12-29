@@ -4,6 +4,7 @@ import type { LogVisibility } from '../engine/game-log';
 import { rollTableProblems } from '../engine/roll-tables';
 import { textFromCards, textFromRows, type DeckEntry, type TableEntry } from '../engine/table-tools';
 import type { DeckInput, RollTableInput, TableToolResult } from '../state/store/table-tools';
+import { EntityImage } from './EntityImage';
 
 export interface TableToolsPlayer {
   id: string;
@@ -108,6 +109,9 @@ export function TableToolsPanel({
       <section className="card forge-stack" aria-label="Roll tables">
         <div className="forge-section-label">ROLL TABLES</div>
         <div className="forge-row wrap gap-2">
+          {table && (
+            <EntityImage src={table.table.imageUrl} icon={table.table.icon ?? 'table'} name={table.table.name} size="thumb" />
+          )}
           <select className="forge-input" aria-label="Roll table" value={table?.key ?? ''} onChange={(e) => setTableKey(e.target.value)}>
             {rollTables.map((t) => (
               <option key={t.key} value={t.key}>
@@ -154,6 +158,9 @@ export function TableToolsPanel({
       <section className="card forge-stack" aria-label="Card decks">
         <div className="forge-section-label">CARD DECKS</div>
         <div className="forge-row wrap gap-2">
+          {deck && (
+            <EntityImage src={deck.deck.imageUrl} icon={deck.deck.icon ?? 'cards'} name={deck.deck.name} size="thumb" />
+          )}
           <select className="forge-input" aria-label="Deck" value={deck?.key ?? ''} onChange={(e) => setDeckKey(e.target.value)}>
             {decks.map((d) => (
               <option key={d.key} value={d.key}>

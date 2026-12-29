@@ -8,6 +8,7 @@ import {
   type PackSubclassResourceRule,
 } from '../types/pack';
 import { parseDecks, type DeckDef } from './card-decks';
+import { pickIconRef, pickImageRef } from './image-ref';
 import { parseRollTables, type RollTable } from './roll-tables';
 
 /** Pure pack helpers: manifest parsing, glob expansion, legacy (v0) conversion, ids, the Free5e tree adapter. */
@@ -248,8 +249,12 @@ export function parsePackClasses(raw: unknown, errors: string[]): PackClassDef[]
     }
     if (!ok) return;
     seen.add(name.toLowerCase());
+    const imageUrl = pickImageRef(o, { keepRelative: true });
+    const icon = pickIconRef(o, { keepRelative: true });
     out.push({
       name,
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(icon ? { icon } : {}),
       hitDie,
       ...(casterProgression ? { casterProgression } : {}),
       ...(spellcastingAbility ? { spellcastingAbility } : {}),
@@ -351,10 +356,14 @@ export function parsePackManifest(raw: unknown): ManifestResult {
           return Object.keys(out).length > 0 ? out : undefined;
         };
         const resourcePools = parseResourceRules(sObj.resourcePools);
+        const imageUrl = pickImageRef(sObj, { keepRelative: true });
+        const icon = pickIconRef(sObj, { keepRelative: true });
         subclasses.push({
           id: typeof sObj.id === 'string' && sObj.id.trim() ? sObj.id.trim() : slugifyPackText(scName),
           parentClass,
           name: scName,
+          ...(imageUrl ? { imageUrl } : {}),
+          ...(icon ? { icon } : {}),
           ...(typeof sObj.summary === 'string' ? { summary: sObj.summary.trim() } : {}),
           ...(sObj.grantsByLevel ? { grantsByLevel: parseLevelMap(sObj.grantsByLevel) } : {}),
           ...(sObj.bonusPreparedSpells ? { bonusPreparedSpells: parseLevelMap(sObj.bonusPreparedSpells) } : {}),

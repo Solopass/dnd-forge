@@ -263,6 +263,8 @@ export interface CompendiumEntity {
   imageUrl?: string;
   /** Optional credit line shown under the image. */
   artCredit?: string;
+  /** Optional compact icon: a built-in icon key (`engine/icon-catalog.ts`) or an image ref (`sanitizeIconRef`). */
+  icon?: string;
   equipped?: boolean;
   prepared?: boolean;
   /** Sheet spells only: the player switched this spell's effect on (its `modifiers` / `acFormula` count while true). */

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyBaseWeaponToMagicItem, parseMagicWeaponChoices } from '../engine/magic-variants';
 import { CompendiumEntity } from '../types/compendium';
+import { defaultIconForEntity } from '../engine/icon-catalog';
+import { EntityImage } from './EntityImage';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { extractSrdSpellcasterClasses, spellOnClassList } from '../engine/classes';
 import { DuplicatesReview } from './DuplicatesReview';
@@ -432,7 +434,10 @@ export function CommandPalette({
                     className={`compendium__row ${selected?.id === item.id ? 'is-selected' : ''}`}
                     onClick={() => setSelectedId(item.id)}
                   >
-                    <strong>{item.name}</strong>
+                    <div className="forge-row gap-2">
+                      <EntityImage src={item.imageUrl} icon={item.icon ?? defaultIconForEntity(item)} name={item.name} category={item.category} size="thumb" />
+                      <strong>{item.name}</strong>
+                    </div>
                     {item.fixedBy && item.fixedBy.length > 0 && (
                       <span className="badge badge-fixed" title="An approved fix is applied to this entry">fixed</span>
                     )}

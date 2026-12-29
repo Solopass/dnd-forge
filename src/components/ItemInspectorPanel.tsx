@@ -7,6 +7,7 @@ import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { canHaveMagicBonus, clampMagicBonus, displayItemName } from '../engine/magic-variants';
 import { checkSpellComponent } from '../engine/spell-components';
+import { defaultIconForEntity } from '../engine/icon-catalog';
 import { EntityImage } from './EntityImage';
 import { DamageTypeSelect } from './sheet/DamageTypeSelect';
 import { useSheetRefresh } from './SheetRefreshContext';
@@ -191,7 +192,14 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
       )}
 
       {item.imageUrl && (
-        <EntityImage src={item.imageUrl} name={item.name} category={item.category} size="inspector" artCredit={item.artCredit} />
+        <EntityImage
+          src={item.imageUrl}
+          icon={item.icon ?? defaultIconForEntity(item)}
+          name={item.name}
+          category={item.category}
+          size="inspector"
+          artCredit={item.artCredit}
+        />
       )}
 
       {itemInactiveNote(item, sheetItems ?? [item]) && (

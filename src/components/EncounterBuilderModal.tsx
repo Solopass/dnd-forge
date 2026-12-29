@@ -16,10 +16,11 @@ interface EncounterPreset {
 }
 
 const PRESETS_KEY = 'sidereroll-encounter-presets';
+const WAVE_QUEUE_KEY = 'sidereroll-encounter-waves';
 
-function readEncounterPresets(): EncounterPreset[] {
+function readEncounterList(key: string): EncounterPreset[] {
   try {
-    const raw = localStorage.getItem(PRESETS_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed) ? (parsed as EncounterPreset[]) : [];
@@ -28,13 +29,18 @@ function readEncounterPresets(): EncounterPreset[] {
   }
 }
 
-function saveEncounterPresets(next: EncounterPreset[]): void {
+function saveEncounterList(key: string, next: EncounterPreset[]): void {
   try {
-    localStorage.setItem(PRESETS_KEY, JSON.stringify(next));
+    localStorage.setItem(key, JSON.stringify(next));
   } catch {
     // ignore storage errors
   }
 }
+
+const readEncounterPresets = () => readEncounterList(PRESETS_KEY);
+const saveEncounterPresets = (next: EncounterPreset[]) => saveEncounterList(PRESETS_KEY, next);
+const readWaveQueue = () => readEncounterList(WAVE_QUEUE_KEY);
+const saveWaveQueue = (next: EncounterPreset[]) => saveEncounterList(WAVE_QUEUE_KEY, next);
 
 interface EncounterBuilderModalProps {
   isOpen: boolean;
@@ -68,6 +74,7 @@ export function EncounterBuilderModal({
   const [rulesetFilter, setRulesetFilter] = useState<'all' | '2014' | '2024'>('all');
   const [staged, setStaged] = useState<Array<{ entity: CompendiumEntity; count: number }>>([]);
   const [presets, setPresets] = useState<EncounterPreset[]>(readEncounterPresets);
+  const [waveQueue, setWaveQueue] = useState<EncounterPreset[]>(readWaveQueue);
   const [presetName, setPresetName] = useState('');
 
   // Encounter generator
@@ -219,6 +226,48 @@ export function EncounterBuilderModal({
     setPresets(next);
     saveEncounterPresets(next);
     setPresetName('');
+  };
+
+  const handleQueueStagedWave = () => {
+    if (staged.length === 0) return;
+    const label = presetName.trim() || `Wave ${waveQueue.length + 1}`;
+    const next: EncounterPreset[] = [
+      ...waveQueue,
+      {
+        id: `enc-wave-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+        name: label,
+        items: staged.map((s) => ({ entityId: s.entity.id, name: s.entity.name, count: s.count })),
+      },
+    ];
+    setWaveQueue(next);
+    saveWaveQueue(next);
+    setPresetName('');
+  };
+
+  const handleQueuePresetWave = (preset: EncounterPreset) => {
+    const next: EncounterPreset[] = [
+      ...waveQueue,
+      {
+        ...preset,
+        id: `enc-wave-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+      },
+    ];
+    setWaveQueue(next);
+    saveWaveQueue(next);
+  };
+
+  const handleSpawnNextWave = () => {
+    const [head, ...rest] = waveQueue;
+    if (!head) return;
+    const list = resolvePresetMonsters(head);
+    if (list.length === 0) {
+      setGenNote({ ok: false, text: `Could not find any monsters for wave "${head.name}" in the compendium.` });
+      return;
+    }
+    onSpawnMonsters(list);
+    setWaveQueue(rest);
+    saveWaveQueue(rest);
+    onClose();
   };
 
   const resolvePresetMonsters = (preset: EncounterPreset): CompendiumEntity[] => {
@@ -384,6 +433,27 @@ export function EncounterBuilderModal({
                     </button>
                     <button
                       type="button"
+                      className="pill"
+                      title="Add this preset to the wave queue"
+                      onClick={() => handleQueuePresetWave(pr)}
+                    >
+                      + Queue
+                    </button>
+                    <button
+                      type="button"
+                      className="pill"
+                      title="Spawn this preset as a reinforcement wave without restarting combat"
+                      onClick={() => {
+                        const list = resolvePresetMonsters(pr);
+                        if (list.length === 0) return;
+                        onSpawnMonsters(list);
+                        onClose();
+                      }}
+                    >
+                      + Wave
+                    </button>
+                    <button
+                      type="button"
                       className="pill active"
                       onClick={() => {
                         const list = resolvePresetMonsters(pr);
@@ -408,6 +478,49 @@ export function EncounterBuilderModal({
                     </button>
                   </span>
                 ))}
+              </div>
+            )}
+
+            {waveQueue.length > 0 && (
+              <div className="subpanel forge-row wrap gap-2" aria-label="Encounter wave queue">
+                <span className="muted-label">Wave Queue:</span>
+                {waveQueue.map((wv, idx) => (
+                  <span key={wv.id} className="forge-row enc-preset-chip">
+                    <strong className="text-sm">
+                      W{idx + 1}: {wv.name} ({wv.items.reduce((s, it) => s + it.count, 0)})
+                    </strong>
+                    <button
+                      type="button"
+                      className="pill"
+                      aria-label={`Remove ${wv.name} from wave queue`}
+                      onClick={() => {
+                        const next = waveQueue.filter((x) => x.id !== wv.id);
+                        setWaveQueue(next);
+                        saveWaveQueue(next);
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleSpawnNextWave}
+                  title="Spawn Wave 1 as reinforcements without restarting initiative"
+                >
+                  Spawn Next Wave
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setWaveQueue([]);
+                    saveWaveQueue([]);
+                  }}
+                >
+                  Clear Queue
+                </button>
               </div>
             )}
 
@@ -539,6 +652,14 @@ export function EncounterBuilderModal({
                     onClick={handleSavePreset}
                   >
                     Save Preset
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={handleQueueStagedWave}
+                    title="Add the staged monsters to the wave queue"
+                  >
+                    Queue Wave
                   </button>
                   <button
                     type="button"

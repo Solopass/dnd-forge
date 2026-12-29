@@ -343,8 +343,8 @@ export function TopBar({ store, ui }: AppSectionProps) {
           className="btn btn-icon btn-subtle-tinted"
           disabled={!store.canUndo}
           onClick={store.undo}
-          title="Undo (Ctrl+Z)"
-          aria-label="Undo"
+          title={store.undoLabel ? `Undo: ${store.undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)'}
+          aria-label={store.undoLabel ? `Undo: ${store.undoLabel}` : 'Undo'}
         >
           <UndoIcon />
         </button>
@@ -353,8 +353,8 @@ export function TopBar({ store, ui }: AppSectionProps) {
           className="btn btn-icon btn-subtle-tinted"
           disabled={!store.canRedo}
           onClick={store.redo}
-          title="Redo (Ctrl+Y)"
-          aria-label="Redo"
+          title={store.redoLabel ? `Redo: ${store.redoLabel} (Ctrl+Y)` : 'Redo (Ctrl+Y)'}
+          aria-label={store.redoLabel ? `Redo: ${store.redoLabel}` : 'Redo'}
         >
           <RedoIcon />
         </button>

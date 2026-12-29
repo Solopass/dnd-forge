@@ -9,6 +9,7 @@ import {
   getPassivesBar,
   getTickerFeeds,
   getTickerSpeed,
+  moveTickerFeed,
   setPassivesBar,
   setTickerSpeed,
   toggleTickerFeed,
@@ -185,8 +186,9 @@ export function ClassicPassivesTicker({
   const measureRef = useRef<HTMLDivElement>(null);
 
   const menuLabel = variant === 'ticker' ? 'Ticker settings' : 'Passives bar settings';
-  const buildTickerMenuItems = (): ContextMenuItem[] => {
-    const activeFeeds = new Set(getTickerFeeds(ui.columns.config));
+  const buildTickerMenuItems = (targetFeed?: TickerFeedId): ContextMenuItem[] => {
+    const orderedFeeds = getTickerFeeds(ui.columns.config);
+    const activeFeeds = new Set(orderedFeeds);
     const items: ContextMenuItem[] = [{ key: 'g-ticker', group: menuLabel }];
     if (variant === 'ticker') {
       items.push({
@@ -194,6 +196,22 @@ export function ClassicPassivesTicker({
         label: paused ? 'Resume ticker' : 'Pause ticker',
         onSelect: () => setPaused((p) => !p),
       });
+      if (targetFeed && activeFeeds.has(targetFeed) && orderedFeeds.length > 1) {
+        const idx = orderedFeeds.indexOf(targetFeed);
+        const feedLabel = TICKER_FEED_LABELS[targetFeed];
+        items.push({
+          key: 'move-left',
+          label: `Move ${feedLabel} left`,
+          disabled: idx <= 0,
+          onSelect: () => ui.columns.updateSaved((c) => moveTickerFeed(c, targetFeed, -1)),
+        });
+        items.push({
+          key: 'move-right',
+          label: `Move ${feedLabel} right`,
+          disabled: idx < 0 || idx >= orderedFeeds.length - 1,
+          onSelect: () => ui.columns.updateSaved((c) => moveTickerFeed(c, targetFeed, 1)),
+        });
+      }
       items.push({
         key: 'feeds',
         label: 'Show in ticker',
@@ -219,8 +237,14 @@ export function ClassicPassivesTicker({
     }
     return [...items, ...buildPassivesStripTailItems(ui)];
   };
-  const openTickerMenu = (e: ReactMouseEvent<Element>) =>
-    contextMenu.openFromEvent(e, menuLabel, buildTickerMenuItems());
+  const openTickerMenu = (e: ReactMouseEvent<Element>) => {
+    const segEl = e.target instanceof Element ? e.target.closest('[data-ticker-feed]') : null;
+    const feedAttr = segEl?.getAttribute('data-ticker-feed');
+    const targetFeed = feedAttr && TICKER_FEED_IDS.includes(feedAttr as TickerFeedId)
+      ? (feedAttr as TickerFeedId)
+      : undefined;
+    contextMenu.openFromEvent(e, menuLabel, buildTickerMenuItems(targetFeed));
+  };
 
   const buildSegments = (isDuplicate: boolean): TickerSegment[] => {
     const feeds = feedsKey.split(',').filter(Boolean) as TickerFeedId[];
@@ -489,7 +513,7 @@ export function ClassicPassivesTicker({
 
   const renderTrackItems = (prefix: string, list: TickerSegment[]) =>
     list.map((seg) => (
-      <span key={`${prefix}-${seg.id}`} className="beyond-ticker__item">
+      <span key={`${prefix}-${seg.id}`} className="beyond-ticker__item" data-ticker-feed={seg.id}>
         <span className={`beyond-ticker__tag beyond-ticker__tag--${seg.tone}`}>{seg.tag}</span>
         {seg.content}
         <span className="beyond-ticker__sep" aria-hidden="true">•</span>

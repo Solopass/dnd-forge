@@ -13,8 +13,13 @@ export interface WikiNoteRef {
 }
 
 const WIKI_LINK_RE = /\[\[([^\[\]]+?)\]\]/g;
+const MENTION_BRACKET_RE = /(^|[\s([{"'])@\[([^\[\]]+?)\]/g;
+const MENTION_WORD_RE = /(^|[\s([{"'])@([A-Za-z][A-Za-z0-9_-]*)/g;
 
-/** Extracts `[[Target]]` and `[[Target|Display Label]]` tokens from Markdown note text. */
+/**
+ * Extracts `[[Target]]`, `[[Target|Display Label]]`, `@[Multi Word]`, and `@SingleWord`
+ * cross-link tokens from Markdown note text (ignoring email addresses like `user@example.com`).
+ */
 export function parseWikiLinks(text: string): WikiLinkToken[] {
   const out: WikiLinkToken[] = [];
   if (!text) return out;
@@ -29,7 +34,29 @@ export function parseWikiLinks(text: string): WikiLinkToken[] {
     const start = match.index ?? 0;
     out.push({ raw, target, label: label || target, start, end: start + raw.length });
   }
-  return out;
+  const overLap = (start: number, end: number) =>
+    out.some((tok) => start < tok.end && end > tok.start);
+  for (const match of text.matchAll(MENTION_BRACKET_RE)) {
+    const lead = match[1] ?? '';
+    const inner = (match[2] ?? '').trim();
+    if (!inner) continue;
+    const start = (match.index ?? 0) + lead.length;
+    const raw = `@[${match[2]}]`;
+    const end = start + raw.length;
+    if (overLap(start, end)) continue;
+    out.push({ raw, target: inner, label: inner, start, end });
+  }
+  for (const match of text.matchAll(MENTION_WORD_RE)) {
+    const lead = match[1] ?? '';
+    const word = (match[2] ?? '').trim();
+    if (!word) continue;
+    const start = (match.index ?? 0) + lead.length;
+    const raw = `@${word}`;
+    const end = start + raw.length;
+    if (overLap(start, end)) continue;
+    out.push({ raw, target: word, label: word, start, end });
+  }
+  return out.sort((a, b) => a.start - b.start);
 }
 
 export function normalizeWikiKey(name: string): string {

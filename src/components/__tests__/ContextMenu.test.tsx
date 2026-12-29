@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   clampMenuPosition,
   shouldPreserveNativeContextMenu,
@@ -218,6 +218,57 @@ describe('ContextMenuProvider', () => {
     const copyItem = screen.getByRole('menuitem', { name: /Copy selection/ });
     fireEvent.click(copyItem);
     expect(writeText).toHaveBeenCalledWith('Goblin Archer');
+  });
+
+  it('opens on touch long-press after 500ms and cancels on pointer move or pointer up', () => {
+    const dispatchPointer = (target: Element, type: string, clientX = 0, clientY = 0, pointerId = 1) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY });
+      Object.defineProperty(event, 'pointerType', { value: 'touch' });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      target.dispatchEvent(event);
+    };
+
+    vi.useFakeTimers();
+    try {
+      render(
+        <ContextMenuProvider>
+          <TestHarness />
+        </ContextMenuProvider>
+      );
+
+      const trigger = screen.getByTestId('trigger');
+
+      // Moving past 8px cancels long-press.
+      dispatchPointer(trigger, 'pointerdown', 20, 20, 1);
+      dispatchPointer(trigger, 'pointermove', 40, 20, 1);
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(screen.queryByRole('menu')).toBeNull();
+
+      // Releasing before 500ms cancels long-press.
+      dispatchPointer(trigger, 'pointerdown', 20, 20, 1);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      dispatchPointer(trigger, 'pointerup', 20, 20, 1);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(screen.queryByRole('menu')).toBeNull();
+
+      // Holding touch for 500ms dispatches contextmenu and opens the menu; a second finger does not cancel it.
+      dispatchPointer(trigger, 'pointerdown', 30, 40, 1);
+      dispatchPointer(trigger, 'pointerdown', 90, 40, 2);
+      dispatchPointer(trigger, 'pointermove', 130, 40, 2);
+      dispatchPointer(trigger, 'pointerup', 130, 40, 2);
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(screen.getByRole('menu', { name: 'Row menu' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

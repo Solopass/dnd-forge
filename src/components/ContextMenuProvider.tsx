@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -59,8 +60,79 @@ function withSelectionCopy(items: ContextMenuItem[]): ContextMenuItem[] {
   ];
 }
 
+const LONG_PRESS_MS = 500;
+const LONG_PRESS_MOVE_SLOP_PX = 8;
+
 export function ContextMenuProvider({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let activePointerId: number | null = null;
+    let startX = 0;
+    let startY = 0;
+    let startTarget: Element | null = null;
+
+    const clear = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      activePointerId = null;
+      startTarget = null;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if (shouldPreserveNativeContextMenu(e.target, e.shiftKey)) return;
+      if (!(e.target instanceof Element)) return;
+      if (activePointerId !== null) return;
+      clear();
+      activePointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      startTarget = e.target;
+      timer = setTimeout(() => {
+        const target = startTarget;
+        clear();
+        if (!target || !target.isConnected) return;
+        target.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: startX,
+            clientY: startY,
+          })
+        );
+      }, LONG_PRESS_MS);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (timer === null || e.pointerId !== activePointerId) return;
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) > LONG_PRESS_MOVE_SLOP_PX) {
+        clear();
+      }
+    };
+
+    const onPointerEnd = (e: PointerEvent) => {
+      if (timer === null || e.pointerId !== activePointerId) return;
+      clear();
+    };
+
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('pointermove', onPointerMove, true);
+    document.addEventListener('pointerup', onPointerEnd, true);
+    document.addEventListener('pointercancel', onPointerEnd, true);
+    window.addEventListener('scroll', clear, true);
+    return () => {
+      clear();
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('pointermove', onPointerMove, true);
+      document.removeEventListener('pointerup', onPointerEnd, true);
+      document.removeEventListener('pointercancel', onPointerEnd, true);
+      window.removeEventListener('scroll', clear, true);
+    };
+  }, []);
 
   const close = useCallback((restoreFocus = false) => {
     setMenu((prev) => {

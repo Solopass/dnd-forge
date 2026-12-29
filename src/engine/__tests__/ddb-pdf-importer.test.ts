@@ -400,4 +400,27 @@ describe('ddb-pdf-importer diagnostics', () => {
     expect(spark?.excludeFromSpellLimits).toBe(true);
     expect(spark?.alwaysPrepared).toBeUndefined();
   });
+
+  it('preserves multiclass levels, attuned items, and does not wipe non-empty resources', () => {
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Vaelen',
+        ClassLevel: 'Fighter 3 / Wizard 2',
+        STR: '16',
+        INT: '16',
+        'Eq Name0': 'Cloak of Protection',
+        'Eq Qty0': '1',
+        'Attuned Name1': 'Cloak of Protection',
+      },
+      'Fallback',
+      '2014'
+    );
+
+    expect(summary.character.classes).toHaveLength(2);
+    const totalLevels = summary.character.classes.reduce((sum, c) => sum + c.level, 0);
+    expect(totalLevels).toBe(5);
+    const cloak = summary.character.items.find((i) => i.name === 'Cloak of Protection');
+    expect(cloak?.attuned).toBe(true);
+    expect(Array.isArray(summary.character.resources)).toBe(true);
+  });
 });

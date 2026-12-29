@@ -1,10 +1,10 @@
-# Sidereroll test plan for a browser bot (updated 2026-12-29, for v2.56)
+# Sidereroll test plan for a browser bot (updated 2026-12-29, for v2.57)
 
 Paste this whole file to the tester bot. It is written so the bot follows scripts with expected results instead of wandering, and so every finding comes back in the same shape.
 
 ## Ground rules for the bot
 
-- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v2.56 or later, stop and say so.
+- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v2.57 or later, stop and say so.
 - Start each mission from a clean state: clear the site's data (IndexedDB and localStorage) and reload, unless the mission says to keep the data.
 - Keep the browser console open. Any red error is a finding, even when the screen looks fine.
 - Do every step as written. Do not skip a step because an earlier one failed; note the failure and go on.

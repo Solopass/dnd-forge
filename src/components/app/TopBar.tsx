@@ -117,24 +117,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
         Skip to the sheet
       </a>
       <div className="topbar-brand">
-        <h1
-          className="topbar-brand-badge"
-          style={{
-            display: 'inline-flex',
-            flexDirection: 'column',
-            alignItems: 'flex-start',
-            lineHeight: 1.05,
-            gap: 1,
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <h1 className="topbar-brand-badge">
+          <span className="topbar-brand-title">
             <span className="topbar-brand-dot" aria-hidden="true" />
             SIDEREROLL
           </span>
-          <span
-            className="tabular"
-            style={{ fontSize: 9, opacity: 0.72, letterSpacing: '0.06em', paddingLeft: 14 }}
-          >
+          <span className="tabular topbar-brand-version">
             {APP_VERSION}
           </span>
         </h1>
@@ -142,9 +130,9 @@ export function TopBar({ store, ui }: AppSectionProps) {
           <>
             <select
               aria-label="Active campaign"
+              className="topbar-select topbar-select--campaign"
               value={store.campaign.id}
               onChange={(e) => void store.switchCampaign(e.target.value)}
-              style={{ background: 'var(--bg-base)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: 4, padding: '4px 8px', fontSize: 12, fontWeight: 700 }}
             >
               {store.campaignList.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -177,9 +165,9 @@ export function TopBar({ store, ui }: AppSectionProps) {
             <select
               hidden={!store.startupDone}
               aria-label="Active character"
+              className="topbar-select"
               value={store.rawChar.id}
               onChange={(e) => void store.switchCharacter(e.target.value)}
-              style={{ background: 'var(--bg-base)', color: 'var(--text-primary)', border: '1px solid var(--border-subtle)', borderRadius: 4, padding: '4px 8px', fontSize: 12 }}
             >
               {store.characterList.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -286,7 +274,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
           onOpenReplay={() => setReplayOpen(true)}
         />
         <button type="button" className="btn" onClick={() => setPaletteOpen(true)} title="Look up spells, items, monsters and rules (Ctrl+K)">
-          Compendium (Ctrl+K)
+          Compendium<span className="topbar-shortcut-hint"> (Ctrl+K)</span>
         </button>
         <button
           type="button"

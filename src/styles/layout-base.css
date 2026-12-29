@@ -56,12 +56,46 @@
 
 .topbar-brand-badge {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+  gap: 1px;
   font-weight: 800;
   font-size: var(--fs-md);
   letter-spacing: 0.06em;
   color: var(--text-primary);
+}
+
+.topbar-brand-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar-brand-version {
+  font-size: 9px;
+  opacity: 0.72;
+  letter-spacing: 0.06em;
+  padding-left: 14px;
+}
+
+.topbar-select {
+  background: var(--bg-base);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.topbar-select--campaign {
+  font-weight: 700;
+}
+
+@media (max-width: 1280px) {
+  .topbar-shortcut-hint {
+    display: none;
+  }
 }
 
 .topbar-brand-dot {
@@ -271,19 +305,22 @@
 
 .unified-shell {
   display: grid;
-  grid-template-columns: 184px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   min-height: 0;
 }
 
 .unified-rail {
   background: var(--bg-rail);
-  border-right: 1px solid var(--border-subtle);
-  padding: 10px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 6px 14px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow-y: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .unified-rail-btn {
@@ -304,6 +341,15 @@
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
+.unified-shell .unified-rail-btn {
+  width: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+}
+
 .unified-rail-btn:hover {
   background: var(--bg-elevated);
   color: var(--text-primary);
@@ -313,6 +359,108 @@
   background: rgba(59, 130, 246, 0.14);
   border-color: var(--accent-brand);
   color: var(--text-primary);
+}
+
+.unified-rail-btn__badge--live {
+  background: color-mix(in oklab, var(--accent-danger) 20%, transparent);
+  border-color: color-mix(in oklab, var(--accent-danger) 60%, transparent);
+  color: var(--text-primary);
+}
+
+.dm-rail-rule {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 6px 0;
+}
+
+.dm-party-label {
+  padding-left: 4px;
+  margin-bottom: 2px;
+}
+
+.dm-party-mini-card__name {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dm-party-mini-card__open {
+  width: 100%;
+  font-size: 11px;
+  padding: 3px 6px;
+}
+
+.short-rest__summary {
+  padding: 10px;
+}
+
+.short-rest__stat {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.short-rest__missing {
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.short-rest__right {
+  text-align: right;
+}
+
+.short-rest__count {
+  width: 80px;
+  text-align: center;
+}
+
+.short-rest__footer {
+  margin-top: 4px;
+}
+
+.unified-main-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.unified-main-col > .unified-sheet-split {
+  flex: 1;
+  min-height: 0;
+}
+
+.unified-vtt-bar {
+  margin: 8px 14px 0;
+  padding: 5px 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.unified-vtt-latest {
+  font-size: 11px;
+  max-width: 460px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.unified-vtt-pane {
+  padding: 10px 14px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.unified-vtt-map-slot {
+  flex-shrink: 0;
 }
 
 .unified-main-with-combat {
@@ -381,24 +529,6 @@
   .topbar-center,
   .topbar-actions {
     justify-content: flex-start;
-  }
-
-  .unified-shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-  }
-
-  .unified-rail {
-    flex-direction: row;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-subtle);
-    padding: 6px 10px;
-    overflow-x: auto;
-  }
-
-  .unified-rail-btn {
-    width: auto;
-    white-space: nowrap;
   }
 
   .unified-main-with-combat,

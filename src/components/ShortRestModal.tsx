@@ -59,21 +59,21 @@ export const ShortRestModal: React.FC<ShortRestModalProps> = ({
       title="Short Rest — Spend Hit Dice"
     >
       <div className="forge-stack">
-        <div className="forge-row-between card" style={{ padding: 10 }}>
+        <div className="forge-row-between card short-rest__summary">
           <div>
             <div className="forge-label">CURRENT HP</div>
-            <div className="tabular" style={{ fontSize: 16, fontWeight: 700 }}>
+            <div className="tabular short-rest__stat">
               {sheet.hp.current} / {sheet.hp.max}
               {missingHp > 0 && (
-                <span className="forge-muted" style={{ fontSize: 12, marginLeft: 6 }}>
+                <span className="forge-muted short-rest__missing">
                   ({missingHp} missing)
                 </span>
               )}
             </div>
           </div>
-          <div style={{ textAlign: 'right' }}>
+          <div className="short-rest__right">
             <div className="forge-label">HIT DICE</div>
-            <div className="tabular" style={{ fontSize: 16, fontWeight: 700 }}>
+            <div className="tabular short-rest__stat">
               {availableDice} / {maxDice}
             </div>
           </div>
@@ -115,8 +115,7 @@ export const ShortRestModal: React.FC<ShortRestModalProps> = ({
               type="number"
               min={0}
               max={availableDice}
-              className="forge-input tabular"
-              style={{ width: 80, textAlign: 'center' }}
+              className="forge-input tabular short-rest__count"
               value={count}
               onChange={(e) =>
                 setCount(
@@ -155,7 +154,7 @@ export const ShortRestModal: React.FC<ShortRestModalProps> = ({
           </div>
         )}
 
-        <div className="forge-row-between" style={{ marginTop: 4 }}>
+        <div className="forge-row-between short-rest__footer">
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>

@@ -144,8 +144,8 @@ export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset
             ))}
           </div>
         ) : (
-          <div className="customize-choice" role="group" aria-label="Left rail">
-            <span className="text-sm">Left rail</span>
+          <div className="customize-choice" role="group" aria-label="Nav bar">
+            <span className="text-sm">Nav bar</span>
             {RAIL_MODES.map((m) => (
               <button key={m} type="button" className={`pill ${config.rail === m ? 'active' : ''}`} aria-pressed={config.rail === m} onClick={() => onChange((c) => setRail(c, m))}>
                 {RAIL_LABEL[m]}

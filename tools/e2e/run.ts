@@ -34,10 +34,15 @@ export function takeLock(): void {
 
 /** Waits (up to 15 min) while a Vitest run is going: two heavy runs at once maxed out RAM before. */
 export async function waitForVitest(): Promise<void> {
-  const q = () => Bun.spawnSync(['powershell', '-NoProfile', '-Command',
-    "(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'vit[e]st' } | Measure-Object).Count"]).stdout.toString().trim();
+  const q = () => {
+    const r = Bun.spawnSync(['powershell', '-NoProfile', '-Command',
+      "(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(node|bun)\\.exe$' -and $_.CommandLine -match '(^|[\\\\/\\s])vitest(\\.mjs|\\.js|\\.ts)?(\\s|$)' } | Measure-Object).Count"]);
+    if (r.exitCode !== 0) return 'unavailable';
+    return r.stdout.toString().trim();
+  };
   for (let i = 0; i < 90; i++) {
-    if (q() === '0') return;
+    const count = q();
+    if (count === '0' || count === 'unavailable') return;
     if (i === 0) log('a Vitest run is going; waiting for it to finish');
     await Bun.sleep(10_000);
   }

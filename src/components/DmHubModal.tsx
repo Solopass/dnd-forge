@@ -80,6 +80,7 @@ interface DmHubModalProps {
   onSyncCampaignRepo?: (config?: ExternalRepoConfig) => Promise<void>;
   onPushCampaignRepo?: (config?: ExternalRepoConfig) => Promise<void>;
   onPromptPartyRoll?: (label: string, kind: 'check' | 'save', abilityOrSkill: string, dc?: number) => void;
+  onLogBastionEvent?: (message: string) => void;
 }
 
 export function DmHubModal({
@@ -122,6 +123,7 @@ export function DmHubModal({
   onSyncCampaignRepo,
   onPushCampaignRepo,
   onPromptPartyRoll,
+  onLogBastionEvent,
 }: DmHubModalProps) {
   const [internalTab, setInternalTab] = useState<DmHubTab>('party');
   const tab = activeTabProp ?? internalTab;
@@ -247,6 +249,7 @@ export function DmHubModal({
           onUpsertDowntime={onUpsertDowntime}
           onDeleteDowntime={onDeleteDowntime}
           onAdvanceDowntime={onAdvanceDowntime}
+          onLogBastionEvent={onLogBastionEvent}
         />
       )}
 

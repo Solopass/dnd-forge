@@ -10,6 +10,7 @@ import {
   isTokenInWater,
 } from '../../engine/environment-rules';
 import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
+import { matchCombatEventReactions } from '../../engine/reactions';
 import { CombatEncounterState } from '../../types/combat';
 import {
   checkLineOfSightAndCover,
@@ -316,6 +317,24 @@ export function useCombatTargeting(
         });
         nextEnc = applyHpAndProne(curEnc);
         persistEncounter(applyHpAndProne);
+      }
+
+      for (const o of outcomes) {
+        if (!o.hit) continue;
+        const targetNode = nextEnc.combatants.find((c) => c.id === o.targetId);
+        if (!targetNode || targetNode.turnEconomyUsed?.reaction) continue;
+        const targetSheet = sheetOf(targetNode);
+        if (!targetSheet) continue;
+        const reactionPrompts = matchCombatEventReactions(targetSheet, 'attack_hit');
+        if (reactionPrompts.length > 0) {
+          core.setPendingReactionPrompt({
+            combatantId: targetNode.id,
+            combatantName: targetNode.name,
+            event: 'attack_hit',
+            prompts: reactionPrompts,
+          });
+          break;
+        }
       }
 
       if (attackerNode) {

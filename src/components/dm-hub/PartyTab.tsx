@@ -50,13 +50,23 @@ export function PartyTab({
   const xpShare = dividePartyXp(Number.parseInt(splitXp, 10) || 0, partySize);
 
   const GROUP_SKILLS: ReadonlyArray<{ key: SkillKey; label: string }> = [
-    { key: 'stealth', label: 'Stealth' },
-    { key: 'perception', label: 'Perception' },
-    { key: 'athletics', label: 'Athletics' },
     { key: 'acrobatics', label: 'Acrobatics' },
+    { key: 'animal_handling', label: 'Animal Handling' },
+    { key: 'arcana', label: 'Arcana' },
+    { key: 'athletics', label: 'Athletics' },
+    { key: 'deception', label: 'Deception' },
+    { key: 'history', label: 'History' },
     { key: 'insight', label: 'Insight' },
+    { key: 'intimidation', label: 'Intimidation' },
     { key: 'investigation', label: 'Investigation' },
+    { key: 'medicine', label: 'Medicine' },
+    { key: 'nature', label: 'Nature' },
+    { key: 'perception', label: 'Perception' },
+    { key: 'performance', label: 'Performance' },
     { key: 'persuasion', label: 'Persuasion' },
+    { key: 'religion', label: 'Religion' },
+    { key: 'sleight_of_hand', label: 'Sleight of Hand' },
+    { key: 'stealth', label: 'Stealth' },
     { key: 'survival', label: 'Survival' },
   ];
 
@@ -220,6 +230,19 @@ export function PartyTab({
             <button type="button" className="btn btn-primary" onClick={rollGroupCheck}>
               Roll Group Check
             </button>
+            {onPromptPartyRoll && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const label = GROUP_SKILLS.find((s) => s.key === groupSkill)?.label ?? groupSkill;
+                  const dcVal = Math.max(1, Number.parseInt(groupDc, 10) || 10);
+                  onPromptPartyRoll(`Group ${label}`, 'check', groupSkill, dcVal);
+                }}
+              >
+                Prompt Live Table
+              </button>
+            )}
           </div>
           {groupResults.length > 0 && (() => {
             const currentDc = Math.max(1, Number.parseInt(groupDc, 10) || 10);

@@ -39,6 +39,13 @@ export interface RepeatSavePromptState {
   spell?: boolean;
 }
 
+export interface ReactionPromptState {
+  combatantId: string;
+  combatantName: string;
+  event: CombatReactionEvent;
+  prompts: ReactionPrompt[];
+}
+
 interface BattlemapPromptsProps {
   encounter: CombatEncounterState;
   playerView: boolean;
@@ -49,12 +56,7 @@ interface BattlemapPromptsProps {
   setOaPrompt: (next: OaPromptState | null | ((prev: OaPromptState | null) => OaPromptState | null)) => void;
   pendingSentinelPrompt?: SentinelPromptState | null;
   onClearSentinelPrompt?: (attackerId?: string) => void;
-  pendingReactionPrompt?: {
-    combatantId: string;
-    combatantName: string;
-    event: CombatReactionEvent;
-    prompts: ReactionPrompt[];
-  } | null;
+  pendingReactionPrompt?: ReactionPromptState | null;
   onClearReactionPrompt?: () => void;
   pendingRepeatSavePrompts?: RepeatSavePromptState[];
   onResolveRepeatSavePrompt?: (promptId: string, outcome?: 'roll' | 'pass' | 'fail') => void;

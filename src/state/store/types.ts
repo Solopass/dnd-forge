@@ -51,6 +51,8 @@ export interface ToastMessage {
   undoToken?: number;
   /** An Undo that is not a history step (a deleted content fix): the button always shows and runs this. */
   undoAction?: () => void;
+  /** Optional custom one-click action button shown on the toast (e.g. "Consume 1"). */
+  action?: { label: string; onClick: () => void };
 }
 
 export interface LevelUpPlanInput {

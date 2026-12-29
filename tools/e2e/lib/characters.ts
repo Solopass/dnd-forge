@@ -163,7 +163,7 @@ export async function expectSheet(page: Page, want: SheetWant, timeout = 6_000):
 /** The modifier shown next to a skill in the skills list, e.g. `skillBonus(page, 'Arcana')` -> '+2'. */
 export async function skillBonus(page: Page, skill: string): Promise<string> {
   const t = await page.locator('body').innerText();
-  const m = new RegExp(`[●○] ${skill}\\n([+-]\\d+)`).exec(t);
+  const m = new RegExp(`[●○]\\s*${skill}\\n([+-]\\d+)`).exec(t);
   if (!m) throw new Error(`skill "${skill}" not found in the skills list`);
   return m[1]!;
 }

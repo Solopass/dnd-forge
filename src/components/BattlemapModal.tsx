@@ -24,7 +24,7 @@ import { BattlemapTerrainAndGrid, BattlemapVisionAndFog } from './battlemap/Batt
 import { BattlemapAoeLayers } from './battlemap/BattlemapAoeLayers';
 import { BattlemapTokenLayer } from './battlemap/BattlemapTokenLayer';
 import { BattlemapDragCue, BattlemapRangeCoverBadge } from './battlemap/BattlemapCues';
-import { BattlemapDragReadout, BattlemapPrompts, type OaPromptState, type RepeatSavePromptState, type SentinelPromptState } from './battlemap/BattlemapPrompts';
+import { BattlemapDragReadout, BattlemapPrompts, type OaPromptState, type ReactionPromptState, type RepeatSavePromptState, type SentinelPromptState } from './battlemap/BattlemapPrompts';
 import {
   AmbientLight,
   BattlemapScene,
@@ -129,6 +129,8 @@ interface BattlemapModalProps {
   onResolveOpportunityAttack?: (attackerId: string, targetId?: string, didHit?: boolean) => void;
   pendingSentinelPrompt?: SentinelPromptState | null;
   onClearSentinelPrompt?: (attackerId?: string) => void;
+  pendingReactionPrompt?: ReactionPromptState | null;
+  onClearReactionPrompt?: () => void;
   pendingOaPrompt?: OaPromptState | null;
   onClearOaPrompt?: (attackerId?: string) => void;
   pendingRepeatSavePrompts?: RepeatSavePromptState[];
@@ -214,6 +216,8 @@ export function BattlemapModal({
   onStandUpCombatant,
   pendingSentinelPrompt,
   onClearSentinelPrompt,
+  pendingReactionPrompt,
+  onClearReactionPrompt,
   pendingOaPrompt,
   onClearOaPrompt,
   pendingRepeatSavePrompts,
@@ -1265,6 +1269,8 @@ export function BattlemapModal({
         }}
         pendingSentinelPrompt={pendingSentinelPrompt}
         onClearSentinelPrompt={onClearSentinelPrompt}
+        pendingReactionPrompt={pendingReactionPrompt}
+        onClearReactionPrompt={onClearReactionPrompt}
         pendingRepeatSavePrompts={pendingRepeatSavePrompts}
         onResolveRepeatSavePrompt={onResolveRepeatSavePrompt}
         onClearRepeatSavePrompt={onClearRepeatSavePrompt}

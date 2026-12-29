@@ -195,6 +195,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     rollMode: core.rollMode,
     setRollMode: core.setRollMode,
     pendingConcDc: core.pendingConcDc,
+    pendingReactionPrompt: core.pendingReactionPrompt,
+    clearPendingReactionPrompt: core.clearPendingReactionPrompt,
     pendingSentinelPrompt: core.pendingSentinelPrompt,
     clearPendingSentinelPrompt: core.clearPendingSentinelPrompt,
     pendingOaPrompt: core.pendingOaPrompt,

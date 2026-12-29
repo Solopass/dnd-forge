@@ -471,6 +471,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onToggleCombatantEconomy: store.toggleCombatantEconomy,
     onResolveManeuver: store.resolveCombatManeuver,
     onResolveOpportunityAttack: store.resolveOpportunityAttack,
+    pendingReactionPrompt: store.pendingReactionPrompt,
+    onClearReactionPrompt: store.clearPendingReactionPrompt,
     pendingSentinelPrompt: store.pendingSentinelPrompt,
     onClearSentinelPrompt: store.clearPendingSentinelPrompt,
     pendingOaPrompt: store.pendingOaPrompt,
@@ -559,6 +561,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onSyncCampaignRepo: store.syncCampaignExternalRepo,
     onPushCampaignRepo: store.pushCampaignToRepo,
     onPromptPartyRoll: store.sendRollRequestToPeers,
+    onLogBastionEvent: (msg: string) => store.appendLog(msg, 'info'),
     onSpawnImprovEncounter: (enc: { monsters: Array<{ name: string; count: number }> }) => {
       const allMobs = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter(
         (e) => e.category === 'monster'

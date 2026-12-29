@@ -18,6 +18,7 @@ import { unaffectedReason } from '../../engine/creature-types';
 import { outOfRange } from '../../engine/vtt-aoe';
 import { isMagicMissile } from '../../engine/auto-hit';
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
+import { checkSpellComponent } from '../../engine/spell-components';
 import type { LiveCombatActionKind } from '../../engine/live-types';
 import type { ActiveEffect } from '../../types/combat';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
@@ -367,6 +368,39 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
                 : r
             ),
           }));
+        }
+      }
+
+      if (activity.spellMeta?.components) {
+        const compCheck = checkSpellComponent(activity.spellMeta.components, rawChar.items);
+        if (compCheck.consumed && compCheck.matchingItemId) {
+          const itemId = compCheck.matchingItemId;
+          const item = rawChar.items.find((it) => it.id === itemId);
+          const itemName = item?.name ?? 'material component';
+          const remainingAfter = Math.max(0, (item?.quantity ?? 1) - 1);
+          appendLog(
+            `${activity.name}: consumes 1 ${itemName} (${remainingAfter} would remain).`,
+            'warn'
+          );
+          core.pushToast(
+            `${activity.name} consumes 1 ${itemName}.`,
+            'warn',
+            undefined,
+            {
+              label: 'Consume 1',
+              onClick: () => {
+                persistCharacter((prev) => ({
+                  ...prev,
+                  items: prev.items.map((it) =>
+                    it.id === itemId ? { ...it, quantity: Math.max(0, (it.quantity ?? 1) - 1) } : it
+                  ),
+                }));
+                appendLog(`Consumed 1 ${itemName} for ${activity.name}.`, 'info');
+              },
+            }
+          );
+        } else if ((compCheck.consumed || !compCheck.ok) && compCheck.warning) {
+          appendLog(`${activity.name}: ${compCheck.warning}`, 'warn');
         }
       }
 

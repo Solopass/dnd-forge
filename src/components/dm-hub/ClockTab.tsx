@@ -17,6 +17,7 @@ interface ClockTabProps {
   onUpsertDowntime?: (project: DowntimeProject) => void;
   onDeleteDowntime?: (projectId: string) => void;
   onAdvanceDowntime?: (days: number) => void;
+  onLogBastionEvent?: (message: string) => void;
 }
 
 export function ClockTab({
@@ -28,6 +29,7 @@ export function ClockTab({
   onUpsertDowntime,
   onDeleteDowntime,
   onAdvanceDowntime,
+  onLogBastionEvent,
 }: ClockTabProps) {
   const [timerLabel, setTimerLabel] = useState('');
   const [timerMins, setTimerMins] = useState('60');
@@ -36,6 +38,7 @@ export function ClockTab({
   const [dtKind, setDtKind] = useState<DowntimeProject['kind']>('craft');
   const [dtBastionOrder, setDtBastionOrder] = useState<BastionOrder>('craft');
   const [dtDays, setDtDays] = useState('5');
+  const [dtDaysEdited, setDtDaysEdited] = useState(false);
   const [lastBastionEvent, setLastBastionEvent] = useState<BastionEventResult | null>(null);
 
   return (
@@ -126,7 +129,11 @@ export function ClockTab({
             <button
               type="button"
               className="btn"
-              onClick={() => setLastBastionEvent(rollBastionEvent())}
+              onClick={() => {
+                const ev = rollBastionEvent();
+                setLastBastionEvent(ev);
+                onLogBastionEvent?.(`Bastion Event (d100: ${ev.roll}) — ${ev.name}: ${ev.summary}`);
+              }}
             >
               Roll Bastion Event (d100)
             </button>
@@ -178,7 +185,7 @@ export function ClockTab({
               onChange={(e) => {
                 const next = e.target.value as DowntimeProject['kind'];
                 setDtKind(next);
-                if (next === 'bastion') setDtDays('7');
+                if (!dtDaysEdited) setDtDays(next === 'bastion' ? '7' : '5');
               }}
             >
               <option value="craft">Craft</option>
@@ -206,7 +213,10 @@ export function ClockTab({
               min={1}
               className="forge-input tabular dm-hub__input-7"
               value={dtDays}
-              onChange={(e) => setDtDays(e.target.value)}
+              onChange={(e) => {
+                setDtDays(e.target.value);
+                setDtDaysEdited(true);
+              }}
             />
             <button
               type="button"
@@ -223,6 +233,7 @@ export function ClockTab({
                   daysTotal: Math.max(1, Number.parseInt(dtDays, 10) || (dtKind === 'bastion' ? 7 : 5)),
                 });
                 setDtTitle('');
+                setDtDaysEdited(false);
               }}
             >
               + Add Project

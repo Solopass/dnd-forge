@@ -57,9 +57,9 @@ function ToastItem({
     if (hovered || pausedRef.current) return;
     const timer = setTimeout(() => {
       onDismiss(toast.id);
-    }, toast.undoToken !== undefined || toast.undoAction ? 8000 : 5000); // an Undo offer stays a little longer
+    }, toast.undoToken !== undefined || toast.undoAction || toast.action ? 8000 : 5000); // action/Undo offers stay a little longer
     return () => clearTimeout(timer);
-  }, [toast.id, toast.undoToken, toast.undoAction, hovered, onDismiss]);
+  }, [toast.id, toast.undoToken, toast.undoAction, toast.action, hovered, onDismiss]);
 
   return (
     <div
@@ -77,6 +77,19 @@ function ToastItem({
       }}
     >
       <span className="toast-text">{toast.text}</span>
+      {toast.action && (
+        <button
+          type="button"
+          className="btn toast-undo"
+          onClick={() => {
+            onFocusDismissNext(toast.id);
+            onDismiss(toast.id);
+            toast.action!.onClick();
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
       {onUndo && (
         <button
           type="button"

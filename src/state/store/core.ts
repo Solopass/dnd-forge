@@ -191,6 +191,15 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   }, []);
   const clearConcChecks = useCallback(() => setConcChecks({}), []);
 
+  /** Live combat reaction prompt (e.g., Shield on hit, Counterspell on cast) matched from a combatant's sheet. */
+  const [pendingReactionPrompt, setPendingReactionPrompt] = useState<{
+    combatantId: string;
+    combatantName: string;
+    event: import('../../engine/reactions').CombatReactionEvent;
+    prompts: import('../../engine/reactions').ReactionPrompt[];
+  } | null>(null);
+  const clearPendingReactionPrompt = useCallback(() => setPendingReactionPrompt(null), []);
+
   /** Sentinel (3rd bullet): hostile attacked an adjacent ally within 5 ft of one or more Sentinel combatants. */
   const [pendingSentinelPrompt, setPendingSentinelPrompt] = useState<{
     attackerId: string;
@@ -366,9 +375,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info', undoAction?: () => void) => {
+  const pushToast = useCallback((text: string, tone: ToastMessage['tone'] = 'info', undoAction?: () => void, action?: ToastMessage['action']) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    setToasts((prev) => [{ id, text, tone, ...(undoAction ? { undoAction } : {}) }, ...prev.slice(0, 2)]);
+    setToasts((prev) => [{ id, text, tone, ...(undoAction ? { undoAction } : {}), ...(action ? { action } : {}) }, ...prev.slice(0, 2)]);
   }, []);
 
   /**
@@ -1011,6 +1020,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     pendingConcDc: concChecks[rawChar.id] ?? null,
     setPendingConcDc,
     clearConcChecks,
+    pendingReactionPrompt,
+    setPendingReactionPrompt,
+    clearPendingReactionPrompt,
     pendingSentinelPrompt,
     setPendingSentinelPrompt,
     clearPendingSentinelPrompt,

@@ -1,5 +1,6 @@
 import { sizeToGridCells } from './dm-tools';
 import { evaluateSqueezing } from './environment-rules';
+import { cellBlocksSight } from './vtt-vision';
 import { CombatantNode, CombatEncounterState } from '../types/combat';
 
 export type AoeShape = 'sphere' | 'cone' | 'line' | 'cube';
@@ -254,7 +255,7 @@ export function checkLineOfSightAndCover(
   const fogSet = new Set(encounter.map?.fogCells ?? []);
   const wallSet = new Set(
     (encounter.map?.terrainCells ?? [])
-      .filter((c) => c.kind === 'wall' || (c.kind === 'door' && !c.doorOpen))
+      .filter((c) => cellBlocksSight(c))
       .map((c) => `${c.x},${c.y}`)
   );
 
@@ -283,6 +284,16 @@ export function checkLineOfSightAndCover(
   }
 
   return { obscuredOrCover: false };
+}
+
+export function measure3dDistanceFeet(
+  a: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
+  b: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
+  gridFeet = 5
+): number {
+  const horiz = measureGridDistanceFeet(a, b, gridFeet);
+  const vert = Math.abs((a.elevationFeet ?? 0) - (b.elevationFeet ?? 0));
+  return Math.max(horiz, vert);
 }
 
 export interface RangeAndCoverInfo {
@@ -319,7 +330,7 @@ export function computeRangeAndCover(
   ) {
     const wallSet = new Set(
       (encounter.map?.terrainCells ?? [])
-        .filter((c) => c.kind === 'wall' || (c.kind === 'door' && !c.doorOpen))
+        .filter((c) => cellBlocksSight(c))
         .map((c) => `${c.x},${c.y}`)
     );
     const aSpan = sizeToGridCells(attacker.size);

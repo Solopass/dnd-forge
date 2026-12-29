@@ -20,6 +20,8 @@ import {
   type SessionListEntry,
   type SessionRecord,
 } from '../engine/replay';
+import { buildSessionRecapMarkdown } from '../engine/session-recap';
+import type { CombatLogEntry } from '../types/combat';
 import type { ReplayData, ReplayListInfo } from '../state/store/replay';
 
 /** What the dialog needs from the store (it never touches storage itself). */
@@ -75,6 +77,8 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [scriptOpen, setScriptOpen] = useState(false);
+  const [recapCopied, setRecapCopied] = useState(false);
+  const recapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const tRef = useRef(0);
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const loadSeqRef = useRef(0);
@@ -108,12 +112,15 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
       setSelected(null);
       setData(null);
       setScriptOpen(false);
+      setRecapCopied(false);
+      clearTimeout(recapTimerRef.current);
     }
   }, [isOpen]);
 
   useEffect(
     () => () => {
       loadSeqRef.current += 1;
+      clearTimeout(recapTimerRef.current);
     },
     []
   );
@@ -267,6 +274,63 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
           }}
         >
           {scriptOpen ? 'Close script' : 'Create script'}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!data || data.events.length === 0}
+          onClick={() => {
+            const title = selected?.kind === 'recorded' ? selected.session.title : 'Session Recap';
+            const entries: CombatLogEntry[] = (data?.events ?? []).map((e, idx) => ({
+              id: `replay-${e.seq ?? idx}`,
+              round: 0,
+              timestamp: e.timestamp,
+              message: e.text,
+              severity: e.card?.crit || e.tone === 'crit' ? 'crit' : e.card?.fumble ? 'fumble' : e.tone === 'warn' ? 'warning' : 'info',
+            }));
+            const md = buildSessionRecapMarkdown(title, entries);
+            if (!navigator.clipboard?.writeText) {
+              console.warn('Clipboard API unavailable for session recap copy.');
+              return;
+            }
+            void navigator.clipboard
+              .writeText(md)
+              .then(() => {
+                setRecapCopied(true);
+                clearTimeout(recapTimerRef.current);
+                recapTimerRef.current = window.setTimeout(() => setRecapCopied(false), 1800);
+              })
+              .catch((err) => {
+                console.warn('Failed to copy session recap:', err);
+              });
+          }}
+        >
+          {recapCopied ? 'Copied recap' : 'Copy recap'}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!data || data.events.length === 0}
+          onClick={() => {
+            const title = selected?.kind === 'recorded' ? selected.session.title : 'Session Recap';
+            const entries: CombatLogEntry[] = (data?.events ?? []).map((e, idx) => ({
+              id: `replay-${e.seq ?? idx}`,
+              round: 0,
+              timestamp: e.timestamp,
+              message: e.text,
+              severity: e.card?.crit || e.tone === 'crit' ? 'crit' : e.card?.fumble ? 'fumble' : e.tone === 'warn' ? 'warning' : 'info',
+            }));
+            const md = buildSessionRecapMarkdown(title, entries);
+            const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'session-recap'}.md`;
+            a.click();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}
+        >
+          Recap .md
         </button>
       </div>
       <div className="replay__scrub">

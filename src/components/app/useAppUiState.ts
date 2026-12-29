@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { readConsoleSize, saveConsoleSize, type ConsoleSize } from '../../lib/console-size';
 import type { DmHubTab } from '../DmHubModal';
 import { CUSTOM_REPO_THEMES } from '../../engine/custom-content-loader';
@@ -25,9 +25,11 @@ import type { BuilderDraft, BuilderKind } from '../../engine/entity-builder';
 import type { BuilderSeed } from '../HomebrewBuilderModal';
 import type { PrintKind } from '../../engine/print-model';
 import { usePrintRouter } from '../print/usePrintRouter';
+import type { DiceTrayRoll } from '../DiceTrayOverlay';
 import type { SheetStore } from './types';
 
 const BATTLEMAP_OPEN_KEY = 'sidereroll-battlemap-open';
+const DICE_TRAY_KEY = 'dnd-forge-dice-tray';
 
 /** All of App's UI state (modal flags, layout mode, role, selections), its effects and derived flags. */
 export function useAppUiState(store: SheetStore) {
@@ -50,6 +52,42 @@ export function useAppUiState(store: SheetStore) {
     }
   }, [battlemapOpen]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [diceTrayEnabled, setDiceTrayEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(DICE_TRAY_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleDiceTray = () => {
+    setDiceTrayEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(DICE_TRAY_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+  const [activeDiceRoll, setActiveDiceRoll] = useState<DiceTrayRoll | null>(null);
+  // `store.consoleLines` is newest-first (prepended in store/core.ts).
+  const lastRollLineIdRef = useRef<string | null>(store.consoleLines[0]?.id ?? null);
+  useEffect(() => {
+    const latest = store.consoleLines[0];
+    if (!latest || latest.id === lastRollLineIdRef.current) return;
+    lastRollLineIdRef.current = latest.id;
+    if (!diceTrayEnabled || !latest.card) return;
+    const natural = latest.card.d20?.kept[0];
+    setActiveDiceRoll({
+      id: latest.id,
+      label: latest.card.label,
+      total: latest.card.total,
+      ...(latest.card.expression ? { formula: latest.card.expression } : {}),
+      ...(natural !== undefined ? { natural, sides: 20 } : {}),
+    });
+  }, [store.consoleLines, diceTrayEnabled]);
+  const dismissDiceRoll = useCallback(() => setActiveDiceRoll(null), []);
   const [rulesetOpen, setRulesetOpen] = useState(false);
   const [themeStudioOpen, setThemeStudioOpen] = useState(false);
   const [layoutPresetsOpen, setLayoutPresetsOpen] = useState(false);
@@ -276,11 +314,28 @@ export function useAppUiState(store: SheetStore) {
       ) {
         e.preventDefault();
         store.redo();
+      } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '?') {
+        const dialogOpen = Boolean(document.querySelector('[role="dialog"], dialog[open]'));
+        if (dialogOpen && !shortcutsOpen) return;
+        e.preventDefault();
+        setShortcutsOpen((open) => !open);
+      } else if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        e.code === 'Space' &&
+        target?.tagName !== 'BUTTON' &&
+        target?.tagName !== 'A' &&
+        store.encounter.initiativeRolled &&
+        !document.querySelector('[role="dialog"], dialog[open]')
+      ) {
+        e.preventDefault();
+        store.stepCombatTurn();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store]);
+  }, [store, shortcutsOpen]);
 
   const handleExportActiveCharacter = () => {
     const blob = new Blob([JSON.stringify(store.rawChar, null, 2)], { type: 'application/json' });
@@ -343,6 +398,10 @@ export function useAppUiState(store: SheetStore) {
     setBattlemapOpen,
     settingsOpen,
     setSettingsOpen,
+    diceTrayEnabled,
+    toggleDiceTray,
+    activeDiceRoll,
+    dismissDiceRoll,
     rulesetOpen,
     setRulesetOpen,
     themeStudioOpen,

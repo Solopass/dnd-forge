@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { pickImage } from '../../lib/image-upload';
+import { normalizeWikiKey, parseWikiLinks, resolveWikiTarget } from '../../engine/wiki-links';
 import type {
   CampaignCategory,
   CampaignEntry,
@@ -121,6 +122,38 @@ export function BinderTab({
                   <div className="pre-wrap text-md">
                     {entry.body || entry.summary}
                   </div>
+                  {(() => {
+                    const links = parseWikiLinks(entry.body || '');
+                    if (links.length === 0) return null;
+                    const seen = new Set<string>();
+                    const unique = links.filter((l) => {
+                      const k = normalizeWikiKey(l.target);
+                      if (seen.has(k)) return false;
+                      seen.add(k);
+                      return true;
+                    });
+                    return (
+                      <div className="pill-row" aria-label="Linked binder entries">
+                        {unique.map((link) => {
+                          const resolved = resolveWikiTarget(link.target, campaign.entries);
+                          return (
+                            <button
+                              key={link.raw}
+                              type="button"
+                              className={`pill ${resolved ? 'active' : ''}`}
+                              title={resolved ? `Jump to ${resolved.title}` : `Search for ${link.target}`}
+                              onClick={() => {
+                                setCatFilter('all');
+                                setEntrySearch(resolved ? resolved.title : link.target);
+                              }}
+                            >
+                              {link.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                   <div className="forge-row wrap">
                     {onShareHandout && (
                       <button

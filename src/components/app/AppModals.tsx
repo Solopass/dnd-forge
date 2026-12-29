@@ -76,6 +76,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setBattlemapOpen,
     settingsOpen,
     setSettingsOpen,
+    diceTrayEnabled,
+    toggleDiceTray,
     rulesetOpen,
     setRulesetOpen,
     themeStudioOpen,
@@ -708,6 +710,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         <SettingsModal
           isOpen={settingsOpen}
           onClose={() => setSettingsOpen(false)}
+          diceTrayEnabled={diceTrayEnabled}
+          onToggleDiceTray={toggleDiceTray}
           uiMode={uiMode}
           onChangeUiMode={setUiMode}
           layoutsLocked={!isPlayerRole}
@@ -812,6 +816,14 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             <div className="forge-list-row">
               <span>Nudge selected Battlemap token 1 cell</span>
               <span className="badge tabular">Arrow Keys</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Advance to next combat turn (when initiative is rolled)</span>
+              <span className="badge tabular">Space</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Show / hide Keyboard Shortcuts</span>
+              <span className="badge tabular">?</span>
             </div>
             <div className="forge-list-row">
               <span>Close active modal or dialog</span>

@@ -45,6 +45,9 @@ interface SettingsModalProps {
   onOpenContentPacks?: () => void;
   /** Shows the first-run welcome again. */
   onShowWelcome?: () => void;
+  /** Optional visual dice tray overlay toggle. */
+  diceTrayEnabled?: boolean;
+  onToggleDiceTray?: () => void;
 }
 
 function readStoredScheme(): SchemeChoice {
@@ -116,6 +119,8 @@ export function SettingsModal({
   onChangeSourcePriority,
   onOpenContentPacks,
   onShowWelcome,
+  diceTrayEnabled,
+  onToggleDiceTray,
 }: SettingsModalProps) {
   const [scheme, setScheme] = useState<SchemeChoice>(readStoredScheme);
   const [localUiMode, setLocalUiMode] = useState<UiMode>(readStoredUiMode);
@@ -410,6 +415,21 @@ export function SettingsModal({
               }}
             >
               {soundOn ? 'Enabled' : 'Muted'}
+            </button>
+          </div>
+          <div className="forge-row-between">
+            <div>
+              <strong>Visual Dice Tray</strong>
+              <div className="forge-muted">Shows a brief animated die overlay whenever a roll card is logged.</div>
+            </div>
+            <button
+              type="button"
+              className={`pill ${diceTrayEnabled ? 'active' : ''}`}
+              aria-pressed={Boolean(diceTrayEnabled)}
+              onClick={onToggleDiceTray}
+              disabled={!onToggleDiceTray}
+            >
+              {diceTrayEnabled ? 'Enabled' : 'Disabled'}
             </button>
           </div>
           <fieldset className="forge-stack settings-audience">

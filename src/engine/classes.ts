@@ -769,6 +769,9 @@ export function buildSubclassGrantEntities(
     if (!found) continue;
     const clone = structuredClone(found);
     clone.ruleset = ruleset;
+    if (ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if (clone.category === 'spell') {
       clone.prepared = true;
       clone.alwaysPrepared = true;
@@ -1219,6 +1222,9 @@ export function buildCharacterFromPreset(
     if (!found || items.some((it) => it.id === found.id)) continue;
     const clone = structuredClone(found);
     clone.ruleset = input.ruleset;
+    if (input.ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if (clone.category === 'armor' || clone.category === 'shield' || clone.category === 'weapon') {
       clone.equipped = true;
     }

@@ -546,15 +546,16 @@ button.stat-tile:hover {
 
 @media (max-width: 640px) {
   .toast-card[popover] {
-    bottom: 12px;
-    right: 12px;
-    max-width: calc(100dvw - 24px);
+    bottom: env(safe-area-inset-bottom, 8px);
+    right: 8px;
+    max-width: calc(100dvw - 16px);
+    max-height: 56px;
+    padding: 6px 8px;
+    overflow: hidden;
   }
-  .toast-card[popover]:nth-of-type(2) {
-    bottom: 64px;
-  }
-  .toast-card[popover]:nth-of-type(3) {
-    bottom: 116px;
+  /* On narrow viewports, show only the newest toast so stacked cards don't cover HP/input controls. */
+  .toast-card[popover]:nth-of-type(n+2):is(:popover-open, .\:popover-open) {
+    display: none;
   }
 }
 

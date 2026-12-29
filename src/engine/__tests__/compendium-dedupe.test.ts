@@ -189,6 +189,16 @@ describe('findNearDuplicates (synthetic)', () => {
     expect(merged[0]!.alsoIn).toEqual(['SRD 5.1']);
   });
 
+  it('never pairs antonym items like Armor of Invulnerability and Armor of Vulnerability', () => {
+    const groups = findNearDuplicates([
+      ent('srd14-invuln', 'Armor of Invulnerability', 'SRD 5.1', { category: 'armor', ruleset: '2014' }),
+      ent('srd14-vuln', 'Armor of Vulnerability', 'SRD 5.1', { category: 'armor', ruleset: '2014' }),
+      ent('srd24-invuln', 'Armor of Invulnerability', 'SRD 5.2', { category: 'armor', ruleset: '2024' }),
+      ent('srd24-vuln', 'Armor of Vulnerability', 'SRD 5.2', { category: 'armor', ruleset: '2024' }),
+    ]);
+    expect(groups).toEqual([]);
+  });
+
   it('real shipped content: finds groups without throwing, in reasonable time', async () => {
     const all = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...(await loadCustomRepoEntities())];
     const t0 = Date.now();

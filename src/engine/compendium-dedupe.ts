@@ -307,9 +307,35 @@ function sameRulesetFamily(a: CompendiumEntity, b: CompendiumEntity): boolean {
   return a.ruleset === b.ruleset || a.ruleset === 'homebrew' || b.ruleset === 'homebrew';
 }
 
+const NEGATION_PREFIXES = ['in', 'im', 'un', 'dis', 'non'] as const;
+
+function hasNegationContrast(a: string, b: string): boolean {
+  const words = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+  const wa = words(a);
+  const wb = words(b);
+  if (wa.length !== wb.length) return false;
+  let contrasted = false;
+  for (let i = 0; i < wa.length; i++) {
+    const x = wa[i]!;
+    const y = wb[i]!;
+    if (x === y) continue;
+    const isNegPair =
+      NEGATION_PREFIXES.some((p) => (x === `${p}${y}` && y.length >= 4) || (y === `${p}${x}` && x.length >= 4));
+    if (!isNegPair) return false;
+    contrasted = true;
+  }
+  return contrasted;
+}
+
 /**
  * True when two entries are possible duplicates without being exact ones: same category, names equal
- * after stripping a possessive prefix / trailing note, or similar by >= 0.85, and the same spell
+ * after stripping a possessive prefix / trailing note, or similar by >= 0.90, and the same spell
  * level / monster CR whenever both entries state one.
  */
 export function areNearDuplicates(a: CompendiumEntity, b: CompendiumEntity): boolean {
@@ -323,6 +349,8 @@ export function areNearDuplicates(a: CompendiumEntity, b: CompendiumEntity): boo
   if (ca !== undefined && cb !== undefined && ca !== cb) return false;
   const sa = stripPossessiveAndNotes(a.name);
   const sb = stripPossessiveAndNotes(b.name);
+  // Antonym pairs like "Armor of Invulnerability" vs "Armor of Vulnerability" are never duplicates.
+  if (hasNegationContrast(sa, sb)) return false;
   if (normalizeEntityName(sa) === normalizeEntityName(sb)) return true;
   return nameSimilarity(sa, sb) >= NEAR_DUPLICATE_THRESHOLD;
 }

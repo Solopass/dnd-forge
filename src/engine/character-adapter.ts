@@ -7,6 +7,7 @@ import { sanitizeProficiencySources } from './proficiency-ledger';
 import { sanitizeItemSources } from './item-sources';
 import { applyFeat, sanitizeFeatChoices, type FeatSpellContext } from './feat-choices';
 import { sanitizeCompanions } from './companions';
+import { computeProficiencyBonus } from './rules-math-helpers';
 
 const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const SKILLS: SkillKey[] = [
@@ -222,7 +223,16 @@ export function normalizeIncomingCharacter(
 
   const overrides: RawCharacterState['overrides'] = {};
   if (isNum(raw.ac)) overrides.ac = raw.ac;
-  if (isNum(raw.proficiencyBonus)) overrides.proficiencyBonus = raw.proficiencyBonus;
+  if (isNum(raw.proficiencyBonus)) {
+    const totalLevel = classes.reduce((sum, c) => sum + c.level, 0);
+    const tableProf = computeProficiencyBonus(totalLevel);
+    if (raw.proficiencyBonus !== tableProf) {
+      overrides.proficiencyBonus = raw.proficiencyBonus;
+      warnings.push(
+        `proficiencyBonus ${raw.proficiencyBonus} overrides level ${totalLevel} table value (+${tableProf})`
+      );
+    }
+  }
   const character: RawCharacterState = {
     id,
     name,

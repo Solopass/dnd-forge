@@ -7,6 +7,7 @@ import {
   createFix,
   exportFixesFile,
   hashEntity,
+  hashEntityFields,
   parseFixesFile,
   patchMapToFixes,
   type FixFile,
@@ -72,12 +73,18 @@ export function useContentFixActions(core: StoreCore) {
       const fix = contentFixes.find((f) => f.id === fixId);
       if (!fix) return { ok: false, error: 'Fix not found.' };
       const base = compendium.find((e) => e.id === fix.entityId);
+      const nextPatch = patch && Object.keys(patch).length > 0 ? structuredClone(patch) : fix.patch;
       const next: ContentFix = {
         ...fix,
         status: decision,
         reviewedAt: new Date().toISOString(),
-        ...(patch && Object.keys(patch).length > 0 ? { patch: structuredClone(patch) } : {}),
-        ...(decision === 'approved' && base ? { baseSnapshotHash: hashEntity(base) } : {}),
+        ...(patch && Object.keys(patch).length > 0 ? { patch: nextPatch } : {}),
+        ...(decision === 'approved' && base
+          ? {
+              baseSnapshotHash: hashEntity(base),
+              baseFieldHash: hashEntityFields(base, Object.keys(nextPatch)),
+            }
+          : {}),
       };
       await putFix(next);
       appendLog(`Fix ${decision} for "${base?.name ?? fix.entityId}".`, 'info');

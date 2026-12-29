@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { CompendiumEntity } from '../types/compendium';
 import type { AbilityKey } from '../types/core';
 import { diffEntities } from '../engine/content-fixes';
+import { MediaFields } from './builder/MediaFields';
 
 const ABILITY_OPTIONS: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -39,6 +40,9 @@ export function ContentFixEditor({ entity, title, initialNote = '', submitLabel 
   const [cr, setCr] = useState(entity.monsterMeta?.cr ?? '');
   const [ac, setAc] = useState(entity.monsterMeta ? String(entity.monsterMeta.ac) : '');
   const [hp, setHp] = useState(entity.monsterMeta ? String(entity.monsterMeta.hp) : '');
+  const [imageUrl, setImageUrl] = useState(entity.imageUrl ?? '');
+  const [artCredit, setArtCredit] = useState(entity.artCredit ?? '');
+  const [icon, setIcon] = useState(entity.icon ?? '');
   const [acts, setActs] = useState<ActivityDraft[]>(() =>
     entity.activities.map((a) => ({
       id: a.id,
@@ -67,6 +71,15 @@ export function ContentFixEditor({ entity, title, initialNote = '', submitLabel 
         .map((p) => p.trim())
         .filter(Boolean);
     }
+    const nextImg = orUndef(imageUrl);
+    if (nextImg === undefined) delete out.imageUrl;
+    else out.imageUrl = nextImg;
+    const nextCredit = orUndef(artCredit);
+    if (nextCredit === undefined) delete out.artCredit;
+    else out.artCredit = nextCredit;
+    const nextIcon = orUndef(icon);
+    if (nextIcon === undefined) delete out.icon;
+    else out.icon = nextIcon;
     if (entity.spellLevel !== undefined || spellLevel !== '') {
       const n = Number.parseInt(spellLevel, 10);
       if (Number.isFinite(n)) out.spellLevel = Math.min(9, Math.max(0, n));
@@ -205,6 +218,19 @@ export function ContentFixEditor({ entity, title, initialNote = '', submitLabel 
           )}
         </fieldset>
       ))}
+
+      <MediaFields
+        name={name || entity.name}
+        category={entity.category}
+        imageUrl={imageUrl}
+        artCredit={artCredit}
+        icon={icon}
+        onChange={(patch) => {
+          if (patch.imageUrl !== undefined) setImageUrl(patch.imageUrl);
+          if (patch.artCredit !== undefined) setArtCredit(patch.artCredit);
+          if (patch.icon !== undefined) setIcon(patch.icon);
+        }}
+      />
 
       <label className="fix-field">
         <span>Note (required): what is wrong?</span>

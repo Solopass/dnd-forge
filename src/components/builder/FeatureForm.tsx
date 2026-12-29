@@ -2,6 +2,7 @@ import type { FeatureDraft, FieldErrors } from '../../engine/entity-builder';
 import { FEAT_TYPES } from '../../engine/content-vocabulary';
 import type { AbilityKey } from '../../types/core';
 import { AreaField, CheckField, SelectField, TextField } from './fields';
+import { MediaFields } from './MediaFields';
 import { RiderSection } from './RiderSection';
 
 interface Props {
@@ -57,7 +58,14 @@ export function FeatureForm({ draft, errors, onChange }: Props) {
       )}
       <RiderSection rider={draft.rider} errors={errors} fallbackLabel={draft.name} onChange={(rider) => set({ rider })} />
       <AreaField label="Description" rows={5} value={draft.description} onChange={(description) => set({ description })} placeholder="What the feature does. A new line starts a new paragraph." />
-      <TextField label="Image URL or path (optional)" value={draft.imageUrl} onChange={(imageUrl) => set({ imageUrl })} />
+      <MediaFields
+        name={draft.name}
+        category={draft.category}
+        imageUrl={draft.imageUrl}
+        artCredit={draft.artCredit}
+        icon={draft.icon}
+        onChange={set}
+      />
     </div>
   );
 }

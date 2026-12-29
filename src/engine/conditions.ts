@@ -1,5 +1,6 @@
 import { AbilityKey, RollMode } from '../types/core';
 import { resolveRollMode } from './dice';
+import { getEditionRule } from './edition-rules';
 
 export const CONDITION_RULES: Record<string, string> = {
   Blinded: "Can't see; auto-fails sight checks. Attacks against you have Advantage; your attacks have Disadvantage.",
@@ -33,7 +34,9 @@ export const HAND_CAUSE = 'chosen by hand';
  * ("Exhaustion 3"), which gives disadvantage. The 2024 rule is a number and is already in the sheet's modifiers.
  */
 export function rollConditionsOf(conditions: readonly string[], exhaustion: number, rule: string): string[] {
-  return rule !== '2024' && exhaustion > 0 ? [...conditions, `Exhaustion ${exhaustion}`] : [...conditions];
+  return getEditionRule('exhaustionMode', rule) === 'disadvantage_levels' && exhaustion > 0
+    ? [...conditions, `Exhaustion ${exhaustion}`]
+    : [...conditions];
 }
 
 /** "Exhaustion 2" for a card when the level is a penalty inside the modifier (2024); the 2014 level names itself as a cause. */
@@ -116,7 +119,7 @@ export function initiativeRollMode(
   baseMode: RollMode = 'normal'
 ): { mode: RollMode; sources: ModeSource[] } {
   const sources = [...resolveConditionRollMode([...conditions], 'check', 'dex', baseMode).sources];
-  if (surpriseRule === '2024') {
+  if (getEditionRule('surpriseMode', surpriseRule) === 'initiative_disadvantage') {
     for (const cause of conditions) {
       const c = cause.toLowerCase();
       // the last four include being Incapacitated

@@ -10,7 +10,7 @@ export interface PackApi {
   packs: readonly InstalledPack[];
   install: (spec: { owner: string; repo: string; ref?: string }) => Promise<PackOutcome>;
   update: (packId: string) => Promise<PackOutcome>;
-  uninstall: (packId: string) => Promise<PackOutcome>;
+  uninstall: (packId: string, opts?: { removeFromSheets?: boolean; removeCharacters?: boolean }) => Promise<PackOutcome>;
   checkUpdate: (packId: string) => Promise<PackUpdateState>;
   /** Outcome of the last campaign pack sync from a Live Table host (players). */
   tableSync?: TablePackSyncState | null;
@@ -48,6 +48,8 @@ export function PacksPanel({ api }: { api: PackApi }) {
   const [message, setMessage] = useState('');
   const [updates, setUpdates] = useState<Record<string, PackUpdateState>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [removeSheetItems, setRemoveSheetItems] = useState(false);
+  const [removePackChars, setRemovePackChars] = useState(false);
 
   // "Review the import preview" is stale once the import was confirmed, which changes the installed list
   const packsKey = api.packs.map((p) => `${p.id}:${p.version}:${p.sha ?? ''}`).join('|');
@@ -136,13 +138,32 @@ export function PacksPanel({ api }: { api: PackApi }) {
                   )}
                   {confirming === p.id ? (
                     <>
+                      <label className="packs-panel__option">
+                        <input
+                          type="checkbox"
+                          checked={removeSheetItems}
+                          onChange={(e) => setRemoveSheetItems(e.target.checked)}
+                        />
+                        Also remove its items from sheets
+                      </label>
+                      <label className="packs-panel__option">
+                        <input
+                          type="checkbox"
+                          checked={removePackChars}
+                          onChange={(e) => setRemovePackChars(e.target.checked)}
+                        />
+                        Also remove its characters
+                      </label>
                       <button
                         type="button"
                         className="btn packs-panel__danger"
                         disabled={busy !== null}
                         onClick={async () => {
+                          const opts = { removeFromSheets: removeSheetItems, removeCharacters: removePackChars };
                           setConfirming(null);
-                          await run(`rm:${p.id}`, () => api.uninstall(p.id), `Uninstalled ${p.name}.`);
+                          setRemoveSheetItems(false);
+                          setRemovePackChars(false);
+                          await run(`rm:${p.id}`, () => api.uninstall(p.id, opts), `Uninstalled ${p.name}.`);
                           setUpdates((prev) => {
                             const { [p.id]: _gone, ...rest } = prev;
                             return rest;
@@ -151,7 +172,15 @@ export function PacksPanel({ api }: { api: PackApi }) {
                       >
                         Remove its {p.entityCount ?? ''} entries
                       </button>
-                      <button type="button" className="btn" onClick={() => setConfirming(null)}>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => {
+                          setConfirming(null);
+                          setRemoveSheetItems(false);
+                          setRemovePackChars(false);
+                        }}
+                      >
                         Keep
                       </button>
                     </>

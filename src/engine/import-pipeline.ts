@@ -1,4 +1,5 @@
 import { cleanAbilityScores } from './monster-abilities';
+import { lintCompendiumEntities, lintPackCharacters } from './content-lint';
 import type { RawCharacterState } from '../types/character';
 import type { CompendiumEntity, ItemCategory } from '../types/compendium';
 import type { Ruleset } from '../types/core';
@@ -242,6 +243,7 @@ const COLUMN_ALIASES: Record<string, string> = {
   str: 'str', strength: 'str', dexterity: 'dex', con: 'con', constitution: 'con', int: 'int', intelligence: 'int', wis: 'wis', wisdom: 'wis', cha: 'cha', charisma: 'cha',
   dex: 'dex', 'dex mod': 'dexModifier', 'dex modifier': 'dexModifier', size: 'size', save: 'save', 'saving throw': 'save',
   image: 'imageUrl', 'image url': 'imageUrl', img: 'imageUrl',
+  icon: 'icon', 'icon url': 'icon',
 };
 
 function guessCsvCategory(columns: ReadonlySet<string>): ItemCategory {
@@ -268,7 +270,7 @@ function csvRowToRaw(row: Record<string, string>, category: ItemCategory): Recor
   const raw: Record<string, unknown> = { category };
   const name = row.name ?? '';
   raw.name = name;
-  for (const key of ['id', 'source', 'ruleset', 'castingTime', 'range', 'components', 'duration', 'concentration', 'ritual', 'weight', 'quantity', 'imageUrl'] as const) {
+  for (const key of ['id', 'source', 'ruleset', 'castingTime', 'range', 'components', 'duration', 'concentration', 'ritual', 'weight', 'quantity', 'imageUrl', 'icon'] as const) {
     if (row[key] !== undefined && row[key] !== '') raw[key] = row[key];
   }
   if (row.classes) raw.classes = row.classes.split(/[,;/]/).map((c) => c.trim()).filter(Boolean);
@@ -998,5 +1000,16 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
     poolLines.push(`unknown-pool-id: "${u.entityName}" (${u.entityId}), activity "${u.activityName}", spends the resource "${u.poolId}", which neither the app nor a class or subclass of this pack defines${requires.length > 0 ? ' (fine if a required pack defines it)' : ''}.`);
   }
   if (poolUses.length > UNKNOWN_POOL_WARNING_CAP) poolLines.push(`unknown-pool-id: ${poolUses.length - UNKNOWN_POOL_WARNING_CAP} more entries spend an undefined resource.`);
+  // Pack doctor guardrails: flag monster stubs missing CR/AC/HP and character level vs proficiency mismatches.
+  for (const issue of lintCompendiumEntities(out.merged.accepted, { checkCategoryUniformWeight: false })) {
+    if (issue.code === 'monster-stub') {
+      errors.push(`${issue.code}: "${issue.name}" (${issue.id}): ${issue.detail}`);
+    }
+  }
+  for (const issue of lintPackCharacters(out.characters)) {
+    if (issue.code === 'character-prof-mismatch') {
+      errors.push(`${issue.code}: "${issue.name}" (${issue.id}): ${issue.detail}`);
+    }
+  }
   return { kind, manifestProblems: problems, packId, packName, report: { ...report, characters: out.characters.length }, warnings: [...warnings, ...out.warnings], errors, result: out.merged };
 }

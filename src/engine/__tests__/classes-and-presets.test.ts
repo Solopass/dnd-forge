@@ -298,4 +298,12 @@ describe('spell class lists (audit C4)', () => {
     );
     expect(grants.some((g) => g.id === 'artificer-plus:experimental-elixir')).toBe(true);
   });
+
+  it('tags 2024 subclass grants like Sculpt Spells with SRD 5.2 source', () => {
+    const grants = buildSubclassGrantEntities('Wizard', 'School of Evocation', '2024', [], [], 3);
+    const sculpt = grants.find((g) => g.id === 'srd-sub-sculpt-spells');
+    expect(sculpt).toBeDefined();
+    expect(sculpt?.source).toBe('SRD 5.2');
+    expect(sculpt?.ruleset).toBe('2024');
+  });
 });

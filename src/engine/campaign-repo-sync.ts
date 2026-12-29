@@ -10,7 +10,7 @@ import {
   type PipelineResult,
 } from './import-pipeline';
 import { PACK_FORMAT_V1, type InstalledPack, type PackManifest } from '../types/pack';
-import { sanitizeImageRef } from './image-ref';
+import { sanitizeIconRef, sanitizeImageRef } from './image-ref';
 import { applyFree5eFeatData } from './free5e-feat-data';
 import { applySpellLists, free5eSpellListClass, parseSpellListPage } from './free5e-parser';
 import {
@@ -445,9 +445,12 @@ async function materializePack(input: MaterializeInput): Promise<FetchedPack> {
 
   const mapEntity = (entity: CompendiumEntity): CompendiumEntity => {
     const imageUrl = entity.imageUrl ? resolveRepoAssetUrl(entity.imageUrl, pinned) : undefined;
+    const icon = entity.icon
+      ? sanitizeIconRef(entity.icon, { repo: { owner: pinned.owner, repo: pinned.repo, ref: pinned.branch?.trim() || 'main' } })
+      : undefined;
     const source = !entity.source || DEFAULT_SOURCE_LABELS.has(entity.source) ? sourceLabel : entity.source;
-    const { imageUrl: _raw, ...rest } = entity;
-    return { ...rest, source, ...(imageUrl ? { imageUrl } : {}) };
+    const { imageUrl: _raw, icon: _rawIcon, ...rest } = entity;
+    return { ...rest, source, ...(imageUrl ? { imageUrl } : {}), ...(icon ? { icon } : {}) };
   };
   const processed = await processPackFiles({
     packId: manifest.id,
@@ -565,7 +568,7 @@ export async function fetchPackFromGitHub(
     if (err instanceof RepoFileNotFoundError) {
       const refLabel = config.branch?.trim() || 'main';
       throw new Error(
-        `No pack.json or ${packPath} found in ${config.owner}/${config.repo} (branch: ${refLabel}). Check the repository name, branch, and pack layout.`
+        `No pack found at ${config.owner}/${config.repo} (branch: ${refLabel}). Check the repository name, branch, and pack layout.`
       );
     }
     throw err;

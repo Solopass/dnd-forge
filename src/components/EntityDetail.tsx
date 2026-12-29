@@ -1,6 +1,8 @@
 import { hitSaveText } from '../engine/hit-save';
+import { defaultIconForEntity } from '../engine/icon-catalog';
 import type { CombatantNode } from '../types/combat';
 import type { CompendiumEntity } from '../types/compendium';
+import { EntityImage } from './EntityImage';
 import { MonsterStatblock } from './MonsterStatblock';
 
 export function previewCombatant(e: CompendiumEntity): CombatantNode {
@@ -44,6 +46,14 @@ export function EntityPreview({ entity }: { entity: CompendiumEntity }) {
   return (
     <div className="forge-stack">
       <div className="card forge-stack">
+        <EntityImage
+          src={entity.imageUrl}
+          icon={entity.icon ?? defaultIconForEntity(entity)}
+          name={entity.name}
+          category={entity.category}
+          size="inspector"
+          artCredit={entity.artCredit}
+        />
         <strong>{entity.name}</strong>
         <div className="forge-muted text-md">{facts.join(' • ')}</div>
       </div>

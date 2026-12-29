@@ -103,7 +103,7 @@ describe('ContentFixesReview', () => {
   });
 
   it('a fix whose entry changed since shows "Needs re-review" with an explanation', () => {
-    const stale = { ...makeFix('approved'), baseSnapshotHash: 'old-hash' };
+    const stale = { ...makeFix('approved'), baseSnapshotHash: 'old-hash', baseFieldHash: 'old-hash' };
     render(<ContentFixesReview api={api('dm', [stale])} />);
     expect(screen.getByTestId('fix-card').textContent).toContain('Needs re-review');
     expect(screen.getByTestId('fix-card').textContent).toContain('not applied');

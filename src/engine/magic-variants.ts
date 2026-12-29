@@ -1,5 +1,6 @@
 import type { CompendiumEntity } from '../types/compendium';
 import type { RawCharacterState } from '../types/character';
+import { srdWeaponRow } from './srd-weapon-table';
 
 /** Item kinds that can carry a magic bonus on a character sheet. */
 export type MagicBonus = 0 | 1 | 2 | 3;
@@ -65,11 +66,21 @@ function familyIndexKey(e: CompendiumEntity): string {
   return `${e.category}|${e.ruleset}|${variantFamilyKey(e.name)}`;
 }
 
+function isGenericMagicTemplate(e: CompendiumEntity): boolean {
+  const n = norm(e.name);
+  if (n !== 'weapon' && n !== 'armor') return false;
+  return /^(?:weapon|armor)\s*\(/i.test((e.entries[0] ?? '').trim());
+}
+
+function isFree5eEntry(e: CompendiumEntity): boolean {
+  return e.packId === 'free5e' || /^free5e/i.test(e.id) || /free5e/i.test(e.source);
+}
+
 /** Plain (non-variant) weapon/armor/shield entries by family. */
 export function buildVariantBaseIndex(pool: readonly CompendiumEntity[]): Map<string, CompendiumEntity> {
   const idx = new Map<string, CompendiumEntity>();
   for (const e of pool) {
-    if (!canHaveMagicBonus(e) || parseVariantName(e.name)) continue;
+    if (!canHaveMagicBonus(e) || parseVariantName(e.name) || isGenericMagicTemplate(e)) continue;
     const k = familyIndexKey(e);
     if (!idx.has(k)) idx.set(k, e);
   }
@@ -163,11 +174,13 @@ export function parseMagicWeaponChoices(
     spec.includes(',');
   if (!isMulti) return [];
 
+  const itemIsFree5e = isFree5eEntry(item);
   const plainWeapons = pool.filter(
     (e) =>
       e.category === 'weapon' &&
       e.ruleset === item.ruleset &&
       e.id !== item.id &&
+      (itemIsFree5e || (!isFree5eEntry(e) && Boolean(srdWeaponRow(e.name, item.ruleset)))) &&
       Boolean(e.weapon) &&
       e.activities.length > 0 &&
       norm(e.name) !== 'net' &&

@@ -110,15 +110,21 @@ describe('content fixes (store level)', () => {
     expect(mobHp - hpAfter).toBe(4); // 4d6 at all ones; the original 1d6 would deal 1
     vi.restoreAllMocks();
 
-    // the source entry changes (a resync): the fix is kept but flagged, and no longer applied
+    // the source entry's patched field changes (a resync): the fix is kept but flagged, and no longer applied
     cleanup();
-    await db.compendium.put({ ...BOLT, entries: ['A resynced description.'], searchTokens: buildSearchTokens(BOLT) });
+    const resyncedBolt = {
+      ...BOLT,
+      entries: ['A resynced description.'],
+      activities: [{ ...BOLT.activities[0]!, damageFormula: '2d8' }],
+      searchTokens: buildSearchTokens(BOLT),
+    };
+    await db.compendium.put(resyncedBolt);
     const again = renderHook(() => useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER));
     await waitFor(() => expect(again.result.current.contentFixes.map((f) => f.id)).toEqual([proposed]), { timeout: 20_000 });
     await waitFor(() => expect(again.result.current.compendium.find((e) => e.id === 'fx-bolt')?.entries[0]).toBe('A resynced description.'), { timeout: 20_000 });
     const stored = again.result.current.compendium.find((e) => e.id === 'fx-bolt');
     expect(fixState(again.result.current.contentFixes[0]!, stored)).toBe('needs-re-review');
-    expect(again.result.current.searchCompendium('synthetic fixbolt').find((e) => e.id === 'fx-bolt')!.activities[0]!.damageFormula).toBe('1d6');
+    expect(again.result.current.searchCompendium('synthetic fixbolt').find((e) => e.id === 'fx-bolt')!.activities[0]!.damageFormula).toBe('2d8');
     expect(await db.contentFixes.count()).toBe(1); // the sync did not remove the fix
 
     // the DM re-approves it against the new text: applied again
@@ -133,7 +139,7 @@ describe('content fixes (store level)', () => {
       expect(await again.result.current.deleteContentFix(proposed, 'player')).toBe(false);
       expect(await again.result.current.deleteContentFix(proposed, 'dm')).toBe(true);
     });
-    expect(again.result.current.searchCompendium('synthetic fixbolt').find((e) => e.id === 'fx-bolt')!.activities[0]!.damageFormula).toBe('1d6');
+    expect(again.result.current.searchCompendium('synthetic fixbolt').find((e) => e.id === 'fx-bolt')!.activities[0]!.damageFormula).toBe('2d8');
     expect(await db.contentFixes.count()).toBe(0);
   });
 
@@ -165,6 +171,68 @@ describe('content fixes (store level)', () => {
     await act(async () => {
       expect((await h.result.current.importContentFixes('not json')).imported).toBe(0);
     });
+  });
+  it('an approved fix on a Free5e entry survives a reload when derived fields like searchTokens appear', async () => {
+    const free5eEntry: CompendiumEntity = {
+      id: 'free5e-spell-test-bolt',
+      name: 'Free5e Test Bolt',
+      source: 'Free5e',
+      packId: 'free5e',
+      ruleset: '2024',
+      category: 'spell',
+      spellLevel: 1,
+      entries: ['Original Free5e text.'],
+      activities: [
+        {
+          id: 'f5-atk',
+          name: 'Free5e Test Bolt',
+          type: 'attack',
+          actionEconomy: 'action',
+          damageFormula: '1d8',
+          damageType: 'force',
+        },
+      ],
+    };
+
+    const h = await setupStore();
+    await act(async () => {
+      await h.result.current.importJsonFilePayload(JSON.stringify([free5eEntry]));
+    });
+    await act(async () => {
+      await h.result.current.confirmPendingImport();
+    });
+
+    const target = h.result.current.compendium.find((e) => e.id === free5eEntry.id)!;
+    const edited = structuredClone(target);
+    edited.activities[0]!.damageFormula = '2d8';
+    let fixId = '';
+    await act(async () => {
+      const r = await h.result.current.proposeContentFix(free5eEntry.id, edited, 'Should be 2d8', 'dm');
+      expect(r.ok).toBe(true);
+      if (r.ok) fixId = r.fix.id;
+    });
+    await act(async () => {
+      expect((await h.result.current.reviewContentFix(fixId, 'approved', 'dm')).ok).toBe(true);
+    });
+    expect(h.result.current.effectiveCompendium.find((e) => e.id === free5eEntry.id)?.activities[0]?.damageFormula).toBe('2d8');
+
+    // Simulate reload where IndexedDB has derived searchTokens and even an unrelated description update
+    cleanup();
+    await db.compendium.put({
+      ...free5eEntry,
+      entries: ['Updated unrelated description.'],
+      searchTokens: buildSearchTokens(free5eEntry),
+    });
+    const reloaded = renderHook(() => useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER));
+    await waitFor(() => expect(reloaded.result.current.contentFixes.map((f) => f.id)).toContain(fixId), { timeout: 20_000 });
+    await waitFor(
+      () => expect(reloaded.result.current.compendium.find((e) => e.id === free5eEntry.id)?.entries[0]).toBe('Updated unrelated description.'),
+      { timeout: 20_000 }
+    );
+    const storedBase = reloaded.result.current.compendium.find((e) => e.id === free5eEntry.id);
+    const storedFix = reloaded.result.current.contentFixes.find((f) => f.id === fixId)!;
+    expect(fixState(storedFix, storedBase)).toBe('approved');
+    expect(reloaded.result.current.effectiveCompendium.find((e) => e.id === free5eEntry.id)?.activities[0]?.damageFormula).toBe('2d8');
   });
 });
 

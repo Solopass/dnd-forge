@@ -30,6 +30,9 @@ jobs:
       - name: Validate custom content
         run: bun run content:validate
 
+      - name: Lint content data
+        run: bun run content:lint
+
       - name: Run unit tests
         run: bun run test
 

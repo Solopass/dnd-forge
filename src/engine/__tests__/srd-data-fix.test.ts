@@ -191,9 +191,10 @@ describe('srd-data-fix magic shields', () => {
     expect(all.length).toBeGreaterThan(10);
     for (const e of all) {
       expect([e.id, e.category]).toEqual([e.id, 'shield']);
-      expect(e.acFlatBonus).toBe(2 + Number(/\+(\d)$/.exec(e.name)?.[1] ?? 0));
+      const bakedBonus = Number(/\+(\d)$/.exec(e.name)?.[1] ?? 0);
+      expect(e.acFlatBonus).toBe(2 + bakedBonus);
       expect(e.weight).toBe(6);
-      expect(e.magicBonus).toBeUndefined();
+      if (bakedBonus > 0) expect(e.magicBonus).toBeUndefined();
     }
   });
 });

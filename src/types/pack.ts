@@ -19,6 +19,8 @@ export interface PackSubclassDefinition {
   parentClass: string;
   name: string;
   summary?: string;
+  imageUrl?: string;
+  icon?: string;
   grantsByLevel?: Record<number, string[]>;
   bonusPreparedSpells?: Record<number, string[]>;
   resourcePools?: PackSubclassResourceRule[];
@@ -28,6 +30,8 @@ export interface PackSubclassDefinition {
 export interface PackClassDef {
   /** Class name as shown on sheets (matched case-insensitively). */
   name: string;
+  imageUrl?: string;
+  icon?: string;
   hitDie: 6 | 8 | 10 | 12;
   /** Slot progression for the sheet's spell slots. Default `none`. */
   casterProgression?: 'none' | 'full' | 'half' | 'half_up' | 'third' | 'pact';

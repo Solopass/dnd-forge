@@ -9,7 +9,7 @@ import { cleanMultiattack } from './multiattack';
 import { guessRangedWeapon } from './weapon-data';
 import type { AbilityKey, ActionEconomy, Ruleset, WeaponMastery } from '../types/core';
 import { normalizeEntries } from './entries';
-import { pickImageRef, sanitizeArtCredit } from './image-ref';
+import { pickIconRef, pickImageRef, sanitizeArtCredit } from './image-ref';
 
 /**
  * The one place where incoming content is cleaned: text (BOM, CRLF, unicode, HTML, 5e.tools tags),
@@ -926,6 +926,8 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
   if (img) entity.imageUrl = img;
   const credit = sanitizeArtCredit(raw.artCredit);
   if (credit) entity.artCredit = credit;
+  const icon = pickIconRef(raw, { keepRelative: true });
+  if (icon) entity.icon = icon;
 
   for (const key of ['castingTime', 'range', 'components', 'duration', 'container', 'customName'] as const) {
     const t = str(raw[key], key === 'components' ? 300 : 120);

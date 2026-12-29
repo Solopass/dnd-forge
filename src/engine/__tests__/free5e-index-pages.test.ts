@@ -64,4 +64,9 @@ describe('Free5e index pages', () => {
     expect(await db.compendium.get(real!.id)).toBeDefined();
     expect(await removeFree5eIndexJunk()).toBe(0);
   });
+
+  it('skips Free5e monster stub pages that lack AC and Hit Points', () => {
+    const stub = `# Aboleth\n\nSee the SRD for details.\n`;
+    expect(parseFree5eMarkdownAuto(stub, 'monster')).toBeNull();
+  });
 });

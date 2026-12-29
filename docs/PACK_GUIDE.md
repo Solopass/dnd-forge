@@ -147,7 +147,7 @@ A pack's characters are added once. A character that is already saved in the app
 
 A reference that cannot be resolved is skipped with a warning. A reference into a `requires` pack that is not installed is skipped and reported once per pack ("Required pack ... is not installed").
 
-## Images
+## Images and Icons
 
 `imageUrl` (also read from `image`, `img`, `portraitUrl`, `tokenUrl`) goes through one check in every importer. The first usable value is kept; an unusable one is dropped and the entry still imports without a picture.
 
@@ -159,8 +159,10 @@ A reference that cannot be resolved is skipped with a warning. A reference into 
 | `data:image/png`, `jpeg`, `webp`, `gif`, `svg+xml` with `;base64,` | yes | What in-app uploads produce. |
 | `javascript:`, `file:`, `//host/...`, root paths (`/img/x.png`), bare file names | no | Dropped. |
 
+- Optional `"icon"` (also read from `iconUrl`) accepts any built-in SVG icon key (e.g. `sword`, `axe`, `bow`, `dagger`, `hammer`, `staff`, `wand`, `shield`, `armor`, `ring`, `potion`, `bag`, `coin`, `tool`, `instrument`, `sparkles`, `flame`, `bolt`, `snowflake`, `skull`, `droplet`, `leaf`, `sun`, `moon`, `eye`, `heart`, `book`, `scroll`, `star`, `crown`, `compass`, `flag`, `user`, `users`, `feather`, `dragon`, `beast`, `ghost`, `gem`, `dice`, `cards`, `table`, `map`, `key`, `trap`) or any image reference accepted above. Compact list rows prefer `icon`; larger boxes prefer `imageUrl` and fall back to `icon`.
+- Optional `imageUrl` and `icon` are also accepted on pack `classes`, `subclasses`, `rollTables`, `decks`, and deck cards.
 - Optional `"artCredit": "Art by Name, CC BY 4.0"` (one line, up to 200 characters) is shown under the picture in the Inspector.
-- A picture that fails to load shows the entry's initials instead.
+- A picture that fails to load shows the entry's icon (and initials in the Inspector) instead.
 - Not built: keeping pack images offline.
 - Only publish art you have the right to publish.
 

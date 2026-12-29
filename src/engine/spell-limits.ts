@@ -1,6 +1,7 @@
 import { ClassLevel } from '../types/character';
 import { AbilityKey, Ruleset } from '../types/core';
 import type { PartInput } from './stat-breakdown';
+import { getEditionRule } from './edition-rules';
 
 /**
  * How many spells a character may prepare, know and have as cantrips.
@@ -73,18 +74,18 @@ export function explainPreparedLimit(
   abilityMods: Record<AbilityKey, number>,
   ruleset: Ruleset
 ): PartInput[] {
-  const is2024 = ruleset === '2024';
+  const usesTable = getEditionRule('usesTablePreparedCounts', ruleset);
   const parts: PartInput[] = [];
   for (const cls of classes) {
     const key = cls.className.trim().toLowerCase();
     const source = { kind: 'class' as const, name: cls.className };
-    const rule = key === 'artificer' ? ARTIFICER_PREPARES : !is2024 ? PREPARES_2014[key] : undefined;
+    const rule = key === 'artificer' ? ARTIFICER_PREPARES : !usesTable ? PREPARES_2014[key] : undefined;
     if (rule) {
       const eff = rule.half ? Math.floor(cls.level / 2) : cls.level;
       const mod = abilityMods[rule.ability];
       const value = Math.max(1, eff + mod);
       parts.push({ kind: 'add', label: `${cls.className} ${cls.level}`, value, detail: `${rule.half ? 'half level' : 'level'} ${eff} + ${rule.ability.toUpperCase()} ${mod}${eff + mod < 1 ? ', at least 1' : ''}`, source });
-    } else if (is2024) {
+    } else if (usesTable) {
       const n = row(PREPARED_2024[key], cls.level);
       if (n !== null) parts.push({ kind: 'add', label: `${cls.className} ${cls.level}`, value: n, detail: 'class table', source });
     }
@@ -97,7 +98,7 @@ export function computeSpellLimits(
   abilityMods: Record<AbilityKey, number>,
   ruleset: Ruleset
 ): SpellLimits {
-  const is2024 = ruleset === '2024';
+  const usesTable = getEditionRule('usesTablePreparedCounts', ruleset);
   const preparedParts = explainPreparedLimit(classes, abilityMods, ruleset);
   const prepared: number | null = preparedParts.length > 0 ? preparedParts.reduce((n, p) => n + p.value, 0) : null;
   let known: number | null = null;
@@ -109,7 +110,7 @@ export function computeSpellLimits(
     cantrips = add(cantrips, row(CANTRIPS[key], cls.level));
 
     // not in the SRD, the artificer keeps the 2014 rule in both rulesets: prepared comes from `explainPreparedLimit`
-    if (key === 'artificer' || is2024) continue;
+    if (key === 'artificer' || usesTable) continue;
     known = add(known, row(KNOWN_2014[key], cls.level));
   }
   return { maxPrepared: prepared, maxKnown: known, maxCantrips: cantrips };

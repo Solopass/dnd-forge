@@ -9,6 +9,7 @@
  */
 import type { WeaponData } from '../types/compendium';
 import type { Ruleset, WeaponMastery } from '../types/core';
+import { getEditionRule } from './edition-rules';
 import type { WeaponKind, WeaponProperty } from './content-vocabulary';
 import { normalizeGearName } from './srd-weights';
 
@@ -139,7 +140,7 @@ export function srdWeaponValues(name: string, ruleset: Ruleset): SrdWeaponValues
     properties: [...(o?.properties ?? row.properties)],
     ...(range ? { range: { ...range } } : {}),
     ...(versatile ? { versatile } : {}),
-    ...(ruleset === '2024' && row.mastery ? { mastery: row.mastery } : {}),
+    ...(getEditionRule('weaponMasteryEnabled', ruleset) && row.mastery ? { mastery: row.mastery } : {}),
   };
 }
 

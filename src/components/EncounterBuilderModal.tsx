@@ -5,6 +5,7 @@ import { readStoredSourcePriority } from '../storage/source-priority';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { CompendiumEntity, CreatureSize } from '../types/compendium';
 import { ModalDialog } from './ModalDialog';
+import { defaultIconForEntity } from '../engine/icon-catalog';
 import { EntityImage } from './EntityImage';
 
 interface EncounterPreset {
@@ -435,7 +436,7 @@ export function EncounterBuilderModal({
                     <tr key={m.id}>
                       <th scope="row">
                         <div className="forge-row gap-2">
-                          {m.imageUrl && <EntityImage src={m.imageUrl} name={m.name} category="monster" size="thumb" />}
+                          <EntityImage src={m.imageUrl} icon={m.icon ?? defaultIconForEntity(m)} name={m.name} category="monster" size="thumb" />
                           <span>{m.name}</span>
                           <span className="badge enc-ruleset-badge">{m.ruleset}</span>
                         </div>

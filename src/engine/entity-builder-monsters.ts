@@ -210,6 +210,8 @@ export function monsterToEntity(d: MonsterDraft, opts: DraftOptions): DraftResul
     ruleset: 'homebrew',
     category: 'monster',
     ...(trim(d.imageUrl) ? { imageUrl: trim(d.imageUrl) } : {}),
+    ...(trim(d.artCredit ?? '') ? { artCredit: trim(d.artCredit ?? '') } : {}),
+    ...(trim(d.icon ?? '') ? { icon: trim(d.icon ?? '') } : {}),
     entries: [header, `Hit Points: ${hpText}`, abilityLine],
     activities,
     monsterMeta: {
@@ -308,7 +310,7 @@ function monsterActionFromActivity(a: Activity, i: number): MonsterActionDraft {
 
 export function monsterEntityToDraft(
   entity: CompendiumEntity,
-  common: { id?: string; name: string; imageUrl: string }
+  common: { id?: string; name: string; imageUrl: string; artCredit?: string; icon?: string }
 ): MonsterDraft {
   const meta = entity.monsterMeta;
   const d = blankMonsterDraft();

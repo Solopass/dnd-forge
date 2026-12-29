@@ -6,6 +6,7 @@ import type { RawCharacterState } from '../types/character';
 import type { CompendiumEntity, FeatMeta, FeatPrerequisite } from '../types/compendium';
 import type { AbilityKey, Ruleset } from '../types/core';
 import { getClassDefinition, type ClassIndex } from './classes';
+import { getEditionRule } from './edition-rules';
 import { normalizeEntityName, onePerName } from './compendium-dedupe';
 import type { FeatProficiency } from './content-vocabulary';
 import { classKitFor } from './srd-starting-kits';
@@ -29,7 +30,7 @@ export type FeatSlotKind = 'asi' | 'epic_boon';
 /** The slot a class gains on reaching `classLevel`, or null when it gains none. */
 export function featSlotAt(className: string, classLevel: number, ruleset: Ruleset, classIndex?: ClassIndex): FeatSlotKind | null {
   if (!featLevelsFor(className, ruleset, classIndex).includes(classLevel)) return null;
-  return ruleset === '2024' && classLevel >= EPIC_BOON_LEVEL ? 'epic_boon' : 'asi';
+  return getEditionRule('epicBoonAtLevel19', ruleset) && classLevel >= EPIC_BOON_LEVEL ? 'epic_boon' : 'asi';
 }
 
 type PrereqSheet = Pick<RawCharacterState, 'classes' | 'baseAbilities' | 'bonusAbilities' | 'ruleset' | 'structuredProficiencies' | 'notes'>;

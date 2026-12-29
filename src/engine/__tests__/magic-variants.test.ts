@@ -157,6 +157,57 @@ describe('folding and migration', () => {
     expect(migrateCharacterVariants(m.character, buildVariantBaseIndex(all)).changed).toBe(false);
   });
 
+  it('keeps 2024 generic Weapon +1/+2/+3 and Armor +1/+2/+3 visible after foldMagicVariants', async () => {
+    const { loadCustomRepoEntities } = await import('../custom-content-loader');
+    const all = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...(await loadCustomRepoEntities())];
+    const visible = new Set(foldMagicVariants(all).map((e) => e.id));
+    for (const id of [
+      'srd24-mi-gear-weapon-1',
+      'srd24-mi-gear-weapon-2',
+      'srd24-mi-gear-weapon-3',
+      'srd24-mi-arm-armor-1',
+      'srd24-mi-arm-armor-2',
+      'srd24-mi-arm-armor-3',
+    ]) {
+      expect(visible.has(id)).toBe(true);
+    }
+  });
+
+  it('parseMagicWeaponChoices excludes Free5e weapons for non-Free5e magic items', () => {
+    const longsword = weapon({
+      id: 'srd14-wpn-longsword',
+      name: 'Longsword',
+      source: 'SRD 5.1',
+      weapon: { kind: 'martial', ranged: false, properties: ['versatile'] },
+      activities: [{ id: 'a-ls', name: 'Longsword', type: 'attack', actionEconomy: 'action', attackAbility: 'str', attackBonusFormula: '@mod+@prof', damageFormula: '1d8+@mod', damageType: 'slashing', description: '' }],
+    });
+    const rapier = weapon({
+      id: 'srd14-wpn-rapier',
+      name: 'Rapier',
+      source: 'SRD 5.1',
+      weapon: { kind: 'martial', ranged: false, properties: ['finesse'] },
+      activities: [{ id: 'a-rp', name: 'Rapier', type: 'attack', actionEconomy: 'action', attackAbility: 'dex', attackBonusFormula: '@mod+@prof', damageFormula: '1d8+@mod', damageType: 'piercing', description: '' }],
+    });
+    const saber = weapon({
+      id: 'free5e-wpn-saber',
+      name: 'Saber',
+      source: 'Free5e (Solopass/free5e)',
+      packId: 'free5e',
+      weapon: { kind: 'martial', ranged: false, properties: ['finesse'] },
+      activities: [{ id: 'a-sb', name: 'Saber', type: 'attack', actionEconomy: 'action', attackAbility: 'dex', attackBonusFormula: '@mod+@prof', damageFormula: '1d8+@mod', damageType: 'slashing', description: '' }],
+    });
+    const flameTongue = weapon({
+      id: 'srd14-mi-flame-tongue',
+      name: 'Flame Tongue',
+      source: 'SRD 5.1',
+      requiresAttunement: true,
+      entries: ['Weapon (any sword), rare (requires attunement)'],
+      activities: [{ id: 'a-ft', name: 'Flame Tongue', type: 'attack', actionEconomy: 'action', attackAbility: 'str', attackBonusFormula: '@mod+@prof', damageFormula: '1d8+2d6+@mod', damageType: 'slashing', description: 'Weapon (any sword)' }],
+    });
+    const srdChoices = parseMagicWeaponChoices(flameTongue, [flameTongue, longsword, rapier, saber]);
+    expect(srdChoices.map((c) => c.name)).toEqual(['Longsword', 'Rapier']);
+  });
+
   it('parseMagicWeaponChoices and applyBaseWeaponToMagicItem adapt multi-base magic weapons', () => {
     const greatsword = weapon({
       id: 'gs',

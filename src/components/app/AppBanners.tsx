@@ -1,3 +1,4 @@
+import { exhaustionD20Penalty } from '../../engine/edition-rules';
 import { spellDcBreakdowns, spellDcLabel } from '../../engine/spell-dc-label';
 import { activeSpellEffectNotes } from '../../engine/spell-effects';
 import { concentrationOf } from '../../engine/combat-machine';
@@ -103,7 +104,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((key) => {
               const ab = store.resolvedSheet.abilities[key];
               // same number as the Abilities block: the 2024 exhaustion penalty counts in ability checks
-              const checkMod = ab.modifier + (store.resolvedSheet.ruleset === '2024' ? -2 * store.resolvedSheet.exhaustion : 0);
+              const checkMod = ab.modifier + exhaustionD20Penalty(store.resolvedSheet.exhaustion, store.resolvedSheet.ruleset);
               const modSign = checkMod >= 0 ? '+' : '';
               const saveSign = ab.save.final >= 0 ? '+' : '';
               const isSaveProf = ab.save.modifiers.some((m) => m.id.startsWith('save-prof-'));

@@ -4,6 +4,8 @@ import type { RollCheckInput } from '../../state/store/activities';
 import { featChoiceSummary, featChoicesMissing } from '../../engine/feat-choices';
 import { useOpenFeatChoices } from '../FeatChoicesContext';
 import { TaggedDescription } from './action-list';
+import { defaultIconForEntity } from '../../engine/icon-catalog';
+import { EntityImage } from '../EntityImage';
 
 export interface FeaturesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -122,7 +124,8 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
       ) : (
         featItems.map((feat) => (
           <div key={feat.id} className="forge-list-row action-economy__list-row-2">
-            <div>
+            <div className="forge-row gap-2 wrap">
+              <EntityImage src={feat.imageUrl} icon={feat.icon ?? defaultIconForEntity(feat)} name={feat.name} category={feat.category} size="badge" />
               {onInspectItem ? (
                 <button
                   type="button"

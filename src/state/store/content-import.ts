@@ -472,13 +472,27 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   );
 
   // Search shows one entry per name (SRD copy wins over Free5e/duplicate pack copies); nothing is deleted.
-  const searchableCompendium = useMemo(
-    () => applyDuplicateDecisions(
-        foldMagicVariants(dedupeCompendium(effectiveCompendium, sourcePriority)),
-        dupDecisions.filter((d) => !d.orphaned)
-      ),
-    [effectiveCompendium, sourcePriority, dupDecisions]
-  );
+  const searchableCompendium = useMemo(() => {
+    const deduped = applyDuplicateDecisions(
+      foldMagicVariants(dedupeCompendium(effectiveCompendium, sourcePriority)),
+      dupDecisions.filter((d) => !d.orphaned)
+    );
+    // Hide incomplete monster stubs (missing CR, AC, or HP) from Ctrl+K and browsing.
+    return deduped.filter((e) => {
+      if (e.category !== 'monster') return true;
+      const m = e.monsterMeta;
+      return Boolean(
+        m &&
+          m.cr !== undefined &&
+          m.cr !== null &&
+          String(m.cr).trim() !== '' &&
+          Number.isFinite(m.ac) &&
+          m.ac > 0 &&
+          Number.isFinite(m.hp) &&
+          m.hp > 0
+      );
+    });
+  }, [effectiveCompendium, sourcePriority, dupDecisions]);
 
   const resolveDuplicateGroup = useCallback(
     async (group: NearDuplicateGroup, action: DuplicateAction, keepId?: string) => {
@@ -508,12 +522,22 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       const rawQ = query.trim().toLowerCase();
       if (!rawQ) return searchableCompendium;
       const normQ = normalizeSearchQuery(query);
-      return searchableCompendium.filter((item) => {
+      const baseMatches = searchableCompendium.filter((item) => {
         if (item.name.toLowerCase().includes(rawQ)) return true;
         return normQ ? buildSearchTokens(item).includes(normQ) : false;
       });
+      // When the user explicitly searches for a magic bonus ("Weapon +1", "+2", "+3"),
+      // also include matching folded variants so they remain discoverable in Ctrl+K.
+      if (/\+[123]/.test(rawQ)) {
+        const seen = new Set(baseMatches.map((e) => e.id));
+        const extra = dedupeCompendium(effectiveCompendium, sourcePriority).filter(
+          (item) => !seen.has(item.id) && item.name.toLowerCase().includes(rawQ)
+        );
+        return extra.length > 0 ? [...baseMatches, ...extra] : baseMatches;
+      }
+      return baseMatches;
     },
-    [searchableCompendium]
+    [searchableCompendium, effectiveCompendium, sourcePriority]
   );
 
   const importSingleCharacter = useCallback(
@@ -803,13 +827,50 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
 
   /** Removes exactly this pack's entries. Fixes and duplicate decisions pointing at them stay, marked orphaned. */
   const uninstallPack = useCallback(
-    async (packId: string): Promise<PackActionResult> => {
+    async (
+      packId: string,
+      opts?: { removeFromSheets?: boolean; removeCharacters?: boolean }
+    ): Promise<PackActionResult> => {
       const pack = packs.find((p) => p.id === packId);
       if (!pack) return { ok: false, error: 'That pack is not installed.' };
       try {
         const removed = await removePackFromDb(packId);
+        const removedIds = new Set(removed);
         setCompendium((prev) => prev.filter((e) => e.packId !== packId));
         setPacks((prev) => prev.filter((p) => p.id !== packId));
+
+        if (opts?.removeFromSheets || opts?.removeCharacters) {
+          const allChars = await db.characters.toArray();
+          const packPrefix = `${packId}:`;
+          const isPackChar = (c: (typeof allChars)[number]) =>
+            c.id.startsWith(packPrefix) ||
+            (c as (typeof allChars)[number] & { packId?: string }).packId === packId;
+          for (const ch of allChars) {
+            if (opts?.removeCharacters && isPackChar(ch)) {
+              await db.characters.delete(ch.id);
+              continue;
+            }
+            if (opts?.removeFromSheets) {
+              const filtered = ch.items.filter(
+                (it) => it.packId !== packId && !removedIds.has(it.id)
+              );
+              if (filtered.length !== ch.items.length) {
+                await db.characters.put({ ...ch, items: filtered });
+              }
+            }
+          }
+          const remaining = await db.characters.toArray();
+          core.setCharacterList(remaining);
+          if (opts?.removeFromSheets) {
+            core.persistCharacter((prev) => ({
+              ...prev,
+              items: prev.items.filter(
+                (it) => it.packId !== packId && !removedIds.has(it.id)
+              ),
+            }));
+          }
+        }
+
         setContentFixes(await db.contentFixes.toArray());
         setDupDecisions(await db.dupDecisions.toArray());
         appendLog(`Uninstalled pack "${pack.name}" (${removed.length} entries removed).`, 'info');
@@ -821,7 +882,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         return { ok: false, error: msg };
       }
     },
-    [packs, appendLog, pushToast, setCompendium, setPacks, setContentFixes, setDupDecisions]
+    [packs, core, appendLog, pushToast, setCompendium, setPacks, setContentFixes, setDupDecisions]
   );
 
   /**

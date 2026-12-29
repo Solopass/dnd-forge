@@ -1,4 +1,5 @@
 import { isHealingBlocked } from './curses-and-diseases';
+import { getEditionRule } from './edition-rules';
 import {
   AbilityKey,
   OverridableStat,
@@ -118,7 +119,8 @@ export function createBlankCharacter(id: string, name: string): RawCharacterStat
  * and half levels round down when multiclassing. SRD 5.2: they cast from level 1 and half levels round up.
  */
 export function explainCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '2014'): PartInput[] {
-  const halfUp = ruleset === '2024';
+  const halfUp = getEditionRule('halfCasterMulticlassRoundsUp', ruleset);
+  const halfAtLevel1 = getEditionRule('halfCasterStartsAtLevel1', ruleset);
   const nonPactClasses = classes.filter((c) => c.casterProgression !== 'pact' && c.casterProgression !== 'none');
   const single = nonPactClasses.length === 1;
   const parts: PartInput[] = [];
@@ -132,7 +134,7 @@ export function explainCasterLevel(classes: ClassLevel[], ruleset: Ruleset = '20
       value = Math.ceil(cls.level / 2);
       how = 'half caster: half its level, rounded up';
     } else if (cls.casterProgression === 'half') {
-      if (single) value = cls.level >= 2 || halfUp ? Math.ceil(cls.level / 2) : 0;
+      if (single) value = cls.level >= 2 || halfAtLevel1 ? Math.ceil(cls.level / 2) : 0;
       else value = halfUp ? Math.ceil(cls.level / 2) : Math.floor(cls.level / 2);
       how = halfUp || single ? 'half caster: half its level, rounded up' : 'half caster: half its level, rounded down';
     } else if (cls.casterProgression === 'third') {
@@ -271,14 +273,14 @@ export function applyRestRecovery(
       (restType === 'long_rest' && (pool.recovery === 'long_rest' || pool.recovery === 'dawn'));
     if (!recovers) return pool;
 
-    // 2014 PHB: a long rest restores spent Hit Dice equal to half your total level (minimum 1).
-    if (pool.id === 'hit_dice' && restType === 'long_rest' && raw.ruleset === '2014') {
+    // Long rest Hit Dice recovery: 2014 restores half (min 1), 2024 restores all.
+    if (pool.id === 'hit_dice' && restType === 'long_rest' && getEditionRule('longRestHitDiceRecovery', raw.ruleset) === 'half') {
       const gained = Math.max(1, Math.floor(pool.max / 2));
       return { ...pool, current: Math.min(pool.max, pool.current + gained) };
     }
 
-    // 2024 PHB: a short rest restores 1 expended use of Second Wind; a long rest restores all uses.
-    if (pool.id === 'auto_class_second_wind' && restType === 'short_rest' && raw.ruleset === '2024') {
+    // Short rest Second Wind recovery: 2024 restores 1 use, 2014 restores all uses.
+    if (pool.id === 'auto_class_second_wind' && restType === 'short_rest' && getEditionRule('secondWindShortRestRecovery', raw.ruleset) === 'one') {
       return { ...pool, current: Math.min(pool.max, pool.current + 1) };
     }
 

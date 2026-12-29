@@ -1,3 +1,5 @@
+import { isBuiltinIconKey } from './icon-catalog';
+
 /**
  * Which image references the app accepts. Pure: no DOM, no storage.
  *
@@ -64,4 +66,29 @@ export function sanitizeArtCredit(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const t = value.replace(/\s+/g, ' ').trim().slice(0, 200);
   return t || undefined;
+}
+
+/**
+ * Accepts a built-in icon key (`engine/icon-catalog.ts`) or any image reference accepted by `sanitizeImageRef`.
+ * Everything else is dropped.
+ */
+export function sanitizeIconRef(value: unknown, ctx: ImageRefContext = {}): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim();
+  if (!v) return undefined;
+  const lower = v.toLowerCase();
+  if (isBuiltinIconKey(lower)) return lower;
+  return sanitizeImageRef(v, ctx);
+}
+
+/** First usable icon among the field names importers accept (`icon`, `iconUrl`). */
+export function pickIconRef(raw: Record<string, unknown>, ctx: ImageRefContext = {}): string | undefined {
+  for (const key of ['icon', 'iconUrl']) {
+    const v = raw[key];
+    if (typeof v === 'string' && v.trim()) {
+      const ok = sanitizeIconRef(v, ctx);
+      if (ok) return ok;
+    }
+  }
+  return undefined;
 }

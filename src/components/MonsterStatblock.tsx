@@ -37,9 +37,7 @@ export function MonsterStatblock({
     <div className="forge-stack">
       <div className="card forge-row-between wrap gap-4">
         <div className="forge-row gap-4">
-          {combatant.portraitUrl && (
-            <EntityImage src={combatant.portraitUrl} name={combatant.name} category={combatant.kind === 'pc' ? undefined : 'monster'} size="portrait" />
-          )}
+          <EntityImage src={combatant.portraitUrl} name={combatant.name} category={combatant.kind === 'pc' ? undefined : 'monster'} size="portrait" />
           <div>
             <strong>{combatant.name}</strong>
             <div className="forge-muted text-md">

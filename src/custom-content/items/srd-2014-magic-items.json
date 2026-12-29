@@ -176,7 +176,8 @@
       "Armor (light, medium, or heavy), rare",
       "You have a +1 bonus to AC while wearing this armor."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-armor-2",
@@ -189,7 +190,8 @@
       "Armor (light, medium, or heavy), very rare",
       "You have a +2 bonus to AC while wearing this armor."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 2
   },
   {
     "id": "srd14-mi-arm-armor-3",
@@ -202,7 +204,8 @@
       "Armor (light, medium, or heavy), legendary",
       "You have a +3 bonus to AC while wearing this armor."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 3
   },
   {
     "id": "srd14-mi-arm-armor-of-invulnerability",
@@ -277,7 +280,8 @@
     ],
     "activities": [],
     "acFlatBonus": 2,
-    "weight": 6
+    "weight": 6,
+    "magicBonus": 2
   },
   {
     "id": "srd14-mi-gear-arrow-of-slaying",
@@ -1426,7 +1430,8 @@
     "acFormula": {
       "base": 18,
       "dexCap": 0
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-gear-dimensional-shackles",
@@ -1471,7 +1476,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-black-dragon-scale-mail",
@@ -1490,7 +1496,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-blue-dragon-scale-mail",
@@ -1509,7 +1516,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-brass-dragon-scale-mail",
@@ -1528,7 +1536,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-bronze-dragon-scale-mail",
@@ -1547,7 +1556,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-copper-dragon-scale-mail",
@@ -1566,7 +1576,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-gold-dragon-scale-mail",
@@ -1585,7 +1596,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-green-dragon-scale-mail",
@@ -1604,7 +1616,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-red-dragon-scale-mail",
@@ -1623,7 +1636,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-silver-dragon-scale-mail",
@@ -1642,7 +1656,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-arm-white-dragon-scale-mail",
@@ -1661,7 +1676,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-wpn-dragon-slayer",
@@ -1756,7 +1772,8 @@
     "acFormula": {
       "base": 18,
       "dexCap": 0
-    }
+    },
+    "magicBonus": 2
   },
   {
     "id": "srd14-mi-wpn-dwarven-thrower",
@@ -1911,7 +1928,8 @@
     "acFormula": {
       "base": 13,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-gear-eversmoking-bottle",
@@ -2428,7 +2446,8 @@
     "acFormula": {
       "base": 12,
       "dexCap": null
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd14-mi-gear-gloves-of-missile-snaring",

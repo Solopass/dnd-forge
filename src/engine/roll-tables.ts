@@ -7,6 +7,8 @@
  * Without a formula the pick is random in proportion to the weights.
  */
 
+import { pickIconRef, pickImageRef } from './image-ref';
+
 export interface RollTableRow {
   /** How many die values this row covers (or its share of a formula-less roll). Whole number, at least 1. */
   weight: number;
@@ -18,6 +20,8 @@ export interface RollTable {
   name: string;
   /** Dice formula such as "1d20" or "2d6+1"; leave out to pick by weight alone. */
   formula?: string;
+  imageUrl?: string;
+  icon?: string;
   rows: RollTableRow[];
 }
 
@@ -171,7 +175,16 @@ export function parseRollTables(raw: unknown): { tables: RollTable[]; errors: st
       errors.push(`"rollTables[${i}]" ("${name}"): formula "${formulaRaw}" is not NdS or NdS+K.`);
       return;
     }
-    const table: RollTable = { id, name, ...(formulaRaw ? { formula: formulaRaw } : {}), rows };
+    const imageUrl = pickImageRef(o, { keepRelative: true });
+    const icon = pickIconRef(o, { keepRelative: true });
+    const table: RollTable = {
+      id,
+      name,
+      ...(formulaRaw ? { formula: formulaRaw } : {}),
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(icon ? { icon } : {}),
+      rows,
+    };
     const mismatch = rollTableProblems(table).find((p) => p.startsWith('rows cover'));
     if (mismatch) warnings.push(`"rollTables[${i}]" ("${name}"): ${mismatch}; rolls outside the rows land on the first or last row.`);
     seen.add(id);

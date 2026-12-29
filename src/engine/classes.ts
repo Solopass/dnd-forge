@@ -5,6 +5,7 @@ import { CompendiumEntity } from '../types/compendium';
 import { AbilityKey, Ruleset, SkillKey } from '../types/core';
 import { InstalledPack, PackClassDef, PackSubclassResourceRule } from '../types/pack';
 import { BACKGROUND_PRESETS, SPECIES_PRESETS } from './backgrounds';
+import { getEditionRule } from './edition-rules';
 import { carriedCurrent, computeAbilityModifier, createBlankCharacter, syncSpellSlotPools } from './rules-math';
 import { FREE5E_CLASS_DEFS } from './free5e-classes';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
@@ -27,11 +28,15 @@ import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 export interface SubclassPreset {
   name: string;
   summary: string;
+  imageUrl?: string;
+  icon?: string;
   bonusEntityIds?: string[];
 }
 
 export interface ClassDefinition {
   className: string;
+  imageUrl?: string;
+  icon?: string;
   hitDie: 6 | 8 | 10 | 12;
   casterProgression: ClassLevel['casterProgression'];
   /** Ability the class casts with; stamped on the sheet's `ClassLevel`. */
@@ -177,7 +182,10 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     ],
     resourcePoolsForLevel: (level, _abilities, ruleset) => {
       // SRD 5.1: unlimited at 20. SRD 5.2: 6.
-      const rages = level >= 20 && ruleset !== '2024' ? 99 : level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
+      const rages =
+        level >= 20 && getEditionRule('barbarianLevel20RagesUnlimited', ruleset)
+          ? 99
+          : level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
       return [{ id: 'auto_class_rage', name: 'Rage', current: rages, max: rages, recovery: 'long_rest', isAutoClassPool: true }];
     },
   },
@@ -243,7 +251,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     resourcePoolsForLevel: (level, _abilities, ruleset) => {
       if (level < 2) return [];
       // SRD 5.1: 1 / 2 / 3. SRD 5.2: 2 / 3 / 4.
-      const cd = (level >= 18 ? 3 : level >= 6 ? 2 : 1) + (ruleset === '2024' ? 1 : 0);
+      const cd = (level >= 18 ? 3 : level >= 6 ? 2 : 1) + getEditionRule('clericChannelDivinityBonus', ruleset);
       return [{ id: 'auto_class_channel_divinity', name: 'Channel Divinity', current: cd, max: cd, recovery: 'short_rest', isAutoClassPool: true }];
     },
   },
@@ -265,7 +273,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     resourcePoolsForLevel: (level, _abilities, ruleset) => {
       if (level < 2) return [];
       // SRD 5.1: 2. SRD 5.2: 2, then 3 at level 6 and 4 at level 17.
-      const uses = ruleset === '2024' ? (level >= 17 ? 4 : level >= 6 ? 3 : 2) : 2;
+      const uses = getEditionRule('druidWildShapeScales', ruleset) ? (level >= 17 ? 4 : level >= 6 ? 3 : 2) : 2;
       return [{ id: 'auto_class_wild_shape', name: 'Wild Shape', current: uses, max: uses, recovery: 'short_rest', isAutoClassPool: true }];
     },
   },
@@ -285,7 +293,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
     ],
     resourcePoolsForLevel: (level, _abilities, ruleset) => {
       // SRD 5.1: 1. SRD 5.2: 2, then 3 at level 4 and 4 at level 10.
-      const wind = ruleset === '2024' ? (level >= 10 ? 4 : level >= 4 ? 3 : 2) : 1;
+      const wind = getEditionRule('fighterSecondWindScales', ruleset) ? (level >= 10 ? 4 : level >= 4 ? 3 : 2) : 1;
       const pools: ResourcePool[] = [
         { id: 'auto_class_second_wind', name: 'Second Wind', current: wind, max: wind, recovery: 'short_rest', isAutoClassPool: true },
       ];
@@ -337,7 +345,7 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
       ];
       if (level >= 3) {
         // SRD 5.1: 1. SRD 5.2: 2, then 3 at level 11.
-        const cd = ruleset === '2024' ? (level >= 11 ? 3 : 2) : 1;
+        const cd = getEditionRule('paladinChannelDivinityScales', ruleset) ? (level >= 11 ? 3 : 2) : 1;
         pools.push({ id: 'auto_class_channel_divinity', name: 'Channel Divinity', current: cd, max: cd, recovery: 'short_rest', isAutoClassPool: true });
       }
       return pools;
@@ -465,6 +473,8 @@ export function packClassToDefinition(def: PackClassDef): ClassDefinition {
   const rules = def.resourcePools ?? [];
   return {
     className: def.name,
+    ...(def.imageUrl ? { imageUrl: def.imageUrl } : {}),
+    ...(def.icon ? { icon: def.icon } : {}),
     hitDie: def.hitDie,
     casterProgression: def.casterProgression ?? 'none',
     ...(def.spellcastingAbility ? { spellcastingAbility: def.spellcastingAbility } : {}),
@@ -541,7 +551,7 @@ export function spellListClassSet(classNames: string[], index: ClassIndex = BUIL
 
 /** Level at which a class picks its subclass: SRD 5.1 Cleric, Sorcerer and Warlock at 1, Druid and Wizard at 2, the rest at 3; SRD 5.2 and pack / Free5e classes at 3. */
 export function subclassLevelFor(className: string, ruleset: Ruleset): number {
-  if (ruleset === '2024') return 3;
+  if (getEditionRule('uniformSubclassLevel3', ruleset)) return 3;
   const key = className.trim().toLowerCase();
   if (key === 'cleric' || key === 'sorcerer' || key === 'warlock') return 1;
   if (key === 'druid' || key === 'wizard') return 2;
@@ -769,6 +779,12 @@ export function buildSubclassGrantEntities(
     if (!found) continue;
     const clone = structuredClone(found);
     clone.ruleset = ruleset;
+    if (ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
+    if (ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if (clone.category === 'spell') {
       clone.prepared = true;
       clone.alwaysPrepared = true;
@@ -874,6 +890,9 @@ function addKitItems(
     }
     const clone = structuredClone(found);
     clone.ruleset = ruleset;
+    if (ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if ((k.quantity ?? 1) > 1) clone.quantity = k.quantity;
     if (equip) {
       const hasArmor = out.some((e) => e.category === 'armor' && e.equipped);
@@ -1049,8 +1068,9 @@ export function buildCharacterFromPreset(
   ];
   char.baseAbilities = input.baseAbilities ? { ...input.baseAbilities } : { ...classDef.recommendedArray };
   // 2024: the species gives no ability points, the background does (and only on the abilities it lists)
-  const speciesBonus: Partial<Record<AbilityKey, number>> = input.ruleset === '2024' ? {} : species.abilityBonuses;
-  const originAbilities = new Set<AbilityKey>(input.ruleset === '2024' ? background.origin?.abilities ?? [] : []);
+  const useBgOrigin = getEditionRule('originAbilityBonuses', input.ruleset) === 'background';
+  const speciesBonus: Partial<Record<AbilityKey, number>> = useBgOrigin ? {} : species.abilityBonuses;
+  const originAbilities = new Set<AbilityKey>(useBgOrigin ? background.origin?.abilities ?? [] : []);
   const bgPoints = (a: AbilityKey): number => (originAbilities.has(a) ? Math.max(0, Math.min(2, Math.floor(input.backgroundAbilities?.[a] ?? 0))) : 0);
   char.bonusAbilities = {
     str: (speciesBonus.str ?? 0) + bgPoints('str'),
@@ -1132,7 +1152,7 @@ export function buildCharacterFromPreset(
     startMods[a] = computeAbilityModifier(char.baseAbilities[a] + char.bonusAbilities[a]);
   }
   const startLimits = computeSpellLimits(char.classes, startMods, input.ruleset);
-  const cannotCastYet = input.ruleset !== '2024' && classDef.casterProgression === 'half' && level < 2;
+  const cannotCastYet = !getEditionRule('halfCasterStartsAtLevel1', input.ruleset) && classDef.casterProgression === 'half' && level < 2;
   let leveledPrepared = 0;
   for (const entityId of startIds) {
     const found = allPackEntities.get(entityId);
@@ -1173,6 +1193,9 @@ export function buildCharacterFromPreset(
   const srdFeatures = planSrdClassFeatures(classDef.className, input.ruleset, 1, level, items, allPackEntities);
   for (const f of srdFeatures.add) {
     f.ruleset = input.ruleset;
+    if (input.ruleset === '2024' && f.source === 'SRD 5.1') {
+      f.source = 'SRD 5.2';
+    }
     items.push(f);
   }
 
@@ -1219,6 +1242,9 @@ export function buildCharacterFromPreset(
     if (!found || items.some((it) => it.id === found.id)) continue;
     const clone = structuredClone(found);
     clone.ruleset = input.ruleset;
+    if (input.ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if (clone.category === 'armor' || clone.category === 'shield' || clone.category === 'weapon') {
       clone.equipped = true;
     }

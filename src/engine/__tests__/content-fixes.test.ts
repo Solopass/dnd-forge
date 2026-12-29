@@ -107,7 +107,10 @@ describe('applyFixes and staleness', () => {
     const fix = fixOf(base, edit(base, (c) => (c.range = '60 feet')), 'approved');
     expect(isStale(fix, base)).toBe(false);
     expect(fixState(fix, base)).toBe('approved');
-    const resynced = edit(base, (c) => (c.entries = ['Resynced text.']));
+    const resynced = edit(base, (c) => {
+      c.entries = ['Resynced text.'];
+      c.range = '120 feet';
+    });
     expect(isStale(fix, resynced)).toBe(true);
     expect(fixState(fix, resynced)).toBe('needs-re-review');
     expect(fixState({ ...fix, status: 'proposed' }, resynced)).toBe('needs-re-review');

@@ -2,6 +2,7 @@ import type { ResolvedCharacterSheet } from '../types/character';
 import type { CombatantNode } from '../types/combat';
 import type { CreatureSize } from '../types/compendium';
 import type { Ruleset } from '../types/core';
+import { getEditionRule } from './edition-rules';
 import { monsterSaveBonus } from './monster-abilities';
 import { measureGridDistanceFeet } from './vtt-aoe';
 
@@ -115,7 +116,7 @@ export function resolveGrappleOrShove(
         ? { conditionToApply: 'Prone' as const }
         : { pushFeet: 5 };
 
-  if (ruleset === '2024') {
+  if (getEditionRule('grappleShoveMode', ruleset) === 'saving_throw') {
     const dc = 8 + attacker.strMod + attacker.profBonus;
     const useDex = target.dexSaveBonus > target.strSaveBonus;
     const bonus = useDex ? target.dexSaveBonus : target.strSaveBonus;
@@ -170,7 +171,7 @@ export function resolveGrappleEscape(
   const die = rollD20();
   const total = die + bonus;
 
-  if (ruleset === '2024') {
+  if (getEditionRule('grappleShoveMode', ruleset) === 'saving_throw') {
     const dc = 8 + grappler.strMod + grappler.profBonus;
     const escaped = total >= dc;
     return {

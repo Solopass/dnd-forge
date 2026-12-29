@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
+import { exhaustionD20Penalty } from '../../engine/edition-rules';
 import { SKILL_ABILITY_MAP } from '../../engine/rules-math';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { SkillKey } from '../../types/core';
@@ -31,7 +32,7 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
   const [skillView, setSkillView] = useState<'wheel' | 'list'>('wheel');
   // the Modular widget and the Unified column offer the wheel; Classic shows the list
   const isUnified = layoutVariant !== 'classic';
-  const exhaustionCheckPenalty = sheet.ruleset === '2024' ? -2 * sheet.exhaustion : 0;
+  const exhaustionCheckPenalty = exhaustionD20Penalty(sheet.exhaustion, sheet.ruleset);
 
   const filteredSkills = ALL_SKILLS.filter((sk) => {
     if (!formatSkillLabel(sk).toLowerCase().includes(skillFilter.trim().toLowerCase())) {

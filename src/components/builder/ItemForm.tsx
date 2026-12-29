@@ -1,5 +1,6 @@
 import { DAMAGE_TYPES, ITEM_RARITIES, WEAPON_PROPERTIES, type FieldErrors, type ItemDraft } from '../../engine/entity-builder';
 import { AreaField, CheckField, Field, SelectField, TextField, opts } from './fields';
+import { MediaFields } from './MediaFields';
 
 interface Props {
   draft: ItemDraft;
@@ -119,7 +120,14 @@ export function ItemForm({ draft, errors, onChange }: Props) {
       )}
 
       <AreaField label="Description" rows={4} value={draft.description} onChange={(description) => set({ description })} placeholder="What it does. A new line starts a new paragraph." />
-      <TextField label="Image URL or path (optional)" value={draft.imageUrl} onChange={(imageUrl) => set({ imageUrl })} />
+      <MediaFields
+        name={draft.name}
+        category={draft.category}
+        imageUrl={draft.imageUrl}
+        artCredit={draft.artCredit}
+        icon={draft.icon}
+        onChange={set}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ModalDialog } from './ModalDialog';
+import { UNOFFICIAL_DISCLAIMER } from './LegalNotice';
 
 export type WelcomeLayout = 'classic' | 'unified' | 'modular';
 
@@ -20,8 +21,13 @@ const LAYOUTS: Array<{ id: WelcomeLayout; name: string; text: string; recommende
 /** First start: who are you, and which layout. Everything here can be changed later from the header. */
 export function WelcomeDialog({ isOpen, onClose, onChoose, onSelectRole }: WelcomeDialogProps) {
   const [step, setStep] = useState<'role' | 'layout'>('role');
+  const [pickedRole, setPickedRole] = useState<'player' | 'dm' | null>(null);
+  const handleClose = () => {
+    if (pickedRole) onSelectRole?.(pickedRole);
+    onClose();
+  };
   return (
-    <ModalDialog isOpen={isOpen} onClose={onClose} title="Welcome to Sidereroll">
+    <ModalDialog isOpen={isOpen} onClose={handleClose} title="Welcome to Sidereroll">
       <div className="forge-stack gap-4" data-welcome-step={step}>
         {step === 'role' ? (
           <>
@@ -31,13 +37,21 @@ export function WelcomeDialog({ isOpen, onClose, onChoose, onSelectRole }: Welco
                 type="button"
                 className="btn btn-primary"
                 onClick={() => {
+                  setPickedRole('player');
                   onSelectRole?.('player');
                   setStep('layout');
                 }}
               >
                 I&apos;m playing a character
               </button>
-              <button type="button" className="btn" onClick={() => onChoose('dm', 'classic')}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setPickedRole('dm');
+                  onChoose('dm', 'classic');
+                }}
+              >
                 I&apos;m the DM
               </button>
             </div>
@@ -67,10 +81,13 @@ export function WelcomeDialog({ isOpen, onClose, onChoose, onSelectRole }: Welco
           <li>More in the header holds everything else.</li>
         </ul>
         <div>
-          <button type="button" className="btn" onClick={onClose}>
+          <button type="button" className="btn" onClick={handleClose}>
             Skip
           </button>
         </div>
+        <p className="forge-muted text-sm">
+          {UNOFFICIAL_DISCLAIMER} SRD 5.1 &amp; 5.2 content is used under CC-BY-4.0 (full notices in Settings).
+        </p>
       </div>
     </ModalDialog>
   );

@@ -166,7 +166,11 @@ export function parseFree5eMarkdownAuto(
     if (asSpell) return asSpell;
   }
 
-  const hb = parseHomebrewMarkdownBlock(md);
+  if (fallbackCategory === 'monster' && !(/Armor\s*Class\b/i.test(md) && /Hit\s*Points\b/i.test(md))) {
+    return null;
+  }
+
+  const hb = parseHomebrewMarkdownBlock(md, fallbackCategory, '2014');
   if (hb?.data) {
     return {
       ...hb.data,

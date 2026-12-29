@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BUILTIN_CONTENT_PACKS } from '../src/engine/srd-packs';
+import { lintCompendiumEntities, lintPackCharacters, type ContentLintIssue } from '../src/engine/content-lint';
 import { analyzePackFiles, formatPackDoctor } from '../src/engine/import-pipeline';
 import { normalizeCustomEntity } from '../src/engine/custom-content-loader';
 import { buildQualityReport, summarizeQuality } from '../src/engine/content-quality';
@@ -342,6 +343,49 @@ export async function runPackFix(dir: string): Promise<{ changed: string[]; line
   return { changed, lines };
 }
 
+export async function runContentLint(targetDirs: string[], includeBuiltin = true): Promise<{ code: number; lines: string[]; issues: ContentLintIssue[] }> {
+  const lines: string[] = [];
+  const allIssues: ContentLintIssue[] = [];
+
+  if (includeBuiltin) {
+    const builtinEntities = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities);
+    const biIssues = lintCompendiumEntities(builtinEntities, { checkCategoryUniformWeight: true });
+    if (biIssues.length > 0) {
+      lines.push(`[builtin srd-packs.ts] ${biIssues.length} issue(s):`);
+      for (const i of biIssues) lines.push(`  [${i.severity.toUpperCase()}] ${i.code} ${i.id} (${i.name}): ${i.detail}`);
+      allIssues.push(...biIssues);
+    } else {
+      lines.push(`[builtin srd-packs.ts] OK (${builtinEntities.length} entities).`);
+    }
+  }
+
+  for (const dir of targetDirs) {
+    const resolved = path.resolve(dir);
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+      lines.push(`[${dir}] SKIP: folder not found.`);
+      continue;
+    }
+    const files = readPackFiles(resolved);
+    const analysis = await analyzePackFiles(files, path.basename(resolved));
+    const entityIssues = lintCompendiumEntities(analysis.result.accepted, { checkCategoryUniformWeight: true });
+    const charIssues = lintPackCharacters(analysis.result.characters);
+    const issues = [...entityIssues, ...charIssues];
+    const label = path.basename(resolved);
+    if (issues.length > 0) {
+      lines.push(`[${label}] ${issues.length} issue(s) across ${analysis.result.accepted.length} entities, ${analysis.result.characters.length} character(s):`);
+      for (const i of issues) lines.push(`  [${i.severity.toUpperCase()}] ${i.code} ${i.id} (${i.name}): ${i.detail}`);
+      allIssues.push(...issues);
+    } else {
+      lines.push(`[${label}] OK (${analysis.result.accepted.length} entities, ${analysis.result.characters.length} character(s)).`);
+    }
+  }
+
+  const errors = allIssues.filter((i) => i.severity === 'error');
+  const warnings = allIssues.filter((i) => i.severity === 'warning');
+  lines.push(`Content lint summary: ${errors.length} error(s), ${warnings.length} warning(s).`);
+  return { code: errors.length > 0 ? 1 : 0, lines, issues: allIssues };
+}
+
 async function runCli() {
   const args = process.argv.slice(2);
   const cmd = args[0] ?? 'validate';
@@ -420,6 +464,21 @@ async function runCli() {
     }
     const dryRun = args.includes('--dry-run');
     const res = cmd === 'patch' ? await runPackPatch(resolvedPackDir, path.resolve(positional[0]!), dryRun) : await runApplyFixes(resolvedPackDir, path.resolve(positional[0]!), dryRun);
+    for (const line of res.lines) console.log(line);
+    process.exit(res.code);
+  }
+
+  if (cmd === 'lint') {
+    const packDirs: string[] = [];
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === '--pack' && args[i + 1]) {
+        packDirs.push(args[i + 1]!);
+        i++;
+      }
+    }
+    const defaultOnly = packDirs.length === 0;
+    const dirs = defaultOnly ? [path.join(repoRoot, 'src', 'custom-content')] : packDirs;
+    const res = await runContentLint(dirs, defaultOnly || args.includes('--builtin'));
     for (const line of res.lines) console.log(line);
     process.exit(res.code);
   }

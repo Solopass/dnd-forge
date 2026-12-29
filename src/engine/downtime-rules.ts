@@ -1,4 +1,5 @@
 import type { Ruleset } from '../types/core';
+import { getEditionRule } from './edition-rules';
 
 export type TravelPace = 'fast' | 'normal' | 'slow';
 
@@ -52,10 +53,9 @@ const SCROLL_CRAFT_2024: ReadonlyArray<CraftEstimate> = [
 /** Estimates time and gold to scribe a Spell Scroll by spell level (0..9). */
 export function estimateScrollScribing(spellLevel: number, ruleset: Ruleset = '2024'): CraftEstimate {
   const lvl = Number.isFinite(spellLevel) ? Math.max(0, Math.min(9, Math.floor(spellLevel))) : 0;
-  if (ruleset === '2024') return SCROLL_CRAFT_2024[lvl]!;
-  // 2014 XGE/SRD baseline: 2x cost and rough day scaling
   const base = SCROLL_CRAFT_2024[lvl]!;
-  return { costGp: base.costGp * 2, days: Math.max(1, base.days * 2) };
+  const mult = getEditionRule('scrollScribingMultiplier', ruleset);
+  return mult === 1 ? base : { costGp: base.costGp * mult, days: Math.max(1, base.days * mult) };
 }
 
 export type BastionOrder = 'craft' | 'empower' | 'harvest' | 'maintain' | 'recruit' | 'research' | 'trade';

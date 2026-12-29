@@ -213,7 +213,8 @@
       "Armor (Any Light, Medium, or Heavy)",
       "You have a +1 bonus to Armor Class while wearing this armor."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-arm-armor-2",
@@ -226,7 +227,8 @@
       "Armor (Any Light, Medium, or Heavy)",
       "You have a +2 bonus to Armor Class while wearing this armor."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-arm-armor-3",
@@ -239,7 +241,8 @@
       "Armor (Any Light, Medium, or Heavy)",
       "You have a +3 bonus to Armor Class while wearing this armor."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 3
   },
   {
     "id": "srd24-mi-arm-armor-of-invulnerability",
@@ -312,7 +315,8 @@
     ],
     "activities": [],
     "acFlatBonus": 2,
-    "weight": 6
+    "weight": 6,
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-gear-bag-of-beans",
@@ -1159,7 +1163,8 @@
       "While wearing this armor, you gain a +1 bonus to Armor Class, and you know Abyssal. In addition, the armor's clawed gauntlets allow your Unarmed Strikes to deal 1d8 Slashing damage instead of the usual Bludgeoning damage, and you gain a +1 bonus to the attack and damage rolls of your Unarmed Strikes.",
       "Curse. Once you don this cursed armor, you can't doff it unless you are targeted by a Remove Curse spell or similar magic. While wearing the armor, you have Disadvantage on attack rolls against demons and on saving throws against their spells and special abilities."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-dimensional-shackles",
@@ -1229,7 +1234,8 @@
     "acFormula": {
       "base": 14,
       "dexCap": 2
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-dragon-slayer",
@@ -1321,7 +1327,8 @@
       "Armor (Half Plate Armor or Plate Armor)",
       "While wearing this armor, you gain a +2 bonus to Armor Class. In addition, if an effect moves you against your will along the ground, you can take a Reaction to reduce the distance you are moved by up to 10 feet."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-gear-dwarven-thrower",
@@ -1436,7 +1443,8 @@
       "Armor (Chain Mail or Chain Shirt)",
       "You gain a +1 bonus to Armor Class while you wear this armor. You are considered trained with this armor even if you lack training with Medium or Heavy armor."
     ],
-    "activities": []
+    "activities": [],
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-energy-bow",
@@ -1769,7 +1777,8 @@
     "acFormula": {
       "base": 12,
       "dexCap": null
-    }
+    },
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-gloves-of-missile-snaring",
@@ -4026,7 +4035,8 @@
     ],
     "activities": [],
     "acFlatBonus": 2,
-    "weight": 6
+    "weight": 6,
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-gear-slippers-of-spider-climbing",

@@ -1,10 +1,10 @@
-# Sidereroll test plan for a browser bot (updated 2026-12-27, for v2.33)
+# Sidereroll test plan for a browser bot (updated 2026-12-29, for v2.54)
 
 Paste this whole file to the tester bot. It is written so the bot follows scripts with expected results instead of wandering, and so every finding comes back in the same shape.
 
 ## Ground rules for the bot
 
-- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v2.33 or later, stop and say so.
+- Test the live site: <https://solopass.github.io/dnd-forge/>. Before starting, read the version text in the app and put it at the top of the report. If it is not v2.54 or later, stop and say so.
 - Start each mission from a clean state: clear the site's data (IndexedDB and localStorage) and reload, unless the mission says to keep the data.
 - Keep the browser console open. Any red error is a finding, even when the screen looks fine.
 - Do every step as written. Do not skip a step because an earlier one failed; note the failure and go on.
@@ -143,6 +143,14 @@ Do this with one mid-level caster that has gear, spells and a pool.
 3. With a grounded token off water (without underwater breathing), click **Hold Breath**. Expect the `Holding Breath: Nr` badge and **Surface / Gasp** button; click **Surface / Gasp** and confirm the badge clears.
 4. Put a token in `water` cells and step turns until choking reaches 0. Expect the suffocation alert banner with a **Drop to 0 HP** button (creatures with water breathing are immune).
 5. In **Ruleset Differences & Custom House Rules**, set **Turn-Start/End Condition Saves** to **Prompt for PCs**. Apply a repeating-save effect (e.g., *Hold Person*) to a PC, advance turns, and verify the banner offers **Roll**, **Pass**, **Fail**, and **Dismiss**. Drop concentration or remove the combatant and confirm the stale banner disappears.
+
+## Mission 10: recent additions (15 min, v2.50–v2.54)
+
+1. **Icons & pictures (v2.50):** Open a spell, item, or monster in the Homebrew Builder or inspector and confirm custom icons/images render cleanly and persist after reload.
+2. **Unified nav & VTT vitals (v2.51):** Switch to **Unified Command** layout; confirm the nav bar sits at the top and VTT vitals collapse/expand cleanly.
+3. **Beyond Classic news ticker (v2.52):** Switch to **Beyond Classic** layout; verify the scrolling ticker renders, speed control changes scroll pace, and Customize modes toggle feeds on/off.
+4. **Themes & AI Designer (v2.53):** Open **Theme Studio**; change a semantic button color or recolor override, confirm live preview updates and persists across reload.
+5. **Life Drain & Harm max HP reduction (v2.54):** Run a `Clay Golem` Slam (2014), `Wight` Life Drain, or `Harm` (2014/2024) against a PC. Confirm reduced effective max HP caps healing, `Harm` never drops max HP below 1, and Long Rest restores max HP.
 
 ## What only the owner can check (about 15 minutes)
 

@@ -1,4 +1,4 @@
-> How to use the app: see [USER_GUIDE.md](USER_GUIDE.md). This file is the history of the click-through audit; the last audit was 2026-11-25 (v1.09), so later versions may differ from what it says.
+> How to use the app: see [USER_GUIDE.md](USER_GUIDE.md). This file is the history of the click-through audit; the last full click-through was 2026-11-25 (v1.09). As of 2026-12-29 (v2.54), all listed items except **C7 (real D&D Beyond PDF)** and multi-laptop Live Table are resolved or covered by automated tests and Playwright E2E.
 
 # UI audit — 2026-11-25 (v1.09)
 

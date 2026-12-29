@@ -74,6 +74,24 @@ describe('maximum HP reduction', () => {
       )
     ).toEqual({ floorAtOne: true });
 
+    expect(
+      parseMaxHpReduction(
+        'Melee Weapon Attack: +8 to hit, reach 5 ft., one target. Hit: 16 (2d10 + 5) bludgeoning damage. If the target is a creature, it must succeed on a DC 15 Constitution saving throw or have its hit point maximum reduced by an amount equal to the damage taken.'
+      )
+    ).toEqual({ save: { ability: 'con', dc: 15 } });
+
+    expect(
+      parseMaxHpReduction(
+        "You unleash a virulent disease on a creature that you can see within range. The target must make a constitution saving throw. On a failed save, it takes 14d6 necrotic damage, or half as much damage on a successful save. The damage can't reduce the target's hit points below 1. If the target fails the saving throw, its hit point maximum is reduced for 1 hour by an amount equal to the necrotic damage it took."
+      )
+    ).toEqual({ damageType: 'necrotic', floorAtOne: true });
+
+    expect(
+      parseMaxHpReduction(
+        "On a failed save, it takes 14d6 Necrotic damage, and its Hit Point maximum is reduced by an amount equal to the Necrotic damage it took. On a successful save, it takes half as much damage only. This spell can't reduce a target's Hit Point maximum below 1."
+      )
+    ).toEqual({ damageType: 'necrotic', floorAtOne: true });
+
     expect(parseMaxHpReduction('Hit: 5 (1d6 + 2) slashing damage.')).toBeNull();
   });
 });

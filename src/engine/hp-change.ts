@@ -76,10 +76,10 @@ export interface MaxHpDrainRule {
 }
 
 const SAVE_OR_REDUCE_RE =
-  /succeed on a DC (\d+) (strength|dexterity|constitution|intelligence|wisdom|charisma) saving throw or (?:its|have its) hit point maximum (?:is reduced|decreases) by an amount equal to the (?:(\w+) )?damage taken/i;
+  /succeed on a DC (\d+) (strength|dexterity|constitution|intelligence|wisdom|charisma) saving throw or (?:its|have its) hit point maximum (?:is reduced|reduced|decreases)(?: for [\w ]+?)? by an amount equal to the (?:(\w+) )?damage (?:(?:it )?took|taken)/i;
 
 const DIRECT_REDUCE_RE =
-  /hit point maximum (?:is reduced|decreases) by an amount equal to the (?:(\w+) )?damage taken/i;
+  /hit point maximum (?:is reduced|reduced|decreases)(?: for [\w ]+?)? by an amount equal to the (?:(\w+) )?damage (?:(?:it )?took|taken)/i;
 
 const ABILITY_TO_KEY: Record<string, AbilityKey> = {
   strength: 'str',
@@ -97,7 +97,7 @@ const ABILITY_TO_KEY: Record<string, AbilityKey> = {
  */
 export function parseMaxHpReduction(description?: string): MaxHpDrainRule | null {
   if (!description || !/hit point maximum/i.test(description)) return null;
-  const floorAtOne = /can(?:'|’)t reduce (?:a |the )?target(?:'|’)s hit point maximum below 1/i.test(description);
+  const floorAtOne = /can(?:'|’)t reduce (?:a |the )?target(?:'|’)s hit point(?: maximum|s) below 1/i.test(description);
   const saveMatch = SAVE_OR_REDUCE_RE.exec(description);
   if (saveMatch) {
     const dc = Number(saveMatch[1]);

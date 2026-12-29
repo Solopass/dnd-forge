@@ -9,6 +9,7 @@ import {
   needsDeathSave,
   shapeLine,
 } from '../../engine/hp-change';
+import { getEditionRule } from '../../engine/edition-rules';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
 import { computeFallDamageDice, releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
 import { computeCharacterSheet } from '../../engine/rules-math';
@@ -417,7 +418,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     const { surpriseRule } = houseRules;
     const combatants = encounterRef.current.combatants;
     const notes = initiativeModeNotes(combatants, surpriseRule, undefined, conditionsOf);
-    const skipping = surpriseRule === '2014' ? combatants.filter((c) => !c.hidden && c.conditions.some((cond) => cond.toLowerCase() === 'surprised')).map((c) => c.name) : [];
+    const skipping = getEditionRule('surpriseMode', surpriseRule) === 'skip_turn' ? combatants.filter((c) => !c.hidden && c.conditions.some((cond) => cond.toLowerCase() === 'surprised')).map((c) => c.name) : [];
     persistEncounter((prev) => ({
       ...prev,
       round: 1,

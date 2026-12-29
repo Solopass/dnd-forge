@@ -1,4 +1,5 @@
 import { rollConditionsOf } from './conditions';
+import { exhaustionD20Penalty, getEditionRule } from './edition-rules';
 import { AbilityKey, OverridableStat, SkillKey } from '../types/core';
 import { displayItemName } from './magic-variants';
 import type { StatBreakdown } from '../types/breakdown';
@@ -317,8 +318,7 @@ export function computeCharacterSheet(
 
   const spellAttackItemBonus = spellAttackParts.reduce((n, p) => n + p.value, 0);
   const spellDcItemBonus = spellDcParts.reduce((n, p) => n + p.value, 0);
-  const exhaustion2024Penalty =
-    effectiveExhaustionRule === '2024' && raw.exhaustion > 0 ? -2 * raw.exhaustion : 0;
+  const exhaustion2024Penalty = exhaustionD20Penalty(raw.exhaustion, effectiveExhaustionRule);
 
   // "AC can't be less than N" (Barkskin): the best floor tops the total up, shown as its own line.
   const acFloors: PartInput[] = [];
@@ -471,15 +471,17 @@ export function computeCharacterSheet(
 
   const baseWalkSpeed = raw.speeds?.walk ?? 30;
   if (raw.exhaustion > 0) {
-    if (effectiveExhaustionRule === '2024') {
+    const speedPenaltyPerLevel = getEditionRule('exhaustionSpeedPenaltyFeetPerLevel', effectiveExhaustionRule);
+    const halvesSpeedAt = getEditionRule('exhaustionHalvesSpeedAtLevel', effectiveExhaustionRule);
+    if (speedPenaltyPerLevel !== 0) {
       speedParts.push({
         kind: 'add',
         label: `Exhaustion (${raw.exhaustion})`,
-        value: -5 * raw.exhaustion,
+        value: speedPenaltyPerLevel * raw.exhaustion,
         source: { kind: 'condition', name: `Exhaustion (${raw.exhaustion})` },
         modId: 'exhaustion-speed-2024',
       });
-    } else if (raw.exhaustion >= 2) {
+    } else if (halvesSpeedAt !== null && raw.exhaustion >= halvesSpeedAt) {
       const preExhaustionWalk =
         baseWalkSpeed + speedParts.reduce((acc, m) => acc + m.value, 0);
       speedParts.push({
@@ -623,13 +625,16 @@ export function computeCharacterSheet(
     .map((cond) => CONDITION_RULE_NOTES[cond] ?? `${cond}: Active condition.`)
     .slice();
   if (raw.exhaustion > 0) {
-    if (effectiveExhaustionRule === '2024') {
+    if (getEditionRule('exhaustionMode', effectiveExhaustionRule) === 'penalty_per_level') {
+      const d20Pen = exhaustionD20Penalty(raw.exhaustion, effectiveExhaustionRule);
+      const speedPen = getEditionRule('exhaustionSpeedPenaltyFeetPerLevel', effectiveExhaustionRule) * raw.exhaustion;
       conditionWarnings.push(
-        `Exhaustion ${raw.exhaustion}: ${-2 * raw.exhaustion} to d20 Tests & Save DCs; -${5 * raw.exhaustion} ft Speed.`
+        `Exhaustion ${raw.exhaustion}: ${d20Pen} to d20 Tests & Save DCs; ${speedPen} ft Speed.`
       );
     } else {
+      const halvesAt = getEditionRule('exhaustionHalvesSpeedAtLevel', effectiveExhaustionRule) ?? 2;
       conditionWarnings.push(
-        `Exhaustion ${raw.exhaustion}: Disadvantage on ability checks${raw.exhaustion >= 2 ? '; Speed halved' : ''}${raw.exhaustion >= 3 ? '; Disadv. on attacks/saves' : ''}.`
+        `Exhaustion ${raw.exhaustion}: Disadvantage on ability checks${raw.exhaustion >= halvesAt ? '; Speed halved' : ''}${raw.exhaustion >= 3 ? '; Disadv. on attacks/saves' : ''}.`
       );
     }
   }

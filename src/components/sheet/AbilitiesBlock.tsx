@@ -1,6 +1,7 @@
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { AbilityKey } from '../../types/core';
 import type { RollCheckInput } from '../../state/store/activities';
+import { exhaustionD20Penalty } from '../../engine/edition-rules';
 import { breakdownText } from '../../engine/stat-breakdown';
 import { BreakdownTrigger } from './StatBreakdown';
 
@@ -13,7 +14,7 @@ const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 /** Abilities and saving throws table. Content only (the parent draws the card). */
 export function AbilitiesBlock({ sheet, onRollCheck }: AbilitiesBlockProps) {
-  const exhaustionCheckPenalty = sheet.ruleset === '2024' ? -2 * sheet.exhaustion : 0;
+  const exhaustionCheckPenalty = exhaustionD20Penalty(sheet.exhaustion, sheet.ruleset);
   return (
     <>
     <div className="card-header">

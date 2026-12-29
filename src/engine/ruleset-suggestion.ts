@@ -94,6 +94,7 @@ export function signalsFromDdbFields(fields: Record<string, string>): RulesetSig
   const hasSpecies = keys.some((k) => keyOf(k) === 'species' && (fields[k] ?? '').trim());
   const hasRace = keys.some((k) => keyOf(k) === 'race' && (fields[k] ?? '').trim());
   if (hasSpecies && !hasRace) note(signals.weak2024, 'the sheet has a "Species" field instead of "Race"');
+  if (hasRace && !hasSpecies) note(signals.weak2014, 'the sheet has a "Race" field instead of "Species"');
   return signals;
 }
 

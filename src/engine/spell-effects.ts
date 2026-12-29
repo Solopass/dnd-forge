@@ -1,5 +1,6 @@
 import type { AcFormulaRule, CompendiumEntity, PassiveModifierRule } from '../types/compendium';
 import { normalizeEntityName } from './compendium-dedupe';
+import { normalizeEdition } from './edition-rules';
 
 /** What a spell changes on the sheet while its effect is switched on (`effectActive` on the sheet copy). */
 export interface SpellEffect {
@@ -32,7 +33,7 @@ export function spellEffectOf(item: Pick<CompendiumEntity, 'category' | 'name' |
   }
   const row = SRD_SPELL_EFFECTS[normalizeEntityName(item.name)];
   if (!row) return undefined;
-  return '2014' in row ? (item.ruleset === '2024' ? row['2024'] : row['2014']) : row;
+  return '2014' in row ? row[normalizeEdition(item.ruleset)] : row;
 }
 
 /** One short line for the button and the log: "+2 AC", "AC 13 + DEX", "AC at least 16". */

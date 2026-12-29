@@ -132,6 +132,12 @@ export const EDITION_RULES = {
     '2024': true,
   } as EditionRulePair<boolean>,
 
+  /** Whether +2 / +1+1 ASI choices are recorded as the Ability Score Improvement feat. */
+  asiIsFeat: {
+    '2014': false,
+    '2024': true,
+  } as EditionRulePair<boolean>,
+
   /** Cost and day multiplier for scribing spell scrolls relative to the 2024 table. */
   scrollScribingMultiplier: {
     '2014': 2,

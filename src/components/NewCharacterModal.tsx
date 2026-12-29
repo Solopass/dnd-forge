@@ -14,6 +14,7 @@ import {
 } from '../engine/classes';
 import { InstalledPack } from '../types/pack';
 import { backgroundAbilityPoints, creationPicksToInput } from '../engine/creation-feats';
+import { getEditionRule } from '../engine/edition-rules';
 import { featLevelsFor } from '../engine/feats';
 import { CreationFeatsSection, EMPTY_CREATION_FEATS, type CreationFeatsState } from './CreationFeatsSection';
 import { EntityImage } from './EntityImage';
@@ -86,7 +87,8 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
       : abilityMode === 'point_buy'
       ? pointBuyScores
       : rolledScores;
-  const origin = ruleset === '2024' ? selectedBackground.origin : undefined;
+  const useBackgroundOrigin = getEditionRule('originAbilityBonuses', ruleset) === 'background';
+  const origin = useBackgroundOrigin ? selectedBackground.origin : undefined;
   const bgPoints = origin ? backgroundAbilityPoints(origin.abilities, creationFeats.mode, creationFeats.plusTwo, creationFeats.plusOne) : {};
   const featsInput = creationPicksToInput(origin?.featId, creationFeats.originChoices, creationFeats.slots);
   const pointBuyUsed = computePointBuyTotal(pointBuyScores);
@@ -462,7 +464,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
 
             <div className="forge-ability-grid-6">
               {ABILITY_ORDER.map((key) => {
-                const spBonus = ruleset === '2024' ? bgPoints[key] ?? 0 : selectedSpecies.abilityBonuses[key] ?? 0;
+                const spBonus = useBackgroundOrigin ? bgPoints[key] ?? 0 : selectedSpecies.abilityBonuses[key] ?? 0;
                 const total = activeAbilities[key] + spBonus;
                 const mod = Math.floor((total - 10) / 2);
                 return abilityMode === 'point_buy' ? (

@@ -9,7 +9,7 @@
  */
 import type { WeaponData } from '../types/compendium';
 import type { Ruleset, WeaponMastery } from '../types/core';
-import { getEditionRule } from './edition-rules';
+import { getEditionRule, normalizeEdition } from './edition-rules';
 import type { WeaponKind, WeaponProperty } from './content-vocabulary';
 import { normalizeGearName } from './srd-weights';
 
@@ -128,7 +128,7 @@ export interface SrdWeaponValues {
 export function srdWeaponValues(name: string, ruleset: Ruleset): SrdWeaponValues | undefined {
   const row = srdWeaponRow(name, ruleset);
   if (!row) return undefined;
-  const o = ruleset === '2014' ? row.srd51 : undefined;
+  const o = normalizeEdition(ruleset) === '2014' ? row.srd51 : undefined;
   const range = o?.range === null ? undefined : o?.range ?? row.range;
   const versatile = o?.versatile === null ? undefined : o?.versatile ?? row.versatile;
   const damage = o?.damage ?? row.damage;

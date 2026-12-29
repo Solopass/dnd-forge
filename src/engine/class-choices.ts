@@ -2,6 +2,7 @@ import { CompendiumEntity } from '../types/compendium';
 import { RawCharacterState } from '../types/character';
 import { Ruleset, SkillKey } from '../types/core';
 import { normalizeEntityName } from './compendium-dedupe';
+import { normalizeEdition } from './edition-rules';
 
 /**
  * Per-level class choices: how many fighting styles, invocations, metamagic options or expertise
@@ -65,7 +66,7 @@ const KINDS = Object.keys(GAINS) as ChoiceKind[];
 function gainsFor(kind: ChoiceKind, className: string, ruleset: Ruleset): GainTable {
   const row = GAINS[kind][className.trim().toLowerCase()];
   if (!row) return {};
-  return ruleset === '2024' ? row['2024'] : row['2014'];
+  return row[normalizeEdition(ruleset)];
 }
 
 /** Choices a class gains on reaching `newLevel` (empty when none). */

@@ -782,9 +782,6 @@ export function buildSubclassGrantEntities(
     if (ruleset === '2024' && clone.source === 'SRD 5.1') {
       clone.source = 'SRD 5.2';
     }
-    if (ruleset === '2024' && clone.source === 'SRD 5.1') {
-      clone.source = 'SRD 5.2';
-    }
     if (clone.category === 'spell') {
       clone.prepared = true;
       clone.alwaysPrepared = true;

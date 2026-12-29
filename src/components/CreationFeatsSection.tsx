@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { backgroundAbilityPoints, creationSlotLevels, type BackgroundPointsMode, type CreationSlotPick } from '../engine/creation-feats';
+import { getEditionRule } from '../engine/edition-rules';
 import { featOptions } from '../engine/feats';
 import { featChoiceSpec } from '../engine/feat-choices';
 import type { BackgroundPreset } from '../engine/backgrounds';
@@ -34,7 +35,7 @@ const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 /** New Character: the 2024 background's ability points and origin feat, and a pick for each feat slot of the starting level. */
 export function CreationFeatsSection({ ruleset, background, preview, pool, slotLevels, onList, value, onChange }: Props) {
-  const origin = ruleset === '2024' ? background.origin : undefined;
+  const origin = getEditionRule('originAbilityBonuses', ruleset) === 'background' ? background.origin : undefined;
   const originFeat = origin ? pool.find((e) => e.id === origin.featId) : undefined;
   const levels = creationSlotLevels(slotLevels, preview.classes.reduce((n, c) => n + c.level, 0));
   const options = useMemo(

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { TurnStripModel } from '../engine/turn-strip';
 
 interface TurnStripProps {
@@ -7,6 +7,8 @@ interface TurnStripProps {
   onEndMyTurn: () => void;
   /** Advance the turn (the DM, or a player running their own fight with no table). */
   onNextTurn: () => void;
+  /** Optional post-fight or mid-fight encounter recap callback. */
+  onShowSummary?: () => void;
 }
 
 const PIPS = [
@@ -15,18 +17,43 @@ const PIPS = [
   { key: 'reaction', label: 'Reaction' },
 ] as const;
 
+const TIMER_PRESETS = [0, 60, 90] as const;
+
 /**
  * One row that says whose turn it is. Built once in `panels.tsx` and shown above every layout (and at the top of the
  * battlemap dialog). All the deciding is in `turnStripModel`; this only draws it.
  */
-export function TurnStrip({ model, onEndMyTurn, onNextTurn }: TurnStripProps) {
+export function TurnStrip({ model, onEndMyTurn, onNextTurn, onShowSummary }: TurnStripProps) {
   // the turn this player already ended: the strip waits for the DM until the turn changes
   const [endedKey, setEndedKey] = useState<string | null>(null);
+  const [timerPreset, setTimerPreset] = useState<(typeof TIMER_PRESETS)[number]>(0);
+  const [secondsLeft, setSecondsLeft] = useState<number>(0);
+
+  const turnKey = model?.turnKey ?? '';
+
+  useEffect(() => {
+    if (timerPreset <= 0 || !turnKey) {
+      setSecondsLeft(0);
+      return;
+    }
+    setSecondsLeft(timerPreset);
+    const id = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerPreset, turnKey]);
+
   if (!model) return null;
 
   const mine = model.mode === 'mine';
   const waiting = mine && model.endTurn === 'turn_done' && endedKey === model.turnKey;
   const title = mine ? 'Your turn' : `${model.activeName}'s turn`;
+
+  const cycleTimer = () => {
+    const idx = TIMER_PRESETS.indexOf(timerPreset);
+    const next = TIMER_PRESETS[(idx + 1) % TIMER_PRESETS.length] ?? 0;
+    setTimerPreset(next);
+  };
 
   return (
     <div
@@ -69,25 +96,49 @@ export function TurnStrip({ model, onEndMyTurn, onNextTurn }: TurnStripProps) {
           </span>
         )}
       </div>
-      {waiting ? (
-        <span className="forge-muted turn-strip__waiting">Turn ended, waiting for the DM</span>
-      ) : model.endTurn === 'turn_done' ? (
-        <button
-          type="button"
-          className="btn btn-primary"
-          title="Tell the DM your turn is over"
-          onClick={() => {
-            setEndedKey(model.turnKey);
-            onEndMyTurn();
-          }}
-        >
-          End turn
-        </button>
-      ) : model.endTurn === 'next_turn' ? (
-        <button type="button" className={`btn ${mine || model.playerEndedTurn ? 'btn-primary' : ''}`} onClick={onNextTurn}>
-          {mine ? 'End turn' : 'Next Turn'}
-        </button>
-      ) : null}
+      {(model.endTurn === 'next_turn' || model.endTurn === 'turn_done') && (
+        <div className="forge-row gap-1">
+          {model.endTurn === 'next_turn' && (
+            <button
+              type="button"
+              className={`btn btn-sm tabular ${timerPreset > 0 && secondsLeft <= 15 ? 'btn-danger' : ''}`}
+              title="Toggle optional soft turn timer (Off / 60s / 90s)"
+              onClick={cycleTimer}
+            >
+              {timerPreset > 0 ? `⏱ ${secondsLeft}s` : '⏱ Timer'}
+            </button>
+          )}
+          {model.endTurn === 'next_turn' && onShowSummary && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              title="Log encounter summary (rounds, damage, crits, downed)"
+              onClick={onShowSummary}
+            >
+              Recap
+            </button>
+          )}
+          {waiting ? (
+            <span className="forge-muted turn-strip__waiting">Turn ended, waiting for the DM</span>
+          ) : model.endTurn === 'turn_done' ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              title="Tell the DM your turn is over"
+              onClick={() => {
+                setEndedKey(model.turnKey);
+                onEndMyTurn();
+              }}
+            >
+              End turn
+            </button>
+          ) : (
+            <button type="button" className={`btn ${mine || model.playerEndedTurn ? 'btn-primary' : ''}`} onClick={onNextTurn}>
+              {mine ? 'End turn' : 'Next Turn'}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

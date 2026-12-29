@@ -11,6 +11,11 @@ import {
 } from '../../engine/hp-change';
 import { isHealingBlocked } from '../../engine/curses-and-diseases';
 import { computeFallDamageDice, releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
+import { computeCharacterSheet } from '../../engine/rules-math';
+import { collectTriggeredHazards, measureGridDistanceFeet } from '../../engine/vtt-aoe';
+import { canCombatantTakeReaction, matchCombatEventReactions } from '../../engine/reactions';
+import { shouldTriggerLairAction } from '../../engine/weapon-mastery';
+import { notifyReactionSeatNotice } from './reaction-notify';
 import { CombatEncounterState } from '../../types/combat';
 import { adjustDamageForTargetDefenses } from '../../engine/target-combat';
 import {
@@ -79,6 +84,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     toggleCombatantHidden,
     setCombatantSize,
     adjustLegendaryActions,
+    adjustLegendaryResistances,
+    useLegendaryResistance,
+    setEncounterLairAction,
     toggleOrRollRecharge,
     dismissInitiativeAlert,
     startEncounterAlert,
@@ -663,6 +671,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     persistEncounter(() => finalNext);
     core.clearPendingSentinelPrompt();
     core.clearPendingOaPrompt();
+    core.clearPendingReactionPrompt();
     // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     if (starter && sheet && endSpellEffects(sheet.items, 'turn') !== sheet.items) {
       syncSavedPcFromCombatant(starter.id, (ch) => ({ ...ch, items: endSpellEffects(ch.items, 'turn') }));
@@ -693,6 +702,35 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
       const text = `${starter.name} is at 0 HP: roll a death save.`;
       appendLog(text, 'warn');
       core.pushToast(text, 'warn');
+    }
+    const endingNode = current.combatants[current.activeTurnIndex];
+    const wrappedNewRound = finalNext.round > current.round;
+    if (
+      finalNext.lairAction?.enabled &&
+      finalNext.initiativeRolled &&
+      shouldTriggerLairAction(endingNode?.initiative, starter?.initiative, wrappedNewRound)
+    ) {
+      const lairText = `Lair Action (Initiative 20): ${finalNext.lairAction.name}${finalNext.lairAction.description ? ` — ${finalNext.lairAction.description}` : ''}`;
+      appendLog(lairText, 'warn');
+      core.pushToast(lairText, 'warn');
+    }
+    const mapTemplates = finalNext.map?.templates ?? [];
+    const mapGridFeet = finalNext.map?.gridFeet ?? 5;
+    if (endingNode && current.initiativeRolled && mapTemplates.length > 0) {
+      for (const tpl of collectTriggeredHazards(endingNode, undefined, mapTemplates, mapGridFeet, 'end_turn')) {
+        const h = tpl.hazard!;
+        const msg = `Hazard (${h.label}): ${endingNode.name} ended turn in zone — DC ${h.saveDc} ${h.saveAbility.toUpperCase()} save (${h.damageFormula}${h.damageType ? ` ${h.damageType}` : ''}${h.halfOnSave ? ', half on save' : ''}).`;
+        appendLog(msg, 'warn');
+        core.pushToast(msg, 'warn');
+      }
+    }
+    if (starter && finalNext.initiativeRolled && mapTemplates.length > 0) {
+      for (const tpl of collectTriggeredHazards(starter, undefined, mapTemplates, mapGridFeet, 'start_turn')) {
+        const h = tpl.hazard!;
+        const msg = `Hazard (${h.label}): ${starter.name} started turn in zone — DC ${h.saveDc} ${h.saveAbility.toUpperCase()} save (${h.damageFormula}${h.damageType ? ` ${h.damageType}` : ''}${h.halfOnSave ? ', half on save' : ''}).`;
+        appendLog(msg, 'warn');
+        core.pushToast(msg, 'warn');
+      }
     }
   }, [core.encounterRef, core.rawCharRef, core.characterList, core.pushToast, rawChar.id, encounter, applyTurnDamages, rollRepeatSaves, syncSavedPcFromCombatant, persistEncounter, appendLog]);
 
@@ -1040,6 +1078,27 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         return;
       }
 
+      const gridFeet = currentEnc.map?.gridFeet ?? 5;
+      for (const other of currentEnc.combatants) {
+        if ((other.hidden && other.id !== target.id) || !canCombatantTakeReaction(other)) continue;
+        if (other.id !== target.id && measureGridDistanceFeet(target, other, gridFeet) > 60) continue;
+        const otherChar = other.characterId
+          ? core.characterList.find((c) => c.id === other.characterId)
+          : core.characterList.find((c) => c.id === other.id);
+        if (!otherChar) continue;
+        const fallPrompts = matchCombatEventReactions(computeCharacterSheet(otherChar), 'falling');
+        if (fallPrompts.length > 0) {
+          core.setPendingReactionPrompt({
+            combatantId: other.id,
+            combatantName: other.name,
+            event: 'falling',
+            prompts: fallPrompts,
+          });
+          notifyReactionSeatNotice(core.liveSessionRef.current, other.id, 'falling', fallPrompts);
+          break;
+        }
+      }
+
       const roll = evaluateDiceExpression(formula, 'normal');
       const adjusted = adjustDamageForTargetDefenses(roll.total, 'bludgeoning', target, defensesOf(target));
       const dmg = adjusted.appliedDamage;
@@ -1112,7 +1171,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         );
       }
     },
-    [encounterRef, encounter, rollVisibility, persistEncounter, appendLog, defensesOf, rawChar.id, adjustHp, syncSavedPcFromCombatant, shapedSheet, reportDeathHit, core.characterList, askConcentration]
+    [encounterRef, encounter, rollVisibility, persistEncounter, appendLog, defensesOf, rawChar.id, adjustHp, syncSavedPcFromCombatant, shapedSheet, reportDeathHit, core.characterList, core.setPendingReactionPrompt, core.liveSessionRef, askConcentration]
   );
 
   return {
@@ -1155,6 +1214,9 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     toggleCombatantHidden,
     setCombatantSize,
     adjustLegendaryActions,
+    adjustLegendaryResistances,
+    useLegendaryResistance,
+    setEncounterLairAction,
     toggleOrRollRecharge,
     targetAttackCombatants,
     triggerMultiattack,

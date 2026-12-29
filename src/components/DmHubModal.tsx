@@ -17,6 +17,7 @@ import {
 import { evaluateEncounterDifficulty } from '../engine/encounter-math';
 import { GeneratedEncounter } from '../engine/improv';
 import {
+  BastionState,
   CampaignEntry,
   CampaignRecord,
   DowntimeProject,
@@ -25,6 +26,7 @@ import {
   WorldMapPin,
 } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
+import { CompendiumEntity } from '../types/compendium';
 import { CombatEncounterState } from '../types/combat';
 
 export type DmHubTab =
@@ -51,6 +53,7 @@ interface DmHubModalProps {
   characterList: RawCharacterState[];
   activeCharacterName: string;
   activeCharacterGp: number;
+  activeCharacterItems?: CompendiumEntity[];
   encounter: CombatEncounterState;
   onCreateCampaign: (name: string, setting: string) => Promise<void>;
   onDeleteCampaign: (id: string) => Promise<void>;
@@ -62,6 +65,8 @@ interface DmHubModalProps {
   onAddPartyLoot: (gp: number, items: string[]) => void;
   onDistributeGold: (totalGp: number) => Promise<void>;
   onBuyShopItem: (item: ShopItem, chargeGold: boolean) => boolean;
+  onSellInventoryItem?: (itemId: string, sellGp: number) => boolean;
+  onUpdateBastion?: (updater: (prev: BastionState) => BastionState) => void;
   onAwardXp: (totalXp: number) => Promise<void>;
   onMilestoneLevelUp: () => Promise<void>;
   onRollExpression: (label: string, expr: string) => void;
@@ -94,6 +99,7 @@ export function DmHubModal({
   characterList,
   activeCharacterName,
   activeCharacterGp,
+  activeCharacterItems,
   encounter,
   onCreateCampaign,
   onDeleteCampaign,
@@ -105,6 +111,8 @@ export function DmHubModal({
   onAddPartyLoot,
   onDistributeGold,
   onBuyShopItem,
+  onSellInventoryItem,
+  onUpdateBastion,
   onAwardXp,
   onMilestoneLevelUp,
   onRollExpression,
@@ -250,6 +258,7 @@ export function DmHubModal({
           onDeleteDowntime={onDeleteDowntime}
           onAdvanceDowntime={onAdvanceDowntime}
           onLogBastionEvent={onLogBastionEvent}
+          onUpdateBastion={onUpdateBastion}
         />
       )}
 
@@ -259,10 +268,12 @@ export function DmHubModal({
           characterList={characterList}
           activeCharacterName={activeCharacterName}
           activeCharacterGp={activeCharacterGp}
+          activeCharacterItems={activeCharacterItems}
           onDistributeGold={onDistributeGold}
           onAddPartyLoot={onAddPartyLoot}
           onAssignLootToCharacter={onAssignLootToCharacter}
           onBuyShopItem={onBuyShopItem}
+          onSellInventoryItem={onSellInventoryItem}
         />
       )}
 

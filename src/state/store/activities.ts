@@ -7,7 +7,7 @@ import { exhaustionPenaltyNote, initiativeRollMode, resolveConditionRollMode } f
 import { causesOf, explainRollMode, handSources } from '../../engine/roll-reasons';
 import { Activity } from '../../types/compendium';
 import { AbilityKey, ActiveBuffState, SkillKey } from '../../types/core';
-import { isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
+import { computeCharacterSheet, isPactMagicPoolId, resolveResourcePoolForCost, SKILL_ABILITY_MAP } from '../../engine/rules-math';
 import { doubleDiceForCrit, evaluateDiceExpression, isRollableExpression } from '../../engine/dice';
 import { planActivityRoll, rollActivity, type ActivityRollResult } from '../../engine/activity-roll';
 import { LEGACY_RIDER_BUFFS, activeRiderIds, builtinResolvedById, ridersFor, spendDice } from '../../engine/class-riders';
@@ -15,9 +15,11 @@ import { sortInitiativeOrder, spawnLinkedSummon } from '../../engine/combat-mach
 import { describeSpellEffect, endSpellEffects, spellEffectOf } from '../../engine/spell-effects';
 import { replaceConcentration } from '../../engine/effect-conditions';
 import { unaffectedReason } from '../../engine/creature-types';
-import { outOfRange } from '../../engine/vtt-aoe';
+import { measureGridDistanceFeet, outOfRange } from '../../engine/vtt-aoe';
 import { isMagicMissile } from '../../engine/auto-hit';
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
+import { canCombatantTakeReaction, matchCombatEventReactions } from '../../engine/reactions';
+import { notifyReactionSeatNotice } from './reaction-notify';
 import { checkSpellComponent } from '../../engine/spell-components';
 import type { LiveCombatActionKind } from '../../engine/live-types';
 import type { ActiveEffect } from '../../types/combat';
@@ -426,6 +428,37 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         }));
       }
 
+      if (baseSpellLevel > 0 && !asRitual) {
+        const gridFeet = enc.map?.gridFeet ?? 5;
+        for (const other of enc.combatants) {
+          if (
+            (me && other.id === me.id) ||
+            other.id === rawChar.id ||
+            other.characterId === rawChar.id ||
+            other.hidden ||
+            !canCombatantTakeReaction(other)
+          ) {
+            continue;
+          }
+          if (me && measureGridDistanceFeet(me, other, gridFeet) > 60) continue;
+          const otherChar = other.characterId
+            ? core.characterList.find((c) => c.id === other.characterId)
+            : core.characterList.find((c) => c.id === other.id);
+          if (!otherChar) continue;
+          const spellPrompts = matchCombatEventReactions(computeCharacterSheet(otherChar), 'spell_cast');
+          if (spellPrompts.length > 0) {
+            core.setPendingReactionPrompt({
+              combatantId: other.id,
+              combatantName: other.name,
+              event: 'spell_cast',
+              prompts: spellPrompts,
+            });
+            notifyReactionSeatNotice(core.liveSessionRef.current, other.id, 'spell_cast', spellPrompts);
+            break;
+          }
+        }
+      }
+
       // Casting switches the spell's effect on (Shield of Faith, Mage Armor) when it is on the caster, and a new
       // concentration spell ends the effect of the one before.
       const cast = rawChar.items.find((i) => i.id === activity.parentItemId && i.category === 'spell');
@@ -679,6 +712,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       liveStatus.role,
       liveSessionRef,
       encounter.combatants,
+      core.characterList,
+      core.setPendingReactionPrompt,
       deps.targetAttackCombatants,
       deps.targetSaveCombatants,
       deps.targetAutoCombatants,

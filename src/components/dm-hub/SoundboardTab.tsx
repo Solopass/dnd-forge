@@ -12,6 +12,7 @@ export function SoundboardTab() {
   const [boardVol, setBoardVol] = useState(() => tabletopSoundboard.getVolume());
   const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(null);
   const [customAudioName, setCustomAudioName] = useState('');
+  const [loopCustomAudio, setLoopCustomAudio] = useState(true);
 
   useEffect(() => {
     return () => {
@@ -112,10 +113,18 @@ export function SoundboardTab() {
               }}
             />
           </label>
+          <label className="forge-row gap-1 text-sm">
+            <input
+              type="checkbox"
+              checked={loopCustomAudio}
+              onChange={(e) => setLoopCustomAudio(e.target.checked)}
+            />
+            Loop track
+          </label>
           {customAudioName && <span className="muted-label">{customAudioName}</span>}
         </div>
         {customAudioUrl && (
-          <audio controls src={customAudioUrl} className="dm-hub__audio" />
+          <audio controls loop={loopCustomAudio} src={customAudioUrl} className="dm-hub__audio" />
         )}
       </div>
     </div>

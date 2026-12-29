@@ -57,6 +57,7 @@ class TabletopSoundboard {
   }
 
   setVolume(next: number): void {
+    if (!Number.isFinite(next)) return;
     this.volume = Math.max(0, Math.min(1, next));
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);

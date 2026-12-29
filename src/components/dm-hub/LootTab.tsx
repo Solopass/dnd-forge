@@ -8,16 +8,19 @@ import {
 } from '../../engine/dm-tools';
 import type { CampaignRecord } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
+import type { CompendiumEntity } from '../../types/compendium';
 
 interface LootTabProps {
   campaign: CampaignRecord;
   characterList: RawCharacterState[];
   activeCharacterName: string;
   activeCharacterGp: number;
+  activeCharacterItems?: CompendiumEntity[];
   onDistributeGold: (totalGp: number) => Promise<void>;
   onAddPartyLoot: (gp: number, items: string[]) => void;
   onAssignLootToCharacter?: (itemName: string, characterId: string) => Promise<void>;
   onBuyShopItem: (item: ShopItem, deductGold: boolean) => void;
+  onSellInventoryItem?: (itemId: string, sellGp: number) => boolean;
 }
 
 export function LootTab({
@@ -25,18 +28,25 @@ export function LootTab({
   characterList,
   activeCharacterName,
   activeCharacterGp,
+  activeCharacterItems = [],
   onDistributeGold,
   onAddPartyLoot,
   onAssignLootToCharacter,
   onBuyShopItem,
+  onSellInventoryItem,
 }: LootTabProps) {
   const [treasureTier, setTreasureTier] = useState<TreasureTier>('5-10');
   const [treasureMode, setTreasureMode] = useState<'individual' | 'hoard'>('hoard');
   const [lastTreasure, setLastTreasure] = useState<TreasureRollResult | null>(null);
   const [shopTier, setShopTier] = useState<'village' | 'town' | 'city'>('city');
   const [lootRecipientId, setLootRecipientId] = useState('');
+  const [sellItemId, setSellItemId] = useState('');
+  const [sellPriceGp, setSellPriceGp] = useState('5');
 
   const shopItems = generateShopInventory(shopTier);
+  const sellableItems = activeCharacterItems.filter(
+    (i) => i.category === 'gear' || i.category === 'weapon' || i.category === 'armor' || i.category === 'shield'
+  );
 
   return (
     <div className="forge-stack">
@@ -241,6 +251,55 @@ export function LootTab({
           </table>
         </div>
       </div>
+
+      {onSellInventoryItem && (
+        <div className="card forge-stack">
+          <div className="forge-section-label">SELL FROM {activeCharacterName.toUpperCase()}&apos;S INVENTORY (50% RESALE)</div>
+          {sellableItems.length === 0 ? (
+            <div className="forge-muted text-sm">No gear, weapons, armor, or magic items in inventory to sell.</div>
+          ) : (
+            <div className="forge-row wrap gap-2">
+              <select
+                aria-label="Item to sell"
+                className="forge-input flex-1"
+                value={sellItemId || sellableItems[0]?.id || ''}
+                onChange={(e) => setSellItemId(e.target.value)}
+              >
+                {sellableItems.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.name}{(it.quantity ?? 1) > 1 ? ` ×${it.quantity}` : ''} ({it.category})
+                  </option>
+                ))}
+              </select>
+              <label className="forge-row gap-1">
+                <span className="forge-label">SELL GP</span>
+                <input
+                  aria-label="Sale price in GP"
+                  type="number"
+                  min={0}
+                  className="forge-input tabular dm-hub__input-7"
+                  value={sellPriceGp}
+                  onChange={(e) => setSellPriceGp(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const chosenId = sellItemId || sellableItems[0]?.id;
+                  if (!chosenId) return;
+                  const gp = Math.max(0, Number.parseInt(sellPriceGp, 10) || 0);
+                  if (onSellInventoryItem(chosenId, gp)) {
+                    setSellItemId('');
+                  }
+                }}
+              >
+                Sell Item (+{Math.max(0, Number.parseInt(sellPriceGp, 10) || 0)} GP)
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

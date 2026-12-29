@@ -118,6 +118,18 @@ export interface CombatantNode {
   shielded?: boolean;
   actions?: Activity[];
   legendaryActions?: { current: number; max: number };
+  /** Legendary Resistance uses remaining (e.g. 3/3) to auto-succeed on failed saving throws. */
+  legendaryResistances?: { current: number; max: number };
+  /** 2024 Vex mastery: grants the named attacker Advantage on their next attack vs this target. */
+  vexedBy?: { attackerId: string; expiresRound: number };
+  /** 2024 Sap mastery: imposes Disadvantage on this combatant's next attack roll. */
+  sapped?: boolean;
+  /** 2024 Slow mastery: flat speed reduction in feet (10 ft, non-stacking) until start of next turn. */
+  slowPenaltyFeet?: number;
+  /** 2024 Cleave mastery: once-per-turn extra attack used flag. */
+  cleaveUsedThisTurn?: boolean;
+  /** 2024 Nick mastery: once-per-turn extra Light attack in Attack action used flag. */
+  nickUsedThisTurn?: boolean;
   rechargeStates?: Array<{ name: string; minRoll: number; available: boolean }>;
   monsterMeta?: MonsterStatMeta;
   notes?: string;
@@ -146,6 +158,16 @@ export interface TerrainCell {
   doorOpen?: boolean;
 }
 
+export interface TemplateHazard {
+  label: string;
+  saveAbility: AbilityKey;
+  saveDc: number;
+  damageFormula: string;
+  damageType?: string;
+  halfOnSave?: boolean;
+  triggerOn: 'enter_or_start' | 'start_turn' | 'end_turn';
+}
+
 export interface BattlemapTemplate {
   id: string;
   kind: 'sphere' | 'cone' | 'line' | 'cube';
@@ -154,6 +176,8 @@ export interface BattlemapTemplate {
   radiusFeet: number;
   angleDeg?: number;
   color: string;
+  /** Optional persistent hazard rule (e.g., Spirit Guardians, Moonbeam, Wall of Fire). */
+  hazard?: TemplateHazard;
 }
 
 export interface CombatLogEntry {
@@ -187,6 +211,7 @@ export interface BattlemapScene {
   cols: number;
   rows: number;
   gridFeet: number;
+  gridType?: 'square' | 'hex';
   fogCells?: string[];
   terrainCells?: TerrainCell[];
   sketches?: MapSketchStroke[];
@@ -197,6 +222,7 @@ export interface BattlemapScene {
   dynamicVision?: boolean;
   autoRevealFog?: boolean;
   ambientLight?: AmbientLight;
+  ambientPresetId?: 'tavern' | 'rain' | 'dungeon' | 'battle';
   lights?: MapLight[];
   updatedAt: string;
 }
@@ -211,6 +237,8 @@ export interface CombatEncounterState {
    * provisional and no token is really "active". Optional: older saves and hosts do not have it.
    */
   initiativeRolled?: boolean;
+  /** Optional Lair Action reminder triggered at Initiative 20 (losing ties). */
+  lairAction?: { enabled: boolean; name: string; description?: string };
   combatants: CombatantNode[];
   activeEffects: ActiveEffect[];
   log: CombatLogEntry[];
@@ -219,6 +247,8 @@ export interface CombatEncounterState {
     cols: number;
     rows: number;
     gridFeet: number;
+    gridType?: 'square' | 'hex';
+    ambientPresetId?: 'tavern' | 'rain' | 'dungeon' | 'battle';
     templates: BattlemapTemplate[];
     fogCells?: string[];
     terrainCells?: TerrainCell[];

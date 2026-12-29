@@ -1,11 +1,12 @@
 import { useCallback } from 'react';
-import { CampaignEntry, DowntimeProject, SharedHandoutPayload, WorldMapPin } from '../../types/campaign';
+import { BastionState, CampaignEntry, DowntimeProject, SharedHandoutPayload, WorldMapPin } from '../../types/campaign';
 import { RawCharacterState } from '../../types/character';
 import { CompendiumEntity } from '../../types/compendium';
 import { syncSpellSlotPools } from '../../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { computeFixedMaxHp, syncClassResourcePools } from '../../engine/classes';
 import { advanceWorldClock, createDefaultCampaign, getXpForNextLevel, ShopItem } from '../../engine/dm-tools';
+import { rollBastionEvent } from '../../engine/downtime-rules';
 import { db, saveCampaign, saveCharacter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
@@ -123,8 +124,22 @@ export function useCampaignActions(core: StoreCore) {
         appendLog(msg, 'warn');
         pushToast(msg, 'warn');
       }
+      const hasBastion = Boolean(campaign.bastion) || (campaign.downtimeProjects ?? []).some((p) => p.kind === 'bastion');
+      if (hasBastion && daysElapsed > 0 && Math.floor(campaign.clock.day / 7) < Math.floor(nextClock.day / 7)) {
+        const msg = `2024 Bastion Turn reached (Day ${nextClock.day}) — roll a d100 Bastion Event in World Clock.`;
+        appendLog(msg, 'warn');
+        pushToast(msg, 'warn', undefined, {
+          label: 'Roll Event',
+          onClick: () => {
+            const ev = rollBastionEvent();
+            const result = `Bastion Event (d100: ${ev.roll}) — ${ev.name}: ${ev.summary}`;
+            appendLog(result, 'info');
+            pushToast(result, 'info');
+          },
+        });
+      }
     },
-    [campaign.clock, persistCampaign, appendLog, pushToast]
+    [campaign.clock, campaign.bastion, campaign.downtimeProjects, persistCampaign, appendLog, pushToast]
   );
 
   const addClockTimer = useCallback(
@@ -242,6 +257,32 @@ export function useCampaignActions(core: StoreCore) {
       return true;
     },
     [rawChar.currency, rawChar.name, rawChar.ruleset, persistCharacter, appendLog]
+  );
+
+  const sellInventoryItemForActiveCharacter = useCallback(
+    (itemId: string, sellGp: number): boolean => {
+      const latest = core.rawCharRef.current;
+      const target = latest.items.find((i) => i.id === itemId);
+      if (!target) return false;
+      const credit = Math.max(0, Math.round(sellGp));
+      persistCharacter((prev) => {
+        const cur = prev.currency ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+        const nextItems = prev.items.flatMap((i) => {
+          if (i.id !== itemId) return [i];
+          const qty = i.quantity ?? 1;
+          return qty > 1 ? [{ ...i, quantity: qty - 1 }] : [];
+        });
+        return {
+          ...prev,
+          currency: { ...cur, gp: cur.gp + credit },
+          items: nextItems,
+        };
+      });
+      appendLog(`${latest.name} sold ${target.name} for +${credit} GP.`, 'info');
+      pushToast(`Sold ${target.name} (+${credit} GP)`, 'info');
+      return true;
+    },
+    [core.rawCharRef, persistCharacter, appendLog, pushToast]
   );
 
   const awardPartyXp = useCallback(
@@ -653,6 +694,23 @@ export function useCampaignActions(core: StoreCore) {
     [persistCampaign]
   );
 
+  const updateCampaignBastion = useCallback(
+    (updater: (prev: BastionState) => BastionState) => {
+      persistCampaign((prev) => {
+        const base: BastionState = prev.bastion ?? {
+          name: `${rawChar.name}'s Bastion`,
+          ownerName: rawChar.name,
+          level: Math.max(5, rawChar.classes.reduce((sum, c) => sum + c.level, 0)),
+          defenders: 0,
+          bastionPoints: 0,
+          facilities: [],
+        };
+        return { ...prev, bastion: updater(base) };
+      });
+    },
+    [persistCampaign, rawChar.name, rawChar.classes]
+  );
+
   return {
     switchCampaign,
     createCampaign,
@@ -665,6 +723,7 @@ export function useCampaignActions(core: StoreCore) {
     addPartyLoot,
     distributeGoldToParty,
     buyShopItemForActiveCharacter,
+    sellInventoryItemForActiveCharacter,
     awardPartyXp,
     triggerPartyMilestoneLevelUp,
     setWorldMapImage,
@@ -679,5 +738,6 @@ export function useCampaignActions(core: StoreCore) {
     upsertDowntimeProject,
     advanceDowntimeDays,
     deleteDowntimeProject,
+    updateCampaignBastion,
   };
 }

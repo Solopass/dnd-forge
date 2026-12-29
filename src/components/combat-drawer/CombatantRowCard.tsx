@@ -31,6 +31,8 @@ interface CombatantRowCardProps {
   onToggleCombatantHidden: (id: string) => void;
   onSetCombatantSize: (id: string, size: CreatureSize) => void;
   onAdjustLegendary: (id: string, delta: number) => void;
+  onAdjustLegendaryResistances?: (id: string, delta: number) => void;
+  onUseLegendaryResistance?: (id: string) => boolean;
   onToggleOrRollRecharge: (id: string, abilityName: string) => void;
   onAdjustCombatantHp: (id: string, delta: number) => void;
   onSetCombatantInitiative: (id: string, initiative: number) => void;
@@ -64,6 +66,8 @@ export function CombatantRowCard({
   onToggleCombatantHidden,
   onSetCombatantSize,
   onAdjustLegendary,
+  onAdjustLegendaryResistances,
+  onUseLegendaryResistance,
   onToggleOrRollRecharge,
   onAdjustCombatantHp,
   onSetCombatantInitiative,
@@ -367,7 +371,7 @@ export function CombatantRowCard({
           </div>
         )}
 
-        {!playerView && (node.legendaryActions || (node.rechargeStates && node.rechargeStates.length > 0)) && (
+        {!playerView && (node.legendaryActions || node.legendaryResistances || (node.rechargeStates && node.rechargeStates.length > 0)) && (
           <div className="forge-row wrap gap-2">
             {node.legendaryActions && (
               <div className="forge-row text-sm">
@@ -390,6 +394,34 @@ export function CombatantRowCard({
                 >
                   +1
                 </button>
+              </div>
+            )}
+            {node.legendaryResistances && (onUseLegendaryResistance || onAdjustLegendaryResistances) && (
+              <div className="forge-row text-sm">
+                <span className="forge-muted tabular">
+                  LR: {node.legendaryResistances.current}/{node.legendaryResistances.max}
+                </span>
+                {onUseLegendaryResistance && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={node.legendaryResistances.current <= 0}
+                    onClick={() => onUseLegendaryResistance(node.id)}
+                    title="Spend 1 Legendary Resistance to auto-succeed on a failed save"
+                  >
+                    Use LR
+                  </button>
+                )}
+                {onAdjustLegendaryResistances && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={node.legendaryResistances.current >= node.legendaryResistances.max}
+                    onClick={() => onAdjustLegendaryResistances(node.id, 1)}
+                  >
+                    +1
+                  </button>
+                )}
               </div>
             )}
             {node.rechargeStates?.map((rec) => (

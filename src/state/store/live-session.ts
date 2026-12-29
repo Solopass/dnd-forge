@@ -327,6 +327,7 @@ export function useLiveSessionControls(core: StoreCore, deps: SessionControlDeps
       return;
     }
     // A reply link opened in a new tab: hand it to the DM's open tab if there is one (same browser), otherwise open the dialog with it.
+    let cancelled = false;
     let delivered = false;
     let channel: BroadcastChannel | null = null;
     const nonce = Math.random().toString(36).slice(2);
@@ -344,11 +345,17 @@ export function useLiveSessionControls(core: StoreCore, deps: SessionControlDeps
     } catch {
       channel = null;
     }
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       channel?.close();
+      if (cancelled) return;
       if (delivered) pushToast('Reply delivered to your open table tab. You can close this tab.', 'info');
       else setIncomingLiveCode(found);
     }, channel ? 1200 : 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      channel?.close();
+    };
     // run once after mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

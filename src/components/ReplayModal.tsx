@@ -77,6 +77,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
   const [scriptOpen, setScriptOpen] = useState(false);
   const tRef = useRef(0);
   const logEndRef = useRef<HTMLDivElement | null>(null);
+  const loadSeqRef = useRef(0);
 
   const recorded = campaign.sessions;
   const entries = useMemo(
@@ -101,12 +102,21 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
 
   useEffect(() => {
     if (!isOpen) {
+      loadSeqRef.current += 1;
       setPlaying(false);
+      setLoading(false);
       setSelected(null);
       setData(null);
       setScriptOpen(false);
     }
   }, [isOpen]);
+
+  useEffect(
+    () => () => {
+      loadSeqRef.current += 1;
+    },
+    []
+  );
 
   const timeline = useMemo(() => {
     if (!data || !selected) return null;
@@ -118,6 +128,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
   const activity = useMemo(() => (timeline ? timeline.steps.map((s) => s.at) : []), [timeline]);
 
   const watch = async (entry: SessionListEntry) => {
+    const reqId = ++loadSeqRef.current;
     setSelected(entry);
     setData(null);
     setPlaying(false);
@@ -126,17 +137,24 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
     setScriptOpen(false);
     const from = entryStart(entry);
     const to = entry.kind === 'recorded' ? (entry.session.endedAt ?? Date.now()) : entry.endedAt;
-    const loaded = await api.loadData({
-      ...(entry.kind === 'recorded' ? { sessionId: entry.session.id } : {}),
-      campaignId: entry.kind === 'recorded' ? entry.session.campaignId : campaign.id,
-      from: from - 1,
-      to: to + 1000,
-    });
-    setData(loaded);
-    setLoading(false);
-    const start = loaded.frames[0]?.timestamp ?? from;
-    tRef.current = start;
-    setT(start);
+    try {
+      const loaded = await api.loadData({
+        ...(entry.kind === 'recorded' ? { sessionId: entry.session.id } : {}),
+        campaignId: entry.kind === 'recorded' ? entry.session.campaignId : campaign.id,
+        from: from - 1,
+        to: to + 1000,
+      });
+      if (reqId !== loadSeqRef.current) return;
+      setData(loaded);
+      const start = loaded.frames[0]?.timestamp ?? from;
+      tRef.current = start;
+      setT(start);
+    } catch {
+      if (reqId !== loadSeqRef.current) return;
+      setData(null);
+    } finally {
+      if (reqId === loadSeqRef.current) setLoading(false);
+    }
   };
 
   // playback: advance session time from wall time while playing

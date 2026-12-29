@@ -405,6 +405,10 @@ export function effectiveSpeedFeet(
     }
   }
 
+  if (node.slowPenaltyFeet && node.slowPenaltyFeet > 0) {
+    flatPenalty += node.slowPenaltyFeet;
+  }
+
   if (quartered) speed = Math.floor(speed / 4);
   else if (halved) speed = Math.floor(speed / 2);
   if (flatPenalty > 0) speed = Math.max(0, speed - flatPenalty);

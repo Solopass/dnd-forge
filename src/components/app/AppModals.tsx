@@ -215,6 +215,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         onToggleDmRolls={() => store.setDmRollsHidden(!store.dmRollsHidden)}
         canLoadOlder={store.canLoadOlderLog}
         onLoadOlder={store.loadOlderLog}
+        canSpendInspiration={Boolean(store.rawChar.inspiration)}
+        onSpendInspirationReroll={store.spendInspirationReroll}
       />
 
       <CommandPalette

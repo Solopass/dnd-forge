@@ -159,4 +159,15 @@ describe('ReplayModal', () => {
     expect(onAddScriptMacro).toHaveBeenCalledWith('Ann Opening', textarea.value);
     expect(within(panel).getByText('Saved as script macro.')).toBeTruthy();
   });
+
+  it('clears loading state when loadData rejects instead of staying stuck', async () => {
+    const a = api({
+      loadData: vi.fn(async () => {
+        throw new Error('IndexedDB read failed');
+      }),
+    });
+    render(<ReplayModal isOpen onClose={() => {}} api={a} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Watch' }));
+    await waitFor(() => expect(screen.queryByText(/Loading/i)).toBeNull());
+  });
 });

@@ -492,8 +492,64 @@ export function computeDragMovementAndOa(
 }
 
 /** Characters, their companions and NPCs on one side, monsters on the other. */
-const isMonsterSide = (c: CombatantNode, all: readonly CombatantNode[]): boolean =>
-  c.kind === 'monster' || (c.kind === 'summon' && all.some((o) => o.id === c.ownerId && o.kind === 'monster'));
+const isMonsterSide = (c: CombatantNode, all: readonly CombatantNode[]): boolean => {
+  if (c.kind === 'monster') return true;
+  if (c.kind === 'summon' && c.ownerId) {
+    const owner = all.find((o) => o.id === c.ownerId);
+    if (owner) return owner.kind === 'monster';
+  }
+  return false;
+};
+
+/**
+ * Odd-r offset hex grid distance in feet (for hex-crawl and hex tactical maps).
+ */
+export function measureHexDistanceFeet(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  gridFeet = 5
+): number {
+  const toCube = (col: number, row: number) => {
+    const x = col - Math.floor((row - (row & 1)) / 2);
+    const z = row;
+    const y = -x - z;
+    return { x, y, z };
+  };
+  const ca = toCube(a.x, a.y);
+  const cb = toCube(b.x, b.y);
+  const hexSteps = Math.max(Math.abs(ca.x - cb.x), Math.abs(ca.y - cb.y), Math.abs(ca.z - cb.z));
+  return hexSteps * Math.max(1, gridFeet);
+}
+
+/**
+ * Returns persistent hazard templates triggered when `node` moves into a zone (`timing === 'move'`)
+ * or starts/ends its turn inside one (`timing === 'start_turn' | 'end_turn'`).
+ */
+export function collectTriggeredHazards(
+  node: CombatantNode,
+  prevPos: { x: number; y: number } | undefined,
+  templates: readonly NonNullable<CombatEncounterState['map']>['templates'][number][],
+  gridFeet = 5,
+  timing: 'move' | 'start_turn' | 'end_turn' = 'move'
+): Array<NonNullable<CombatEncounterState['map']>['templates'][number]> {
+  if (node.hidden || node.hp.current <= 0 || node.x === undefined || node.y === undefined) return [];
+  const out: Array<NonNullable<CombatEncounterState['map']>['templates'][number]> = [];
+  for (const tpl of templates) {
+    const h = tpl.hazard;
+    if (!h) continue;
+    if (timing === 'move' && h.triggerOn !== 'enter_or_start') continue;
+    if (timing === 'start_turn' && h.triggerOn !== 'enter_or_start' && h.triggerOn !== 'start_turn') continue;
+    if (timing === 'end_turn' && h.triggerOn !== 'end_turn') continue;
+    const nowInside = getCombatantsInAoe(tpl, [node], gridFeet).length > 0;
+    if (!nowInside) continue;
+    if (timing === 'move' && prevPos) {
+      const wasInside = getCombatantsInAoe(tpl, [{ ...node, x: prevPos.x, y: prevPos.y }], gridFeet).length > 0;
+      if (wasInside) continue;
+    }
+    out.push(tpl);
+  }
+  return out;
+}
 
 /** Whether this attack on this target is a ranged one: a thrown weapon within reach is swung, not thrown. */
 export function isRangedAttack(activity: { name?: string; description?: string; attackRange?: string }, distanceFeet: number): boolean {

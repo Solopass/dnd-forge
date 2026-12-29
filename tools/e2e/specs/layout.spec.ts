@@ -72,8 +72,10 @@ check('Unified: rail icons and a block moved to the right', async () => {
   await bar().getByRole('button', { name: 'Icons' }).click();
   await bar().getByRole('button', { name: 'Move Skills to the right column' }).click();
   await page.locator('aside[aria-label="Sheet blocks, right column"]').waitFor({ state: 'visible', timeout: 10_000 });
-  const rail = await page.locator('.unified-shell').evaluate((el) => getComputedStyle(el).gridTemplateColumns);
-  expect(rail.startsWith('56px')).toBe(true);
+  const iconsOn = await page.locator('.unified-shell').evaluate((el) => el.classList.contains('unified-shell--icons'));
+  expect(iconsOn).toBe(true);
+  const labelWidth = await page.locator('.unified-rail-btn__label').first().evaluate((el) => el.getBoundingClientRect().width);
+  expect(labelWidth).toBeLessThanOrEqual(2);
   await bar().getByRole('button', { name: 'Reset', exact: true }).click();
   await bar().getByRole('button', { name: 'Done' }).click();
   await page.waitForTimeout(200);

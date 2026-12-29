@@ -8,7 +8,7 @@ import type { ResolvedActivity, ResolvedCharacterSheet } from '../../types/chara
 import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { EntityImage } from '../EntityImage';
 import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
-import type { ContextMenuItem } from '../ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 export type ActionFilter = 'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration';
 
@@ -272,13 +272,7 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
     items.push({
       key: 'copy',
       label: 'Copy name',
-      onSelect: () => {
-        try {
-          void navigator.clipboard?.writeText(act.name);
-        } catch {
-          // ignore clipboard failure
-        }
-      },
+      onSelect: () => copyToClipboard(act.name),
     });
     return items;
   };

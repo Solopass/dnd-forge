@@ -192,7 +192,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                   : `+${store.resolvedSheet.proficiencyBonus.final}`}
               </span>
             </BreakdownTrigger>
-            {passivesBar === 'compact' && <CompactPassivesChips store={store} />}
+            {passivesBar === 'compact' && <CompactPassivesChips store={store} ui={ui} />}
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@ import type { RollCheckInput } from '../../state/store/activities';
 import type { SheetVariant } from './types';
 import { BreakdownTrigger } from './StatBreakdown';
 import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
-import type { ContextMenuItem } from '../ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 const SkillWheel = lazy(() => import('../SkillWheel').then((m) => ({ default: m.SkillWheel })));
 
@@ -159,13 +159,7 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
           {
             key: 'copy-mod',
             label: `Copy modifier (${modText})`,
-            onSelect: () => {
-              try {
-                void navigator.clipboard?.writeText(`${label} ${modText}`);
-              } catch {
-                // ignore clipboard failure
-              }
-            },
+            onSelect: () => copyToClipboard(`${label} ${modText}`),
           },
           {
             key: 'toggle-prof-only',

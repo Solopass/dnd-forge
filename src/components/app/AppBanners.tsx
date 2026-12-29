@@ -11,6 +11,8 @@ import { pickImage } from '../../lib/image-upload';
 import { BackupBanner } from './BackupBanner';
 import { AutoDmBanner } from './AutoDmBanner';
 import { HeroBannerChips } from './HeroBannerChips';
+import { ClassicPassivesTicker, CompactPassivesChips } from './ClassicPassivesTicker';
+import { getPassivesBar } from '../../engine/column-layout';
 
 export function AppBanners({ store, ui }: AppSectionProps) {
   const {
@@ -26,6 +28,7 @@ export function AppBanners({ store, ui }: AppSectionProps) {
     columns,
   } = ui;
   const stripMode = columns.config.strip;
+  const passivesBar = getPassivesBar(columns.config);
   // the alert is for players, and it goes away once my own token has an initiative in this fight
   const myId = store.claimedTokenId ?? store.rawChar.id;
   const myCombatant = store.encounter.combatants.find((c) => c.id === myId);
@@ -55,6 +58,10 @@ export function AppBanners({ store, ui }: AppSectionProps) {
             </button>
           </div>
         </div>
+      )}
+
+      {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden' && passivesBar === 'ticker' && (
+        <ClassicPassivesTicker store={store} ui={ui} variant="ticker" />
       )}
 
       {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden' && (
@@ -185,8 +192,13 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                   : `+${store.resolvedSheet.proficiencyBonus.final}`}
               </span>
             </BreakdownTrigger>
+            {passivesBar === 'compact' && <CompactPassivesChips store={store} />}
           </div>
         </div>
+      )}
+
+      {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden' && passivesBar === 'bar' && (
+        <ClassicPassivesTicker store={store} ui={ui} variant="bar" />
       )}
 
       {isPlayerRole && store.initiativeAlert && !myInitiativeRolled && (

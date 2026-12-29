@@ -3,6 +3,8 @@ import { applyBaseWeaponToMagicItem, parseMagicWeaponChoices } from '../engine/m
 import { CompendiumEntity } from '../types/compendium';
 import { defaultIconForEntity } from '../engine/icon-catalog';
 import { EntityImage } from './EntityImage';
+import { useContextMenu } from './ContextMenuProvider';
+import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { extractSrdSpellcasterClasses, spellOnClassList } from '../engine/classes';
 import { DuplicatesReview } from './DuplicatesReview';
@@ -114,6 +116,7 @@ export function CommandPalette({
   onCopyAsHomebrew,
   onImportJsonText,
 }: CommandPaletteProps) {
+  const contextMenu = useContextMenu();
   const [section, setSection] = useState<'compendium' | 'content'>(sectionProp);
   const [tab, setTab] = useState<PaletteTab>('search');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -433,6 +436,39 @@ export function CommandPalette({
                     aria-pressed={selected?.id === item.id}
                     className={`compendium__row ${selected?.id === item.id ? 'is-selected' : ''}`}
                     onClick={() => setSelectedId(item.id)}
+                    onContextMenu={(e) => {
+                      const items: ContextMenuItem[] = [
+                        { key: 'g-cmp', group: item.name },
+                        {
+                          key: 'select',
+                          label: 'View details',
+                          onSelect: () => setSelectedId(item.id),
+                        },
+                        {
+                          key: 'add',
+                          label: item.category === 'monster' ? 'Add to encounter' : 'Add to sheet',
+                          onSelect: () => onAddCompendiumItem(item),
+                        },
+                      ];
+                      if (onCopyAsHomebrew && (item.category === 'monster' || item.category === 'spell' || item.category === 'feature' || item.category === 'feat' || item.category === 'weapon' || item.category === 'armor' || item.category === 'shield' || item.category === 'gear')) {
+                        items.push({
+                          key: 'copy-hb',
+                          label: 'Copy as homebrew…',
+                          onSelect: () => onCopyAsHomebrew(item.id),
+                        });
+                      }
+                      items.push({
+                        key: 'copy-name',
+                        label: 'Copy name',
+                        onSelect: () => copyToClipboard(item.name),
+                      });
+                      items.push({
+                        key: 'copy-id',
+                        label: 'Copy entity ID',
+                        onSelect: () => copyToClipboard(item.id),
+                      });
+                      contextMenu.openFromEvent(e, `${item.name} actions`, items);
+                    }}
                   >
                     <div className="forge-row gap-2">
                       <EntityImage src={item.imageUrl} icon={item.icon ?? defaultIconForEntity(item)} name={item.name} category={item.category} size="thumb" />

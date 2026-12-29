@@ -6,14 +6,17 @@ import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 import { detectRulesetPreset } from '../../engine/ruleset-config';
 import { BUILTIN_PRESETS, standardPreset, BASE_LABELS } from '../../engine/layout-preset';
 import type { AppSectionProps } from './types';
+import { useContextMenu } from '../ContextMenuProvider';
 
 export function TopBar({ store, ui }: AppSectionProps) {
+  const contextMenu = useContextMenu();
   const {
     setPaletteOpen,
     openContentPacks,
     setNewCharOpen,
     setBattlemapOpen,
     setSettingsOpen,
+    openSettings,
     setRulesetOpen,
     setThemeStudioOpen,
     modularMode,
@@ -101,7 +104,28 @@ export function TopBar({ store, ui }: AppSectionProps) {
     { key: 'settings', label: 'Settings', title: 'Settings & Theme', onSelect: () => setSettingsOpen(true) },
   ];
   return (
-    <header className="topbar">
+    <header
+      className="topbar"
+      onContextMenu={(e) =>
+        contextMenu.openFromEvent(e, 'App shortcuts', [
+          { key: 'g-app', group: 'Workspace' },
+          { key: 'presets', label: 'Manage layout presets…', onSelect: () => setLayoutPresetsOpen(true) },
+          { key: 'themes', label: 'Open Theme Studio…', onSelect: () => setThemeStudioOpen(true) },
+          { key: 'rules', label: 'Ruleset & house rules…', onSelect: () => setRulesetOpen(true) },
+          { key: 'print', label: 'Print / Save as PDF…', onSelect: () => openPrintDialog() },
+          { key: 'g-settings', group: 'Settings' },
+          { key: 's-layout', label: 'Interface layout…', onSelect: () => openSettings('layout') },
+          { key: 's-size', label: 'Sheet size…', onSelect: () => openSettings('sheet-size') },
+          { key: 's-priority', label: 'Duplicate source priority…', onSelect: () => openSettings('source-priority') },
+          { key: 's-theme-layout', label: 'Theme & modular layouts…', onSelect: () => openSettings('theme-layout') },
+          { key: 's-ruleset', label: 'Ruleset & house rules…', onSelect: () => openSettings('ruleset') },
+          { key: 's-appearance', label: 'Theme & accessibility…', onSelect: () => openSettings('appearance') },
+          { key: 's-export', label: 'Backup & export…', onSelect: () => openSettings('export') },
+          { key: 's-sound', label: 'Initiative alert sound…', onSelect: () => openSettings('sound') },
+          { key: 's-sync', label: 'GitHub repo sync…', onSelect: () => openSettings('sync') },
+        ])
+      }
+    >
       <a
         className="skip-link"
         href="#sheet"
@@ -180,6 +204,16 @@ export function TopBar({ store, ui }: AppSectionProps) {
               className="btn btn-gold"
               onClick={() => setCharManagerOpen(true)}
               title="Open Character Manager (switch, import, export, duplicate, delete)"
+              onContextMenu={(e) =>
+                contextMenu.openFromEvent(e, 'Character actions', [
+                  { key: 'g-char', group: store.rawChar.name },
+                  { key: 'switch', label: 'Manage / switch character…', onSelect: () => setCharManagerOpen(true) },
+                  { key: 'new', label: 'New character…', onSelect: () => setNewCharOpen(true) },
+                  { key: 'level', label: 'Level up…', onSelect: () => setLevelUpOpen(true) },
+                  { key: 'print', label: 'Print character sheet…', onSelect: () => openPrintDialog('sheet') },
+                  { key: 'export', label: 'Backup & export settings…', onSelect: () => openSettings('export') },
+                ])
+              }
             >
               Roster ({store.startupDone ? store.characterList.length : '…'})
             </button>

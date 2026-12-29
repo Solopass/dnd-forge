@@ -9,6 +9,8 @@ import { carryLevelLabel, CarryLoad } from '../engine/encumbrance';
 import { displayItemName } from '../engine/magic-variants';
 import { defaultIconForEntity } from '../engine/icon-catalog';
 import { EntityImage } from './EntityImage';
+import { handleContextMenuKey, useContextMenu } from './ContextMenuProvider';
+import type { ContextMenuItem } from './ContextMenu';
 import { useSheetRefresh } from './SheetRefreshContext';
 
 interface InventoryHubProps {
@@ -68,6 +70,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   const [stashName, setStashName] = useState('');
   const [stashQty, setStashQty] = useState(1);
 
+  const contextMenu = useContextMenu();
   const refreshApi = useSheetRefresh();
   const staleIds = new Set((refreshApi?.updates ?? []).map((u) => u.itemId));
   const staleCount = items.filter((i) => staleIds.has(i.id)).length;
@@ -225,8 +228,73 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                 No items in {containerFilter}.
               </div>
             ) : (
-              filteredPersonal.map((item) => (
-                <div key={item.id} className="forge-list-row">
+              filteredPersonal.map((item) => {
+                const buildItemMenu = (): ContextMenuItem[] => {
+                  const itemsList: ContextMenuItem[] = [
+                    { key: 'g-item', group: displayItemName(item) },
+                  ];
+                  if (onInspectItem) {
+                    itemsList.push({
+                      key: 'inspect',
+                      label: 'Inspect item',
+                      onSelect: () => onInspectItem(item.id),
+                    });
+                  }
+                  itemsList.push({
+                    key: 'equip',
+                    label: item.equipped ? 'Unequip' : 'Equip',
+                    onSelect: () => onToggleEquipped(item.id),
+                  });
+                  if (item.requiresAttunement) {
+                    itemsList.push({
+                      key: 'attune',
+                      label: item.attuned ? 'Unattune' : 'Attune',
+                      onSelect: () => onToggleAttuned(item.id),
+                    });
+                  }
+                  itemsList.push({
+                    key: 'qty',
+                    label: `Quantity (×${item.quantity ?? 1})`,
+                    pills: [
+                      { key: 'qty-m1', label: '−1', onSelect: () => onUpdateQuantity(item.id, -1) },
+                      { key: 'qty-p1', label: '+1', onSelect: () => onUpdateQuantity(item.id, 1) },
+                      { key: 'qty-p5', label: '+5', onSelect: () => onUpdateQuantity(item.id, 5) },
+                    ],
+                  });
+                  if (staleIds.has(item.id) && refreshApi) {
+                    itemsList.push({
+                      key: 'refresh',
+                      label: 'Update from compendium',
+                      onSelect: () => refreshApi.refresh([item.id]),
+                    });
+                  }
+                  if (onDepositToPartyStash) {
+                    itemsList.push({
+                      key: 'deposit',
+                      label: 'Send 1 to party stash',
+                      onSelect: () => onDepositToPartyStash(item.id),
+                    });
+                  }
+                  itemsList.push({
+                    key: 'copy',
+                    label: 'Copy name',
+                    onSelect: () => {
+                      try {
+                        void navigator.clipboard?.writeText(displayItemName(item));
+                      } catch {
+                        // ignore clipboard failure
+                      }
+                    },
+                  });
+                  return itemsList;
+                };
+                return (
+                <div
+                  key={item.id}
+                  className="forge-list-row"
+                  onContextMenu={(e) => contextMenu.openFromEvent(e, `${displayItemName(item)} actions`, buildItemMenu())}
+                  onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${displayItemName(item)} actions`, buildItemMenu)}
+                >
                   <div className="inv-item-main">
                     <div className="forge-row gap-2 wrap">
                       <EntityImage src={item.imageUrl} icon={item.icon ?? defaultIconForEntity(item)} name={item.name} category={item.category} size="badge" />
@@ -315,7 +383,8 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     )}
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>

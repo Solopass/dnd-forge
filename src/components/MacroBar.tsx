@@ -7,6 +7,7 @@ import {
   type CommandStepLog,
 } from '../engine/command-api';
 import type { TableToolResult } from '../state/store/table-tools';
+import { useContextMenu } from './ContextMenuProvider';
 
 interface MacroBarProps {
   macros: readonly CharacterMacro[];
@@ -32,6 +33,7 @@ export function MacroBar({
   runningScript = false,
   onAddScript,
 }: MacroBarProps) {
+  const contextMenu = useContextMenu();
   const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState('');
   const [expr, setExpr] = useState('');
@@ -139,7 +141,45 @@ export function MacroBar({
       {macros.length > 0 && (
         <div className="forge-row wrap gap-2">
           {macros.map((m) => (
-            <span key={m.id} className="macro-bar__chip">
+            <span
+              key={m.id}
+              className="macro-bar__chip"
+              onContextMenu={(e) =>
+                contextMenu.openFromEvent(e, `${m.label} macro`, [
+                  { key: 'g-macro', group: m.label },
+                  {
+                    key: 'run',
+                    label: m.script ? 'Run script' : `Roll (${m.expr})`,
+                    onSelect: () => {
+                      if (m.script && onRunScript) {
+                        setScripting(true);
+                        setScriptText(m.script);
+                        void runScript(m.script);
+                      } else {
+                        onRoll(m.label, m.expr);
+                      }
+                    },
+                  },
+                  {
+                    key: 'copy',
+                    label: m.script ? 'Copy script' : `Copy formula (${m.expr})`,
+                    onSelect: () => {
+                      try {
+                        void navigator.clipboard?.writeText(m.script ?? m.expr);
+                      } catch {
+                        // ignore clipboard failure
+                      }
+                    },
+                  },
+                  {
+                    key: 'delete',
+                    label: 'Delete macro',
+                    danger: true,
+                    onSelect: () => onRemove(m.id),
+                  },
+                ])
+              }
+            >
               <button
                 type="button"
                 className="btn btn-sm"

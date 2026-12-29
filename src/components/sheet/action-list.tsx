@@ -7,6 +7,8 @@ import { scaleDiceForUpcast } from '../../engine/dice';
 import type { ResolvedActivity, ResolvedCharacterSheet } from '../../types/character';
 import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { EntityImage } from '../EntityImage';
+import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
+import type { ContextMenuItem } from '../ContextMenu';
 
 export type ActionFilter = 'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration';
 
@@ -194,6 +196,7 @@ export interface ActivityRowProps {
 
 /** One action or spell row: name, badges, description, pin, ritual, cast level and the Use button. */
 export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineExpression, onInspectItem }: ActivityRowProps) {
+  const contextMenu = useContextMenu();
   const { pinnedIds, togglePin, upcastOverrides, setUpcastOverrides } = list;
   const desc = act.resolvedDescription ?? act.description;
   const slotMatch = act.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
@@ -224,8 +227,69 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
 
   const rowBreakdowns = [act.breakdowns?.attack, act.breakdowns?.saveDc, act.breakdowns?.damage].filter((b): b is StatBreakdown => Boolean(b));
 
+  const isPinned = pinnedIds.includes(act.id);
+  const buildActionItems = (): ContextMenuItem[] => {
+    const items: ContextMenuItem[] = [
+      { key: 'g-act', group: act.name },
+      {
+        key: 'use',
+        label: isSpellActivity(act) ? 'Cast / Use' : 'Use / Roll',
+        onSelect: () => onTriggerActivity(effectiveAct, extraLevels > 0 ? chosenSlot : undefined),
+      },
+    ];
+    if (act.ritual) {
+      items.push({
+        key: 'ritual',
+        label: 'Cast as Ritual',
+        onSelect: () => onTriggerActivity(effectiveAct, baseSlotLvl || undefined, true),
+      });
+    }
+    if (higherSlots.length > 1) {
+      items.push({
+        key: 'upcast',
+        label: 'Cast level',
+        closeOnSelect: true,
+        pills: higherSlots.map(({ lvl }) => ({
+          key: `lvl-${lvl}`,
+          label: `L${lvl}`,
+          active: chosenSlot === lvl,
+          onSelect: () => setUpcastOverrides((prev) => ({ ...prev, [act.id]: lvl })),
+        })),
+      });
+    }
+    items.push({
+      key: 'pin',
+      label: isPinned ? 'Unpin action' : 'Pin action',
+      onSelect: () => togglePin(act.id),
+    });
+    if (onInspectItem) {
+      items.push({
+        key: 'inspect',
+        label: 'Inspect details',
+        onSelect: () => onInspectItem(act.parentItemId),
+      });
+    }
+    items.push({
+      key: 'copy',
+      label: 'Copy name',
+      onSelect: () => {
+        try {
+          void navigator.clipboard?.writeText(act.name);
+        } catch {
+          // ignore clipboard failure
+        }
+      },
+    });
+    return items;
+  };
+
   return (
-    <div key={act.id} className="forge-list-row">
+    <div
+      key={act.id}
+      className="forge-list-row"
+      onContextMenu={(e) => contextMenu.openFromEvent(e, `${act.name} actions`, buildActionItems())}
+      onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${act.name} actions`, buildActionItems)}
+    >
       <div className="forge-row gap-2 wrap">
         <EntityImage
           src={act.parentImageUrl}

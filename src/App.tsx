@@ -17,6 +17,7 @@ import { ClassicLayout } from './components/app/layouts/ClassicLayout';
 import { UnifiedLayout } from './components/app/layouts/UnifiedLayout';
 import { FeatChoicesProvider } from './components/FeatChoicesContext';
 import { SheetRefreshProvider } from './components/SheetRefreshContext';
+import { ContextMenuProvider } from './components/ContextMenuProvider';
 import { CustomizeBar, ModularCustomizeBar } from './components/app/CustomizeBar';
 import { DiceTrayOverlay } from './components/DiceTrayOverlay';
 
@@ -27,6 +28,7 @@ export function App() {
   const { shellClass, isPlayerRole, modularMode, uiMode } = ui;
 
   return (
+    <ContextMenuProvider>
     <SheetRefreshProvider updates={store.sheetItemUpdates} refresh={store.refreshSheetItems}>
     <FeatChoicesProvider open={ui.setFeatChoicesFor}>
     <div className={shellClass} data-strip={isPlayerRole && !modularMode && uiMode === 'classic' ? ui.columns.config.strip : undefined}>
@@ -82,5 +84,6 @@ export function App() {
     </div>
     </FeatChoicesProvider>
     </SheetRefreshProvider>
+    </ContextMenuProvider>
   );
 }

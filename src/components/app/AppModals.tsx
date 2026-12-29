@@ -76,6 +76,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setBattlemapOpen,
     settingsOpen,
     setSettingsOpen,
+    settingsSection,
+    setSettingsSection,
     diceTrayEnabled,
     toggleDiceTray,
     rulesetOpen,
@@ -709,7 +711,11 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
 
         <SettingsModal
           isOpen={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
+          initialSection={settingsSection}
+          onClose={() => {
+            setSettingsOpen(false);
+            setSettingsSection(null);
+          }}
           diceTrayEnabled={diceTrayEnabled}
           onToggleDiceTray={toggleDiceTray}
           uiMode={uiMode}
@@ -826,6 +832,10 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               <span className="badge tabular">?</span>
             </div>
             <div className="forge-list-row">
+              <span>Open context menu on focused row</span>
+              <span className="badge tabular">Shift+F10</span>
+            </div>
+            <div className="forge-list-row">
               <span>Close active modal or dialog</span>
               <span className="badge tabular">Esc</span>
             </div>
@@ -835,6 +845,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               <div className="forge-section-label">QUICK WORKFLOW TIPS</div>
             </div>
             <div className="forge-muted">
+              • Right-click tokens, map cells, actions, skills, items, log cards, or the top bar for quick actions &amp; Settings links. Hold <strong>Shift + Right-Click</strong> for the browser&apos;s native menu.<br />
               • Switch anytime between <strong>Beyond Classic</strong> and <strong>Unified Command</strong> in the topbar.<br />
               • Click the character crest in Classic mode to upload a custom portrait (auto-syncs to Battlemap tokens).<br />
               • Use <strong>Target</strong> in the Combat Drawer or Battlemap to roll attacks/saves directly against enemies.

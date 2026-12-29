@@ -17,9 +17,23 @@ import { LegalNotice } from './LegalNotice';
 
 type SchemeChoice = 'system' | 'light' | 'dark';
 
+export type SettingsSection =
+  | 'layout'
+  | 'sheet-size'
+  | 'source-priority'
+  | 'theme-layout'
+  | 'ruleset'
+  | 'appearance'
+  | 'export'
+  | 'sound'
+  | 'sync'
+  | 'about';
+
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Optional section key to scroll to and briefly highlight when opening. */
+  initialSection?: SettingsSection | null;
   uiMode?: UiMode;
   onChangeUiMode?: (mode: UiMode) => void;
   /** DM role always uses DM Studio, so the layout choice only applies to the Player view. */
@@ -69,10 +83,13 @@ function readStoredContrast(): boolean {
 }
 
 /** Sheet size, 80 to 120 %: zooms the sheet panels (not the battlemap, dialogs, top bar or touch screens). */
-function UiSizeCard() {
+function UiSizeCard({ highlighted = false }: { highlighted?: boolean }) {
   const [size, setSize] = useState(readUiSize);
   return (
-    <div className="card forge-stack">
+    <div
+      className={`card forge-stack${highlighted ? ' settings-section-highlight' : ''}`}
+      data-settings-section="sheet-size"
+    >
       <div className="card-header">
         <div className="forge-section-label">SHEET SIZE</div>
         <span className="badge tabular">{size}%</span>
@@ -101,6 +118,7 @@ function UiSizeCard() {
 export function SettingsModal({
   isOpen,
   onClose,
+  initialSection = null,
   uiMode,
   onChangeUiMode,
   layoutsLocked = false,
@@ -168,6 +186,32 @@ export function SettingsModal({
     };
   }, []);
 
+  const [highlightedSection, setHighlightedSection] = useState<SettingsSection | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !initialSection) {
+      setHighlightedSection(null);
+      return;
+    }
+    setHighlightedSection(initialSection);
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(`[data-settings-section="${initialSection}"]`);
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'nearest' });
+      }
+    });
+    const timer = window.setTimeout(() => {
+      setHighlightedSection((prev) => (prev === initialSection ? null : prev));
+    }, 1800);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [isOpen, initialSection]);
+
+  const sectionClass = (section: SettingsSection) =>
+    `card forge-stack${highlightedSection === section ? ' settings-section-highlight' : ''}`;
+
   const applyScheme = (next: SchemeChoice) => {
     setScheme(next);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
@@ -226,7 +270,7 @@ export function SettingsModal({
             )}
           </div>
         )}
-        <div className="card forge-stack">
+        <div className={sectionClass('layout')} data-settings-section="layout">
           <div className="card-header">
             <div className="forge-section-label">INTERFACE LAYOUT</div>
             <span className="badge">{effectiveUiMode === 'classic' ? 'D&D Beyond Classic' : 'Unified Command'}</span>
@@ -257,10 +301,10 @@ export function SettingsModal({
           </div>
         </div>
 
-        <UiSizeCard />
+        <UiSizeCard highlighted={highlightedSection === 'sheet-size'} />
 
         {sourcePriority && onChangeSourcePriority && (
-          <div className="card forge-stack">
+          <div className={sectionClass('source-priority')} data-settings-section="source-priority">
             <div className="card-header">
               <div className="forge-section-label">DUPLICATE SOURCE PRIORITY</div>
             </div>
@@ -307,7 +351,7 @@ export function SettingsModal({
         )}
 
         {onOpenThemeStudio && (
-          <div className="card forge-stack">
+          <div className={sectionClass('theme-layout')} data-settings-section="theme-layout">
             <div className="card-header">
               <div className="forge-section-label">THEME STUDIO &amp; MODULAR LAYOUTS</div>
               <span className="badge">{activeThemeName ?? 'Obsidian Forge'}</span>
@@ -331,7 +375,7 @@ export function SettingsModal({
         )}
 
         {onOpenRulesetModal && (
-          <div className="card forge-stack">
+          <div className={sectionClass('ruleset')} data-settings-section="ruleset">
             <div className="card-header">
               <div className="forge-section-label">RULESET &amp; HOUSE RULES</div>
               <span className="badge">{rulesetPresetLabel ?? '2024 Revised'}</span>
@@ -354,7 +398,7 @@ export function SettingsModal({
           </div>
         )}
 
-        <div className="card forge-stack">
+        <div className={sectionClass('appearance')} data-settings-section="appearance">
           <div className="card-header">
             <div className="forge-section-label">COLOR THEME &amp; ACCESSIBILITY</div>
           </div>
@@ -454,7 +498,7 @@ export function SettingsModal({
           </fieldset>
         </div>
 
-        <div className="card forge-stack">
+        <div className={sectionClass('export')} data-settings-section="export">
           <div className="card-header">
             <div className="forge-section-label">PRINT &amp; DATA EXPORT</div>
           </div>
@@ -506,7 +550,7 @@ export function SettingsModal({
 
         {backup && <BackupSettings controls={backup} />}
 
-        <div className="card forge-stack">
+        <div className={sectionClass('sound')} data-settings-section="sound">
           <div className="card-header">
             <div className="forge-section-label">INITIATIVE ALERT SOUND (OPTIONAL)</div>
           </div>
@@ -545,7 +589,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="card forge-stack">
+        <div className={sectionClass('sync')} data-settings-section="sync">
           <div className="card-header">
             <div className="forge-section-label">GITHUB CAMPAIGN REPO SYNC (OPTIONAL)</div>
           </div>
@@ -589,7 +633,7 @@ export function SettingsModal({
           </div>
         </div>
 
-        <div className="card forge-stack">
+        <div className={sectionClass('about')} data-settings-section="about">
           <div className="card-header">
             <div className="forge-section-label">ABOUT &amp; LICENSING</div>
           </div>

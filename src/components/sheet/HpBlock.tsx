@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { spellDcBreakdowns, spellDcLabel } from '../../engine/spell-dc-label';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { SheetVariant } from './types';
+import { useContextMenu } from '../ContextMenuProvider';
+import type { ContextMenuItem } from '../ContextMenu';
 
 export interface HpBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -51,6 +53,7 @@ export function HpBlock({
   acEffectNotes,
   identityInStrip = false,
 }: HpBlockProps) {
+  const contextMenu = useContextMenu();
   const [inspectAc, setInspectAc] = useState(false);
   const [inspectSenses, setInspectSenses] = useState(false);
   const [acInput, setAcInput] = useState('');
@@ -302,7 +305,58 @@ export function HpBlock({
       </div>
     )}
 
-    <div className="forge-row-between vitals__row-between">
+    <div
+      className="forge-row-between vitals__row-between"
+      onContextMenu={(e) => {
+        const items: ContextMenuItem[] = [
+          { key: 'g-hp', group: `HP ${shownHp.current}/${effectiveMax}` },
+          {
+            key: 'hp-quick',
+            label: 'Quick HP',
+            pills: [
+              { key: 'hp-m10', label: '−10', onSelect: () => onAdjustHp(-10) },
+              { key: 'hp-m5', label: '−5', onSelect: () => onAdjustHp(-5) },
+              { key: 'hp-m1', label: '−1', onSelect: () => onAdjustHp(-1) },
+              { key: 'hp-p1', label: '+1', onSelect: () => onAdjustHp(1) },
+              { key: 'hp-p5', label: '+5', onSelect: () => onAdjustHp(5) },
+              { key: 'hp-p10', label: '+10', onSelect: () => onAdjustHp(10) },
+            ],
+          },
+        ];
+        if (shownHp.current < effectiveMax) {
+          items.push({
+            key: 'full-heal',
+            label: `Full heal (+${effectiveMax - shownHp.current})`,
+            onSelect: () => onAdjustHp(effectiveMax - shownHp.current),
+          });
+        }
+        if (sheet.hp.temp > 0) {
+          items.push({
+            key: 'clear-temp',
+            label: 'Clear temp HP',
+            onSelect: () => onSetTempHp(0),
+          });
+        }
+        items.push({
+          key: 'roll-init',
+          label: `Roll initiative (${initSign}${sheet.initiative.final})`,
+          onSelect: onRollInitiative,
+        });
+        items.push({
+          key: 'toggle-insp',
+          label: sheet.inspiration ? 'Spend Heroic Inspiration' : 'Grant Heroic Inspiration',
+          onSelect: onToggleInspiration,
+        });
+        if (sheet.hp.current === 0) {
+          items.push({
+            key: 'death-save',
+            label: 'Roll death save',
+            onSelect: onRollDeathSave,
+          });
+        }
+        contextMenu.openFromEvent(e, 'HP actions', items);
+      }}
+    >
       <span className="tabular">
         HP <strong>{shownHp.current}</strong> /{' '}
         {sheet.wildShapeForm ? shownHp.max : (

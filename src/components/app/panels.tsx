@@ -428,11 +428,16 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
         );
         store.appendLog(`Encounter Recap — ${s.summaryText}`, 'info');
       }}
+      onOpenSoundSettings={() => ui.openSettings('sound')}
     />
   );
 
   const sharedBattlemapProps = {
     turnStripNode,
+    onOpenSettings: ui.openSettings,
+    onSetCombatantSize: store.setCombatantSize,
+    onToggleCombatantHidden: store.toggleCombatantHidden,
+    onRemoveCombatant: store.removeCombatant,
     encounter: store.encounter,
     playerView: effectivePlayerView,
     onTogglePlayerView: () => setPlayerView((v) => !v),

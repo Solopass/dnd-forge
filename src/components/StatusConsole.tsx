@@ -140,7 +140,7 @@ export function StatusConsole({
         {pinned?.card && pinned.id !== hiddenPinId && (
           <div className="status-console-pin" data-last-roll={pinned.id} role="group" aria-label="Last roll">
             <span className="forge-label combat-drawer__label">LAST ROLL</span>
-            <GameLogCard card={pinned.card} time={pinned.timestamp} dmOnly={pinned.visibility === 'dm_hidden'} compact />
+            <GameLogCard card={pinned.card} time={pinned.timestamp} dmOnly={pinned.visibility === 'dm_hidden'} compact onReroll={onRollExpression} />
             {canSpendInspiration &&
               onSpendInspirationReroll &&
               !pinned.remote &&
@@ -261,6 +261,7 @@ export function StatusConsole({
                   time={line.timestamp}
                   dmOnly={dmOnly}
                   whisper={whisper}
+                  onReroll={onRollExpression}
                 />
               );
             }

@@ -5,6 +5,8 @@ import { rollTableProblems } from '../engine/roll-tables';
 import { textFromCards, textFromRows, type DeckEntry, type TableEntry } from '../engine/table-tools';
 import type { DeckInput, RollTableInput, TableToolResult } from '../state/store/table-tools';
 import { EntityImage } from './EntityImage';
+import { useContextMenu } from './ContextMenuProvider';
+import type { ContextMenuItem } from './ContextMenu';
 
 export interface TableToolsPlayer {
   id: string;
@@ -64,6 +66,7 @@ export function TableToolsPanel({
   onSaveDeck,
   onDeleteDeck,
 }: TableToolsPanelProps) {
+  const contextMenu = useContextMenu();
   const [tableKey, setTableKey] = useState('');
   const [deckKey, setDeckKey] = useState('');
   const [vis, setVis] = useState<VisChoice>('');
@@ -106,7 +109,28 @@ export function TableToolsPanel({
         </label>
       )}
 
-      <section className="card forge-stack" aria-label="Roll tables">
+      <section
+        className="card forge-stack"
+        aria-label="Roll tables"
+        onContextMenu={(e) => {
+          if (!table) return;
+          const items: ContextMenuItem[] = [
+            { key: 'g-tbl', group: table.table.name },
+            { key: 'roll-default', label: 'Roll table', onSelect: () => onRollTable(table.key, visibility) },
+          ];
+          if (canChooseVisibility) {
+            items.push({ key: 'roll-public', label: 'Roll publicly', onSelect: () => onRollTable(table.key, 'public') });
+            items.push({ key: 'roll-hidden', label: 'Roll hidden (DM only)', onSelect: () => onRollTable(table.key, 'dm_hidden') });
+          }
+          if (deck) {
+            items.push({ key: 'g-deck', group: deck.deck.name });
+            items.push({ key: 'draw', label: 'Draw card', onSelect: () => onDraw(deck.key, visibility) });
+            items.push({ key: 'shuffle', label: 'Shuffle deck', onSelect: () => onShuffle(deck.key) });
+            items.push({ key: 'reshuffle', label: 'Reshuffle discards', onSelect: () => onReshuffleDiscards(deck.key) });
+          }
+          contextMenu.openFromEvent(e, 'Table tools actions', items);
+        }}
+      >
         <div className="forge-section-label">ROLL TABLES</div>
         <div className="forge-row wrap gap-2">
           {table && (

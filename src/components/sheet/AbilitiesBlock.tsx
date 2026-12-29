@@ -4,6 +4,8 @@ import type { RollCheckInput } from '../../state/store/activities';
 import { exhaustionD20Penalty } from '../../engine/edition-rules';
 import { breakdownText } from '../../engine/stat-breakdown';
 import { BreakdownTrigger } from './StatBreakdown';
+import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
+import type { ContextMenuItem } from '../ContextMenu';
 
 export interface AbilitiesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -14,6 +16,7 @@ const ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 /** Abilities and saving throws table. Content only (the parent draws the card). */
 export function AbilitiesBlock({ sheet, onRollCheck }: AbilitiesBlockProps) {
+  const contextMenu = useContextMenu();
   const exhaustionCheckPenalty = exhaustionD20Penalty(sheet.exhaustion, sheet.ruleset);
   return (
     <>
@@ -35,8 +38,52 @@ export function AbilitiesBlock({ sheet, onRollCheck }: AbilitiesBlockProps) {
         const saveSign = ab.save.final >= 0 ? '+' : '';
         const isSaveProf = ab.save.modifiers.some((m) => m.id.startsWith('save-prof-'));
         const fullName = key.toUpperCase();
+        const buildAbilityItems = (): ContextMenuItem[] => [
+          { key: 'g-ability', group: `${fullName} (${ab.score.final})` },
+          {
+            key: 'roll-check',
+            label: `Roll ${fullName} check (${modSign}${checkMod})`,
+            onSelect: () =>
+              onRollCheck({
+                label: `${fullName} Check`,
+                modifier: checkMod,
+                kind: 'ability',
+                ability: key,
+              }),
+          },
+          {
+            key: 'roll-save',
+            label: `Roll ${fullName} save (${saveSign}${ab.save.final})`,
+            onSelect: () =>
+              onRollCheck({
+                label: `${fullName} Save`,
+                modifier: ab.save.final,
+                kind: 'save',
+                ability: key,
+              }),
+          },
+          {
+            key: 'copy',
+            label: `Copy ${fullName} summary`,
+            onSelect: () => {
+              try {
+                void navigator.clipboard?.writeText(
+                  `${fullName} ${ab.score.final} (check ${modSign}${checkMod}, save ${saveSign}${ab.save.final})`
+                );
+              } catch {
+                // ignore clipboard failure
+              }
+            },
+          },
+        ];
         return (
-          <div key={key} className="ability-matrix-row" role="row">
+          <div
+            key={key}
+            className="ability-matrix-row"
+            role="row"
+            onContextMenu={(e) => contextMenu.openFromEvent(e, `${fullName} actions`, buildAbilityItems())}
+            onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${fullName} actions`, buildAbilityItems)}
+          >
             <strong role="rowheader" className="vitals__strong">
               {fullName}
             </strong>

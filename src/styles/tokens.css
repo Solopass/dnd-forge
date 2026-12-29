@@ -228,6 +228,7 @@
   --z-menu: 60;
   --z-modal: 95;
   --z-palette: 100;
+  --z-context-menu: 120;
   --z-skip-link: 1000;
 
   accent-color: var(--accent-brand);

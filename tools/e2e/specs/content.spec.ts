@@ -55,6 +55,7 @@ check('import preview: pasted Markdown shows a preview, Cancel writes nothing, I
   await confirmPreview(page);
   expect(await dbCount(page, 'compendium')).toBe(before + 1);
   found = await searchCompendium(page, 'Testowl');
+  await found.rows.first().waitFor({ state: 'visible', timeout: 5_000 });
   const rows = await resultTexts(found.rows);
   expect(rows.length).toBe(1);
   expect(rows[0]).toMatch(/^Testowl MONSTER • Custom Homebrew/);

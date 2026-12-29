@@ -477,20 +477,15 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       foldMagicVariants(dedupeCompendium(effectiveCompendium, sourcePriority)),
       dupDecisions.filter((d) => !d.orphaned)
     );
-    // Hide incomplete monster stubs (missing CR, AC, or HP) from Ctrl+K and browsing.
+    // Hide incomplete monster stubs (missing AC/HP, or external/pack monsters missing CR) from Ctrl+K and browsing.
+    // User-imported/homebrew monsters with valid AC and HP stay searchable even if CR was omitted.
     return deduped.filter((e) => {
       if (e.category !== 'monster') return true;
       const m = e.monsterMeta;
-      return Boolean(
-        m &&
-          m.cr !== undefined &&
-          m.cr !== null &&
-          String(m.cr).trim() !== '' &&
-          Number.isFinite(m.ac) &&
-          m.ac > 0 &&
-          Number.isFinite(m.hp) &&
-          m.hp > 0
-      );
+      if (!m || !Number.isFinite(m.ac) || m.ac <= 0 || !Number.isFinite(m.hp) || m.hp <= 0) return false;
+      const hasCr = m.cr !== undefined && m.cr !== null && String(m.cr).trim() !== '';
+      if (hasCr) return true;
+      return !e.packId && /homebrew|custom/i.test(e.source);
     });
   }, [effectiveCompendium, sourcePriority, dupDecisions]);
 

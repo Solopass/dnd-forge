@@ -61,7 +61,7 @@ check('Settings source priority: move tier up/down, persists across reload, rese
 
 check('Theme Studio: customize, save custom theme, persists across reload, then delete', async () => {
   let dlg = await openMoreDialog('Themes');
-  await dlg.getByRole('button', { name: 'Visual Theme Editor' }).click();
+  await dlg.getByRole('button', { name: 'Quick Tweak' }).click();
   const nameInput = dlg.getByLabel('Custom theme name');
   await nameInput.fill('E2E Ember Theme');
   await dlg.getByRole('button', { name: 'Save Custom Theme' }).click();

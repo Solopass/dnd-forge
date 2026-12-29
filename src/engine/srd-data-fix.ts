@@ -179,8 +179,11 @@ export function fixMagicWeapons(entities: readonly CompendiumEntity[]): { entiti
 
 /**
  * Magic shields ("Armor (shield), rare"): category `shield` with `acFlatBonus` = the shield's 2 plus the +N of the name
- * ("Shield +2" = 4). No `magicBonus` and no SRD_ITEM_EFFECTS row, so the bonus counts once. Other magic armor is left alone.
+ * ("Shield +2" = 4) and the standard 6 lb weight when missing. No `magicBonus` and no SRD_ITEM_EFFECTS row, so the bonus counts once.
+ * Other magic armor is left alone.
  */
+const SRD_SHIELD_WEIGHT = 6;
+
 export function fixMagicShields(entities: readonly CompendiumEntity[]): { entities: CompendiumEntity[]; report: SrdFixReport } {
   const report = emptyReport();
   const out = entities.map((e): CompendiumEntity => {
@@ -188,7 +191,8 @@ export function fixMagicShields(entities: readonly CompendiumEntity[]): { entiti
     if (!/^Armor \(shield\)/i.test(e.entries[0] ?? '')) return e;
     const plus = /\+\s*(\d)\s*$/.exec(e.name)?.[1];
     const want = SRD_SHIELD_AC_BONUS + (plus ? Number(plus) : 0);
-    if (e.category === 'shield' && e.acFlatBonus === want && !e.acFormula) return e;
+    const needWeight = e.weight === undefined;
+    if (e.category === 'shield' && e.acFlatBonus === want && !e.acFormula && !needWeight) return e;
     const next: Obj = {};
     for (const [k, val] of Object.entries(e as unknown as Obj)) {
       if (k === 'acFormula') continue;
@@ -196,6 +200,7 @@ export function fixMagicShields(entities: readonly CompendiumEntity[]): { entiti
       if (k === 'weight') next.acFlatBonus = want;
     }
     next.category = 'shield';
+    if (needWeight) next.weight = SRD_SHIELD_WEIGHT;
     next.acFlatBonus = want;
     bump(report, 'magic shield made a shield');
     return next as unknown as CompendiumEntity;

@@ -175,18 +175,24 @@ describe('srd-data-fix magic shields', () => {
   it('makes magic shields shields with 2 + N AC and leaves other magic armor alone', () => {
     const mail = ent({ id: 'm-mail', name: 'Armor +1', category: 'armor', entries: ['Armor (Any Light, Medium, or Heavy)'] });
     const { entities, report } = fixMagicItems([shield('Shield'), shield('Shield +2'), shield('Sentinel Shield'), mail]);
-    expect(entities.map((e) => [e.category, e.acFlatBonus])).toEqual([['shield', 2], ['shield', 4], ['shield', 2], ['armor', undefined]]);
+    expect(entities.map((e) => [e.category, e.acFlatBonus, e.weight])).toEqual([
+      ['shield', 2, 6],
+      ['shield', 4, 6],
+      ['shield', 2, 6],
+      ['armor', undefined, undefined],
+    ]);
     expect(entities.every((e) => e.magicBonus === undefined && e.modifiers === undefined)).toBe(true);
     expect(report.changed).toEqual({ 'magic shield made a shield': 3 });
     expect(fixMagicItems(entities).report.changed).toEqual({});
   });
 
-  it('the built-in magic shields carry an AC and no second bonus', () => {
+  it('the built-in magic shields carry an AC, standard 6 lb weight, and no second bonus', () => {
     const all = [...(magic14 as unknown as CompendiumEntity[]), ...(magic24 as unknown as CompendiumEntity[])].filter((e) => /^Armor \(shield\)/i.test(e.entries[0] ?? ''));
     expect(all.length).toBeGreaterThan(10);
     for (const e of all) {
       expect([e.id, e.category]).toEqual([e.id, 'shield']);
       expect(e.acFlatBonus).toBe(2 + Number(/\+(\d)$/.exec(e.name)?.[1] ?? 0));
+      expect(e.weight).toBe(6);
       expect(e.magicBonus).toBeUndefined();
     }
   });

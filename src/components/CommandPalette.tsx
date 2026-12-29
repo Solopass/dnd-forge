@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { applyBaseWeaponToMagicItem, parseMagicWeaponChoices } from '../engine/magic-variants';
 import { CompendiumEntity } from '../types/compendium';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { extractSrdSpellcasterClasses, spellOnClassList } from '../engine/classes';
@@ -125,6 +126,7 @@ export function CommandPalette({
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [query, setQuery] = useState('');
   const [pasteText, setPasteText] = useState('');
+  const [baseWeaponId, setBaseWeaponId] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -138,6 +140,7 @@ export function CommandPalette({
       setSpellTagFilter('all');
       setShowAllMatches(false);
       setQuery('');
+      setBaseWeaponId('');
       setClassCastableOnly(initialCategory === 'spell' && maxCastableSpellLevel > 0);
       setFixTargetId(initialFixEntityId);
     }
@@ -177,6 +180,11 @@ export function CommandPalette({
     categoryFilter === 'spell' || showAllMatches ? allMatches : allMatches.slice(0, 120);
   const ownedSet = new Set(ownedItemNames.map((n) => n.toLowerCase()));
   const selected = matches.find((m) => m.id === selectedId) ?? matches[0];
+  const baseWeaponChoices = useMemo(
+    () => (selected && allEntities ? parseMagicWeaponChoices(selected, allEntities) : []),
+    [selected, allEntities]
+  );
+  const chosenBaseWeapon = baseWeaponChoices.find((w) => w.id === baseWeaponId) ?? baseWeaponChoices[0];
   const moveSelection = (delta: number) => {
     if (matches.length === 0) return;
     const at = selected ? matches.findIndex((m) => m.id === selected.id) : -1;
@@ -456,22 +464,42 @@ export function CommandPalette({
                       {selected.category === 'monster' && isPlayerRole ? (
                         <span className="badge" title="Switch to DM role to spawn monsters">DM Only</span>
                       ) : (
-                        <button
-                          type="button"
-                          className={`btn ${ownedSet.has(selected.name.toLowerCase()) ? '' : 'btn-primary'}`}
-                          onClick={() => {
-                            onAddCompendiumItem(selected);
-                            if (categoryFilter !== 'spell') {
-                              onClose();
-                            }
-                          }}
-                        >
-                          {selected.category === 'monster'
-                            ? '+ Encounter'
-                            : ownedSet.has(selected.name.toLowerCase())
-                              ? 'On Sheet ✓ (+1)'
-                              : '+ Sheet'}
-                        </button>
+                        <>
+                          {baseWeaponChoices.length > 1 && chosenBaseWeapon && (
+                            <select
+                              aria-label="Base weapon"
+                              className="select"
+                              value={chosenBaseWeapon.id}
+                              onChange={(e) => setBaseWeaponId(e.target.value)}
+                            >
+                              {baseWeaponChoices.map((w) => (
+                                <option key={w.id} value={w.id}>
+                                  {w.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                          <button
+                            type="button"
+                            className={`btn ${ownedSet.has(selected.name.toLowerCase()) ? '' : 'btn-primary'}`}
+                            onClick={() => {
+                              const toAdd =
+                                baseWeaponChoices.length > 1 && chosenBaseWeapon
+                                  ? applyBaseWeaponToMagicItem(selected, chosenBaseWeapon)
+                                  : selected;
+                              onAddCompendiumItem(toAdd);
+                              if (categoryFilter !== 'spell') {
+                                onClose();
+                              }
+                            }}
+                          >
+                            {selected.category === 'monster'
+                              ? '+ Encounter'
+                              : ownedSet.has(selected.name.toLowerCase())
+                                ? 'On Sheet ✓ (+1)'
+                                : '+ Sheet'}
+                          </button>
+                        </>
                       )}
                       {onCopyAsHomebrew && ['monster', 'spell', 'weapon', 'armor', 'shield', 'gear', 'feat', 'feature'].includes(selected.category) && (
                         <button type="button" className="btn text-sm" title="Open a copy in the Homebrew Builder" onClick={() => onCopyAsHomebrew(selected.id)}>

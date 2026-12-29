@@ -139,3 +139,106 @@ export function migrateCharacterVariants(
   const r = migrateVariantItems(character.items, idx);
   return r.changed ? { character: { ...character, items: r.items }, changed: true } : { character, changed: false };
 }
+
+const SWORD_NAMES = new Set(['greatsword', 'longsword', 'rapier', 'scimitar', 'shortsword']);
+const AXE_NAMES = new Set(['battleaxe', 'greataxe', 'handaxe']);
+
+/**
+ * Returns valid base weapons for a generic or multi-base magic weapon entry
+ * (e.g. "Weapon (any sword)", "Weapon (Battleaxe, Greataxe, or Halberd)"), or [] if fixed.
+ */
+export function parseMagicWeaponChoices(
+  item: CompendiumEntity,
+  pool: readonly CompendiumEntity[]
+): CompendiumEntity[] {
+  if (item.category !== 'weapon') return [];
+  const header = item.entries[0] ?? item.activities[0]?.description ?? '';
+  const match = /\bweapon\s*\(([^)]+)\)/i.exec(header);
+  const spec = match?.[1]?.trim().toLowerCase() ?? '';
+  if (!spec) return [];
+
+  const isMulti =
+    /\bany\b/.test(spec) ||
+    /\bor\b/.test(spec) ||
+    spec.includes(',');
+  if (!isMulti) return [];
+
+  const plainWeapons = pool.filter(
+    (e) =>
+      e.category === 'weapon' &&
+      e.ruleset === item.ruleset &&
+      e.id !== item.id &&
+      !parseVariantName(e.name) &&
+      !e.requiresAttunement &&
+      !e.magicBonus &&
+      !(/\bweapon\s*\(/i.test(e.entries[0] ?? ''))
+  );
+
+  const byNorm = new Map<string, CompendiumEntity>();
+  for (const w of plainWeapons) {
+    const key = norm(w.name);
+    if (!byNorm.has(key)) byNorm.set(key, w);
+  }
+  const unique = Array.from(byNorm.values());
+
+  let filtered: CompendiumEntity[];
+  if (/\bany\s+sword\b/.test(spec) && /\baxe\b/.test(spec)) {
+    filtered = unique.filter((w) => SWORD_NAMES.has(norm(w.name)) || AXE_NAMES.has(norm(w.name)));
+  } else if (/\bany\s+sword\b/.test(spec)) {
+    filtered = unique.filter((w) => SWORD_NAMES.has(norm(w.name)));
+  } else if (/\bany\s+axe\b/.test(spec)) {
+    filtered = unique.filter((w) => AXE_NAMES.has(norm(w.name)));
+  } else if (/\bany\s+melee\b/.test(spec)) {
+    filtered = unique.filter((w) => !w.weapon?.ranged);
+  } else if (/\bany\b/.test(spec)) {
+    filtered = unique;
+  } else {
+    const listed = spec
+      .split(/,|\bor\b/)
+      .map((s) => norm(s))
+      .filter(Boolean);
+    const listedSet = new Set(listed);
+    filtered = unique.filter((w) => listedSet.has(norm(w.name)));
+  }
+
+  return filtered.length > 1 ? filtered.sort((a, b) => a.name.localeCompare(b.name)) : [];
+}
+
+/**
+ * Applies a chosen base weapon's stats (damage die, type, ability, properties, mastery, weight)
+ * to a multi-base magic weapon while preserving the magic item's bonus and extra elemental dice.
+ */
+export function applyBaseWeaponToMagicItem(
+  magicItem: CompendiumEntity,
+  baseWeapon: CompendiumEntity
+): CompendiumEntity {
+  const out = structuredClone(magicItem);
+  out.name = `${magicItem.name} (${baseWeapon.name})`;
+  if (baseWeapon.weapon) out.weapon = structuredClone(baseWeapon.weapon);
+  if (baseWeapon.weaponMastery) out.weaponMastery = baseWeapon.weaponMastery;
+  else delete out.weaponMastery;
+  if (baseWeapon.weight !== undefined) out.weight = baseWeapon.weight;
+
+  const magicAct = out.activities[0];
+  const baseAct = baseWeapon.activities[0];
+  if (magicAct && baseAct) {
+    const baseDie = /^(\d+d\d+|\d+)/.exec((baseAct.damageFormula ?? '').trim())?.[1];
+    const magicFormula = (magicAct.damageFormula ?? '').trim();
+    const extraDiceMatch = /^\d+d\d+((?:\+\d+d\d+)+)/.exec(magicFormula)?.[1] ?? '';
+    const nextDamageFormula = baseDie
+      ? `${baseDie}${extraDiceMatch}+@mod`
+      : magicAct.damageFormula;
+
+    const nextAct = {
+      ...magicAct,
+      name: out.name,
+      attackAbility: magicAct.damageType === 'radiant' ? magicAct.attackAbility : baseAct.attackAbility ?? magicAct.attackAbility,
+      damageFormula: nextDamageFormula,
+      damageType: magicAct.damageType === 'radiant' ? 'radiant' : baseAct.damageType ?? magicAct.damageType,
+    };
+    if (baseAct.attackRange) nextAct.attackRange = baseAct.attackRange;
+    else delete nextAct.attackRange;
+    out.activities[0] = nextAct;
+  }
+  return out;
+}

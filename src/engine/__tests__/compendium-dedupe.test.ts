@@ -4,6 +4,7 @@ import {
   applyDuplicateDecisions,
   dedupeCompendium,
   DEFAULT_SOURCE_PRIORITY,
+  exactKey,
   findNearDuplicates,
   nameSimilarity,
   normalizeEntityName,
@@ -95,14 +96,33 @@ describe('dedupeCompendium (audit C3)', () => {
     expect(sanitizeSourcePriority(null)).toEqual([...DEFAULT_SOURCE_PRIORITY]);
   });
 
+  it('unions class lists when merging duplicate spells so Free5e classes keep their spells', () => {
+    const srd = ent('srd14-spl-barkskin', 'Barkskin', 'SRD 5.1', { classes: ['druid', 'ranger'] });
+    const free = ent('free5e-spl-barkskin', 'Barkskin', 'Free5e (Solopass/free5e)', { classes: ['Druid', 'wodewose'] });
+    const out = dedupeCompendium([srd, free]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.id).toBe('srd14-spl-barkskin');
+    expect(out[0]!.classes).toEqual(['druid', 'ranger', 'wodewose']);
+  });
+
+  it('folds bare Free5e armor names into SRD "<Name> Armor" entries', () => {
+    const srdLeather = ent('srd14-arm-leather', 'Leather Armor', 'SRD 5.1', { category: 'armor' });
+    const freeLeather = ent('free5e-arm-leather', 'Leather', 'Free5e (Solopass/free5e)', { category: 'armor' });
+    const srdPlate = ent('srd14-arm-plate', 'Plate Armor', 'SRD 5.1', { category: 'armor' });
+    const freePlate = ent('free5e-arm-plate', 'Plate', 'Free5e (Solopass/free5e)', { category: 'armor' });
+    const srdHalfPlate = ent('srd24-arm-half-plate', 'Half-Plate Armor', 'SRD 5.2', { category: 'armor', ruleset: '2024' });
+    const freeHalfPlate = ent('free5e-arm-half-plate', 'Half Plate', 'Free5e (Solopass/free5e)', { category: 'armor', ruleset: '2024' });
+    const out = dedupeCompendium([srdLeather, freeLeather, srdPlate, freePlate, srdHalfPlate, freeHalfPlate]);
+    expect(out.map((e) => e.id)).toEqual(['srd14-arm-leather', 'srd14-arm-plate', 'srd24-arm-half-plate']);
+  });
+
   it('shrinks the real built-in + SRD library without losing any name', async () => {
     const all = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...(await loadCustomRepoEntities())];
     const out = dedupeCompendium(all);
     expect(out.length).toBeLessThan(all.length);
     const goblins = out.filter((e) => e.category === 'monster' && e.ruleset === '2014' && e.name === 'Goblin');
     expect(goblins).toHaveLength(1);
-    const key = (e: CompendiumEntity) => `${normalizeEntityName(e.name)}|${e.category}|${e.ruleset}`;
-    expect(new Set(out.map(key))).toEqual(new Set(all.map(key)));
+    expect(new Set(out.map(exactKey))).toEqual(new Set(all.map(exactKey)));
   });
 });
 

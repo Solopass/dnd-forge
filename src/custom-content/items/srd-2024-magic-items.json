@@ -487,7 +487,7 @@
     "name": "Berserker Axe",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/berserker-axe.png",
     "entries": [
       "Weapon (Battleaxe, Greataxe, or Halberd)",
@@ -496,7 +496,29 @@
       "Whenever another creature damages you while the weapon is in your possession, you must succeed on a DC 15 Wisdom saving throw or go berserk. This berserk state ends when you start your turn and there are no creatures within 60 feet of you that you can see or hear.",
       "While berserk, you regard the creature nearest to you that you can see or hear as your enemy. If there are multiple possible creatures, choose one at random. On each of your turns, you must move as close to the creature as possible and take the Attack action, targeting the creature. If you're unable to get close enough to the creature to attack it with the weapon, your turn ends after you've used up all your available movement. If the creature dies or can no longer be seen or heard by you, the next nearest creature that you can see or hear becomes your new target."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-berserker-axe",
+        "name": "Berserker Axe",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Battleaxe, Greataxe, or Halberd)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Topple",
+    "weight": 4
   },
   {
     "id": "srd24-mi-gear-boots-of-elvenkind",
@@ -946,28 +968,77 @@
     "name": "Dagger of Venom",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/dagger-of-venom.png",
     "entries": [
       "Weapon (Dagger)",
       "You gain a +1 bonus to attack rolls and damage rolls made with this magic weapon.",
       "You can take a Bonus Action to magically coat the blade with poison. The poison remains for 1 minute or until an attack using this weapon hits a creature. That creature must succeed on a DC 15 Constitution saving throw or take 2d10 Poison damage and have the Poisoned condition for 1 minute. The weapon can't be used this way again until the next dawn."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-dagger-of-venom",
+        "name": "Dagger of Venom",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d4+@mod",
+        "damageType": "piercing",
+        "description": "Weapon (Dagger)"
+      }
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light",
+        "thrown"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      }
+    },
+    "weaponMastery": "Nick",
+    "weight": 1
   },
   {
     "id": "srd24-mi-gear-dancing-sword",
     "name": "Dancing Sword",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/dancing-sword.png",
     "entries": [
       "Weapon (Greatsword, Longsword, Rapier, Scimitar, or Shortsword)",
       "You can take a Bonus Action to toss this magic weapon into the air. When you do so, the weapon begins to hover, flies up to 30 feet, and attacks one creature of your choice within 5 feet of itself. The weapon uses your attack roll and adds your ability modifier to damage rolls.",
       "While the weapon hovers, you can take a Bonus Action to cause it to fly up to 30 feet to another spot within 30 feet of you. As part of the same Bonus Action, you can cause the weapon to attack one creature within 5 feet of the weapon. After the hovering weapon attacks for the fourth time, it flies back to you and tries to return to your hand. If you have no hand free, the weapon falls to the ground in your space. If the weapon has no unobstructed path to you, it moves as close to you as it can and then falls to the ground. It also ceases to hover if you grasp it or are more than 30 feet away from it."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-dancing-sword",
+        "name": "Dancing Sword",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Greatsword, Longsword, Rapier, Scimitar, or Shortsword)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-decanter-of-endless-water",
@@ -1040,14 +1111,36 @@
     "name": "Defender",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/defender.png",
     "entries": [
       "Weapon (Any Melee Weapon)",
       "You gain a +3 bonus to attack rolls and damage rolls made with this magic weapon.",
       "The first time you attack with the weapon on each of your turns, you can transfer some or all of the weapon's bonus to your Armor Class. For example, you could reduce the bonus to your attack rolls and damage rolls to +1 and gain a +2 bonus to Armor Class. The adjusted bonuses remain in effect until the start of your next turn, although you must hold the weapon to gain a bonus to AC from it."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-defender",
+        "name": "Defender",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Melee Weapon)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-arm-demon-armor",
@@ -1138,14 +1231,36 @@
     "name": "Dragon Slayer",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/dragon-slayer.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "You gain a +1 bonus to attack rolls and damage rolls made with this magic weapon.",
       "The weapon deals an extra 3d6 damage of the weapon's type if the target is a Dragon."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-dragon-slayer",
+        "name": "Dragon Slayer",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-dust-of-disappearance",
@@ -1207,13 +1322,35 @@
     "name": "Dwarven Thrower",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/dwarven-thrower.png",
     "entries": [
       "Weapon (Warhammer)",
       "You gain a +3 bonus to attack rolls and damage rolls made with this magic weapon. It has the Thrown property with a normal range of 20 feet and a long range of 60 feet. When you hit with a ranged attack using this weapon, it deals an extra 1d8 Force damage, or an extra 2d8 Force damage if the target is a Giant. Immediately after hitting or missing, the weapon flies back to your hand."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-dwarven-thrower",
+        "name": "Dwarven Thrower",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "bludgeoning",
+        "description": "Weapon (Warhammer)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Push",
+    "weight": 5
   },
   {
     "id": "srd24-mi-gear-efficient-quiver",
@@ -1299,7 +1436,7 @@
     "name": "Energy Bow",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/energy-bow.png",
     "entries": [
       "Weapon (Longbow or Shortbow)",
@@ -1309,7 +1446,34 @@
       "**_Arrow of Transport._** As a Magic action, you can fire one energy arrow from this weapon at a target you can see within 60 feet of yourself. The target can be either a willing Medium or smaller creature or an object that isn't being worn or carried, provided the object is small enough to fit inside a 5-foot Cube. The arrow teleports the target to an unoccupied space you can see within 10 feet of you.",
       "**_Energy Ladder._** As a Magic action, you can loose a flurry of energy arrows from this weapon at a wall up to 60 feet away from yourself. The arrows become glowing rungs that stick out of the wall, forming a magical ladder up to 60 feet long on the wall. This ladder lasts for 1 minute before disappearing."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-energy-bow",
+        "name": "Energy Bow",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing",
+        "description": "Weapon (Longbow or Shortbow)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "heavy",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 150,
+        "long": 600
+      }
+    },
+    "weaponMastery": "Slow",
+    "weight": 2
   },
   {
     "id": "srd24-mi-gear-eversmoking-bottle",
@@ -1424,13 +1588,35 @@
     "name": "Flame Tongue",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/flame-tongue.png",
     "entries": [
       "Weapon (Any Melee Weapon)",
       "While holding this magic weapon, you can take a Bonus Action and use a command word to cause flames to engulf the damage-dealing part of the weapon. These flames shed Bright Light in a 40-foot radius and Dim Light for an additional 40 feet. While the weapon is ablaze, it deals an extra 2d6 Fire damage on a hit. The flames last until you take a Bonus Action to issue the command again or until you drop, stow, or sheathe the weapon."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-flame-tongue",
+        "name": "Flame Tongue",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+2d6+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Melee Weapon) (includes +2d6 fire when lit)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-folding-boat",
@@ -1451,7 +1637,7 @@
     "name": "Frost Brand",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/frost-brand.png",
     "entries": [
       "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword)",
@@ -1459,7 +1645,29 @@
       "In freezing temperatures, the weapon sheds Bright Light in a 10-foot radius and Dim Light for an additional 10 feet.",
       "When you draw this weapon, you can extinguish all nonmagical flames within 30 feet of yourself. Once used, this property can't be used again for 1 hour."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-frost-brand",
+        "name": "Frost Brand",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+1d6+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword) (includes +1d6 cold)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-gauntlets-of-ogre-power",
@@ -1506,14 +1714,36 @@
     "name": "Giant Slayer",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/giant-slayer.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "You gain a +1 bonus to attack rolls and damage rolls made with this magic weapon.",
       "When you hit a Giant with this weapon, the Giant takes an extra 2d6 damage of the weapon's type and must succeed on a DC 15 Strength saving throw or have the Prone condition."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-giant-slayer",
+        "name": "Giant Slayer",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-arm-glamoured-studded-leather",
@@ -1589,7 +1819,7 @@
     "name": "Hammer of Thunderbolts",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/hammer-of-thunderbolts.png",
     "entries": [
       "Weapon (Maul or Warhammer)",
@@ -1597,7 +1827,29 @@
       "The weapon has 5 charges. You can expend 1 charge and make a ranged attack with the weapon, hurling it as if it had the Thrown property with a normal range of 20 feet and a long range of 60 feet. If the attack hits, the weapon unleashes a thunderclap audible out to 300 feet. The target and every creature within 30 feet of it other than you must succeed on a DC 17 Constitution saving throw or have the Stunned condition until the end of your next turn. Immediately after hitting or missing, the weapon flies back to your hand. The weapon regains 1d4 + 1 expended charges daily at dawn.",
       "Giant's Bane. While you are attuned to the weapon and wearing either a Belt of Giant Strength or Gauntlets of Ogre Power to which you are also attuned, you gain the following benefits: Giants' Bane. When you roll a 20 on the d20 for an attack roll made with this weapon against a Giant, the creature must succeed on a DC 17 Constitution saving throw or die. Might of Giants. The Strength score bestowed by your Belt of Giant Strength or Gauntlets of Ogre Power increases by 4, to a maximum of 30."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-hammer-of-thunderbolts",
+        "name": "Hammer of Thunderbolts",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "bludgeoning",
+        "description": "Weapon (Maul or Warhammer)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Push",
+    "weight": 5
   },
   {
     "id": "srd24-mi-gear-handy-haversack",
@@ -1733,13 +1985,35 @@
     "name": "Holy Avenger",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/holy-avenger.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "You gain a +3 bonus to attack rolls and damage rolls made with this magic weapon. When you hit a Fiend or an Undead with it, that creature takes an extra 2d10 Radiant damage. While you hold the drawn weapon, it creates a 10-foot Emanation originating from you. You and all creatures Friendly to you in the Emanation have Advantage on saving throws against spells and other magical effects. If you have 17 or more levels in the Paladin class, the size of the Emanation increases to 30 feet."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-holy-avenger",
+        "name": "Holy Avenger",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-horn-of-blasting",
@@ -1989,14 +2263,39 @@
     "name": "Javelin of Lightning",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/javelin-of-lightning.png",
     "entries": [
       "Weapon (Javelin)",
       "Each time you make an attack roll with this magic weapon and hit, you can have it deal Lightning damage instead of Piercing damage.",
       "Lightning Bolt. When you throw this weapon at a target no farther than 120 feet from you, you can forgo making a ranged attack roll and instead turn the weapon into a bolt of lightning. This bolt forms a 5-foot-wide Line between you and the target. The target and each other creature in the Line (excluding you) makes a DC 13 Dexterity saving throw, taking 4d6 Lightning damage on a failed save or half as much damage on a successful one. Immediately after dealing this damage, the weapon reappears in your hand. This property can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-javelin-of-lightning",
+        "name": "Javelin of Lightning",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing",
+        "description": "Weapon (Javelin)"
+      }
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "thrown"
+      ],
+      "range": {
+        "normal": 30,
+        "long": 120
+      }
+    },
+    "weaponMastery": "Slow",
+    "weight": 2
   },
   {
     "id": "srd24-mi-gear-lantern-of-revealing",
@@ -2016,7 +2315,7 @@
     "name": "Luck Blade",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/luck-blade.png",
     "entries": [
       "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, Sickle, or Shortsword)",
@@ -2024,48 +2323,127 @@
       "Luck. If the weapon is on your person, you can call on its luck (no action required) to reroll one failed D20 Test if you don't have the Incapacitated condition. You must use the second roll. Once used, this property can't be used again until the next dawn.",
       "Wish. The weapon has 1d3 charges. While holding it, you can expend 1 charge and cast Wish from it. Once used, this property can't be used again until the next dawn. The weapon loses this property if it has no charges."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-luck-blade",
+        "name": "Luck Blade",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, Sickle, or Shortsword)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-mace-of-disruption",
     "name": "Mace of Disruption",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/mace-of-disruption.png",
     "entries": [
       "Weapon (Mace)",
       "When you hit a Fiend or an Undead with this magic weapon, that creature takes an extra 2d6 Radiant damage. If the target has 25 Hit Points or fewer after taking this damage, it must succeed on a DC 15 Wisdom saving throw or be destroyed. On a successful save, the creature has the Frightened condition until the end of your next turn.",
       "Light. While you hold this weapon, it sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-mace-of-disruption",
+        "name": "Mace of Disruption",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning",
+        "description": "Weapon (Mace)"
+      }
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    },
+    "weaponMastery": "Sap",
+    "weight": 2
   },
   {
     "id": "srd24-mi-gear-mace-of-smiting",
     "name": "Mace of Smiting",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/mace-of-smiting.png",
     "entries": [
       "Weapon (Mace)",
       "You gain a +1 bonus to attack rolls and damage rolls made with this magic weapon. The bonus increases to +3 when you use the weapon to attack a Construct.",
       "When you roll a 20 on an attack roll made with this weapon, the target takes an extra 7 Bludgeoning damage, or 14 Bludgeoning damage if it's a Construct. If a Construct has 25 Hit Points or fewer after taking this damage, it is destroyed."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-mace-of-smiting",
+        "name": "Mace of Smiting",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning",
+        "description": "Weapon (Mace)"
+      }
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    },
+    "weaponMastery": "Sap",
+    "weight": 2
   },
   {
     "id": "srd24-mi-gear-mace-of-terror",
     "name": "Mace of Terror",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/mace-of-terror.png",
     "entries": [
       "Weapon (Mace)",
       "This magic weapon has 3 charges and regains 1d3 expended charges daily at dawn. While holding the weapon, you can take a Magic action and expend 1 charge to release a wave of terror from it. Each creature of your choice within 30 feet of you must succeed on a DC 15 Wisdom saving throw or have the Frightened condition for 1 minute. While Frightened in this way, a creature must spend its turns trying to move as far away from you as it can, and it can't make Opportunity Attacks. For its action, it can use only the Dash action or try to escape from an effect that prevents it from moving. If it has nowhere it can move, the creature can take the Dodge action. At the end of each of its turns, a creature repeats the save, ending the effect on itself on a success."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-mace-of-terror",
+        "name": "Mace of Terror",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning",
+        "description": "Weapon (Mace)"
+      }
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": []
+    },
+    "weaponMastery": "Sap",
+    "weight": 2
   },
   {
     "id": "srd24-mi-gear-mantle-of-spell-resistance",
@@ -2344,21 +2722,43 @@
     "name": "Nine Lives Stealer",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/nine-lives-stealer.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "You gain a +2 bonus to attack rolls and damage rolls made with this magic weapon.",
       "Life Stealing. The weapon has 1d8 + 1 charges. When you attack a creature that has fewer than 100 Hit Points with this weapon and roll a 20 on the d20 for the attack roll, the creature must succeed on a DC 15 Constitution saving throw or be slain instantly as the sword tears its life force from its body. Constructs and Undead succeed on the save automatically. The weapon loses 1 charge if the creature is slain. When the weapon has no charges remaining, it loses this property."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-nine-lives-stealer",
+        "name": "Nine Lives Stealer",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-oathbow",
     "name": "Oathbow",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/oathbow.png",
     "entries": [
       "Weapon (Longbow or Shortbow)",
@@ -2366,7 +2766,34 @@
       "When you make a ranged attack roll with this weapon against your sworn enemy, you have Advantage on the roll. In addition, your target gains no benefit from Half Cover or Three-Quarters Cover, and you suffer no Disadvantage due to long range. If the attack hits, your sworn enemy takes an extra 3d6 Piercing damage.",
       "While your sworn enemy lives, you have Disadvantage on attack rolls with all other weapons."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-oathbow",
+        "name": "Oathbow",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing",
+        "description": "Weapon (Longbow or Shortbow) (+3d6 piercing vs sworn enemy)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": true,
+      "properties": [
+        "ammunition",
+        "heavy",
+        "two-handed"
+      ],
+      "range": {
+        "normal": 150,
+        "long": 600
+      }
+    },
+    "weaponMastery": "Slow",
+    "weight": 2
   },
   {
     "id": "srd24-mi-gear-oil-of-etherealness",
@@ -2827,7 +3254,7 @@
     "name": "Quarterstaff of the Acrobat",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/quarterstaff-of-the-acrobat.png",
     "entries": [
       "Weapon (Quarterstaff)",
@@ -2839,7 +3266,29 @@
       "**_Attack Deflection (Quarterstaff Form Only)._** When you are hit by an attack while holding the weapon, you can take a Reaction to twirl the weapon around you, gaining a +5 bonus to your Armor Class against the triggering attack, potentially causing the attack to miss you. You can't use this property again until you finish a Short or Long Rest.",
       "**_Ranged Weapon (Quarterstaff Form Only)._** This weapon has the Thrown property with a normal range of 30 feet and a long range of 120 feet. Immediately after you make a ranged attack with the weapon, it flies back to your hand."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-quarterstaff-of-the-acrobat",
+        "name": "Quarterstaff of the Acrobat",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning",
+        "description": "Weapon (Quarterstaff)"
+      }
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d8"
+    },
+    "weaponMastery": "Topple",
+    "weight": 4
   },
   {
     "id": "srd24-mi-gear-ring-of-animal-influence",
@@ -3410,13 +3859,35 @@
     "name": "Scimitar of Speed",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/scimitar-of-speed.png",
     "entries": [
       "Weapon (Scimitar)",
       "You gain a +2 bonus to attack rolls and damage rolls made with this magic weapon. In addition, you can make one attack with it as a Bonus Action on each of your turns."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-scimitar-of-speed",
+        "name": "Scimitar of Speed",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d6+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Scimitar)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "finesse",
+        "light"
+      ]
+    },
+    "weaponMastery": "Nick",
+    "weight": 3
   },
   {
     "id": "srd24-mi-arm-shield",
@@ -3903,7 +4374,7 @@
     "name": "Sun Blade",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/sun-blade.png",
     "entries": [
       "Weapon (Longsword)",
@@ -3912,47 +4383,136 @@
       "You gain a +2 bonus to attack rolls and damage rolls made with this weapon, which deals Radiant damage instead of Slashing damage. When you hit an Undead with it, that target takes an extra 1d8 Radiant damage.",
       "Sunlight. The sword's luminous blade emits Bright Light in a 15-foot radius and Dim Light for an additional 15 feet. The light is sunlight. While the blade persists, you can take a Magic action to expand or reduce its radius of Bright Light and Dim Light by 5 feet each, to a maximum of 30 feet each or a minimum of 10 feet each."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-sun-blade",
+        "name": "Sun Blade",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "dex",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "radiant",
+        "description": "Weapon (Longsword)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3,
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-gear-sword-of-life-stealing",
     "name": "Sword of Life Stealing",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/sword-of-life-stealing.png",
     "entries": [
       "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword)",
       "When you attack a creature with this magic weapon and roll a 20 on the d20 for the attack roll, that target takes an extra 15 Necrotic damage if it isn't a Construct or an Undead, and you gain Temporary Hit Points equal to the amount of Necrotic damage taken."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-sword-of-life-stealing",
+        "name": "Sword of Life Stealing",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-sword-of-sharpness",
     "name": "Sword of Sharpness",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/sword-of-sharpness.png",
     "entries": [
       "Weapon (Glaive, Greatsword, Longsword, or Scimitar)",
       "When you attack an object with this magic weapon and hit, maximize your weapon damage dice against the target.",
       "When you attack a creature with this weapon and roll a 20 on the d20 for the attack roll, that target takes an extra 14 Slashing damage and gains 1 Exhaustion level."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-sword-of-sharpness",
+        "name": "Sword of Sharpness",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Glaive, Greatsword, Longsword, or Scimitar)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-sword-of-wounding",
     "name": "Sword of Wounding",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/sword-of-wounding.png",
     "entries": [
       "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword)",
       "When you hit a creature with an attack using this magic weapon, the target takes an extra 2d6 Necrotic damage and must succeed on a DC 15 Constitution saving throw or be unable to regain Hit Points for 1 hour. The target repeats the save at the end of each of its turns, ending the effect on itself on a success."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-sword-of-wounding",
+        "name": "Sword of Wounding",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Glaive, Greatsword, Longsword, Rapier, Scimitar, or Shortsword)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-talisman-of-pure-good",
@@ -4002,7 +4562,7 @@
     "name": "Thunderous Greatclub",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/thunderous-greatclub.png",
     "entries": [
       "Weapon (Greatclub)",
@@ -4011,7 +4571,28 @@
       "**_Clap of Thunder._** As a Magic action, you can strike the weapon against a hard surface to create a loud clap of thunder audible out to 300 feet. You also create a 30-foot Cone of thunderous energy. Each creature in the Cone must succeed on a DC 15 Strength saving throw or have the Prone condition. Nonmagical objects in the Cone that aren't being worn or carried take 3d8 Thunder damage.",
       "**_Earthquake._** As a Magic action, you can strike the weapon against the ground to create an intense seismic disturbance in a 50-foot-radius circle centered on the point of impact. Structures in contact with the ground in that area take 50 Bludgeoning damage, and each creature on the ground in that area must succeed on a DC 20 Dexterity saving throw or have the Prone condition. If that creature is also concentrating, it must succeed on a DC 20 Constitution saving throw, or its Concentration is broken. In addition, you can cause a 30-foot-deep, 10-foot-wide fissure to open up on the ground anywhere in the area. Any creature on a spot where the fissure opens must make a DC 20 Dexterity saving throw, falling into the fissure on a failed save or moving with the fissure's edge on a successful one. Any structure on a spot where the fissure opens collapses into the fissure. Once you use this property, it can't be used again until the next dawn."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-thunderous-greatclub",
+        "name": "Thunderous Greatclub",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "bludgeoning",
+        "description": "Weapon (Greatclub)"
+      }
+    ],
+    "weapon": {
+      "kind": "simple",
+      "ranged": false,
+      "properties": [
+        "two-handed"
+      ]
+    },
+    "weaponMastery": "Push",
+    "weight": 10
   },
   {
     "id": "srd24-mi-gear-tome-of-clear-thought",
@@ -4057,13 +4638,40 @@
     "name": "Trident of Fish Command",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/trident-of-fish-command.png",
     "entries": [
       "Weapon (Trident)",
       "This magic weapon has 3 charges, and it regains 1d3 expended charges daily at dawn. While you carry it, you can expend 1 charge to cast Dominate Beast (save DC 15) from it on a Beast that has a Swim Speed."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-trident-of-fish-command",
+        "name": "Trident of Fish Command",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "piercing",
+        "description": "Weapon (Trident)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "thrown",
+        "versatile"
+      ],
+      "range": {
+        "normal": 20,
+        "long": 60
+      },
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Topple",
+    "weight": 4
   },
   {
     "id": "srd24-mi-gear-universal-solvent",
@@ -4084,27 +4692,71 @@
     "name": "Vicious Weapon",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/vicious-weapon.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "This magic weapon deals an extra 2d6 damage to any creature it hits. This extra damage is of the same type as the weapon's normal damage."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-vicious-weapon",
+        "name": "Vicious Weapon",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-vorpal-sword",
     "name": "Vorpal Sword",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/vorpal-sword.png",
     "entries": [
       "Weapon (Glaive, Greatsword, Longsword, or Scimitar)",
       "You gain a +3 bonus to attack rolls and damage rolls made with this magic weapon. In addition, the weapon ignores Resistance to Slashing damage.",
       "When you use this weapon to attack a creature that has at least one head and roll a 20 on the d20 for the attack roll, you cut off one of the creature's heads. The creature dies if it can't survive without the lost head. A creature is immune to this effect if it has Immunity to Slashing damage, if it doesn't have or need a head, or if the GM decides that the creature is too big for its head to be cut off with this weapon. Such a creature instead takes an extra 30 Slashing damage from the hit. If the creature has Legendary Resistance, it can expend one daily use of that trait to avoid losing its head, taking the extra damage instead."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-vorpal-sword",
+        "name": "Vorpal Sword",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Glaive, Greatsword, Longsword, or Scimitar)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-wand-of-binding",
@@ -4363,62 +5015,153 @@
     "name": "Weapon",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/weapon.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "You have a bonus to attack rolls and damage rolls made with this magic weapon. The bonus is determined by the weapon's rarity."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-weapon",
+        "name": "Weapon",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-weapon-1",
     "name": "Weapon +1",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/weapon.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "Uncommon (+1)",
       "You have a +1 bonus to attack rolls and damage rolls made with this magic weapon."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-weapon-1",
+        "name": "Weapon +1",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "magicBonus": 1,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-weapon-2",
     "name": "Weapon +2",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/weapon.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "Rare (+2)",
       "You have a +2 bonus to attack rolls and damage rolls made with this magic weapon."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-weapon-2",
+        "name": "Weapon +2",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "magicBonus": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-weapon-3",
     "name": "Weapon +3",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/weapon.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
       "Very Rare (+3)",
       "You have a +3 bonus to attack rolls and damage rolls made with this magic weapon."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-weapon-3",
+        "name": "Weapon +3",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "magicBonus": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-weapon-of-warning",
     "name": "Weapon of Warning",
     "source": "SRD 5.2",
     "ruleset": "2024",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/weapon-of-warning.png",
     "entries": [
       "Weapon (Any Simple or Martial)",
@@ -4426,7 +5169,29 @@
       "Alarm. The weapon magically awakens each subject who is sleeping naturally when combat begins. This benefit doesn't wake a subject from magically induced sleep.",
       "Supernatural Readiness. Each subject has Advantage on its Initiative rolls."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd24-mi-wpn-weapon-of-warning",
+        "name": "Weapon of Warning",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (Any Simple or Martial)"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weaponMastery": "Sap",
+    "weight": 3
   },
   {
     "id": "srd24-mi-gear-well-of-many-worlds",

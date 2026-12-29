@@ -137,12 +137,14 @@ export function lintCompendiumEntities(
   for (const e of entities) {
     // 1. Weapons missing damage dice/type, or stored as plain gear with no attack
     if (e.category === 'weapon' && !isNet(e.name)) {
-      const atk = e.activities.find((a) => a.type === 'attack');
+      const atk =
+        e.activities.find((a) => a.type === 'attack') ??
+        e.activities.find((a) => a.type === 'save' && a.damageFormula && a.damageType);
       const hasDice = Boolean(atk?.damageFormula && DICE_RE.test(atk.damageFormula));
       const hasType = Boolean(atk?.damageType && atk.damageType.trim().length > 0);
       if (!atk || !hasDice || !hasType) {
         const missing = !atk
-          ? 'no attack activity'
+          ? 'no attack/save damage activity'
           : !hasDice && !hasType
             ? 'missing damage dice and damage type'
             : !hasDice

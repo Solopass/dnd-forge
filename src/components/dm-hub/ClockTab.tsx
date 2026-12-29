@@ -9,6 +9,7 @@ import {
 } from '../../engine/downtime-rules';
 import type { BastionFacility, BastionState, CampaignRecord, DowntimeProject } from '../../types/campaign';
 import { useContextMenu } from '../ContextMenuProvider';
+import { copyToClipboard } from '../ContextMenu';
 
 interface ClockTabProps {
   campaign: CampaignRecord;
@@ -77,13 +78,7 @@ export function ClockTab({
               {
                 key: 'copy',
                 label: 'Copy current date & time',
-                onSelect: () => {
-                  try {
-                    void navigator.clipboard?.writeText(formatWorldClock(campaign.clock));
-                  } catch {
-                    // ignore clipboard failure
-                  }
-                },
+                onSelect: () => copyToClipboard(formatWorldClock(campaign.clock)),
               },
             ])
           }

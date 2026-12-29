@@ -5,7 +5,7 @@ import { COMPANION_KINDS, COMPANION_KIND_LABELS, isFindFamiliarForm } from '../e
 import type { AddCompanionInput } from '../state/store/companions';
 import { MonsterStatblock } from './MonsterStatblock';
 import { useContextMenu } from './ContextMenuProvider';
-import type { ContextMenuItem } from './ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 
 interface CompanionsPanelProps {
   companions: Companion[];
@@ -97,13 +97,7 @@ export function CompanionsPanel({
                 {
                   key: 'copy',
                   label: 'Copy name',
-                  onSelect: () => {
-                    try {
-                      void navigator.clipboard?.writeText(c.node.name);
-                    } catch {
-                      // ignore clipboard failure
-                    }
-                  },
+                  onSelect: () => copyToClipboard(c.node.name),
                 },
                 {
                   key: 'remove',

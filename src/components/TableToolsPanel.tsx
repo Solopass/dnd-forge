@@ -113,14 +113,15 @@ export function TableToolsPanel({
         className="card forge-stack"
         aria-label="Roll tables"
         onContextMenu={(e) => {
-          if (!table) return;
-          const items: ContextMenuItem[] = [
-            { key: 'g-tbl', group: table.table.name },
-            { key: 'roll-default', label: 'Roll table', onSelect: () => onRollTable(table.key, visibility) },
-          ];
-          if (canChooseVisibility) {
-            items.push({ key: 'roll-public', label: 'Roll publicly', onSelect: () => onRollTable(table.key, 'public') });
-            items.push({ key: 'roll-hidden', label: 'Roll hidden (DM only)', onSelect: () => onRollTable(table.key, 'dm_hidden') });
+          if (!table && !deck) return;
+          const items: ContextMenuItem[] = [];
+          if (table) {
+            items.push({ key: 'g-tbl', group: table.table.name });
+            items.push({ key: 'roll-default', label: 'Roll table', onSelect: () => onRollTable(table.key, visibility) });
+            if (canChooseVisibility) {
+              items.push({ key: 'roll-public', label: 'Roll publicly', onSelect: () => onRollTable(table.key, 'public') });
+              items.push({ key: 'roll-hidden', label: 'Roll hidden (DM only)', onSelect: () => onRollTable(table.key, 'dm_hidden') });
+            }
           }
           if (deck) {
             items.push({ key: 'g-deck', group: deck.deck.name });

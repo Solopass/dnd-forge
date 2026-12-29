@@ -7,7 +7,7 @@ import type { CampaignRecord, ExternalRepoConfig } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
 import type { SkillKey } from '../../types/core';
 import { useContextMenu } from '../ContextMenuProvider';
-import type { ContextMenuItem } from '../ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 interface PartyTabProps {
   campaign: CampaignRecord;
@@ -130,15 +130,10 @@ export function PartyTab({
                         items.push({
                           key: 'copy-stats',
                           label: 'Copy PC stats summary',
-                          onSelect: () => {
-                            try {
-                              void navigator.clipboard?.writeText(
-                                `${pc.name} — AC ${resolved.ac.final}, HP ${resolved.hp.current}/${resolved.hp.max}, Pass. Perc ${resolved.passivePerception}, Pass. Insight ${resolved.passiveInsight}`
-                              );
-                            } catch {
-                              // ignore clipboard failure
-                            }
-                          },
+                          onSelect: () =>
+                            copyToClipboard(
+                              `${pc.name} — AC ${resolved.ac.final}, HP ${resolved.hp.current}/${resolved.hp.max}, Pass. Perc ${resolved.passivePerception}, Pass. Insight ${resolved.passiveInsight}`
+                            ),
                         });
                         contextMenu.openFromEvent(e, `${pc.name} actions`, items);
                       }}

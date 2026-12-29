@@ -160,7 +160,7 @@ describe('ContextMenuProvider', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('closes on outside pointerdown and leaves pill rows open by default', () => {
+  it('closes on outside pointerdown, leaves pill rows open by default, and toggles pill active state in place', () => {
     const onPill = vi.fn();
     render(
       <ContextMenuProvider>
@@ -169,9 +169,12 @@ describe('ContextMenuProvider', () => {
     );
 
     fireEvent.contextMenu(screen.getByTestId('trigger'), { clientX: 20, clientY: 20 });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Prone' }));
+    const proneBtn = screen.getByRole('menuitem', { name: 'Prone' });
+    expect(proneBtn.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(proneBtn);
     expect(onPill).toHaveBeenCalledWith('prone');
     expect(screen.getByRole('menu')).toBeTruthy();
+    expect(proneBtn.getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.pointerDown(screen.getByTestId('outside'));
     expect(screen.queryByRole('menu')).toBeNull();

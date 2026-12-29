@@ -8,6 +8,7 @@ import {
 } from '../engine/command-api';
 import type { TableToolResult } from '../state/store/table-tools';
 import { useContextMenu } from './ContextMenuProvider';
+import { copyToClipboard } from './ContextMenu';
 
 interface MacroBarProps {
   macros: readonly CharacterMacro[];
@@ -163,13 +164,7 @@ export function MacroBar({
                   {
                     key: 'copy',
                     label: m.script ? 'Copy script' : `Copy formula (${m.expr})`,
-                    onSelect: () => {
-                      try {
-                        void navigator.clipboard?.writeText(m.script ?? m.expr);
-                      } catch {
-                        // ignore clipboard failure
-                      }
-                    },
+                    onSelect: () => copyToClipboard(m.script ?? m.expr),
                   },
                   {
                     key: 'delete',

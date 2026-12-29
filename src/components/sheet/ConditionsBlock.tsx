@@ -4,7 +4,7 @@ import { WILD_SHAPE_BEAST_FORMS } from '../../engine/srd-packs';
 import type { ResolvedCharacterSheet, WildShapeForm } from '../../types/character';
 import { STANDARD_CONDITIONS } from '../../types/core';
 import { useContextMenu } from '../ContextMenuProvider';
-import type { ContextMenuItem } from '../ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 export interface ConditionsBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -61,13 +61,7 @@ export function ConditionsBlock({
           items.push({
             key: 'copy-conds',
             label: 'Copy active conditions',
-            onSelect: () => {
-              try {
-                void navigator.clipboard?.writeText(sheet.conditions.join(', '));
-              } catch {
-                // ignore clipboard failure
-              }
-            },
+            onSelect: () => copyToClipboard(sheet.conditions.join(', ')),
           });
           items.push({
             key: 'clear-conds',

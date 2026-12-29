@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { handleRovingKeys } from '../lib/roving-keys';
 
@@ -35,6 +35,8 @@ export interface ContextMenuPillsItem {
   pills: ContextMenuPillOption[];
   /** Close the menu after clicking a pill (default false so users can toggle multiple conditions). */
   closeOnSelect?: boolean;
+  /** Minimum number of pills that must remain active in this row when toggling in place. */
+  minActive?: number;
   group?: undefined;
 }
 
@@ -56,7 +58,10 @@ const VIEWPORT_MARGIN = 8;
 /** Best-effort clipboard write for context-menu Copy actions. */
 export function copyToClipboard(text: string): void {
   try {
-    void navigator.clipboard?.writeText(text);
+    const res = navigator.clipboard?.writeText(text);
+    if (res && typeof res.catch === 'function') {
+      res.catch(() => {});
+    }
   } catch {
     // clipboard can be unavailable in restricted contexts
   }
@@ -99,6 +104,11 @@ interface ContextMenuProps {
  */
 export function ContextMenu({ menu, onClose }: ContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const [pillOverrides, setPillOverrides] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setPillOverrides({});
+  }, [menu]);
 
   useLayoutEffect(() => {
     const el = menuRef.current;
@@ -169,27 +179,52 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
           );
         }
         if (item.pills !== undefined) {
+          const isPillActive = (pill: ContextMenuPillOption) => {
+            if (pill.active === undefined) return undefined;
+            const id = `${item.key}:${pill.key}`;
+            return id in pillOverrides ? pillOverrides[id] : pill.active;
+          };
           return (
             <div key={item.key} className="context-menu-pills-row">
               {item.label && <div className="context-menu-pills-label">{item.label}</div>}
               <div className="context-menu-pills">
-                {item.pills.map((pill) => (
-                  <button
-                    key={pill.key}
-                    type="button"
-                    role="menuitem"
-                    aria-pressed={pill.active}
-                    className={`pill pill-sm ${pill.active ? 'active' : ''}`}
-                    title={pill.title}
-                    disabled={pill.disabled}
-                    onClick={() => {
-                      pill.onSelect();
-                      if (item.closeOnSelect) onClose(true);
-                    }}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
+                {item.pills.map((pill) => {
+                  const active = isPillActive(pill);
+                  return (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      role="menuitem"
+                      aria-pressed={active}
+                      className={`pill pill-sm ${active ? 'active' : ''}`}
+                      title={pill.title}
+                      disabled={pill.disabled}
+                      onClick={() => {
+                        pill.onSelect();
+                        if (item.closeOnSelect) {
+                          onClose(true);
+                          return;
+                        }
+                        if (active !== undefined) {
+                          const id = `${item.key}:${pill.key}`;
+                          setPillOverrides((prev) => {
+                            const cur = id in prev ? prev[id]! : pill.active!;
+                            if (cur && item.minActive !== undefined) {
+                              const activeCount = item.pills.filter((p) => {
+                                const pid = `${item.key}:${p.key}`;
+                                return pid in prev ? prev[pid] : Boolean(p.active);
+                              }).length;
+                              if (activeCount <= item.minActive) return prev;
+                            }
+                            return { ...prev, [id]: !cur };
+                          });
+                        }
+                      }}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           );

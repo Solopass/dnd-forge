@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultColumnLayout } from '../../engine/column-layout';
 import { readColumnLayout, writeColumnLayout } from '../../storage/column-layout-store';
 import type { ColumnLayoutConfig, ColumnLayoutKind } from '../../types/column-layout';
@@ -87,15 +87,19 @@ export function useColumnLayout(opts: {
   const update = useCallback((fn: (cfg: ColumnLayoutConfig) => ColumnLayoutConfig) => {
     setDraft((d) => (d ? fn(d) : d));
   }, []);
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   const updateSaved = useCallback(
     (fn: (cfg: ColumnLayoutConfig) => ColumnLayoutConfig) => {
-      const next = fn(saved[kind]);
+      const next = fn(savedRef.current[kind]);
       const error = writeColumnLayout(kind, next);
       if (error) appendLog(`Could not save the ${kind === 'classic' ? 'Beyond Classic' : 'Unified Command'} layout in this browser (${error}). It stays until you close the page.`, 'warn');
-      setSaved((s) => ({ ...s, [kind]: next }));
+      const updated = { ...savedRef.current, [kind]: next };
+      savedRef.current = updated;
+      setSaved(updated);
       setDraft((d) => (d ? fn(d) : d));
     },
-    [saved, kind, appendLog]
+    [kind, appendLog]
   );
 
   return { kind, config: editing && draft ? draft : saved[kind], saved, editing, narrow, canCustomize, start, done, cancel, reset, applySaved, update, updateSaved };

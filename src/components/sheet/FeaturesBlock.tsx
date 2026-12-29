@@ -7,7 +7,7 @@ import { TaggedDescription } from './action-list';
 import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { EntityImage } from '../EntityImage';
 import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
-import type { ContextMenuItem } from '../ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 export interface FeaturesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -140,13 +140,7 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
             items.push({
               key: 'copy',
               label: 'Copy name',
-              onSelect: () => {
-                try {
-                  void navigator.clipboard?.writeText(feat.name);
-                } catch {
-                  // ignore clipboard failure
-                }
-              },
+              onSelect: () => copyToClipboard(feat.name),
             });
             return items;
           };

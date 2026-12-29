@@ -10,7 +10,7 @@ import { displayItemName } from '../engine/magic-variants';
 import { defaultIconForEntity } from '../engine/icon-catalog';
 import { EntityImage } from './EntityImage';
 import { handleContextMenuKey, useContextMenu } from './ContextMenuProvider';
-import type { ContextMenuItem } from './ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 import { useSheetRefresh } from './SheetRefreshContext';
 
 interface InventoryHubProps {
@@ -278,13 +278,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                   itemsList.push({
                     key: 'copy',
                     label: 'Copy name',
-                    onSelect: () => {
-                      try {
-                        void navigator.clipboard?.writeText(displayItemName(item));
-                      } catch {
-                        // ignore clipboard failure
-                      }
-                    },
+                    onSelect: () => copyToClipboard(displayItemName(item)),
                   });
                   return itemsList;
                 };

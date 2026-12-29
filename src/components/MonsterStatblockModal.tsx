@@ -3,6 +3,7 @@ import { Activity } from '../types/compendium';
 import { ModalDialog } from './ModalDialog';
 import { MonsterStatblock } from './MonsterStatblock';
 import { useContextMenu } from './ContextMenuProvider';
+import { copyToClipboard } from './ContextMenu';
 
 interface MonsterStatblockModalProps {
   combatant: CombatantNode | null;
@@ -39,13 +40,7 @@ export function MonsterStatblockModal({
             {
               key: 'copy-name',
               label: 'Copy name',
-              onSelect: () => {
-                try {
-                  void navigator.clipboard?.writeText(combatant.name);
-                } catch {
-                  // ignore clipboard failure
-                }
-              },
+              onSelect: () => copyToClipboard(combatant.name),
             },
             ...(hideStats
               ? []
@@ -53,15 +48,10 @@ export function MonsterStatblockModal({
                   {
                     key: 'copy-summary',
                     label: 'Copy stat summary',
-                    onSelect: () => {
-                      try {
-                        void navigator.clipboard?.writeText(
-                          `${combatant.name} (${combatant.size ?? 'medium'}) — AC ${combatant.ac}, HP ${combatant.hp.current}/${combatant.hp.max}`
-                        );
-                      } catch {
-                        // ignore clipboard failure
-                      }
-                    },
+                    onSelect: () =>
+                      copyToClipboard(
+                        `${combatant.name} (${combatant.size ?? 'medium'}) — AC ${combatant.ac}, HP ${combatant.hp.current}/${combatant.hp.max}`
+                      ),
                   },
                 ]),
           ])

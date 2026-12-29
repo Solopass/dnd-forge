@@ -5,7 +5,7 @@ import { exhaustionD20Penalty } from '../../engine/edition-rules';
 import { breakdownText } from '../../engine/stat-breakdown';
 import { BreakdownTrigger } from './StatBreakdown';
 import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
-import type { ContextMenuItem } from '../ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 export interface AbilitiesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -65,15 +65,10 @@ export function AbilitiesBlock({ sheet, onRollCheck }: AbilitiesBlockProps) {
           {
             key: 'copy',
             label: `Copy ${fullName} summary`,
-            onSelect: () => {
-              try {
-                void navigator.clipboard?.writeText(
-                  `${fullName} ${ab.score.final} (check ${modSign}${checkMod}, save ${saveSign}${ab.save.final})`
-                );
-              } catch {
-                // ignore clipboard failure
-              }
-            },
+            onSelect: () =>
+              copyToClipboard(
+                `${fullName} ${ab.score.final} (check ${modSign}${checkMod}, save ${saveSign}${ab.save.final})`
+              ),
           },
         ];
         return (

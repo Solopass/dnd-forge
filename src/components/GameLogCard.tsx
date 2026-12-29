@@ -1,6 +1,6 @@
 import type { RollCard } from '../engine/game-log';
 import { useContextMenu } from './ContextMenuProvider';
-import type { ContextMenuItem } from './ContextMenu';
+import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 
 interface GameLogCardProps {
   card: RollCard;
@@ -49,26 +49,14 @@ export function GameLogCard({ card, who, time, dmOnly, whisper, compact, onRerol
           {
             key: 'copy-summary',
             label: 'Copy roll summary',
-            onSelect: () => {
-              try {
-                void navigator.clipboard?.writeText(formatSummary());
-              } catch {
-                // ignore clipboard failure
-              }
-            },
+            onSelect: () => copyToClipboard(formatSummary()),
           },
         ];
         if (card.expression) {
           items.push({
             key: 'copy-expr',
             label: `Copy formula (${card.expression})`,
-            onSelect: () => {
-              try {
-                void navigator.clipboard?.writeText(card.expression!);
-              } catch {
-                // ignore clipboard failure
-              }
-            },
+            onSelect: () => copyToClipboard(card.expression!),
           });
           if (onReroll) {
             items.push({

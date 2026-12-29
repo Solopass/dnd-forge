@@ -147,22 +147,74 @@
 
   --accent-brand: var(--accent-blue);
   --accent-gold: var(--accent-amber);
-  --btn-primary-bg: #2563eb;
-  --btn-primary-border: #60a5fa;
-  --btn-primary-hover-bg: #3b82f6;
-  --btn-primary-hover-border: #93c5fd;
+  --btn-primary-bg: color-mix(in oklab, var(--accent-brand) 82%, #000000);
+  --btn-primary-border: color-mix(in oklab, var(--accent-brand) 65%, #ffffff);
+  --btn-primary-hover-bg: var(--accent-brand);
+  --btn-primary-hover-border: color-mix(in oklab, var(--accent-brand) 48%, #ffffff);
+  --btn-primary-text: var(--on-accent-brand);
+  --btn-hover-bg: var(--bg-hover);
 
   /* Tints of the accents for borders and soft fills; --bg-map is the always-dark battlemap canvas */
   --accent-amber-border: color-mix(in srgb, var(--accent-amber) 50%, transparent);
-  --accent-amber-soft: color-mix(in srgb, var(--accent-amber) 8%, transparent);
+  --accent-amber-soft: color-mix(in srgb, var(--accent-amber) 12%, transparent);
   --accent-red-border: color-mix(in srgb, var(--accent-red) 50%, transparent);
-  --accent-red-soft: color-mix(in srgb, var(--accent-red) 12%, transparent);
+  --accent-red-soft: color-mix(in srgb, var(--accent-red) 14%, transparent);
   --accent-green-border: color-mix(in srgb, var(--accent-green) 50%, transparent);
+  --accent-green-soft: color-mix(in srgb, var(--accent-green) 14%, transparent);
   --accent-blue-border: color-mix(in srgb, var(--accent-blue) 50%, transparent);
+  --accent-blue-soft: color-mix(in srgb, var(--accent-blue) 14%, transparent);
+  --accent-purple-border: color-mix(in srgb, var(--accent-purple) 50%, transparent);
+  --accent-purple-soft: color-mix(in srgb, var(--accent-purple) 14%, transparent);
+  --accent-teal-border: color-mix(in srgb, var(--accent-teal) 50%, transparent);
+  --accent-teal-soft: color-mix(in srgb, var(--accent-teal) 14%, transparent);
+  --accent-gold-border: color-mix(in srgb, var(--accent-gold) 50%, transparent);
+  --accent-gold-soft: color-mix(in srgb, var(--accent-gold) 14%, transparent);
+  --accent-magenta-border: color-mix(in srgb, var(--accent-magenta) 50%, transparent);
+  --accent-magenta-soft: color-mix(in srgb, var(--accent-magenta) 14%, transparent);
   --bg-map: #0b0e14;
   --accent-map-light: #f59e0b;
   --bg-card-header: color-mix(in oklab, var(--accent-brand) 6%, transparent);
   --bg-rail: light-dark(#eaeef2, #0b0e14);
+
+  /* Per-element semantic color tokens (can be individually overridden in Theme Studio) */
+  --ab-str: var(--accent-red);
+  --ab-dex: var(--accent-green);
+  --ab-con: var(--accent-amber);
+  --ab-int: var(--accent-blue);
+  --ab-wis: var(--accent-teal);
+  --ab-cha: var(--accent-magenta);
+
+  --econ-action: var(--accent-blue);
+  --econ-bonus: var(--accent-amber);
+  --econ-reaction: var(--accent-red);
+  --econ-free: var(--accent-teal);
+
+  --vital-ac: var(--accent-gold);
+  --vital-init: var(--accent-blue);
+  --vital-speed: var(--accent-green);
+  --vital-spell: var(--accent-purple);
+  --vital-hp: var(--accent-green);
+  --vital-temp-hp: var(--accent-blue);
+
+  --passive-perc: var(--accent-teal);
+  --passive-inv: var(--accent-blue);
+  --passive-ins: var(--accent-magenta);
+  --skill-expertise: var(--accent-gold);
+
+  --topbar-bg: var(--bg-surface);
+  --topbar-border: var(--border-subtle);
+  --console-bg: var(--bg-surface);
+  --pill-active-bg: color-mix(in oklab, var(--accent-brand) 18%, transparent);
+  --pill-active-border: var(--accent-brand);
+
+  --btn-info-accent: var(--accent-blue);
+  --btn-success-accent: var(--accent-green);
+  --btn-warning-accent: var(--accent-amber);
+  --btn-danger-accent: var(--accent-red);
+  --btn-purple-accent: var(--accent-purple);
+  --btn-teal-accent: var(--accent-teal);
+  --btn-gold-accent: var(--accent-gold);
+  --btn-dice-accent: var(--accent-magenta);
 
   /* Contrast-safe foreground over --accent-brand: CIE XYZ fallback + contrast-color() */
   --wcag-y-threshold: 0.17913;

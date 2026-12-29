@@ -113,7 +113,7 @@ export function StatusConsole({
             <button
               key={die}
               type="button"
-              className="btn tabular"
+              className="btn btn-dice tabular"
               onClick={() => onRollExpression(`Quick ${die}`, `1${die}`)}
             >
               {die}
@@ -121,7 +121,7 @@ export function StatusConsole({
           ))}
           <button
             type="button"
-            className="btn tabular"
+            className="btn btn-success tabular"
             title="Roll d20 with Advantage"
             onClick={() => onRollExpression('Quick d20 (Adv)', '2d20kh1')}
           >
@@ -129,7 +129,7 @@ export function StatusConsole({
           </button>
           <button
             type="button"
-            className="btn tabular"
+            className="btn btn-danger tabular"
             title="Roll d20 with Disadvantage"
             onClick={() => onRollExpression('Quick d20 (Dis)', '2d20kl1')}
           >
@@ -149,7 +149,7 @@ export function StatusConsole({
               !pinned.card.label.includes('Heroic Inspiration Reroll') && (
               <button
                 type="button"
-                className="btn"
+                className="btn btn-gold"
                 title="Spend Heroic Inspiration to reroll this d20"
                 onClick={() => {
                   const kept = pinned.card!.d20!.kept[0] ?? 0;
@@ -167,12 +167,12 @@ export function StatusConsole({
         )}
 
         <div className="forge-row">
-          <button type="button" className="btn" onClick={onClearLog}>
+          <button type="button" className="btn btn-danger" onClick={onClearLog}>
             Clear
           </button>
           <button
             type="button"
-            className="btn"
+            className="btn btn-info"
             onClick={onCycleConsoleSize}
             title="Cycle the dice tray and log height (one line / normal / expanded)"
           >
@@ -194,7 +194,7 @@ export function StatusConsole({
         {role !== 'player' && (
           <button
             type="button"
-            className="btn"
+            className={`btn ${dmRollsHidden ? 'btn-purple' : 'btn-teal'}`}
             aria-pressed={dmRollsHidden}
             title="Monster and NPC rolls you make: hidden from players, or shown to everyone. Rolls from a player character sheet are always shown."
             onClick={onToggleDmRolls}
@@ -234,7 +234,7 @@ export function StatusConsole({
               <input type="checkbox" checked={toDm} onChange={(e) => setToDm(e.target.checked)} /> to DM
             </label>
           )}
-          <button type="submit" className="btn">
+          <button type="submit" className="btn btn-brand">
             Send
           </button>
         </form>
@@ -278,7 +278,7 @@ export function StatusConsole({
             );
           })}
         {canLoadOlder && (
-          <button type="button" className="btn" disabled={loadingOlder} onClick={() => void loadOlder()}>
+          <button type="button" className="btn btn-subtle-tinted" disabled={loadingOlder} onClick={() => void loadOlder()}>
             {loadingOlder ? 'Loading...' : 'Load older'}
           </button>
         )}

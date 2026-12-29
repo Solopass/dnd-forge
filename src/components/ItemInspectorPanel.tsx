@@ -503,7 +503,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                   {act.ritual && (
                     <button
                       type="button"
-                      className="btn"
+                      className="btn btn-purple"
                       onClick={() => onTriggerActivity(effectiveAct, undefined, true)}
                     >
                       Ritual

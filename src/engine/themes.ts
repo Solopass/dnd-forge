@@ -3,8 +3,78 @@ import {
   ThemeDefinition,
   ThemeDisplayFont,
   ThemeMonoFont,
+  ThemeOverrideKey,
+  ThemeOverrides,
   ThemeRadiusScale,
 } from '../types/theme';
+
+export const THEME_OVERRIDE_CSS_VARS: Record<ThemeOverrideKey, string> = {
+  topbarBg: '--topbar-bg',
+  topbarBorder: '--topbar-border',
+  consoleBg: '--console-bg',
+  pillActiveBg: '--pill-active-bg',
+  pillActiveBorder: '--pill-active-border',
+  btnPrimaryBg: '--btn-primary-bg',
+  btnPrimaryBorder: '--btn-primary-border',
+  btnPrimaryText: '--btn-primary-text',
+  btnHoverBg: '--btn-hover-bg',
+  btnInfoAccent: '--btn-info-accent',
+  btnSuccessAccent: '--btn-success-accent',
+  btnWarningAccent: '--btn-warning-accent',
+  btnDangerAccent: '--btn-danger-accent',
+  btnPurpleAccent: '--btn-purple-accent',
+  btnTealAccent: '--btn-teal-accent',
+  btnGoldAccent: '--btn-gold-accent',
+  btnDiceAccent: '--btn-dice-accent',
+  abStr: '--ab-str',
+  abDex: '--ab-dex',
+  abCon: '--ab-con',
+  abInt: '--ab-int',
+  abWis: '--ab-wis',
+  abCha: '--ab-cha',
+  econAction: '--econ-action',
+  econBonus: '--econ-bonus',
+  econReaction: '--econ-reaction',
+  econFree: '--econ-free',
+  vitalAc: '--vital-ac',
+  vitalInit: '--vital-init',
+  vitalSpeed: '--vital-speed',
+  vitalSpell: '--vital-spell',
+  vitalHp: '--vital-hp',
+  vitalTempHp: '--vital-temp-hp',
+  passivePerc: '--passive-perc',
+  passiveInv: '--passive-inv',
+  passiveIns: '--passive-ins',
+  skillExpertise: '--skill-expertise',
+};
+
+export const THEME_OVERRIDE_KEYS = Object.keys(THEME_OVERRIDE_CSS_VARS) as ThemeOverrideKey[];
+
+const OPTIONAL_TOKEN_CSS_VARS: Array<[keyof ThemeDefinition['tokens'], string]> = [
+  ['accentTeal', '--accent-teal'],
+  ['accentMagenta', '--accent-magenta'],
+  ['accentPurple', '--accent-purple'],
+  ['accentBlue', '--accent-blue'],
+  ['accentGold', '--accent-gold'],
+  ['bgHover', '--bg-hover'],
+  ['bgRail', '--bg-rail'],
+  ['borderAccent', '--border-accent'],
+];
+
+export function resetThemeOverride(theme: ThemeDefinition, key: ThemeOverrideKey): ThemeDefinition {
+  if (!theme.overrides || !(key in theme.overrides)) return theme;
+  const nextOverrides: ThemeOverrides = { ...theme.overrides };
+  delete nextOverrides[key];
+  return {
+    ...theme,
+    overrides: Object.keys(nextOverrides).length > 0 ? nextOverrides : undefined,
+  };
+}
+
+export function resetAllThemeOverrides(theme: ThemeDefinition): ThemeDefinition {
+  if (!theme.overrides) return theme;
+  return { ...theme, overrides: undefined };
+}
 
 export const ACTIVE_THEME_STORAGE_KEY = 'dnd-forge-active-theme';
 export const CUSTOM_THEMES_STORAGE_KEY = 'dnd-forge-custom-themes';
@@ -544,21 +614,21 @@ export function applyThemeToDocument(theme: ThemeDefinition): void {
     '--bg-base': tokens.bgBase,
     '--bg-surface': tokens.bgSurface,
     '--bg-elevated': tokens.bgElevated,
-    '--bg-hover': tokens.bgElevated,
+    '--bg-hover': tokens.bgHover ?? tokens.bgElevated,
     '--bg-card-header': tokens.bgCardHeader,
-    '--bg-rail': tokens.bgBase,
+    '--bg-rail': tokens.bgRail ?? tokens.bgBase,
     '--border-subtle': tokens.borderSubtle,
-    '--border-accent': tokens.accentBrand,
+    '--border-accent': tokens.borderAccent ?? tokens.accentBrand,
     '--text-primary': tokens.textPrimary,
     '--text-secondary': tokens.textSecondary,
     '--text-muted': tokens.textMuted,
     '--accent-brand': tokens.accentBrand,
-    '--accent-blue': tokens.accentBrand,
-    '--accent-gold': tokens.accentSecondary,
+    '--accent-blue': tokens.accentBlue ?? tokens.accentBrand,
+    '--accent-gold': tokens.accentGold ?? tokens.accentSecondary,
     '--accent-amber': tokens.accentWarning,
     '--accent-green': tokens.accentSuccess,
     '--accent-red': tokens.accentDanger,
-    '--accent-purple': tokens.accentSecondary,
+    '--accent-purple': tokens.accentPurple ?? tokens.accentSecondary,
     '--scrollbar-track': tokens.bgBase,
     '--scrollbar-thumb': tokens.borderSubtle,
     '--font-display': mapDisplayFont(typography.displayFont),
@@ -573,6 +643,21 @@ export function applyThemeToDocument(theme: ThemeDefinition): void {
 
   for (const [k, v] of Object.entries(vars)) {
     root.style.setProperty(k, v);
+  }
+
+  for (const [tokenKey, cssVar] of OPTIONAL_TOKEN_CSS_VARS) {
+    const val = tokens[tokenKey];
+    if (tokenKey === 'accentTeal' || tokenKey === 'accentMagenta') {
+      if (val) root.style.setProperty(cssVar, val);
+      else root.style.removeProperty(cssVar);
+    }
+  }
+
+  for (const key of THEME_OVERRIDE_KEYS) {
+    const cssVar = THEME_OVERRIDE_CSS_VARS[key];
+    const val = theme.overrides?.[key];
+    if (val) root.style.setProperty(cssVar, val);
+    else root.style.removeProperty(cssVar);
   }
 
   root.dataset.themeId = theme.id;

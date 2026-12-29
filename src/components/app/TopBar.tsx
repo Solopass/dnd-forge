@@ -1,6 +1,6 @@
 import { peerStatusText } from '../liveTableText';
 import { APP_VERSION } from '../../version';
-import { RedoIcon, UndoIcon } from '../Icons';
+import { PaletteIcon, RedoIcon, UndoIcon } from '../Icons';
 import { RecButton } from './RecButton';
 import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 import { detectRulesetPreset } from '../../engine/ruleset-config';
@@ -142,7 +142,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
             </select>
             <button
               type="button"
-              className="btn"
+              className="btn btn-gold"
               onClick={() => setCharManagerOpen(true)}
               title="Manage Party Characters, Import PDFs, or Open a Sheet"
             >
@@ -177,7 +177,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
             </select>
             <button
               type="button"
-              className="btn"
+              className="btn btn-gold"
               onClick={() => setCharManagerOpen(true)}
               title="Open Character Manager (switch, import, export, duplicate, delete)"
             >
@@ -252,7 +252,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
         {isPlayerRole && (modularMode || columns.canCustomize) && (
           <button
             type="button"
-            className={`btn topbar-customize ${modularMode ? (modularEdit.editing ? 'active' : '') : columns.editing ? 'active' : ''}`}
+            className={`btn btn-purple topbar-customize ${modularMode ? (modularEdit.editing ? 'active' : '') : columns.editing ? 'active' : ''}`}
             aria-pressed={modularMode ? modularEdit.editing : columns.editing}
             title={modularMode ? 'Reorder, resize, hide, or restore workspace blocks' : 'Resize columns, move, hide and resize blocks'}
             onClick={() => {
@@ -273,12 +273,12 @@ export function TopBar({ store, ui }: AppSectionProps) {
           onEnd={() => void store.endSession()}
           onOpenReplay={() => setReplayOpen(true)}
         />
-        <button type="button" className="btn" onClick={() => setPaletteOpen(true)} title="Look up spells, items, monsters and rules (Ctrl+K)">
+        <button type="button" className="btn btn-info" onClick={() => setPaletteOpen(true)} title="Look up spells, items, monsters and rules (Ctrl+K)">
           Compendium<span className="topbar-shortcut-hint"> (Ctrl+K)</span>
         </button>
         <button
           type="button"
-          className={`btn ${store.liveStatus.role !== 'idle' ? 'btn-primary' : ''}`}
+          className={`btn ${store.liveStatus.role !== 'idle' ? 'btn-success' : 'btn-teal'}`}
           onClick={() => setLiveTableOpen(true)}
           title={store.liveStatus.role !== 'idle' ? 'Open Live Table' : undefined}
         >
@@ -297,7 +297,16 @@ export function TopBar({ store, ui }: AppSectionProps) {
         </button>
         <button
           type="button"
-          className="btn btn-icon"
+          className="btn btn-purple"
+          onClick={() => setThemeStudioOpen(true)}
+          title="Theme Studio, Custom Colors & AI Designer"
+          aria-label="Themes"
+        >
+          <PaletteIcon size={14} /> <span className="topbar-themes-label">Themes</span>
+        </button>
+        <button
+          type="button"
+          className="btn btn-icon btn-subtle-tinted"
           disabled={!store.canUndo}
           onClick={store.undo}
           title="Undo (Ctrl+Z)"
@@ -307,7 +316,7 @@ export function TopBar({ store, ui }: AppSectionProps) {
         </button>
         <button
           type="button"
-          className="btn btn-icon"
+          className="btn btn-icon btn-subtle-tinted"
           disabled={!store.canRedo}
           onClick={store.redo}
           title="Redo (Ctrl+Y)"

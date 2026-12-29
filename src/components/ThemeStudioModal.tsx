@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   autoFixContrastHex,
   BUILTIN_THEMES,
   computeContrastRatio,
+  resetAllThemeOverrides,
+  resetThemeOverride,
 } from '../engine/themes';
 import { BUILTIN_LAYOUT_PRESETS } from '../engine/layout-engine';
 import { CUSTOM_REPO_LAYOUTS, CUSTOM_REPO_THEMES } from '../engine/custom-content-loader';
@@ -20,12 +22,14 @@ import {
   ThemeDisplayFont,
   ThemeElevation,
   ThemeMonoFont,
+  ThemeOverrideKey,
   ThemeRadiusScale,
   ThemeTexture,
   ThemeTokens,
 } from '../types/theme';
 import { WorkspaceLayoutConfig } from '../types/layout';
 import { ModalDialog } from './ModalDialog';
+import { ThemeAiDesignerTab } from './ThemeAiDesignerTab';
 
 interface ThemeStudioModalProps {
   isOpen: boolean;
@@ -43,6 +47,8 @@ interface ThemeStudioModalProps {
   onLog: (msg: string, tone?: 'info' | 'warn') => void;
 }
 
+type StudioTab = 'gallery' | 'quick' | 'advanced' | 'ai' | 'share';
+
 const COLOR_FIELDS: Array<{ key: keyof ThemeTokens; label: string }> = [
   { key: 'bgBase', label: 'Canvas Base' },
   { key: 'bgSurface', label: 'Card Surface' },
@@ -59,6 +65,120 @@ const COLOR_FIELDS: Array<{ key: keyof ThemeTokens; label: string }> = [
   { key: 'accentWarning', label: 'Warning' },
 ];
 
+const OVERRIDE_GROUPS: Array<{
+  title: string;
+  openByDefault?: boolean;
+  items: Array<{ key: ThemeOverrideKey; label: string; fallback: (t: ThemeTokens) => string }>;
+}> = [
+  {
+    title: 'Buttons & Pills',
+    openByDefault: true,
+    items: [
+      { key: 'btnPrimaryBg', label: 'Primary Button Fill', fallback: (t) => t.accentBrand },
+      { key: 'btnPrimaryBorder', label: 'Primary Button Border', fallback: (t) => t.accentBrand },
+      { key: 'btnPrimaryText', label: 'Primary Button Text', fallback: (t) => t.textPrimary },
+      { key: 'btnHoverBg', label: 'Button Hover Surface', fallback: (t) => t.bgElevated },
+      { key: 'btnInfoAccent', label: 'Info / Compendium', fallback: (t) => t.accentBlue ?? t.accentBrand },
+      { key: 'btnSuccessAccent', label: 'Success / Heal', fallback: (t) => t.accentSuccess },
+      { key: 'btnWarningAccent', label: 'Warning / Reset', fallback: (t) => t.accentWarning },
+      { key: 'btnDangerAccent', label: 'Danger / Damage', fallback: (t) => t.accentDanger },
+      { key: 'btnPurpleAccent', label: 'Arcane / Themes', fallback: (t) => t.accentPurple ?? t.accentSecondary },
+      { key: 'btnTealAccent', label: 'Teal / Live Table', fallback: (t) => t.accentTeal ?? '#2dd4bf' },
+      { key: 'btnGoldAccent', label: 'Gold / Roster', fallback: (t) => t.accentGold ?? t.accentSecondary },
+      { key: 'btnDiceAccent', label: 'Dice / Reroll', fallback: (t) => t.accentMagenta ?? '#d946ef' },
+      { key: 'pillActiveBg', label: 'Active Pill Fill', fallback: (t) => t.accentBrand },
+      { key: 'pillActiveBorder', label: 'Active Pill Border', fallback: (t) => t.accentBrand },
+    ],
+  },
+  {
+    title: 'Ability Tiles (STR – CHA)',
+    items: [
+      { key: 'abStr', label: 'Strength (STR)', fallback: (t) => t.accentDanger },
+      { key: 'abDex', label: 'Dexterity (DEX)', fallback: (t) => t.accentSuccess },
+      { key: 'abCon', label: 'Constitution (CON)', fallback: (t) => t.accentWarning },
+      { key: 'abInt', label: 'Intelligence (INT)', fallback: (t) => t.accentBlue ?? t.accentBrand },
+      { key: 'abWis', label: 'Wisdom (WIS)', fallback: (t) => t.accentTeal ?? '#2dd4bf' },
+      { key: 'abCha', label: 'Charisma (CHA)', fallback: (t) => t.accentMagenta ?? '#d946ef' },
+    ],
+  },
+  {
+    title: 'Action Economy Bands',
+    items: [
+      { key: 'econAction', label: 'Action', fallback: (t) => t.accentBlue ?? t.accentBrand },
+      { key: 'econBonus', label: 'Bonus Action', fallback: (t) => t.accentWarning },
+      { key: 'econReaction', label: 'Reaction', fallback: (t) => t.accentDanger },
+      { key: 'econFree', label: 'Free / Other', fallback: (t) => t.accentTeal ?? '#2dd4bf' },
+    ],
+  },
+  {
+    title: 'Combat Vitals & Passives',
+    items: [
+      { key: 'vitalAc', label: 'Armor Class (AC)', fallback: (t) => t.accentGold ?? t.accentSecondary },
+      { key: 'vitalInit', label: 'Initiative', fallback: (t) => t.accentBlue ?? t.accentBrand },
+      { key: 'vitalSpeed', label: 'Speed', fallback: (t) => t.accentSuccess },
+      { key: 'vitalSpell', label: 'Spell Save / Atk', fallback: (t) => t.accentPurple ?? t.accentSecondary },
+      { key: 'vitalHp', label: 'HP Accent', fallback: (t) => t.accentSuccess },
+      { key: 'vitalTempHp', label: 'Temp HP Accent', fallback: (t) => t.accentBlue ?? t.accentBrand },
+      { key: 'passivePerc', label: 'Passive Perception', fallback: (t) => t.accentTeal ?? '#2dd4bf' },
+      { key: 'passiveInv', label: 'Passive Investigation', fallback: (t) => t.accentBlue ?? t.accentBrand },
+      { key: 'passiveIns', label: 'Passive Insight', fallback: (t) => t.accentMagenta ?? '#d946ef' },
+      { key: 'skillExpertise', label: 'Skill Expertise', fallback: (t) => t.accentGold ?? t.accentSecondary },
+    ],
+  },
+  {
+    title: 'Chrome & Regions',
+    items: [
+      { key: 'topbarBg', label: 'Top Bar Background', fallback: (t) => t.bgSurface },
+      { key: 'topbarBorder', label: 'Top Bar Border', fallback: (t) => t.borderSubtle },
+      { key: 'consoleBg', label: 'Dice Console Background', fallback: (t) => t.bgSurface },
+    ],
+  },
+];
+
+function isValidHex(val: string): boolean {
+  return /^#[0-9a-fA-F]{6}$/.test(val.trim());
+}
+
+function HexOverrideInput({
+  label,
+  value,
+  onCommit,
+  onClear,
+}: {
+  label: string;
+  value: string;
+  onCommit: (hex: string) => void;
+  onClear: () => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => {
+    setText(value);
+  }, [value]);
+
+  return (
+    <input
+      type="text"
+      aria-label={`${label} hex`}
+      className="forge-input theme-hex-input"
+      value={text}
+      placeholder="auto"
+      onChange={(e) => {
+        const next = e.target.value;
+        setText(next);
+        const trimmed = next.trim();
+        if (!trimmed) onClear();
+        else if (isValidHex(trimmed)) onCommit(trimmed);
+      }}
+      onBlur={() => {
+        const trimmed = text.trim();
+        if (!trimmed) onClear();
+        else if (isValidHex(trimmed)) onCommit(trimmed);
+        else setText(value);
+      }}
+    />
+  );
+}
+
 export function ThemeStudioModal({
   isOpen,
   onClose,
@@ -74,15 +194,30 @@ export function ThemeStudioModal({
   onUpdateHouseRules,
   onLog,
 }: ThemeStudioModalProps) {
-  const [tab, setTab] = useState<'gallery' | 'editor' | 'share'>('gallery');
+  const [tab, setTab] = useState<StudioTab>('gallery');
   const [draft, setDraft] = useState<ThemeDefinition>(() => structuredClone(activeTheme));
   const [customName, setCustomName] = useState(() => `${activeTheme.name} Custom`);
+  const [galleryFilter, setGalleryFilter] = useState<'all' | 'dark' | 'light' | 'custom'>('all');
+  const [overrideSearch, setOverrideSearch] = useState('');
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [decodedPreview, setDecodedPreview] = useState<DndForgeSetupBundle | null>(null);
   const [notice, setNotice] = useState('');
 
-  const allGalleryThemes = [...BUILTIN_THEMES, ...CUSTOM_REPO_THEMES, ...customThemes];
+  const allGalleryThemes = useMemo(
+    () => [...BUILTIN_THEMES, ...CUSTOM_REPO_THEMES, ...customThemes],
+    [customThemes]
+  );
+  const filteredThemes = useMemo(() => {
+    return allGalleryThemes.filter((t) => {
+      if (galleryFilter === 'dark') return t.colorScheme === 'dark';
+      if (galleryFilter === 'light') return t.colorScheme === 'light';
+      if (galleryFilter === 'custom') return !t.builtIn;
+      return true;
+    });
+  }, [allGalleryThemes, galleryFilter]);
+
   const allLayoutPresets = [...BUILTIN_LAYOUT_PRESETS, ...CUSTOM_REPO_LAYOUTS];
+  const overrideCount = draft.overrides ? Object.keys(draft.overrides).length : 0;
 
   const contrastRatio = computeContrastRatio(draft.tokens.textPrimary, draft.tokens.bgSurface);
   const contrastLevel = contrastRatio >= 7 ? 'AAA' : contrastRatio >= 4.5 ? 'AA' : 'LOW';
@@ -100,6 +235,22 @@ export function ThemeStudioModal({
     setNotice(msg);
     clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = setTimeout(() => setNotice(''), 2600);
+  };
+
+  const handleSaveDraft = () => {
+    const saved: ThemeDefinition = {
+      ...structuredClone(draft),
+      id:
+        draft.builtIn || !draft.id.startsWith('custom-')
+          ? `custom-${Date.now().toString(36)}`
+          : draft.id,
+      name: customName.trim() || 'My Custom Theme',
+      builtIn: false,
+    };
+    onSaveCustomTheme(saved);
+    onApplyTheme(saved);
+    setDraft(structuredClone(saved));
+    flashNotice(`Saved "${saved.name}"!`);
   };
 
   const buildCurrentBundle = (): DndForgeSetupBundle => ({
@@ -133,8 +284,10 @@ export function ThemeStudioModal({
     }
   };
 
+  const searchLower = overrideSearch.trim().toLowerCase();
+
   return (
-    <ModalDialog isOpen={isOpen} onClose={onClose} title="Theme Studio, Layouts & Setup Sharing" wide>
+    <ModalDialog isOpen={isOpen} onClose={onClose} title="Theme Studio, AI Designer & Layouts" wide>
       <div className="forge-stack">
         <div className="forge-row-between wrap gap-3">
           <div className="pill-row">
@@ -143,38 +296,101 @@ export function ThemeStudioModal({
               className={`pill ${tab === 'gallery' ? 'active' : ''}`}
               onClick={() => setTab('gallery')}
             >
-              Theme Gallery ({allGalleryThemes.length})
+              Gallery ({allGalleryThemes.length})
             </button>
             <button
               type="button"
-              className={`pill ${tab === 'editor' ? 'active' : ''}`}
+              className={`pill ${tab === 'quick' ? 'active' : ''}`}
               onClick={() => {
                 setDraft(structuredClone(activeTheme));
                 setCustomName(`${activeTheme.name} Custom`);
-                setTab('editor');
+                setTab('quick');
               }}
             >
-              Visual Theme Editor
+              Quick Tweak
+            </button>
+            <button
+              type="button"
+              className={`pill ${tab === 'advanced' ? 'active' : ''}`}
+              onClick={() => {
+                setDraft(structuredClone(activeTheme));
+                setCustomName(`${activeTheme.name} Custom`);
+                setTab('advanced');
+              }}
+            >
+              Customize Anything{overrideCount > 0 ? ` (${overrideCount})` : ''}
+            </button>
+            <button
+              type="button"
+              className={`pill ${tab === 'ai' ? 'active' : ''}`}
+              onClick={() => setTab('ai')}
+            >
+              AI Designer
             </button>
             <button
               type="button"
               className={`pill ${tab === 'share' ? 'active' : ''}`}
               onClick={() => setTab('share')}
             >
-              Layouts &amp; Share Setup
+              Layouts &amp; Share
             </button>
           </div>
-          {notice && (
-            <span className="badge theme-notice-badge">
-              {notice}
-            </span>
-          )}
+          {notice && <span className="badge theme-notice-badge">{notice}</span>}
         </div>
+
+        {(tab === 'quick' || tab === 'advanced') && (
+          <div className="theme-preview-strip" aria-label="Live theme preview">
+            <div className="forge-row-between wrap gap-2">
+              <span className="forge-section-label">LIVE PREVIEW</span>
+              <span
+                className={`badge tabular ${
+                  contrastLevel === 'LOW' ? 'theme-contrast--low' : 'theme-contrast--ok'
+                }`}
+              >
+                Contrast {contrastRatio}:1 ({contrastLevel})
+              </span>
+            </div>
+            <div className="theme-preview-row">
+              <button type="button" className="btn btn-sm btn-primary">Primary</button>
+              <button type="button" className="btn btn-sm btn-brand">Brand</button>
+              <button type="button" className="btn btn-sm btn-info">Info</button>
+              <button type="button" className="btn btn-sm btn-success">Heal</button>
+              <button type="button" className="btn btn-sm btn-warning">Warn</button>
+              <button type="button" className="btn btn-sm btn-danger">Damage</button>
+              <button type="button" className="btn btn-sm btn-purple">Arcane</button>
+              <button type="button" className="btn btn-sm btn-teal">Live</button>
+              <button type="button" className="btn btn-sm btn-gold">Gold</button>
+              <button type="button" className="btn btn-sm btn-dice">d20</button>
+              <span className="pill active">Active Pill</span>
+            </div>
+          </div>
+        )}
 
         {tab === 'gallery' && (
           <div className="forge-stack">
+            <div className="theme-filter-row">
+              <div className="pill-row">
+                {(['all', 'dark', 'light', 'custom'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    className={`pill ${galleryFilter === f ? 'active' : ''}`}
+                    onClick={() => setGalleryFilter(f)}
+                  >
+                    {f === 'all' ? 'All' : f === 'dark' ? 'Dark' : f === 'light' ? 'Light' : `Custom (${customThemes.length})`}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn btn-purple btn-sm"
+                onClick={() => setTab('ai')}
+              >
+                Create with AI…
+              </button>
+            </div>
             <div className="theme-gallery-grid">
-              {allGalleryThemes.map((t) => {
+              {filteredThemes.map((t) => {
                 const isActive = activeTheme.id === t.id;
                 const isCustomLocal = !t.builtIn && customThemes.some((c) => c.id === t.id);
                 return (
@@ -220,7 +436,7 @@ export function ThemeStudioModal({
                     <div className="forge-row wrap gap-2">
                       <button
                         type="button"
-                        className={`btn ${isActive ? 'btn-primary' : ''}`}
+                        className={`btn ${isActive ? 'btn-primary' : 'btn-info'}`}
                         aria-label={`${isActive ? 'Active theme' : 'Apply'} ${t.name}`}
                         onClick={() => {
                           onApplyTheme(t);
@@ -232,7 +448,7 @@ export function ThemeStudioModal({
                       </button>
                       <button
                         type="button"
-                        className="btn"
+                        className="btn btn-purple"
                         onClick={() => {
                           const clone: ThemeDefinition = {
                             ...structuredClone(t),
@@ -243,7 +459,7 @@ export function ThemeStudioModal({
                           setDraft(clone);
                           setCustomName(clone.name);
                           onApplyTheme(clone);
-                          setTab('editor');
+                          setTab('quick');
                         }}
                       >
                         Customize
@@ -265,20 +481,15 @@ export function ThemeStudioModal({
           </div>
         )}
 
-        {tab === 'editor' && (
+        {tab === 'quick' && (
           <div className="forge-stack">
             <div className="subpanel forge-row-between theme-contrast-bar">
               <div className="forge-row gap-3 wrap">
-                <span className="forge-section-label">LIVE CONTRAST CHECK</span>
-                <span
-                  className={`badge tabular ${contrastLevel === 'LOW' ? 'theme-contrast--low' : 'theme-contrast--ok'}`}
-                >
-                  {contrastRatio}:1 ({contrastLevel})
-                </span>
+                <span className="forge-section-label">BASE SCHEME</span>
                 {contrastLevel === 'LOW' && (
                   <button
                     type="button"
-                    className="btn"
+                    className="btn btn-warning btn-sm"
                     onClick={() =>
                       updateDraft((prev) => ({
                         ...prev,
@@ -313,7 +524,16 @@ export function ThemeStudioModal({
             </div>
 
             <div className="card forge-stack">
-              <div className="forge-section-label">COLORS</div>
+              <div className="forge-row-between wrap gap-2">
+                <div className="forge-section-label">CORE COLORS</div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-purple"
+                  onClick={() => setTab('advanced')}
+                >
+                  Recolor Any Button or Element →
+                </button>
+              </div>
               <div className="theme-colors-grid">
                 {COLOR_FIELDS.map(({ key, label }) => (
                   <label key={key} className="forge-row-between subpanel theme-color-row">
@@ -322,7 +542,7 @@ export function ThemeStudioModal({
                       type="color"
                       aria-label={label}
                       className="theme-swatch-input"
-                      value={draft.tokens[key]}
+                      value={draft.tokens[key] ?? '#3b82f6'}
                       onChange={(e) => {
                         const val = e.target.value;
                         updateDraft((prev) => ({
@@ -509,29 +729,141 @@ export function ThemeStudioModal({
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder="My Custom Theme"
               />
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  const saved: ThemeDefinition = {
-                    ...structuredClone(draft),
-                    id:
-                      draft.builtIn || !draft.id.startsWith('custom-')
-                        ? `custom-${Date.now().toString(36)}`
-                        : draft.id,
-                    name: customName.trim() || 'My Custom Theme',
-                    builtIn: false,
-                  };
-                  onSaveCustomTheme(saved);
-                  onApplyTheme(saved);
-                  setDraft(structuredClone(saved));
-                  flashNotice(`Saved "${saved.name}"!`);
-                }}
-              >
+              <button type="button" className="btn btn-success" onClick={handleSaveDraft}>
                 Save Custom Theme
               </button>
             </div>
           </div>
+        )}
+
+        {tab === 'advanced' && (
+          <div className="forge-stack">
+            <div className="forge-row-between wrap gap-2">
+              <input
+                type="search"
+                aria-label="Filter customizable colors"
+                className="forge-input theme-name-input"
+                placeholder="Filter elements (e.g. button, str, action, ac, top bar)…"
+                value={overrideSearch}
+                onChange={(e) => setOverrideSearch(e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn btn-warning btn-sm"
+                disabled={overrideCount === 0}
+                onClick={() => {
+                  updateDraft((prev) => resetAllThemeOverrides(prev));
+                  flashNotice('Reset all element overrides.');
+                }}
+              >
+                Reset All Overrides ({overrideCount})
+              </button>
+            </div>
+
+            {OVERRIDE_GROUPS.map((group) => {
+              const items = group.items.filter(
+                (item) =>
+                  !searchLower ||
+                  item.label.toLowerCase().includes(searchLower) ||
+                  group.title.toLowerCase().includes(searchLower)
+              );
+              if (items.length === 0) return null;
+              const activeCount = items.filter((it) => draft.overrides?.[it.key]).length;
+              return (
+                <details
+                  key={group.title}
+                  className="theme-override-group"
+                  open={group.openByDefault || Boolean(searchLower) || activeCount > 0}
+                >
+                  <summary>
+                    <span>{group.title}</span>
+                    {activeCount > 0 && <span className="badge">{activeCount} custom</span>}
+                  </summary>
+                  <div className="theme-override-group-body">
+                    <div className="theme-colors-grid">
+                      {items.map(({ key, label, fallback }) => {
+                        const overrideVal = draft.overrides?.[key];
+                        const effectiveVal = overrideVal ?? fallback(draft.tokens);
+                        const pickerVal = isValidHex(effectiveVal) ? effectiveVal : '#3b82f6';
+                        return (
+                          <div key={key} className="forge-row-between subpanel theme-color-row">
+                            <span className="text-sm">{label}</span>
+                            <span className="theme-color-row-controls">
+                              <input
+                                type="color"
+                                aria-label={label}
+                                className="theme-swatch-input"
+                                value={pickerVal}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    overrides: { ...(prev.overrides ?? {}), [key]: val },
+                                  }));
+                                }}
+                              />
+                              <HexOverrideInput
+                                label={label}
+                                value={overrideVal ?? ''}
+                                onCommit={(hex) =>
+                                  updateDraft((prev) => ({
+                                    ...prev,
+                                    overrides: { ...(prev.overrides ?? {}), [key]: hex },
+                                  }))
+                                }
+                                onClear={() => updateDraft((prev) => resetThemeOverride(prev, key))}
+                              />
+                              {overrideVal && (
+                                <button
+                                  type="button"
+                                  className="btn theme-reset-btn"
+                                  title={`Reset ${label}`}
+                                  aria-label={`Reset ${label}`}
+                                  onClick={() => updateDraft((prev) => resetThemeOverride(prev, key))}
+                                >
+                                  ↺
+                                </button>
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </details>
+              );
+            })}
+
+            <div className="card forge-row wrap">
+              <input
+                aria-label="Custom theme name"
+                type="text"
+                className="forge-input theme-name-input"
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="My Custom Theme"
+              />
+              <button type="button" className="btn btn-success" onClick={handleSaveDraft}>
+                Save Custom Theme
+              </button>
+            </div>
+          </div>
+        )}
+
+        {tab === 'ai' && (
+          <ThemeAiDesignerTab
+            activeTheme={activeTheme}
+            activeLayout={activeLayout}
+            onSaveCustomTheme={onSaveCustomTheme}
+            onApplyTheme={(t) => {
+              onApplyTheme(t);
+              setDraft(structuredClone(t));
+              setCustomName(t.name);
+            }}
+            onApplyLayout={onApplyLayout}
+            onFlashNotice={flashNotice}
+            onLog={onLog}
+          />
         )}
 
         {tab === 'share' && (
@@ -546,7 +878,7 @@ export function ThemeStudioModal({
                 </div>
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-purple"
                   onClick={() => {
                     onClose();
                     onEnterLayoutEditor();
@@ -580,7 +912,7 @@ export function ThemeStudioModal({
                 </button>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-info"
                   onClick={() => downloadSetupJson(buildCurrentBundle())}
                 >
                   Download Setup .json
@@ -595,10 +927,10 @@ export function ThemeStudioModal({
                 onChange={(e) => setShareCodeInput(e.target.value)}
               />
               <div className="forge-row wrap">
-                <button type="button" className="btn" onClick={handlePreviewShareInput}>
+                <button type="button" className="btn btn-teal" onClick={handlePreviewShareInput}>
                   Preview Shared Setup
                 </button>
-                <label className="btn clickable">
+                <label className="btn btn-gold clickable">
                   Load Setup .json File
                   <input
                     type="file"
@@ -632,7 +964,7 @@ export function ThemeStudioModal({
                   <div className="forge-row wrap">
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="btn btn-success"
                       onClick={() => {
                         onSaveCustomTheme(decodedPreview.theme);
                         onApplyTheme(decodedPreview.theme);
@@ -647,7 +979,7 @@ export function ThemeStudioModal({
                     </button>
                     <button
                       type="button"
-                      className="btn"
+                      className="btn btn-primary"
                       onClick={() => {
                         onSaveCustomTheme(decodedPreview.theme);
                         onApplyTheme(decodedPreview.theme);
@@ -658,7 +990,7 @@ export function ThemeStudioModal({
                     </button>
                     <button
                       type="button"
-                      className="btn"
+                      className="btn btn-teal"
                       onClick={() => {
                         onApplyLayout(decodedPreview.layout);
                         flashNotice(`Applied layout "${decodedPreview.layout.name}"!`);

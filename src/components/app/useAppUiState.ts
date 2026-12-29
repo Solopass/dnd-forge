@@ -173,10 +173,17 @@ export function useAppUiState(store: SheetStore) {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const doc = document as Document & {
-      startViewTransition?: (cb: () => void) => void;
+      startViewTransition?: (cb: () => void) => {
+        ready?: Promise<void>;
+        finished?: Promise<void>;
+      };
     };
-    if (!reduced && typeof doc.startViewTransition === 'function') {
-      doc.startViewTransition(() => setActiveTheme(theme));
+    const isThemeSwitch = theme.id !== activeTheme.id;
+    applyThemeToDocument(theme);
+    if (!reduced && isThemeSwitch && typeof doc.startViewTransition === 'function') {
+      const vt = doc.startViewTransition(() => setActiveTheme(theme));
+      vt?.ready?.catch(() => {});
+      vt?.finished?.catch(() => {});
     } else {
       setActiveTheme(theme);
     }

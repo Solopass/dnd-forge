@@ -15,7 +15,8 @@ export const BattlemapTerrainAndGrid: React.FC<{
   rows: number;
   gridOpacity: number;
   gridType?: 'square' | 'hex';
-}> = ({ terrainCells, cols, rows, gridOpacity, gridType = 'square' }) => (
+  playerView?: boolean;
+}> = ({ terrainCells, cols, rows, gridOpacity, gridType = 'square', playerView = false }) => (
   <>
     {/* Terrain markers */}
     {terrainCells.map((cell) => {
@@ -103,7 +104,7 @@ export const BattlemapTerrainAndGrid: React.FC<{
           </g>
         );
       }
-      if (cell.kind === 'secret') {
+      if (cell.kind === 'secret' && !(playerView && !cell.revealed)) {
         const x0 = cell.x * CELL_PX + 2;
         const y0 = cell.y * CELL_PX + 2;
         const size = CELL_PX - 4;
@@ -136,7 +137,7 @@ export const BattlemapTerrainAndGrid: React.FC<{
         );
       }
       const fill =
-        cell.kind === 'wall'
+        cell.kind === 'wall' || cell.kind === 'secret'
           ? 'color-mix(in srgb, var(--text-secondary-dark) 72%, transparent)'
           : cell.kind === 'difficult'
             ? 'color-mix(in srgb, var(--accent-amber-dark) 35%, transparent)'
@@ -151,13 +152,13 @@ export const BattlemapTerrainAndGrid: React.FC<{
             rx={3}
             fill={fill}
             stroke={
-              cell.kind === 'wall'
+              cell.kind === 'wall' || cell.kind === 'secret'
                 ? 'var(--text-secondary-dark)'
                 : cell.kind === 'water'
                   ? 'var(--accent-blue-dark)'
                   : 'var(--accent-amber-dark)'
             }
-            strokeWidth={cell.kind === 'wall' ? 1.5 : 1}
+            strokeWidth={cell.kind === 'wall' || cell.kind === 'secret' ? 1.5 : 1}
             strokeDasharray={cell.kind === 'difficult' ? '4 2' : cell.kind === 'water' ? '2 2' : undefined}
           />
           {elevationBadge}

@@ -47,6 +47,8 @@ export const TICKER_FEED_IDS: readonly TickerFeedId[] = [
   'xp',
   'senses',
   'latestRoll',
+  'hp',
+  'inspiration',
 ];
 export const TICKER_FEED_LABELS: Record<TickerFeedId, string> = {
   passives: 'Passives',
@@ -61,6 +63,8 @@ export const TICKER_FEED_LABELS: Record<TickerFeedId, string> = {
   xp: 'XP',
   senses: 'Speeds',
   latestRoll: 'Latest',
+  hp: 'HP',
+  inspiration: 'Inspiration',
 };
 export const DEFAULT_TICKER_FEEDS: readonly TickerFeedId[] = ['passives', 'skills'];
 

@@ -294,6 +294,47 @@ export function ClassicPassivesTicker({
           tone: 'muted',
           content: <span className="beyond-ticker__latest">{store.consoleLines[0]?.text}</span>,
         });
+      } else if (feed === 'hp') {
+        const effMax = Math.max(0, sheet.hp.max - (sheet.hp.maxPenalty ?? 0));
+        const tempHp = sheet.hp.temp ?? 0;
+        const hpTone: TickerTone =
+          effMax > 0 && sheet.hp.current <= Math.floor(effMax / 4)
+            ? 'danger'
+            : sheet.hp.current < effMax
+              ? 'amber'
+              : 'teal';
+        out.push({
+          id: 'hp',
+          tag: 'HP',
+          tone: hpTone,
+          content: (
+            <span className="beyond-ticker__group tabular">
+              <span className="beyond-passive-chip">
+                <strong>{sheet.hp.current}/{effMax}</strong>
+              </span>
+              {tempHp > 0 && (
+                <span className="beyond-passive-chip">
+                  <span className="beyond-passive-chip__label">TEMP</span>
+                  <strong>+{tempHp}</strong>
+                </span>
+              )}
+            </span>
+          ),
+        });
+      } else if (feed === 'inspiration') {
+        const hasInsp = Boolean(sheet.inspiration);
+        out.push({
+          id: 'inspiration',
+          tag: 'INSP',
+          tone: hasInsp ? 'gold' : 'muted',
+          content: (
+            <span className="beyond-ticker__group">
+              <span className="beyond-passive-chip">
+                <strong>{hasInsp ? 'Inspired' : 'None'}</strong>
+              </span>
+            </span>
+          ),
+        });
       }
     }
 

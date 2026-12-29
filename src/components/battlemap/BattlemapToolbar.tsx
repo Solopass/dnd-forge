@@ -194,6 +194,8 @@ export function BattlemapToolbar({
                     mode === 'difficult' ||
                     mode === 'water' ||
                     mode === 'door' ||
+                    mode === 'window' ||
+                    mode === 'secret' ||
                     mode === 'erase_terrain'
                       ? mode
                       : ''
@@ -208,6 +210,8 @@ export function BattlemapToolbar({
                   <option value="fog_reveal">Fog Reveal</option>
                   <option value="wall">Wall</option>
                   <option value="door">Door (Toggleable)</option>
+                  <option value="window">Window (Sight Passes)</option>
+                  <option value="secret">Secret Door (DM)</option>
                   <option value="difficult">Difficult Terrain</option>
                   <option value="water">Water (Difficult)</option>
                   <option value="erase_terrain">Erase Terrain</option>

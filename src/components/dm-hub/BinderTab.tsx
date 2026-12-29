@@ -1,6 +1,6 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useMemo, useState } from 'react';
 import { pickImage } from '../../lib/image-upload';
-import { normalizeWikiKey, parseWikiLinks, resolveWikiTarget } from '../../engine/wiki-links';
+import { buildBacklinkIndex, normalizeWikiKey, parseWikiLinks, resolveWikiTarget } from '../../engine/wiki-links';
 import type {
   CampaignCategory,
   CampaignEntry,
@@ -44,6 +44,12 @@ export function BinderTab({
   const [entryBody, setEntryBody] = useState('');
   const [entryImage, setEntryImage] = useState<string | undefined>(undefined);
   const [entryStatus, setEntryStatus] = useState<CampaignEntry['status']>('active');
+
+  const backlinks = useMemo(() => buildBacklinkIndex(campaign.entries), [campaign.entries]);
+  const entryById = useMemo(
+    () => new Map(campaign.entries.map((e) => [e.id, e])),
+    [campaign.entries]
+  );
 
   const filteredEntries = campaign.entries.filter((e) => {
     if (catFilter !== 'all' && e.category !== catFilter) return false;
@@ -148,6 +154,34 @@ export function BinderTab({
                               }}
                             >
                               {link.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                  {(() => {
+                    const sourceIds = (backlinks.get(normalizeWikiKey(entry.title)) ?? []).filter(
+                      (id) => id !== entry.id
+                    );
+                    if (sourceIds.length === 0) return null;
+                    return (
+                      <div className="forge-row wrap gap-2" aria-label="Referenced by">
+                        <span className="forge-muted text-sm">Referenced by:</span>
+                        {sourceIds.map((srcId) => {
+                          const src = entryById.get(srcId);
+                          if (!src) return null;
+                          return (
+                            <button
+                              key={srcId}
+                              type="button"
+                              className="pill"
+                              onClick={() => {
+                                setCatFilter('all');
+                                setEntrySearch(src.title);
+                              }}
+                            >
+                              {src.title}
                             </button>
                           );
                         })}

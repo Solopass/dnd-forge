@@ -133,6 +133,7 @@ export function ThemeStudioModal({
       setDecodedPreview(parsed);
       flashNotice(`Decoded "${parsed.name}"!`);
     } catch (err) {
+      setDecodedPreview(null);
       onLog(`Setup import failed: ${String(err)}`, 'warn');
       flashNotice('Invalid share code or JSON.');
     }

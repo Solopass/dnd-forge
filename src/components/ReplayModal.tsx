@@ -210,6 +210,18 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
     setT(value);
   };
 
+  const buildRecap = () => {
+    const title = selected?.kind === 'recorded' ? selected.session.title : 'Session Recap';
+    const entries: CombatLogEntry[] = (data?.events ?? []).map((e, idx) => ({
+      id: `replay-${e.seq ?? idx}`,
+      round: timeline ? (stateAt(timeline, e.timestamp)?.round ?? 0) : 0,
+      timestamp: e.timestamp,
+      message: e.text,
+      severity: e.card?.crit || e.tone === 'crit' ? 'crit' : e.card?.fumble ? 'fumble' : e.tone === 'warn' ? 'warning' : 'info',
+    }));
+    return { title, md: buildSessionRecapMarkdown(title, entries) };
+  };
+
   const span = timeline ? Math.max(1, timeline.endAt - timeline.startAt) : 1;
   const markerX = (at: number) => Math.round(((at - (timeline?.startAt ?? 0)) / span) * 1000);
 
@@ -280,15 +292,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
           className="btn"
           disabled={!data || data.events.length === 0}
           onClick={() => {
-            const title = selected?.kind === 'recorded' ? selected.session.title : 'Session Recap';
-            const entries: CombatLogEntry[] = (data?.events ?? []).map((e, idx) => ({
-              id: `replay-${e.seq ?? idx}`,
-              round: 0,
-              timestamp: e.timestamp,
-              message: e.text,
-              severity: e.card?.crit || e.tone === 'crit' ? 'crit' : e.card?.fumble ? 'fumble' : e.tone === 'warn' ? 'warning' : 'info',
-            }));
-            const md = buildSessionRecapMarkdown(title, entries);
+            const { md } = buildRecap();
             if (!navigator.clipboard?.writeText) {
               console.warn('Clipboard API unavailable for session recap copy.');
               return;
@@ -312,15 +316,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
           className="btn"
           disabled={!data || data.events.length === 0}
           onClick={() => {
-            const title = selected?.kind === 'recorded' ? selected.session.title : 'Session Recap';
-            const entries: CombatLogEntry[] = (data?.events ?? []).map((e, idx) => ({
-              id: `replay-${e.seq ?? idx}`,
-              round: 0,
-              timestamp: e.timestamp,
-              message: e.text,
-              severity: e.card?.crit || e.tone === 'crit' ? 'crit' : e.card?.fumble ? 'fumble' : e.tone === 'warn' ? 'warning' : 'info',
-            }));
-            const md = buildSessionRecapMarkdown(title, entries);
+            const { title, md } = buildRecap();
             const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');

@@ -65,7 +65,10 @@ export function simulateEncounterDifficulty(
     };
   }
 
-  const totalPartyMax = party.reduce((sum, u) => sum + Math.max(0, u.hp), 0);
+  const totalPartyMax = party.reduce(
+    (sum, u) => sum + (Number.isFinite(u.hp) ? Math.max(0, u.hp) : 0),
+    0
+  );
   let sumRounds = 0;
   let sumLossPct = 0;
   let tpks = 0;

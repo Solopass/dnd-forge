@@ -18,7 +18,9 @@ export type TickerFeedId =
   | 'currency'
   | 'xp'
   | 'senses'
-  | 'latestRoll';
+  | 'latestRoll'
+  | 'hp'
+  | 'inspiration';
 
 /** Sheet blocks that live in the left or right column. */
 export type SheetBlockId = 'hp' | 'abilities' | 'resources' | 'skills';

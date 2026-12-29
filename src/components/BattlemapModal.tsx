@@ -69,7 +69,7 @@ interface BattlemapModalProps {
   onToggleFogCells: (cellKeys: string[], mode: 'paint' | 'reveal') => void;
   onFillAllFog: () => void;
   onClearAllFog: () => void;
-  onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | null) => void;
+  onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | null) => void;
   onToggleDoor?: (x: number, y: number) => void;
   onSetCombatantLight?: (combatantId: string, brightFeet: number, dimFeet: number) => void;
   /** DM only: sets how far a token sees in the dark (0 removes it). */
@@ -559,6 +559,8 @@ export function BattlemapModal({
     else if (mode === 'difficult') onSetTerrainCell(gx, gy, 'difficult');
     else if (mode === 'water') onSetTerrainCell(gx, gy, 'water');
     else if (mode === 'door') onSetTerrainCell(gx, gy, 'door');
+    else if (mode === 'window') onSetTerrainCell(gx, gy, 'window');
+    else if (mode === 'secret') onSetTerrainCell(gx, gy, 'secret');
     else if (mode === 'erase_terrain') onSetTerrainCell(gx, gy, null);
   };
 
@@ -573,7 +575,9 @@ export function BattlemapModal({
       return;
     }
     if ((mode === 'move' || mode === 'target') && !playerView) {
-      const doorCell = terrainCells.find((t) => t.x === gx && t.y === gy && t.kind === 'door');
+      const doorCell = terrainCells.find(
+        (t) => t.x === gx && t.y === gy && (t.kind === 'door' || t.kind === 'secret')
+      );
       if (doorCell) {
         onToggleDoor?.(gx, gy);
         return;
@@ -639,6 +643,8 @@ export function BattlemapModal({
       mode === 'difficult' ||
       mode === 'water' ||
       mode === 'door' ||
+      mode === 'window' ||
+      mode === 'secret' ||
       mode === 'erase_terrain'
     ) {
       if (playerView) return;
@@ -947,7 +953,7 @@ export function BattlemapModal({
           />
         )}
 
-        <BattlemapTerrainAndGrid terrainCells={terrainCells} cols={cols} rows={rows} gridOpacity={gridOpacity} gridType={gridType} />
+        <BattlemapTerrainAndGrid terrainCells={terrainCells} cols={cols} rows={rows} gridOpacity={gridOpacity} gridType={gridType} playerView={playerView} />
 
         <BattlemapAoeLayers
           templates={templates}

@@ -141,4 +141,56 @@ describe('import preview: 2014 / 2024 choice', () => {
     });
     expect(h.result.current.pendingImport?.rulesetChoice).toBeUndefined();
   });
+
+  it('a D&D Beyond sheet matches custom content already in the compendium', async () => {
+    const h = await setupStore();
+    await act(async () => {
+      await h.result.current.createHomebrewEntity({
+        id: 'my-pack:hail-of-thorns',
+        packId: 'my-pack',
+        name: 'Hail of Thorns',
+        source: 'My Homebrew Pack',
+        ruleset: '2014',
+        category: 'spell',
+        spellLevel: 1,
+        concentration: true,
+        castingTime: '1 bonus action',
+        duration: 'Concentration, up to 1 minute',
+        activities: [
+          {
+            id: 'act-hail-store',
+            name: 'Cast Hail of Thorns',
+            type: 'save',
+            actionEconomy: 'bonus_action',
+            saveAbility: 'dex',
+            saveDcFormula: '8+@prof+@spell',
+            damageFormula: '1d10',
+            damageType: 'piercing',
+            description: 'Custom thorn volley.',
+          },
+        ],
+        entries: ['Custom thorn volley.'],
+      }, false);
+    });
+    act(() =>
+      h.result.current.importDdbFields(
+        {
+          CharacterName: 'Xillian',
+          ClassLevel: 'Ranger 4',
+          spellHeader1: '=== 1st Level ===',
+          spellName1: 'Hail of Thorns',
+          spellCastingTime1: '1BA',
+          spellDuration1: 'Concentration, up to 1 minute',
+        },
+        'xillian.pdf'
+      )
+    );
+    pick(h, '2014');
+    await confirm(h);
+    const hail = h.result.current.rawChar.items.find((i) => i.name === 'Hail of Thorns');
+    expect(hail?.activities[0]?.damageFormula).toBe('1d10');
+    expect(hail?.activities[0]?.actionEconomy).toBe('bonus_action');
+    expect(hail?.concentration).toBe(true);
+    expect(hail?.entries.some((e) => e.includes('Custom thorn volley.'))).toBe(true);
+  });
 });

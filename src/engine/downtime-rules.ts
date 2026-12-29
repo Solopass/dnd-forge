@@ -1,5 +1,5 @@
 import type { Ruleset } from '../types/core';
-import { getEditionRule } from './edition-rules';
+import { getEditionRule, normalizeEdition } from './edition-rules';
 
 export type TravelPace = 'fast' | 'normal' | 'slow';
 
@@ -23,7 +23,7 @@ export const TRAVEL_PACES_2024: Record<TravelPace, TravelPaceRule> = {
 };
 
 export function getTravelPace(pace: TravelPace, ruleset: Ruleset = '2024'): TravelPaceRule {
-  return ruleset === '2014' ? TRAVEL_PACES_2014[pace] : TRAVEL_PACES_2024[pace];
+  return normalizeEdition(ruleset) === '2014' ? TRAVEL_PACES_2014[pace] : TRAVEL_PACES_2024[pace];
 }
 
 export function estimateTravelHours(distanceMiles: number, pace: TravelPace, ruleset: Ruleset = '2024'): number {

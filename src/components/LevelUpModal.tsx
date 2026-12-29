@@ -16,6 +16,7 @@ import { classFeaturesFor } from '../engine/level-up-features';
 import { dedupeCompendium, normalizeEntityName, onePerName } from '../engine/compendium-dedupe';
 import { featChoiceSpec, featChoicesMissing, takenSpellLists } from '../engine/feat-choices';
 import { featOptions as buildFeatOptions, featSlotAt } from '../engine/feats';
+import { getEditionRule } from '../engine/edition-rules';
 import { perLevelHpBonus, perLevelHpOf } from '../engine/hp-bonus';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { evaluateDiceExpression } from '../engine/dice';
@@ -356,7 +357,7 @@ export function LevelUpModal({
         if (featChoiceSpec(selectedFeat?.feat)) featPick = { entityId: selectedFeatId, choices: featPicks };
       }
       // 2024: +2 / +1 +1 is the Ability Score Improvement feat, recorded on the sheet so taking it back works
-      if (character.ruleset === '2024' && asiFeatEntity && ((asiMode === 'plus2' && asiPrimary) || (asiMode === 'plus1x2' && asiPrimary && asiSecondary))) {
+      if (getEditionRule('asiIsFeat', character.ruleset) && asiFeatEntity && ((asiMode === 'plus2' && asiPrimary) || (asiMode === 'plus1x2' && asiPrimary && asiSecondary))) {
         const picks: AbilityKey[] = asiMode === 'plus2' || asiPrimary === asiSecondary ? [asiPrimary as AbilityKey, asiPrimary as AbilityKey] : [asiPrimary as AbilityKey, asiSecondary as AbilityKey];
         featPick = { entityId: asiFeatEntity.id, choices: { abilities: picks } };
         bonusEntityIds.push(asiFeatEntity.id);

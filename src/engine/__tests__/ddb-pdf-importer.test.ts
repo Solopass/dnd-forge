@@ -104,4 +104,268 @@ describe('ddb-pdf-importer diagnostics', () => {
     );
     expect(halfOrc.character.senses?.darkvision).toBe(60);
   });
+
+  it('does not leak Fighter Second Wind into non-Fighter imports', () => {
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian',
+        ClassLevel: 'Ranger 4',
+        Race: 'Half-Orc',
+        STR: '16',
+        DEX: '12',
+        CON: '15',
+        INT: '10',
+        WIS: '14',
+        CHA: '8',
+      },
+      'Fallback',
+      '2014'
+    );
+    expect(summary.character.resources.some((r) => r.id === 'auto_class_second_wind')).toBe(false);
+    expect(summary.character.resources.find((r) => r.id === 'spell_slot_1')?.max).toBe(3);
+  });
+
+  it('parses actionEconomy and concentration for non-SRD spells from castingTime and duration', () => {
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian',
+        ClassLevel: 'Ranger 4',
+        spellHeader1: '=== 1st Level ===',
+        spellName1: 'Hail of Thorns',
+        spellCastingTime1: '1BA',
+        spellDuration1: 'Concentration, up to 1 minute',
+        spellNotes1: 'D: 1m, V',
+        spellName2: 'Absorb Elements',
+        spellCastingTime2: '1R',
+        spellDuration2: '1 round',
+      },
+      'Fallback',
+      '2014'
+    );
+    const hail = summary.character.items.find((i) => i.name === 'Hail of Thorns');
+    expect(hail?.concentration).toBe(true);
+    expect(hail?.activities[0]?.actionEconomy).toBe('bonus_action');
+
+    const absorb = summary.character.items.find((i) => i.name === 'Absorb Elements');
+    expect(absorb?.concentration).toBeUndefined();
+    expect(absorb?.activities[0]?.actionEconomy).toBe('reaction');
+  });
+
+  it('only sets overrides.ac when computed AC differs from the PDF AC', () => {
+    const matching = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian',
+        ClassLevel: 'Ranger 4',
+        DEX: '12',
+        AC: '15',
+        'Eq Name0': 'Scale Mail',
+      },
+      'Fallback',
+      '2014'
+    );
+    expect(matching.character.overrides.ac).toBeUndefined();
+
+    const differing = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian',
+        ClassLevel: 'Ranger 4',
+        DEX: '12',
+        AC: '17',
+        'Eq Name0': 'Scale Mail',
+      },
+      'Fallback',
+      '2014'
+    );
+    expect(differing.character.overrides.ac).toBe(17);
+  });
+
+  it('infers scaling weapon formulas for SRD-matched weapons and inherited Sentinel attack', () => {
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian',
+        ClassLevel: 'Ranger 4',
+        STR: '16',
+        DEX: '12',
+        'Wpn Name': 'Axe of Famine',
+        'Wpn1 AtkBonus': '+6',
+        'Wpn1 Damage': '1d6+4 slashing',
+        'Wpn Name 2': 'Javelin',
+        'Wpn2 AtkBonus': '+5',
+        'Wpn2 Damage': '1d6+3 piercing',
+        'Wpn Name 3': 'Longbow',
+        'Wpn3 AtkBonus': '+3',
+        'Wpn3 Damage': '1d8+1 piercing',
+        Actions1: '* Sentinel Attack • PHB 169\nMake a melee weapon attack.',
+      },
+      'Fallback',
+      '2014'
+    );
+
+    const axe = summary.character.items.find((i) => i.name === 'Axe of Famine');
+    expect(axe?.activities[0]?.attackAbility).toBe('str');
+    expect(axe?.activities[0]?.attackBonusFormula).toBe('@mod+@prof+1');
+    expect(axe?.activities[0]?.damageFormula).toBe('1d6+@mod+1');
+
+    const javelin = summary.character.items.find((i) => i.name === 'Javelin');
+    expect(javelin?.activities[0]?.attackAbility).toBe('str');
+    expect(javelin?.activities[0]?.attackBonusFormula).toBe('@mod+@prof');
+    expect(javelin?.activities[0]?.damageFormula).toBe('1d6+@mod');
+
+    const longbow = summary.character.items.find((i) => i.name === 'Longbow');
+    expect(longbow?.activities[0]?.attackAbility).toBe('dex');
+    expect(longbow?.activities[0]?.attackBonusFormula).toBe('@mod+@prof');
+    expect(longbow?.activities[0]?.damageFormula).toBe('1d8+@mod');
+
+    const sentinel = summary.character.items.find((i) => i.name === 'Sentinel Attack');
+    expect(sentinel?.activities[0]?.attackBonusFormula).toBe('@mod+@prof+1');
+    expect(sentinel?.activities[0]?.damageFormula).toBe('1d6+@mod+1');
+  });
+
+  it('infers scaling formulas for Finesse weapons using either DEX or STR regardless of SRD default', () => {
+    const dexFighter = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Lyra',
+        ClassLevel: 'Fighter 4',
+        STR: '10',
+        DEX: '18',
+        'Wpn Name': 'Dagger',
+        'Wpn1 AtkBonus': '+6',
+        'Wpn1 Damage': '1d4+4 piercing',
+        Actions1: '* Sentinel Attack • PHB 169\nMake a melee weapon attack.',
+      },
+      'Fallback',
+      '2014'
+    );
+    const dagger = dexFighter.character.items.find((i) => i.name === 'Dagger');
+    expect(dagger?.activities[0]?.attackAbility).toBe('dex');
+    expect(dagger?.activities[0]?.attackBonusFormula).toBe('@mod+@prof');
+    expect(dagger?.activities[0]?.damageFormula).toBe('1d4+@mod');
+
+    const sentinel = dexFighter.character.items.find((i) => i.name === 'Sentinel Attack');
+    expect(sentinel?.activities[0]?.attackAbility).toBe('dex');
+    expect(sentinel?.activities[0]?.attackBonusFormula).toBe('@mod+@prof');
+    expect(sentinel?.activities[0]?.damageFormula).toBe('1d4+@mod');
+  });
+
+  it('matches non-SRD spells, feats, and features from custom extraPool in mine > SRD > free5e order', () => {
+    const customHail = {
+      id: 'my-pack:hail-of-thorns',
+      packId: 'my-pack',
+      name: 'Hail of Thorns',
+      source: 'My Homebrew Pack',
+      ruleset: '2014' as const,
+      category: 'spell' as const,
+      spellLevel: 1,
+      concentration: true,
+      castingTime: '1 bonus action',
+      duration: 'Concentration, up to 1 minute',
+      activities: [
+        {
+          id: 'act-hail',
+          name: 'Cast Hail of Thorns',
+          type: 'save' as const,
+          actionEconomy: 'bonus_action' as const,
+          saveAbility: 'dex' as const,
+          saveDcFormula: '8+@prof+@spell',
+          damageFormula: '1d10',
+          damageType: 'piercing',
+          description: 'Thorns erupt in a 5-foot radius around the target.',
+        },
+      ],
+      entries: ['Thorns erupt in a 5-foot radius around the target.'],
+    };
+    const customLongbow = {
+      id: 'my-pack:longbow',
+      packId: 'my-pack',
+      name: 'Longbow',
+      source: 'My Homebrew Pack',
+      ruleset: '2014' as const,
+      category: 'weapon' as const,
+      activities: [
+        {
+          id: 'act-custom-longbow',
+          name: 'Longbow',
+          type: 'attack' as const,
+          actionEconomy: 'action' as const,
+          attackAbility: 'dex' as const,
+          attackBonusFormula: '@mod+@prof',
+          damageFormula: '1d10+@mod',
+          damageType: 'piercing',
+          description: 'Custom heavy-draw longbow.',
+        },
+      ],
+      entries: ['Custom heavy-draw longbow.'],
+    };
+    const free5eLongbow = {
+      id: 'free5e:longbow',
+      packId: 'free5e',
+      name: 'Longbow',
+      source: 'Free5e',
+      ruleset: '2014' as const,
+      category: 'weapon' as const,
+      activities: [
+        {
+          id: 'act-f5e-longbow',
+          name: 'Longbow',
+          type: 'attack' as const,
+          actionEconomy: 'action' as const,
+          damageFormula: '1d4',
+          damageType: 'piercing',
+          description: 'Should not beat mine or SRD.',
+        },
+      ],
+      entries: ['Should not beat mine or SRD.'],
+    };
+    const customFeat = {
+      id: 'my-pack:sentinel',
+      packId: 'my-pack',
+      name: 'Sentinel',
+      source: 'My Homebrew Pack',
+      ruleset: '2014' as const,
+      category: 'feat' as const,
+      activities: [
+        {
+          id: 'act-sentinel',
+          name: 'Sentinel Opportunity Stop',
+          type: 'utility' as const,
+          actionEconomy: 'reaction' as const,
+          description: 'Reduces target speed to 0 on opportunity hit.',
+        },
+      ],
+      entries: ['Reduces target speed to 0 on opportunity hit.'],
+    };
+
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian',
+        ClassLevel: 'Ranger 4',
+        DEX: '12',
+        'Wpn Name': 'Longbow',
+        'Wpn1 Notes': 'Ranged',
+        spellHeader1: '=== 1st Level ===',
+        spellName1: 'Hail of Thorns',
+        spellCastingTime1: '1BA',
+        spellDuration1: 'Concentration, up to 1 minute',
+        FeaturesTraits1: '=== Feats ===\n* Sentinel • PHB 169\nSpeed drops to 0.',
+      },
+      'Fallback',
+      '2014',
+      [free5eLongbow, customHail, customLongbow, customFeat]
+    );
+
+    const hail = summary.character.items.find((i) => i.name === 'Hail of Thorns');
+    expect(hail?.activities[0]?.damageFormula).toBe('1d10');
+    expect(hail?.activities[0]?.actionEconomy).toBe('bonus_action');
+    expect(hail?.concentration).toBe(true);
+    expect(hail?.entries.some((e) => e.includes('5-foot radius'))).toBe(true);
+
+    const longbow = summary.character.items.find((i) => i.name === 'Longbow');
+    expect(longbow?.source).toBe('My Homebrew Pack');
+    expect(longbow?.entries).toContain('Custom heavy-draw longbow.');
+
+    const sentinel = summary.character.items.find((i) => i.name === 'Sentinel');
+    expect(sentinel?.source).toBe('My Homebrew Pack');
+    expect(sentinel?.activities[0]?.actionEconomy).toBe('reaction');
+    expect(sentinel?.entries[0]).toContain('opportunity hit');
+  });
 });

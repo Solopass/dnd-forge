@@ -1,8 +1,15 @@
 import { ClassLevel, RawCharacterState } from '../types/character';
 import { AbilityKey, ActionEconomy, Ruleset, SkillKey, WeaponMastery } from '../types/core';
 import { CompendiumEntity, ItemCategory } from '../types/compendium';
-import { createBlankCharacter, syncSpellSlotPools } from './rules-math';
+import {
+  computeAbilityModifier,
+  computeCharacterSheet,
+  computeProficiencyBonus,
+  createBlankCharacter,
+  syncSpellSlotPools,
+} from './rules-math';
 import { BUILTIN_CONTENT_PACKS } from './srd-packs';
+import { sourceTierOf } from './compendium-dedupe';
 import type { ChoosableRuleset } from './ruleset-suggestion';
 
 function normalizeLookupName(name: string): string {
@@ -15,6 +22,24 @@ function normalizeLookupName(name: string): string {
     .trim();
 }
 
+function pickBestMatch(
+  pool: readonly CompendiumEntity[],
+  exact: string,
+  norm: string,
+  ruleset: Ruleset
+): CompendiumEntity | undefined {
+  return (
+    pool.find((e) => e.ruleset === ruleset && e.name.toLowerCase() === exact) ??
+    pool.find((e) => e.name.toLowerCase() === exact) ??
+    pool.find((e) => e.ruleset === ruleset && normalizeLookupName(e.name) === norm) ??
+    pool.find((e) => normalizeLookupName(e.name) === norm)
+  );
+}
+
+/**
+ * Matches a PDF entity name against custom content ("mine"), built-in SRD packs + SRD entries,
+ * and finally Free5e fallback entries. Exact name matches beat normalized matches within each tier.
+ */
 function findSrdEntityMatch(
   rawName: string,
   categories: ItemCategory[],
@@ -23,16 +48,24 @@ function findSrdEntityMatch(
 ): CompendiumEntity | undefined {
   const exact = rawName.trim().toLowerCase();
   const norm = normalizeLookupName(rawName);
-  // the app's own hand-made entries first (as always), then the extra pool (the SRD copies of the other edition)
-  const allEntities = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...extraPool].filter((e) =>
+  const usableExtra = extraPool.filter(
+    (e) => categories.includes(e.category) && !e.id.startsWith('ddb-')
+  );
+  const minePool = usableExtra.filter((e) => sourceTierOf(e) === 'mine');
+  const srdExtraPool = usableExtra.filter((e) => {
+    const tier = sourceTierOf(e);
+    return tier === 'srd2014' || tier === 'srd2024';
+  });
+  const builtinPool = BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).filter((e) =>
     categories.includes(e.category)
   );
+  const srdPool = [...builtinPool, ...srdExtraPool];
+  const free5ePool = usableExtra.filter((e) => sourceTierOf(e) === 'free5e');
 
   return (
-    allEntities.find((e) => e.ruleset === ruleset && e.name.toLowerCase() === exact) ??
-    allEntities.find((e) => e.name.toLowerCase() === exact) ??
-    allEntities.find((e) => e.ruleset === ruleset && normalizeLookupName(e.name) === norm) ??
-    allEntities.find((e) => normalizeLookupName(e.name) === norm)
+    pickBestMatch(minePool, exact, norm, ruleset) ??
+    pickBestMatch(srdPool, exact, norm, ruleset) ??
+    pickBestMatch(free5ePool, exact, norm, ruleset)
   );
 }
 
@@ -135,6 +168,60 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
     : [{ className: 'Adventurer', level: 1, hitDie: 8, casterProgression: 'none' }];
 }
 
+function parseCastingActionEconomy(castingTime?: string): ActionEconomy {
+  if (!castingTime) return 'action';
+  const t = castingTime.trim().toLowerCase();
+  if (/bonus\s*action|\b\d*\s*ba\b/.test(t)) return 'bonus_action';
+  if (/reaction|\b\d*\s*r\b/.test(t)) return 'reaction';
+  if (/\bfree\b|\bno\s*action\b/.test(t)) return 'free';
+  return 'action';
+}
+
+function inferWeaponFormulas(
+  atkBonusRaw: string,
+  dmgFormulaRaw: string,
+  srdAttackAbility: AbilityKey | undefined,
+  abilityMods: Record<AbilityKey, number>,
+  profBonus: number,
+  isFinesse: boolean,
+  isRanged: boolean,
+  parsedAbilities: ReadonlySet<AbilityKey>
+): { attackAbility: AbilityKey; attackBonusFormula: string; damageFormula: string } | undefined {
+  const atkMatch = atkBonusRaw.trim().match(/^([+-]?\d+)$/);
+  const dmgMatch = dmgFormulaRaw.trim().match(/^(\d+d\d+)([+-]\d+)?$/i);
+  if (!atkMatch?.[1] || !dmgMatch?.[1]) return undefined;
+
+  const atkVal = Number.parseInt(atkMatch[1], 10);
+  const dice = dmgMatch[1].toLowerCase();
+  const dmgBonus = dmgMatch[2] ? Number.parseInt(dmgMatch[2], 10) : 0;
+
+  const candidates: AbilityKey[] = isFinesse
+    ? abilityMods.dex >= abilityMods.str
+      ? ['dex', 'str']
+      : ['str', 'dex']
+    : srdAttackAbility
+    ? [srdAttackAbility]
+    : isRanged
+    ? ['dex', 'str']
+    : ['str', 'dex'];
+
+  for (const ab of candidates) {
+    if (!parsedAbilities.has(ab)) continue;
+    const mod = abilityMods[ab];
+    for (const magicBonus of [0, 1, 2, 3]) {
+      if (atkVal === mod + profBonus + magicBonus && dmgBonus === mod + magicBonus) {
+        const bonusSuffix = magicBonus > 0 ? `+${magicBonus}` : '';
+        return {
+          attackAbility: ab,
+          attackBonusFormula: `@mod+@prof${bonusSuffix}`,
+          damageFormula: `${dice}+@mod${bonusSuffix}`,
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
 /**
  * Pure map-based converter from extracted PDF AcroForm key/value pairs into RawCharacterState.
  * Testable in Node/Vitest without needing a browser Canvas/DOM.
@@ -152,6 +239,7 @@ export function buildCharacterFromDdbFields(
   char.ruleset = ruleset;
   char.bonusAbilities = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
   char.saveProficiencies = [];
+  char.resources = [];
   (Object.keys(char.skillProficiencies) as SkillKey[]).forEach((k) => {
     char.skillProficiencies[k] = 0;
   });
@@ -206,11 +294,13 @@ export function buildCharacterFromDdbFields(
     { key: 'cha', names: ['CHA', 'CHAscore', 'Charisma'] },
   ];
 
+  const parsedAbilities = new Set<AbilityKey>();
   for (const { key, names } of abilityKeys) {
     const rawVal = getField(...names);
     const parsed = Number.parseInt(rawVal, 10);
     if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 30) {
       char.baseAbilities[key] = parsed;
+      parsedAbilities.add(key);
     }
   }
 
@@ -226,9 +316,7 @@ export function buildCharacterFromDdbFields(
   }
 
   const acVal = Number.parseInt(getField('AC'), 10);
-  if (!Number.isNaN(acVal) && acVal > 0) {
-    char.overrides.ac = acVal;
-  }
+  const parsedAc = !Number.isNaN(acVal) && acVal > 0 ? acVal : undefined;
 
   // Extract Save & Skill Proficiencies from D&D Beyond checkbox fields
   const addSaveProf = (ab: AbilityKey) => {
@@ -346,6 +434,17 @@ export function buildCharacterFromDdbFields(
     };
   }
 
+  const totalLevel = char.classes.reduce((sum, c) => sum + c.level, 0) || 1;
+  const profBonus = computeProficiencyBonus(totalLevel);
+  const abilityMods: Record<AbilityKey, number> = {
+    str: computeAbilityModifier(char.baseAbilities.str + char.bonusAbilities.str),
+    dex: computeAbilityModifier(char.baseAbilities.dex + char.bonusAbilities.dex),
+    con: computeAbilityModifier(char.baseAbilities.con + char.bonusAbilities.con),
+    int: computeAbilityModifier(char.baseAbilities.int + char.bonusAbilities.int),
+    wis: computeAbilityModifier(char.baseAbilities.wis + char.bonusAbilities.wis),
+    cha: computeAbilityModifier(char.baseAbilities.cha + char.bonusAbilities.cha),
+  };
+
   // Extract Weapons / Attacks (Wpn Name, Wpn1 AtkBonus, Wpn1 Damage, Wpn Notes 1..5)
   const importedItems: CompendiumEntity[] = [];
   const masteryKeywords: WeaponMastery[] = ['Cleave', 'Graze', 'Nick', 'Push', 'Sap', 'Slow', 'Topple', 'Vex'];
@@ -367,8 +466,32 @@ export function buildCharacterFromDdbFields(
       clone.name = wpnName;
       clone.equipped = true;
       if (clone.activities[0]) {
-        if (atkBonus) clone.activities[0].attackBonusFormula = atkBonus;
-        if (parsedDmgFormula) clone.activities[0].damageFormula = parsedDmgFormula;
+        const propsText = [wpnNotes, ...(clone.weapon?.properties ?? []), ...clone.entries].join(' ');
+        const isFinesse = /\bfinesse\b/i.test(propsText);
+        const isRanged =
+          Boolean(clone.weapon?.ranged) ||
+          (/\branged\b/i.test(propsText) && !/\bmelee\b/i.test(propsText));
+        const inferred =
+          atkBonus && parsedDmgFormula
+            ? inferWeaponFormulas(
+                atkBonus,
+                parsedDmgFormula,
+                clone.activities[0].attackAbility,
+                abilityMods,
+                profBonus,
+                isFinesse,
+                isRanged,
+                parsedAbilities
+              )
+            : undefined;
+        if (inferred) {
+          clone.activities[0].attackAbility = inferred.attackAbility;
+          clone.activities[0].attackBonusFormula = inferred.attackBonusFormula;
+          clone.activities[0].damageFormula = inferred.damageFormula;
+        } else {
+          if (atkBonus) clone.activities[0].attackBonusFormula = atkBonus;
+          if (parsedDmgFormula) clone.activities[0].damageFormula = parsedDmgFormula;
+        }
         if (parsedDmgType) clone.activities[0].damageType = parsedDmgType;
       }
       if (wpnNotes && !clone.entries.includes(wpnNotes)) {
@@ -401,6 +524,20 @@ export function buildCharacterFromDdbFields(
     if (propertyHints.length > 0 && !wpnNotes) entries.push(`Properties: ${propertyHints.join(', ')}`);
     if (entries.length === 0) entries.push(`Imported weapon: ${wpnName}`);
 
+    const inferredFallback =
+      atkBonus && parsedDmgFormula
+        ? inferWeaponFormulas(
+            atkBonus,
+            parsedDmgFormula,
+            undefined,
+            abilityMods,
+            profBonus,
+            /\bfinesse\b/i.test(wpnNotes),
+            /\branged\b/i.test(wpnNotes) && !/\bmelee\b/i.test(wpnNotes),
+            parsedAbilities
+          )
+        : undefined;
+
     importedItems.push({
       id: `ddb-wpn-${i}-${Date.now().toString(36)}`,
       name: wpnName,
@@ -415,8 +552,9 @@ export function buildCharacterFromDdbFields(
           name: wpnName,
           type: 'attack',
           actionEconomy: 'action',
-          attackBonusFormula: atkBonus || '@str + @prof',
-          damageFormula: parsedDmgFormula || '1d8',
+          ...(inferredFallback ? { attackAbility: inferredFallback.attackAbility } : {}),
+          attackBonusFormula: inferredFallback?.attackBonusFormula || atkBonus || '@str + @prof',
+          damageFormula: inferredFallback?.damageFormula || parsedDmgFormula || '1d8',
           damageType: parsedDmgType || 'slashing',
           description: wpnNotes
             ? `${wpnNotes} (${atkBonus || 'attack'}, ${dmgRaw || 'damage'})`
@@ -475,6 +613,9 @@ export function buildCharacterFromDdbFields(
       chargeResourceCost = { poolId, amount: 1 };
     }
 
+    const isConcentration = Boolean(opts?.duration && /\bconcentration\b/i.test(opts.duration));
+    const spellActionEconomy = parseCastingActionEconomy(opts?.castingTime);
+
     const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset, extraPool);
     if (srdSpell) {
       const clone = structuredClone(srdSpell);
@@ -488,6 +629,7 @@ export function buildCharacterFromDdbFields(
       clone.equipped = true;
       clone.prepared = prepared;
       if (isAlwaysPrep) clone.alwaysPrepared = true;
+      if (clone.concentration === undefined && isConcentration) clone.concentration = true;
       if (opts?.castingTime) clone.castingTime = opts.castingTime;
       if (opts?.range) clone.range = opts.range;
       if (opts?.components) clone.components = opts.components;
@@ -500,7 +642,7 @@ export function buildCharacterFromDdbFields(
           id: `act-${clone.id}`,
           name: `Cast ${clone.name}`,
           type: 'utility',
-          actionEconomy: 'action',
+          actionEconomy: spellActionEconomy,
           description: opts?.notes || clone.entries[0] || clone.name,
         });
       }
@@ -539,6 +681,7 @@ export function buildCharacterFromDdbFields(
       equipped: true,
       prepared,
       alwaysPrepared: isAlwaysPrep || undefined,
+      concentration: isConcentration || undefined,
       castingTime: opts?.castingTime || undefined,
       range: opts?.range || undefined,
       components: opts?.components || undefined,
@@ -549,7 +692,7 @@ export function buildCharacterFromDdbFields(
           id: `act-ddb-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
           name: `Cast ${spellName}`,
           type: saveAbility ? 'save' : hasSpellAttack ? 'attack' : 'utility',
-          actionEconomy: 'action',
+          actionEconomy: spellActionEconomy,
           saveAbility,
           saveDcFormula: saveAbility ? '8+@prof+@spell' : undefined,
           attackBonusFormula: hasSpellAttack ? '@prof+@spell' : undefined,
@@ -805,39 +948,84 @@ export function buildCharacterFromDdbFields(
         if (restMatch?.[0]) entries.push(`Uses: ${restMatch[0]}`);
         if (bodyText) entries.push(bodyText);
 
-        importedItems.push({
-          id: `ddb-${currentCategory}-${slug}`,
+        const matchedFeature = findSrdEntityMatch(
           name,
-          source: currentSource || 'D&D Beyond PDF',
-          ruleset: char.ruleset,
-          category: currentCategory,
-          activities: [
-            isReactionWeaponAttack
-              ? {
-                  id: `ddb-act-${currentCategory}-${slug}`,
-                  name,
-                  type: 'attack',
-                  actionEconomy,
-                  attackAbility: 'str',
-                  attackBonusFormula:
-                    bestMeleeWeapon?.activities[0]?.attackBonusFormula || '@str + @prof',
-                  damageFormula:
-                    bestMeleeWeapon?.activities[0]?.damageFormula || '1d8 + @str',
-                  damageType: bestMeleeWeapon?.activities[0]?.damageType || 'slashing',
-                  resourceCost,
-                  description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
-                }
-              : {
-                  id: `ddb-act-${currentCategory}-${slug}`,
-                  name,
-                  type: 'utility',
-                  actionEconomy,
-                  resourceCost,
-                  description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
-                },
-          ],
-          entries: entries.length > 0 ? entries : [name],
-        });
+          ['feature', 'feat'],
+          char.ruleset,
+          extraPool
+        );
+        if (matchedFeature) {
+          const clone = structuredClone(matchedFeature);
+          clone.id = `ddb-${clone.category}-${slug}`;
+          if (restMatch?.[0] && !clone.entries.some((e) => /Uses:/i.test(e))) {
+            clone.entries = [`Uses: ${restMatch[0]}`, ...clone.entries];
+          }
+          if (resourceCost && clone.activities[0] && !clone.activities[0].resourceCost) {
+            clone.activities[0].resourceCost = resourceCost;
+          }
+          if (clone.activities.length === 0) {
+            clone.activities.push(
+              isReactionWeaponAttack
+                ? {
+                    id: `ddb-act-${clone.category}-${slug}`,
+                    name: clone.name,
+                    type: 'attack',
+                    actionEconomy,
+                    attackAbility: bestMeleeWeapon?.activities[0]?.attackAbility || 'str',
+                    attackBonusFormula:
+                      bestMeleeWeapon?.activities[0]?.attackBonusFormula || '@str + @prof',
+                    damageFormula:
+                      bestMeleeWeapon?.activities[0]?.damageFormula || '1d8 + @str',
+                    damageType: bestMeleeWeapon?.activities[0]?.damageType || 'slashing',
+                    resourceCost,
+                    description: bodyText || clone.entries[0] || clone.name,
+                  }
+                : {
+                    id: `ddb-act-${clone.category}-${slug}`,
+                    name: clone.name,
+                    type: 'utility',
+                    actionEconomy,
+                    resourceCost,
+                    description: bodyText || clone.entries[0] || clone.name,
+                  }
+            );
+          }
+          importedItems.push(clone);
+        } else {
+          importedItems.push({
+            id: `ddb-${currentCategory}-${slug}`,
+            name,
+            source: currentSource || 'D&D Beyond PDF',
+            ruleset: char.ruleset,
+            category: currentCategory,
+            activities: [
+              isReactionWeaponAttack
+                ? {
+                    id: `ddb-act-${currentCategory}-${slug}`,
+                    name,
+                    type: 'attack',
+                    actionEconomy,
+                    attackAbility: bestMeleeWeapon?.activities[0]?.attackAbility || 'str',
+                    attackBonusFormula:
+                      bestMeleeWeapon?.activities[0]?.attackBonusFormula || '@str + @prof',
+                    damageFormula:
+                      bestMeleeWeapon?.activities[0]?.damageFormula || '1d8 + @str',
+                    damageType: bestMeleeWeapon?.activities[0]?.damageType || 'slashing',
+                    resourceCost,
+                    description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
+                  }
+                : {
+                    id: `ddb-act-${currentCategory}-${slug}`,
+                    name,
+                    type: 'utility',
+                    actionEconomy,
+                    resourceCost,
+                    description: bodyText || `${name} (${currentSource || 'D&D Beyond PDF'})`,
+                  },
+            ],
+            entries: entries.length > 0 ? entries : [name],
+          });
+        }
       }
 
       currentName = '';
@@ -869,6 +1057,12 @@ export function buildCharacterFromDdbFields(
 
   char.items = importedItems;
   char.resources = syncSpellSlotPools(char.classes, char.resources, char.ruleset);
+  if (parsedAc !== undefined) {
+    const resolved = computeCharacterSheet(char);
+    if (resolved.ac.final !== parsedAc) {
+      char.overrides.ac = parsedAc;
+    }
+  }
   const unmappedFields = findUnmappedDdbFields(fields);
   if (unmappedFields.length > 0) {
     const preview = unmappedFields.slice(0, 8).join(', ');

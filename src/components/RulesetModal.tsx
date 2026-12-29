@@ -40,7 +40,7 @@ export function RulesetModal({
               </span>
             </div>
             <div className="forge-muted" style={{ fontSize: 12, marginTop: 4 }}>
-              All custom items, monsters, spells, and characters work seamlessly regardless of which rules you toggle below.
+              These toggles apply table-wide to exhaustion, potions, weapon mastery, surprise, and optional house rules. Character mechanics (rest recovery, spell limits, grapple/shove, class progression) follow each character&apos;s own ruleset.
             </div>
           </div>
 

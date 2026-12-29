@@ -58,7 +58,8 @@ export function computeCharacterSheet(
   houseRules?: HouseRulesConfig
 ): ResolvedCharacterSheet {
   const effectiveExhaustionRule = houseRules?.exhaustionRule ?? raw.ruleset;
-  const effectiveWeaponMastery = houseRules?.weaponMastery ?? 'enabled';
+  const effectiveWeaponMastery =
+    houseRules?.weaponMastery ?? (getEditionRule('weaponMasteryEnabled', raw.ruleset) ? 'enabled' : 'disabled');
   const effectivePotionAction = houseRules?.potionAction;
   const totalLevel = raw.classes.reduce((sum, cls) => sum + cls.level, 0);
   const pbBuilder = startBreakdown('Proficiency bonus', {

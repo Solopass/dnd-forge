@@ -22,7 +22,6 @@ import {
   normalizeEntityName,
 } from '../../engine/compendium-dedupe';
 import { foldMagicVariants } from '../../engine/magic-variants';
-import { sourceTierOf } from '../../engine/compendium-dedupe';
 import { planEntityImport } from '../../engine/import-preview';
 import { buildClassIndex, getClassDefinition, prepareImportedCharacter } from '../../engine/classes';
 import { parseCharacterJson } from '../../engine/character-json';
@@ -270,13 +269,11 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     (fields: Record<string, string>, fileName: string) => {
       try {
         const suggestion = suggestRulesetFromDdbFields(fields);
-        // the SRD entries in the compendium (2014 and 2024 copies) extend the hand-made ones the importer knows
-        const srdPool = compendiumLiveRef.current.filter((e) => {
-          const tier = sourceTierOf(e);
-          return tier === 'srd2014' || tier === 'srd2024';
-        });
+        // Pass custom/pack content, SRD entries, and Free5e fallbacks (skipping prior ddb- character clones).
+        // The importer orders them: mine > SRD > free5e.
+        const importPool = compendiumLiveRef.current.filter((e) => !e.id.startsWith('ddb-'));
         const stage = (selected: ChoosableRuleset | null, quiet: boolean) => {
-          const result = buildCharacterFromPdfFields(fields, fileName, selected ?? '2014', srdPool);
+          const result = buildCharacterFromPdfFields(fields, fileName, selected ?? '2014', importPool);
           const piped = resultFromCharacter(result.character, result.warnings);
           const character = piped.characters[0] ?? result.character;
           if (!quiet) logPipelineIssues({ ...piped, warnings: [] });

@@ -15,6 +15,9 @@ import {
   normalizeEdition,
   type Edition,
 } from '../edition-rules';
+import { getTravelPace } from '../downtime-rules';
+import { spellEffectOf } from '../spell-effects';
+import { srdWeaponValues } from '../srd-weapon-table';
 import { explainFixedMaxHp } from '../max-hp';
 import {
   applyRestRecovery,
@@ -165,6 +168,47 @@ describe('EDITION_RULES table', () => {
     expect(getEditionRule('secondWindShortRestRecovery', '2024')).toBe('one');
     expect(exhaustionD20Penalty(3, '2014')).toBe(0);
     expect(exhaustionD20Penalty(3, '2024')).toBe(-6);
+    expect(getEditionRule('asiIsFeat', '2014')).toBe(false);
+    expect(getEditionRule('asiIsFeat', '2024')).toBe(true);
+    expect(getEditionRule('asiIsFeat', 'homebrew')).toBe(false);
+  });
+
+  it('normalizes homebrew consistently across downtime, spells, and weapons', () => {
+    expect(getTravelPace('slow', 'homebrew')).toEqual(getTravelPace('slow', '2014'));
+    expect(
+      spellEffectOf({ category: 'spell', name: 'Barkskin', ruleset: 'homebrew' })
+    ).toEqual(spellEffectOf({ category: 'spell', name: 'Barkskin', ruleset: '2014' }));
+    expect(srdWeaponValues('Trident', 'homebrew')).toEqual(srdWeaponValues('Trident', '2014'));
+  });
+
+  it('defaults weapon mastery from the character ruleset when houseRules is omitted', () => {
+    const masterySword: CompendiumEntity = {
+      id: 'wpn-longsword-mastery',
+      name: 'Longsword',
+      source: 'Test',
+      ruleset: '2024' as Ruleset,
+      category: 'weapon',
+      equipped: true,
+      weaponMastery: 'Sap',
+      weapon: { kind: 'martial', ranged: false, properties: ['versatile'] },
+      activities: [
+        {
+          id: 'atk',
+          name: 'Longsword',
+          type: 'attack',
+          actionEconomy: 'action',
+          attackAbility: 'str',
+          attackBonusFormula: '@prof + @mod',
+          damageFormula: '1d8 + @mod',
+          damageType: 'slashing',
+        },
+      ],
+      entries: [],
+    };
+    const f14 = computeCharacterSheet({ ...buildGoldenCharacter('Fighter', '2014', 1), items: [masterySword] });
+    const f24 = computeCharacterSheet({ ...buildGoldenCharacter('Fighter', '2024', 1), items: [masterySword] });
+    expect(f14.actionsByEconomy.action.find((a) => a.name === 'Longsword')?.weaponMastery).toBeUndefined();
+    expect(f24.actionsByEconomy.action.find((a) => a.name === 'Longsword')?.weaponMastery).toBe('Sap');
   });
 });
 

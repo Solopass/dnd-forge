@@ -176,6 +176,7 @@ export function SpellsBlock({
                 spellbookFilter === 'all' ||
                 i.prepared !== false ||
                 Boolean(i.alwaysPrepared) ||
+                Boolean(i.excludeFromSpellLimits) ||
                 (i.spellLevel ?? 0) === 0
             )
             .sort((a, b) => (a.spellLevel ?? 0) - (b.spellLevel ?? 0) || a.name.localeCompare(b.name));
@@ -230,7 +231,7 @@ export function SpellsBlock({
                     {sp.concentration && <span className="conc-badge">CONC</span>}
                     {sp.ritual && <span className="ritual-badge">RITUAL</span>}
                   </div>
-                  {(sp.spellLevel ?? 0) > 0 && !sp.alwaysPrepared && onTogglePrepared ? (
+                  {(sp.spellLevel ?? 0) > 0 && !sp.alwaysPrepared && !sp.excludeFromSpellLimits && onTogglePrepared ? (
                     <button
                       type="button"
                       className={`pill ${sp.prepared !== false ? 'active' : ''}`}
@@ -239,8 +240,19 @@ export function SpellsBlock({
                       {sp.prepared !== false ? 'Prepared ★' : 'Prepare'}
                     </button>
                   ) : (
-                    <span className="badge text-xs">
-                      {sp.alwaysPrepared ? 'Always Prep' : 'Ready'}
+                    <span
+                      className="badge text-xs"
+                      title={
+                        sp.excludeFromSpellLimits
+                          ? 'Granted by gear, a weapon, or another non-class source (does not count toward class spell limits)'
+                          : undefined
+                      }
+                    >
+                      {sp.alwaysPrepared
+                        ? 'Always Prep'
+                        : sp.excludeFromSpellLimits
+                          ? 'From gear'
+                          : 'Ready'}
                     </span>
                   )}
                 </div>

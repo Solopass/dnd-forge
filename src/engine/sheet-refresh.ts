@@ -8,7 +8,7 @@ import { diffEntities, entityIdForSheetItem, type FieldChange } from './content-
  */
 
 /** Sheet-only state the player owns (and `grantedBy`, the record of which feat gave a spell, which the row label reads): never overwritten, never shown as a difference. */
-export const PLAYER_FIELDS = ['equipped', 'prepared', 'effectActive', 'attuned', 'quantity', 'container', 'magicBonus', 'customName', 'grantedBy'] as const;
+export const PLAYER_FIELDS = ['equipped', 'prepared', 'effectActive', 'excludeFromSpellLimits', 'attuned', 'quantity', 'container', 'magicBonus', 'customName', 'grantedBy'] as const;
 
 /** What a feat's grant sets on a spell copy (see `applyFeat`): kept, and never a difference, while the copy has `grantedBy`. The compendium entry has none of these. */
 const GRANT_FIELDS = ['grantedBy', 'castingAbility', 'freeCast', 'alwaysPrepared'] as const;

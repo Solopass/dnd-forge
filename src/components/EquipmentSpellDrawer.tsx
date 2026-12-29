@@ -205,8 +205,12 @@ export function EquipmentSpellDrawer({
 
                   {item.category === 'spell' && (item.spellLevel ?? 0) > 0 && (
                     item.alwaysPrepared ? (
-                      <span className="pill active" title="Always prepared via subclass">
+                      <span className="pill active" title="Always prepared (does not count toward class limits)">
                         Always Prepared
+                      </span>
+                    ) : item.excludeFromSpellLimits ? (
+                      <span className="pill active" title="Granted by gear, a weapon, or another non-class source (does not count toward class limits)">
+                        From gear / free
                       </span>
                     ) : (
                       <button

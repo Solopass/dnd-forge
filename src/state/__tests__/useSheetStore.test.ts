@@ -357,6 +357,7 @@ describe('useSheetStore characterization', () => {
         "toggleItemAttuned",
         "toggleItemEquipped",
         "toggleItemPrepared",
+        "toggleItemSpellLimitExempt",
         "toggleMapDoor",
         "toggleMapLightAt",
         "toggleOrRollRecharge",
@@ -929,5 +930,24 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`;
 
     act(() => h.result.current.undo());
     expect(h.result.current.rawChar.conditions).not.toContain('Stunned');
+  });
+
+  it('toggleItemSpellLimitExempt toggles excludeFromSpellLimits and updates spell counts', async () => {
+    const h = await setup();
+    const before = h.result.current.resolvedSheet.spellcasting.preparedCount;
+    const spell = h.result.current.rawChar.items.find(
+      (i) => i.category === 'spell' && (i.spellLevel ?? 0) > 0 && !i.alwaysPrepared && i.prepared !== false
+    );
+    if (!spell) return;
+    act(() => h.result.current.toggleItemSpellLimitExempt(spell.id));
+    expect(
+      h.result.current.rawChar.items.find((i) => i.id === spell.id)?.excludeFromSpellLimits
+    ).toBe(true);
+    expect(h.result.current.resolvedSheet.spellcasting.preparedCount).toBe(before - 1);
+    act(() => h.result.current.toggleItemSpellLimitExempt(spell.id));
+    expect(
+      h.result.current.rawChar.items.find((i) => i.id === spell.id)?.excludeFromSpellLimits
+    ).toBe(false);
+    expect(h.result.current.resolvedSheet.spellcasting.preparedCount).toBe(before);
   });
 });

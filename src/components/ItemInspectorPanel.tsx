@@ -21,6 +21,7 @@ interface ItemInspectorPanelProps {
   onRollInlineExpression: (label: string, expression: string) => void;
   onToggleEquipped: (id: string) => void;
   onTogglePrepared: (id: string) => void;
+  onToggleSpellLimitExempt?: (id: string) => void;
   onToggleAttuned: (id: string) => void;
   onUpdateQuantity: (id: string, delta: number) => void;
   onUpdateContainer: (id: string, container: string) => void;
@@ -66,6 +67,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   onRollInlineExpression,
   onToggleEquipped,
   onTogglePrepared,
+  onToggleSpellLimitExempt,
   onToggleAttuned,
   onUpdateQuantity,
   onUpdateContainer,
@@ -340,7 +342,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
               <span className="badge inspector-always-prep">
                 Always Prepared
               </span>
-            ) : (item.spellLevel ?? 0) > 0 ? (
+            ) : (item.spellLevel ?? 0) > 0 && !item.excludeFromSpellLimits ? (
               <button
                 type="button"
                 className={`pill ${item.prepared ? 'active' : ''}`}
@@ -348,8 +350,25 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
               >
                 {item.prepared ? 'Prepared ★' : 'Prepare Spell'}
               </button>
+            ) : item.excludeFromSpellLimits ? (
+              <span
+                className="badge"
+                title="Granted by gear, a weapon, or another non-class source (excluded from class spell limits)"
+              >
+                From gear / free
+              </span>
             ) : (
               <span className="badge">Cantrip (Always Ready)</span>
+            )}
+            {!item.alwaysPrepared && onToggleSpellLimitExempt && (
+              <button
+                type="button"
+                className={`pill ${item.excludeFromSpellLimits ? 'active' : ''}`}
+                title="Exclude this spell from class Prepared, Known, and Cantrip limits (for spells granted by weapons, items, or other non-class sources)"
+                onClick={() => onToggleSpellLimitExempt(item.id)}
+              >
+                {item.excludeFromSpellLimits ? 'Count vs limits' : 'Mark from gear / free'}
+              </button>
             )}
           </div>
         </div>

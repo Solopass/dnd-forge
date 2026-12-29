@@ -383,6 +383,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
               onRollInlineExpression={store.rollInlineExpression}
               onToggleEquipped={store.toggleItemEquipped}
               onTogglePrepared={store.toggleItemPrepared}
+              onToggleSpellLimitExempt={store.toggleItemSpellLimitExempt}
               onToggleAttuned={store.toggleItemAttuned}
               onUpdateQuantity={store.updateItemQuantity}
               onUpdateContainer={store.updateItemContainer}

@@ -368,4 +368,36 @@ describe('ddb-pdf-importer diagnostics', () => {
     expect(sentinel?.activities[0]?.actionEconomy).toBe('reaction');
     expect(sentinel?.entries[0]).toContain('opportunity hit');
   });
+
+  it('marks weapon/item and charge-based spells with excludeFromSpellLimits without forcing alwaysPrepared', () => {
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Arin',
+        ClassLevel: 'Wizard 5',
+        INT: '16',
+        spellHeader1: '=== 1st Level ===',
+        spellName1: 'Shield',
+        spellSource1: 'Wizard',
+        spellName2: 'Fireball',
+        spellSource2: 'Wand of Fireballs',
+        spellNotes2: '3 Charges',
+        spellName3: 'Custom Spark',
+        spellSource3: 'Ring of Sparks',
+      },
+      'Fallback',
+      '2014'
+    );
+
+    const shield = summary.character.items.find((i) => i.name === 'Shield');
+    expect(shield?.excludeFromSpellLimits).toBeUndefined();
+    expect(shield?.alwaysPrepared).toBeUndefined();
+
+    const fireball = summary.character.items.find((i) => i.name === 'Fireball');
+    expect(fireball?.excludeFromSpellLimits).toBe(true);
+    expect(fireball?.alwaysPrepared).toBeUndefined();
+
+    const spark = summary.character.items.find((i) => i.name === 'Custom Spark');
+    expect(spark?.excludeFromSpellLimits).toBe(true);
+    expect(spark?.alwaysPrepared).toBeUndefined();
+  });
 });

@@ -1,10 +1,10 @@
-# Manual test checklist (v2.56)
+# Manual test checklist (v2.57)
 
 Things the automated tests cover but no one has clicked through yet. Tick them off as you go, and write what broke next to the item.
 
 ## Setup
 - **Two computers or two browsers:** for Live Table, use two laptops, or two *different* browsers on one PC (for example Chrome for the DM and Edge for the player). Two tabs in one browser share the same database, so recording and campaigns overwrite each other.
-- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.56** (reload twice if it still shows the old version: the PWA cache).
+- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.57** (reload twice if it still shows the old version: the PWA cache).
 - **Backup first:** Settings > Backups > **Back up now**.
 
 ## 1. Live Table (DM + 1–2 players)
@@ -73,7 +73,8 @@ Things the automated tests cover but no one has clicked through yet. Tick them o
 - [ ] **Install:** install it in the app (Packs > install from GitHub, with a token that can read private repos), and the entries show up in the compendium.
 - [ ] **Campaign pack:** link it as a campaign pack, and a connected player receives it.
 
-## 7. Recent additions (v2.34–v2.56)
+## 7. Recent additions (v2.34–v2.57)
+- [ ] **Right-click context menus & Settings deep links (v2.57):** right-click the scrolling ticker (toggle two feeds in one open menu, verify the last active feed cannot be unchecked, switch speed & Style `Ticker`/`Bar`/`Compact`, click **Interface layout settings…**), press `Shift+F10` on the strip/ticker, verify `Shift+Right-Click` preserves the native browser menu, and check context menus on sheet rows, combatant cards, battlemap tokens, Table Tools decks, Companions, and Conditions.
 - [ ] **Weapon mastery & reactions (v2.34–v2.35):** attack with a weapon that has mastery, and verify reaction prompt banners fire and dismiss cleanly; confirm 2024 Bastion orders and group skill checks log cleanly.
 - [ ] **Icons & pictures (v2.50):** add a custom icon/image in Homebrew Builder or the inspector and verify it renders and persists across reload.
 - [ ] **Unified nav & VTT vitals (v2.51):** in Unified Command, check the top nav bar and collapsing/expanding VTT vitals.

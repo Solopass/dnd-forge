@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import { buildBacklinkIndex, normalizeWikiKey, parseWikiLinks, resolveWikiTarget } from '../../engine/wiki-links';
 import type {
@@ -44,6 +44,18 @@ export function BinderTab({
   const [entryBody, setEntryBody] = useState('');
   const [entryImage, setEntryImage] = useState<string | undefined>(undefined);
   const [entryStatus, setEntryStatus] = useState<CampaignEntry['status']>('active');
+  const [mentionQuery, setMentionQuery] = useState<{ start: number; end: number; query: string } | null>(null);
+  const bodyRef = useRef<HTMLTextAreaElement | null>(null);
+  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimerRef.current !== null) {
+        clearTimeout(blurTimerRef.current);
+        blurTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const backlinks = useMemo(() => buildBacklinkIndex(campaign.entries), [campaign.entries]);
   const entryById = useMemo(
@@ -57,6 +69,42 @@ export function BinderTab({
     if (!q) return true;
     return `${e.title} ${e.summary} ${e.body} ${e.tags.join(' ')}`.toLowerCase().includes(q);
   });
+
+  const mentionSuggestions = useMemo(() => {
+    if (!mentionQuery) return [];
+    const q = mentionQuery.query.trim().toLowerCase();
+    return campaign.entries
+      .filter((e) => e.id !== editingId && (!q || e.title.toLowerCase().includes(q)))
+      .slice(0, 6);
+  }, [campaign.entries, editingId, mentionQuery]);
+
+  const detectMention = (text: string, caret: number) => {
+    const before = text.slice(0, caret);
+    const match = before.match(/(^|[\s([{"'])@([^\s@\[\]]*)$/);
+    if (!match) {
+      setMentionQuery(null);
+      return;
+    }
+    const lead = match[1] ?? '';
+    const query = match[2] ?? '';
+    const start = (match.index ?? 0) + lead.length;
+    setMentionQuery({ start, end: caret, query });
+  };
+
+  const insertMention = (title: string) => {
+    if (!mentionQuery) return;
+    const token = /^[A-Za-z][A-Za-z0-9_-]*$/.test(title) ? `@${title}` : `@[${title}]`;
+    const nextBody = `${entryBody.slice(0, mentionQuery.start)}${token} ${entryBody.slice(mentionQuery.end)}`;
+    const nextCaret = mentionQuery.start + token.length + 1;
+    setEntryBody(nextBody);
+    setMentionQuery(null);
+    queueMicrotask(() => {
+      if (bodyRef.current) {
+        bodyRef.current.focus();
+        bodyRef.current.setSelectionRange(nextCaret, nextCaret);
+      }
+    });
+  };
 
   const handleSaveEntry = (e: FormEvent) => {
     e.preventDefault();
@@ -209,6 +257,7 @@ export function BinderTab({
                         setEntryBody(entry.body);
                         setEntryImage(entry.imageDataUrl);
                         setEntryStatus(entry.status);
+                        setMentionQuery(null);
                       }}
                     >
                       Edit
@@ -285,12 +334,57 @@ export function BinderTab({
         <label className="forge-field">
           <span className="forge-label">DETAILS / DM NOTES</span>
           <textarea
+            ref={bodyRef}
             rows={5}
             className="forge-input"
             value={entryBody}
-            onChange={(e) => setEntryBody(e.target.value)}
-            placeholder="Motivations, clues, secret doors, box text..."
+            onChange={(e) => {
+              const val = e.target.value;
+              setEntryBody(val);
+              detectMention(val, e.target.selectionStart ?? val.length);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && mentionQuery) {
+                e.preventDefault();
+                e.stopPropagation();
+                setMentionQuery(null);
+              }
+            }}
+            onFocus={() => {
+              if (blurTimerRef.current !== null) {
+                clearTimeout(blurTimerRef.current);
+                blurTimerRef.current = null;
+              }
+            }}
+            onBlur={() => {
+              // Delay briefly so clicking a suggestion pill runs before clearing.
+              if (blurTimerRef.current !== null) clearTimeout(blurTimerRef.current);
+              blurTimerRef.current = setTimeout(() => {
+                blurTimerRef.current = null;
+                setMentionQuery(null);
+              }, 120);
+            }}
+            placeholder="Motivations, clues, secret doors, [[Links]], @Name or @[Multi Word]..."
           />
+          {mentionQuery && mentionSuggestions.length > 0 && (
+            <div className="pill-row" role="listbox" aria-label="Entity mention suggestions">
+              {mentionSuggestions.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  className="pill"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    insertMention(item.title);
+                  }}
+                >
+                  @{item.title}
+                </button>
+              ))}
+            </div>
+          )}
         </label>
         <div className="forge-row wrap">
           <label className="btn clickable">

@@ -9,6 +9,7 @@ import {
   getPassivesBar,
   getTickerFeeds,
   getTickerSpeed,
+  moveTickerFeed,
   setPassivesBar,
   setTickerSpeed,
   toggleTickerFeed,
@@ -20,7 +21,7 @@ import { breakdownText } from '../../engine/stat-breakdown';
 import type { SkillKey } from '../../types/core';
 import type { TickerFeedId } from '../../types/column-layout';
 import { BreakdownTrigger } from '../sheet/StatBreakdown';
-import { useContextMenu } from '../ContextMenuProvider';
+import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
 import type { ContextMenuItem } from '../ContextMenu';
 import type { AppSectionProps } from './types';
 
@@ -115,9 +116,56 @@ function renderSkillPills(store: AppSectionProps['store'], isDuplicate = false) 
   );
 }
 
+function buildPassivesStripTailItems(ui: AppSectionProps['ui']): ContextMenuItem[] {
+  const currentMode = getPassivesBar(ui.columns.config);
+  const items: ContextMenuItem[] = [
+    {
+      key: 'mode',
+      label: 'Style',
+      closeOnSelect: true,
+      pills: PASSIVES_STRIP_MODES.map((m) => ({
+        key: `mode-${m}`,
+        label: PASSIVES_STRIP_LABELS[m],
+        active: currentMode === m,
+        onSelect: () => ui.columns.updateSaved((c) => setPassivesBar(c, m)),
+      })),
+    },
+  ];
+  if (ui.columns.canCustomize || ui.openSettings) {
+    items.push({ key: 'g-more', group: 'More' });
+    if (ui.columns.canCustomize) {
+      items.push({
+        key: 'customize',
+        label: 'Customize layout…',
+        onSelect: () => ui.columns.start(),
+      });
+    }
+    if (ui.openSettings) {
+      items.push({
+        key: 'settings-layout',
+        label: 'Interface layout settings…',
+        onSelect: () => ui.openSettings('layout'),
+      });
+    }
+  }
+  return items;
+}
+
 /** Compact inline passive senses for `passivesBar === 'compact'` (inside `.beyond-combat-strip`). */
-export function CompactPassivesChips({ store }: { store: AppSectionProps['store'] }) {
-  return <div className="beyond-compact-passives">{renderPassiveChips(store)}</div>;
+export function CompactPassivesChips({ store, ui }: { store: AppSectionProps['store']; ui?: AppSectionProps['ui'] }) {
+  const contextMenu = useContextMenu();
+  const menuLabel = 'Passives strip settings';
+  const buildMenuItems = (): ContextMenuItem[] =>
+    ui ? [{ key: 'g-passives', group: menuLabel }, ...buildPassivesStripTailItems(ui)] : [];
+  return (
+    <div
+      className="beyond-compact-passives"
+      onContextMenu={ui ? (e) => contextMenu.openFromEvent(e, menuLabel, buildMenuItems()) : undefined}
+      onKeyDown={ui ? (e) => handleContextMenuKey(e, contextMenu, menuLabel, buildMenuItems) : undefined}
+    >
+      {renderPassiveChips(store)}
+    </div>
+  );
 }
 
 /**
@@ -132,24 +180,38 @@ export function ClassicPassivesTicker({
   const contextMenu = useContextMenu();
   const feedsKey = getTickerFeeds(ui.columns.config).join(',');
   const speed = getTickerSpeed(ui.columns.config);
-  const currentMode = getPassivesBar(ui.columns.config);
   const [paused, setPaused] = useState(false);
   const [repeatCount, setRepeatCount] = useState(1);
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
 
-  const openTickerMenu = (e: ReactMouseEvent<Element>) => {
-    const activeFeeds = new Set(getTickerFeeds(ui.columns.config));
-    const menuLabel = variant === 'ticker' ? 'Ticker settings' : 'Passives bar settings';
-    const items: ContextMenuItem[] = [
-      { key: 'g-ticker', group: menuLabel },
-    ];
+  const menuLabel = variant === 'ticker' ? 'Ticker settings' : 'Passives bar settings';
+  const buildTickerMenuItems = (targetFeed?: TickerFeedId): ContextMenuItem[] => {
+    const orderedFeeds = getTickerFeeds(ui.columns.config);
+    const activeFeeds = new Set(orderedFeeds);
+    const items: ContextMenuItem[] = [{ key: 'g-ticker', group: menuLabel }];
     if (variant === 'ticker') {
       items.push({
         key: 'pause',
         label: paused ? 'Resume ticker' : 'Pause ticker',
         onSelect: () => setPaused((p) => !p),
       });
+      if (targetFeed && activeFeeds.has(targetFeed) && orderedFeeds.length > 1) {
+        const idx = orderedFeeds.indexOf(targetFeed);
+        const feedLabel = TICKER_FEED_LABELS[targetFeed];
+        items.push({
+          key: 'move-left',
+          label: `Move ${feedLabel} left`,
+          disabled: idx <= 0,
+          onSelect: () => ui.columns.updateSaved((c) => moveTickerFeed(c, targetFeed, -1)),
+        });
+        items.push({
+          key: 'move-right',
+          label: `Move ${feedLabel} right`,
+          disabled: idx < 0 || idx >= orderedFeeds.length - 1,
+          onSelect: () => ui.columns.updateSaved((c) => moveTickerFeed(c, targetFeed, 1)),
+        });
+      }
       items.push({
         key: 'feeds',
         label: 'Show in ticker',
@@ -173,35 +235,15 @@ export function ClassicPassivesTicker({
         })),
       });
     }
-    items.push({
-      key: 'mode',
-      label: 'Style',
-      closeOnSelect: true,
-      pills: PASSIVES_STRIP_MODES.map((m) => ({
-        key: `mode-${m}`,
-        label: PASSIVES_STRIP_LABELS[m],
-        active: currentMode === m,
-        onSelect: () => ui.columns.updateSaved((c) => setPassivesBar(c, m)),
-      })),
-    });
-    if (ui.columns.canCustomize || ui.openSettings) {
-      items.push({ key: 'g-more', group: 'More' });
-      if (ui.columns.canCustomize) {
-        items.push({
-          key: 'customize',
-          label: 'Customize layout…',
-          onSelect: () => ui.columns.start(),
-        });
-      }
-      if (ui.openSettings) {
-        items.push({
-          key: 'settings-layout',
-          label: 'Interface layout settings…',
-          onSelect: () => ui.openSettings('layout'),
-        });
-      }
-    }
-    contextMenu.openFromEvent(e, menuLabel, items);
+    return [...items, ...buildPassivesStripTailItems(ui)];
+  };
+  const openTickerMenu = (e: ReactMouseEvent<Element>) => {
+    const segEl = e.target instanceof Element ? e.target.closest('[data-ticker-feed]') : null;
+    const feedAttr = segEl?.getAttribute('data-ticker-feed');
+    const targetFeed = feedAttr && TICKER_FEED_IDS.includes(feedAttr as TickerFeedId)
+      ? (feedAttr as TickerFeedId)
+      : undefined;
+    contextMenu.openFromEvent(e, menuLabel, buildTickerMenuItems(targetFeed));
   };
 
   const buildSegments = (isDuplicate: boolean): TickerSegment[] => {
@@ -460,6 +502,7 @@ export function ClassicPassivesTicker({
         role="region"
         aria-label="Passives and proficient skills"
         onContextMenu={openTickerMenu}
+        onKeyDown={(e) => handleContextMenuKey(e, contextMenu, menuLabel, buildTickerMenuItems)}
       >
         {renderPassiveChips(store, true)}
         <span className="beyond-passives-bar__sep" aria-hidden="true" />
@@ -470,7 +513,7 @@ export function ClassicPassivesTicker({
 
   const renderTrackItems = (prefix: string, list: TickerSegment[]) =>
     list.map((seg) => (
-      <span key={`${prefix}-${seg.id}`} className="beyond-ticker__item">
+      <span key={`${prefix}-${seg.id}`} className="beyond-ticker__item" data-ticker-feed={seg.id}>
         <span className={`beyond-ticker__tag beyond-ticker__tag--${seg.tone}`}>{seg.tag}</span>
         {seg.content}
         <span className="beyond-ticker__sep" aria-hidden="true">•</span>
@@ -486,6 +529,7 @@ export function ClassicPassivesTicker({
       role="region"
       aria-label="Character ticker"
       onContextMenu={openTickerMenu}
+      onKeyDown={(e) => handleContextMenuKey(e, contextMenu, menuLabel, buildTickerMenuItems)}
     >
       <div className="beyond-ticker__viewport" ref={viewportRef}>
         <div className="beyond-ticker__track">

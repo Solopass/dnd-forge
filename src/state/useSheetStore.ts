@@ -222,6 +222,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     undoToken: core.undoToken,
     canUndo: core.historyCounts.past > 0,
     canRedo: core.historyCounts.future > 0,
+    undoLabel: core.historyCounts.undoLabel,
+    redoLabel: core.historyCounts.redoLabel,
     undo: core.undo,
     redo: core.redo,
     enterWildShape: character.enterWildShape,

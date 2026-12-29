@@ -129,7 +129,7 @@ check('Campaign Binder renders Referenced by backlinks and filters to the refere
   await page.getByRole('button', { name: 'Add to Campaign Binder', exact: true }).click();
 
   await titleInput.fill('Moonwell');
-  await page.getByPlaceholder('Motivations, clues, secret doors, box text...').fill('Located beside the [[Elder Oak]].');
+  await page.getByPlaceholder('Motivations, clues, secret doors, [[Links]], @Name or @[Multi Word]...').fill('Located beside the [[Elder Oak]].');
   await page.getByRole('button', { name: 'Add to Campaign Binder', exact: true }).click();
 
   const elderSummary = page.locator('details summary', { hasText: 'Elder Oak' }).first();

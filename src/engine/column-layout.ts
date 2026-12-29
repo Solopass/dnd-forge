@@ -223,6 +223,21 @@ export function toggleTickerFeed(cfg: ColumnLayoutConfig, feed: TickerFeedId): C
   return { ...cfg, tickerFeeds: [...current, feed] };
 }
 
+/** Move an enabled ticker feed one slot earlier (-1) or later (+1). */
+export function moveTickerFeed(
+  cfg: ColumnLayoutConfig,
+  feed: TickerFeedId,
+  direction: -1 | 1
+): ColumnLayoutConfig {
+  const current = [...getTickerFeeds(cfg)];
+  const idx = current.indexOf(feed);
+  if (idx < 0) return cfg;
+  const target = idx + direction;
+  if (target < 0 || target >= current.length) return cfg;
+  [current[idx], current[target]] = [current[target]!, current[idx]!];
+  return { ...cfg, tickerFeeds: current };
+}
+
 export function getTickerSpeed(cfg: ColumnLayoutConfig): TickerSpeed {
   return oneOf(TICKER_SPEEDS, cfg.tickerSpeed, 'normal');
 }

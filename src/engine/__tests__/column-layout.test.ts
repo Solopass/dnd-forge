@@ -14,6 +14,7 @@ import {
   moveBlockToSide,
   moveCenter,
   moveHeroItem,
+  moveTickerFeed,
   normalizeColumnLayout,
   normalizeHeroItems,
   normalizeTickerFeeds,
@@ -179,5 +180,9 @@ describe('passivesBar and tickerFeeds helpers', () => {
     expect(getTickerSpeed(base)).toBe('normal');
     expect(getTickerSpeed(setTickerSpeed(base, 'slow'))).toBe('slow');
     expect(getTickerSpeed(setTickerSpeed(base, 'fast'))).toBe('fast');
+    const withCombatMoved = moveTickerFeed(withCombat, 'combat', -1);
+    expect(getTickerFeeds(withCombatMoved)).toEqual(['passives', 'combat', 'skills']);
+    expect(moveTickerFeed(base, 'passives', -1)).toBe(base);
+    expect(moveTickerFeed(base, 'skills', 1)).toBe(base);
   });
 });

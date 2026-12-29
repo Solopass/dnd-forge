@@ -22,4 +22,20 @@ describe('wiki-links', () => {
     expect(backlinks.get('silverkeep')).toEqual(['n1']);
     expect(backlinks.get('captain mara')).toEqual(['n2']);
   });
+
+  it('parses @Word and @[Multi Word] mentions while ignoring email addresses', () => {
+    const links = parseWikiLinks(
+      'Ping @Vael and @[Captain Mara] at user@example.com; see [[Silverkeep]].'
+    );
+    expect(links.map((l) => ({ target: l.target, label: l.label }))).toEqual([
+      { target: 'Vael', label: 'Vael' },
+      { target: 'Captain Mara', label: 'Captain Mara' },
+      { target: 'Silverkeep', label: 'Silverkeep' },
+    ]);
+
+    const backlinks = buildBacklinkIndex([
+      { id: 'n1', title: 'Captain Mara', body: 'Met @[Captain Mara] and [[Captain Mara]].' },
+    ]);
+    expect(backlinks.get('captain mara')).toEqual(['n1']);
+  });
 });

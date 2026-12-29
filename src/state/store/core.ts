@@ -68,7 +68,7 @@ function readActiveCharacterId(): string | null {
 
 /** What a hit or a heal can change on a saved sheet (all an undo step puts back). */
 type SheetVitals = Pick<RawCharacterState, 'id' | 'hp' | 'wildShapeForm' | 'deathSaves' | 'conditions'>;
-type HistoryStep = { rawChar: RawCharacterState; encounter: CombatEncounterState; sheets?: SheetVitals[] };
+type HistoryStep = { rawChar: RawCharacterState; encounter: CombatEncounterState; sheets?: SheetVitals[]; label?: string };
 
 const vitalsOf = (c: RawCharacterState): SheetVitals => ({
   id: c.id,
@@ -287,7 +287,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   /** An invite or reply code that arrived in the page link (#join= / #reply=): the Live Table dialog opens with it pre-filled. */
   const [incomingLiveCode, setIncomingLiveCode] = useState<{ kind: 'invite' | 'reply'; code: string } | null>(null);
 
-  const [historyCounts, setHistoryCounts] = useState({ past: 0, future: 0 });
+  const [historyCounts, setHistoryCounts] = useState<{ past: number; future: number; undoLabel?: string; redoLabel?: string }>({ past: 0, future: 0 });
 
   /**
    * Changes every time the undo history does (a new step, an undo, a redo, a restore). A toast with an Undo button
@@ -398,7 +398,16 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const pushUndoToast = useCallback((text: string) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     // no undo step was recorded in this tick (a change applied from the table, say): a plain toast, no button
-    const undoToken = lastSnapshotTsRef.current === 1 ? undoTokenRef.current : undefined;
+    const recordedInTick = lastSnapshotTsRef.current === 1;
+    const undoToken = recordedInTick ? undoTokenRef.current : undefined;
+    // Stamp the toast label onto the undo step just pushed so TopBar tooltips & logs name the action.
+    if (recordedInTick && pastRef.current.length > 0) {
+      const last = pastRef.current[pastRef.current.length - 1]!;
+      if (!last.label) {
+        last.label = text;
+        setHistoryCounts({ past: pastRef.current.length, future: futureRef.current.length, undoLabel: text });
+      }
+    }
     // one Undo offer at a time: an older one is stale as soon as this action is recorded
     setToasts((prev) => [
       { id, text, tone: 'info', ...(undoToken !== undefined ? { undoToken } : {}) },
@@ -558,7 +567,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     }
   }, []);
 
-  const recordUndoSnapshot = useCallback(() => {
+  const recordUndoSnapshot = useCallback((label?: string) => {
     if (isApplyingHistoryRef.current || isApplyingRemoteRef.current) return;
     if (lastSnapshotTsRef.current === 1) return;
     lastSnapshotTsRef.current = 1;
@@ -570,10 +579,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       {
         rawChar: structuredClone(rawCharRef.current),
         encounter: structuredClone(encounterRef.current),
+        ...(label ? { label } : {}),
       },
     ];
     futureRef.current = [];
-    setHistoryCounts({ past: pastRef.current.length, future: 0 });
+    setHistoryCounts({ past: pastRef.current.length, future: 0, ...(label ? { undoLabel: label } : {}) });
     bumpUndoToken();
   }, [bumpUndoToken]);
 
@@ -876,6 +886,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         ...futureRef.current.slice(-24),
         {
           ...(held ? { sheets: held } : {}),
+          ...(prevSnapshot.label ? { label: prevSnapshot.label } : {}),
           rawChar: structuredClone(rawCharRef.current),
           encounter: structuredClone(encounterRef.current),
         },
@@ -892,10 +903,18 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       setEncounterList((list) =>
         list.map((e) => (e.id === prevSnapshot.encounter.id ? prevSnapshot.encounter : e))
       );
-      setHistoryCounts({ past: pastRef.current.length, future: futureRef.current.length });
+      const nextUndoLabel = pastRef.current[pastRef.current.length - 1]?.label;
+      const nextRedoLabel = futureRef.current[futureRef.current.length - 1]?.label;
+      setHistoryCounts({
+        past: pastRef.current.length,
+        future: futureRef.current.length,
+        ...(nextUndoLabel ? { undoLabel: nextUndoLabel } : {}),
+        ...(nextRedoLabel ? { redoLabel: nextRedoLabel } : {}),
+      });
       bumpUndoToken();
-      appendLog('Undid last change.', 'info');
-      pushToast('Undid last change.', 'info');
+      const undoMsg = prevSnapshot.label ? `Undid: ${prevSnapshot.label}` : 'Undid last change.';
+      appendLog(undoMsg, 'info');
+      pushToast(undoMsg, 'info');
     } finally {
       isApplyingHistoryRef.current = false;
     }
@@ -912,6 +931,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
         ...pastRef.current.slice(-24),
         {
           ...(held ? { sheets: held } : {}),
+          ...(nextSnapshot.label ? { label: nextSnapshot.label } : {}),
           rawChar: structuredClone(rawCharRef.current),
           encounter: structuredClone(encounterRef.current),
         },
@@ -928,10 +948,18 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       setEncounterList((list) =>
         list.map((e) => (e.id === nextSnapshot.encounter.id ? nextSnapshot.encounter : e))
       );
-      setHistoryCounts({ past: pastRef.current.length, future: futureRef.current.length });
+      const nextUndoLabel = pastRef.current[pastRef.current.length - 1]?.label;
+      const nextRedoLabel = futureRef.current[futureRef.current.length - 1]?.label;
+      setHistoryCounts({
+        past: pastRef.current.length,
+        future: futureRef.current.length,
+        ...(nextUndoLabel ? { undoLabel: nextUndoLabel } : {}),
+        ...(nextRedoLabel ? { redoLabel: nextRedoLabel } : {}),
+      });
       bumpUndoToken();
-      appendLog('Redid change.', 'info');
-      pushToast('Redid change.', 'info');
+      const redoMsg = nextSnapshot.label ? `Redid: ${nextSnapshot.label}` : 'Redid change.';
+      appendLog(redoMsg, 'info');
+      pushToast(redoMsg, 'info');
     } finally {
       isApplyingHistoryRef.current = false;
     }

@@ -55,11 +55,14 @@ export function useCharacterItemActions(core: StoreCore) {
     (itemId: string) => {
       persistCharacter((prev) => ({
         ...prev,
-        items: prev.items.map((it) =>
-          it.id === itemId
-            ? { ...it, excludeFromSpellLimits: !it.excludeFromSpellLimits }
-            : it
-        ),
+        items: prev.items.map((it) => {
+          if (it.id !== itemId || it.category !== 'spell' || it.alwaysPrepared) return it;
+          if (it.excludeFromSpellLimits) {
+            const { excludeFromSpellLimits: _, ...rest } = it;
+            return rest;
+          }
+          return { ...it, excludeFromSpellLimits: true };
+        }),
       }));
     },
     [persistCharacter]

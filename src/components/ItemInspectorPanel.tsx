@@ -345,10 +345,10 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
             ) : (item.spellLevel ?? 0) > 0 && !item.excludeFromSpellLimits ? (
               <button
                 type="button"
-                className={`pill ${item.prepared ? 'active' : ''}`}
+                className={`pill ${item.prepared !== false ? 'active' : ''}`}
                 onClick={() => onTogglePrepared(item.id)}
               >
-                {item.prepared ? 'Prepared ★' : 'Prepare Spell'}
+                {item.prepared !== false ? 'Prepared ★' : 'Prepare Spell'}
               </button>
             ) : item.excludeFromSpellLimits ? (
               <span

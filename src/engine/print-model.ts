@@ -433,7 +433,7 @@ export function buildSheetModel(
     const byLevel = new Map<number, Array<{ name: string; prepared: boolean }>>();
     for (const s of spellItems) {
       const level = s.spellLevel ?? 0;
-      const prepared = level === 0 || Boolean(s.prepared || s.alwaysPrepared);
+      const prepared = level === 0 || Boolean(s.prepared || s.alwaysPrepared || s.excludeFromSpellLimits);
       if (!prepared && !options.includeUnprepared) continue;
       const list = byLevel.get(level) ?? [];
       list.push({ name: s.customName ?? s.name, prepared });
@@ -476,7 +476,7 @@ export function buildSheetModel(
 export function pickSpellsForCards(raw: RawCharacterState, includeUnprepared: boolean): CompendiumEntity[] {
   return raw.items
     .filter((i) => i.category === 'spell')
-    .filter((i) => includeUnprepared || (i.spellLevel ?? 0) === 0 || i.prepared || i.alwaysPrepared)
+    .filter((i) => includeUnprepared || (i.spellLevel ?? 0) === 0 || i.prepared || i.alwaysPrepared || i.excludeFromSpellLimits)
     .sort((a, b) => (a.spellLevel ?? 0) - (b.spellLevel ?? 0) || a.name.localeCompare(b.name));
 }
 

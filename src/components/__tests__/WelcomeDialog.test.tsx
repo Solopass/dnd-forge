@@ -34,4 +34,16 @@ describe('WelcomeDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onChoose).not.toHaveBeenCalled();
   });
+
+  it('keeps the role the player picked when closing or pressing Skip', () => {
+    const onClose = vi.fn();
+    const onSelectRole = vi.fn();
+    render(<WelcomeDialog isOpen onClose={onClose} onChoose={() => {}} onSelectRole={onSelectRole} />);
+    fireEvent.click(screen.getByRole('button', { name: /playing a character/ }));
+    expect(onSelectRole).toHaveBeenLastCalledWith('player');
+    onSelectRole.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(onSelectRole).toHaveBeenCalledWith('player');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

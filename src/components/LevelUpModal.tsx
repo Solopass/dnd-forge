@@ -54,8 +54,8 @@ export function LevelUpModal({
   const [subclassInput, setSubclassInput] = useState('');
   const [applyGrants, setApplyGrants] = useState(true);
   const [asiMode, setAsiMode] = useState<'none' | 'plus2' | 'plus1x2' | 'feat'>('none');
-  const [asiPrimary, setAsiPrimary] = useState<AbilityKey>('str');
-  const [asiSecondary, setAsiSecondary] = useState<AbilityKey>('con');
+  const [asiPrimary, setAsiPrimary] = useState<AbilityKey | ''>('');
+  const [asiSecondary, setAsiSecondary] = useState<AbilityKey | ''>('');
   const [selectedFeatId, setSelectedFeatIdRaw] = useState('');
   /** What the player picked for the selected feat (ability points, skills, ...). */
   const [featPicks, setFeatPicks] = useState<FeatChoices>({});
@@ -84,6 +84,8 @@ export function LevelUpModal({
     setRolledHpDie(null);
     setSubclassInput('');
     setAsiMode('none');
+    setAsiPrimary('');
+    setAsiSecondary('');
     setSelectedFeatId('');
     setFeatFilter('');
     setShowAllFeats(false);
@@ -340,9 +342,9 @@ export function LevelUpModal({
         const cur = character.baseAbilities[key] + character.bonusAbilities[key];
         return Math.max(0, Math.min(20, cur + delta) - cur);
       };
-      if (asiMode === 'plus2') {
+      if (asiMode === 'plus2' && asiPrimary) {
         abilityIncreases[asiPrimary] = capDelta(asiPrimary, 2);
-      } else if (asiMode === 'plus1x2') {
+      } else if (asiMode === 'plus1x2' && asiPrimary && asiSecondary) {
         if (asiPrimary === asiSecondary) {
           abilityIncreases[asiPrimary] = capDelta(asiPrimary, 2);
         } else {
@@ -354,8 +356,8 @@ export function LevelUpModal({
         if (featChoiceSpec(selectedFeat?.feat)) featPick = { entityId: selectedFeatId, choices: featPicks };
       }
       // 2024: +2 / +1 +1 is the Ability Score Improvement feat, recorded on the sheet so taking it back works
-      if (character.ruleset === '2024' && asiFeatEntity && (asiMode === 'plus2' || asiMode === 'plus1x2')) {
-        const picks: AbilityKey[] = asiMode === 'plus2' || asiPrimary === asiSecondary ? [asiPrimary, asiPrimary] : [asiPrimary, asiSecondary];
+      if (character.ruleset === '2024' && asiFeatEntity && ((asiMode === 'plus2' && asiPrimary) || (asiMode === 'plus1x2' && asiPrimary && asiSecondary))) {
+        const picks: AbilityKey[] = asiMode === 'plus2' || asiPrimary === asiSecondary ? [asiPrimary as AbilityKey, asiPrimary as AbilityKey] : [asiPrimary as AbilityKey, asiSecondary as AbilityKey];
         featPick = { entityId: asiFeatEntity.id, choices: { abilities: picks } };
         bonusEntityIds.push(asiFeatEntity.id);
         for (const k of Object.keys(abilityIncreases) as AbilityKey[]) delete abilityIncreases[k];
@@ -522,8 +524,9 @@ export function LevelUpModal({
                 <select
                   className="forge-input"
                   value={asiPrimary}
-                  onChange={(e) => setAsiPrimary(e.target.value as AbilityKey)}
+                  onChange={(e) => setAsiPrimary(e.target.value as AbilityKey | '')}
                 >
+                  <option value="">Pick an ability…</option>
                   {ABILITIES.map((a) => {
                     const cur = character.baseAbilities[a] + character.bonusAbilities[a];
                     const next = Math.min(20, cur + 2);
@@ -545,8 +548,9 @@ export function LevelUpModal({
                     <select
                       className="forge-input"
                       value={asiPrimary}
-                      onChange={(e) => setAsiPrimary(e.target.value as AbilityKey)}
+                      onChange={(e) => setAsiPrimary(e.target.value as AbilityKey | '')}
                     >
+                      <option value="">Pick an ability…</option>
                       {ABILITIES.map((a) => {
                         const cur = character.baseAbilities[a] + character.bonusAbilities[a];
                         return (
@@ -562,8 +566,9 @@ export function LevelUpModal({
                     <select
                       className="forge-input"
                       value={asiSecondary}
-                      onChange={(e) => setAsiSecondary(e.target.value as AbilityKey)}
+                      onChange={(e) => setAsiSecondary(e.target.value as AbilityKey | '')}
                     >
+                      <option value="">Pick an ability…</option>
                       {ABILITIES.map((a) => {
                         const cur = character.baseAbilities[a] + character.bonusAbilities[a];
                         const bonus = a === asiPrimary ? 2 : 1;
@@ -576,7 +581,7 @@ export function LevelUpModal({
                     </select>
                   </label>
                 </div>
-                {asiPrimary === asiSecondary && (
+                {asiPrimary && asiPrimary === asiSecondary && (
                   <span className="forge-muted text-sm">
                     Same ability selected twice — applies +2 to {asiPrimary.toUpperCase()}.
                   </span>
@@ -774,7 +779,16 @@ export function LevelUpModal({
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={!classDef}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={
+              !classDef ||
+              (showAsi &&
+                ((asiMode === 'plus2' && !asiPrimary) ||
+                  (asiMode === 'plus1x2' && (!asiPrimary || !asiSecondary))))
+            }
+          >
             {unpickedChoices.length > 0 && confirmedUnpicked === unpickedChoices.join('|') ? 'Apply anyway: ' : 'Apply '}
             {selectedClass} Level {newClassLevel} (+{finalHpGain} HP)
           </button>

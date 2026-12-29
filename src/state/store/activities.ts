@@ -270,7 +270,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
   );
 
   const triggerActivity = useCallback(
-    (activity: ResolvedActivity, slotLevelOverride?: number, asRitual = false, targetIds: string[] = []) => {
+    (
+      activity: ResolvedActivity,
+      slotLevelOverride?: number,
+      asRitual = false,
+      targetIds: string[] = [],
+      skipMaterialCheck = false
+    ) => {
       // everyone chosen is too far away: say so before a slot or the action is spent
       const enc = core.encounterRef.current ?? encounter;
       const me = enc.combatants.find((c) => c.id === rawChar.id) ?? enc.combatants.find((c) => c.name === rawChar.name);
@@ -304,13 +310,16 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         core.pushToast(msg, 'info');
         return;
       }
-      // Do not spend a slot when a costly/consumed material component is missing from inventory.
-      if (!asRitual && activity.spellMeta?.components) {
+      // Ask "Cast anyway?" when a required material component is missing from inventory.
+      if (!skipMaterialCheck && activity.spellMeta?.components) {
         const preCheck = checkSpellComponent(activity.spellMeta.components, rawChar.items);
         if (!preCheck.ok && (preCheck.consumed || preCheck.costly)) {
           const msg = `${activity.name}: ${preCheck.warning ?? 'Missing required material component.'} Nothing was spent.`;
           appendLog(msg, 'warn');
-          core.pushToast(msg, 'warn');
+          core.pushToast(msg, 'warn', undefined, {
+            label: 'Cast anyway?',
+            onClick: () => triggerActivity(activity, slotLevelOverride, asRitual, targetIds, true),
+          });
           return;
         }
       }

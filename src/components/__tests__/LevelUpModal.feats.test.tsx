@@ -110,6 +110,7 @@ describe('LevelUpModal feats', () => {
     onApply.mockClear();
     open(c, onApply);
     fireEvent.click(screen.getByRole('button', { name: '+2 Ability' }));
+    fireEvent.change(screen.getByLabelText(/INCREASE \+2/), { target: { value: 'str' } });
     fireEvent.click(screen.getByRole('button', { name: /Apply Fighter Level 4/ }));
     const plan = onApply.mock.calls[0]![0] as { abilityIncreases: Record<string, number>; featPick?: { entityId: string; choices: { abilities: string[] } }; bonusEntityIds: string[] };
     expect(plan.featPick?.entityId).toBe('srd24-feat-ability-score-improvement');
@@ -122,6 +123,7 @@ describe('LevelUpModal feats', () => {
     const onApply = vi.fn();
     open(weakFighter(3), onApply);
     fireEvent.click(screen.getByRole('button', { name: '+2 Ability' }));
+    fireEvent.change(screen.getByLabelText(/INCREASE \+2/), { target: { value: 'str' } });
     fireEvent.click(screen.getByRole('button', { name: /Apply Fighter Level 4/ }));
     const plan = onApply.mock.calls[0]![0] as { abilityIncreases: Record<string, number>; featPick?: unknown };
     expect(plan.featPick).toBeUndefined();

@@ -53,6 +53,8 @@ export interface ToastMessage {
   undoAction?: () => void;
   /** Optional custom one-click action button shown on the toast (e.g. "Consume 1"). */
   action?: { label: string; onClick: () => void };
+  /** Repeat count when identical consecutive toasts are merged (shown as xN). */
+  count?: number;
 }
 
 export interface LevelUpPlanInput {

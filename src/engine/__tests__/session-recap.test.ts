@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { buildSessionRecapMarkdown, extractSessionRecapStats } from '../session-recap';
+import type { CombatLogEntry } from '../../types/combat';
+
+const sampleLog: CombatLogEntry[] = [
+  { id: '1', round: 1, timestamp: 1, message: 'Lyra scored a critical hit on Goblin for 18 damage!', severity: 'crit' },
+  { id: '2', round: 1, timestamp: 2, message: 'Goblin is defeated.', severity: 'info' },
+  { id: '3', round: 2, timestamp: 3, message: 'Bram rolled a natural 1.', severity: 'fumble' },
+  { id: '4', round: 2, timestamp: 4, message: 'Party claimed 50 gp from the chest.', severity: 'info' },
+  { id: '5', round: 2, timestamp: 5, message: 'Awarded 100 XP to the party.', severity: 'info' },
+];
+
+describe('session-recap', () => {
+  it('extracts structured stats from combat log entries', () => {
+    const stats = extractSessionRecapStats(sampleLog);
+    expect(stats.totalEntries).toBe(5);
+    expect(stats.maxRound).toBe(2);
+    expect(stats.crits).toHaveLength(1);
+    expect(stats.fumbles).toHaveLength(1);
+    expect(stats.downed).toHaveLength(1);
+    expect(stats.lootNotes).toHaveLength(1);
+    expect(stats.xpNotes).toHaveLength(1);
+  });
+
+  it('builds a clean Markdown recap including optional DM notes', () => {
+    const md = buildSessionRecapMarkdown('Session 4: Goblin Ambush', sampleLog, 'Cliffhanger at the bridge.');
+    expect(md).toContain('# Session 4: Goblin Ambush');
+    expect(md).toContain('**Rounds recorded:** 2');
+    expect(md).toContain('## Critical Hits');
+    expect(md).toContain('## Loot & Rewards');
+    expect(md).toContain('## XP Awarded');
+    expect(md).toContain('Cliffhanger at the bridge.');
+  });
+});

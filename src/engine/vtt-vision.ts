@@ -80,10 +80,26 @@ interface Source {
   dimCells: number;
 }
 
+/** True when a terrain cell blocks line of sight (windows let sight pass; secret doors block until revealed and open). */
+export function cellBlocksSight(cell: TerrainCell): boolean {
+  if (cell.kind === 'wall') return true;
+  if (cell.kind === 'door') return !cell.doorOpen;
+  if (cell.kind === 'secret') return !(cell.revealed && cell.doorOpen);
+  return false;
+}
+
+/** True when a terrain cell blocks token movement (windows block movement even though sight passes). */
+export function cellBlocksMovement(cell: TerrainCell): boolean {
+  if (cell.kind === 'wall' || cell.kind === 'window') return true;
+  if (cell.kind === 'door') return !cell.doorOpen;
+  if (cell.kind === 'secret') return !(cell.revealed && cell.doorOpen);
+  return false;
+}
+
 function buildWallSet(terrainCells: TerrainCell[]): Set<string> {
   const wallSet = new Set<string>();
   for (const cell of terrainCells) {
-    if (cell.kind === 'wall' || (cell.kind === 'door' && !cell.doorOpen)) {
+    if (cellBlocksSight(cell)) {
       wallSet.add(`${cell.x},${cell.y}`);
     }
   }

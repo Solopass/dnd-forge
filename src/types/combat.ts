@@ -154,8 +154,14 @@ export interface MapLight {
 export interface TerrainCell {
   x: number;
   y: number;
-  kind: 'wall' | 'difficult' | 'water' | 'door';
+  kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret';
   doorOpen?: boolean;
+  /** Locked door/secret passage marker (DM-facing state). */
+  doorLocked?: boolean;
+  /** True once a secret door/passage has been revealed to players. */
+  revealed?: boolean;
+  /** Optional cell elevation in feet (e.g. +10 for ledge, -5 for pit). */
+  elevationFeet?: number;
 }
 
 export interface TemplateHazard {
@@ -176,6 +182,12 @@ export interface BattlemapTemplate {
   radiusFeet: number;
   angleDeg?: number;
   color: string;
+  /** Optional label for persistent spell zones (e.g. "Web", "Fog Cloud"). */
+  label?: string;
+  /** Optional link to the casting combatant for concentration cleanup. */
+  sourceCombatantId?: string;
+  /** True when the persistent zone lasts while its caster concentrates. */
+  isConcentration?: boolean;
   /** Optional persistent hazard rule (e.g., Spirit Guardians, Moonbeam, Wall of Fire). */
   hazard?: TemplateHazard;
 }

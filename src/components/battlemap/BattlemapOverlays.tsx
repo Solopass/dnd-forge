@@ -15,10 +15,23 @@ export const BattlemapTerrainAndGrid: React.FC<{
   rows: number;
   gridOpacity: number;
   gridType?: 'square' | 'hex';
-}> = ({ terrainCells, cols, rows, gridOpacity, gridType = 'square' }) => (
+  playerView?: boolean;
+}> = ({ terrainCells, cols, rows, gridOpacity, gridType = 'square', playerView = false }) => (
   <>
     {/* Terrain markers */}
     {terrainCells.map((cell) => {
+      const elevationBadge = cell.elevationFeet ? (
+        <text
+          x={cell.x * CELL_PX + CELL_PX - 4}
+          y={cell.y * CELL_PX + 12}
+          textAnchor="end"
+          fontSize={9}
+          fontWeight={700}
+          fill="var(--text-primary-dark)"
+        >
+          {`${cell.elevationFeet > 0 ? '+' : ''}${cell.elevationFeet}ft`}
+        </text>
+      ) : null;
       if (cell.kind === 'door') {
         const x0 = cell.x * CELL_PX + 2;
         const y0 = cell.y * CELL_PX + 2;
@@ -57,11 +70,74 @@ export const BattlemapTerrainAndGrid: React.FC<{
                 strokeLinecap="round"
               />
             )}
+            {elevationBadge}
+          </g>
+        );
+      }
+      if (cell.kind === 'window') {
+        const x0 = cell.x * CELL_PX + 2;
+        const y0 = cell.y * CELL_PX + 2;
+        const size = CELL_PX - 4;
+        return (
+          <g key={`ter-${cell.x}-${cell.y}`} className="no-pointer">
+            <rect
+              x={x0}
+              y={y0}
+              width={size}
+              height={size}
+              rx={2}
+              fill="color-mix(in srgb, var(--accent-blue-dark) 14%, transparent)"
+              stroke="var(--accent-blue-dark)"
+              strokeWidth={1.5}
+              strokeDasharray="3 2"
+            />
+            <line
+              x1={x0 + 4}
+              y1={y0 + size / 2}
+              x2={x0 + size - 4}
+              y2={y0 + size / 2}
+              stroke="var(--accent-blue-dark)"
+              strokeWidth={3}
+              strokeLinecap="round"
+            />
+            {elevationBadge}
+          </g>
+        );
+      }
+      if (cell.kind === 'secret' && !(playerView && !cell.revealed)) {
+        const x0 = cell.x * CELL_PX + 2;
+        const y0 = cell.y * CELL_PX + 2;
+        const size = CELL_PX - 4;
+        const open = Boolean(cell.revealed && cell.doorOpen);
+        return (
+          <g key={`ter-${cell.x}-${cell.y}`} className="no-pointer">
+            <rect
+              x={x0}
+              y={y0}
+              width={size}
+              height={size}
+              rx={3}
+              fill={open ? 'color-mix(in srgb, var(--accent-purple-dark) 16%, transparent)' : 'color-mix(in srgb, var(--text-secondary-dark) 72%, transparent)'}
+              stroke="var(--accent-purple-dark)"
+              strokeWidth={1.5}
+              strokeDasharray={open ? '4 3' : undefined}
+            />
+            <text
+              x={x0 + size / 2}
+              y={y0 + size / 2 + 4}
+              textAnchor="middle"
+              fontSize={12}
+              fontWeight={700}
+              fill="var(--text-primary-dark)"
+            >
+              S
+            </text>
+            {elevationBadge}
           </g>
         );
       }
       const fill =
-        cell.kind === 'wall'
+        cell.kind === 'wall' || cell.kind === 'secret'
           ? 'color-mix(in srgb, var(--text-secondary-dark) 72%, transparent)'
           : cell.kind === 'difficult'
             ? 'color-mix(in srgb, var(--accent-amber-dark) 35%, transparent)'
@@ -76,15 +152,16 @@ export const BattlemapTerrainAndGrid: React.FC<{
             rx={3}
             fill={fill}
             stroke={
-              cell.kind === 'wall'
+              cell.kind === 'wall' || cell.kind === 'secret'
                 ? 'var(--text-secondary-dark)'
                 : cell.kind === 'water'
                   ? 'var(--accent-blue-dark)'
                   : 'var(--accent-amber-dark)'
             }
-            strokeWidth={cell.kind === 'wall' ? 1.5 : 1}
+            strokeWidth={cell.kind === 'wall' || cell.kind === 'secret' ? 1.5 : 1}
             strokeDasharray={cell.kind === 'difficult' ? '4 2' : cell.kind === 'water' ? '2 2' : undefined}
           />
+          {elevationBadge}
         </g>
       );
     })}

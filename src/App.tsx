@@ -18,6 +18,7 @@ import { UnifiedLayout } from './components/app/layouts/UnifiedLayout';
 import { FeatChoicesProvider } from './components/FeatChoicesContext';
 import { SheetRefreshProvider } from './components/SheetRefreshContext';
 import { CustomizeBar, ModularCustomizeBar } from './components/app/CustomizeBar';
+import { DiceTrayOverlay } from './components/DiceTrayOverlay';
 
 export function App() {
   const store = useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER);
@@ -70,6 +71,12 @@ export function App() {
       )}
 
       <AppModals store={store} ui={ui} panels={panels} />
+
+      <DiceTrayOverlay
+        roll={ui.activeDiceRoll}
+        enabled={ui.diceTrayEnabled}
+        onDismiss={ui.dismissDiceRoll}
+      />
 
       <PrintRoot request={ui.printRequest} store={store} ui={ui} />
     </div>

@@ -18,6 +18,8 @@ export type MapMode =
   | 'difficult'
   | 'water'
   | 'door'
+  | 'window'
+  | 'secret'
   | 'erase_terrain'
   | 'light';
 
@@ -43,6 +45,8 @@ export const MENU_TOOL_LABELS: Partial<Record<MapMode, string>> = {
   fog_reveal: 'Fog Reveal',
   wall: 'Wall',
   door: 'Door',
+  window: 'Window',
+  secret: 'Secret Door',
   difficult: 'Difficult',
   water: 'Water',
   erase_terrain: 'Erase',

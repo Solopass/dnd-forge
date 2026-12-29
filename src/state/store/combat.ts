@@ -35,6 +35,7 @@ import { exhaustionPenaltyNote, resolveConditionRollMode } from '../../engine/co
 import { causesOf, rollModeNotes } from '../../engine/roll-reasons';
 import { evaluateDiceExpression, resolveRollMode } from '../../engine/dice';
 import { afterRepeatSave, repeatSavesOf, settleEffectConditions, turnDamagesOf } from '../../engine/effect-conditions';
+import { collectTurnReminders, formatTurnRemindersSummary } from '../../engine/turn-reminders';
 import {
   advanceToNextTurn,
   dropConcentrationForCombatant,
@@ -683,6 +684,11 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
         `[Round ${next.round}] ${entry.message}`,
         entry.severity === 'warning' ? 'warn' : entry.severity === 'crit' ? 'crit' : 'info'
       );
+    }
+    if (starter && next.initiativeRolled) {
+      const reminders = collectTurnReminders(next, starter.id, 'start');
+      const summary = formatTurnRemindersSummary(starter.name, reminders);
+      if (summary) appendLog(summary, 'info');
     }
     if (starter && starterNeedsBreath && next.initiativeRolled) {
       if (nextBreath === 0 && (starter.breathRoundsRemaining ?? 0) > 0) {

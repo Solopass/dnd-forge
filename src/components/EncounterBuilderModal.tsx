@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { crToXp, evaluateEncounterDifficulty, generateEncounter, normalizeCr, type GeneratorDifficulty } from '../engine/encounter-math';
+import { simulateEncounterDifficulty } from '../engine/encounter-sim';
 import { dedupeCompendium } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
@@ -123,6 +124,42 @@ export function EncounterBuilderModal({
     () => evaluateEncounterDifficulty(partyLevels, stagedCrs),
     [partyLevels, stagedCrs]
   );
+
+  const simRisk = useMemo(() => {
+    if (staged.length === 0 || partyLevels.length === 0) return null;
+    const party = partyLevels.map((lvl, i) => ({
+      id: `pc-${i}`,
+      hp: Math.max(8, lvl * 7 + 4),
+      ac: 14 + Math.floor(lvl / 4),
+      attackBonus: 3 + Math.floor((lvl + 1) / 2),
+      avgDamage: 5 + Math.round(lvl * 1.4),
+      initiativeBonus: 1 + Math.floor(lvl / 6),
+    }));
+    const enemies = staged.flatMap((s) => {
+      const meta = s.entity.monsterMeta;
+      const normCr = normalizeCr(meta?.cr ?? '1');
+      const crNum = normCr.includes('/')
+        ? (() => {
+            const [num = NaN, den = NaN] = normCr.split('/').map(Number);
+            return Number.isFinite(num) && Number.isFinite(den) && den > 0 ? num / den : 0.5;
+          })()
+        : (() => {
+            const parsed = Number.parseFloat(normCr);
+            return Number.isFinite(parsed) ? parsed : 1;
+          })();
+      const atkBonus = Math.max(2, Math.min(16, Math.round(3 + crNum * 0.6)));
+      const avgDmg = Math.max(3, Math.round(4 + crNum * 5));
+      return Array.from({ length: s.count }, (_, idx) => ({
+        id: `${s.entity.id}-${idx}`,
+        hp: Math.max(4, meta?.hp ?? 12),
+        ac: meta?.ac ?? 12,
+        attackBonus: atkBonus,
+        avgDamage: avgDmg,
+        initiativeBonus: meta?.dexModifier ?? 0,
+      }));
+    });
+    return simulateEncounterDifficulty(party, enemies, { trials: 80, seed: 42 });
+  }, [partyLevels, staged]);
 
   const addToStage = (entity: CompendiumEntity) => {
     setStaged((prev) => {
@@ -479,6 +516,14 @@ export function EncounterBuilderModal({
                     </button>
                   ))}
                 </div>
+                {simRisk && (
+                  <div className="subpanel forge-row wrap gap-2" aria-label="Simulated encounter risk">
+                    <span className="badge tabular">Sim: {simRisk.difficulty.toUpperCase()}</span>
+                    <span className="text-sm tabular">~{simRisk.expectedRounds} rd</span>
+                    <span className="text-sm tabular">Party HP loss: {simRisk.avgPartyHpLossPct}%</span>
+                    <span className="text-sm tabular">TPK risk: {simRisk.tpkRiskPct}%</span>
+                  </div>
+                )}
                 <div className="forge-row wrap gap-2">
                   <input
                     type="text"

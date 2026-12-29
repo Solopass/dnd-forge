@@ -32,6 +32,7 @@ import { evaluateDiceExpression } from '../../engine/dice';
 import { affectsOf, unaffectedReason } from '../../engine/creature-types';
 import { inflictsOf } from '../../engine/save-conditions';
 import { parseMaxHpReduction } from '../../engine/hp-change';
+import { proficiencyBonusForCr } from '../../engine/entity-builder-drafts';
 import type { StoreCore } from './core';
 import { targetAttackCard } from './combat-helpers';
 import type { CombatSheetSync } from './combat-sync';
@@ -268,7 +269,7 @@ export function useCombatTargeting(
       const attackerProf =
         attackerNode && attackerNode.id !== rawChar.id
           ? attackerNode.cr
-            ? Math.max(2, 2 + Math.floor((Number.parseFloat(attackerNode.cr) - 1) / 4))
+            ? proficiencyBonusForCr(attackerNode.cr)
             : 2
           : resolvedSheet.proficiencyBonus.final;
       const toppleDc = 8 + attackerProf + attackerAbilityMod;

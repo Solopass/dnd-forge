@@ -560,11 +560,18 @@ export function useBattlemapActions(core: StoreCore) {
   }, [persistEncounter]);
 
   const setTerrainCell = useCallback(
-    (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | null) => {
+    (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | null) => {
       persistEncounter((prev) => {
         const filtered = (prev.map?.terrainCells ?? []).filter((t) => !(t.x === x && t.y === y));
         const nextTerrain = kind
-          ? [...filtered, kind === 'door' ? { x, y, kind, doorOpen: false } : { x, y, kind }]
+          ? [
+              ...filtered,
+              kind === 'door'
+                ? { x, y, kind, doorOpen: false }
+                : kind === 'secret'
+                  ? { x, y, kind, doorOpen: false, revealed: false }
+                  : { x, y, kind },
+            ]
           : filtered;
         return {
           ...prev,
@@ -586,16 +593,24 @@ export function useBattlemapActions(core: StoreCore) {
     (x: number, y: number) => {
       const currentEnc = encounterRef.current ?? encounter;
       const currentTarget = (currentEnc.map?.terrainCells ?? []).find(
-        (t) => t.x === x && t.y === y && t.kind === 'door'
+        (t) => t.x === x && t.y === y && (t.kind === 'door' || t.kind === 'secret')
       );
       if (!currentTarget) return;
       const nextOpen = !currentTarget.doorOpen;
       persistEncounter((prev) => {
         const currentCells = prev.map?.terrainCells ?? [];
-        const target = currentCells.find((t) => t.x === x && t.y === y && t.kind === 'door');
+        const target = currentCells.find(
+          (t) => t.x === x && t.y === y && (t.kind === 'door' || t.kind === 'secret')
+        );
         if (!target) return prev;
         const nextTerrain = currentCells.map((t) =>
-          t.x === x && t.y === y && t.kind === 'door' ? { ...t, doorOpen: nextOpen } : t
+          t.x === x && t.y === y && (t.kind === 'door' || t.kind === 'secret')
+            ? {
+                ...t,
+                doorOpen: nextOpen,
+                ...(t.kind === 'secret' && nextOpen ? { revealed: true } : {}),
+              }
+            : t
         );
         const nextMap = {
           cols: 20,

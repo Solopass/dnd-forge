@@ -5,6 +5,8 @@ import { getQualitativeHealthLabel } from '../../engine/dm-tools';
 import type { CombatantNode } from '../../types/combat';
 import type { Activity, CreatureSize, MultiattackStep } from '../../types/compendium';
 import { ActionEconomy, STANDARD_CONDITIONS } from '../../types/core';
+import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
+import { buildCombatantMenuItems } from '../context-menus/combatantMenu';
 
 function getCombatHpClass(current: number, max: number): string {
   if (max <= 0) return 'hp-low';
@@ -82,20 +84,41 @@ export function CombatantRowCard({
   mobCond,
   onMobCondChange,
 }: CombatantRowCardProps) {
+  const contextMenu = useContextMenu();
   const [maPickerId, setMaPickerId] = useState<string | null>(null);
   const isDown = node.hp.current <= 0;
   const hpPct = node.hp.max > 0 ? Math.max(0, Math.min(100, (node.hp.current / node.hp.max) * 100)) : 0;
   const hideHp = playerView && node.kind !== 'pc';
   const readOnly = hideHp || (editableCombatantId !== undefined && node.id !== editableCombatantId && node.characterId !== editableCombatantId);
+  const targeted = selectedTargetIds.includes(node.id);
+  const rowMenuItems = () =>
+    buildCombatantMenuItems({
+      node,
+      targeted,
+      hideHp,
+      readOnly,
+      isDm: !isPlayerRole && !playerView,
+      onToggleTarget,
+      onInspect: onInspectCombatant,
+      onAdjustHp: onAdjustCombatantHp,
+      onToggleCondition: onToggleCombatantCondition,
+      onSetSize: onSetCombatantSize,
+      onToggleHidden: onToggleCombatantHidden,
+      onRemove: onRemoveCombatant,
+      isExpanded,
+      onToggleExpanded,
+      onMoveOrder: onMoveCombatantOrder,
+    });
 
   if (!isExpanded) {
     // one compact row: the active combatant and the one you click show the full card below
-    const targeted = selectedTargetIds.includes(node.id);
     return (
       <div
         className={`card combatant-row ${isDown ? 'combatant-row--down' : ''} ${node.hidden ? 'combatant-row--hidden' : ''} ${node.ownerId ? 'combatant-row--owned' : ''}`}
         data-combatant-row={node.id}
         onClick={onToggleExpanded}
+        onContextMenu={(e) => contextMenu.openFromEvent(e, `${node.name} actions`, rowMenuItems())}
+        onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${node.name} actions`, rowMenuItems)}
       >
         <input
           aria-label={`${node.name} initiative`}
@@ -168,6 +191,8 @@ export function CombatantRowCard({
     <div
       className={`card ${isActive ? 'combatant-active' : ''}`}
       onClick={onToggleExpanded}
+      onContextMenu={(e) => contextMenu.openFromEvent(e, `${node.name} actions`, rowMenuItems())}
+      onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${node.name} actions`, rowMenuItems)}
       style={{
         marginLeft: node.ownerId ? 14 : 0,
         opacity: isDown ? 0.56 : node.hidden ? 0.72 : 1,

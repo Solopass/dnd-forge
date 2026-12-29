@@ -344,7 +344,7 @@ export function isEntityActive(item: CompendiumEntity): boolean {
     return Boolean(item.equipped);
   }
   if (item.category === 'spell' && (item.spellLevel ?? 0) > 0) {
-    if (!item.alwaysPrepared && item.prepared === false) {
+    if (!item.alwaysPrepared && !item.excludeFromSpellLimits && item.prepared === false) {
       return false;
     }
   }

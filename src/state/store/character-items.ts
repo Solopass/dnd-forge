@@ -51,6 +51,23 @@ export function useCharacterItemActions(core: StoreCore) {
     [persistCharacter]
   );
 
+  const toggleItemSpellLimitExempt = useCallback(
+    (itemId: string) => {
+      persistCharacter((prev) => ({
+        ...prev,
+        items: prev.items.map((it) => {
+          if (it.id !== itemId || it.category !== 'spell' || it.alwaysPrepared) return it;
+          if (it.excludeFromSpellLimits) {
+            const { excludeFromSpellLimits: _, ...rest } = it;
+            return rest;
+          }
+          return { ...it, excludeFromSpellLimits: true };
+        }),
+      }));
+    },
+    [persistCharacter]
+  );
+
   /** A spell's sheet effect on or off (its modifiers / AC formula count while on); the same spell's other copies follow. */
   const toggleSpellEffect = useCallback(
     (itemId: string) => {
@@ -291,6 +308,7 @@ export function useCharacterItemActions(core: StoreCore) {
   return {
     toggleItemEquipped,
     toggleItemPrepared,
+    toggleItemSpellLimitExempt,
     toggleSpellEffect,
     toggleItemAttuned,
     removeSheetItem,

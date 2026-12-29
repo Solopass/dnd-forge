@@ -30,6 +30,7 @@ import { scaleDiceForUpcast } from '../engine/dice';
 import { InventoryHub } from './InventoryHub';
 import { ItemCategory } from '../types/compendium';
 import type { SheetBlocks } from './sheet/types';
+import { useContextMenu } from './ContextMenuProvider';
 
 interface ModularCanvasProps {
   layout: WorkspaceLayoutConfig;
@@ -102,6 +103,7 @@ export function ModularCanvas({
   onClaimPartyStashItem,
   onAddPartyStashItem,
 }: ModularCanvasProps) {
+  const contextMenu = useContextMenu();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [resizingInfo, setResizingInfo] = useState<{ id: WidgetId; text: string } | null>(null);
@@ -543,7 +545,41 @@ export function ModularCanvas({
                 setDragOverIndex(null);
               }}
             >
-              <div className="widget-toolbar">
+              <div
+                className="widget-toolbar"
+                onContextMenu={(e) =>
+                  contextMenu.openFromEvent(e, `${w.label} widget`, [
+                    { key: 'g-w', group: w.label },
+                    {
+                      key: 'move-prev',
+                      label: 'Move earlier',
+                      onSelect: () => onChangeLayout(moveWidgetById(layout, w.id, -1)),
+                    },
+                    {
+                      key: 'move-next',
+                      label: 'Move later',
+                      onSelect: () => onChangeLayout(moveWidgetById(layout, w.id, 1)),
+                    },
+                    {
+                      key: 'size',
+                      label: 'Block size',
+                      closeOnSelect: true,
+                      pills: (['small', 'normal', 'large'] as const).map((sz) => ({
+                        key: `sz-${sz}`,
+                        label: sz[0]!.toUpperCase() + sz.slice(1),
+                        active: (w.size ?? 'normal') === sz,
+                        onSelect: () => onChangeLayout(setWidgetSize(layout, w.id, sz)),
+                      })),
+                    },
+                    {
+                      key: 'hide',
+                      label: 'Hide widget',
+                      danger: true,
+                      onSelect: () => onChangeLayout(toggleWidgetVisibility(layout, w.id)),
+                    },
+                  ])
+                }
+              >
                 <div className="widget-drag-handle">
                   {isEditing && <span aria-hidden="true">⠿</span>}
                   <span>{w.label.toUpperCase()}</span>

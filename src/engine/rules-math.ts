@@ -8,7 +8,7 @@ import { srdSpellClassesFor } from './srd-spell-class-lookup';
 import { spellEffectOf } from './spell-effects';
 import type { HouseRulesConfig } from './ruleset-config';
 import { proficiencySourceFor } from './proficiency-ledger';
-import { computeSpellLimits, explainPreparedLimit } from './spell-limits';
+import { computeSpellLimits, countsTowardSpellLimits, explainPreparedLimit } from './spell-limits';
 import { carryLevelLabel, computeCarryLoad, sizeCapacityMultiplier } from './encumbrance';
 import { explainFixedMaxHp } from './max-hp';
 import { CompendiumEntity } from '../types/compendium';
@@ -567,13 +567,12 @@ export function computeCharacterSheet(
   const maxPrepared = spellLimits.maxPrepared;
   const preparedCount = raw.items.filter(
     (i) =>
-      i.category === 'spell' &&
+      countsTowardSpellLimits(i) &&
       (i.spellLevel ?? 0) > 0 &&
-      i.prepared !== false &&
-      !i.alwaysPrepared
+      i.prepared !== false
   ).length;
 
-  const countedSpells = raw.items.filter((i) => i.category === 'spell' && !i.alwaysPrepared);
+  const countedSpells = raw.items.filter(countsTowardSpellLimits);
   const knownCount = countedSpells.filter((i) => (i.spellLevel ?? 0) > 0).length;
   const cantripCount = countedSpells.filter((i) => (i.spellLevel ?? 0) === 0).length;
 

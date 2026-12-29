@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { TurnStripModel } from '../engine/turn-strip';
+import { useContextMenu } from './ContextMenuProvider';
+import type { ContextMenuItem } from './ContextMenu';
 
 interface TurnStripProps {
   model: TurnStripModel | null;
@@ -9,6 +11,8 @@ interface TurnStripProps {
   onNextTurn: () => void;
   /** Optional post-fight or mid-fight encounter recap callback. */
   onShowSummary?: () => void;
+  /** Optional deep link to Settings -> Initiative alert sound. */
+  onOpenSoundSettings?: () => void;
 }
 
 const PIPS = [
@@ -23,7 +27,8 @@ const TIMER_PRESETS = [0, 60, 90] as const;
  * One row that says whose turn it is. Built once in `panels.tsx` and shown above every layout (and at the top of the
  * battlemap dialog). All the deciding is in `turnStripModel`; this only draws it.
  */
-export function TurnStrip({ model, onEndMyTurn, onNextTurn, onShowSummary }: TurnStripProps) {
+export function TurnStrip({ model, onEndMyTurn, onNextTurn, onShowSummary, onOpenSoundSettings }: TurnStripProps) {
+  const contextMenu = useContextMenu();
   // the turn this player already ended: the strip waits for the DM until the turn changes
   const [endedKey, setEndedKey] = useState<string | null>(null);
   const [timerPreset, setTimerPreset] = useState<(typeof TIMER_PRESETS)[number]>(0);
@@ -61,6 +66,47 @@ export function TurnStrip({ model, onEndMyTurn, onNextTurn, onShowSummary }: Tur
       role="status"
       aria-label="Turn"
       data-turn-strip={model.mode}
+      onContextMenu={(e) => {
+        const items: ContextMenuItem[] = [];
+        items.push({ key: 'g-turn', group: `${model.activeName} • Round ${model.round}` });
+        if (model.endTurn === 'turn_done' && !waiting) {
+          items.push({
+            key: 'end-turn',
+            label: 'End my turn',
+            onSelect: () => {
+              setEndedKey(model.turnKey);
+              onEndMyTurn();
+            },
+          });
+        } else if (model.endTurn === 'next_turn') {
+          items.push({
+            key: 'next-turn',
+            label: mine ? 'End turn' : 'Next turn',
+            onSelect: onNextTurn,
+          });
+          items.push({
+            key: 'cycle-timer',
+            label: timerPreset > 0 ? `Turn timer (${timerPreset}s) — cycle` : 'Turn timer — enable (60s)',
+            onSelect: cycleTimer,
+          });
+          if (onShowSummary) {
+            items.push({
+              key: 'recap',
+              label: 'Log encounter recap',
+              onSelect: onShowSummary,
+            });
+          }
+        }
+        if (onOpenSoundSettings) {
+          items.push({ key: 'g-settings', group: 'Settings' });
+          items.push({
+            key: 'sound-settings',
+            label: 'Initiative alert sound…',
+            onSelect: onOpenSoundSettings,
+          });
+        }
+        contextMenu.openFromEvent(e, 'Turn actions', items);
+      }}
     >
       <div className="turn-strip__main">
         <strong className="turn-strip__title">{title}</strong>

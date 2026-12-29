@@ -383,6 +383,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
               onRollInlineExpression={store.rollInlineExpression}
               onToggleEquipped={store.toggleItemEquipped}
               onTogglePrepared={store.toggleItemPrepared}
+              onToggleSpellLimitExempt={store.toggleItemSpellLimitExempt}
               onToggleAttuned={store.toggleItemAttuned}
               onUpdateQuantity={store.updateItemQuantity}
               onUpdateContainer={store.updateItemContainer}
@@ -427,11 +428,16 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
         );
         store.appendLog(`Encounter Recap — ${s.summaryText}`, 'info');
       }}
+      onOpenSoundSettings={() => ui.openSettings('sound')}
     />
   );
 
   const sharedBattlemapProps = {
     turnStripNode,
+    onOpenSettings: ui.openSettings,
+    onSetCombatantSize: store.setCombatantSize,
+    onToggleCombatantHidden: store.toggleCombatantHidden,
+    onRemoveCombatant: store.removeCombatant,
     encounter: store.encounter,
     playerView: effectivePlayerView,
     onTogglePlayerView: () => setPlayerView((v) => !v),

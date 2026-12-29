@@ -6,6 +6,8 @@ import type { SkillKey } from '../../types/core';
 import type { RollCheckInput } from '../../state/store/activities';
 import type { SheetVariant } from './types';
 import { BreakdownTrigger } from './StatBreakdown';
+import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
+import type { ContextMenuItem } from '../ContextMenu';
 
 const SkillWheel = lazy(() => import('../SkillWheel').then((m) => ({ default: m.SkillWheel })));
 
@@ -26,6 +28,7 @@ function formatSkillLabel(key: SkillKey): string {
 
 /** Passive scores and the skill list (wheel or list). Content only. */
 export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: SkillsBlockProps) {
+  const contextMenu = useContextMenu();
   const [skillsExpanded, setSkillsExpanded] = useState(true);
   const [skillFilter, setSkillFilter] = useState('');
   const [proficientOnly, setProficientOnly] = useState(false);
@@ -137,10 +140,45 @@ export function SkillsBlock({ sheet, layoutVariant = 'classic', onRollCheck }: S
             : profKind === 'half'
             ? '◐'
             : '○';
+        const label = formatSkillLabel(skillKey);
+        const modText = `${sign}${stat.final}`;
+        const buildSkillItems = (): ContextMenuItem[] => [
+          { key: 'g-skill', group: label },
+          {
+            key: 'roll',
+            label: `Roll ${label} (${modText})`,
+            onSelect: () =>
+              onRollCheck({
+                label,
+                modifier: stat.final,
+                kind: 'skill',
+                skill: skillKey,
+                ability: SKILL_ABILITY_MAP[skillKey],
+              }),
+          },
+          {
+            key: 'copy-mod',
+            label: `Copy modifier (${modText})`,
+            onSelect: () => {
+              try {
+                void navigator.clipboard?.writeText(`${label} ${modText}`);
+              } catch {
+                // ignore clipboard failure
+              }
+            },
+          },
+          {
+            key: 'toggle-prof-only',
+            label: proficientOnly ? 'Show all skills' : 'Show proficient only',
+            onSelect: () => setProficientOnly((v) => !v),
+          },
+        ];
         return (
           <div
             key={skillKey}
             className={`forge-list-row skill-row skill-row--${profKind}`}
+            onContextMenu={(e) => contextMenu.openFromEvent(e, `${label} actions`, buildSkillItems())}
+            onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${label} actions`, buildSkillItems)}
           >
             <BreakdownTrigger as="span" inline className="skill-row__trigger" breakdown={sheet.breakdowns[`skill.${skillKey}`]}>
               <span className="skill-row__badge" aria-hidden="true">{badge}</span>

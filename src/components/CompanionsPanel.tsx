@@ -4,6 +4,8 @@ import { Activity, CompendiumEntity } from '../types/compendium';
 import { COMPANION_KINDS, COMPANION_KIND_LABELS, isFindFamiliarForm } from '../engine/companions';
 import type { AddCompanionInput } from '../state/store/companions';
 import { MonsterStatblock } from './MonsterStatblock';
+import { useContextMenu } from './ContextMenuProvider';
+import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 
 interface CompanionsPanelProps {
   companions: Companion[];
@@ -30,6 +32,7 @@ export function CompanionsPanel({
   onAddToEncounter,
   onTriggerActivity,
 }: CompanionsPanelProps) {
+  const contextMenu = useContextMenu();
   const [kind, setKind] = useState<CompanionKind>('companion');
   const [query, setQuery] = useState('');
   const [monsterId, setMonsterId] = useState('');
@@ -69,7 +72,43 @@ export function CompanionsPanel({
       {companions.map((c) => {
         const inEnc = inEncounterIds.has(c.id);
         return (
-          <div key={c.id} className="subpanel forge-stack" data-testid={`companion-${c.id}`}>
+          <div
+            key={c.id}
+            className="subpanel forge-stack"
+            data-testid={`companion-${c.id}`}
+            onContextMenu={(e) => {
+              const items: ContextMenuItem[] = [
+                { key: 'g-comp', group: c.node.name },
+                {
+                  key: 'hp-quick',
+                  label: 'Quick HP',
+                  pills: HP_STEPS.map((step) => ({
+                    key: `hp-${step}`,
+                    label: step > 0 ? `+${step}` : String(step),
+                    onSelect: () => onAdjustHp(c.id, step),
+                  })),
+                },
+                {
+                  key: 'to-enc',
+                  label: inEnc ? 'Already in encounter' : 'Add to encounter',
+                  disabled: inEnc,
+                  onSelect: () => onAddToEncounter(c.id),
+                },
+                {
+                  key: 'copy',
+                  label: 'Copy name',
+                  onSelect: () => copyToClipboard(c.node.name),
+                },
+                {
+                  key: 'remove',
+                  label: 'Remove companion…',
+                  danger: true,
+                  onSelect: () => setConfirmRemoveId(c.id),
+                },
+              ];
+              contextMenu.openFromEvent(e, `${c.node.name} actions`, items);
+            }}
+          >
             <div className="forge-row-between wrap gap-2">
               <div className="forge-row gap-2">
                 <strong>{c.node.name}</strong>

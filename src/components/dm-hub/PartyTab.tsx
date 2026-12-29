@@ -6,6 +6,8 @@ import { computeCharacterSheet } from '../../engine/rules-math';
 import type { CampaignRecord, ExternalRepoConfig } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
 import type { SkillKey } from '../../types/core';
+import { useContextMenu } from '../ContextMenuProvider';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 interface PartyTabProps {
   campaign: CampaignRecord;
@@ -26,6 +28,7 @@ export function PartyTab({
   onSyncCampaignRepo,
   onPushCampaignRepo,
 }: PartyTabProps) {
+  const contextMenu = useContextMenu();
   const [promptDc, setPromptDc] = useState('12');
   const [splitGp, setSplitGp] = useState('0');
   const [splitSp, setSplitSp] = useState('0');
@@ -112,7 +115,29 @@ export function PartyTab({
                 {characterList.map((pc) => {
                   const resolved = computeCharacterSheet(pc);
                   return (
-                    <tr key={pc.id} className="dm-hub__tr-2">
+                    <tr
+                      key={pc.id}
+                      className="dm-hub__tr-2"
+                      onContextMenu={(e) => {
+                        const items: ContextMenuItem[] = [{ key: 'g-pc', group: pc.name }];
+                        if (onOpenCharacterSheet) {
+                          items.push({
+                            key: 'open-sheet',
+                            label: 'Open character sheet',
+                            onSelect: () => onOpenCharacterSheet(pc.id),
+                          });
+                        }
+                        items.push({
+                          key: 'copy-stats',
+                          label: 'Copy PC stats summary',
+                          onSelect: () =>
+                            copyToClipboard(
+                              `${pc.name} — AC ${resolved.ac.final}, HP ${resolved.hp.current}/${resolved.hp.max}, Pass. Perc ${resolved.passivePerception}, Pass. Insight ${resolved.passiveInsight}`
+                            ),
+                        });
+                        contextMenu.openFromEvent(e, `${pc.name} actions`, items);
+                      }}
+                    >
                       <td className="dm-hub__td">
                         <strong>{pc.name}</strong>{' '}
                         <span className="forge-muted text-sm">

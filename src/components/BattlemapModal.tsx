@@ -34,6 +34,11 @@ import {
 } from '../types/combat';
 import { ModalDialog } from './ModalDialog';
 import { fitZoom } from '../engine/map-fit';
+import type { CreatureSize } from '../types/compendium';
+import { useContextMenu } from './ContextMenuProvider';
+import { buildCombatantMenuItems } from './context-menus/combatantMenu';
+import type { ContextMenuItem } from './ContextMenu';
+import type { SettingsSection } from './SettingsModal';
 
 interface BattlemapModalProps {
   isOpen: boolean;
@@ -136,6 +141,10 @@ interface BattlemapModalProps {
   pendingRepeatSavePrompts?: RepeatSavePromptState[];
   onResolveRepeatSavePrompt?: (promptId: string, outcome?: 'roll' | 'pass' | 'fail') => void;
   onClearRepeatSavePrompt?: (promptId?: string) => void;
+  onOpenSettings?: (section?: SettingsSection) => void;
+  onSetCombatantSize?: (combatantId: string, size: CreatureSize) => void;
+  onToggleCombatantHidden?: (combatantId: string) => void;
+  onRemoveCombatant?: (combatantId: string) => void;
 }
 
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
@@ -223,7 +232,12 @@ export function BattlemapModal({
   pendingRepeatSavePrompts,
   onResolveRepeatSavePrompt,
   onClearRepeatSavePrompt,
+  onOpenSettings,
+  onSetCombatantSize,
+  onToggleCombatantHidden,
+  onRemoveCombatant,
 }: BattlemapModalProps) {
+  const contextMenu = useContextMenu();
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(() => manualZoom ?? 1);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -905,6 +919,81 @@ export function BattlemapModal({
         onPointerDown={handleSvgPointerDown}
         onPointerMove={handleSvgPointerMove}
         onPointerUp={handleSvgPointerUp}
+        onContextMenu={(e) => {
+          if (embedded) return;
+          const { gx, gy } = toGridCoords(e.clientX, e.clientY);
+          const isDm = dmTools && !playerView;
+          const items: ContextMenuItem[] = [];
+          items.push({ key: 'g-cell', group: `Map (${gx + 1}, ${gy + 1})` });
+          if (onPing) {
+            items.push({ key: 'ping', label: 'Ping here', onSelect: () => onPing(gx, gy) });
+          }
+          if (isDm) {
+            const doorCell = terrainCells.find(
+              (t) => t.x === gx && t.y === gy && (t.kind === 'door' || t.kind === 'secret')
+            );
+            if (doorCell && onToggleDoor) {
+              items.push({ key: 'toggle-door', label: 'Toggle door', onSelect: () => onToggleDoor(gx, gy) });
+            }
+            if (onToggleMapLight) {
+              const hasLight = (mapLights ?? []).some((l) => l.x === gx && l.y === gy);
+              const brush = LIGHT_BRUSHES[1] ?? LIGHT_BRUSHES[0];
+              items.push({
+                key: 'toggle-light',
+                label: hasLight ? 'Remove light here' : 'Place light here',
+                onSelect: () => onToggleMapLight(gx, gy, brush.bright, brush.dim),
+              });
+            }
+            const cellKey = `${gx},${gy}`;
+            if (fogSet.has(cellKey)) {
+              items.push({
+                key: 'reveal-fog',
+                label: 'Reveal fog cell',
+                onSelect: () => onToggleFogCells([cellKey], 'reveal'),
+              });
+            } else if (fogCells.length > 0) {
+              items.push({
+                key: 'paint-fog',
+                label: 'Cover cell with fog',
+                onSelect: () => onToggleFogCells([cellKey], 'paint'),
+              });
+            }
+          }
+          items.push({
+            key: 'tools',
+            label: 'Tool',
+            closeOnSelect: true,
+            pills: (['move', 'target', 'measure', 'sphere', 'sketch'] as const).map((m) => ({
+              key: `mode-${m}`,
+              label: m === 'sphere' ? 'AoE' : m[0]!.toUpperCase() + m.slice(1),
+              active: mode === m,
+              onSelect: () => setMode(m),
+            })),
+          });
+          if (selectedTargetIds.length > 0 && onSetTargets) {
+            items.push({ key: 'clear-targets', label: 'Clear targets', onSelect: () => onSetTargets([]) });
+          }
+          items.push({ key: 'reset-zoom', label: 'Reset zoom (100%)', onSelect: () => changeZoom(() => 1) });
+          items.push({
+            key: 'toggle-grid',
+            label: gridOpacity > 0 ? 'Hide grid' : 'Show grid',
+            onSelect: () => onUpdateMapSettings({ gridOpacity: gridOpacity > 0 ? 0 : 0.25 }),
+          });
+          if (onOpenSettings) {
+            items.push({ key: 'g-settings', group: 'Settings' });
+            items.push({
+              key: 'settings-sound',
+              label: 'Initiative alert sound…',
+              onSelect: () => onOpenSettings('sound'),
+            });
+            items.push({
+              key: 'settings-size',
+              label: 'Sheet size…',
+              onSelect: () => onOpenSettings('sheet-size'),
+            });
+          }
+          contextMenu.openFromEvent(e, 'Battlemap menu', items);
+        }}
         onPointerCancel={() => {
           setHoverCell(null);
           setDragPreview(null);
@@ -995,6 +1084,25 @@ export function BattlemapModal({
           selectedTokenId={selectedTokenId}
           hasGroupMove={Boolean(onMoveTokens)}
           onToggleTarget={onToggleTarget}
+          onTokenContextMenu={(e, node) => {
+            const hideHp = playerView && node.kind !== 'pc';
+            const readOnly = hideHp || (playerView && node.id !== ownedCharacterId && node.characterId !== ownedCharacterId);
+            const items = buildCombatantMenuItems({
+              node,
+              targeted: targetSet.has(node.id),
+              hideHp,
+              readOnly,
+              isDm: dmTools && !playerView,
+              onToggleTarget,
+              onInspect: onInspectToken,
+              onAdjustHp: onAdjustTokenHp,
+              onToggleCondition: onToggleTokenCondition,
+              onSetSize: onSetCombatantSize,
+              onToggleHidden: onToggleCombatantHidden,
+              onRemove: onRemoveCombatant,
+            });
+            contextMenu.openFromEvent(e, `${node.name} actions`, items);
+          }}
           setHoveredTokenId={setHoveredTokenId}
           setSelectedTokenId={setSelectedTokenId}
           setSelectedIds={setSelectedIds}

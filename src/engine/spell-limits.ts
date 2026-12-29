@@ -1,3 +1,4 @@
+import type { CompendiumEntity } from '../types/compendium';
 import { ClassLevel } from '../types/character';
 import { AbilityKey, Ruleset } from '../types/core';
 import type { PartInput } from './stat-breakdown';
@@ -91,6 +92,13 @@ export function explainPreparedLimit(
     }
   }
   return parts;
+}
+
+/** Whether a sheet spell counts toward the character's class prepared, known, and cantrip limits. */
+export function countsTowardSpellLimits(
+  item: Pick<CompendiumEntity, 'category' | 'alwaysPrepared' | 'excludeFromSpellLimits'>
+): boolean {
+  return item.category === 'spell' && !item.alwaysPrepared && !item.excludeFromSpellLimits;
 }
 
 export function computeSpellLimits(

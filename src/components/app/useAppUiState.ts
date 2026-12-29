@@ -24,6 +24,7 @@ import type { ItemCategory } from '../../types/compendium';
 import type { BuilderDraft, BuilderKind } from '../../engine/entity-builder';
 import type { BuilderSeed } from '../HomebrewBuilderModal';
 import type { PrintKind } from '../../engine/print-model';
+import type { SettingsSection } from '../SettingsModal';
 import { usePrintRouter } from '../print/usePrintRouter';
 import type { DiceTrayRoll } from '../DiceTrayOverlay';
 import type { SheetStore } from './types';
@@ -52,6 +53,12 @@ export function useAppUiState(store: SheetStore) {
     }
   }, [battlemapOpen]);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
+  /** Opens Settings, optionally scrolling straight to a specific section card. */
+  const openSettings = useCallback((section?: SettingsSection) => {
+    setSettingsSection(section ?? null);
+    setSettingsOpen(true);
+  }, []);
   const [diceTrayEnabled, setDiceTrayEnabled] = useState<boolean>(() => {
     try {
       return localStorage.getItem(DICE_TRAY_KEY) === '1';
@@ -398,6 +405,9 @@ export function useAppUiState(store: SheetStore) {
     setBattlemapOpen,
     settingsOpen,
     setSettingsOpen,
+    settingsSection,
+    setSettingsSection,
+    openSettings,
     diceTrayEnabled,
     toggleDiceTray,
     activeDiceRoll,

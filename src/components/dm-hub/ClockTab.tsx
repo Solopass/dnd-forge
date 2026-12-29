@@ -8,6 +8,8 @@ import {
   type BastionOrder,
 } from '../../engine/downtime-rules';
 import type { BastionFacility, BastionState, CampaignRecord, DowntimeProject } from '../../types/campaign';
+import { useContextMenu } from '../ContextMenuProvider';
+import { copyToClipboard } from '../ContextMenu';
 
 interface ClockTabProps {
   campaign: CampaignRecord;
@@ -34,6 +36,7 @@ export function ClockTab({
   onLogBastionEvent,
   onUpdateBastion,
 }: ClockTabProps) {
+  const contextMenu = useContextMenu();
   const [timerLabel, setTimerLabel] = useState('');
   const [timerMins, setTimerMins] = useState('60');
   const [dtOwner, setDtOwner] = useState('');
@@ -62,7 +65,24 @@ export function ClockTab({
   return (
     <div className="forge-stack">
       <div className="forge-grid-2 dm-hub__grid-2">
-        <div className="card forge-stack">
+        <div
+          className="card forge-stack"
+          onContextMenu={(e) =>
+            contextMenu.openFromEvent(e, 'World clock actions', [
+              { key: 'g-clk', group: formatWorldClock(campaign.clock) },
+              { key: 'adv-1', label: 'Advance +1 min (10 rnds)', onSelect: () => onAdvanceClock(1) },
+              { key: 'adv-10', label: 'Advance +10 min (Dungeon Turn)', onSelect: () => onAdvanceClock(10) },
+              { key: 'adv-60', label: 'Advance +1 hr (Short Rest)', onSelect: () => onAdvanceClock(60) },
+              { key: 'adv-480', label: 'Advance +8 hr (Long Rest)', onSelect: () => onAdvanceClock(480) },
+              { key: 'adv-1440', label: 'Advance +1 day', onSelect: () => onAdvanceClock(1440) },
+              {
+                key: 'copy',
+                label: 'Copy current date & time',
+                onSelect: () => copyToClipboard(formatWorldClock(campaign.clock)),
+              },
+            ])
+          }
+        >
           <div className="forge-section-label">WORLD CLOCK &amp; REST PACING</div>
           <div className="tabular dm-hub__tabular">
             {formatWorldClock(campaign.clock)}

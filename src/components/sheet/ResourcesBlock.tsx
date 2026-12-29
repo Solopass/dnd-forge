@@ -3,6 +3,8 @@ import { useState } from 'react';
 import type { ResolvedCharacterSheet } from '../../types/character';
 import type { RecoveryTrigger } from '../../types/core';
 import type { SheetVariant } from './types';
+import { useContextMenu } from '../ContextMenuProvider';
+import type { ContextMenuItem } from '../ContextMenu';
 
 export interface ResourcesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -13,9 +15,43 @@ export interface ResourcesBlockProps {
 
 /** Spell slots and resource pools with pips, plus the custom pool form. Content only. */
 export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResource, onAddResource }: ResourcesBlockProps) {
+  const contextMenu = useContextMenu();
   const [newPoolName, setNewPoolName] = useState('');
   const [newPoolMax, setNewPoolMax] = useState('3');
   const [showAddPool, setShowAddPool] = useState(false);
+  const poolContextMenu = (pool: ResolvedCharacterSheet['resources'][number]): ContextMenuItem[] => {
+    const items: ContextMenuItem[] = [
+      { key: 'g-pool', group: `${pool.name} (${pool.current}/${pool.max})` },
+      {
+        key: 'spend',
+        label: 'Spend 1',
+        disabled: pool.current <= 0,
+        onSelect: () => onAdjustResource(pool.id, -1),
+      },
+      {
+        key: 'restore',
+        label: 'Restore 1',
+        disabled: pool.current >= pool.max,
+        onSelect: () => onAdjustResource(pool.id, 1),
+      },
+    ];
+    if (pool.current < pool.max) {
+      items.push({
+        key: 'refill',
+        label: `Refill to max (${pool.max})`,
+        onSelect: () => onAdjustResource(pool.id, pool.max - pool.current),
+      });
+    }
+    if (pool.current > 0) {
+      items.push({
+        key: 'empty',
+        label: 'Empty pool (0)',
+        danger: true,
+        onSelect: () => onAdjustResource(pool.id, -pool.current),
+      });
+    }
+    return items;
+  };
   // the Modular widget and the Unified column share the compact slot grid
   const isUnified = layoutVariant !== 'classic';
   return (
@@ -58,7 +94,11 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
                     ? 'Pact'
                     : `L${pool.id.replace('spell_slot_', '')}`;
                 return (
-                  <div key={pool.id} className="resource-slot-chip">
+                  <div
+                    key={pool.id}
+                    className="resource-slot-chip"
+                    onContextMenu={(e) => contextMenu.openFromEvent(e, `${pool.name} actions`, poolContextMenu(pool))}
+                  >
                     <span className="muted-label tabular vitals__muted-label">
                       {shortLbl}
                     </span>
@@ -87,7 +127,11 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
           )}
 
           {otherPools.map((pool) => (
-            <div key={pool.id} className="resource-inline-row">
+            <div
+              key={pool.id}
+              className="resource-inline-row"
+              onContextMenu={(e) => contextMenu.openFromEvent(e, `${pool.name} actions`, poolContextMenu(pool))}
+            >
               <span className="resource-inline-name" title={pool.maxSource ? `${pool.name}: max ${pool.max} from ${pool.maxSource}` : pool.name}>
                 {pool.name}
               </span>
@@ -136,7 +180,11 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
     })()
   ) : (
     sheet.resources.map((pool) => (
-      <div key={pool.id} className="forge-list-row vitals__list-row">
+      <div
+        key={pool.id}
+        className="forge-list-row vitals__list-row"
+        onContextMenu={(e) => contextMenu.openFromEvent(e, `${pool.name} actions`, poolContextMenu(pool))}
+      >
         <div className="forge-row-between">
           <span>{pool.name}</span>
           <div className="forge-row">

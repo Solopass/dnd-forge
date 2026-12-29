@@ -6,6 +6,8 @@ import { useOpenFeatChoices } from '../FeatChoicesContext';
 import { TaggedDescription } from './action-list';
 import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { EntityImage } from '../EntityImage';
+import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 export interface FeaturesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -18,6 +20,7 @@ export interface FeaturesBlockProps {
 
 /** Features, feats, proficiencies, details and notes. */
 export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpression, onInspectItem, onOpenBuilderDrawer }: FeaturesBlockProps) {
+  const contextMenu = useContextMenu();
   const openFeatChoices = useOpenFeatChoices();
   const sourceTitle = (type: 'armor' | 'weapon' | 'tool', name: string): string =>
     `Source: ${listProficiencySources(rawChar?.proficiencySources, type, name) ?? 'not recorded'}`;
@@ -122,8 +125,32 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
       {featItems.length === 0 ? (
         <div className="forge-muted">No class features or feats listed yet.</div>
       ) : (
-        featItems.map((feat) => (
-          <div key={feat.id} className="forge-list-row action-economy__list-row-2">
+        featItems.map((feat) => {
+          const needsChoice = Boolean(
+            openFeatChoices && feat.category === 'feat' && featChoicesMissing(feat.feat, rawChar?.featChoices?.[feat.id]).length > 0
+          );
+          const buildFeatMenu = (): ContextMenuItem[] => {
+            const items: ContextMenuItem[] = [{ key: 'g-feat', group: feat.name }];
+            if (needsChoice && openFeatChoices) {
+              items.push({ key: 'choose', label: 'Choose feat options…', onSelect: () => openFeatChoices(feat.id) });
+            }
+            if (onInspectItem) {
+              items.push({ key: 'inspect', label: 'Inspect details', onSelect: () => onInspectItem(feat.id) });
+            }
+            items.push({
+              key: 'copy',
+              label: 'Copy name',
+              onSelect: () => copyToClipboard(feat.name),
+            });
+            return items;
+          };
+          return (
+          <div
+            key={feat.id}
+            className="forge-list-row action-economy__list-row-2"
+            onContextMenu={(e) => contextMenu.openFromEvent(e, `${feat.name} actions`, buildFeatMenu())}
+            onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${feat.name} actions`, buildFeatMenu)}
+          >
             <div className="forge-row gap-2 wrap">
               <EntityImage src={feat.imageUrl} icon={feat.icon ?? defaultIconForEntity(feat)} name={feat.name} category={feat.category} size="badge" />
               {onInspectItem ? (
@@ -155,7 +182,8 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
               </div>
             )}
           </div>
-        ))
+          );
+        })
       )}
       {rawChar?.notes && (rawChar.notes.proficiencies || rawChar.notes.bio || rawChar.notes.campaign) && (
         <div className="subpanel forge-stack action-economy__subpanel-4">

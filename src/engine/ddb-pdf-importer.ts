@@ -615,6 +615,10 @@ export function buildCharacterFromDdbFields(
 
     const isConcentration = Boolean(opts?.duration && /\bconcentration\b/i.test(opts.duration));
     const spellActionEconomy = parseCastingActionEconomy(opts?.castingTime);
+    const isClassSource =
+      !sourceLabel ||
+      /^(ranger|wizard|cleric|druid|bard|paladin|sorcerer|warlock|artificer)$/i.test(sourceLabel);
+    const excludeFromSpellLimits = !isClassSource || Boolean(chargeResourceCost);
 
     const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset, extraPool);
     if (srdSpell) {
@@ -623,12 +627,13 @@ export function buildCharacterFromDdbFields(
         ? `-${sourceLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
         : '';
       clone.id = `ddb-spell-${srdSpell.id}${sourceSuffix}`;
-      if (sourceLabel && !/^(ranger|wizard|cleric|druid|bard|paladin|sorcerer|warlock|artificer)$/i.test(sourceLabel)) {
+      if (sourceLabel && !isClassSource) {
         clone.source = sourceLabel;
       }
       clone.equipped = true;
       clone.prepared = prepared;
       if (isAlwaysPrep) clone.alwaysPrepared = true;
+      if (excludeFromSpellLimits) clone.excludeFromSpellLimits = true;
       if (clone.concentration === undefined && isConcentration) clone.concentration = true;
       if (opts?.castingTime) clone.castingTime = opts.castingTime;
       if (opts?.range) clone.range = opts.range;
@@ -664,9 +669,6 @@ export function buildCharacterFromDdbFields(
     }
 
     const inferredLevel = opts?.inferredLevel ?? 1;
-    const isClassSource =
-      !sourceLabel ||
-      /^(ranger|wizard|cleric|druid|bard|paladin|sorcerer|warlock|artificer)$/i.test(sourceLabel);
     const spellSlotCost =
       !chargeResourceCost && isClassSource && inferredLevel >= 1
         ? { poolId: `spell_slot_${inferredLevel}`, amount: 1 }
@@ -681,6 +683,7 @@ export function buildCharacterFromDdbFields(
       equipped: true,
       prepared,
       alwaysPrepared: isAlwaysPrep || undefined,
+      excludeFromSpellLimits: excludeFromSpellLimits || undefined,
       concentration: isConcentration || undefined,
       castingTime: opts?.castingTime || undefined,
       range: opts?.range || undefined,

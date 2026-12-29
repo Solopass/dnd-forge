@@ -1,4 +1,6 @@
 import type { RollCard } from '../engine/game-log';
+import { useContextMenu } from './ContextMenuProvider';
+import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 
 interface GameLogCardProps {
   card: RollCard;
@@ -10,13 +12,16 @@ interface GameLogCardProps {
   whisper?: boolean;
   /** One row with no notes: the pinned "last roll" in the console bar. */
   compact?: boolean;
+  /** Optional callback to re-roll this card's formula. */
+  onReroll?: (label: string, expression: string) => void;
 }
 
 /**
  * One roll as a card: the d20 dice (a die thrown away on advantage / disadvantage is struck through),
  * the total, hit or miss, damage, and short notes. Crit and fumble get their own colour (CSS classes).
  */
-export function GameLogCard({ card, who, time, dmOnly, whisper, compact }: GameLogCardProps) {
+export function GameLogCard({ card, who, time, dmOnly, whisper, compact, onReroll }: GameLogCardProps) {
+  const contextMenu = useContextMenu();
   const cls = [
     'game-log-card',
     card.crit ? 'game-log-card--crit' : '',
@@ -28,8 +33,42 @@ export function GameLogCard({ card, who, time, dmOnly, whisper, compact }: GameL
     .filter(Boolean)
     .join(' ');
   const damageOnly = !card.d20 && card.damage && card.damage.length > 0 && !card.attack;
+  const formatSummary = () => {
+    const parts = [`${card.label}: ${card.total}`];
+    if (card.expression) parts.push(`(${card.expression})`);
+    if (card.breakdown) parts.push(card.breakdown);
+    if (card.notes && card.notes.length > 0) parts.push(card.notes.join(' · '));
+    return parts.join(' — ');
+  };
   return (
-    <div className={cls}>
+    <div
+      className={cls}
+      onContextMenu={(e) => {
+        const items: ContextMenuItem[] = [
+          { key: 'g-roll', group: card.label },
+          {
+            key: 'copy-summary',
+            label: 'Copy roll summary',
+            onSelect: () => copyToClipboard(formatSummary()),
+          },
+        ];
+        if (card.expression) {
+          items.push({
+            key: 'copy-expr',
+            label: `Copy formula (${card.expression})`,
+            onSelect: () => copyToClipboard(card.expression!),
+          });
+          if (onReroll) {
+            items.push({
+              key: 'reroll',
+              label: `Re-roll (${card.expression})`,
+              onSelect: () => onReroll(card.label, card.expression!),
+            });
+          }
+        }
+        contextMenu.openFromEvent(e, `${card.label} actions`, items);
+      }}
+    >
       <div className="game-log-card__head">
         <span className="game-log-card__label">{card.label}</span>
         {card.mode !== 'normal' && <span className="game-log-card__mode">{card.mode === 'advantage' ? 'ADV' : 'DIS'}</span>}

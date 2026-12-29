@@ -4,8 +4,10 @@ import {
   type AmbientPresetId,
   type SfxPresetId,
 } from '../../engine/soundboard';
+import { useContextMenu } from '../ContextMenuProvider';
 
 export function SoundboardTab() {
+  const contextMenu = useContextMenu();
   const [activeAmbient, setActiveAmbient] = useState<AmbientPresetId | null>(() =>
     tabletopSoundboard.getActiveLoop()
   );
@@ -54,6 +56,29 @@ export function SoundboardTab() {
               type="button"
               className={`pill ${activeAmbient === id ? 'active' : ''}`}
               onClick={() => setActiveAmbient(tabletopSoundboard.toggleAmbient(id))}
+              onContextMenu={(e) =>
+                contextMenu.openFromEvent(e, `${label} loop`, [
+                  { key: 'g-amb', group: label },
+                  {
+                    key: 'toggle',
+                    label: activeAmbient === id ? 'Stop loop' : 'Play loop',
+                    onSelect: () => setActiveAmbient(tabletopSoundboard.toggleAmbient(id)),
+                  },
+                  ...(activeAmbient
+                    ? [
+                        {
+                          key: 'stop-all',
+                          label: 'Stop ambient audio',
+                          danger: true,
+                          onSelect: () => {
+                            tabletopSoundboard.stopAmbient();
+                            setActiveAmbient(null);
+                          },
+                        },
+                      ]
+                    : []),
+                ])
+              }
             >
               {activeAmbient === id ? `Playing: ${label}` : label}
             </button>

@@ -1,3 +1,4 @@
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import { getQualitativeHealthLabel, sizeToGridCells } from '../../engine/dm-tools';
 import { effectiveSpeedFeet } from '../../engine/combat-maneuvers';
 import { evaluateSqueezing, isTokenInWater } from '../../engine/environment-rules';
@@ -24,6 +25,7 @@ interface BattlemapTokenLayerProps {
   selectedTokenId: string | null;
   hasGroupMove: boolean;
   onToggleTarget?: (combatantId: string) => void;
+  onTokenContextMenu?: (e: ReactMouseEvent<SVGGElement>, node: CombatantNode) => void;
   setHoveredTokenId: (next: string | null | ((prev: string | null) => string | null)) => void;
   setSelectedTokenId: (id: string | null) => void;
   setSelectedIds: (next: string[] | ((prev: string[]) => string[])) => void;
@@ -50,6 +52,7 @@ export function BattlemapTokenLayer({
   selectedTokenId,
   hasGroupMove,
   onToggleTarget,
+  onTokenContextMenu,
   setHoveredTokenId,
   setSelectedTokenId,
   setSelectedIds,
@@ -91,6 +94,10 @@ export function BattlemapTokenLayer({
             }}
             onMouseEnter={() => setHoveredTokenId(node.id)}
             onMouseLeave={() => setHoveredTokenId((prev) => (prev === node.id ? null : prev))}
+            onContextMenu={(e) => {
+              if (embedded || !onTokenContextMenu) return;
+              onTokenContextMenu(e, node);
+            }}
             onPointerDown={(e) => {
               if (embedded) return;
               if (mode === 'target') {

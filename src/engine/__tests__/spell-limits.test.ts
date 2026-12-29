@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { computeSpellLimits } from '../spell-limits';
 import { computeCharacterSheet, createBlankCharacter } from '../rules-math';
+import { isEntityActive } from '../rules-math-helpers';
+import { buildSheetModel, pickSpellsForCards } from '../print-model';
 import { ClassLevel } from '../../types/character';
 
 const mods = { str: 0, dex: 0, con: 0, int: 3, wis: 2, cha: 4 };
@@ -57,5 +59,45 @@ describe('spell limits on the resolved sheet', () => {
     const sc = computeCharacterSheet(pc).spellcasting;
     expect([sc.cantripCount, sc.maxCantrips, sc.knownCount, sc.maxKnown]).toEqual([2, 4, 3, 2]);
     expect(sc.maxPrepared).toBeNull();
+  });
+
+  it('excludes gear-granted spells (excludeFromSpellLimits) from prepared, known, and cantrip counts', () => {
+    const pc = createBlankCharacter('c2', 'Wiz');
+    pc.ruleset = '2014';
+    pc.classes = [cls('Wizard', 3)];
+    pc.items = [
+      { id: 'c1', name: 'Fire Bolt', source: 'SRD', ruleset: '2014', category: 'spell', spellLevel: 0, activities: [], entries: [] },
+      { id: 'c2', name: 'Light', source: 'Wand', ruleset: '2014', category: 'spell', spellLevel: 0, excludeFromSpellLimits: true, activities: [], entries: [] },
+      { id: 's1', name: 'Shield', source: 'SRD', ruleset: '2014', category: 'spell', spellLevel: 1, prepared: true, activities: [], entries: [] },
+      { id: 's2', name: 'Misty Step', source: 'Staff of Steps', ruleset: '2014', category: 'spell', spellLevel: 2, prepared: true, excludeFromSpellLimits: true, activities: [], entries: [] },
+      { id: 's3', name: 'Magic Missile', source: 'Subclass', ruleset: '2014', category: 'spell', spellLevel: 1, alwaysPrepared: true, activities: [], entries: [] },
+    ];
+    const sc = computeCharacterSheet(pc).spellcasting;
+    expect(sc.cantripCount).toBe(1);
+    expect(sc.knownCount).toBe(1);
+    expect(sc.preparedCount).toBe(1);
+  });
+
+  it('treats gear-exempt spells as active and printed even when prepared is false', () => {
+    const pc = createBlankCharacter('c3', 'Wiz');
+    pc.ruleset = '2014';
+    pc.classes = [cls('Wizard', 3)];
+    const gearSpell = {
+      id: 'g1',
+      name: 'Wand Shield',
+      source: 'Wand',
+      ruleset: '2014' as const,
+      category: 'spell' as const,
+      spellLevel: 1,
+      prepared: false,
+      excludeFromSpellLimits: true,
+      activities: [],
+      entries: [],
+    };
+    pc.items = [gearSpell];
+    expect(isEntityActive(gearSpell)).toBe(true);
+    expect(pickSpellsForCards(pc, false).map((s) => s.id)).toEqual(['g1']);
+    const model = buildSheetModel(pc, computeCharacterSheet(pc), { includeUnprepared: false });
+    expect(model.spellcasting?.levels[0]?.spells.map((s) => s.name)).toEqual(['Wand Shield']);
   });
 });

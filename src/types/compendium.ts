@@ -270,6 +270,8 @@ export interface CompendiumEntity {
   /** Sheet spells only: the player switched this spell's effect on (its `modifiers` / `acFormula` count while true). */
   effectActive?: boolean;
   alwaysPrepared?: boolean;
+  /** Sheet spells only: granted by a weapon, item, or other non-class source (does not count toward class prepared/known/cantrip limits). */
+  excludeFromSpellLimits?: boolean;
   /** Sheet spells only: id of the sheet feat that granted this spell (it leaves the sheet with the feat). */
   grantedBy?: string;
   /** Sheet spells only: the ability this spell is cast with, whatever the character's classes say (Magic Initiate). */

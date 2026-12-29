@@ -3,6 +3,8 @@ import { CONDITION_RULES, resolveConditionRollMode } from '../../engine/conditio
 import { WILD_SHAPE_BEAST_FORMS } from '../../engine/srd-packs';
 import type { ResolvedCharacterSheet, WildShapeForm } from '../../types/character';
 import { STANDARD_CONDITIONS } from '../../types/core';
+import { useContextMenu } from '../ContextMenuProvider';
+import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 
 export interface ConditionsBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -23,6 +25,7 @@ export function ConditionsBlock({
   onEnterWildShape,
   onRevertWildShape,
 }: ConditionsBlockProps) {
+  const contextMenu = useContextMenu();
   const [selectedCondition, setSelectedCondition] = useState<string>('');
   const [showDefenseEditor, setShowDefenseEditor] = useState(false);
   const [showWildShapePicker, setShowWildShapePicker] = useState(false);
@@ -32,7 +35,46 @@ export function ConditionsBlock({
 
   return (
     <>
-    <div className="vitals-cond-block">
+    <div
+      className="vitals-cond-block"
+      onContextMenu={(e) => {
+        const active = new Set(sheet.conditions.map((c) => c.toLowerCase()));
+        const items: ContextMenuItem[] = [
+          { key: 'g-cond', group: 'Conditions & Defenses' },
+          {
+            key: 'quick-conds',
+            label: 'Quick toggle',
+            pills: (['prone', 'grappled', 'poisoned', 'restrained', 'blinded', 'stunned'] as const).map((c) => ({
+              key: `qc-${c}`,
+              label: c[0]!.toUpperCase() + c.slice(1),
+              active: active.has(c),
+              onSelect: () => onToggleCondition(c),
+            })),
+          },
+          {
+            key: 'toggle-defenses',
+            label: showDefenseEditor ? 'Hide defenses editor' : 'Edit defenses…',
+            onSelect: () => setShowDefenseEditor((v) => !v),
+          },
+        ];
+        if (sheet.conditions.length > 0) {
+          items.push({
+            key: 'copy-conds',
+            label: 'Copy active conditions',
+            onSelect: () => copyToClipboard(sheet.conditions.join(', ')),
+          });
+          items.push({
+            key: 'clear-conds',
+            label: `Clear all (${sheet.conditions.length})`,
+            danger: true,
+            onSelect: () => {
+              for (const cond of [...sheet.conditions]) onToggleCondition(cond);
+            },
+          });
+        }
+        contextMenu.openFromEvent(e, 'Conditions actions', items);
+      }}
+    >
       <select
         aria-label="Condition to toggle"
         className="forge-input vitals-cond-select"

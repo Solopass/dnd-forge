@@ -9,7 +9,7 @@ import {
   spellOnClassList,
   subclassLevelFor,
 } from '../engine/classes';
-import { computeSpellLimits } from '../engine/spell-limits';
+import { computeSpellLimits, countsTowardSpellLimits } from '../engine/spell-limits';
 import { choiceOptionKey, choiceSlotsForLevel, ChoiceSlot, pickedCount } from '../engine/class-choices';
 import { InstalledPack } from '../types/pack';
 import { classFeaturesFor } from '../engine/level-up-features';
@@ -286,7 +286,7 @@ export function LevelUpModal({
 
   const spellCounts = useMemo(() => {
     const picked = new Set(selectedSpellIds);
-    const owned = character.items.filter((i) => i.category === 'spell' && !i.alwaysPrepared);
+    const owned = character.items.filter(countsTowardSpellLimits);
     const chosen = allPackEntities.filter((e) => e.category === 'spell' && picked.has(e.id));
     return {
       cantrips: owned.filter((i) => (i.spellLevel ?? 0) === 0).length + chosen.filter((e) => (e.spellLevel ?? 0) === 0).length,

@@ -1,5 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { getTickerFeeds, getTickerSpeed } from '../../engine/column-layout';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import {
+  PASSIVES_STRIP_LABELS,
+  PASSIVES_STRIP_MODES,
+  TICKER_FEED_IDS,
+  TICKER_FEED_LABELS,
+  TICKER_SPEED_LABELS,
+  TICKER_SPEEDS,
+  getPassivesBar,
+  getTickerFeeds,
+  getTickerSpeed,
+  setPassivesBar,
+  setTickerSpeed,
+  toggleTickerFeed,
+} from '../../engine/column-layout';
 import { concentrationOf } from '../../engine/combat-machine';
 import { exhaustionD20Penalty } from '../../engine/edition-rules';
 import { SKILL_ABILITY_MAP } from '../../engine/rules-math';
@@ -7,6 +20,8 @@ import { breakdownText } from '../../engine/stat-breakdown';
 import type { SkillKey } from '../../types/core';
 import type { TickerFeedId } from '../../types/column-layout';
 import { BreakdownTrigger } from '../sheet/StatBreakdown';
+import { useContextMenu } from '../ContextMenuProvider';
+import type { ContextMenuItem } from '../ContextMenu';
 import type { AppSectionProps } from './types';
 
 const ALL_SKILLS = Object.keys(SKILL_ABILITY_MAP) as SkillKey[];
@@ -114,12 +129,80 @@ export function ClassicPassivesTicker({
   ui,
   variant,
 }: AppSectionProps & { variant: 'ticker' | 'bar' }) {
+  const contextMenu = useContextMenu();
   const feedsKey = getTickerFeeds(ui.columns.config).join(',');
   const speed = getTickerSpeed(ui.columns.config);
+  const currentMode = getPassivesBar(ui.columns.config);
   const [paused, setPaused] = useState(false);
   const [repeatCount, setRepeatCount] = useState(1);
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
+
+  const openTickerMenu = (e: ReactMouseEvent<Element>) => {
+    const activeFeeds = new Set(getTickerFeeds(ui.columns.config));
+    const menuLabel = variant === 'ticker' ? 'Ticker settings' : 'Passives bar settings';
+    const items: ContextMenuItem[] = [
+      { key: 'g-ticker', group: menuLabel },
+    ];
+    if (variant === 'ticker') {
+      items.push({
+        key: 'pause',
+        label: paused ? 'Resume ticker' : 'Pause ticker',
+        onSelect: () => setPaused((p) => !p),
+      });
+      items.push({
+        key: 'feeds',
+        label: 'Show in ticker',
+        minActive: 1,
+        pills: TICKER_FEED_IDS.map((f) => ({
+          key: `feed-${f}`,
+          label: TICKER_FEED_LABELS[f],
+          active: activeFeeds.has(f),
+          onSelect: () => ui.columns.updateSaved((c) => toggleTickerFeed(c, f)),
+        })),
+      });
+      items.push({
+        key: 'speed',
+        label: 'Scroll speed',
+        closeOnSelect: true,
+        pills: TICKER_SPEEDS.map((s) => ({
+          key: `speed-${s}`,
+          label: TICKER_SPEED_LABELS[s],
+          active: speed === s,
+          onSelect: () => ui.columns.updateSaved((c) => setTickerSpeed(c, s)),
+        })),
+      });
+    }
+    items.push({
+      key: 'mode',
+      label: 'Style',
+      closeOnSelect: true,
+      pills: PASSIVES_STRIP_MODES.map((m) => ({
+        key: `mode-${m}`,
+        label: PASSIVES_STRIP_LABELS[m],
+        active: currentMode === m,
+        onSelect: () => ui.columns.updateSaved((c) => setPassivesBar(c, m)),
+      })),
+    });
+    if (ui.columns.canCustomize || ui.openSettings) {
+      items.push({ key: 'g-more', group: 'More' });
+      if (ui.columns.canCustomize) {
+        items.push({
+          key: 'customize',
+          label: 'Customize layout…',
+          onSelect: () => ui.columns.start(),
+        });
+      }
+      if (ui.openSettings) {
+        items.push({
+          key: 'settings-layout',
+          label: 'Interface layout settings…',
+          onSelect: () => ui.openSettings('layout'),
+        });
+      }
+    }
+    contextMenu.openFromEvent(e, menuLabel, items);
+  };
 
   const buildSegments = (isDuplicate: boolean): TickerSegment[] => {
     const feeds = feedsKey.split(',').filter(Boolean) as TickerFeedId[];
@@ -372,7 +455,12 @@ export function ClassicPassivesTicker({
 
   if (variant === 'bar') {
     return (
-      <div className="beyond-passives-bar" role="region" aria-label="Passives and proficient skills">
+      <div
+        className="beyond-passives-bar"
+        role="region"
+        aria-label="Passives and proficient skills"
+        onContextMenu={openTickerMenu}
+      >
         {renderPassiveChips(store, true)}
         <span className="beyond-passives-bar__sep" aria-hidden="true" />
         <div className="beyond-passives-bar__skills">{renderSkillPills(store)}</div>
@@ -397,6 +485,7 @@ export function ClassicPassivesTicker({
       className={`beyond-ticker beyond-ticker--${speed} ${paused ? 'beyond-ticker--paused' : ''}`}
       role="region"
       aria-label="Character ticker"
+      onContextMenu={openTickerMenu}
     >
       <div className="beyond-ticker__viewport" ref={viewportRef}>
         <div className="beyond-ticker__track">

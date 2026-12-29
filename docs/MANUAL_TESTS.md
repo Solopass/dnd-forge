@@ -1,10 +1,10 @@
-# Manual test checklist (v2.33)
+# Manual test checklist (v2.56)
 
 Things the automated tests cover but no one has clicked through yet. Tick them off as you go, and write what broke next to the item.
 
 ## Setup
 - **Two computers or two browsers:** for Live Table, use two laptops, or two *different* browsers on one PC (for example Chrome for the DM and Edge for the player). Two tabs in one browser share the same database, so recording and campaigns overwrite each other.
-- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.33** (reload twice if it still shows the old version: the PWA cache).
+- **Version:** the live site is <https://solopass.github.io/dnd-forge/>. Check that the top bar shows **v2.56** (reload twice if it still shows the old version: the PWA cache).
 - **Backup first:** Settings > Backups > **Back up now**.
 
 ## 1. Live Table (DM + 1–2 players)
@@ -72,6 +72,18 @@ Things the automated tests cover but no one has clicked through yet. Tick them o
 - [ ] **Push and check:** push the pack (it's private), and the pack's GitHub check passes.
 - [ ] **Install:** install it in the app (Packs > install from GitHub, with a token that can read private repos), and the entries show up in the compendium.
 - [ ] **Campaign pack:** link it as a campaign pack, and a connected player receives it.
+
+## 7. Recent additions (v2.34–v2.56)
+- [ ] **Weapon mastery & reactions (v2.34–v2.35):** attack with a weapon that has mastery, and verify reaction prompt banners fire and dismiss cleanly; confirm 2024 Bastion orders and group skill checks log cleanly.
+- [ ] **Icons & pictures (v2.50):** add a custom icon/image in Homebrew Builder or the inspector and verify it renders and persists across reload.
+- [ ] **Unified nav & VTT vitals (v2.51):** in Unified Command, check the top nav bar and collapsing/expanding VTT vitals.
+- [ ] **Beyond Classic ticker (v2.52, v2.56):** check scrolling feeds (including **HP** and **Inspiration**), speed control, and Customize modes.
+- [ ] **Theme Studio split & preview sandbox (v2.53, v2.56):** change semantic button colors and recolor overrides; verify the preview sandbox updates immediately and persists across reload.
+- [ ] **Turn reminders & dice tray (v2.56):** verify turn reminders appear at turn start and the dice tray overlay opens, rolls, and closes cleanly.
+- [ ] **VTT doors, secret doors & elevation (v2.56):** draw doors/windows/secret doors, check Player View masking (secret doors never leak), and verify elevation affects 3D distance.
+- [ ] **Encounter risk strip & Binder backlinks (v2.56):** open Encounter Builder to verify the risk strip and CR calculation (no NaN), and check `[[wiki]]` backlinks in the Campaign Binder.
+- [ ] **Session recap & Life Drain/Harm (v2.54, v2.56):** generate a replay recap via `buildRecap`, and verify `Clay Golem`/`Wight`/`Harm` max HP reduction caps healing and restores on Long Rest.
+- [ ] **D&D Beyond PDF importer (v2.56):** run a real exported DDB PDF through the importer and confirm custom content matches in `mine > SRD > free5e` order.
 
 ## Notes
 Write anything that broke or felt clunky here, one line each. That list becomes the next round of fixes.

@@ -114,7 +114,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             </button>
           </div>
           {onOpenGearDrawer && (
-            <button type="button" className="btn" onClick={onOpenGearDrawer}>
+            <button type="button" className="btn btn-info" onClick={onOpenGearDrawer}>
               Full Gear Drawer
             </button>
           )}
@@ -172,7 +172,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               <span>
                 {staleCount} item{staleCount === 1 ? '' : 's'} differ{staleCount === 1 ? 's' : ''} from the compendium entry.
               </span>
-              <button type="button" className="btn" onClick={() => refreshApi.refresh()}>
+              <button type="button" className="btn btn-warning" onClick={() => refreshApi.refresh()}>
                 Update all ({staleCount})
               </button>
             </div>

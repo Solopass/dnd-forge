@@ -218,7 +218,7 @@ export function SummonCombatDrawer({
           <div className="forge-row">
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm btn-success"
               onClick={() => void onCreateEncounter(`Encounter ${encounterList.length + 1}`)}
               title="Create new encounter"
             >
@@ -226,7 +226,7 @@ export function SummonCombatDrawer({
             </button>
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm btn-info"
               onClick={() => void onDuplicateEncounter()}
               title="Duplicate current encounter"
             >
@@ -276,22 +276,22 @@ export function SummonCombatDrawer({
                     Start combat
                   </button>
                 )}
-                <button type="button" className="btn btn-sm" onClick={onAddPartyToEncounter} title="Drop all saved PCs into encounter">
+                <button type="button" className="btn btn-sm btn-success" onClick={onAddPartyToEncounter} title="Drop all saved PCs into encounter">
                   + Party
                 </button>
-                <button type="button" className="btn btn-sm" onClick={onRollAllInitiative} title="Roll 1d20 + DEX again for every combatant (players included)">
+                <button type="button" className="btn btn-sm btn-dice" onClick={onRollAllInitiative} title="Roll 1d20 + DEX again for every combatant (players included)">
                   Reroll all
                 </button>
               </>
             )}
             {!hideBattlemapButton && (
-              <button type="button" className="btn btn-sm" onClick={onOpenBattlemap}>
+              <button type="button" className="btn btn-sm btn-teal" onClick={onOpenBattlemap}>
                 Battlemap
               </button>
             )}
             {!isPlayerRole && (
               <>
-                <button type="button" className="btn btn-sm" onClick={onResetEncounter} title="Clear monsters/summons and reset to Round 1">
+                <button type="button" className="btn btn-sm btn-warning" onClick={onResetEncounter} title="Clear monsters/summons and reset to Round 1">
                   Reset
                 </button>
                 {!encounter.initiativeRolled && (

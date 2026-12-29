@@ -92,12 +92,12 @@
 }
 .passive-tile__label { font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.06em; }
 .passive-tile__val { font-size: var(--fs-base); font-weight: 900; line-height: 1.1; color: var(--text-primary); }
-.passive-tile--perc { border-color: color-mix(in oklab, var(--accent-teal) 55%, var(--border-subtle)); background: linear-gradient(180deg, color-mix(in oklab, var(--accent-teal) 16%, var(--bg-elevated)) 0%, var(--bg-surface) 100%); }
-.passive-tile--perc .passive-tile__label { color: var(--accent-teal); }
-.passive-tile--inv { border-color: color-mix(in oklab, var(--accent-blue) 55%, var(--border-subtle)); background: linear-gradient(180deg, color-mix(in oklab, var(--accent-blue) 16%, var(--bg-elevated)) 0%, var(--bg-surface) 100%); }
-.passive-tile--inv .passive-tile__label { color: var(--accent-blue); }
-.passive-tile--ins { border-color: color-mix(in oklab, var(--accent-magenta) 55%, var(--border-subtle)); background: linear-gradient(180deg, color-mix(in oklab, var(--accent-magenta) 16%, var(--bg-elevated)) 0%, var(--bg-surface) 100%); }
-.passive-tile--ins .passive-tile__label { color: var(--accent-magenta); }
+.passive-tile--perc { border-color: color-mix(in oklab, var(--passive-perc, var(--accent-teal)) 55%, var(--border-subtle)); background: linear-gradient(180deg, color-mix(in oklab, var(--passive-perc, var(--accent-teal)) 16%, var(--bg-elevated)) 0%, var(--bg-surface) 100%); }
+.passive-tile--perc .passive-tile__label { color: var(--passive-perc, var(--accent-teal)); }
+.passive-tile--inv { border-color: color-mix(in oklab, var(--passive-inv, var(--accent-blue)) 55%, var(--border-subtle)); background: linear-gradient(180deg, color-mix(in oklab, var(--passive-inv, var(--accent-blue)) 16%, var(--bg-elevated)) 0%, var(--bg-surface) 100%); }
+.passive-tile--inv .passive-tile__label { color: var(--passive-inv, var(--accent-blue)); }
+.passive-tile--ins { border-color: color-mix(in oklab, var(--passive-ins, var(--accent-magenta)) 55%, var(--border-subtle)); background: linear-gradient(180deg, color-mix(in oklab, var(--passive-ins, var(--accent-magenta)) 16%, var(--bg-elevated)) 0%, var(--bg-surface) 100%); }
+.passive-tile--ins .passive-tile__label { color: var(--passive-ins, var(--accent-magenta)); }
 
 /* Beyond Classic news-ticker bar (modeled on sol-control-hud) & static bar / compact modes */
 .beyond-ticker {
@@ -614,6 +614,58 @@ button.bd-pin {
 .theme-field-label { margin-bottom: 4px; }
 .theme-name-input { flex: 1; min-width: 180px; }
 .theme-preview-box { padding: 10px; }
+.theme-preview-strip {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.theme-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.theme-override-group {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+.theme-override-group > summary {
+  cursor: pointer;
+  padding: 8px 12px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--bg-card-header);
+  color: var(--text-primary);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.theme-override-group > summary::-webkit-details-marker { display: none; }
+.theme-override-group-body { padding: 10px 12px; }
+.theme-color-row-controls { display: inline-flex; align-items: center; gap: 5px; }
+.theme-hex-input { width: 78px; padding: 2px 6px; font-size: var(--fs-xs); font-family: var(--font-mono); }
+.theme-reset-btn { padding: 1px 6px; font-size: var(--fs-2xs); min-block-size: 22px; }
+.theme-ai-mood-btn.active {
+  background: var(--pill-active-bg);
+  border-color: var(--pill-active-border);
+  color: var(--text-primary);
+}
+.theme-ai-warning { color: var(--accent-amber); font-size: var(--fs-sm); }
+.theme-ai-error { color: var(--accent-red); font-size: var(--fs-sm); }
+.theme-filter-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.topbar-themes-label { font-size: var(--fs-sm); }
+@media (max-width: 1180px) {
+  .topbar-themes-label { display: none; }
+}
 
 /* Encounter Builder static layout classes */
 .enc-thresholds-bar { padding: 10px; flex-wrap: wrap; gap: 8px; }

@@ -882,9 +882,10 @@
 }
 
 .pill.active {
-  background: rgba(88, 166, 255, 0.16);
-  border-color: var(--accent-blue);
+  background: var(--pill-active-bg);
+  border-color: var(--pill-active-border);
   color: var(--text-primary);
+  font-weight: 600;
 }
 
 .btn {
@@ -901,7 +902,8 @@
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--bg-hover);
+  background: var(--btn-hover-bg, var(--bg-hover));
+  border-color: color-mix(in oklab, var(--border-accent) 45%, var(--border-subtle));
 }
 
 .btn:disabled {
@@ -929,7 +931,7 @@
 .btn-primary {
   background: var(--btn-primary-bg);
   border-color: var(--btn-primary-border);
-  color: var(--on-accent-brand);
+  color: var(--btn-primary-text, var(--on-accent-brand));
   font-weight: 600;
 }
 
@@ -950,14 +952,100 @@
   background: var(--accent-brand);
 }
 
+/* Theme-reactive semantic tinted buttons */
+.btn-info {
+  background: color-mix(in oklab, var(--btn-info-accent) 14%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--btn-info-accent) 52%, var(--border-subtle));
+  color: var(--text-primary);
+}
+.btn-info:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-info-accent) 26%, var(--bg-elevated));
+  border-color: var(--btn-info-accent);
+}
+
+.btn-success {
+  background: color-mix(in oklab, var(--btn-success-accent) 14%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--btn-success-accent) 52%, var(--border-subtle));
+  color: var(--text-primary);
+}
+.btn-success:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-success-accent) 26%, var(--bg-elevated));
+  border-color: var(--btn-success-accent);
+}
+
+.btn-warning {
+  background: color-mix(in oklab, var(--btn-warning-accent) 14%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--btn-warning-accent) 52%, var(--border-subtle));
+  color: var(--text-primary);
+}
+.btn-warning:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-warning-accent) 26%, var(--bg-elevated));
+  border-color: var(--btn-warning-accent);
+}
+
 .btn-danger {
-  background: var(--accent-red-soft);
-  border-color: var(--accent-red);
+  background: color-mix(in oklab, var(--btn-danger-accent) 14%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--btn-danger-accent) 60%, var(--border-subtle));
+  color: var(--text-primary);
+}
+.btn-danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-danger-accent) 26%, var(--bg-elevated));
+  border-color: var(--btn-danger-accent);
+}
+
+.btn-purple {
+  background: color-mix(in oklab, var(--btn-purple-accent) 14%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--btn-purple-accent) 52%, var(--border-subtle));
+  color: var(--text-primary);
+}
+.btn-purple:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-purple-accent) 26%, var(--bg-elevated));
+  border-color: var(--btn-purple-accent);
+}
+
+.btn-teal {
+  background: color-mix(in oklab, var(--btn-teal-accent) 14%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--btn-teal-accent) 52%, var(--border-subtle));
+  color: var(--text-primary);
+}
+.btn-teal:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-teal-accent) 26%, var(--bg-elevated));
+  border-color: var(--btn-teal-accent);
+}
+
+.btn-gold {
+  background: color-mix(in oklab, var(--btn-gold-accent) 14%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--btn-gold-accent) 52%, var(--border-subtle));
+  color: var(--text-primary);
+}
+.btn-gold:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-gold-accent) 26%, var(--bg-elevated));
+  border-color: var(--btn-gold-accent);
+}
+
+.btn-dice {
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--btn-dice-accent) 18%, var(--bg-elevated)) 0%,
+    color-mix(in oklab, var(--accent-purple) 10%, var(--bg-elevated)) 100%
+  );
+  border-color: color-mix(in oklab, var(--btn-dice-accent) 52%, var(--border-subtle));
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.btn-dice:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--btn-dice-accent) 28%, var(--bg-elevated));
+  border-color: var(--btn-dice-accent);
+}
+
+.btn-subtle-tinted {
+  background: color-mix(in oklab, var(--accent-brand) 8%, var(--bg-elevated));
+  border-color: color-mix(in oklab, var(--accent-brand) 28%, var(--border-subtle));
 }
 
 .inline-tag-btn {
-  background: rgba(88, 166, 255, 0.14);
-  border: 1px solid rgba(88, 166, 255, 0.45);
+  background: color-mix(in oklab, var(--accent-blue) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent-blue) 45%, transparent);
   color: var(--accent-blue);
   border-radius: 3px;
   padding: 0 5px;
@@ -968,11 +1056,11 @@
 }
 
 .inline-tag-btn:hover {
-  background: rgba(88, 166, 255, 0.28);
+  background: color-mix(in oklab, var(--accent-blue) 28%, transparent);
 }
 
 .status-console-shell {
-  background: var(--bg-surface);
+  background: var(--console-bg, var(--bg-surface));
   border-top: 1px solid var(--border-subtle);
   display: grid;
   grid-template-rows: auto auto 1fr;

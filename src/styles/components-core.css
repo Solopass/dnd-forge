@@ -386,12 +386,12 @@
   border-color: var(--ab-accent, var(--accent-brand));
   box-shadow: 0 4px 12px color-mix(in oklab, var(--ab-accent, var(--accent-brand)) 28%, transparent);
 }
-.beyond-ability-strip .ability-tile[data-ability="str"] { --ab-accent: var(--accent-red); }
-.beyond-ability-strip .ability-tile[data-ability="dex"] { --ab-accent: var(--accent-green); }
-.beyond-ability-strip .ability-tile[data-ability="con"] { --ab-accent: var(--accent-amber); }
-.beyond-ability-strip .ability-tile[data-ability="int"] { --ab-accent: var(--accent-blue); }
-.beyond-ability-strip .ability-tile[data-ability="wis"] { --ab-accent: var(--accent-teal); }
-.beyond-ability-strip .ability-tile[data-ability="cha"] { --ab-accent: var(--accent-magenta); }
+.beyond-ability-strip .ability-tile[data-ability="str"] { --ab-accent: var(--ab-str, var(--accent-red)); }
+.beyond-ability-strip .ability-tile[data-ability="dex"] { --ab-accent: var(--ab-dex, var(--accent-green)); }
+.beyond-ability-strip .ability-tile[data-ability="con"] { --ab-accent: var(--ab-con, var(--accent-amber)); }
+.beyond-ability-strip .ability-tile[data-ability="int"] { --ab-accent: var(--ab-int, var(--accent-blue)); }
+.beyond-ability-strip .ability-tile[data-ability="wis"] { --ab-accent: var(--ab-wis, var(--accent-teal)); }
+.beyond-ability-strip .ability-tile[data-ability="cha"] { --ab-accent: var(--ab-cha, var(--accent-magenta)); }
 .beyond-ability-strip .ability-tile {
   min-width: 0;
   overflow: hidden;
@@ -472,63 +472,63 @@
 
 /* Color-coded combat vitals: instant glanceable semantics */
 .beyond-stat--ac {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--accent-gold) 22%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--accent-gold) 8%, var(--bg-surface)) 100%);
-  border-color: color-mix(in oklab, var(--accent-gold) 65%, var(--border-subtle));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vital-ac, var(--accent-gold)) 22%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--vital-ac, var(--accent-gold)) 8%, var(--bg-surface)) 100%);
+  border-color: color-mix(in oklab, var(--vital-ac, var(--accent-gold)) 65%, var(--border-subtle));
 }
-.beyond-stat--ac .stat-tile-label { color: var(--accent-gold); font-weight: 800; }
+.beyond-stat--ac .stat-tile-label { color: var(--vital-ac, var(--accent-gold)); font-weight: 800; }
 .beyond-stat--init {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--accent-blue) 22%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--accent-blue) 8%, var(--bg-surface)) 100%);
-  border-color: color-mix(in oklab, var(--accent-blue) 60%, var(--border-subtle));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vital-init, var(--accent-blue)) 22%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--vital-init, var(--accent-blue)) 8%, var(--bg-surface)) 100%);
+  border-color: color-mix(in oklab, var(--vital-init, var(--accent-blue)) 60%, var(--border-subtle));
 }
-.beyond-stat--init .stat-tile-label { color: var(--accent-blue); font-weight: 800; }
+.beyond-stat--init .stat-tile-label { color: var(--vital-init, var(--accent-blue)); font-weight: 800; }
 .beyond-stat--speed {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--accent-green) 20%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--accent-green) 7%, var(--bg-surface)) 100%);
-  border-color: color-mix(in oklab, var(--accent-green) 55%, var(--border-subtle));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vital-speed, var(--accent-green)) 20%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--vital-speed, var(--accent-green)) 7%, var(--bg-surface)) 100%);
+  border-color: color-mix(in oklab, var(--vital-speed, var(--accent-green)) 55%, var(--border-subtle));
 }
-.beyond-stat--speed .stat-tile-label { color: var(--accent-green); font-weight: 800; }
+.beyond-stat--speed .stat-tile-label { color: var(--vital-speed, var(--accent-green)); font-weight: 800; }
 .beyond-stat--spell {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--accent-purple) 22%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--accent-purple) 8%, var(--bg-surface)) 100%);
-  border-color: color-mix(in oklab, var(--accent-purple) 60%, var(--border-subtle));
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vital-spell, var(--accent-purple)) 22%, var(--bg-elevated)) 0%, color-mix(in oklab, var(--vital-spell, var(--accent-purple)) 8%, var(--bg-surface)) 100%);
+  border-color: color-mix(in oklab, var(--vital-spell, var(--accent-purple)) 60%, var(--border-subtle));
 }
-.beyond-stat--spell .stat-tile-label { color: var(--accent-purple); font-weight: 800; }
+.beyond-stat--spell .stat-tile-label { color: var(--vital-spell, var(--accent-purple)); font-weight: 800; }
 .beyond-stat-label-row { display: inline-flex; align-items: center; gap: 3px; }
 
 /* Semantic color-coded Action Economy sections — guides the eye instantly in combat */
 section.card[data-economy="action"] {
-  border-left: 3px solid var(--accent-blue);
+  border-left: 3px solid var(--econ-action, var(--accent-blue));
 }
 section.card[data-economy="action"] > .card-header {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--accent-blue) 18%, transparent) 0%, transparent 75%);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--econ-action, var(--accent-blue)) 18%, transparent) 0%, transparent 75%);
 }
 section.card[data-economy="action"] > .card-header .forge-section-label {
-  color: var(--accent-blue);
+  color: var(--econ-action, var(--accent-blue));
 }
 section.card[data-economy="bonus_action"] {
-  border-left: 3px solid var(--accent-amber);
+  border-left: 3px solid var(--econ-bonus, var(--accent-amber));
 }
 section.card[data-economy="bonus_action"] > .card-header {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--accent-amber) 18%, transparent) 0%, transparent 75%);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--econ-bonus, var(--accent-amber)) 18%, transparent) 0%, transparent 75%);
 }
 section.card[data-economy="bonus_action"] > .card-header .forge-section-label {
-  color: var(--accent-amber);
+  color: var(--econ-bonus, var(--accent-amber));
 }
 section.card[data-economy="reaction"] {
-  border-left: 3px solid var(--accent-red);
+  border-left: 3px solid var(--econ-reaction, var(--accent-red));
 }
 section.card[data-economy="reaction"] > .card-header {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--accent-red) 18%, transparent) 0%, transparent 75%);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--econ-reaction, var(--accent-red)) 18%, transparent) 0%, transparent 75%);
 }
 section.card[data-economy="reaction"] > .card-header .forge-section-label {
-  color: var(--accent-red);
+  color: var(--econ-reaction, var(--accent-red));
 }
 section.card[data-economy="free"] {
-  border-left: 3px solid var(--accent-teal);
+  border-left: 3px solid var(--econ-free, var(--accent-teal));
 }
 section.card[data-economy="free"] > .card-header {
-  background: linear-gradient(90deg, color-mix(in oklab, var(--accent-teal) 16%, transparent) 0%, transparent 75%);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--econ-free, var(--accent-teal)) 16%, transparent) 0%, transparent 75%);
 }
 section.card[data-economy="free"] > .card-header .forge-section-label {
-  color: var(--accent-teal);
+  color: var(--econ-free, var(--accent-teal));
 }
 
 /* Banner strips (base .topbar and .beyond-tab.active live in layout-base.css) */

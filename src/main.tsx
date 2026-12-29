@@ -5,6 +5,7 @@ import './styles/layout.css';
 import './styles/components.css';
 import './styles/utilities.css';
 import { App } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { PlayerDisplayApp } from './components/PlayerDisplayApp';
 import { applyUiSize, readUiSize } from './lib/ui-size';
 
@@ -15,12 +16,12 @@ const isPlayerDisplay =
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {isPlayerDisplay ? <PlayerDisplayApp /> : <App />}
+    <ErrorBoundary>{isPlayerDisplay ? <PlayerDisplayApp /> : <App />}</ErrorBoundary>
   </React.StrictMode>
 );
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js', { scope: './' });
+    void navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
   });
 }

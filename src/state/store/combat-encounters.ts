@@ -40,9 +40,21 @@ export function useEncounterCrud(core: StoreCore) {
     });
     core.setRagingSheets({});
     clearConcChecks();
+    core.clearPendingSentinelPrompt();
+    core.clearPendingOaPrompt();
+    core.clearPendingReactionPrompt();
     appendLog('Reset encounter to Round 1 (kept PCs).', 'info');
     pushUndoToast('Encounter reset to Round 1 (monsters and effects cleared).');
-  }, [persistEncounter, core.setRagingSheets, clearConcChecks, appendLog, pushUndoToast]);
+  }, [
+    persistEncounter,
+    core.setRagingSheets,
+    clearConcChecks,
+    core.clearPendingSentinelPrompt,
+    core.clearPendingOaPrompt,
+    core.clearPendingReactionPrompt,
+    appendLog,
+    pushUndoToast,
+  ]);
 
   const switchEncounter = useCallback(
     (encounterId: string) => {
@@ -50,10 +62,21 @@ export function useEncounterCrud(core: StoreCore) {
       if (found) {
         setEncounter(found);
         clearConcChecks();
+        core.clearPendingSentinelPrompt();
+        core.clearPendingOaPrompt();
+        core.clearPendingReactionPrompt();
         appendLog(`Switched encounter to "${found.name}".`, 'info');
       }
     },
-    [encounterList, setEncounter, clearConcChecks, appendLog]
+    [
+      encounterList,
+      setEncounter,
+      clearConcChecks,
+      core.clearPendingSentinelPrompt,
+      core.clearPendingOaPrompt,
+      core.clearPendingReactionPrompt,
+      appendLog,
+    ]
   );
 
   const createEncounter = useCallback(

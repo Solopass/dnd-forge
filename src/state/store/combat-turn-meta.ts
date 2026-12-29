@@ -58,6 +58,11 @@ export function useCombatTurnMeta(
             legendaryActions: extraMeta?.legendaryActionsMax
               ? { current: extraMeta.legendaryActionsMax, max: extraMeta.legendaryActionsMax }
               : undefined,
+            legendaryResistances: (() => {
+              const m = notes ? /Legendary Resistance\s*\((\d+)\s*\/\s*Day/i.exec(notes) : null;
+              const n = m?.[1] ? Math.max(1, Math.min(10, Number.parseInt(m[1], 10))) : 0;
+              return n > 0 ? { current: n, max: n } : undefined;
+            })(),
             rechargeStates: extraMeta?.rechargeAbility
               ? [{ ...extraMeta.rechargeAbility, available: true }]
               : undefined,
@@ -180,6 +185,61 @@ export function useCombatTurnMeta(
     [persistEncounter]
   );
 
+  const adjustLegendaryResistances = useCallback(
+    (combatantId: string, delta: number) => {
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) => {
+          if (c.id !== combatantId) return c;
+          const base = c.legendaryResistances ?? { current: 3, max: 3 };
+          return {
+            ...c,
+            legendaryResistances: {
+              ...base,
+              current: Math.max(0, Math.min(base.max, base.current + delta)),
+            },
+          };
+        }),
+      }));
+    },
+    [persistEncounter]
+  );
+
+  const useLegendaryResistance = useCallback(
+    (combatantId: string, saveLabel?: string): boolean => {
+      const target = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === combatantId);
+      if (!target?.legendaryResistances || target.legendaryResistances.current <= 0) return false;
+      const nextCount = target.legendaryResistances.current - 1;
+      const maxCount = target.legendaryResistances.max;
+      persistEncounter((prev) => ({
+        ...prev,
+        combatants: prev.combatants.map((c) =>
+          c.id === combatantId && c.legendaryResistances
+            ? { ...c, legendaryResistances: { ...c.legendaryResistances, current: Math.max(0, c.legendaryResistances.current - 1) } }
+            : c
+        ),
+      }));
+      const detail = saveLabel ? ` on ${saveLabel}` : '';
+      appendLog(
+        `${target.name} used Legendary Resistance${detail} — chooses to SUCCEED (${nextCount}/${maxCount} left).`,
+        'warn',
+        { visibility: rollVisibility(target) }
+      );
+      return true;
+    },
+    [core.encounterRef, encounter.combatants, persistEncounter, appendLog, rollVisibility]
+  );
+
+  const setEncounterLairAction = useCallback(
+    (lairAction: { enabled: boolean; name: string; description?: string } | undefined) => {
+      persistEncounter((prev) => ({
+        ...prev,
+        lairAction,
+      }));
+    },
+    [persistEncounter]
+  );
+
   const toggleOrRollRecharge = useCallback(
     (combatantId: string, abilityName: string, forceSpend = false) => {
       const target = (core.encounterRef.current ?? encounter).combatants.find((c) => c.id === combatantId);
@@ -258,6 +318,9 @@ export function useCombatTurnMeta(
   return {
     addMonsterToEncounter,
     spawnMonsterFromCompendium,
+    adjustLegendaryResistances,
+    useLegendaryResistance,
+    setEncounterLairAction,
     moveCombatantOrder,
     toggleCombatantHidden,
     setCombatantSize,

@@ -30,6 +30,8 @@ interface SummonDrawerProps {
   onToggleCombatantHidden: (id: string) => void;
   onSetCombatantSize: (id: string, size: CreatureSize) => void;
   onAdjustLegendary: (id: string, delta: number) => void;
+  onAdjustLegendaryResistances?: (id: string, delta: number) => void;
+  onUseLegendaryResistance?: (id: string) => boolean;
   onToggleOrRollRecharge: (id: string, abilityName: string) => void;
   onAddTimedEffect: (name: string, rounds: number) => void;
   onAdjustCombatantHp: (id: string, delta: number) => void;
@@ -94,6 +96,8 @@ export function SummonCombatDrawer({
   onToggleCombatantHidden,
   onSetCombatantSize,
   onAdjustLegendary,
+  onAdjustLegendaryResistances,
+  onUseLegendaryResistance,
   onToggleOrRollRecharge,
   onAddTimedEffect,
   onAdjustCombatantHp,
@@ -522,6 +526,8 @@ export function SummonCombatDrawer({
             onToggleCombatantHidden={onToggleCombatantHidden}
             onSetCombatantSize={onSetCombatantSize}
             onAdjustLegendary={onAdjustLegendary}
+            onAdjustLegendaryResistances={onAdjustLegendaryResistances}
+            onUseLegendaryResistance={onUseLegendaryResistance}
             onToggleOrRollRecharge={onToggleOrRollRecharge}
             onAdjustCombatantHp={onAdjustCombatantHp}
             onSetCombatantInitiative={onSetCombatantInitiative}

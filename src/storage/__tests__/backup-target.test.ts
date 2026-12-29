@@ -98,6 +98,29 @@ describe('backup folder helpers', () => {
       spy.mockRestore();
     }
   });
+
+  it('aborts the writable stream when write fails mid-backup', async () => {
+    const abort = vi.fn(async () => {});
+    const close = vi.fn(async () => {});
+    const handle: BackupDirHandle = {
+      kind: 'directory',
+      name: 'backups',
+      getFileHandle: async () => ({
+        createWritable: async () => ({
+          write: async () => {
+            throw new Error('Disk full');
+          },
+          close,
+          abort,
+        }),
+      }),
+      removeEntry: async () => {},
+      entries: async function* () {},
+    };
+    await expect(writeBackupToFolder(handle, 'sidereroll-2026-01-02.json', '{}')).rejects.toThrow('Disk full');
+    expect(abort).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+  });
 });
 
 describe('backup metadata', () => {

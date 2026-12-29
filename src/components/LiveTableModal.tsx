@@ -10,6 +10,13 @@ import {
 } from '../engine/live-sync';
 import { buildLiveLink, extractLiveCode } from '../engine/live-signal';
 import { describeLiveFailure } from '../engine/live-transport';
+import {
+  fetchSignalFromRelay,
+  publishSignalToRelay,
+  readRelayUrl,
+  sanitizeRoomCode,
+  saveRelayUrl,
+} from '../engine/signaling-relay';
 import { peerStatusText } from './liveTableText';
 import { RawCharacterState } from '../types/character';
 import { ModalDialog } from './ModalDialog';
@@ -161,6 +168,9 @@ export function LiveTableModal({
   const [turnUser, setTurnUser] = useState(turn?.username ?? '');
   const [turnSecret, setTurnSecret] = useState('');
   const [turnNote, setTurnNote] = useState('');
+  const [relayUrl, setRelayUrl] = useState(readRelayUrl);
+  const [relayRoom, setRelayRoom] = useState(() => generateRoomCode());
+  const [relayNote, setRelayNote] = useState('');
   const [shareCodeInput, setShareCodeInput] = useState('');
   const [copiedNotice, setCopiedNotice] = useState('');
   const [reqKind, setReqKind] = useState<'check' | 'save'>('save');
@@ -715,6 +725,99 @@ export function LiveTableModal({
               </div>
             </div>
           </div>
+        )}
+
+        {tab === 'webrtc' && (
+          <details className="card forge-stack">
+            <summary>Optional Room-Code Signaling Relay</summary>
+            <div className="forge-stack">
+              <div className="forge-muted text-sm">
+                Keep zero-server copy-paste by default, or enter a self-hosted HTTP signaling relay URL to exchange WebRTC offers/replies with a short room code.
+              </div>
+              <div className="forge-row wrap gap-2">
+                <input
+                  type="url"
+                  aria-label="Signaling relay URL"
+                  className="forge-input flex-1"
+                  value={relayUrl}
+                  onChange={(e) => setRelayUrl(e.target.value)}
+                  placeholder="https://signal.example.com"
+                />
+                <input
+                  type="text"
+                  aria-label="Relay room code"
+                  className="forge-input tabular"
+                  value={relayRoom}
+                  onChange={(e) => setRelayRoom(sanitizeRoomCode(e.target.value))}
+                  placeholder="SIDE-A7K2"
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    const err = saveRelayUrl(relayUrl);
+                    setRelayNote(err ?? (relayUrl.trim() ? 'Relay URL saved.' : 'Relay URL cleared.'));
+                  }}
+                >
+                  Save Relay
+                </button>
+              </div>
+              <div className="forge-row wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={!relayUrl.trim()}
+                  onClick={async () => {
+                    try {
+                      const inv = await onCreateWebRtcInvite();
+                      rememberLast('host');
+                      await publishSignalToRelay(relayUrl, relayRoom, 'invite', inv.inviteCode);
+                      setRelayNote(`Published invite to room ${relayRoom}. Share the room code with your player.`);
+                    } catch (err) {
+                      setRelayNote(`Relay error: ${err instanceof Error ? err.message : String(err)}`);
+                    }
+                  }}
+                >
+                  Host via Room Code
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!relayUrl.trim()}
+                  onClick={async () => {
+                    try {
+                      const invite = await fetchSignalFromRelay(relayUrl, relayRoom, 'invite');
+                      const res = await onAcceptWebRtcInvite(invite);
+                      rememberLast('player');
+                      await publishSignalToRelay(relayUrl, relayRoom, 'reply', res.replyCode);
+                      setRelayNote(`Joined room ${relayRoom} and posted reply. Host can now click Complete.`);
+                    } catch (err) {
+                      setRelayNote(`Relay error: ${err instanceof Error ? err.message : String(err)}`);
+                    }
+                  }}
+                >
+                  Join via Room Code
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!relayUrl.trim()}
+                  onClick={async () => {
+                    try {
+                      const reply = await fetchSignalFromRelay(relayUrl, relayRoom, 'reply');
+                      await linkReply(reply);
+                      setRelayNote(`Fetched reply from room ${relayRoom} and linked player.`);
+                    } catch (err) {
+                      setRelayNote(`Relay error: ${err instanceof Error ? err.message : String(err)}`);
+                    }
+                  }}
+                >
+                  Host: Complete from Room
+                </button>
+              </div>
+              {relayNote && <div className="forge-muted text-sm" role="status">{relayNote}</div>}
+            </div>
+          </details>
         )}
 
         {tab === 'webrtc' && onSaveTurn && (

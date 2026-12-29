@@ -22,6 +22,7 @@ import { TableToolsPanel } from '../TableToolsPanel';
 import { SummonCombatDrawer } from '../SummonCombatDrawer';
 import { TurnStrip } from '../TurnStrip';
 import { turnStripModel } from '../../engine/turn-strip';
+import { summarizeEncounter } from '../../engine/encounter-summary';
 import { ConcentrationChip } from '../ConcentrationChip';
 import { concentrationOf } from '../../engine/combat-machine';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
@@ -311,6 +312,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       onToggleCombatantHidden={store.toggleCombatantHidden}
       onSetCombatantSize={store.setCombatantSize}
       onAdjustLegendary={store.adjustLegendaryActions}
+      onAdjustLegendaryResistances={store.adjustLegendaryResistances}
+      onUseLegendaryResistance={store.useLegendaryResistance}
       onToggleOrRollRecharge={store.toggleOrRollRecharge}
       onAddTimedEffect={store.addTimedCombatEffect}
       onTriggerCombatantActivity={store.triggerCombatantActivity}
@@ -417,6 +420,13 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       })}
       onEndMyTurn={store.endMyTurn}
       onNextTurn={store.stepCombatTurn}
+      onShowSummary={() => {
+        const s = summarizeEncounter(
+          store.encounter,
+          store.consoleLines.map((l) => ({ message: l.text, timestamp: l.timestamp })),
+        );
+        store.appendLog(`Encounter Recap — ${s.summaryText}`, 'info');
+      }}
     />
   );
 
@@ -534,6 +544,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     characterList: store.characterList,
     activeCharacterName: store.rawChar.name,
     activeCharacterGp: store.rawChar.currency?.gp ?? 0,
+    activeCharacterItems: store.rawChar.items,
     encounter: store.encounter,
     onCreateCampaign: store.createCampaign,
     onDeleteCampaign: store.deleteCampaign,
@@ -545,6 +556,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onAddPartyLoot: store.addPartyLoot,
     onDistributeGold: store.distributeGoldToParty,
     onBuyShopItem: store.buyShopItemForActiveCharacter,
+    onSellInventoryItem: store.sellInventoryItemForActiveCharacter,
+    onUpdateBastion: store.updateCampaignBastion,
     onAwardXp: store.awardPartyXp,
     onMilestoneLevelUp: store.triggerPartyMilestoneLevelUp,
     onRollExpression: store.rollInlineExpression,

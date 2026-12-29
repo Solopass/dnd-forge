@@ -59,6 +59,24 @@ export interface DowntimeProject {
   notes?: string;
 }
 
+export interface BastionFacility {
+  id: string;
+  name: string;
+  kind: 'basic' | 'special';
+  size: 'cramped' | 'roomy' | 'vast';
+  order?: 'craft' | 'empower' | 'harvest' | 'maintain' | 'recruit' | 'research' | 'trade';
+  notes?: string;
+}
+
+export interface BastionState {
+  name: string;
+  ownerName: string;
+  level: number;
+  defenders: number;
+  bastionPoints: number;
+  facilities: BastionFacility[];
+}
+
 export interface ExternalRepoConfig {
   owner: string;
   repo: string;
@@ -89,6 +107,8 @@ export interface CampaignRecord {
   worldMapImageDataUrl?: string;
   worldMapPins?: WorldMapPin[];
   downtimeProjects?: DowntimeProject[];
+  /** 2024 Bastion stronghold state (facilities, defenders, bastion points). */
+  bastion?: BastionState;
   /** Packs linked to this campaign; the Live Table syncs the enabled, pinned ones to players. */
   packs: CampaignPack[];
   /** Older single-repo link (campaign-pack.json). Still read for old backups: it is migrated into `packs` on load. */

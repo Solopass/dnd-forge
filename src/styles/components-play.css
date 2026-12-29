@@ -248,6 +248,29 @@
 .bd-row--override .bd-value {
   font-weight: 700;
 }
+
+/* Mobile & touch play polish: comfortable tap targets and smooth battlemap pinch-zoom */
+.battlemap-scroll {
+  touch-action: pan-x pan-y;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .turn-strip {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .turn-strip .btn,
+  .battlemap__toolbar .btn,
+  .battlemap__toolbar .pill {
+    min-height: 40px;
+    padding: 6px 12px;
+  }
+  .battlemap__toolbar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+}
 .bd-detail,
 .bd-source,
 .bd-ignored,

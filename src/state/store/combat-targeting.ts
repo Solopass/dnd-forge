@@ -10,7 +10,9 @@ import {
   isTokenInWater,
 } from '../../engine/environment-rules';
 import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
-import { matchCombatEventReactions } from '../../engine/reactions';
+import { canCombatantTakeReaction, matchCombatEventReactions } from '../../engine/reactions';
+import { computePushDestination, findCleaveCandidates } from '../../engine/weapon-mastery';
+import { notifyReactionSeatNotice } from './reaction-notify';
 import { CombatEncounterState } from '../../types/combat';
 import {
   checkLineOfSightAndCover,
@@ -36,6 +38,8 @@ import type { CombatSheetSync } from './combat-sync';
 import type { useCharacterActions } from './character';
 
 type AdjustHpFn = ReturnType<typeof useCharacterActions>['adjustHp'];
+
+const ELEMENTAL_DAMAGE_RE = /^(acid|cold|fire|lightning|thunder)$/;
 
 /**
  * Targeted attack, Multiattack, saving throw, and auto-hit (e.g. Magic Missile) resolution.
@@ -203,6 +207,8 @@ export function useCombatTargeting(
         const shot = beside && placed && isRangedAttack(activity, measureGridDistanceFeet(attackerNode, t, gridFeet)) ? [`enemy within 5 ft (${beside.name})`] : [];
         const dodgeDis = isDodgeActive(t, state) ? ['Dodging'] : [];
         const helpAdv = t.helped ? ['Help'] : [];
+        const vexAdv = attackerNode && t.vexedBy?.attackerId === attackerNode.id ? ['Vex'] : [];
+        const sapDis = attackerNode?.sapped ? ['Sap'] : [];
         const attackerSqueezingDis = attackerNode && evaluateSqueezing(attackerNode).attackDisadvantage ? ['Squeezing'] : [];
         const targetSqueezingAdv = evaluateSqueezing({ conditions: state }).attackersHaveAdvantage ? ['Squeezing'] : [];
         const uwDis = targetUnderwaterDisReasons.get(t.id) ?? [];
@@ -216,8 +222,8 @@ export function useCombatTargeting(
           ? (opts?.extraAttackBonusExpr ? `${opts.extraAttackBonusExpr}+2` : '+2')
           : (opts?.extraAttackBonusExpr ?? '');
         const extra: ModeCauses = {
-          advantage: [...onTarget.advantage, ...helpAdv, ...flankAdv, ...targetSqueezingAdv],
-          disadvantage: [...onTarget.disadvantage, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis, ...attackerSqueezingDis, ...uwDis],
+          advantage: [...onTarget.advantage, ...helpAdv, ...vexAdv, ...flankAdv, ...targetSqueezingAdv],
+          disadvantage: [...onTarget.disadvantage, ...sapDis, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis, ...attackerSqueezingDis, ...uwDis],
         };
         // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
         const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
@@ -294,10 +300,79 @@ export function useCombatTargeting(
         }
       }
 
+      const vexTargets = new Set<string>();
+      const sapTargets = new Set<string>();
+      const slowTargets = new Set<string>();
+      const pushMoves = new Map<string, { x: number; y: number }>();
+      let markCleaveUsed = false;
+      let markNickUsed = false;
+      const mapCols = curEnc.map?.cols ?? 20;
+      const mapRows = curEnc.map?.rows ?? 12;
+      const terrainCells = curEnc.map?.terrainCells ?? [];
+      for (const o of outcomes) {
+        if (!o.hit || !weaponMastery) continue;
+        const tNode = inRangeTargets.find((t) => t.id === o.targetId);
+        if (!tNode) continue;
+        if (weaponMastery === 'Vex' && attackerNode) {
+          vexTargets.add(o.targetId);
+        } else if (weaponMastery === 'Sap') {
+          sapTargets.add(o.targetId);
+        } else if (weaponMastery === 'Slow' && o.appliedDamage > 0) {
+          slowTargets.add(o.targetId);
+        } else if (weaponMastery === 'Push' && attackerNode) {
+          const dest = computePushDestination(attackerNode, tNode, 2, mapCols, mapRows, terrainCells, curEnc.combatants);
+          if (dest) {
+            pushMoves.set(o.targetId, { x: dest.x, y: dest.y });
+            appendLog(
+              `Push: ${o.targetName} pushed ${dest.cellsMoved * gridFeet} ft to (${dest.x + 1}, ${dest.y + 1}).`,
+              'info',
+              { visibility: vis }
+            );
+          }
+        } else if (weaponMastery === 'Cleave' && attackerNode && !attackerNode.cleaveUsedThisTurn && !markCleaveUsed) {
+          const candidates = findCleaveCandidates(attackerNode, tNode, curEnc.combatants, gridFeet, maxRangeFeet);
+          if (candidates.length > 0) {
+            markCleaveUsed = true;
+            const names = candidates.map((c) => c.name).join(', ');
+            appendLog(
+              `Cleave: ${attackerName} may make a free weapon attack against an adjacent foe (${names}) without adding ability mod to damage.`,
+              'info',
+              { visibility: vis }
+            );
+          }
+        } else if (weaponMastery === 'Nick' && attackerNode && !attackerNode.nickUsedThisTurn && !markNickUsed) {
+          markNickUsed = true;
+          appendLog(
+            `Nick: ${attackerName}'s extra Light weapon attack is part of the Attack action (Bonus Action remains free).`,
+            'info',
+            { visibility: vis }
+          );
+        }
+      }
+
       const helpedTargetIds = new Set(inRangeTargets.filter((t) => t.helped).map((t) => t.id));
+      const consumedVexTargetIds = new Set(
+        inRangeTargets
+          .filter((t) => attackerNode && t.vexedBy?.attackerId === attackerNode.id && !vexTargets.has(t.id))
+          .map((t) => t.id)
+      );
+      const clearAttackerSapId = attackerNode?.sapped ? attackerNode.id : undefined;
       const revealAttackerId = attackerNode?.hidden ? attackerNode.id : undefined;
       let nextEnc = curEnc;
-      if (hpUpdates.size > 0 || proneTargets.size > 0 || helpedTargetIds.size > 0 || revealAttackerId) {
+      const hasCombatantMutation =
+        hpUpdates.size > 0 ||
+        proneTargets.size > 0 ||
+        helpedTargetIds.size > 0 ||
+        revealAttackerId !== undefined ||
+        vexTargets.size > 0 ||
+        consumedVexTargetIds.size > 0 ||
+        sapTargets.size > 0 ||
+        clearAttackerSapId !== undefined ||
+        slowTargets.size > 0 ||
+        pushMoves.size > 0 ||
+        markCleaveUsed ||
+        markNickUsed;
+      if (hasCombatantMutation) {
         const applyHpAndProne = (prev: CombatEncounterState): CombatEncounterState => ({
           ...prev,
           combatants: prev.combatants.map((c) => {
@@ -305,13 +380,42 @@ export function useCombatTargeting(
             const addProne = proneTargets.has(c.id) && !c.conditions.includes('Prone');
             const clearHelp = helpedTargetIds.has(c.id) && Boolean(c.helped);
             const reveal = revealAttackerId === c.id && Boolean(c.hidden);
-            if (hpUpd === undefined && !addProne && !clearHelp && !reveal) return c;
+            const applyVex = vexTargets.has(c.id) && attackerNode ? { attackerId: attackerNode.id, expiresRound: prev.round + 1 } : undefined;
+            const clearVex = consumedVexTargetIds.has(c.id) && Boolean(c.vexedBy);
+            const applySap = sapTargets.has(c.id);
+            const clearSap = clearAttackerSapId === c.id && Boolean(c.sapped);
+            const applySlow = slowTargets.has(c.id);
+            const pushDest = pushMoves.get(c.id);
+            const setCleave = markCleaveUsed && attackerNode?.id === c.id;
+            const setNick = markNickUsed && attackerNode?.id === c.id;
+            if (
+              hpUpd === undefined &&
+              !addProne &&
+              !clearHelp &&
+              !reveal &&
+              !applyVex &&
+              !clearVex &&
+              !applySap &&
+              !clearSap &&
+              !applySlow &&
+              !pushDest &&
+              !setCleave &&
+              !setNick
+            ) {
+              return c;
+            }
             return {
               ...c,
               hp: hpUpd !== undefined ? { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } : c.hp,
               conditions: addProne ? [...c.conditions, 'Prone'] : c.conditions,
               ...(clearHelp ? { helped: false } : {}),
               ...(reveal ? { hidden: false } : {}),
+              ...(applyVex ? { vexedBy: applyVex } : clearVex ? { vexedBy: undefined } : {}),
+              ...(applySap ? { sapped: true } : clearSap ? { sapped: undefined } : {}),
+              ...(applySlow ? { slowPenaltyFeet: Math.max(c.slowPenaltyFeet ?? 0, 10) } : {}),
+              ...(pushDest ? { x: pushDest.x, y: pushDest.y } : {}),
+              ...(setCleave ? { cleaveUsedThisTurn: true } : {}),
+              ...(setNick ? { nickUsedThisTurn: true } : {}),
             };
           }),
         });
@@ -319,20 +423,32 @@ export function useCombatTargeting(
         persistEncounter(applyHpAndProne);
       }
 
+      const dmgType = activity.damageType?.toLowerCase() ?? '';
+      const isElementalHit = ELEMENTAL_DAMAGE_RE.test(dmgType);
       for (const o of outcomes) {
         if (!o.hit) continue;
         const targetNode = nextEnc.combatants.find((c) => c.id === o.targetId);
-        if (!targetNode || targetNode.turnEconomyUsed?.reaction) continue;
+        if (!targetNode || !canCombatantTakeReaction(targetNode)) continue;
         const targetSheet = sheetOf(targetNode);
         if (!targetSheet) continue;
-        const reactionPrompts = matchCombatEventReactions(targetSheet, 'attack_hit');
+        const hitPrompts = matchCombatEventReactions(targetSheet, 'attack_hit');
+        const elemPrompts = isElementalHit && o.appliedDamage > 0 ? matchCombatEventReactions(targetSheet, 'elemental_damage') : [];
+        const dmgPrompts = o.appliedDamage > 0 ? matchCombatEventReactions(targetSheet, 'damage_taken') : [];
+        const seenIds = new Set<string>();
+        const reactionPrompts = [...hitPrompts, ...elemPrompts, ...dmgPrompts].filter((p) => {
+          if (seenIds.has(p.activity.id)) return false;
+          seenIds.add(p.activity.id);
+          return true;
+        });
         if (reactionPrompts.length > 0) {
+          const event = hitPrompts.length > 0 ? 'attack_hit' : elemPrompts.length > 0 ? 'elemental_damage' : 'damage_taken';
           core.setPendingReactionPrompt({
             combatantId: targetNode.id,
             combatantName: targetNode.name,
-            event: 'attack_hit',
+            event,
             prompts: reactionPrompts,
           });
+          notifyReactionSeatNotice(core.liveSessionRef.current, targetNode.id, event, reactionPrompts);
           break;
         }
       }
@@ -608,6 +724,58 @@ export function useCombatTargeting(
         }
       }
 
+      let promptedSaveReaction = false;
+      if (ELEMENTAL_DAMAGE_RE.test(activity.damageType?.toLowerCase() ?? '')) {
+        for (const o of outcomes) {
+          if (o.appliedDamage <= 0 || o.nextHp <= 0) continue;
+          const targetNode = targets.find((t) => t.id === o.targetId);
+          if (!targetNode || !canCombatantTakeReaction(targetNode)) continue;
+          const targetSheet = sheetOf(targetNode);
+          if (!targetSheet) continue;
+          const elemPrompts = matchCombatEventReactions(targetSheet, 'elemental_damage');
+          if (elemPrompts.length > 0) {
+            promptedSaveReaction = true;
+            core.setPendingReactionPrompt({
+              combatantId: targetNode.id,
+              combatantName: targetNode.name,
+              event: 'elemental_damage',
+              prompts: elemPrompts,
+            });
+            notifyReactionSeatNotice(core.liveSessionRef.current, targetNode.id, 'elemental_damage', elemPrompts);
+            break;
+          }
+        }
+      }
+
+      if (!promptedSaveReaction) {
+        for (const o of outcomes) {
+          if (o.nextHp <= 0) continue;
+          const targetNode = targets.find((t) => t.id === o.targetId);
+          if (!targetNode || !canCombatantTakeReaction(targetNode)) continue;
+          const targetSheet = sheetOf(targetNode);
+          if (!targetSheet) continue;
+          const failPrompts = !o.passed ? matchCombatEventReactions(targetSheet, 'failed_check_or_save') : [];
+          const dmgPrompts = o.appliedDamage > 0 ? matchCombatEventReactions(targetSheet, 'damage_taken') : [];
+          const seenIds = new Set<string>();
+          const savePrompts = [...failPrompts, ...dmgPrompts].filter((p) => {
+            if (seenIds.has(p.activity.id)) return false;
+            seenIds.add(p.activity.id);
+            return true;
+          });
+          if (savePrompts.length > 0) {
+            const event = failPrompts.length > 0 ? 'failed_check_or_save' : 'damage_taken';
+            core.setPendingReactionPrompt({
+              combatantId: targetNode.id,
+              combatantName: targetNode.name,
+              event,
+              prompts: savePrompts,
+            });
+            notifyReactionSeatNotice(core.liveSessionRef.current, targetNode.id, event, savePrompts);
+            break;
+          }
+        }
+      }
+
       const inflicts = inflictsOf(activity);
       const failed = outcomes.filter((o) => !o.passed && (o.nextHp > 0 || targets.find((t) => t.id === o.targetId)?.kind === 'pc'));
       if (inflicts && failed.length > 0) {
@@ -623,7 +791,7 @@ export function useCombatTargeting(
         );
       }
     },
-    [encounter, core.encounterRef, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, inflictOn, speciesOf, applyMaxHpDrain]
+    [encounter, core.encounterRef, core.setPendingReactionPrompt, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, sheetOf, defensesOf, conditionsOf, exhaustionNote, inflictOn, speciesOf, applyMaxHpDrain]
   );
 
   /** Magic Missile and the like: no attack roll, no save, no effect left behind. */

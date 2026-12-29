@@ -22,6 +22,8 @@ interface StatusConsoleProps {
   onToggleDmRolls: () => void;
   canLoadOlder: boolean;
   onLoadOlder: () => Promise<void>;
+  canSpendInspiration?: boolean;
+  onSpendInspirationReroll?: (label: string, modifier: number, originalTotal?: number) => void;
 }
 
 const QUICK_DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'] as const;
@@ -43,6 +45,8 @@ export function StatusConsole({
   onToggleDmRolls,
   canLoadOlder,
   onLoadOlder,
+  canSpendInspiration = false,
+  onSpendInspirationReroll,
 }: StatusConsoleProps) {
   const [diceInput, setDiceInput] = useState('');
   const [chatInput, setChatInput] = useState('');
@@ -137,6 +141,25 @@ export function StatusConsole({
           <div className="status-console-pin" data-last-roll={pinned.id} role="group" aria-label="Last roll">
             <span className="forge-label combat-drawer__label">LAST ROLL</span>
             <GameLogCard card={pinned.card} time={pinned.timestamp} dmOnly={pinned.visibility === 'dm_hidden'} compact />
+            {canSpendInspiration &&
+              onSpendInspirationReroll &&
+              !pinned.remote &&
+              pinned.card.d20 &&
+              pinned.card.d20.kept.length > 0 &&
+              !pinned.card.label.includes('Heroic Inspiration Reroll') && (
+              <button
+                type="button"
+                className="btn"
+                title="Spend Heroic Inspiration to reroll this d20"
+                onClick={() => {
+                  const kept = pinned.card!.d20!.kept[0] ?? 0;
+                  const mod = pinned.card!.total - kept;
+                  onSpendInspirationReroll(pinned.card!.label, mod, pinned.card!.total);
+                }}
+              >
+                ★ Reroll
+              </button>
+            )}
             <button type="button" className="btn status-console-pin__close" aria-label="Hide last roll" onClick={() => setHiddenPinId(pinned.id)}>
               ×
             </button>

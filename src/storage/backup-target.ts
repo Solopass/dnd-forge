@@ -16,7 +16,13 @@ export interface BackupDirHandle {
   getFileHandle(
     name: string,
     options?: { create?: boolean }
-  ): Promise<{ createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }> }>;
+  ): Promise<{
+    createWritable(): Promise<{
+      write(data: string): Promise<void>;
+      close(): Promise<void>;
+      abort?(): Promise<void>;
+    }>;
+  }>;
   removeEntry(name: string): Promise<void>;
   entries(): AsyncIterable<[string, { kind: string }]>;
 }
@@ -133,8 +139,13 @@ export async function requestFolderPermission(handle: BackupDirHandle): Promise<
 export async function writeBackupToFolder(handle: BackupDirHandle, name: string, json: string): Promise<void> {
   const file = await handle.getFileHandle(name, { create: true });
   const writable = await file.createWritable();
-  await writable.write(json);
-  await writable.close();
+  try {
+    await writable.write(json);
+    await writable.close();
+  } catch (err) {
+    await writable.abort?.().catch(() => {});
+    throw err;
+  }
 }
 
 /** Deletes daily backups older than `keepDays` from the folder. Never touches other files. Returns the removed names. */

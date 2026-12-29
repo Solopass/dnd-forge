@@ -3,7 +3,7 @@ import { sizeToGridCells } from '../engine/dm-tools';
 import { computeVisionField, darkvisionOf, visionOptionsOf } from '../engine/vtt-vision';
 import { clampGroupMove, membersInBox } from '../engine/group-move';
 import type { EquipmentLight } from '../engine/light-sources';
-import { computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, type AoeShape } from '../engine/vtt-aoe';
+import { computeRangeAndCover, aimAngleDeg, getCombatantsInAoe, measureHexDistanceFeet, type AoeShape } from '../engine/vtt-aoe';
 import { collectPathOaTriggers, detectOpportunityAttacks } from '../engine/opportunity-attack';
 import { effectiveSpeedFeet, type ManeuverKind } from '../engine/combat-maneuvers';
 import type { ResolvedActivity } from '../types/character';
@@ -78,7 +78,7 @@ interface BattlemapModalProps {
   onUpdateMapSettings: (patch: Partial<NonNullable<CombatEncounterState['map']>>) => void;
   scenes?: BattlemapScene[];
   onSaveScene?: (name: string) => void;
-  onLoadScene?: (sceneId: string) => void;
+  onLoadScene?: (sceneId: string, options?: { carryParty?: boolean }) => void;
   onDeleteScene?: (sceneId: string) => void;
   onAddSketchStroke?: (stroke: MapSketchStroke) => void;
   onClearSketches?: () => void;
@@ -227,6 +227,7 @@ export function BattlemapModal({
   const [mode, setMode] = useState<MapMode>('move');
   const [zoom, setZoom] = useState(() => manualZoom ?? 1);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const pinchRef = useRef<{ dist: number; startZoom: number } | null>(null);
   const changeZoom = (next: (z: number) => number) => {
     setZoom((z) => {
       const value = next(z);
@@ -290,6 +291,8 @@ export function BattlemapModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, embedded, cols, rows]);
   const gridFeet = encounter.map?.gridFeet ?? 5;
+  const gridType = encounter.map?.gridType ?? 'square';
+  const ambientPresetId = encounter.map?.ambientPresetId;
 
   useEffect(() => {
     if (!isOpen || embedded || !selectedTokenId || mode !== 'move') return;
@@ -780,7 +783,9 @@ export function BattlemapModal({
 
   const measureFeet =
     measureStart && measureEnd
-      ? Math.max(Math.abs(measureEnd.x - measureStart.x), Math.abs(measureEnd.y - measureStart.y)) * gridFeet
+      ? gridType === 'hex'
+        ? measureHexDistanceFeet(measureStart, measureEnd, gridFeet)
+        : Math.max(Math.abs(measureEnd.x - measureStart.x), Math.abs(measureEnd.y - measureStart.y)) * gridFeet
       : 0;
 
   const visibleCombatants = encounter.combatants.filter((c, idx) => {
@@ -855,7 +860,36 @@ export function BattlemapModal({
       : null;
 
   const svgGrid = (
-    <div ref={scrollRef} className={embedded ? 'battlemap-scroll battlemap-scroll--embedded' : 'battlemap-scroll'}>
+    <div
+      ref={scrollRef}
+      className={embedded ? 'battlemap-scroll battlemap-scroll--embedded' : 'battlemap-scroll'}
+      onTouchStart={(e) => {
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        if (e.touches.length === 2 && t0 && t1) {
+          const dx = t0.clientX - t1.clientX;
+          const dy = t0.clientY - t1.clientY;
+          pinchRef.current = { dist: Math.hypot(dx, dy) || 1, startZoom: zoom };
+        }
+      }}
+      onTouchMove={(e) => {
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        if (e.touches.length === 2 && t0 && t1 && pinchRef.current) {
+          const dx = t0.clientX - t1.clientX;
+          const dy = t0.clientY - t1.clientY;
+          const ratio = Math.hypot(dx, dy) / pinchRef.current.dist;
+          const next = Math.max(0.4, Math.min(2.4, Math.round(pinchRef.current.startZoom * ratio * 20) / 20));
+          changeZoom(() => next);
+        }
+      }}
+      onTouchEnd={() => {
+        pinchRef.current = null;
+      }}
+      onTouchCancel={() => {
+        pinchRef.current = null;
+      }}
+    >
       <svg
         ref={svgRef}
         role="img"
@@ -913,7 +947,7 @@ export function BattlemapModal({
           />
         )}
 
-        <BattlemapTerrainAndGrid terrainCells={terrainCells} cols={cols} rows={rows} gridOpacity={gridOpacity} />
+        <BattlemapTerrainAndGrid terrainCells={terrainCells} cols={cols} rows={rows} gridOpacity={gridOpacity} gridType={gridType} />
 
         <BattlemapAoeLayers
           templates={templates}
@@ -1232,6 +1266,8 @@ export function BattlemapModal({
           scenes={scenes}
           cols={cols}
           rows={rows}
+          gridType={gridType}
+          ambientPresetId={ambientPresetId}
           gridOpacity={gridOpacity}
           imageScale={imageScale}
           imageOffsetX={imageOffsetX}

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { redactEncounterForPlayers } from '../../engine/live-redact';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
@@ -87,6 +87,19 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   const announcedClaimRef = useRef<{ session: string; tokenId: string } | null>(null);
   /** Player: the conditions of the own token as the DM last sent them (or as last told to the DM). */
   const knownConditionsRef = useRef<string[] | undefined>(undefined);
+  const remoteApplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  useEffect(
+    () => () => {
+      if (remoteApplyTimerRef.current !== null) {
+        clearTimeout(remoteApplyTimerRef.current);
+        remoteApplyTimerRef.current = null;
+      }
+      for (const timer of pingTimersRef.current) clearTimeout(timer);
+      pingTimersRef.current.clear();
+    },
+    []
+  );
   const {
     onRemoteMessageRef,
     onLiveEventRef,
@@ -231,7 +244,9 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       }
       appendLog(`[LIVE] Encounter synced from DM (${fromName}).`, 'info');
     } finally {
-      setTimeout(() => {
+      if (remoteApplyTimerRef.current !== null) clearTimeout(remoteApplyTimerRef.current);
+      remoteApplyTimerRef.current = setTimeout(() => {
+        remoteApplyTimerRef.current = null;
         isApplyingRemoteRef.current = false;
       }, 40);
     }
@@ -423,7 +438,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
 
     if (msg.type === 'ping') {
       const ping: MapPingEvent = {
-        id: `ping-${msg.timestamp}`,
+        id: `ping-${msg.timestamp}-${msg.senderId}-${Math.random().toString(36).slice(2, 5)}`,
         x: msg.x,
         y: msg.y,
         color: msg.color,
@@ -431,9 +446,11 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         timestamp: msg.timestamp,
       };
       setActivePings((prev) => [...prev.filter((p) => Date.now() - p.timestamp < 3200), ping]);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        pingTimersRef.current.delete(timer);
         setActivePings((prev) => prev.filter((p) => p.id !== ping.id));
       }, 3300);
+      pingTimersRef.current.add(timer);
       return;
     }
 

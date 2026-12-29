@@ -9,6 +9,8 @@ interface BattlemapCalibratePanelProps {
   scenes: BattlemapScene[];
   cols: number;
   rows: number;
+  gridType?: 'square' | 'hex';
+  ambientPresetId?: 'tavern' | 'rain' | 'dungeon' | 'battle';
   gridOpacity: number;
   imageScale: number;
   imageOffsetX: number;
@@ -17,13 +19,15 @@ interface BattlemapCalibratePanelProps {
   onUpdateMapSettings: (patch: {
     cols?: number;
     rows?: number;
+    gridType?: 'square' | 'hex';
+    ambientPresetId?: 'tavern' | 'rain' | 'dungeon' | 'battle' | undefined;
     gridOpacity?: number;
     imageScale?: number;
     imageOffsetX?: number;
     imageOffsetY?: number;
   }) => void;
   onSaveScene?: (name: string) => void;
-  onLoadScene?: (sceneId: string) => void;
+  onLoadScene?: (sceneId: string, options?: { carryParty?: boolean }) => void;
   onDeleteScene?: (sceneId: string) => void;
 }
 
@@ -33,6 +37,8 @@ export function BattlemapCalibratePanel({
   scenes,
   cols,
   rows,
+  gridType = 'square',
+  ambientPresetId,
   gridOpacity,
   imageScale,
   imageOffsetX,
@@ -127,6 +133,15 @@ export function BattlemapCalibratePanel({
                   </button>
                   <button
                     type="button"
+                    className="btn btn-primary"
+                    disabled={!selectedSceneId}
+                    title="Load scene and carry party HP, conditions, and lights over"
+                    onClick={() => selectedSceneId && onLoadScene?.(selectedSceneId, { carryParty: true })}
+                  >
+                    Carry Party
+                  </button>
+                  <button
+                    type="button"
                     className="btn btn-danger"
                     disabled={!selectedSceneId}
                     onClick={() => {
@@ -171,6 +186,37 @@ export function BattlemapCalibratePanel({
               onUpdateMapSettings({ rows: Math.max(6, Math.min(30, Number.parseInt(e.target.value, 10) || 12)) })
             }
           />
+        </label>
+        <label className="forge-row">
+          <span className="muted-label">Grid</span>
+          <select
+            aria-label="Battlemap grid type"
+            className="select"
+            value={gridType}
+            onChange={(e) => onUpdateMapSettings({ gridType: e.target.value as 'square' | 'hex' })}
+          >
+            <option value="square">Square</option>
+            <option value="hex">Hex</option>
+          </select>
+        </label>
+        <label className="forge-row">
+          <span className="muted-label">Ambience</span>
+          <select
+            aria-label="Scene linked ambience"
+            className="select"
+            value={ambientPresetId ?? ''}
+            onChange={(e) =>
+              onUpdateMapSettings({
+                ambientPresetId: (e.target.value || undefined) as 'tavern' | 'rain' | 'dungeon' | 'battle' | undefined,
+              })
+            }
+          >
+            <option value="">None</option>
+            <option value="tavern">Tavern</option>
+            <option value="rain">Rain</option>
+            <option value="dungeon">Dungeon</option>
+            <option value="battle">Battle</option>
+          </select>
         </label>
         <label className="forge-row">
           <span className="muted-label">Grid Opacity</span>

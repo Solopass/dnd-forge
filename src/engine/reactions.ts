@@ -26,6 +26,8 @@ const KNOWN_REACTION_RULES: ReadonlyArray<{ pattern: RegExp; trigger: ReactionTr
   { pattern: /\bsilvery barbs\b/i, trigger: 'failed_check_or_save', hint: 'Force a reroll and grant advantage to an ally.' },
   { pattern: /\bdeflect (?:missiles|attacks)\b/i, trigger: 'hit_by_attack', hint: 'Reduce incoming attack damage as a reaction.' },
   { pattern: /\buncanny dodge\b/i, trigger: 'takes_damage', hint: 'Halve damage from one attack you can see.' },
+  { pattern: /\bindomitable\b/i, trigger: 'failed_check_or_save', hint: 'Reroll a failed saving throw (must use the new roll).' },
+  { pattern: /\bflash of genius\b/i, trigger: 'failed_check_or_save', hint: 'Add your INT modifier to an ally\'s ability check or saving throw.' },
 ];
 
 export function classifyReactionTrigger(name: string, description = ''): { trigger: ReactionTrigger; hint: string } {
@@ -70,6 +72,20 @@ const EVENT_TO_TRIGGERS: Record<CombatReactionEvent, readonly ReactionTrigger[]>
   falling: ['falling'],
   failed_check_or_save: ['failed_check_or_save'],
 };
+
+const REACTION_BLOCKING_CONDITIONS = /^(incapacitated|paralyzed|petrified|stunned|unconscious)$/i;
+
+/** True when a combatant is alive, not incapacitated, and still has its reaction available. */
+export function canCombatantTakeReaction(combatant: {
+  hp: { current: number };
+  conditions: readonly string[];
+  turnEconomyUsed?: { reaction?: boolean };
+}): boolean {
+  if (combatant.turnEconomyUsed?.reaction) return false;
+  if (combatant.hp.current <= 0) return false;
+  if (combatant.conditions.some((c) => REACTION_BLOCKING_CONDITIONS.test(c))) return false;
+  return true;
+}
 
 /** Evaluates which reactions on a sheet can respond to a live combat event (omits generic custom reactions). */
 export function matchCombatEventReactions(

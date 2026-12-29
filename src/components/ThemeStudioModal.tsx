@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   autoFixContrastHex,
   BUILTIN_THEMES,
@@ -87,17 +87,19 @@ export function ThemeStudioModal({
   const contrastRatio = computeContrastRatio(draft.tokens.textPrimary, draft.tokens.bgSurface);
   const contrastLevel = contrastRatio >= 7 ? 'AAA' : contrastRatio >= 4.5 ? 'AA' : 'LOW';
 
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(noticeTimerRef.current), []);
+
   const updateDraft = (updater: (prev: ThemeDefinition) => ThemeDefinition) => {
-    setDraft((prev) => {
-      const next = updater(prev);
-      onApplyTheme(next);
-      return next;
-    });
+    const next = updater(draft);
+    setDraft(next);
+    onApplyTheme(next);
   };
 
   const flashNotice = (msg: string) => {
     setNotice(msg);
-    setTimeout(() => setNotice(''), 2600);
+    clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(''), 2600);
   };
 
   const buildCurrentBundle = (): DndForgeSetupBundle => ({

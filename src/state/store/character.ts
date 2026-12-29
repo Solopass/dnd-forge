@@ -367,6 +367,30 @@ export function useCharacterActions(core: StoreCore) {
     );
   }, [rawChar.inspiration, rawChar.name, persistCharacter, appendLog]);
 
+  const spendInspirationReroll = useCallback(
+    (label: string, modifier: number, originalTotal?: number): number | null => {
+      const cur = core.rawCharRef.current;
+      if (!cur.inspiration) return null;
+      const safeMod = Number.isFinite(modifier) ? Math.trunc(modifier) : 0;
+      const sign = safeMod >= 0 ? '+' : '';
+      const expr = safeMod === 0 ? '1d20' : `1d20${sign}${safeMod}`;
+      const res = evaluateDiceExpression(expr, 'normal');
+      persistCharacter((prev) => ({ ...prev, inspiration: false }));
+      const wasText = originalTotal !== undefined ? ` (was ${originalTotal})` : '';
+      const rerollLabel = `${label} (Heroic Inspiration Reroll)`;
+      appendLog(
+        `${cur.name} spent Heroic Inspiration to reroll ${label}${wasText}: ${res.total} [${res.terms.map((t) => t.kept.join(',')).join('+')}]`,
+        res.isCrit ? 'crit' : res.isFumble ? 'warn' : 'roll',
+        {
+          kind: 'roll',
+          card: rollCardFromResult(rerollLabel, res, [`Heroic Inspiration spent${wasText}`]),
+        }
+      );
+      return res.total;
+    },
+    [core.rawCharRef, persistCharacter, appendLog]
+  );
+
   const toggleDefense = useCallback(
     (kind: 'resistances' | 'immunities' | 'vulnerabilities', damageType: string) => {
       const clean = damageType.trim().toLowerCase();
@@ -630,6 +654,7 @@ export function useCharacterActions(core: StoreCore) {
     updateDeathSaves,
     rollDeathSave,
     toggleInspiration,
+    spendInspirationReroll,
     toggleDefense,
     applySubclassGrants,
     adjustResourcePool,

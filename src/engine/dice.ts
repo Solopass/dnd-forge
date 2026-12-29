@@ -149,8 +149,13 @@ export function evaluateDiceExpression(
     if (sidesRaw !== undefined) {
       const sign = diceCountRaw?.startsWith('-') ? -1 : 1;
       const absCountStr = diceCountRaw?.replace(/^[+-]/, '') ?? '';
-      const count = absCountStr === '' ? 1 : Number.parseInt(absCountStr, 10);
-      const sides = Number.parseInt(sidesRaw, 10);
+      const rawCount = absCountStr === '' ? 1 : Number.parseInt(absCountStr, 10);
+      const rawSides = Number.parseInt(sidesRaw, 10);
+      if (!Number.isFinite(rawCount) || !Number.isFinite(rawSides) || rawCount < 1 || rawSides < 1) {
+        continue;
+      }
+      const count = Math.min(rawCount, 200);
+      const sides = Math.min(rawSides, 1000);
 
       if (count === 1 && sides === 20 && !keepType && mode !== 'normal') {
         const r1 = rollDie(20, rng);

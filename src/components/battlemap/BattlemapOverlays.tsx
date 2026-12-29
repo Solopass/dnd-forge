@@ -14,7 +14,8 @@ export const BattlemapTerrainAndGrid: React.FC<{
   cols: number;
   rows: number;
   gridOpacity: number;
-}> = ({ terrainCells, cols, rows, gridOpacity }) => (
+  gridType?: 'square' | 'hex';
+}> = ({ terrainCells, cols, rows, gridOpacity, gridType = 'square' }) => (
   <>
     {/* Terrain markers */}
     {terrainCells.map((cell) => {
@@ -88,31 +89,64 @@ export const BattlemapTerrainAndGrid: React.FC<{
       );
     })}
 
-    {/* Grid lines */}
-    {Array.from({ length: cols + 1 }).map((_, i) => (
-      <line
-        key={`v-${i}`}
-        x1={i * CELL_PX}
-        y1={0}
-        x2={i * CELL_PX}
-        y2={rows * CELL_PX}
-        stroke="var(--text-secondary-dark)"
-        strokeOpacity={gridOpacity}
-        strokeWidth={1}
-      />
-    ))}
-    {Array.from({ length: rows + 1 }).map((_, j) => (
-      <line
-        key={`h-${j}`}
-        x1={0}
-        y1={j * CELL_PX}
-        x2={cols * CELL_PX}
-        y2={j * CELL_PX}
-        stroke="var(--text-secondary-dark)"
-        strokeOpacity={gridOpacity}
-        strokeWidth={1}
-      />
-    ))}
+    {/* Grid lines (square or pointy-top hex) */}
+    {gridType === 'hex' ? (
+      <g className="no-pointer">
+        {Array.from({ length: rows }).flatMap((_, r) =>
+          Array.from({ length: cols }).map((__, c) => {
+            const cx = c * CELL_PX + CELL_PX / 2 + (r % 2 === 1 ? CELL_PX / 2 : 0);
+            const cy = r * CELL_PX + CELL_PX / 2;
+            const rx = CELL_PX * 0.5;
+            const ry = CELL_PX * 0.56;
+            const pts = [
+              `${cx},${cy - ry}`,
+              `${cx + rx},${cy - ry * 0.5}`,
+              `${cx + rx},${cy + ry * 0.5}`,
+              `${cx},${cy + ry}`,
+              `${cx - rx},${cy + ry * 0.5}`,
+              `${cx - rx},${cy - ry * 0.5}`,
+            ].join(' ');
+            return (
+              <polygon
+                key={`hex-${c}-${r}`}
+                points={pts}
+                fill="none"
+                stroke="var(--text-secondary-dark)"
+                strokeOpacity={gridOpacity}
+                strokeWidth={1}
+              />
+            );
+          })
+        )}
+      </g>
+    ) : (
+      <>
+        {Array.from({ length: cols + 1 }).map((_, i) => (
+          <line
+            key={`v-${i}`}
+            x1={i * CELL_PX}
+            y1={0}
+            x2={i * CELL_PX}
+            y2={rows * CELL_PX}
+            stroke="var(--text-secondary-dark)"
+            strokeOpacity={gridOpacity}
+            strokeWidth={1}
+          />
+        ))}
+        {Array.from({ length: rows + 1 }).map((_, j) => (
+          <line
+            key={`h-${j}`}
+            x1={0}
+            y1={j * CELL_PX}
+            x2={cols * CELL_PX}
+            y2={j * CELL_PX}
+            stroke="var(--text-secondary-dark)"
+            strokeOpacity={gridOpacity}
+            strokeWidth={1}
+          />
+        ))}
+      </>
+    )}
   </>
 );
 

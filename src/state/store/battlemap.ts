@@ -1,7 +1,7 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { BattlemapScene, CombatEncounterState, MapLight, MapPingEvent, MapSketchStroke } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
-import { computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
+import { collectTriggeredHazards, computeMoveCostFeet, resolveMovePath } from '../../engine/vtt-aoe';
 import { computeGrappleDragAlong, effectiveSpeedFeet, releaseGrapplesHeldBy, releaseOutOfReachGrapples } from '../../engine/combat-maneuvers';
 import {
   computeBreathLimits,
@@ -13,6 +13,7 @@ import {
   canBreatheUnderwater,
 } from '../../engine/environment-rules';
 import { collectPathOaTriggers, hasSentinelTrait } from '../../engine/opportunity-attack';
+import { tabletopSoundboard } from '../../engine/soundboard';
 import { deleteSceneRecord, saveScene } from '../../storage/db';
 import type { StoreCore } from './core';
 
@@ -36,6 +37,14 @@ export function useBattlemapActions(core: StoreCore) {
     setActivePings,
     pushToast,
   } = core;
+  const pingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  useEffect(
+    () => () => {
+      for (const timer of pingTimersRef.current) clearTimeout(timer);
+      pingTimersRef.current.clear();
+    },
+    []
+  );
 
   const moveCombatantToken = useCallback(
     (
@@ -271,7 +280,18 @@ export function useBattlemapActions(core: StoreCore) {
         const msg = `${mover.name} moved across ${moveCost.difficultSquares} difficult terrain square${moveCost.difficultSquares === 1 ? '' : 's'} (${moveCost.costFeet} ft cost${overSpeed ? `, exceeds ${effectiveSpeed} ft speed` : ''}).`;
         appendLog(msg, overSpeed ? 'warn' : 'info');
         if (overSpeed) pushToast(msg, 'warn');
-      } else if (!isDragging && overSpeed && mover) {
+      }
+      if (mover && (currentEnc.map?.templates?.length ?? 0) > 0) {
+        const prevPos = mover.x !== undefined && mover.y !== undefined ? { x: mover.x, y: mover.y } : undefined;
+        const movedNode = { ...mover, x, y };
+        for (const tpl of collectTriggeredHazards(movedNode, prevPos, currentEnc.map?.templates ?? [], gridFeet, 'move')) {
+          const h = tpl.hazard!;
+          const hMsg = `Hazard (${h.label}): ${mover.name} entered zone — DC ${h.saveDc} ${h.saveAbility.toUpperCase()} save (${h.damageFormula}${h.damageType ? ` ${h.damageType}` : ''}${h.halfOnSave ? ', half on save' : ''}).`;
+          appendLog(hMsg, 'warn');
+          pushToast(hMsg, 'warn');
+        }
+      }
+      if (!isDragging && overSpeed && mover && !hitDifficultTerrain) {
         const costLabel = totalMovedFeet > moveCost.costFeet
           ? `${totalMovedFeet} ft total (${moveCost.costFeet}+${mover.movementUsedFeet ?? 0})`
           : `${moveCost.costFeet} ft`;
@@ -745,6 +765,7 @@ export function useBattlemapActions(core: StoreCore) {
         cols: m?.cols ?? 20,
         rows: m?.rows ?? 12,
         gridFeet: m?.gridFeet ?? 5,
+        gridType: m?.gridType ?? 'square',
         fogCells: m?.fogCells ? [...m.fogCells] : [],
         terrainCells: m?.terrainCells ? [...m.terrainCells] : [],
         sketches: m?.sketches ? [...m.sketches] : [],
@@ -755,6 +776,7 @@ export function useBattlemapActions(core: StoreCore) {
         dynamicVision: m?.dynamicVision,
         autoRevealFog: m?.autoRevealFog,
         ambientLight: m?.ambientLight,
+        ambientPresetId: m?.ambientPresetId,
         lights: m?.lights ? m.lights.map((l) => ({ ...l })) : [],
         updatedAt: new Date().toISOString(),
       };
@@ -766,31 +788,61 @@ export function useBattlemapActions(core: StoreCore) {
   );
 
   const loadSceneToEncounter = useCallback(
-    (sceneId: string) => {
+    (sceneId: string, options?: { carryParty?: boolean }) => {
       const scene = scenes.find((s) => s.id === sceneId);
       if (!scene) return;
-      persistEncounter((prev) => ({
-        ...prev,
-        map: {
-          cols: scene.cols,
-          rows: scene.rows,
-          gridFeet: scene.gridFeet,
-          templates: [],
-          imageDataUrl: scene.imageDataUrl,
-          fogCells: scene.fogCells ? [...scene.fogCells] : [],
-          terrainCells: scene.terrainCells ? [...scene.terrainCells] : [],
-          sketches: scene.sketches ? [...scene.sketches] : [],
-          gridOpacity: scene.gridOpacity,
-          imageScale: scene.imageScale,
-          imageOffsetX: scene.imageOffsetX,
-          imageOffsetY: scene.imageOffsetY,
-          dynamicVision: scene.dynamicVision,
-          autoRevealFog: scene.autoRevealFog,
-          ambientLight: scene.ambientLight,
-          lights: scene.lights ? scene.lights.map((l) => ({ ...l })) : [],
-        },
-      }));
-      appendLog(`Loaded battlemap scene "${scene.name}".`, 'info');
+      const carryParty = options?.carryParty === true;
+      persistEncounter((prev) => {
+        let nextCombatants = prev.combatants;
+        if (carryParty) {
+          const party = prev.combatants.filter(
+            (c) =>
+              c.kind === 'pc' ||
+              c.kind === 'npc' ||
+              (c.kind === 'summon' && !prev.combatants.some((o) => o.id === c.ownerId && o.kind === 'monster'))
+          );
+          nextCombatants = party.map((c, idx) => ({
+            ...c,
+            x: Math.min(Math.max(1, c.x ?? (1 + (idx % 4))), Math.max(0, scene.cols - 1)),
+            y: Math.min(Math.max(1, c.y ?? (1 + Math.floor(idx / 4))), Math.max(0, scene.rows - 1)),
+          }));
+        }
+        return {
+          ...prev,
+          name: carryParty ? scene.name : prev.name,
+          combatants: nextCombatants,
+          activeTurnIndex: carryParty ? 0 : prev.activeTurnIndex,
+          map: {
+            cols: scene.cols,
+            rows: scene.rows,
+            gridFeet: scene.gridFeet,
+            gridType: scene.gridType ?? 'square',
+            templates: [],
+            imageDataUrl: scene.imageDataUrl,
+            fogCells: scene.fogCells ? [...scene.fogCells] : [],
+            terrainCells: scene.terrainCells ? [...scene.terrainCells] : [],
+            sketches: scene.sketches ? [...scene.sketches] : [],
+            gridOpacity: scene.gridOpacity,
+            imageScale: scene.imageScale,
+            imageOffsetX: scene.imageOffsetX,
+            imageOffsetY: scene.imageOffsetY,
+            dynamicVision: scene.dynamicVision,
+            autoRevealFog: scene.autoRevealFog,
+            ambientLight: scene.ambientLight,
+            ambientPresetId: scene.ambientPresetId,
+            lights: scene.lights ? scene.lights.map((l) => ({ ...l })) : [],
+          },
+        };
+      });
+      if (scene.ambientPresetId && tabletopSoundboard.getActiveLoop() !== scene.ambientPresetId) {
+        tabletopSoundboard.toggleAmbient(scene.ambientPresetId);
+      }
+      appendLog(
+        carryParty
+          ? `Transitioned party to scene "${scene.name}" (HP, conditions & light preserved).`
+          : `Loaded battlemap scene "${scene.name}".`,
+        'info'
+      );
     },
     [scenes, persistEncounter, appendLog]
   );
@@ -872,9 +924,11 @@ export function useBattlemapActions(core: StoreCore) {
         timestamp: Date.now(),
       };
       setActivePings((prev) => [...prev.filter((p) => Date.now() - p.timestamp < 3200), ping]);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        pingTimersRef.current.delete(timer);
         setActivePings((prev) => prev.filter((p) => p.id !== ping.id));
       }, 3300);
+      pingTimersRef.current.add(timer);
       const session = liveSessionRef.current;
       if (session && session.getState().role !== 'idle') {
         session.broadcast({

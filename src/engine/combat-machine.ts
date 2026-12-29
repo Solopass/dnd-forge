@@ -358,6 +358,8 @@ export function advanceTurn(
           movementUsedFeet: 0,
           disengaged: false,
           dodging: false,
+          cleaveUsedThisTurn: undefined,
+          nickUsedThisTurn: undefined,
           readiedAction: undefined,
           ...(c.speedBeforeStop !== undefined
             ? { speedFeet: c.speedBeforeStop, speedBeforeStop: undefined }
@@ -371,6 +373,19 @@ export function advanceTurn(
           },
         };
       });
+
+      if (endingCombatant) {
+        nextCombatants = nextCombatants.map((c) => {
+          let next = c;
+          if (c.id === endingCombatant.id && (c.sapped || c.slowPenaltyFeet)) {
+            next = { ...next, sapped: undefined, slowPenaltyFeet: undefined };
+          }
+          if (next.vexedBy && next.vexedBy.attackerId === endingCombatant.id && next.vexedBy.expiresRound <= state.round) {
+            next = { ...next, vexedBy: undefined };
+          }
+          return next;
+        });
+      }
 
       nextLog.push(makeLog(nextRound, `Turn started: ${startingCombatant.name}`));
     }

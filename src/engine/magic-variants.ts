@@ -1,5 +1,6 @@
 import type { CompendiumEntity } from '../types/compendium';
 import type { RawCharacterState } from '../types/character';
+import { srdWeaponRow } from './srd-weapon-table';
 
 /** Item kinds that can carry a magic bonus on a character sheet. */
 export type MagicBonus = 0 | 1 | 2 | 3;
@@ -179,7 +180,7 @@ export function parseMagicWeaponChoices(
       e.category === 'weapon' &&
       e.ruleset === item.ruleset &&
       e.id !== item.id &&
-      (itemIsFree5e || !isFree5eEntry(e)) &&
+      (itemIsFree5e || (!isFree5eEntry(e) && Boolean(srdWeaponRow(e.name, item.ruleset)))) &&
       Boolean(e.weapon) &&
       e.activities.length > 0 &&
       norm(e.name) !== 'net' &&

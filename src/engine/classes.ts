@@ -28,11 +28,15 @@ import { backgroundKitFor, classKitFor, KitItem } from './srd-starting-kits';
 export interface SubclassPreset {
   name: string;
   summary: string;
+  imageUrl?: string;
+  icon?: string;
   bonusEntityIds?: string[];
 }
 
 export interface ClassDefinition {
   className: string;
+  imageUrl?: string;
+  icon?: string;
   hitDie: 6 | 8 | 10 | 12;
   casterProgression: ClassLevel['casterProgression'];
   /** Ability the class casts with; stamped on the sheet's `ClassLevel`. */
@@ -469,6 +473,8 @@ export function packClassToDefinition(def: PackClassDef): ClassDefinition {
   const rules = def.resourcePools ?? [];
   return {
     className: def.name,
+    ...(def.imageUrl ? { imageUrl: def.imageUrl } : {}),
+    ...(def.icon ? { icon: def.icon } : {}),
     hitDie: def.hitDie,
     casterProgression: def.casterProgression ?? 'none',
     ...(def.spellcastingAbility ? { spellcastingAbility: def.spellcastingAbility } : {}),
@@ -776,6 +782,9 @@ export function buildSubclassGrantEntities(
     if (ruleset === '2024' && clone.source === 'SRD 5.1') {
       clone.source = 'SRD 5.2';
     }
+    if (ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if (clone.category === 'spell') {
       clone.prepared = true;
       clone.alwaysPrepared = true;
@@ -881,6 +890,9 @@ function addKitItems(
     }
     const clone = structuredClone(found);
     clone.ruleset = ruleset;
+    if (ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if ((k.quantity ?? 1) > 1) clone.quantity = k.quantity;
     if (equip) {
       const hasArmor = out.some((e) => e.category === 'armor' && e.equipped);
@@ -1181,6 +1193,9 @@ export function buildCharacterFromPreset(
   const srdFeatures = planSrdClassFeatures(classDef.className, input.ruleset, 1, level, items, allPackEntities);
   for (const f of srdFeatures.add) {
     f.ruleset = input.ruleset;
+    if (input.ruleset === '2024' && f.source === 'SRD 5.1') {
+      f.source = 'SRD 5.2';
+    }
     items.push(f);
   }
 

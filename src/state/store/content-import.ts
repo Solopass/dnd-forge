@@ -472,13 +472,27 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   );
 
   // Search shows one entry per name (SRD copy wins over Free5e/duplicate pack copies); nothing is deleted.
-  const searchableCompendium = useMemo(
-    () => applyDuplicateDecisions(
-        foldMagicVariants(dedupeCompendium(effectiveCompendium, sourcePriority)),
-        dupDecisions.filter((d) => !d.orphaned)
-      ),
-    [effectiveCompendium, sourcePriority, dupDecisions]
-  );
+  const searchableCompendium = useMemo(() => {
+    const deduped = applyDuplicateDecisions(
+      foldMagicVariants(dedupeCompendium(effectiveCompendium, sourcePriority)),
+      dupDecisions.filter((d) => !d.orphaned)
+    );
+    // Hide incomplete monster stubs (missing CR, AC, or HP) from Ctrl+K and browsing.
+    return deduped.filter((e) => {
+      if (e.category !== 'monster') return true;
+      const m = e.monsterMeta;
+      return Boolean(
+        m &&
+          m.cr !== undefined &&
+          m.cr !== null &&
+          String(m.cr).trim() !== '' &&
+          Number.isFinite(m.ac) &&
+          m.ac > 0 &&
+          Number.isFinite(m.hp) &&
+          m.hp > 0
+      );
+    });
+  }, [effectiveCompendium, sourcePriority, dupDecisions]);
 
   const resolveDuplicateGroup = useCallback(
     async (group: NearDuplicateGroup, action: DuplicateAction, keepId?: string) => {
@@ -508,12 +522,22 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       const rawQ = query.trim().toLowerCase();
       if (!rawQ) return searchableCompendium;
       const normQ = normalizeSearchQuery(query);
-      return searchableCompendium.filter((item) => {
+      const baseMatches = searchableCompendium.filter((item) => {
         if (item.name.toLowerCase().includes(rawQ)) return true;
         return normQ ? buildSearchTokens(item).includes(normQ) : false;
       });
+      // When the user explicitly searches for a magic bonus ("Weapon +1", "+2", "+3"),
+      // also include matching folded variants so they remain discoverable in Ctrl+K.
+      if (/\+[123]/.test(rawQ)) {
+        const seen = new Set(baseMatches.map((e) => e.id));
+        const extra = dedupeCompendium(effectiveCompendium, sourcePriority).filter(
+          (item) => !seen.has(item.id) && item.name.toLowerCase().includes(rawQ)
+        );
+        return extra.length > 0 ? [...baseMatches, ...extra] : baseMatches;
+      }
+      return baseMatches;
     },
-    [searchableCompendium]
+    [searchableCompendium, effectiveCompendium, sourcePriority]
   );
 
   const importSingleCharacter = useCallback(

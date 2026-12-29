@@ -3,6 +3,8 @@ import type { InstalledPack } from '../types/pack';
 import type { CompendiumEntity } from '../types/compendium';
 import type { ContentFixApi } from './ContentFixesReview';
 import { GAP_CODES, countGaps, findGapRows, withClass, withWeight } from '../engine/pack-gaps';
+import { groupExactDuplicates } from '../engine/compendium-dedupe';
+import { readStoredSourcePriority } from '../storage/source-priority';
 import { fixPackJson, type SafeRepairCode } from '../engine/pack-autofix';
 
 const AUTOFIX_LABEL: Record<SafeRepairCode, string> = {
@@ -49,12 +51,12 @@ export function PackGapsPanel({
   const [busy, setBusy] = useState(false);
 
   const entities = useMemo(() => {
-    const out: CompendiumEntity[] = [];
-    for (const e of fixApi.entities) {
-      if (!e.packId) continue;
-      out.push(fixApi.getEffective(e.id) ?? e);
+    const effective = fixApi.entities.map((e) => fixApi.getEffective(e.id) ?? e);
+    const shadowedIds = new Set<string>();
+    for (const group of groupExactDuplicates(effective, readStoredSourcePriority())) {
+      for (const folded of group.folded) shadowedIds.add(folded.id);
     }
-    return out;
+    return effective.filter((e) => Boolean(e.packId) && !shadowedIds.has(e.id));
   }, [fixApi]);
 
   const rows = useMemo(() => findGapRows(entities), [entities]);

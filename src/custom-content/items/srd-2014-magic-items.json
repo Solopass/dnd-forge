@@ -282,7 +282,7 @@
     "name": "Arrow of Slaying",
     "source": "SRD 5.1",
     "ruleset": "2014",
-    "category": "gear",
+    "category": "weapon",
     "imageUrl": "/api/images/magic-items/arrow-of-slaying.png",
     "entries": [
       "Weapon (arrow), very rare",
@@ -290,7 +290,28 @@
       "Once an arrow of slaying deals its extra damage to a creature, it becomes a nonmagical arrow.",
       "Other types of magic ammunition of this kind exist, such as bolts of slaying meant for a crossbow, though arrows are most common."
     ],
-    "activities": []
+    "activities": [
+      {
+        "id": "act-srd14-mi-wpn-arrow-of-slaying",
+        "name": "Arrow of Slaying",
+        "type": "attack",
+        "actionEconomy": "action",
+        "attackAbility": "str",
+        "attackBonusFormula": "@mod+@prof",
+        "damageFormula": "1d8+@mod",
+        "damageType": "slashing",
+        "description": "Weapon (arrow), very rare"
+      }
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-bag-of-beans",
@@ -640,7 +661,17 @@
         "damageType": "slashing",
         "description": "Weapon (any axe), rare (requires attunement)"
       }
-    ]
+    ],
+    "magicBonus": 1,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 4
   },
   {
     "id": "srd14-mi-gear-boots-of-elvenkind",
@@ -1158,10 +1189,10 @@
         "name": "Dagger of Venom",
         "type": "attack",
         "actionEconomy": "action",
-        "attackAbility": "str",
+        "attackAbility": "dex",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageFormula": "1d4+@mod",
+        "damageType": "piercing",
         "description": "Weapon (dagger), rare"
       }
     ],
@@ -1177,7 +1208,9 @@
         "normal": 20,
         "long": 60
       }
-    }
+    },
+    "magicBonus": 1,
+    "weight": 1
   },
   {
     "id": "srd14-mi-wpn-dancing-sword",
@@ -1204,7 +1237,16 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), very rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-decanter-of-endless-water",
@@ -1354,7 +1396,17 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), legendary (requires attunement)"
       }
-    ]
+    ],
+    "magicBonus": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-arm-demon-armor",
@@ -1633,7 +1685,17 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), rare"
       }
-    ]
+    ],
+    "magicBonus": 1,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-dust-of-disappearance",
@@ -1714,7 +1776,7 @@
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
         "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageType": "bludgeoning",
         "description": "Weapon (warhammer), very rare (requires attunement by a dwarf)"
       }
     ],
@@ -1725,7 +1787,9 @@
         "versatile"
       ],
       "versatileDamage": "1d10"
-    }
+    },
+    "magicBonus": 3,
+    "weight": 2
   },
   {
     "id": "srd14-mi-gear-efficient-quiver",
@@ -2206,11 +2270,20 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
+        "damageFormula": "1d8+2d6+@mod",
         "damageType": "slashing",
-        "description": "Weapon (any sword), rare (requires attunement)"
+        "description": "Weapon (any sword), rare (requires attunement) (includes +2d6 fire when lit)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-folding-boat",
@@ -2248,11 +2321,20 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
+        "damageFormula": "1d8+1d6+@mod",
         "damageType": "slashing",
-        "description": "Weapon (any sword), very rare (requires attunement)"
+        "description": "Weapon (any sword), very rare (requires attunement) (includes +1d6 cold)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-gauntlets-of-ogre-power",
@@ -2318,7 +2400,17 @@
         "damageType": "slashing",
         "description": "Weapon (any axe or sword), rare"
       }
-    ]
+    ],
+    "magicBonus": 1,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 4
   },
   {
     "id": "srd14-mi-arm-glamoured-studded-leather-armor",
@@ -2392,8 +2484,8 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageFormula": "2d6+@mod",
+        "damageType": "bludgeoning",
         "description": "Weapon (maul), legendary"
       }
     ],
@@ -2404,7 +2496,9 @@
         "heavy",
         "two-handed"
       ]
-    }
+    },
+    "magicBonus": 1,
+    "weight": 10
   },
   {
     "id": "srd14-mi-gear-handy-haversack",
@@ -2524,7 +2618,17 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), legendary (requires attunement by a paladin)"
       }
-    ]
+    ],
+    "magicBonus": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-horn-of-blasting",
@@ -2979,8 +3083,8 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing",
         "description": "Weapon (javelin), uncommon"
       }
     ],
@@ -2994,7 +3098,8 @@
         "normal": 30,
         "long": 120
       }
-    }
+    },
+    "weight": 2
   },
   {
     "id": "srd14-mi-gear-lantern-of-revealing",
@@ -3032,7 +3137,17 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), legendary (requires attunement)"
       }
-    ]
+    ],
+    "magicBonus": 1,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-mace-of-disruption",
@@ -3053,8 +3168,8 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning",
         "description": "Weapon (mace), rare (requires attunement)"
       }
     ],
@@ -3062,7 +3177,8 @@
       "kind": "simple",
       "ranged": false,
       "properties": []
-    }
+    },
+    "weight": 4
   },
   {
     "id": "srd14-mi-wpn-mace-of-smiting",
@@ -3083,8 +3199,8 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning",
         "description": "Weapon (mace), rare"
       }
     ],
@@ -3092,7 +3208,9 @@
       "kind": "simple",
       "ranged": false,
       "properties": []
-    }
+    },
+    "magicBonus": 1,
+    "weight": 4
   },
   {
     "id": "srd14-mi-wpn-mace-of-terror",
@@ -3113,8 +3231,8 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageFormula": "1d6+@mod",
+        "damageType": "bludgeoning",
         "description": "Weapon (mace), rare (requires attunement)"
       }
     ],
@@ -3122,7 +3240,8 @@
       "kind": "simple",
       "ranged": false,
       "properties": []
-    }
+    },
+    "weight": 4
   },
   {
     "id": "srd14-mi-gear-mantle-of-spell-resistance",
@@ -3375,7 +3494,17 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), very rare (requires attunement)"
       }
-    ]
+    ],
+    "magicBonus": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-oathbow",
@@ -3395,11 +3524,11 @@
         "name": "Oathbow",
         "type": "attack",
         "actionEconomy": "action",
-        "attackAbility": "str",
+        "attackAbility": "dex",
         "attackBonusFormula": "@mod+@prof",
         "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
-        "description": "Weapon (longbow), very rare (requires attunement)"
+        "damageType": "piercing",
+        "description": "Weapon (longbow), very rare (requires attunement) (+3d6 piercing vs sworn enemy)"
       }
     ],
     "weapon": {
@@ -3414,7 +3543,8 @@
         "normal": 150,
         "long": 600
       }
-    }
+    },
+    "weight": 2
   },
   {
     "id": "srd14-mi-gear-oil-of-etherealness",
@@ -4794,9 +4924,9 @@
         "name": "Scimitar of Speed",
         "type": "attack",
         "actionEconomy": "action",
-        "attackAbility": "str",
+        "attackAbility": "dex",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
+        "damageFormula": "1d6+@mod",
         "damageType": "slashing",
         "description": "Weapon (scimitar), very rare (requires attunement)"
       }
@@ -4808,7 +4938,9 @@
         "finesse",
         "light"
       ]
-    }
+    },
+    "magicBonus": 2,
+    "weight": 3
   },
   {
     "id": "srd14-mi-arm-shield-of-missile-attraction",
@@ -5289,10 +5421,10 @@
         "name": "Sun Blade",
         "type": "attack",
         "actionEconomy": "action",
-        "attackAbility": "str",
+        "attackAbility": "dex",
         "attackBonusFormula": "@mod+@prof",
         "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageType": "radiant",
         "description": "Weapon (longsword), rare (requires attunement)"
       }
     ],
@@ -5303,7 +5435,9 @@
         "versatile"
       ],
       "versatileDamage": "1d10"
-    }
+    },
+    "magicBonus": 2,
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-sword-of-life-stealing",
@@ -5327,7 +5461,16 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-sword-of-sharpness",
@@ -5353,7 +5496,16 @@
         "damageType": "slashing",
         "description": "Weapon (any sword that deals slashing damage), very rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-sword-of-wounding",
@@ -5378,7 +5530,16 @@
         "damageType": "slashing",
         "description": "Weapon (any sword), rare (requires attunement)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-talisman-of-pure-good",
@@ -5474,8 +5635,8 @@
         "actionEconomy": "action",
         "attackAbility": "str",
         "attackBonusFormula": "@mod+@prof",
-        "damageFormula": "1d8+@mod",
-        "damageType": "slashing",
+        "damageFormula": "1d6+@mod",
+        "damageType": "piercing",
         "description": "Weapon (trident), uncommon (requires attunement)"
       }
     ],
@@ -5491,7 +5652,8 @@
         "long": 60
       },
       "versatileDamage": "1d8"
-    }
+    },
+    "weight": 4
   },
   {
     "id": "srd14-mi-gear-universal-solvent",
@@ -5527,7 +5689,16 @@
         "damageType": "slashing",
         "description": "Weapon (any), rare"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-vorpal-sword",
@@ -5552,7 +5723,17 @@
         "damageType": "slashing",
         "description": "Weapon (any sword that deals slashing damage), legendary (requires attunement)"
       }
-    ]
+    ],
+    "magicBonus": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-wand-of-binding",
@@ -5805,7 +5986,16 @@
         "damageType": "slashing",
         "description": "Weapon (any), uncommon (+1), rare (+2), or very rare (+3)"
       }
-    ]
+    ],
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-weapon-1",
@@ -5829,7 +6019,17 @@
         "damageType": "slashing",
         "description": "Weapon (any), uncommon"
       }
-    ]
+    ],
+    "magicBonus": 1,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-weapon-2",
@@ -5853,7 +6053,17 @@
         "damageType": "slashing",
         "description": "Weapon (any), rare"
       }
-    ]
+    ],
+    "magicBonus": 2,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-wpn-weapon-3",
@@ -5877,7 +6087,17 @@
         "damageType": "slashing",
         "description": "Weapon (any), very rare"
       }
-    ]
+    ],
+    "magicBonus": 3,
+    "weapon": {
+      "kind": "martial",
+      "ranged": false,
+      "properties": [
+        "versatile"
+      ],
+      "versatileDamage": "1d10"
+    },
+    "weight": 3
   },
   {
     "id": "srd14-mi-gear-well-of-many-worlds",

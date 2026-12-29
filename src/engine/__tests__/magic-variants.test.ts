@@ -7,7 +7,9 @@ import {
   buildVariantBaseIndex,
   displayItemName,
   foldMagicVariants,
+  applyBaseWeaponToMagicItem,
   migrateCharacterVariants,
+  parseMagicWeaponChoices,
   parseVariantName,
 } from '../magic-variants';
 import type { CompendiumEntity } from '../../types/compendium';
@@ -153,5 +155,48 @@ describe('folding and migration', () => {
     expect(before.computedDamage?.replace(/\s/g, '')).toBe('1d8+2+1');
     expect(after.computedDamage?.replace(/\s/g, '')).toBe('1d8+3');
     expect(migrateCharacterVariants(m.character, buildVariantBaseIndex(all)).changed).toBe(false);
+  });
+
+  it('parseMagicWeaponChoices and applyBaseWeaponToMagicItem adapt multi-base magic weapons', () => {
+    const greatsword = weapon({
+      id: 'gs',
+      name: 'Greatsword',
+      weight: 6,
+      weapon: { kind: 'martial', ranged: false, properties: ['heavy', 'two-handed'] },
+      activities: [{ id: 'a-gs', name: 'Greatsword', type: 'attack', actionEconomy: 'action', attackAbility: 'str', attackBonusFormula: '@mod+@prof', damageFormula: '2d6+@mod', damageType: 'slashing', description: '' }],
+    });
+    const dagger = weapon({
+      id: 'dg',
+      name: 'Dagger',
+      weight: 1,
+      weapon: { kind: 'simple', ranged: false, properties: ['finesse', 'light', 'thrown'] },
+      activities: [{ id: 'a-dg', name: 'Dagger', type: 'attack', actionEconomy: 'action', attackAbility: 'dex', attackBonusFormula: '@mod+@prof', damageFormula: '1d4+@mod', damageType: 'piercing', description: '' }],
+    });
+    const flameTongue = weapon({
+      id: 'ft',
+      name: 'Flame Tongue',
+      requiresAttunement: true,
+      entries: ['Weapon (any sword), rare (requires attunement)'],
+      activities: [{ id: 'a-ft', name: 'Flame Tongue', type: 'attack', actionEconomy: 'action', attackAbility: 'str', attackBonusFormula: '@mod+@prof', damageFormula: '1d8+2d6+@mod', damageType: 'slashing', description: 'Weapon (any sword)' }],
+    });
+    const choices = parseMagicWeaponChoices(flameTongue, [flameTongue, greatsword, dagger]);
+    expect(choices.map((c) => c.name)).toEqual([]);
+    const rapier = weapon({
+      id: 'rp',
+      name: 'Rapier',
+      weight: 2,
+      weapon: { kind: 'martial', ranged: false, properties: ['finesse'] },
+      activities: [{ id: 'a-rp', name: 'Rapier', type: 'attack', actionEconomy: 'action', attackAbility: 'dex', attackBonusFormula: '@mod+@prof', damageFormula: '1d8+@mod', damageType: 'piercing', description: '' }],
+    });
+    const swordChoices = parseMagicWeaponChoices(flameTongue, [flameTongue, greatsword, rapier, dagger]);
+    expect(swordChoices.map((c) => c.name)).toEqual(['Greatsword', 'Rapier']);
+    const applied = applyBaseWeaponToMagicItem(flameTongue, greatsword);
+    expect(applied.name).toBe('Flame Tongue (Greatsword)');
+    expect(applied.weight).toBe(6);
+    expect(applied.activities[0]?.damageFormula).toBe('2d6+2d6+@mod');
+    expect(applied.activities[0]?.damageType).toBe('slashing');
+    const appliedRapier = applyBaseWeaponToMagicItem(flameTongue, rapier);
+    expect(appliedRapier.activities[0]?.attackAbility).toBe('dex');
+    expect(appliedRapier.activities[0]?.damageType).toBe('piercing');
   });
 });

@@ -82,8 +82,23 @@ function richness(e: CompendiumEntity): number {
   );
 }
 
+const ARMOR_SUFFIX_ALIASES = new Set([
+  'padded',
+  'leather',
+  'studdedleather',
+  'hide',
+  'halfplate',
+  'splint',
+  'plate',
+]);
+
 export function exactKey(e: CompendiumEntity): string {
-  return `${normalizeEntityName(e.name)}|${e.category}|${e.ruleset}`;
+  let norm = normalizeEntityName(e.name);
+  if (e.category === 'armor' && norm.endsWith('armor')) {
+    const stem = norm.slice(0, -5);
+    if (ARMOR_SUFFIX_ALIASES.has(stem)) norm = stem;
+  }
+  return `${norm}|${e.category}|${e.ruleset}`;
 }
 
 /** True when `a` should be shown instead of `b`. */
@@ -104,7 +119,22 @@ export function mergeEntities(winner: CompendiumEntity, others: readonly Compend
   const donors = others.filter((o) => o !== winner);
   const fillable = ['imageUrl', 'castingTime', 'range', 'components', 'duration', 'spellLevel', 'monsterMeta', 'weight', 'weaponMastery', 'weapon', 'acFormula', 'rider'] as const;
   for (const d of donors) {
-    if (!out.classes?.length && d.classes?.length) out.classes = d.classes;
+    if (d.classes?.length) {
+      if (!out.classes?.length) {
+        out.classes = [...d.classes];
+      } else {
+        const seen = new Set(out.classes.map((c) => c.trim().toLowerCase()));
+        const merged = [...out.classes];
+        for (const c of d.classes) {
+          const key = c.trim().toLowerCase();
+          if (key && !seen.has(key)) {
+            seen.add(key);
+            merged.push(c);
+          }
+        }
+        out.classes = merged;
+      }
+    }
     if (!out.entries.length && d.entries.length) out.entries = d.entries;
     if (!out.activities.length && d.activities.length) out.activities = d.activities;
     if (!out.modifiers?.length && d.modifiers?.length) out.modifiers = d.modifiers;

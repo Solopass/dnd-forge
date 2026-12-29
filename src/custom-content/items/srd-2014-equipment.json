@@ -2746,7 +2746,8 @@
     "entries": [
       "Burglar's Pack"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 30
   },
   {
     "id": "srd14-gear-diplomat-s-pack",
@@ -2757,7 +2758,8 @@
     "entries": [
       "Diplomat's Pack"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 30
   },
   {
     "id": "srd14-gear-dungeoneer-s-pack",
@@ -2768,7 +2770,8 @@
     "entries": [
       "Dungeoneer's Pack"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 30
   },
   {
     "id": "srd14-gear-entertainer-s-pack",
@@ -2779,7 +2782,8 @@
     "entries": [
       "Entertainer's Pack"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 30
   },
   {
     "id": "srd14-gear-explorer-s-pack",
@@ -2790,7 +2794,8 @@
     "entries": [
       "Explorer's Pack"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 30
   },
   {
     "id": "srd14-gear-priest-s-pack",
@@ -2801,7 +2806,8 @@
     "entries": [
       "Priest's Pack"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 30
   },
   {
     "id": "srd14-gear-scholar-s-pack",
@@ -2812,7 +2818,8 @@
     "entries": [
       "Scholar's Pack"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 30
   },
   {
     "id": "srd14-gear-alchemist-s-supplies",
@@ -3197,7 +3204,8 @@
     "entries": [
       "Camel"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-donkey",
@@ -3208,7 +3216,8 @@
     "entries": [
       "Donkey"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-mule",
@@ -3219,7 +3228,8 @@
     "entries": [
       "Mule"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-elephant",
@@ -3230,7 +3240,8 @@
     "entries": [
       "Elephant"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-horse-draft",
@@ -3241,7 +3252,8 @@
     "entries": [
       "Horse, draft"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-horse-riding",
@@ -3252,7 +3264,8 @@
     "entries": [
       "Horse, riding"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-mastiff",
@@ -3263,7 +3276,8 @@
     "entries": [
       "Mastiff"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-pony",
@@ -3274,7 +3288,8 @@
     "entries": [
       "Pony"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-warhorse",
@@ -3285,7 +3300,8 @@
     "entries": [
       "Warhorse"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-barding-padded",
@@ -3596,7 +3612,8 @@
     "entries": [
       "Galley"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-keelboat",
@@ -3607,7 +3624,8 @@
     "entries": [
       "Keelboats and rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A rowboat weighs 100 pounds, in case adventurers carry it over land."
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-longship",
@@ -3618,7 +3636,8 @@
     "entries": [
       "Longship"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-rowboat",
@@ -3629,7 +3648,8 @@
     "entries": [
       "Keelboats and rowboats are used on lakes and rivers. If going downstream, add the speed of the current (typically 3 miles per hour) to the speed of the vehicle. These vehicles can't be rowed against any significant current, but they can be pulled upstream by draft animals on the shores. A rowboat weighs 100 pounds, in case adventurers carry it over land."
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-sailing-ship",
@@ -3640,7 +3660,8 @@
     "entries": [
       "Sailing ship"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   },
   {
     "id": "srd14-gear-warship",
@@ -3651,6 +3672,7 @@
     "entries": [
       "Warship"
     ],
-    "activities": []
+    "activities": [],
+    "weight": 1
   }
 ]

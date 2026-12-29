@@ -72,6 +72,18 @@ describe('suggestRulesetFromDdbFields', () => {
   it('ordinary words in other fields are not read as a mastery', () => {
     expect(suggestRulesetFromDdbFields({ ...base, Backstory: 'He would push, sap and slow his foes.' }).ruleset).toBeNull();
   });
+
+  it('detects 2024 features in FeaturesTraits10+, Actions10+, and FeaturesAndTraits fields', () => {
+    expect(
+      suggestRulesetFromDdbFields({ ...base, FeaturesTraits10: '* Weapon Mastery • Fighter 1\nThree weapons.' }).ruleset
+    ).toBe('2024');
+    expect(
+      suggestRulesetFromDdbFields({ ...base, FeaturesAndTraits1: '* Weapon Mastery • Fighter 1\nThree weapons.' }).ruleset
+    ).toBe('2024');
+    expect(
+      suggestRulesetFromDdbFields({ ...base, Actions12: '* Weapon Mastery • Fighter 1\nThree weapons.' }).ruleset
+    ).toBe('2024');
+  });
 });
 
 describe('suggestRulesetFromCharacterJson', () => {

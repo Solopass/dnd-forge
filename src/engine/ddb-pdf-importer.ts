@@ -44,7 +44,7 @@ export interface PdfImportSummary {
 }
 
 const KNOWN_DDB_KEY_PATTERN =
-  /^(?:charactername(?:\s*\d+)?|name|race|species|background|classlevel|class\s+level|class\s*&\s*level|(?:str|dex|con|int|wis|cha)(?:score)?|strength|dexterity|constitution|intelligence|wisdom|charisma|(?:max|current|temp)hp|hp(?:max|current|temp)|ac|speed|senses|initiative|profbonus|pass(?:ive)?perc|hd|hitdice|cp|sp|ep|gp|pp|spell(?:header|name|castingability|savedc|atkbonus|slots|prepare|source|range|save|hit|duration|components|notes)\d*|eq(?:name|qty|weight)\d*|wpn\d*\s*(?:name|atk(?:bonus)?|dmg|damage)(?:\s*\d+)?|actions\d*|featuresandtraits\d*|personality|ideals|bonds|flaws|backstory|allies|additionalnotes|proficiencieslang|save[\w\s]*prof|st\s*prof)$/i;
+  /^(?:charactername(?:\s*\d+)?|name|race|species|background|classlevel|class\s+level|class\s*&\s*level|(?:str|dex|con|int|wis|cha)(?:score)?|strength|dexterity|constitution|intelligence|wisdom|charisma|(?:max|current|temp)hp|hp(?:max|current|temp)|ac|speed|senses|initiative|profbonus|pass(?:ive)?perc|hd|hitdice|cp|sp|ep|gp|pp|spell(?:header|name|castingability|castingtime|savedc|savehit|atkbonus|slots|prepared?|source|range|save|hit|duration|components|notes)\d*|spells\s+\d+|eq\s*(?:name|qty|weight)\d*|attuned\s*name\d*|wpn\d*\s*(?:name|atk(?:bonus)?|dmg|damage|notes)(?:\s*\d+)?|wpn\s*notes\s*\d+|actions\d*|features(?:and)?traits\d*|personality|ideals|bonds|flaws|backstory|allies|additionalnotes|proficiencieslang|save[\w\s]*prof|st\s*prof)$/i;
 
 /** Returns sorted non-empty PDF AcroForm field names that do not match known D&D Beyond importer keys. */
 export function findUnmappedDdbFields(fields: Record<string, string>): string[] {
@@ -277,7 +277,9 @@ export function buildCharacterFromDdbFields(
   const dvMatch = sensesRaw.match(/darkvision\s*(\d+)\s*ft/i);
   if (dvMatch?.[1]) {
     char.senses = { darkvision: Number.parseInt(dvMatch[1], 10) };
-  } else if (/elf|dwarf|gnome|half-orc|tiefling/i.test(char.species)) {
+  } else if (/(?<!half[-\s])\borc\b/i.test(char.species) && char.ruleset === '2024') {
+    char.senses = { darkvision: 120 };
+  } else if (/elf|dwarf|gnome|half-orc|\borc\b|tiefling/i.test(char.species)) {
     char.senses = { darkvision: 60 };
   }
   const profLangRaw = getField('ProficienciesLang', 'Proficiencies');
@@ -354,9 +356,9 @@ export function buildCharacterFromDdbFields(
     const dmgRaw = getField(`Wpn${i} Damage`, `Wpn${i} Damage `);
     const wpnNotes = getField(`Wpn Notes ${i}`, `Wpn${i} Notes`, `WpnNotes${i}`);
     const dmgTrimmed = dmgRaw.trim();
-    const dmgTypeMatch = dmgTrimmed.match(/^(.*?)\s+([a-zA-Z]{3,})$/);
-    const parsedDmgFormula = (dmgTypeMatch ? dmgTypeMatch[1] ?? '' : dmgTrimmed).replace(/\s+/g, '');
-    const parsedDmgType = dmgTypeMatch?.[2]?.toLowerCase();
+    const dmgPrimaryMatch = dmgTrimmed.match(/^([0-9dD+\-\s]+?)\s+([a-zA-Z]{3,})(?:\s|$)/);
+    const parsedDmgFormula = (dmgPrimaryMatch ? dmgPrimaryMatch[1] ?? '' : dmgTrimmed).replace(/\s+/g, '');
+    const parsedDmgType = dmgPrimaryMatch?.[2]?.toLowerCase();
 
     const srdWpn = findSrdEntityMatch(wpnName, ['weapon', 'gear'], char.ruleset, extraPool);
     if (srdWpn) {

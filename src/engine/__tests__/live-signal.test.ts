@@ -47,6 +47,13 @@ describe('slimSdp', () => {
     expect(slim.endsWith('\r\n')).toBe(true);
     expect(slim.length).toBeLessThan(SAMPLE_SDP.length);
   });
+
+  it('keeps TCP TURN relay candidates for restrictive networks', () => {
+    const relayTcp = 'a=candidate:5 1 tcp 41885439 198.51.100.1 443 typ relay raddr 0.0.0.0 rport 0 tcptype active generation 0';
+    const slim = slimSdp(SAMPLE_SDP + relayTcp + '\r\n');
+    expect(slim).toContain(relayTcp);
+    expect(slim).not.toContain('a=candidate:3 1 tcp');
+  });
 });
 
 describe('signal codes', () => {

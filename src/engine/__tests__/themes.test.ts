@@ -80,4 +80,15 @@ describe('theme overrides & extended tokens', () => {
     expect(theme.tokens.accentTeal).toBe('#00ccbb');
     expect(theme.overrides).toEqual({ econAction: '#3366ff' });
   });
+
+  it('computes --on-accent-brand against the darkened primary button fill', () => {
+    const base = BUILTIN_THEMES[0]!;
+    // #ff4d5e darkened by 18% black is dark enough to need light text (#f8fafc)
+    applyThemeToDocument({ ...base, tokens: { ...base.tokens, accentBrand: '#ff4d5e' } });
+    expect(document.documentElement.style.getPropertyValue('--on-accent-brand')).toBe('#f8fafc');
+
+    // Bright yellow darkened by 18% black still needs dark text (#111827)
+    applyThemeToDocument({ ...base, tokens: { ...base.tokens, accentBrand: '#fde047' } });
+    expect(document.documentElement.style.getPropertyValue('--on-accent-brand')).toBe('#111827');
+  });
 });

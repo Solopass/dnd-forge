@@ -142,12 +142,18 @@ function mapConnectionState(state: RTCPeerConnectionState): LiveLinkState {
 class WebRtcLink implements LiveLink {
   private pc: RTCPeerConnection;
   private dc: RTCDataChannel | null = null;
+  private iceTimeoutMs: number;
 
   constructor(
     private handlers: LiveLinkHandlers,
     iceServers: RTCIceServer[],
     PeerConnection: typeof RTCPeerConnection
   ) {
+    this.iceTimeoutMs = iceServers.some((s) =>
+      (Array.isArray(s.urls) ? s.urls : [s.urls]).some((u) => /^turns?:/i.test(u))
+    )
+      ? 5000
+      : 2500;
     this.pc = new PeerConnection({ iceServers });
     this.pc.onconnectionstatechange = () => this.handlers.onState(mapConnectionState(this.pc.connectionState));
     this.pc.ondatachannel = (ev: RTCDataChannelEvent) => this.attach(ev.channel);
@@ -170,14 +176,14 @@ class WebRtcLink implements LiveLink {
   async createOffer(): Promise<LiveSdp> {
     this.attach(this.pc.createDataChannel('dnd-forge'));
     await this.pc.setLocalDescription(await this.pc.createOffer());
-    await waitForIceGathering(this.pc);
+    await waitForIceGathering(this.pc, this.iceTimeoutMs);
     return localSdp(this.pc);
   }
 
   async acceptOffer(offer: LiveSdp): Promise<LiveSdp> {
     await this.pc.setRemoteDescription(offer);
     await this.pc.setLocalDescription(await this.pc.createAnswer());
-    await waitForIceGathering(this.pc);
+    await waitForIceGathering(this.pc, this.iceTimeoutMs);
     return localSdp(this.pc);
   }
 
@@ -202,7 +208,7 @@ class WebRtcLink implements LiveLink {
   async restartIce(): Promise<LiveSdp | null> {
     this.pc.restartIce();
     await this.pc.setLocalDescription(await this.pc.createOffer({ iceRestart: true }));
-    await waitForIceGathering(this.pc);
+    await waitForIceGathering(this.pc, this.iceTimeoutMs);
     return localSdp(this.pc);
   }
 
@@ -210,7 +216,7 @@ class WebRtcLink implements LiveLink {
     await this.pc.setRemoteDescription(sdp);
     if (sdp.type === 'answer') return null;
     await this.pc.setLocalDescription(await this.pc.createAnswer());
-    await waitForIceGathering(this.pc);
+    await waitForIceGathering(this.pc, this.iceTimeoutMs);
     return localSdp(this.pc);
   }
 

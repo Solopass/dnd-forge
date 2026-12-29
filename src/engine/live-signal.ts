@@ -43,7 +43,7 @@ export function slimSdp(sdp: string): string {
     if (line.startsWith('a=ice-options:')) return false;
     if (line.startsWith('a=msid-semantic:')) return false;
     if (line.startsWith('a=extmap-allow-mixed')) return false;
-    if (line.startsWith('a=candidate:') && (/ fe80:/i.test(line) || / tcp /i.test(line))) return false;
+    if (line.startsWith('a=candidate:') && (/ fe80:/i.test(line) || (/ tcp /i.test(line) && !/ typ relay\b/i.test(line)))) return false;
     return true;
   });
   return lines.join('\r\n') + '\r\n';

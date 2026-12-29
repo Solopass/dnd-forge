@@ -163,15 +163,24 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
           const slug = meta.githubRepo ? parseRepoSlug(meta.githubRepo) : null;
           // by hand every time; automatic runs at most once a day
           if (slug && (reason === 'manual' || startedAt - (meta.lastGithubBackupAt ?? 0) > DAY_MS)) {
-            try {
-              await pushBackupToPrivateRepo(slug, json, getStoredGithubPat(), `Sidereroll backup ${now.toISOString()}`);
-              await saveBackupMeta({ lastGithubBackupAt: startedAt });
-              patchStatus({ githubLastAt: startedAt, githubError: null });
-              appendLog(`Pushed the backup to private repo ${slug.owner}/${slug.repo}.`, 'info');
-            } catch (err) {
-              const message = err instanceof Error ? err.message : String(err);
+            const byteSize = new TextEncoder().encode(json).length;
+            const maxGithubBytes = 25 * 1024 * 1024;
+            if (byteSize > maxGithubBytes) {
+              const mb = (byteSize / (1024 * 1024)).toFixed(1);
+              const message = `Backup is ${mb} MB, which exceeds the 25 MB GitHub push limit. Turn off "Include replays" or rely on your local backup folder.`;
               patchStatus({ githubError: message });
               appendLog(`GitHub backup skipped: ${message}`, 'warn');
+            } else {
+              try {
+                await pushBackupToPrivateRepo(slug, json, getStoredGithubPat(), `Sidereroll backup ${now.toISOString()}`);
+                await saveBackupMeta({ lastGithubBackupAt: startedAt });
+                patchStatus({ githubLastAt: startedAt, githubError: null });
+                appendLog(`Pushed the backup to private repo ${slug.owner}/${slug.repo}.`, 'info');
+              } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                patchStatus({ githubError: message });
+                appendLog(`GitHub backup skipped: ${message}`, 'warn');
+              }
             }
           }
         }

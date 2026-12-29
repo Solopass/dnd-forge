@@ -543,6 +543,15 @@ export function autoFixContrastHex(bgHex: string): string {
   return whiteRatio >= darkRatio ? '#f8fafc' : '#111827';
 }
 
+/** Mixes a hex color with black (ratio = weight of original color, matching color-mix in tokens.css). */
+export function darkenHex(hex: string, colorWeight = 0.82): string {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return hex;
+  const w = Math.max(0, Math.min(1, colorWeight));
+  const toHex = (n: number) => Math.round(n * w).toString(16).padStart(2, '0');
+  return `#${toHex(rgb[0])}${toHex(rgb[1])}${toHex(rgb[2])}`;
+}
+
 function mapDisplayFont(font: ThemeDisplayFont): string {
   switch (font) {
     case 'Cinzel':
@@ -623,6 +632,7 @@ export function applyThemeToDocument(theme: ThemeDefinition): void {
     '--text-secondary': tokens.textSecondary,
     '--text-muted': tokens.textMuted,
     '--accent-brand': tokens.accentBrand,
+    '--on-accent-brand': autoFixContrastHex(darkenHex(tokens.accentBrand, 0.82)),
     '--accent-blue': tokens.accentBlue ?? tokens.accentBrand,
     '--accent-gold': tokens.accentGold ?? tokens.accentSecondary,
     '--accent-amber': tokens.accentWarning,

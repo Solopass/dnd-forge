@@ -82,7 +82,7 @@ export function signalsFromDdbFields(fields: Record<string, string>): RulesetSig
       if (m) note(signals.weak2024, `a weapon lists the mastery "${m}", but D&D Beyond prints those on 2014 sheets too`);
     }
     if (/^spellsource\d+$/.test(key)) classifySourceLabel(v, signals);
-    if (/^featurestraits\d$|^actions\d$/.test(key)) {
+    if (/^features(?:and)?traits\d+$|^actions\d+$/.test(key)) {
       for (const line of v.split(/\r?\n/)) {
         const m = line.trim().match(/^\*\s+(.+?)(?:\s+•\s+(.+))?$/);
         if (!m?.[1]) continue;

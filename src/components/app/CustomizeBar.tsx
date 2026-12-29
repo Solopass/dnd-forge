@@ -5,10 +5,19 @@ import {
   DEFAULT_HERO_ITEMS,
   HERO_ITEM_IDS,
   HERO_ITEM_LABELS,
+  PASSIVES_STRIP_LABELS,
+  PASSIVES_STRIP_MODES,
   RAIL_MODES,
   STRIP_MODES,
+  TICKER_FEED_IDS,
+  TICKER_FEED_LABELS,
+  TICKER_SPEEDS,
+  TICKER_SPEED_LABELS,
   availableBlocks,
   getHeroItems,
+  getPassivesBar,
+  getTickerFeeds,
+  getTickerSpeed,
   moveBlock,
   moveBlockToSide,
   moveCenter,
@@ -18,9 +27,12 @@ import {
   setCenterHidden,
   setCenterSize,
   setHeroItems,
+  setPassivesBar,
   setRail,
   setStrip,
+  setTickerSpeed,
   toggleHeroItem,
+  toggleTickerFeed,
 } from '../../engine/column-layout';
 import { BUILTIN_LAYOUT_PRESETS, toggleWidgetVisibility } from '../../engine/layout-engine';
 import { cleanPreset, newPresetId, cleanPresetName, type LayoutPreset } from '../../engine/layout-preset';
@@ -135,14 +147,24 @@ export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset
         <span className="forge-muted text-sm">Drag the column edges, or use the buttons. Nothing is saved until you press Done.</span>
         <span className="customize-bar__spacer" />
         {kind === 'classic' ? (
-          <div className="customize-choice" role="group" aria-label="Top stats strip">
-            <span className="text-sm">Top strip</span>
-            {STRIP_MODES.map((m) => (
-              <button key={m} type="button" className={`pill ${config.strip === m ? 'active' : ''}`} aria-pressed={config.strip === m} onClick={() => onChange((c) => setStrip(c, m))}>
-                {STRIP_LABEL[m]}
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="customize-choice" role="group" aria-label="Top stats strip">
+              <span className="text-sm">Top strip</span>
+              {STRIP_MODES.map((m) => (
+                <button key={m} type="button" className={`pill ${config.strip === m ? 'active' : ''}`} aria-pressed={config.strip === m} onClick={() => onChange((c) => setStrip(c, m))}>
+                  {STRIP_LABEL[m]}
+                </button>
+              ))}
+            </div>
+            <div className="customize-choice" role="group" aria-label="Passives bar">
+              <span className="text-sm">Passives bar</span>
+              {PASSIVES_STRIP_MODES.map((m) => (
+                <button key={m} type="button" className={`pill ${getPassivesBar(config) === m ? 'active' : ''}`} aria-pressed={getPassivesBar(config) === m} onClick={() => onChange((c) => setPassivesBar(c, m))}>
+                  {PASSIVES_STRIP_LABELS[m]}
+                </button>
+              ))}
+            </div>
+          </>
         ) : (
           <div className="customize-choice" role="group" aria-label="Nav bar">
             <span className="text-sm">Nav bar</span>
@@ -158,6 +180,37 @@ export function CustomizeBar({ kind, config, onChange, onDone, onCancel, onReset
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         <button type="button" className="btn btn-primary" onClick={onDone}>Done</button>
       </div>
+      {kind === 'classic' && getPassivesBar(config) === 'ticker' && (
+        <div className="customize-choice customize-choice--wrap" role="group" aria-label="Ticker feeds and speed">
+          <span className="text-sm">Ticker feeds</span>
+          {TICKER_FEED_IDS.map((f) => {
+            const active = getTickerFeeds(config).includes(f);
+            return (
+              <button
+                key={f}
+                type="button"
+                className={`pill ${active ? 'active' : ''}`}
+                aria-pressed={active}
+                onClick={() => onChange((c) => toggleTickerFeed(c, f))}
+              >
+                {TICKER_FEED_LABELS[f]}
+              </button>
+            );
+          })}
+          <span className="text-sm">Speed</span>
+          {TICKER_SPEEDS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`pill ${getTickerSpeed(config) === s ? 'active' : ''}`}
+              aria-pressed={getTickerSpeed(config) === s}
+              onClick={() => onChange((c) => setTickerSpeed(c, s))}
+            >
+              {TICKER_SPEED_LABELS[s]}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="customize-bar__groups">
         {blockGroup('left')}
         {blockGroup('right')}

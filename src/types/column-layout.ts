@@ -4,6 +4,21 @@ export type BlockSize = 'small' | 'normal' | 'large';
 export type ColumnSide = 'left' | 'right';
 export type StripMode = 'slim' | 'big' | 'hidden';
 export type RailMode = 'full' | 'icons';
+export type PassivesStripMode = 'ticker' | 'bar' | 'compact' | 'off';
+export type TickerSpeed = 'slow' | 'normal' | 'fast';
+export type TickerFeedId =
+  | 'passives'
+  | 'skills'
+  | 'defense'
+  | 'conditions'
+  | 'combat'
+  | 'resources'
+  | 'spellSlots'
+  | 'attunement'
+  | 'currency'
+  | 'xp'
+  | 'senses'
+  | 'latestRoll';
 
 /** Sheet blocks that live in the left or right column. */
 export type SheetBlockId = 'hp' | 'abilities' | 'resources' | 'skills';
@@ -51,6 +66,12 @@ export interface ColumnLayoutConfig {
   strip: StripMode;
   /** Classic only: ordered list of chips shown in the hero banner above the ability strip. */
   heroItems?: HeroItemId[];
+  /** Classic only: how to show the condensed passives & skills area. */
+  passivesBar?: PassivesStripMode;
+  /** Classic only: which feeds cycle inside the ticker bar. */
+  tickerFeeds?: TickerFeedId[];
+  /** Classic only: marquee scroll speed for the ticker bar. */
+  tickerSpeed?: TickerSpeed;
   /** Unified only. */
   rail: RailMode;
 }

@@ -6,6 +6,9 @@ import {
   columnShape,
   defaultColumnLayout,
   getHeroItems,
+  getPassivesBar,
+  getTickerFeeds,
+  getTickerSpeed,
   isDefaultColumnLayout,
   moveBlock,
   moveBlockToSide,
@@ -13,11 +16,15 @@ import {
   moveHeroItem,
   normalizeColumnLayout,
   normalizeHeroItems,
+  normalizeTickerFeeds,
   resizeColumn,
   setBlockHidden,
   setCenterHidden,
+  setPassivesBar,
   setStrip,
+  setTickerSpeed,
   toggleHeroItem,
+  toggleTickerFeed,
   visibleBlocks,
 } from '../column-layout';
 
@@ -148,5 +155,29 @@ describe('heroItems helpers', () => {
     const moved = moveHeroItem(base, 'passive', -1);
     expect(getHeroItems(moved).slice(0, 2)).toEqual(['passive', 'hp']);
     expect(moveHeroItem(base, 'hp', -1)).toBe(base);
+  });
+});
+
+describe('passivesBar and tickerFeeds helpers', () => {
+  it('defaults Classic passivesBar to ticker with passives and skills feeds', () => {
+    const base = defaultColumnLayout('classic');
+    expect(getPassivesBar(base)).toBe('ticker');
+    expect(getTickerFeeds(base)).toEqual(['passives', 'skills']);
+    expect(normalizeTickerFeeds([])).toEqual(['passives', 'skills']);
+    expect(normalizeTickerFeeds(['skills', 'skills', 'bogus', 'combat'])).toEqual(['skills', 'combat']);
+  });
+  it('switches passivesBar mode and never removes the last ticker feed', () => {
+    const base = defaultColumnLayout('classic');
+    expect(getPassivesBar(setPassivesBar(base, 'bar'))).toBe('bar');
+    expect(getPassivesBar(setPassivesBar(base, 'compact'))).toBe('compact');
+    expect(getPassivesBar(setPassivesBar(base, 'off'))).toBe('off');
+    const withCombat = toggleTickerFeed(base, 'combat');
+    expect(getTickerFeeds(withCombat)).toEqual(['passives', 'skills', 'combat']);
+    const onlyOne = toggleTickerFeed(base, 'passives');
+    expect(getTickerFeeds(onlyOne)).toEqual(['skills']);
+    expect(getTickerFeeds(toggleTickerFeed(onlyOne, 'skills'))).toEqual(['skills']);
+    expect(getTickerSpeed(base)).toBe('normal');
+    expect(getTickerSpeed(setTickerSpeed(base, 'slow'))).toBe('slow');
+    expect(getTickerSpeed(setTickerSpeed(base, 'fast'))).toBe('fast');
   });
 });

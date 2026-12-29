@@ -6,10 +6,13 @@ import type {
   ColumnLayoutKind,
   ColumnSide,
   HeroItemId,
+  PassivesStripMode,
   RailMode,
   SheetBlockEntry,
   SheetBlockId,
   StripMode,
+  TickerFeedId,
+  TickerSpeed,
 } from '../types/column-layout';
 
 /** Pure helpers for the Classic / Unified column layout: defaults, move, hide, resize, and one cleaner for unknown input. */
@@ -18,6 +21,48 @@ export const BLOCK_IDS: readonly SheetBlockId[] = ['hp', 'abilities', 'resources
 export const BLOCK_SIZES: readonly BlockSize[] = ['small', 'normal', 'large'];
 export const STRIP_MODES: readonly StripMode[] = ['slim', 'big', 'hidden'];
 export const RAIL_MODES: readonly RailMode[] = ['full', 'icons'];
+export const PASSIVES_STRIP_MODES: readonly PassivesStripMode[] = ['ticker', 'bar', 'compact', 'off'];
+export const PASSIVES_STRIP_LABELS: Record<PassivesStripMode, string> = {
+  ticker: 'Ticker',
+  bar: 'Bar',
+  compact: 'Compact',
+  off: 'Off',
+};
+export const TICKER_SPEEDS: readonly TickerSpeed[] = ['slow', 'normal', 'fast'];
+export const TICKER_SPEED_LABELS: Record<TickerSpeed, string> = {
+  slow: 'Slow',
+  normal: 'Normal',
+  fast: 'Fast',
+};
+export const TICKER_FEED_IDS: readonly TickerFeedId[] = [
+  'passives',
+  'skills',
+  'defense',
+  'conditions',
+  'combat',
+  'resources',
+  'spellSlots',
+  'attunement',
+  'currency',
+  'xp',
+  'senses',
+  'latestRoll',
+];
+export const TICKER_FEED_LABELS: Record<TickerFeedId, string> = {
+  passives: 'Passives',
+  skills: 'Skills',
+  defense: 'AC/Init/Spd',
+  conditions: 'Status',
+  combat: 'Combat',
+  resources: 'Pools',
+  spellSlots: 'Spell Slots',
+  attunement: 'Attuned',
+  currency: 'Gold',
+  xp: 'XP',
+  senses: 'Speeds',
+  latestRoll: 'Latest',
+};
+export const DEFAULT_TICKER_FEEDS: readonly TickerFeedId[] = ['passives', 'skills'];
 
 export const HERO_ITEM_IDS: readonly HeroItemId[] = [
   'hp',
@@ -138,6 +183,50 @@ export function moveHeroItem(cfg: ColumnLayoutConfig, id: HeroItemId, dir: -1 | 
   return { ...cfg, heroItems: next };
 }
 
+export function normalizeTickerFeeds(input: unknown): TickerFeedId[] {
+  if (!Array.isArray(input)) return [...DEFAULT_TICKER_FEEDS];
+  const seen = new Set<TickerFeedId>();
+  const out: TickerFeedId[] = [];
+  for (const raw of input.slice(0, 20)) {
+    if (typeof raw !== 'string') continue;
+    if ((TICKER_FEED_IDS as readonly string[]).includes(raw) && !seen.has(raw as TickerFeedId)) {
+      seen.add(raw as TickerFeedId);
+      out.push(raw as TickerFeedId);
+    }
+  }
+  return out.length > 0 ? out : [...DEFAULT_TICKER_FEEDS];
+}
+
+export function getPassivesBar(cfg: ColumnLayoutConfig): PassivesStripMode {
+  return oneOf(PASSIVES_STRIP_MODES, cfg.passivesBar, 'ticker');
+}
+
+export function setPassivesBar(cfg: ColumnLayoutConfig, mode: PassivesStripMode): ColumnLayoutConfig {
+  return { ...cfg, passivesBar: oneOf(PASSIVES_STRIP_MODES, mode, 'ticker') };
+}
+
+export function getTickerFeeds(cfg: ColumnLayoutConfig): TickerFeedId[] {
+  return cfg.tickerFeeds ? normalizeTickerFeeds(cfg.tickerFeeds) : [...DEFAULT_TICKER_FEEDS];
+}
+
+export function toggleTickerFeed(cfg: ColumnLayoutConfig, feed: TickerFeedId): ColumnLayoutConfig {
+  const current = getTickerFeeds(cfg);
+  if (current.includes(feed)) {
+    // Keep at least one feed enabled so the ticker never goes completely blank.
+    if (current.length <= 1) return cfg;
+    return { ...cfg, tickerFeeds: current.filter((f) => f !== feed) };
+  }
+  return { ...cfg, tickerFeeds: [...current, feed] };
+}
+
+export function getTickerSpeed(cfg: ColumnLayoutConfig): TickerSpeed {
+  return oneOf(TICKER_SPEEDS, cfg.tickerSpeed, 'normal');
+}
+
+export function setTickerSpeed(cfg: ColumnLayoutConfig, speed: TickerSpeed): ColumnLayoutConfig {
+  return { ...cfg, tickerSpeed: oneOf(TICKER_SPEEDS, speed, 'normal') };
+}
+
 export function defaultColumnLayout(kind: ColumnLayoutKind): ColumnLayoutConfig {
   return {
     v: 1,
@@ -146,7 +235,14 @@ export function defaultColumnLayout(kind: ColumnLayoutKind): ColumnLayoutConfig 
     blocks: BLOCK_IDS.map((id) => ({ id, side: 'left', hidden: false, size: 'normal' })),
     center: CENTER_IDS[kind].map((id) => ({ id, hidden: false, size: 'normal' })),
     strip: 'slim',
-    ...(kind === 'classic' ? { heroItems: [...DEFAULT_HERO_ITEMS] } : {}),
+    ...(kind === 'classic'
+      ? {
+          heroItems: [...DEFAULT_HERO_ITEMS],
+          passivesBar: 'ticker' as PassivesStripMode,
+          tickerFeeds: [...DEFAULT_TICKER_FEEDS],
+          tickerSpeed: 'normal' as TickerSpeed,
+        }
+      : {}),
     rail: 'full',
   };
 }
@@ -197,7 +293,14 @@ export function normalizeColumnLayout(kind: ColumnLayoutKind, input: unknown): C
     blocks,
     center,
     strip: kind === 'classic' ? oneOf(STRIP_MODES, input.strip, 'slim') : 'slim',
-    ...(kind === 'classic' ? { heroItems: normalizeHeroItems(input.heroItems) } : {}),
+    ...(kind === 'classic'
+      ? {
+          heroItems: normalizeHeroItems(input.heroItems),
+          passivesBar: oneOf(PASSIVES_STRIP_MODES, input.passivesBar, 'ticker'),
+          tickerFeeds: normalizeTickerFeeds(input.tickerFeeds),
+          tickerSpeed: oneOf(TICKER_SPEEDS, input.tickerSpeed, 'normal'),
+        }
+      : {}),
     rail: kind === 'unified' ? oneOf(RAIL_MODES, input.rail, 'full') : 'full',
   };
   return ensureVisible(kind, cfg);

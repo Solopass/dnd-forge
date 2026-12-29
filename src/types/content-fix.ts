@@ -7,8 +7,10 @@ export type ContentFixPatch = Record<string, unknown>;
 export interface ContentFix {
   id: string;
   entityId: string;
-  /** Hash of the original entry when the fix was made; a mismatch later means the source changed (needs re-review). */
+  /** Hash of the original entry when the fix was made; kept for backward compatibility with older fixes. */
   baseSnapshotHash: string;
+  /** Hash of entityId plus only the fields touched by `patch` (excluding derived/sheet-copy fields). */
+  baseFieldHash?: string;
   patch: ContentFixPatch;
   note: string;
   /** "Player" or "DM" (the table role), optionally with a name: "Player (Mira)". */

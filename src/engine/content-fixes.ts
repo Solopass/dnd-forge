@@ -56,6 +56,20 @@ export function hashEntity(e: CompendiumEntity): string {
   return hashString(stableStringify(content));
 }
 
+/**
+ * Stable hash of an entry's id plus ONLY the specified patch field paths (ignoring derived and sheet-copy fields).
+ * Lets an approved fix survive reloads when derived fields (like `searchTokens`) or unrelated fields change.
+ */
+export function hashEntityFields(e: CompendiumEntity, paths: readonly string[]): string {
+  const flat = flatten(e);
+  const picked: Record<string, unknown> = { id: e.id };
+  const sorted = [...new Set(paths)].filter((p) => !NON_CONTENT_FIELDS.has(p)).sort();
+  for (const p of sorted) {
+    picked[p] = flat[p] === undefined ? null : flat[p];
+  }
+  return hashString(stableStringify(picked));
+}
+
 // ---------------------------------------------------------------- paths
 
 /** Flattens an entry to editable leaves: top-level fields, monsterMeta.<k>, activities.<id>.<k>. */
@@ -103,6 +117,9 @@ const FIELD_LABELS: Record<string, string> = {
   ac: 'AC',
   hp: 'HP',
   cr: 'CR',
+  imageUrl: 'Picture',
+  artCredit: 'Art credit',
+  icon: 'Icon',
 };
 
 export function labelForPath(path: string, entity?: CompendiumEntity): string {
@@ -170,8 +187,11 @@ export function applyPatch(entity: CompendiumEntity, patch: ContentFixPatch): Co
 
 export type EffectiveFixState = ContentFixStatus | 'needs-re-review';
 
-/** True when the entry changed since the fix was made (so the fix may no longer fit). */
+/** True when the entry fields touched by the fix changed since the fix was made (so the fix may no longer fit). */
 export function isStale(fix: ContentFix, base: CompendiumEntity): boolean {
+  if (fix.baseFieldHash !== undefined) {
+    return fix.baseFieldHash !== hashEntityFields(base, Object.keys(fix.patch));
+  }
   return fix.baseSnapshotHash !== hashEntity(base);
 }
 
@@ -251,6 +271,7 @@ export function createFix(input: CreateFixInput): { fix: ContentFix } | { error:
       id: newFixId(now.getTime()),
       entityId: input.base.id,
       baseSnapshotHash: hashEntity(input.base),
+      baseFieldHash: hashEntityFields(input.base, Object.keys(patch)),
       patch,
       note,
       author: input.author,

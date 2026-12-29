@@ -15,7 +15,7 @@ const GRANT_FIELDS = ['grantedBy', 'castingAbility', 'freeCast', 'alwaysPrepared
 const isGrantPath = (path: string) => GRANT_FIELDS.some((k) => path === k || path.startsWith(`${k}.`));
 
 /** Bookkeeping that changes with every pack update without changing what the item does. */
-const IGNORED_PATHS = new Set(['ruleset', 'packId', 'packVersion', 'packRef', 'packFile', 'searchTokens']);
+const IGNORED_PATHS = new Set(['ruleset', 'source', 'packId', 'packVersion', 'packRef', 'packFile', 'searchTokens']);
 
 export interface SheetItemUpdate {
   itemId: string;

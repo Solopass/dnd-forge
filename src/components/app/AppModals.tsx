@@ -386,6 +386,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           <WelcomeDialog
             isOpen
             onClose={closeWelcome}
+            onSelectRole={(role) => setTableRolePersisted(role)}
             onChoose={(role, layout) => {
               setTableRolePersisted(role);
               if (role === 'player') {

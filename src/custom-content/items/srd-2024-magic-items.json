@@ -518,7 +518,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Topple",
-    "weight": 4
+    "weight": 4,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-boots-of-elvenkind",
@@ -1002,7 +1003,8 @@
       }
     },
     "weaponMastery": "Nick",
-    "weight": 1
+    "weight": 1,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-dancing-sword",
@@ -1140,7 +1142,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Sap",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 3
   },
   {
     "id": "srd24-mi-arm-demon-armor",
@@ -1260,7 +1263,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Sap",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-dust-of-disappearance",
@@ -1350,7 +1354,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Push",
-    "weight": 5
+    "weight": 5,
+    "magicBonus": 3
   },
   {
     "id": "srd24-mi-gear-efficient-quiver",
@@ -1473,7 +1478,8 @@
       }
     },
     "weaponMastery": "Slow",
-    "weight": 2
+    "weight": 2,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-eversmoking-bottle",
@@ -1743,7 +1749,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Sap",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-arm-glamoured-studded-leather",
@@ -1849,7 +1856,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Push",
-    "weight": 5
+    "weight": 5,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-handy-haversack",
@@ -2013,7 +2021,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Sap",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 3
   },
   {
     "id": "srd24-mi-gear-horn-of-blasting",
@@ -2345,7 +2354,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Sap",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-mace-of-disruption",
@@ -2411,7 +2421,8 @@
       "properties": []
     },
     "weaponMastery": "Sap",
-    "weight": 2
+    "weight": 2,
+    "magicBonus": 1
   },
   {
     "id": "srd24-mi-gear-mace-of-terror",
@@ -2751,7 +2762,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Sap",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-gear-oathbow",
@@ -3288,7 +3300,8 @@
       "versatileDamage": "1d8"
     },
     "weaponMastery": "Topple",
-    "weight": 4
+    "weight": 4,
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-gear-ring-of-animal-influence",
@@ -3887,7 +3900,8 @@
       ]
     },
     "weaponMastery": "Nick",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 2
   },
   {
     "id": "srd24-mi-arm-shield",
@@ -4756,7 +4770,8 @@
       "versatileDamage": "1d10"
     },
     "weaponMastery": "Sap",
-    "weight": 3
+    "weight": 3,
+    "magicBonus": 3
   },
   {
     "id": "srd24-mi-gear-wand-of-binding",

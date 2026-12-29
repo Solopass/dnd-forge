@@ -1140,6 +1140,9 @@ export function buildCharacterFromPreset(
     if (cannotCastYet && found.category === 'spell' && (found.spellLevel ?? 0) > 0) continue;
     const clone = structuredClone(found);
     clone.ruleset = input.ruleset;
+    if (input.ruleset === '2024' && clone.source === 'SRD 5.1') {
+      clone.source = 'SRD 5.2';
+    }
     if (clone.category === 'armor' || clone.category === 'shield' || clone.category === 'weapon') {
       clone.equipped = true;
     }

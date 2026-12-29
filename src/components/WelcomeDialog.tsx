@@ -8,6 +8,7 @@ interface WelcomeDialogProps {
   /** Called for both "Skip" and the final choice (and Esc / Close): the welcome never comes back on its own. */
   onClose: () => void;
   onChoose: (role: 'player' | 'dm', layout: WelcomeLayout) => void;
+  onSelectRole?: (role: 'player' | 'dm') => void;
 }
 
 const LAYOUTS: Array<{ id: WelcomeLayout; name: string; text: string; recommended?: boolean }> = [
@@ -17,7 +18,7 @@ const LAYOUTS: Array<{ id: WelcomeLayout; name: string; text: string; recommende
 ];
 
 /** First start: who are you, and which layout. Everything here can be changed later from the header. */
-export function WelcomeDialog({ isOpen, onClose, onChoose }: WelcomeDialogProps) {
+export function WelcomeDialog({ isOpen, onClose, onChoose, onSelectRole }: WelcomeDialogProps) {
   const [step, setStep] = useState<'role' | 'layout'>('role');
   return (
     <ModalDialog isOpen={isOpen} onClose={onClose} title="Welcome to Sidereroll">
@@ -26,7 +27,14 @@ export function WelcomeDialog({ isOpen, onClose, onChoose }: WelcomeDialogProps)
           <>
             <div className="text-md">How will you use it?</div>
             <div className="forge-row wrap gap-2">
-              <button type="button" className="btn btn-primary" onClick={() => setStep('layout')}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  onSelectRole?.('player');
+                  setStep('layout');
+                }}
+              >
                 I&apos;m playing a character
               </button>
               <button type="button" className="btn" onClick={() => onChoose('dm', 'classic')}>

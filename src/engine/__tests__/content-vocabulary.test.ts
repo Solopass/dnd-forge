@@ -22,8 +22,8 @@ const MODS = { str: 3, dex: 2, con: 1, int: 0, wis: -1, cha: 4 };
 describe('formula tokens', () => {
   it('replaces every token in FORMULA_TOKENS, keeping the prefix rule', () => {
     const out = resolveFormulaVariables('@prof+@mod+@spell+@spell_dc+@spell_atk+@lvl+@str+@dex+@con+@int+@wis+@cha', MODS, 3, 'str', 4, 7);
-    // prof 3, mod(str) 3, spell 4, dc 8+3+4=15, atk 3+4=7, lvl 7, abilities
-    expect(out).toBe('3+3+4+15+7+7+3+2+1+0+-1+4');
+    // prof 3, mod(str) 3, spell 4, dc 8+3+4=15, atk 3+4=7, lvl 7, abilities (sign-normalized: +-1 -> -1)
+    expect(out).toBe('3+3+4+15+7+7+3+2+1+0-1+4');
     expect(out).not.toContain('@');
   });
 

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import { buildBacklinkIndex, normalizeWikiKey, parseWikiLinks, resolveWikiTarget } from '../../engine/wiki-links';
 import type {
@@ -45,6 +45,7 @@ export function BinderTab({
   const [entryImage, setEntryImage] = useState<string | undefined>(undefined);
   const [entryStatus, setEntryStatus] = useState<CampaignEntry['status']>('active');
   const [mentionQuery, setMentionQuery] = useState<{ start: number; end: number; query: string } | null>(null);
+  const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -83,12 +84,14 @@ export function BinderTab({
     const match = before.match(/(^|[\s([{"'])@([^\s@\[\]]*)$/);
     if (!match) {
       setMentionQuery(null);
+      setActiveSuggestionIdx(0);
       return;
     }
     const lead = match[1] ?? '';
     const query = match[2] ?? '';
     const start = (match.index ?? 0) + lead.length;
     setMentionQuery({ start, end: caret, query });
+    setActiveSuggestionIdx(0);
   };
 
   const insertMention = (title: string) => {
@@ -98,6 +101,7 @@ export function BinderTab({
     const nextCaret = mentionQuery.start + token.length + 1;
     setEntryBody(nextBody);
     setMentionQuery(null);
+    setActiveSuggestionIdx(0);
     queueMicrotask(() => {
       if (bodyRef.current) {
         bodyRef.current.focus();
@@ -124,6 +128,8 @@ export function BinderTab({
     setEntrySummary('');
     setEntryBody('');
     setEntryImage(undefined);
+    setMentionQuery(null);
+    setActiveSuggestionIdx(0);
   };
 
   return (
@@ -174,7 +180,34 @@ export function BinderTab({
                     />
                   )}
                   <div className="pre-wrap text-md">
-                    {entry.body || entry.summary}
+                    {(() => {
+                      const text = entry.body || entry.summary || '';
+                      const links = parseWikiLinks(text);
+                      if (links.length === 0) return text;
+                      const parts: ReactNode[] = [];
+                      let cursor = 0;
+                      for (const link of links) {
+                        if (link.start > cursor) parts.push(text.slice(cursor, link.start));
+                        const resolved = resolveWikiTarget(link.target, campaign.entries);
+                        parts.push(
+                          <button
+                            key={`${entry.id}-${link.start}-${link.raw}`}
+                            type="button"
+                            className={`pill ${resolved ? 'active' : ''}`}
+                            title={resolved ? `Jump to ${resolved.title}` : `Search for ${link.target}`}
+                            onClick={() => {
+                              setCatFilter('all');
+                              setEntrySearch(resolved ? resolved.title : link.target);
+                            }}
+                          >
+                            {link.label}
+                          </button>
+                        );
+                        cursor = link.end;
+                      }
+                      if (cursor < text.length) parts.push(text.slice(cursor));
+                      return parts;
+                    })()}
                   </div>
                   {(() => {
                     const links = parseWikiLinks(entry.body || '');
@@ -258,6 +291,7 @@ export function BinderTab({
                         setEntryImage(entry.imageDataUrl);
                         setEntryStatus(entry.status);
                         setMentionQuery(null);
+                        setActiveSuggestionIdx(0);
                       }}
                     >
                       Edit
@@ -338,16 +372,36 @@ export function BinderTab({
             rows={5}
             className="forge-input"
             value={entryBody}
+            aria-activedescendant={
+              mentionQuery && mentionSuggestions.length > 0
+                ? `binder-mention-opt-${Math.min(activeSuggestionIdx, mentionSuggestions.length - 1)}`
+                : undefined
+            }
             onChange={(e) => {
               const val = e.target.value;
               setEntryBody(val);
               detectMention(val, e.target.selectionStart ?? val.length);
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Escape' && mentionQuery) {
+              if (!mentionQuery) return;
+              if (e.key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
                 setMentionQuery(null);
+                setActiveSuggestionIdx(0);
+                return;
+              }
+              if (mentionSuggestions.length === 0) return;
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setActiveSuggestionIdx((i) => (i + 1) % mentionSuggestions.length);
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActiveSuggestionIdx((i) => (i - 1 + mentionSuggestions.length) % mentionSuggestions.length);
+              } else if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                const picked = mentionSuggestions[Math.min(activeSuggestionIdx, mentionSuggestions.length - 1)];
+                if (picked) insertMention(picked.title);
               }
             }}
             onFocus={() => {
@@ -368,21 +422,26 @@ export function BinderTab({
           />
           {mentionQuery && mentionSuggestions.length > 0 && (
             <div className="pill-row" role="listbox" aria-label="Entity mention suggestions">
-              {mentionSuggestions.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="option"
-                  aria-selected={false}
-                  className="pill"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    insertMention(item.title);
-                  }}
-                >
-                  @{item.title}
-                </button>
-              ))}
+              {mentionSuggestions.map((item, idx) => {
+                const isSelected = idx === Math.min(activeSuggestionIdx, mentionSuggestions.length - 1);
+                return (
+                  <button
+                    key={item.id}
+                    id={`binder-mention-opt-${idx}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`pill ${isSelected ? 'active' : ''}`}
+                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      insertMention(item.title);
+                    }}
+                  >
+                    @{item.title}
+                  </button>
+                );
+              })}
             </div>
           )}
         </label>
@@ -429,6 +488,8 @@ export function BinderTab({
                 setEntrySummary('');
                 setEntryBody('');
                 setEntryImage(undefined);
+                setMentionQuery(null);
+                setActiveSuggestionIdx(0);
               }}
             >
               Cancel Edit

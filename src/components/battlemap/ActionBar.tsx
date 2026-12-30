@@ -1,5 +1,6 @@
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import type { ResolvedActivity } from '../../types/character';
+import type { AbilityKey } from '../../types/core';
 import type { CombatantNode } from '../../types/combat';
 import { standUpBlockedReason, type ManeuverKind } from '../../engine/combat-maneuvers';
 import { parseAoeFromActivity, type AoeShape } from '../../engine/vtt-aoe';
@@ -73,6 +74,17 @@ export function BattlemapActionBar({
   const [readyOpen, setReadyOpen] = useState(false);
   const [readyTrigger, setReadyTrigger] = useState('When an enemy moves or acts');
   const [readyDescription, setReadyDescription] = useState('Readied attack or spell');
+  const [groupSaveOpen, setGroupSaveOpen] = useState(false);
+  const [groupSaveAbility, setGroupSaveAbility] = useState<AbilityKey>('dex');
+  const [groupSaveDc, setGroupSaveDc] = useState('13');
+  const [groupSaveDamage, setGroupSaveDamage] = useState('3d6');
+  const [groupSaveType, setGroupSaveType] = useState('fire');
+
+  useEffect(() => {
+    if (!draftAoE || draftAoE.activity) {
+      setGroupSaveOpen(false);
+    }
+  }, [draftAoE]);
   const [strictMountRules, setStrictMountRules] = useState(() => {
     try {
       return localStorage.getItem('dnd-forge-strict-mount-rules') === 'true';
@@ -458,21 +470,117 @@ export function BattlemapActionBar({
             </button>
           )}
           {!draftAoE.activity && aoeHitCombatants.length > 0 && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                onSetTargets?.(aoeHitCombatants.map((c) => c.id));
+            <>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  onSetTargets?.(aoeHitCombatants.map((c) => c.id));
+                  onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
+                  setGroupSaveOpen(false);
+                  setDraftAoE(null);
+                }}
+              >
+                Target Inside ({aoeHitCombatants.length})
+              </button>
+              {onTriggerActivity && (
+                <button
+                  type="button"
+                  className={`btn${groupSaveOpen ? ' btn-primary' : ''}`}
+                  aria-expanded={groupSaveOpen}
+                  onClick={() => setGroupSaveOpen((prev) => !prev)}
+                >
+                  Group Save
+                </button>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setGroupSaveOpen(false);
+              setDraftAoE(null);
+            }}
+          >
+            Cancel AoE
+          </button>
+          {groupSaveOpen && !draftAoE.activity && aoeHitCombatants.length > 0 && onTriggerActivity && (
+            <form
+              className="forge-row wrap gap-2"
+              aria-label="Freeform AoE Group Save"
+              noValidate
+              onSubmit={(e) => {
+                e.preventDefault();
+                const hitIds = aoeHitCombatants.map((c) => c.id);
+                const parsedDc = Number.parseInt(groupSaveDc, 10);
+                const dc = Number.isFinite(parsedDc) ? Math.max(1, Math.min(30, parsedDc)) : 13;
+                const formula = groupSaveDamage.trim();
+                const dmgType = groupSaveType.trim() || 'force';
+                const synthetic: ResolvedActivity = {
+                  id: `aoe-save-${Date.now().toString(36)}`,
+                  name: `${draftAoE.kind.toUpperCase()} AoE Save`,
+                  type: 'save',
+                  actionEconomy: 'free',
+                  saveAbility: groupSaveAbility,
+                  ...(formula ? { damageFormula: formula, damageType: dmgType } : {}),
+                  parentItemId: 'battlemap-aoe',
+                  parentItemName: 'Battlemap AoE',
+                  concentration: false,
+                  computedAttackBonus: null,
+                  computedSaveDc: dc,
+                  computedDamage: formula || null,
+                };
                 onAddTemplate(draftAoE.kind, draftAoE.x, draftAoE.y, draftAoE.radiusFeet, draftAoE.angleDeg);
+                onSetTargets?.(hitIds);
+                onTriggerActivity(synthetic, undefined, false, hitIds);
+                setGroupSaveOpen(false);
                 setDraftAoE(null);
               }}
             >
-              Target Inside ({aoeHitCombatants.length})
-            </button>
+              <select
+                aria-label="Save ability"
+                className="input input-compact"
+                value={groupSaveAbility}
+                onChange={(e) => setGroupSaveAbility(e.target.value as AbilityKey)}
+              >
+                <option value="str">STR</option>
+                <option value="dex">DEX</option>
+                <option value="con">CON</option>
+                <option value="int">INT</option>
+                <option value="wis">WIS</option>
+                <option value="cha">CHA</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                className="input input-compact"
+                aria-label="Save DC"
+                value={groupSaveDc}
+                onChange={(e) => setGroupSaveDc(e.target.value)}
+              />
+              <input
+                type="text"
+                className="input input-compact"
+                aria-label="Damage formula"
+                placeholder="e.g. 3d6 (optional)"
+                value={groupSaveDamage}
+                onChange={(e) => setGroupSaveDamage(e.target.value)}
+              />
+              <input
+                type="text"
+                className="input input-compact"
+                aria-label="Damage type"
+                placeholder="fire"
+                value={groupSaveType}
+                onChange={(e) => setGroupSaveType(e.target.value)}
+              />
+              <button type="submit" className="btn btn-primary">
+                Roll Save ({aoeHitCombatants.length})
+              </button>
+            </form>
           )}
-          <button type="button" className="btn" onClick={() => setDraftAoE(null)}>
-            Cancel AoE
-          </button>
         </div>
       )}
     </div>

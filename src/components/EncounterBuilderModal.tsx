@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { crToXp, evaluateEncounterDifficulty, generateEncounter, normalizeCr, type GeneratorDifficulty } from '../engine/encounter-math';
 import { simulateEncounterDifficulty } from '../engine/encounter-sim';
 import { dedupeCompendium } from '../engine/compendium-dedupe';
@@ -8,39 +8,16 @@ import { CompendiumEntity, CreatureSize } from '../types/compendium';
 import { ModalDialog } from './ModalDialog';
 import { defaultIconForEntity } from '../engine/icon-catalog';
 import { EntityImage } from './EntityImage';
-
-interface EncounterPreset {
-  id: string;
-  name: string;
-  items: Array<{ entityId: string; name: string; count: number }>;
-}
-
-const PRESETS_KEY = 'sidereroll-encounter-presets';
-const WAVE_QUEUE_KEY = 'sidereroll-encounter-waves';
-
-function readEncounterList(key: string): EncounterPreset[] {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as EncounterPreset[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveEncounterList(key: string, next: EncounterPreset[]): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(next));
-  } catch {
-    // ignore storage errors
-  }
-}
-
-const readEncounterPresets = () => readEncounterList(PRESETS_KEY);
-const saveEncounterPresets = (next: EncounterPreset[]) => saveEncounterList(PRESETS_KEY, next);
-const readWaveQueue = () => readEncounterList(WAVE_QUEUE_KEY);
-const saveWaveQueue = (next: EncounterPreset[]) => saveEncounterList(WAVE_QUEUE_KEY, next);
+import {
+  ENCOUNTER_WAVES_KEY,
+  WAVES_CHANGED_EVENT,
+  type EncounterPreset,
+  readEncounterPresets,
+  readWaveQueue,
+  resolvePresetMonsters as resolveWaveMonsters,
+  saveEncounterPresets,
+  saveWaveQueue,
+} from '../storage/encounter-waves';
 
 interface EncounterBuilderModalProps {
   isOpen: boolean;
@@ -76,6 +53,20 @@ export function EncounterBuilderModal({
   const [presets, setPresets] = useState<EncounterPreset[]>(readEncounterPresets);
   const [waveQueue, setWaveQueue] = useState<EncounterPreset[]>(readWaveQueue);
   const [presetName, setPresetName] = useState('');
+
+  useEffect(() => {
+    const syncWaves = () => setWaveQueue(readWaveQueue());
+    if (isOpen) syncWaves();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === ENCOUNTER_WAVES_KEY) syncWaves();
+    };
+    window.addEventListener(WAVES_CHANGED_EVENT, syncWaves);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(WAVES_CHANGED_EVENT, syncWaves);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [isOpen]);
 
   // Encounter generator
   const [genDifficulty, setGenDifficulty] = useState<GeneratorDifficulty>('medium');
@@ -270,18 +261,8 @@ export function EncounterBuilderModal({
     onClose();
   };
 
-  const resolvePresetMonsters = (preset: EncounterPreset): CompendiumEntity[] => {
-    const out: CompendiumEntity[] = [];
-    for (const item of preset.items) {
-      const found =
-        allMonsters.find((m) => m.id === item.entityId) ??
-        allMonsters.find((m) => m.name.toLowerCase() === item.name.toLowerCase());
-      if (found) {
-        for (let i = 0; i < item.count; i++) out.push(found);
-      }
-    }
-    return out;
-  };
+  const resolvePresetMonsters = (preset: EncounterPreset): CompendiumEntity[] =>
+    resolveWaveMonsters(preset, allMonsters);
 
   const handleCreateCustom = (spawnNow: boolean) => {
     const clean = mName.trim();

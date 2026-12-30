@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { BinderTab } from '../BinderTab';
+import type { CampaignRecord } from '../../../types/campaign';
+
+const sampleCampaign: CampaignRecord = {
+  id: 'camp-1',
+  name: 'Test Campaign',
+  setting: 'Forgotten Realms',
+  clock: {
+    day: 1,
+    hour: 9,
+    minute: 0,
+    calendarName: 'Harptos',
+    weather: 'Clear',
+    activeTimers: [],
+  },
+  partyXpTotal: 0,
+  partyLootGp: 0,
+  partyLootItems: [],
+  packs: [],
+  createdAt: '2026-12-29T00:00:00Z',
+  entries: [
+    {
+      id: 'e-1',
+      category: 'npc',
+      title: 'Elara',
+      summary: 'Town archivist',
+      body: 'Knows about @[Sunken Keep] and @Vex.',
+      tags: [],
+      status: 'active',
+      pinned: true,
+      updatedAt: '2026-12-29T00:00:00Z',
+    },
+    {
+      id: 'e-2',
+      category: 'location',
+      title: 'Sunken Keep',
+      summary: 'Flooded fortress',
+      body: 'Guarded by undead.',
+      tags: [],
+      status: 'active',
+      pinned: false,
+      updatedAt: '2026-12-29T00:00:00Z',
+    },
+    {
+      id: 'e-3',
+      category: 'npc',
+      title: 'Vex',
+      summary: 'Scout',
+      body: 'Watches the road.',
+      tags: [],
+      status: 'active',
+      pinned: false,
+      updatedAt: '2026-12-29T00:00:00Z',
+    },
+  ],
+};
+
+describe('BinderTab keyboard @Entity autocomplete and inline links', () => {
+  afterEach(cleanup);
+
+  it('renders inline clickable wiki/entity link chips inside entry bodies', () => {
+    render(
+      <BinderTab
+        campaign={sampleCampaign}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+    const keepButtons = screen.getAllByRole('button', { name: 'Sunken Keep' });
+    expect(keepButtons.length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(keepButtons[0]!);
+    expect((screen.getByLabelText('Search campaign binder') as HTMLInputElement).value).toBe('Sunken Keep');
+  });
+
+  it('supports ArrowDown, ArrowUp wrap, Enter, Tab, and Escape on @ mention autocomplete', () => {
+    render(
+      <BinderTab
+        campaign={sampleCampaign}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+    const textarea = screen.getByPlaceholderText(/Motivations, clues/i) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Meet @', selectionStart: 6 } });
+
+    const listbox = screen.getByRole('listbox', { name: 'Entity mention suggestions' });
+    const getMentionOptions = () => Array.from(listbox.querySelectorAll('[role="option"]'));
+    expect(getMentionOptions().length).toBe(3);
+    expect(getMentionOptions()[0]?.getAttribute('aria-selected')).toBe('true');
+
+    // ArrowUp wraps to the last item (Vex).
+    fireEvent.keyDown(textarea, { key: 'ArrowUp' });
+    expect(getMentionOptions()[2]?.getAttribute('aria-selected')).toBe('true');
+
+    // Escape closes the listbox.
+    fireEvent.keyDown(textarea, { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: 'Entity mention suggestions' })).toBeNull();
+
+    // Reopen (change value so React fires onChange) and pick with ArrowDown + Enter.
+    fireEvent.change(textarea, { target: { value: '', selectionStart: 0 } });
+    fireEvent.change(textarea, { target: { value: 'Meet @', selectionStart: 6 } });
+    fireEvent.keyDown(textarea, { key: 'ArrowDown' });
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    expect(textarea.value).toBe('Meet @[Sunken Keep] ');
+
+    // Reopen and pick with Tab.
+    fireEvent.change(textarea, { target: { value: 'Ask @V', selectionStart: 6 } });
+    fireEvent.keyDown(textarea, { key: 'Tab' });
+    expect(textarea.value).toBe('Ask @Vex ');
+  });
+
+  it('clears open mention suggestions on Cancel Edit', () => {
+    render(
+      <BinderTab
+        campaign={sampleCampaign}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!);
+    const textarea = screen.getByPlaceholderText(/Motivations, clues/i) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Check @', selectionStart: 7 } });
+    expect(screen.getByRole('listbox', { name: 'Entity mention suggestions' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Edit' }));
+    expect(screen.queryByRole('listbox', { name: 'Entity mention suggestions' })).toBeNull();
+    expect(textarea.value).toBe('');
+  });
+});

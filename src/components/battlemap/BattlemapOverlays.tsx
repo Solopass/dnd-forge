@@ -240,7 +240,15 @@ export const BattlemapVisionAndFog: React.FC<{
   activePings: readonly ActivePing[];
   pins?: readonly MapPin[];
   onPinClick?: (pin: MapPin) => void;
-}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings, pins = [], onPinClick }) => (
+  onPinPointerDown?: (e: React.PointerEvent<SVGGElement>, pin: MapPin) => void;
+  draggingPin?: { id: string; x: number; y: number } | null;
+}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings, pins = [], onPinClick, onPinPointerDown, draggingPin }) => {
+  const [hoveredPinId, setHoveredPinId] = React.useState<string | null>(null);
+  const mapW = cols * CELL_PX;
+  const mapH = rows * CELL_PX;
+  const visiblePins = pins.filter((pin) => !playerView || !pin.dmOnly);
+  const hoveredPin = !draggingPin && hoveredPinId ? visiblePins.find((p) => p.id === hoveredPinId && p.note) ?? null : null;
+  return (
   <>
     {/* Dynamic Vision Line-of-Sight Darkness */}
     {visibleCells &&
@@ -351,23 +359,29 @@ export const BattlemapVisionAndFog: React.FC<{
     ))}
 
     {/* Map Pins / Room Notes */}
-    {pins
-      .filter((pin) => !playerView || !pin.dmOnly)
-      .map((pin) => {
-        const cx = pin.x * CELL_PX + CELL_PX / 2;
-        const cy = pin.y * CELL_PX + CELL_PX / 2;
+    {visiblePins.map((pin) => {
+        const displayPos = draggingPin?.id === pin.id ? draggingPin : pin;
+        const cx = displayPos.x * CELL_PX + CELL_PX / 2;
+        const cy = displayPos.y * CELL_PX + CELL_PX / 2;
         const fill = pin.color ?? (pin.dmOnly ? 'var(--accent-purple-dark)' : 'var(--accent-amber-dark)');
         const tooltip = pin.note ? `${pin.label}: ${pin.note}` : pin.label;
         const shortLabel = pin.label.slice(0, 12);
         const tagW = Math.max(24, shortLabel.length * 6.5 + 10);
+        const labelX = Math.max(2, Math.min(Math.max(2, mapW - tagW - 2), cx - tagW / 2));
+        const flipAbove = cy + 31 > mapH;
+        const labelY = flipAbove ? Math.max(2, cy - 29) : cy + 14;
         return (
           <g
             key={pin.id}
             role="button"
             tabIndex={0}
             aria-label={`Map pin: ${pin.label}${pin.dmOnly ? ' (DM only)' : ''}`}
+            onPointerEnter={() => setHoveredPinId(pin.id)}
+            onPointerLeave={() => setHoveredPinId((prev) => (prev === pin.id ? null : prev))}
             onPointerDown={(e) => {
               e.stopPropagation();
+              setHoveredPinId(null);
+              onPinPointerDown?.(e, pin);
             }}
             onClick={(e) => {
               e.stopPropagation();
@@ -400,8 +414,8 @@ export const BattlemapVisionAndFog: React.FC<{
               {pin.dmOnly ? 'DM' : 'P'}
             </text>
             <rect
-              x={cx - tagW / 2}
-              y={cy + 14}
+              x={labelX}
+              y={labelY}
               width={tagW}
               height={15}
               rx={3}
@@ -411,8 +425,8 @@ export const BattlemapVisionAndFog: React.FC<{
               className="no-pointer"
             />
             <text
-              x={cx}
-              y={cy + 24.5}
+              x={labelX + tagW / 2}
+              y={labelY + 10.5}
               textAnchor="middle"
               fontSize={9}
               fontWeight={600}
@@ -424,5 +438,79 @@ export const BattlemapVisionAndFog: React.FC<{
           </g>
         );
       })}
+    {hoveredPin && (() => {
+      const cx = hoveredPin.x * CELL_PX + CELL_PX / 2;
+      const cy = hoveredPin.y * CELL_PX + CELL_PX / 2;
+      const rawNote = (hoveredPin.note ?? '').trim();
+      const maxChars = 42;
+      const maxLines = 3;
+      const noteLines: string[] = [];
+      if (rawNote) {
+        const words = rawNote.split(/\s+/);
+        let cur = '';
+        let truncated = false;
+        for (const word of words) {
+          const candidate = cur ? `${cur} ${word}` : word;
+          if (candidate.length <= maxChars) {
+            cur = candidate;
+          } else {
+            if (cur) noteLines.push(cur);
+            if (noteLines.length >= maxLines) {
+              truncated = true;
+              cur = '';
+              break;
+            }
+            cur = word.length > maxChars ? word.slice(0, maxChars - 1) : word;
+          }
+        }
+        if (cur && noteLines.length < maxLines) noteLines.push(cur);
+        else if (cur) truncated = true;
+        if (truncated && noteLines.length > 0) {
+          const last = noteLines[noteLines.length - 1]!;
+          noteLines[noteLines.length - 1] = last.length >= maxChars ? `${last.slice(0, maxChars - 1)}…` : `${last}…`;
+        }
+      }
+      const headerText = (hoveredPin.dmOnly ? `${hoveredPin.label} (DM)` : hoveredPin.label).slice(0, 32);
+      const longestLine = Math.max(headerText.length, ...noteLines.map((l) => l.length), 0);
+      const boxW = Math.min(248, Math.max(96, longestLine * 5.6 + 16));
+      const boxH = 22 + Math.max(1, noteLines.length) * 11.5;
+      const boxX = Math.max(4, Math.min(Math.max(4, mapW - boxW - 4), cx - boxW / 2));
+      const boxY = cy - boxH - 18 >= 4 ? cy - boxH - 18 : Math.min(Math.max(4, mapH - boxH - 4), cy + 32);
+      return (
+        <g data-testid="map-pin-tooltip" className="no-pointer">
+          <rect
+            x={boxX}
+            y={boxY}
+            width={boxW}
+            height={boxH}
+            rx={4}
+            fill="var(--bg-base-dark)"
+            stroke={hoveredPin.color ?? (hoveredPin.dmOnly ? 'var(--accent-purple-dark)' : 'var(--accent-amber-dark)')}
+            strokeWidth={1.25}
+          />
+          <text
+            x={boxX + 8}
+            y={boxY + 13}
+            fontSize={9.5}
+            fontWeight={700}
+            fill="var(--text-primary-dark)"
+          >
+            {headerText}
+          </text>
+          {noteLines.map((line, idx) => (
+            <text
+              key={idx}
+              x={boxX + 8}
+              y={boxY + 26 + idx * 11.5}
+              fontSize={8.5}
+              fill="var(--text-muted-dark)"
+            >
+              {line}
+            </text>
+          ))}
+        </g>
+      );
+    })()}
   </>
-);
+  );
+};

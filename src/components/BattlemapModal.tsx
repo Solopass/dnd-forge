@@ -10,6 +10,7 @@ import type { ResolvedActivity } from '../types/character';
 import {
   CELL_PX,
   EMPTY_TERRAIN,
+  LAYER_OPTIONS,
   LIGHT_BRUSHES,
   MENU_TOOL_LABELS,
   MIN_ZOOM,
@@ -31,6 +32,7 @@ import { BattlemapDragReadout, BattlemapPrompts, type OaPromptState, type Reacti
 import {
   AmbientLight,
   BattlemapScene,
+  BattlemapTemplate,
   CombatEncounterState,
   MapPin,
   MapPingEvent,
@@ -39,6 +41,27 @@ import {
 } from '../types/combat';
 
 const EMPTY_FOG_SET = new Set<string>();
+const VALID_LAYER_KEYS = new Set<string>(LAYER_OPTIONS.map((l) => l.key));
+
+function readHiddenLayers(encounterId: string): Set<MapLayerKey> {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(`dnd-forge:battlemap-layers:${encounterId}`) : null;
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return new Set();
+    return new Set(parsed.filter((k): k is MapLayerKey => typeof k === 'string' && VALID_LAYER_KEYS.has(k)));
+  } catch {
+    return new Set();
+  }
+}
+
+function writeHiddenLayers(encounterId: string, layers: ReadonlySet<MapLayerKey>): void {
+  try {
+    window.localStorage.setItem(`dnd-forge:battlemap-layers:${encounterId}`, JSON.stringify(Array.from(layers)));
+  } catch {
+    // Ignore storage access errors in restricted contexts.
+  }
+}
 import { ModalDialog } from './ModalDialog';
 import { fitZoom } from '../engine/map-fit';
 import type { CreatureSize } from '../types/compendium';
@@ -294,37 +317,86 @@ export function BattlemapModal({
   const [sketchEraser, setSketchEraser] = useState(false);
   const eraserPushedRef = useRef(false);
   const [activeStroke, setActiveStroke] = useState<MapSketchStroke | null>(null);
-  const [undoStack, setUndoStack] = useState<
-    Array<
-      | { kind: 'sketches'; prev: MapSketchStroke[] }
-      | { kind: 'fog'; prev: string[] }
-      | { kind: 'terrain'; prev: TerrainCell[] }
-    >
-  >([]);
-  const pushUndo = (
-    entry:
-      | { kind: 'sketches'; prev: MapSketchStroke[] }
-      | { kind: 'fog'; prev: string[] }
-      | { kind: 'terrain'; prev: TerrainCell[] }
-  ) => {
+  type MapUndoEntry =
+    | { kind: 'sketches'; prev: MapSketchStroke[]; label?: string }
+    | { kind: 'fog'; prev: string[]; label?: string }
+    | { kind: 'terrain'; prev: TerrainCell[]; label?: string }
+    | { kind: 'pins'; prev: MapPin[]; label?: string }
+    | { kind: 'templates'; prev: BattlemapTemplate[]; label?: string };
+  const [undoStack, setUndoStack] = useState<MapUndoEntry[]>([]);
+  const [redoStack, setRedoStack] = useState<MapUndoEntry[]>([]);
+  const pushUndo = (entry: MapUndoEntry) => {
     setUndoStack((prev) => [...prev.slice(-29), entry]);
+    setRedoStack([]);
   };
+  const snapshotFor = (kind: MapUndoEntry['kind'], label?: string): MapUndoEntry => {
+    if (kind === 'sketches') return { kind: 'sketches', prev: sketches, label };
+    if (kind === 'fog') return { kind: 'fog', prev: fogCells, label };
+    if (kind === 'terrain') return { kind: 'terrain', prev: terrainCells, label };
+    if (kind === 'templates') return { kind: 'templates', prev: templates, label };
+    return { kind: 'pins', prev: encounter.map?.pins ?? [], label };
+  };
+  const undoKindLabel = (entry?: MapUndoEntry): string | undefined => {
+    if (!entry) return undefined;
+    if (entry.label) return entry.label;
+    if (entry.kind === 'sketches') return 'sketch';
+    if (entry.kind === 'fog') return 'fog';
+    if (entry.kind === 'terrain') return 'terrain';
+    if (entry.kind === 'templates') return 'template';
+    return 'pin';
+  };
+  const applyUndoEntry = (entry: MapUndoEntry) => {
+    if (entry.kind === 'sketches') onUpdateMapSettings({ sketches: entry.prev });
+    else if (entry.kind === 'fog') onUpdateMapSettings({ fogCells: entry.prev });
+    else if (entry.kind === 'terrain') onUpdateMapSettings({ terrainCells: entry.prev });
+    else if (entry.kind === 'templates') onUpdateMapSettings({ templates: entry.prev });
+    else if (entry.kind === 'pins') onUpdateMapSettings({ pins: entry.prev });
+  };
+  const lastUndo = undoStack[undoStack.length - 1];
+  const lastRedo = redoStack[redoStack.length - 1];
+  const canUndo = Boolean(lastUndo && (!playerView || lastUndo.kind === 'sketches' || lastUndo.kind === 'templates'));
+  const canRedo = Boolean(lastRedo && (!playerView || lastRedo.kind === 'sketches' || lastRedo.kind === 'templates'));
+  const undoLabel = canUndo ? undoKindLabel(lastUndo) : undefined;
+  const redoLabel = canRedo ? undoKindLabel(lastRedo) : undefined;
   const handleUndo = () => {
-    const last = undoStack[undoStack.length - 1];
-    if (!last) return;
-    if (last.kind === 'sketches') onUpdateMapSettings({ sketches: last.prev });
-    else if (last.kind === 'fog') onUpdateMapSettings({ fogCells: last.prev });
-    else if (last.kind === 'terrain') onUpdateMapSettings({ terrainCells: last.prev });
+    if (!lastUndo) return;
+    if (playerView && lastUndo.kind !== 'sketches' && lastUndo.kind !== 'templates') return;
+    const current = snapshotFor(lastUndo.kind, lastUndo.label);
+    applyUndoEntry(lastUndo);
     setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev.slice(-29), current]);
+  };
+  const handleRedo = () => {
+    if (!lastRedo) return;
+    if (playerView && lastRedo.kind !== 'sketches' && lastRedo.kind !== 'templates') return;
+    const current = snapshotFor(lastRedo.kind, lastRedo.label);
+    applyUndoEntry(lastRedo);
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev.slice(-29), current]);
+  };
+  const handleClearTemplates = () => {
+    if (templates.length > 0) pushUndo({ kind: 'templates', prev: templates, label: 'clear templates' });
+    onClearTemplates();
   };
   const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number; origX: number; origY: number } | null>(null);
   const [dragWaypoints, setDragWaypoints] = useState<Array<{ x: number; y: number }>>([]);
-  const [hiddenLayers, setHiddenLayers] = useState<Set<MapLayerKey>>(() => new Set());
+  const [pinDrag, setPinDrag] = useState<{ id: string; origX: number; origY: number; x: number; y: number; moved: boolean } | null>(null);
+  const pinJustDraggedRef = useRef(false);
+  const [hiddenLayers, setHiddenLayers] = useState<Set<MapLayerKey>>(() => readHiddenLayers(encounter.id));
+  useEffect(() => {
+    setHiddenLayers(readHiddenLayers(encounter.id));
+    setUndoStack([]);
+    setRedoStack([]);
+    setPinDrag(null);
+    pinJustDraggedRef.current = false;
+    setEditingPin(null);
+  }, [encounter.id]);
   const toggleLayer = (key: MapLayerKey) => {
     setHiddenLayers((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
+      writeHiddenLayers(encounter.id, next);
       return next;
     });
   };
@@ -335,6 +407,7 @@ export function BattlemapModal({
     label: string;
     note: string;
     dmOnly: boolean;
+    color?: string;
   } | null>(null);
   const mapPins = encounter.map?.pins ?? [];
   const turnKey = `${encounter.round}:${encounter.activeTurnIndex}`;
@@ -474,19 +547,22 @@ export function BattlemapModal({
     if (!isOpen || embedded) return;
     const onRotateKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key !== 'r' && e.key !== 'R') return;
+      const key = e.key.toLowerCase();
+      const delta =
+        key === 'r' ? 45 : key === '[' || key === 'q' ? -15 : key === ']' || key === 'e' ? 15 : 0;
+      if (delta === 0) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (draftAoE && (draftAoE.kind === 'cone' || draftAoE.kind === 'line')) {
         e.preventDefault();
         e.stopImmediatePropagation();
         setDraftAoE((prev) =>
-          prev ? { ...prev, angleDeg: (prev.angleDeg + 45) % 360 } : null
+          prev ? { ...prev, angleDeg: ((prev.angleDeg + delta) % 360 + 360) % 360 } : null
         );
       } else if (mode === 'cone' || mode === 'line') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        setPreviewAngleDeg((prev) => (prev + 45) % 360);
+        setPreviewAngleDeg((prev) => ((prev + delta) % 360 + 360) % 360);
       }
     };
     window.addEventListener('keydown', onRotateKey);
@@ -615,15 +691,25 @@ export function BattlemapModal({
   }, [dragPreview, groupSelected, selectedSet]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || embedded) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !embedded && undoStack.length > 0) {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && canUndo) {
         e.preventDefault();
         handleUndo();
+        return;
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.altKey &&
+        ((e.shiftKey && e.key.toLowerCase() === 'z') || (!e.shiftKey && e.key.toLowerCase() === 'y')) &&
+        canRedo
+      ) {
+        e.preventDefault();
+        handleRedo();
         return;
       }
       if (dragPreview || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -672,13 +758,22 @@ export function BattlemapModal({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, embedded, mode, measureStart, draftAoE, dragPreview, playerView, selectedTokenId, encounter.combatants, onFallToken, onResetTokenMovement, fitToArea, undoStack]);
+  }, [isOpen, embedded, mode, measureStart, draftAoE, dragPreview, playerView, selectedTokenId, encounter.combatants, onFallToken, onResetTokenMovement, fitToArea, canUndo, canRedo, undoStack, redoStack]);
 
   useEffect(() => {
     if (!measureStart) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest?.('.battlemap__pin-bar'))
+      ) {
+        return;
+      }
       if (e.key === 'Escape') {
         // first Esc only clears the ruler; the dialog's own Esc must not also close the map
         e.stopImmediatePropagation();
@@ -789,11 +884,12 @@ export function BattlemapModal({
       return;
     }
     if (mode === 'pin') {
-      if (playerView) return;
+      if (playerView || hiddenLayers.has('pins')) return;
       setEditingPin({ x: gx, y: gy, label: '', note: '', dmOnly: true });
       return;
     }
     if (mode === 'sketch') {
+      if (hiddenLayers.has('sketches')) return;
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
@@ -849,6 +945,7 @@ export function BattlemapModal({
       return;
     }
     if (isAoeMode) {
+      pushUndo({ kind: 'templates', prev: templates, label: 'template' });
       onAddTemplate(mode, gx, gy, aoeSizeFeet, previewAngleDeg);
       return;
     }
@@ -895,6 +992,12 @@ export function BattlemapModal({
     const { sx, sy } = toSvgCoords(e.clientX, e.clientY);
     const { gx, gy } = toGridCoords(e.clientX, e.clientY);
 
+    if (pinDrag) {
+      setPinDrag((prev) =>
+        prev ? { ...prev, x: gx, y: gy, moved: prev.moved || gx !== prev.x || gy !== prev.y } : null
+      );
+      return;
+    }
     if (draggingAoE) {
       setDraftAoE((prev) =>
         !prev ? null : aimingAoERef.current ? { ...prev, angleDeg: aimAngleDeg(prev, { x: gx, y: gy }) ?? prev.angleDeg } : { ...prev, x: gx, y: gy }
@@ -953,6 +1056,17 @@ export function BattlemapModal({
 
   const handleSvgPointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
     if (embedded) return;
+    if (pinDrag) {
+      if (pinDrag.moved && (pinDrag.x !== pinDrag.origX || pinDrag.y !== pinDrag.origY)) {
+        pinJustDraggedRef.current = true;
+        pushUndo({ kind: 'pins', prev: mapPins, label: 'pin move' });
+        onUpdateMapSettings({
+          pins: mapPins.map((p) => (p.id === pinDrag.id ? { ...p, x: pinDrag.x, y: pinDrag.y } : p)),
+        });
+      }
+      setPinDrag(null);
+      return;
+    }
     if (dragPreview) {
       const dx = dragPreview.x - dragPreview.origX;
       const dy = dragPreview.y - dragPreview.origY;
@@ -1241,16 +1355,20 @@ export function BattlemapModal({
         }}
         onPointerCancel={() => {
           setHoverCell(null);
+          setPinDrag(null);
           setDragPreview(null);
           setDragWaypoints([]);
           setSelectBox(null);
           setActiveStroke(null);
           setMeasuring(false);
           setIsPainting(false);
+          eraserPushedRef.current = false;
           setDraggingAoE(false);
         }}
         onLostPointerCapture={() => {
+          setPinDrag(null);
           setIsPainting(false);
+          eraserPushedRef.current = false;
           setDraggingAoE(false);
         }}
         onPointerLeave={() => {
@@ -1401,7 +1519,23 @@ export function BattlemapModal({
           selectBox={selectBox}
           activePings={activePings}
           pins={hiddenLayers.has('pins') ? [] : mapPins}
-          onPinClick={(pin) =>
+          draggingPin={pinDrag ? { id: pinDrag.id, x: pinDrag.x, y: pinDrag.y } : null}
+          onPinPointerDown={(e, pin) => {
+            if (playerView || !dmTools) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            try {
+              svgRef.current?.setPointerCapture(e.pointerId);
+            } catch {
+              // ignore synthetic event capture errors
+            }
+            pinJustDraggedRef.current = false;
+            setPinDrag({ id: pin.id, origX: pin.x, origY: pin.y, x: pin.x, y: pin.y, moved: false });
+          }}
+          onPinClick={(pin) => {
+            if (pinJustDraggedRef.current) {
+              pinJustDraggedRef.current = false;
+              return;
+            }
             setEditingPin({
               id: pin.id,
               x: pin.x,
@@ -1409,8 +1543,9 @@ export function BattlemapModal({
               label: pin.label,
               note: pin.note ?? '',
               dmOnly: Boolean(pin.dmOnly),
-            })
-          }
+              color: pin.color,
+            });
+          }}
         />
       </svg>
     </div>
@@ -1613,8 +1748,12 @@ export function BattlemapModal({
         setSketchWidth={setSketchWidth}
         sketchEraser={sketchEraser}
         setSketchEraser={setSketchEraser}
-        canUndo={undoStack.length > 0}
+        canUndo={canUndo}
         onUndo={handleUndo}
+        undoLabel={undoLabel}
+        canRedo={canRedo}
+        onRedo={handleRedo}
+        redoLabel={redoLabel}
         hiddenLayers={hiddenLayers}
         onToggleLayer={toggleLayer}
         groupSelected={groupSelected}
@@ -1639,7 +1778,7 @@ export function BattlemapModal({
         mapLights={mapLights}
         showCalibrate={showCalibrate}
         setShowCalibrate={setShowCalibrate}
-        onClearTemplates={onClearTemplates}
+        onClearTemplates={handleClearTemplates}
         onClearSketches={onClearSketches}
         onFillAllFog={onFillAllFog}
         onClearAllFog={onClearAllFog}
@@ -1684,6 +1823,19 @@ export function BattlemapModal({
                 maxLength={240}
                 onChange={(e) => setEditingPin((p) => (p ? { ...p, note: e.target.value } : null))}
               />
+              <select
+                aria-label="Pin color"
+                className="forge-input"
+                value={editingPin.color ?? ''}
+                onChange={(e) => setEditingPin((p) => (p ? { ...p, color: e.target.value || undefined } : null))}
+              >
+                <option value="">Color: Default</option>
+                <option value="#f85149">Color: Red</option>
+                <option value="#58a6ff">Color: Blue</option>
+                <option value="#3fb950">Color: Green</option>
+                <option value="#f59e0b">Color: Amber</option>
+                <option value="#f0f6fc">Color: White</option>
+              </select>
               <button
                 type="button"
                 className={`pill ${editingPin.dmOnly ? 'active' : ''}`}
@@ -1704,11 +1856,13 @@ export function BattlemapModal({
                     label,
                     note: editingPin.note.trim() || undefined,
                     dmOnly: editingPin.dmOnly,
+                    ...(editingPin.color ? { color: editingPin.color } : {}),
                   };
                   const existing = encounter.map?.pins ?? [];
                   const nextPins = editingPin.id
                     ? existing.map((p) => (p.id === editingPin.id ? nextPin : p))
                     : [...existing, nextPin];
+                  pushUndo({ kind: 'pins', prev: existing, label: 'pin save' });
                   onUpdateMapSettings({ pins: nextPins });
                   setEditingPin(null);
                 }}
@@ -1721,6 +1875,7 @@ export function BattlemapModal({
                   className="btn btn-sm"
                   onClick={() => {
                     const existing = encounter.map?.pins ?? [];
+                    pushUndo({ kind: 'pins', prev: existing, label: 'pin delete' });
                     onUpdateMapSettings({ pins: existing.filter((p) => p.id !== editingPin.id) });
                     setEditingPin(null);
                   }}

@@ -390,6 +390,7 @@ describe('useSheetStore characterization', () => {
         "updateItemMagic",
         "updateItemQuantity",
         "updatePack",
+        "updatePartyStashQuantity",
         "updateSenses",
         "updateSourcePriority",
         "updateSpeeds",

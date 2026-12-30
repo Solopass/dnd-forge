@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { BastionState, CampaignEntry, DowntimeProject, SharedHandoutPayload, WorldMapPin } from '../../types/campaign';
 import { RawCharacterState } from '../../types/character';
 import { CompendiumEntity } from '../../types/compendium';
@@ -28,6 +28,12 @@ export function useCampaignActions(core: StoreCore) {
     setActiveSharedHandout,
     liveSessionRef,
   } = core;
+
+  const campaignRef = useRef(campaign);
+  campaignRef.current = campaign;
+
+  const rawCharItemsRef = useRef(rawChar.items);
+  rawCharItemsRef.current = rawChar.items;
 
   const switchCampaign = useCallback(
     async (campaignId: string) => {
@@ -468,20 +474,52 @@ export function useCampaignActions(core: StoreCore) {
     [characterList, rawChar.id, persistCampaign, appendLog]
   );
 
+  const applyPartyStashMutation = useCallback(
+    (buildNextStash: (prevStash: CompendiumEntity[]) => CompendiumEntity[]) => {
+      const latest = campaignRef.current;
+      const nextStash = buildNextStash(latest.partyStash ?? []);
+      campaignRef.current = { ...latest, partyStash: nextStash };
+      persistCampaign((prev) => ({
+        ...prev,
+        partyStash: buildNextStash(prev.partyStash ?? []),
+      }));
+      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
+        liveSessionRef.current.broadcast({
+          type: 'party_stash_sync',
+          senderId: liveSessionRef.current.senderId,
+          senderName: rawChar.name,
+          partyLootGp: latest.partyLootGp ?? 0,
+          partyStash: nextStash,
+        });
+      }
+    },
+    [liveSessionRef, persistCampaign, rawChar.name]
+  );
+
   const depositItemToPartyStash = useCallback(
-    (itemId: string) => {
-      const item = rawChar.items.find((it) => it.id === itemId);
+    (itemId: string, amount = 1) => {
+      const item = rawCharItemsRef.current.find((it) => it.id === itemId);
       if (!item) return;
+      const requested = Number.isFinite(amount) ? Math.floor(amount) : 1;
+      const curItemQty = item.quantity ?? 1;
+      const moveQty = Math.min(Math.max(1, requested), Math.max(1, curItemQty));
       const newStashId = `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      rawCharItemsRef.current =
+        curItemQty > moveQty
+          ? rawCharItemsRef.current.map((it) =>
+              it.id === itemId ? { ...it, quantity: curItemQty - moveQty } : it
+            )
+          : rawCharItemsRef.current.filter((it) => it.id !== itemId);
       persistCharacter((prev) => {
         const curItem = prev.items.find((it) => it.id === itemId);
         if (!curItem) return prev;
         const curQty = curItem.quantity ?? 1;
-        if (curQty > 1) {
+        const dec = Math.min(moveQty, curQty);
+        if (curQty > dec) {
           return {
             ...prev,
             items: prev.items.map((it) =>
-              it.id === itemId ? { ...it, quantity: curQty - 1 } : it
+              it.id === itemId ? { ...it, quantity: curQty - dec } : it
             ),
           };
         }
@@ -490,167 +528,120 @@ export function useCampaignActions(core: StoreCore) {
           items: prev.items.filter((it) => it.id !== itemId),
         };
       });
-      persistCampaign((prev) => {
-        const stash = prev.partyStash ?? [];
+      applyPartyStashMutation((stash) => {
         const existingIdx = stash.findIndex((s) => s.name === item.name && s.category === item.category);
-        const nextStash =
-          existingIdx >= 0
-            ? stash.map((s, idx) =>
-                idx === existingIdx ? { ...s, quantity: (s.quantity ?? 1) + 1 } : s
-              )
-            : [
-                {
-                  ...item,
-                  id: newStashId,
-                  equipped: false,
-                  attuned: false,
-                  quantity: 1,
-                },
-                ...stash,
-              ];
-        return { ...prev, partyStash: nextStash };
+        return existingIdx >= 0
+          ? stash.map((s, idx) =>
+              idx === existingIdx ? { ...s, quantity: (s.quantity ?? 1) + moveQty } : s
+            )
+          : [
+              {
+                ...item,
+                id: newStashId,
+                equipped: false,
+                attuned: false,
+                quantity: moveQty,
+              },
+              ...stash,
+            ];
       });
-      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
-        const nextStash = (() => {
-          const stash = campaign?.partyStash ?? [];
-          const existingIdx = stash.findIndex((s) => s.name === item.name && s.category === item.category);
-          return existingIdx >= 0
-            ? stash.map((s, idx) => (idx === existingIdx ? { ...s, quantity: (s.quantity ?? 1) + 1 } : s))
-            : [{ ...item, id: newStashId, equipped: false, attuned: false, quantity: 1 }, ...stash];
-        })();
-        liveSessionRef.current.broadcast({
-          type: 'party_stash_sync',
-          senderId: liveSessionRef.current.senderId,
-          senderName: rawChar.name,
-          partyLootGp: campaign?.partyLootGp ?? 0,
-          partyStash: nextStash,
-        });
-      }
-      appendLog(`${rawChar.name} deposited "${item.name}" into Party Shared Inventory.`, 'info');
+      appendLog(
+        `${rawChar.name} deposited ${moveQty > 1 ? `${moveQty}× ` : ''}"${item.name}" into Party Shared Inventory.`,
+        'info'
+      );
     },
-    [
-      rawChar.items,
-      rawChar.name,
-      campaign?.partyStash,
-      campaign?.partyLootGp,
-      liveSessionRef,
-      persistCharacter,
-      persistCampaign,
-      appendLog,
-    ]
+    [rawChar.name, persistCharacter, applyPartyStashMutation, appendLog]
   );
 
   const claimPartyStashItem = useCallback(
-    (stashItemId: string) => {
-      const stash = campaign?.partyStash ?? [];
+    (stashItemId: string, amount = 1) => {
+      const stash = campaignRef.current.partyStash ?? [];
       const item = stash.find((s) => s.id === stashItemId);
       if (!item) return;
-      const qty = item.quantity ?? 1;
-      persistCampaign((prev) => {
-        const prevStash = prev.partyStash ?? [];
+      const requested = Number.isFinite(amount) ? Math.floor(amount) : 1;
+      const curItemQty = item.quantity ?? 1;
+      const moveQty = Math.min(Math.max(1, requested), Math.max(1, curItemQty));
+      applyPartyStashMutation((prevStash) => {
         const curItem = prevStash.find((s) => s.id === stashItemId);
-        if (!curItem) return prev;
+        if (!curItem) return prevStash;
         const curQty = curItem.quantity ?? 1;
-        const nextStash =
-          curQty > 1
-            ? prevStash.map((s) =>
-                s.id === stashItemId ? { ...s, quantity: curQty - 1 } : s
-              )
-            : prevStash.filter((s) => s.id !== stashItemId);
-        return { ...prev, partyStash: nextStash };
+        const dec = Math.min(moveQty, curQty);
+        return curQty > dec
+          ? prevStash.map((s) =>
+              s.id === stashItemId ? { ...s, quantity: curQty - dec } : s
+            )
+          : prevStash.filter((s) => s.id !== stashItemId);
       });
-      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
-        const prevStash = campaign?.partyStash ?? [];
-        const nextStash =
-          qty > 1
-            ? prevStash.map((s) => (s.id === stashItemId ? { ...s, quantity: qty - 1 } : s))
-            : prevStash.filter((s) => s.id !== stashItemId);
-        liveSessionRef.current.broadcast({
-          type: 'party_stash_sync',
-          senderId: liveSessionRef.current.senderId,
-          senderName: rawChar.name,
-          partyLootGp: campaign?.partyLootGp ?? 0,
-          partyStash: nextStash,
-        });
-      }
-      persistCharacter((prev) => {
-        const existingIdx = prev.items.findIndex(
+      const claimedItemId = `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const applyClaimToItems = (prevItems: CompendiumEntity[]): CompendiumEntity[] => {
+        const existingIdx = prevItems.findIndex(
           (it) => it.name === item.name && it.category === item.category
         );
         if (existingIdx >= 0) {
-          return {
-            ...prev,
-            items: prev.items.map((it, idx) =>
-              idx === existingIdx ? { ...it, quantity: (it.quantity ?? 1) + 1 } : it
-            ),
-          };
+          return prevItems.map((it, idx) =>
+            idx === existingIdx ? { ...it, quantity: (it.quantity ?? 1) + moveQty } : it
+          );
         }
-        return {
-          ...prev,
-          items: [
-            {
-              ...item,
-              id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              equipped: false,
-              attuned: false,
-              quantity: 1,
-            },
-            ...prev.items,
-          ],
-        };
-      });
-      appendLog(`${rawChar.name} claimed "${item.name}" from Party Shared Inventory.`, 'info');
+        return [
+          {
+            ...item,
+            id: claimedItemId,
+            equipped: false,
+            attuned: false,
+            quantity: moveQty,
+          },
+          ...prevItems,
+        ];
+      };
+      rawCharItemsRef.current = applyClaimToItems(rawCharItemsRef.current);
+      persistCharacter((prev) => ({
+        ...prev,
+        items: applyClaimToItems(prev.items),
+      }));
+      appendLog(
+        `${rawChar.name} claimed ${moveQty > 1 ? `${moveQty}× ` : ''}"${item.name}" from Party Shared Inventory.`,
+        'info'
+      );
     },
-    [
-      campaign?.partyStash,
-      campaign?.partyLootGp,
-      liveSessionRef,
-      rawChar.name,
-      persistCampaign,
-      persistCharacter,
-      appendLog,
-    ]
+    [rawChar.name, applyPartyStashMutation, persistCharacter, appendLog]
   );
 
   const addPartyStashItem = useCallback(
     (name: string, category: CompendiumEntity['category'] = 'gear', quantity = 1, notes?: string) => {
       const clean = name.trim();
       if (!clean) return;
+      const safeQty = Math.max(1, Number.isFinite(quantity) ? Math.floor(quantity) : 1);
       const newItem: CompendiumEntity = {
         id: `stash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: clean,
         source: 'Party Stash',
         ruleset: rawChar.ruleset,
         category,
-        quantity: Math.max(1, quantity),
+        quantity: safeQty,
         activities: [],
         entries: notes?.trim() ? [notes.trim()] : [],
       };
-      persistCampaign((prev) => {
-        const stash = prev.partyStash ?? [];
-        return { ...prev, partyStash: [newItem, ...stash] };
-      });
-      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
-        const stash = campaign?.partyStash ?? [];
-        liveSessionRef.current.broadcast({
-          type: 'party_stash_sync',
-          senderId: liveSessionRef.current.senderId,
-          senderName: rawChar.name,
-          partyLootGp: campaign?.partyLootGp ?? 0,
-          partyStash: [newItem, ...stash],
-        });
-      }
-      appendLog(`Added "${clean}" (×${Math.max(1, quantity)}) to Party Shared Inventory.`, 'info');
+      applyPartyStashMutation((stash) => [newItem, ...stash]);
+      appendLog(`Added "${clean}" (×${safeQty}) to Party Shared Inventory.`, 'info');
     },
-    [
-      rawChar.ruleset,
-      rawChar.name,
-      campaign?.partyStash,
-      campaign?.partyLootGp,
-      liveSessionRef,
-      persistCampaign,
-      appendLog,
-    ]
+    [rawChar.ruleset, applyPartyStashMutation, appendLog]
+  );
+
+  const updatePartyStashQuantity = useCallback(
+    (stashItemId: string, delta: number) => {
+      if (!Number.isFinite(delta) || delta === 0) return;
+      const step = Math.trunc(delta);
+      if (step === 0) return;
+      applyPartyStashMutation((prevStash) => {
+        const curItem = prevStash.find((s) => s.id === stashItemId);
+        if (!curItem) return prevStash;
+        const nextQty = (curItem.quantity ?? 1) + step;
+        return nextQty > 0
+          ? prevStash.map((s) => (s.id === stashItemId ? { ...s, quantity: nextQty } : s))
+          : prevStash.filter((s) => s.id !== stashItemId);
+      });
+    },
+    [applyPartyStashMutation]
   );
 
   const upsertDowntimeProject = useCallback(
@@ -735,6 +726,7 @@ export function useCampaignActions(core: StoreCore) {
     depositItemToPartyStash,
     claimPartyStashItem,
     addPartyStashItem,
+    updatePartyStashQuantity,
     upsertDowntimeProject,
     advanceDowntimeDays,
     deleteDowntimeProject,

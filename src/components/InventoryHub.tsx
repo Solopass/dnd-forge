@@ -35,8 +35,9 @@ interface InventoryHubProps {
   onUpdateContainer?: (id: string, container: string) => void;
   onUpdateCurrency?: (coin: 'cp' | 'sp' | 'ep' | 'gp' | 'pp', value: number) => void;
   onSimplifyCurrency?: () => void;
-  onDepositToPartyStash?: (id: string) => void;
-  onClaimPartyStashItem?: (stashId: string) => void;
+  onDepositToPartyStash?: (id: string, amount?: number) => void;
+  onClaimPartyStashItem?: (stashId: string, amount?: number) => void;
+  onUpdatePartyStashQuantity?: (stashId: string, delta: number) => void;
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
   onInspectItem?: (itemId: string) => void;
   inspectedItemId?: string | null;
@@ -185,6 +186,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   onSimplifyCurrency,
   onDepositToPartyStash,
   onClaimPartyStashItem,
+  onUpdatePartyStashQuantity,
   onAddPartyStashItem,
   onOpenGearDrawer,
   onInspectItem,
@@ -204,6 +206,13 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [stashName, setStashName] = useState('');
   const [stashQty, setStashQty] = useState(1);
+  const [splitPrompt, setSplitPrompt] = useState<{
+    mode: 'deposit' | 'claim';
+    itemId: string;
+    name: string;
+    max: number;
+    qty: string;
+  } | null>(null);
 
   const pOrderKey = personalOrderKey(characterName);
   const [personalOrder, setPersonalOrder] = useState<string[]>(() => readStoredOrder(pOrderKey));
@@ -212,6 +221,10 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   useEffect(() => {
     setPersonalOrder(readStoredOrder(pOrderKey));
   }, [pOrderKey]);
+
+  useEffect(() => {
+    setSplitPrompt(null);
+  }, [activeView, pOrderKey]);
 
   const setViewMode = (next: InventoryViewMode) => {
     setViewModeState(next);
@@ -355,11 +368,40 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
       });
     }
     if (onDepositToPartyStash) {
-      itemsList.push({
-        key: 'deposit',
-        label: 'Send 1 to party stash',
-        onSelect: () => onDepositToPartyStash(item.id),
-      });
+      const stackQty = item.quantity ?? 1;
+      if (stackQty > 1) {
+        const halfQty = Math.max(1, Math.floor(stackQty / 2));
+        itemsList.push({
+          key: 'deposit',
+          label: 'Send to party stash',
+          closeOnSelect: true,
+          pills: [
+            { key: 'dep-1', label: '1', onSelect: () => onDepositToPartyStash(item.id, 1) },
+            ...(halfQty > 1 && halfQty < stackQty
+              ? [{ key: 'dep-half', label: `Half (${halfQty})`, onSelect: () => onDepositToPartyStash(item.id, halfQty) }]
+              : []),
+            { key: 'dep-all', label: `All (${stackQty})`, onSelect: () => onDepositToPartyStash(item.id, stackQty) },
+            {
+              key: 'dep-custom',
+              label: 'Custom…',
+              onSelect: () =>
+                setSplitPrompt({
+                  mode: 'deposit',
+                  itemId: item.id,
+                  name: displayItemName(item),
+                  max: stackQty,
+                  qty: String(halfQty),
+                }),
+            },
+          ],
+        });
+      } else {
+        itemsList.push({
+          key: 'deposit',
+          label: 'Send 1 to party stash',
+          onSelect: () => onDepositToPartyStash(item.id, 1),
+        });
+      }
     }
     itemsList.push({
       key: 'copy',
@@ -374,11 +416,40 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
       { key: 'g-stash', group: `${displayItemName(item)} (×${item.quantity ?? 1})` },
     ];
     if (onClaimPartyStashItem) {
-      itemsList.push({
-        key: 'claim',
-        label: `Claim 1 → ${characterName}`,
-        onSelect: () => onClaimPartyStashItem(item.id),
-      });
+      const stackQty = item.quantity ?? 1;
+      if (stackQty > 1) {
+        const halfQty = Math.max(1, Math.floor(stackQty / 2));
+        itemsList.push({
+          key: 'claim',
+          label: `Claim → ${characterName}`,
+          closeOnSelect: true,
+          pills: [
+            { key: 'clm-1', label: '1', onSelect: () => onClaimPartyStashItem(item.id, 1) },
+            ...(halfQty > 1 && halfQty < stackQty
+              ? [{ key: 'clm-half', label: `Half (${halfQty})`, onSelect: () => onClaimPartyStashItem(item.id, halfQty) }]
+              : []),
+            { key: 'clm-all', label: `All (${stackQty})`, onSelect: () => onClaimPartyStashItem(item.id, stackQty) },
+            {
+              key: 'clm-custom',
+              label: 'Custom…',
+              onSelect: () =>
+                setSplitPrompt({
+                  mode: 'claim',
+                  itemId: item.id,
+                  name: displayItemName(item),
+                  max: stackQty,
+                  qty: String(halfQty),
+                }),
+            },
+          ],
+        });
+      } else {
+        itemsList.push({
+          key: 'claim',
+          label: `Claim 1 → ${characterName}`,
+          onSelect: () => onClaimPartyStashItem(item.id, 1),
+        });
+      }
     }
     if (onInspectItem) {
       itemsList.push({
@@ -431,6 +502,26 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   const activeSearch = view === 'party' ? partySearch : personalSearch;
   const setActiveSearch = view === 'party' ? setPartySearch : setPersonalSearch;
 
+  const activeOrder = view === 'party' ? partyOrder : personalOrder;
+  const hasCustomOrder = activeOrder.length > 0;
+  const resetActiveOrder = () => {
+    if (view === 'party') {
+      setPartyOrder([]);
+      try {
+        window.localStorage.removeItem(PARTY_ORDER_KEY);
+      } catch {
+        // Ignore storage access errors.
+      }
+    } else {
+      setPersonalOrder([]);
+      try {
+        window.localStorage.removeItem(pOrderKey);
+      } catch {
+        // Ignore storage access errors.
+      }
+    }
+  };
+
   const filterBar = (
     <div className="inv-filter-bar">
       <div className="inv-search-wrap">
@@ -459,15 +550,72 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
         value={sortBy}
         onChange={(e) => setSortBy(e.target.value as InventorySortKey)}
       >
-        <option value="default">Sort: Default</option>
+        <option value="default">{hasCustomOrder ? 'Sort: Custom' : 'Sort: Default'}</option>
         <option value="name">Sort: Name</option>
         <option value="equipped">Sort: Equipped</option>
         <option value="weight">Sort: Weight</option>
         <option value="qty">Sort: Quantity</option>
         <option value="category">Sort: Category</option>
       </select>
+      {hasCustomOrder && (
+        <button
+          type="button"
+          className="btn inv-btn-xs"
+          onClick={resetActiveOrder}
+          title="Clear saved drag-and-drop slot order"
+        >
+          Reset order
+        </button>
+      )}
       {viewToggle}
     </div>
+  );
+
+  const splitPromptBar = splitPrompt && (
+    <form
+      className="subpanel forge-row wrap gap-2"
+      data-testid="inv-split-prompt"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          setSplitPrompt(null);
+        }
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const parsed = Number.parseInt(splitPrompt.qty, 10);
+        const clamped = Math.min(Math.max(1, Number.isFinite(parsed) ? parsed : 1), splitPrompt.max);
+        if (splitPrompt.mode === 'deposit' && onDepositToPartyStash) {
+          onDepositToPartyStash(splitPrompt.itemId, clamped);
+        } else if (splitPrompt.mode === 'claim' && onClaimPartyStashItem) {
+          onClaimPartyStashItem(splitPrompt.itemId, clamped);
+        }
+        setSplitPrompt(null);
+      }}
+    >
+      <span className="text-sm">
+        {splitPrompt.mode === 'deposit' ? 'Send' : 'Claim'} <strong>{splitPrompt.name}</strong> (max {splitPrompt.max})
+      </span>
+      <input
+        type="number"
+        min={1}
+        max={splitPrompt.max}
+        aria-label="Custom split quantity"
+        className="forge-input tabular inv-stash-qty"
+        value={splitPrompt.qty}
+        onChange={(e) => {
+          const val = e.target.value;
+          setSplitPrompt((prev) => (prev ? { ...prev, qty: val } : null));
+        }}
+      />
+      <button type="submit" className="btn btn-primary inv-btn-xs">
+        {splitPrompt.mode === 'deposit' ? 'Send' : 'Claim'}
+      </button>
+      <button type="button" className="btn inv-btn-xs" onClick={() => setSplitPrompt(null)}>
+        Cancel
+      </button>
+    </form>
   );
 
   const personalEmptyMsg = personalQuery
@@ -668,6 +816,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
           </div>
 
           {filterBar}
+          {splitPrompt?.mode === 'deposit' && splitPromptBar}
 
           <div className="forge-stack inv-scroll-personal">
             {viewMode === 'grid' ? (
@@ -844,6 +993,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
           )}
 
           {filterBar}
+          {splitPrompt?.mode === 'claim' && splitPromptBar}
 
           <div className="forge-stack inv-scroll-party">
             {viewMode === 'grid' ? (
@@ -871,7 +1021,8 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               filteredPartyStash.map((item) => (
                 <div
                   key={item.id}
-                  className="forge-list-row"
+                  className={inspectRowClass('forge-list-row', Boolean(onInspectItem), inspectedItemId === item.id)}
+                  onClick={onInspectItem ? (e) => handleInspectRowClick(e, () => onInspectItem(item.id)) : undefined}
                   onContextMenu={(e) => contextMenu.openFromEvent(e, `${displayItemName(item)} actions`, buildPartyItemMenu(item))}
                   onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${displayItemName(item)} actions`, () => buildPartyItemMenu(item))}
                 >
@@ -880,22 +1031,47 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     <div>
                       <strong>{displayItemName(item)}</strong>{' '}
                       <span className="badge tabular">×{item.quantity ?? 1}</span>
-                      {item.entries[0] && (
+                      {typeof item.entries?.[0] === 'string' && item.entries[0] && (
                         <div className="forge-muted text-xs">
                           {item.entries[0]}
                         </div>
                       )}
                     </div>
                   </div>
-                  {onClaimPartyStashItem && (
-                    <button
-                      type="button"
-                      className="btn btn-primary inv-claim-btn"
-                      onClick={() => onClaimPartyStashItem(item.id)}
-                    >
-                      Claim →
-                    </button>
-                  )}
+                  <div className="pill-row inv-item-controls">
+                    {onUpdatePartyStashQuantity && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn inv-qty-btn"
+                          aria-label={`Decrease ${item.name} quantity`}
+                          onClick={() => onUpdatePartyStashQuantity(item.id, -1)}
+                        >
+                          -
+                        </button>
+                        <span className="tabular text-sm">
+                          ×{item.quantity ?? 1}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn inv-qty-btn"
+                          aria-label={`Increase ${item.name} quantity`}
+                          onClick={() => onUpdatePartyStashQuantity(item.id, 1)}
+                        >
+                          +
+                        </button>
+                      </>
+                    )}
+                    {onClaimPartyStashItem && (
+                      <button
+                        type="button"
+                        className="btn btn-primary inv-claim-btn"
+                        onClick={() => onClaimPartyStashItem(item.id)}
+                      >
+                        Claim →
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))
             )}

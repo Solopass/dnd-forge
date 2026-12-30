@@ -135,4 +135,43 @@ describe('ItemInspectorPanel', () => {
       true
     );
   });
+
+  it('shows PARTY STASH badge and Claim / stash qty controls instead of personal Equip/Container controls for stash items', () => {
+    const onClaim = vi.fn();
+    const onUpdateStashQty = vi.fn();
+    const onToggleEquipped = vi.fn();
+    const stashPotion: CompendiumEntity = {
+      id: 'stash-pot',
+      name: 'Potion of Healing',
+      source: 'Party Stash',
+      ruleset: '2024',
+      category: 'gear',
+      quantity: 4,
+      entries: ['Regains 2d4 + 2 Hit Points.'],
+      activities: [],
+    };
+    const { view } = renderPanel(stashPotion, {
+      isPartyStashItem: true,
+      onToggleEquipped,
+      onClaimPartyStashItem: onClaim,
+      onUpdatePartyStashQuantity: onUpdateStashQty,
+    });
+
+    expect(view.getByText('PARTY STASH')).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Equip' })).toBeNull();
+    expect(view.queryByLabelText('Item container')).toBeNull();
+    expect(view.queryByRole('button', { name: '→ Party' })).toBeNull();
+
+    fireEvent.click(view.getByLabelText('Decrease party stash quantity'));
+    expect(onUpdateStashQty).toHaveBeenCalledWith('stash-pot', -1);
+
+    fireEvent.click(view.getByLabelText('Increase party stash quantity'));
+    expect(onUpdateStashQty).toHaveBeenCalledWith('stash-pot', 1);
+
+    fireEvent.click(view.getByRole('button', { name: 'Claim 1 → Sheet' }));
+    expect(onClaim).toHaveBeenCalledWith('stash-pot', 1);
+
+    fireEvent.click(view.getByRole('button', { name: 'Claim All (4)' }));
+    expect(onClaim).toHaveBeenCalledWith('stash-pot', 4);
+  });
 });

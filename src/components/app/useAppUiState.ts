@@ -379,7 +379,9 @@ export function useAppUiState(store: SheetStore) {
 
   const inspectedItem =
     inspectedItemId !== null
-      ? store.rawChar.items.find((it) => it.id === inspectedItemId) ?? null
+      ? store.rawChar.items.find((it) => it.id === inspectedItemId) ??
+        store.campaign?.partyStash?.find((it) => it.id === inspectedItemId) ??
+        null
       : null;
 
   const isInDmStudio = !modularMode && uiMode === 'unified' && unifiedView === 'dm' && !isPlayerRole;

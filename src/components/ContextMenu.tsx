@@ -251,5 +251,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     </div>
   );
 
-  return createPortal(content, document.body);
+  const portalTarget =
+    (menu.returnFocusTo?.closest('dialog[open]') as HTMLElement | null) ?? document.body;
+  return createPortal(content, portalTarget);
 }

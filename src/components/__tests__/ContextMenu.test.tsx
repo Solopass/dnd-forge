@@ -270,6 +270,25 @@ describe('ContextMenuProvider', () => {
       vi.useRealTimers();
     }
   });
+
+  it('portals into the enclosing open dialog so menus stay above modal top layer', () => {
+    render(
+      <ContextMenuProvider>
+        <dialog open data-testid="host-dialog">
+          <TestHarness />
+        </dialog>
+      </ContextMenuProvider>
+    );
+
+    const dialog = screen.getByTestId('host-dialog');
+    fireEvent.contextMenu(screen.getByTestId('trigger'), {
+      clientX: 40,
+      clientY: 40,
+    });
+
+    const menu = screen.getByRole('menu', { name: 'Row menu' });
+    expect(dialog.contains(menu)).toBe(true);
+  });
 });
 
 describe('SettingsModal initialSection', () => {

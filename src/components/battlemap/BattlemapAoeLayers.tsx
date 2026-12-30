@@ -219,10 +219,45 @@ export function BattlemapAoeLayers({
           return <circle cx={cx} cy={cy} r={pxSize} fill="var(--accent-red-dark)" fillOpacity={0.14} stroke="var(--accent-red-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
         }
         if (mode === 'cone') {
-          return <polygon points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`} transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined} fill="var(--accent-amber-dark)" fillOpacity={0.14} stroke="var(--accent-amber-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
+          return (
+            <g className="no-pointer">
+              <polygon
+                points={`${cx},${cy} ${cx + pxSize},${cy - pxSize * 0.55} ${cx + pxSize},${cy + pxSize * 0.55}`}
+                transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined}
+                fill="var(--accent-amber-dark)"
+                fillOpacity={0.14}
+                stroke="var(--accent-amber-dark)"
+                strokeWidth={1.5}
+                strokeDasharray="5 4"
+              />
+              <rect x={cx + 8} y={cy - 22} width={38} height={16} rx={3} fill="var(--bg-base-dark)" stroke="var(--accent-amber-dark)" strokeWidth={1} />
+              <text x={cx + 27} y={cy - 10.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="var(--text-primary-dark)">
+                {Math.round(previewAngleDeg)}°
+              </text>
+            </g>
+          );
         }
         if (mode === 'line') {
-          return <rect x={cx} y={cy - CELL_PX * 0.4} width={pxSize} height={CELL_PX * 0.8} transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined} fill="var(--accent-blue-dark)" fillOpacity={0.14} stroke="var(--accent-blue-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
+          return (
+            <g className="no-pointer">
+              <rect
+                x={cx}
+                y={cy - CELL_PX * 0.4}
+                width={pxSize}
+                height={CELL_PX * 0.8}
+                transform={previewAngleDeg ? `rotate(${previewAngleDeg} ${cx} ${cy})` : undefined}
+                fill="var(--accent-blue-dark)"
+                fillOpacity={0.14}
+                stroke="var(--accent-blue-dark)"
+                strokeWidth={1.5}
+                strokeDasharray="5 4"
+              />
+              <rect x={cx + 8} y={cy - 22} width={38} height={16} rx={3} fill="var(--bg-base-dark)" stroke="var(--accent-blue-dark)" strokeWidth={1} />
+              <text x={cx + 27} y={cy - 10.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="var(--text-primary-dark)">
+                {Math.round(previewAngleDeg)}°
+              </text>
+            </g>
+          );
         }
         return <rect x={hoverCell.x * CELL_PX} y={hoverCell.y * CELL_PX} width={pxSize} height={pxSize} fill="var(--accent-purple-dark)" fillOpacity={0.14} stroke="var(--accent-purple-dark)" strokeWidth={1.5} strokeDasharray="5 4" className="no-pointer" />;
       })()}

@@ -240,7 +240,9 @@ export const BattlemapVisionAndFog: React.FC<{
   activePings: readonly ActivePing[];
   pins?: readonly MapPin[];
   onPinClick?: (pin: MapPin) => void;
-}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings, pins = [], onPinClick }) => (
+  onPinPointerDown?: (e: React.PointerEvent<SVGGElement>, pin: MapPin) => void;
+  draggingPin?: { id: string; x: number; y: number } | null;
+}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings, pins = [], onPinClick, onPinPointerDown, draggingPin }) => (
   <>
     {/* Dynamic Vision Line-of-Sight Darkness */}
     {visibleCells &&
@@ -354,8 +356,9 @@ export const BattlemapVisionAndFog: React.FC<{
     {pins
       .filter((pin) => !playerView || !pin.dmOnly)
       .map((pin) => {
-        const cx = pin.x * CELL_PX + CELL_PX / 2;
-        const cy = pin.y * CELL_PX + CELL_PX / 2;
+        const displayPos = draggingPin?.id === pin.id ? draggingPin : pin;
+        const cx = displayPos.x * CELL_PX + CELL_PX / 2;
+        const cy = displayPos.y * CELL_PX + CELL_PX / 2;
         const fill = pin.color ?? (pin.dmOnly ? 'var(--accent-purple-dark)' : 'var(--accent-amber-dark)');
         const tooltip = pin.note ? `${pin.label}: ${pin.note}` : pin.label;
         const shortLabel = pin.label.slice(0, 12);
@@ -368,6 +371,7 @@ export const BattlemapVisionAndFog: React.FC<{
             aria-label={`Map pin: ${pin.label}${pin.dmOnly ? ' (DM only)' : ''}`}
             onPointerDown={(e) => {
               e.stopPropagation();
+              onPinPointerDown?.(e, pin);
             }}
             onClick={(e) => {
               e.stopPropagation();

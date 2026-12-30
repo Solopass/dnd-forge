@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InventoryHub } from '../InventoryHub';
+import { InventoryGrid } from '../inventory/InventoryGrid';
 import { ContextMenuProvider } from '../ContextMenuProvider';
 import type { CompendiumEntity } from '../../types/compendium';
 import type { CampaignRecord } from '../../types/campaign';
@@ -289,8 +290,8 @@ describe('RuneScape-style InventoryGrid & HoverCard', () => {
     expect(screen.getByTestId('inv-hover-card').textContent).toContain('Click: Claim 1');
 
     fireEvent.contextMenu(slot, { clientX: 40, clientY: 40 });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Claim 1 → Pip' }));
-    expect(onClaim).toHaveBeenCalledWith('st1');
+    fireEvent.click(screen.getByRole('menuitem', { name: '1' }));
+    expect(onClaim).toHaveBeenCalledWith('st1', 1);
   });
 
   it('keeps personal and party stash search filters independent and persists slot-to-slot reordering', () => {
@@ -337,5 +338,199 @@ describe('RuneScape-style InventoryGrid & HoverCard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Party Shared/ }));
     expect(screen.getByTestId('inv-slot-st1')).toBeTruthy();
     expect((screen.getByLabelText('Filter party stash') as HTMLInputElement).value).toBe('');
+  });
+
+  it('ignores Ctrl/Meta/Alt modifiers on E/A quick keys in InventoryGrid', () => {
+    const onEquip = vi.fn();
+    const onAttune = vi.fn();
+    const ring = mkItem({
+      id: 'ring1',
+      name: 'Ring of Protection',
+      category: 'gear',
+      requiresAttunement: true,
+      attuned: false,
+      equipped: false,
+      entries: [],
+      activities: [],
+    });
+
+    render(
+      <ContextMenuProvider>
+        <InventoryGrid
+          items={[ring]}
+          emptyMessage="Empty"
+          buildMenu={() => []}
+          onQuickToggleEquipped={onEquip}
+          onQuickToggleAttuned={onAttune}
+        />
+      </ContextMenuProvider>
+    );
+
+    const slot = screen.getByTestId('inv-slot-ring1');
+    fireEvent.keyDown(slot, { key: 'e', ctrlKey: true });
+    fireEvent.keyDown(slot, { key: 'a', metaKey: true });
+    fireEvent.keyDown(slot, { key: 'e', altKey: true });
+    expect(onEquip).not.toHaveBeenCalled();
+    expect(onAttune).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(slot, { key: 'e' });
+    fireEvent.keyDown(slot, { key: 'a' });
+    expect(onEquip).toHaveBeenCalledWith(ring);
+    expect(onAttune).toHaveBeenCalledWith(ring);
+  });
+
+  it('safely renders Party Shared list rows with missing/object entries and supports row-click inspect', () => {
+    const onInspect = vi.fn();
+    const onClaim = vi.fn();
+    const campaign = {
+      partyLootGp: 100,
+      partyStash: [
+        mkItem({ id: 'st-undef', name: 'Mystery Key', category: 'gear', entries: undefined as unknown as string[], activities: [] }),
+        mkItem({ id: 'st-obj', name: 'Odd Scroll', category: 'gear', entries: [{ type: 'list', items: ['a'] } as unknown as string], activities: [] }),
+      ],
+    } as unknown as CampaignRecord;
+
+    render(
+      <ContextMenuProvider>
+        <InventoryHub
+          mode="party"
+          characterName="Pip"
+          items={[]}
+          attunementCount={0}
+          campaign={campaign}
+          defaultViewMode="list"
+          onToggleEquipped={vi.fn()}
+          onToggleAttuned={vi.fn()}
+          onUpdateQuantity={vi.fn()}
+          onClaimPartyStashItem={onClaim}
+          onInspectItem={onInspect}
+        />
+      </ContextMenuProvider>
+    );
+
+    const keyLabel = screen.getByText('Mystery Key');
+    fireEvent.click(keyLabel);
+    expect(onInspect).toHaveBeenCalledWith('st-undef');
+
+    const claimBtns = screen.getAllByRole('button', { name: 'Claim →' });
+    fireEvent.click(claimBtns[0]!);
+    expect(onClaim).toHaveBeenCalledWith('st-undef');
+    expect(onInspect).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows Sort: Custom indicator and Reset order button after reordering, and clears saved order on reset', () => {
+    render(
+      <ContextMenuProvider>
+        <InventoryHub
+          mode="personal"
+          characterName="Pip"
+          items={[
+            mkItem({ id: 'a1', name: 'Rope', category: 'gear', entries: [], activities: [] }),
+            mkItem({ id: 'b1', name: 'Crowbar', category: 'gear', entries: [], activities: [] }),
+          ]}
+          attunementCount={0}
+          campaign={null}
+          onToggleEquipped={vi.fn()}
+          onToggleAttuned={vi.fn()}
+          onUpdateQuantity={vi.fn()}
+        />
+      </ContextMenuProvider>
+    );
+
+    expect(screen.getByRole('option', { name: 'Sort: Default' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reset order' })).toBeNull();
+
+    fireEvent.dragStart(screen.getByTestId('inv-slot-b1'));
+    fireEvent.dragOver(screen.getByTestId('inv-slot-a1'));
+    fireEvent.drop(screen.getByTestId('inv-slot-a1'));
+
+    expect(screen.getByRole('option', { name: 'Sort: Custom' })).toBeTruthy();
+    const resetBtn = screen.getByRole('button', { name: 'Reset order' });
+    fireEvent.click(resetBtn);
+
+    expect(screen.getByRole('option', { name: 'Sort: Default' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reset order' })).toBeNull();
+    expect(window.localStorage.getItem('dnd-forge:inventory-order:pip')).toBeNull();
+  });
+
+  it('offers 1 / Half / All deposit pills in right-click menu for stacks > 1', () => {
+    const onDeposit = vi.fn();
+    render(
+      <ContextMenuProvider>
+        <InventoryHub
+          mode="personal"
+          characterName="Pip"
+          items={[
+            mkItem({ id: 'p5', name: 'Potion of Healing', category: 'gear', quantity: 5, entries: [], activities: [] }),
+          ]}
+          attunementCount={0}
+          campaign={null}
+          onToggleEquipped={vi.fn()}
+          onToggleAttuned={vi.fn()}
+          onUpdateQuantity={vi.fn()}
+          onDepositToPartyStash={onDeposit}
+        />
+      </ContextMenuProvider>
+    );
+
+    fireEvent.contextMenu(screen.getByTestId('inv-slot-p5'), { clientX: 40, clientY: 40 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Half (2)' }));
+    expect(onDeposit).toHaveBeenCalledWith('p5', 2);
+
+    fireEvent.contextMenu(screen.getByTestId('inv-slot-p5'), { clientX: 40, clientY: 40 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'All (5)' }));
+    expect(onDeposit).toHaveBeenCalledWith('p5', 5);
+  });
+
+  it('supports Custom split quantity prompt for depositing and claiming odd counts', () => {
+    const onDeposit = vi.fn();
+    const onClaim = vi.fn();
+    const campaign = {
+      partyLootGp: 50,
+      partyStash: [
+        mkItem({ id: 'arr-s', name: 'Arrows', category: 'gear', quantity: 10, entries: [], activities: [] }),
+      ],
+    } as unknown as CampaignRecord;
+
+    render(
+      <ContextMenuProvider>
+        <InventoryHub
+          mode="both"
+          characterName="Pip"
+          items={[
+            mkItem({ id: 'arr-p', name: 'Arrows', category: 'gear', quantity: 20, entries: [], activities: [] }),
+          ]}
+          attunementCount={0}
+          campaign={campaign}
+          onToggleEquipped={vi.fn()}
+          onToggleAttuned={vi.fn()}
+          onUpdateQuantity={vi.fn()}
+          onDepositToPartyStash={onDeposit}
+          onClaimPartyStashItem={onClaim}
+        />
+      </ContextMenuProvider>
+    );
+
+    // Deposit custom count (3 of 20)
+    fireEvent.contextMenu(screen.getByTestId('inv-slot-arr-p'), { clientX: 40, clientY: 40 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Custom…' }));
+    const depositInput = screen.getByLabelText('Custom split quantity') as HTMLInputElement;
+    fireEvent.change(depositInput, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onDeposit).toHaveBeenCalledWith('arr-p', 3);
+    expect(screen.queryByTestId('inv-split-prompt')).toBeNull();
+
+    // Switch to Party Shared and claim Half (5) + Custom (4)
+    fireEvent.click(screen.getByRole('button', { name: /Party Shared/ }));
+    fireEvent.contextMenu(screen.getByTestId('inv-slot-arr-s'), { clientX: 40, clientY: 40 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Half (5)' }));
+    expect(onClaim).toHaveBeenCalledWith('arr-s', 5);
+
+    fireEvent.contextMenu(screen.getByTestId('inv-slot-arr-s'), { clientX: 40, clientY: 40 });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Custom…' }));
+    const claimInput = screen.getByLabelText('Custom split quantity') as HTMLInputElement;
+    fireEvent.change(claimInput, { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Claim' }));
+    expect(onClaim).toHaveBeenCalledWith('arr-s', 4);
   });
 });

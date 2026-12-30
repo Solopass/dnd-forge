@@ -265,12 +265,12 @@ export function InventoryGrid({
                   focusSlot(items.length - 1);
                   return;
                 }
-                if (!isPartyStash && (e.key === 'e' || e.key === 'E') && onQuickToggleEquipped) {
+                if (!isPartyStash && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'e' || e.key === 'E') && onQuickToggleEquipped) {
                   e.preventDefault();
                   onQuickToggleEquipped(item);
                   return;
                 }
-                if (!isPartyStash && item.requiresAttunement && (e.key === 'a' || e.key === 'A') && onQuickToggleAttuned) {
+                if (!isPartyStash && !e.ctrlKey && !e.metaKey && !e.altKey && item.requiresAttunement && (e.key === 'a' || e.key === 'A') && onQuickToggleAttuned) {
                   e.preventDefault();
                   onQuickToggleAttuned(item);
                   return;

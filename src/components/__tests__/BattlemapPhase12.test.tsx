@@ -18,7 +18,10 @@ beforeAll(() => {
   };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 function makeEncounter(overrides: Partial<CombatEncounterState> = {}): CombatEncounterState {
   return {
@@ -365,5 +368,270 @@ describe('Battlemap Phase 1 & 2 improvements', () => {
     expect(onUpdateMapSettings).toHaveBeenCalledTimes(1);
     const savedPins = onUpdateMapSettings.mock.calls[0]?.[0]?.pins as MapPin[];
     expect(savedPins.find((p) => p.id === 'pin-dm')?.label).toBe('Spike Pit');
+  });
+
+  it('preserves custom pin.color when editing and saving a pin', () => {
+    const onUpdateMapSettings = vi.fn();
+    const encounter = makeEncounter();
+    encounter.map!.pins = [
+      { id: 'pin-color', x: 3, y: 3, label: 'Altar', note: 'Glowing', dmOnly: false, color: '#22c55e' },
+    ];
+    render(
+      <ContextMenuProvider>
+        <BattlemapModal
+          isOpen={true}
+          encounter={encounter}
+          playerView={false}
+          onTogglePlayerView={vi.fn()}
+          onClose={vi.fn()}
+          onMoveToken={vi.fn()}
+          onSetMapImage={vi.fn()}
+          onAddTemplate={vi.fn()}
+          onClearTemplates={vi.fn()}
+          onToggleFogCells={vi.fn()}
+          onFillAllFog={vi.fn()}
+          onClearAllFog={vi.fn()}
+          onSetTerrainCell={vi.fn()}
+          onClearTerrain={vi.fn()}
+          onUpdateMapSettings={onUpdateMapSettings}
+        />
+      </ContextMenuProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Map pin: Altar' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pin label' }), { target: { value: 'Blessed Altar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save pin' }));
+
+    const savedPins = onUpdateMapSettings.mock.calls[0]?.[0]?.pins as MapPin[];
+    expect(savedPins[0]).toMatchObject({ id: 'pin-color', label: 'Blessed Altar', color: '#22c55e' });
+  });
+
+  it('lets Escape inside the pin bar close only the pin bar while measuring, and blocks hidden pin/sketch actions', () => {
+    const onUpdateMapSettings = vi.fn();
+    const onAddSketchStroke = vi.fn();
+    const { rerender } = render(
+      <ContextMenuProvider>
+        <BattlemapModal
+          isOpen={true}
+          encounter={makeEncounter()}
+          playerView={false}
+          onTogglePlayerView={vi.fn()}
+          onClose={vi.fn()}
+          onMoveToken={vi.fn()}
+          onSetMapImage={vi.fn()}
+          onAddTemplate={vi.fn()}
+          onClearTemplates={vi.fn()}
+          onToggleFogCells={vi.fn()}
+          onFillAllFog={vi.fn()}
+          onClearAllFog={vi.fn()}
+          onSetTerrainCell={vi.fn()}
+          onClearTerrain={vi.fn()}
+          onUpdateMapSettings={onUpdateMapSettings}
+          onAddSketchStroke={onAddSketchStroke}
+        />
+      </ContextMenuProvider>
+    );
+
+    // Start a measurement ruler.
+    fireEvent.click(screen.getByRole('button', { name: 'Measure' }));
+    const svg = screen.getByRole('img', { name: /Battlemap grid/ });
+    svg.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.pointerDown(svg, { clientX: 25, clientY: 25, button: 0, pointerType: 'mouse', pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 125, clientY: 25, pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    expect(screen.getByText('0 ft')).toBeTruthy();
+
+    // Open pin editor and press Escape on a button inside the pin bar.
+    fireEvent.click(screen.getByRole('button', { name: 'Map pin: Pit Trap (DM only)' }));
+    const cancelBtn = screen.getByRole('button', { name: 'Cancel' });
+    fireEvent.keyDown(cancelBtn, { key: 'Escape' });
+    expect(screen.queryByRole('region', { name: 'Edit map pin' })).toBeNull();
+    expect(screen.getByText('0 ft')).toBeTruthy();
+
+    // Hide Pins and Sketches layers.
+    fireEvent.click(screen.getByRole('button', { name: /Map tools/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pins' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sketches' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
+    fireEvent.pointerDown(svg, { clientX: 75, clientY: 75, button: 0, pointerType: 'mouse', pointerId: 2 });
+    expect(screen.queryByRole('region', { name: 'New map pin' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sketch' }));
+    fireEvent.pointerDown(svg, { clientX: 25, clientY: 25, button: 0, pointerType: 'mouse', pointerId: 3 });
+    fireEvent.pointerMove(svg, { clientX: 75, clientY: 75, pointerId: 3 });
+    fireEvent.pointerUp(svg, { pointerId: 3 });
+    expect(onAddSketchStroke).not.toHaveBeenCalled();
+
+    // Verify fog undo is blocked when toggled to playerView.
+    fireEvent.click(screen.getByRole('button', { name: /Map tools/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fog Paint' }));
+    fireEvent.pointerDown(svg, { clientX: 25, clientY: 25, button: 0, pointerType: 'mouse', pointerId: 4 });
+    fireEvent.pointerUp(svg, { pointerId: 4 });
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+
+    rerender(
+      <ContextMenuProvider>
+        <BattlemapModal
+          isOpen={true}
+          encounter={makeEncounter()}
+          playerView={true}
+          onTogglePlayerView={vi.fn()}
+          onClose={vi.fn()}
+          onMoveToken={vi.fn()}
+          onSetMapImage={vi.fn()}
+          onAddTemplate={vi.fn()}
+          onClearTemplates={vi.fn()}
+          onToggleFogCells={vi.fn()}
+          onFillAllFog={vi.fn()}
+          onClearAllFog={vi.fn()}
+          onSetTerrainCell={vi.fn()}
+          onClearTerrain={vi.fn()}
+          onUpdateMapSettings={onUpdateMapSettings}
+          onAddSketchStroke={onAddSketchStroke}
+        />
+      </ContextMenuProvider>
+    );
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+    expect(onUpdateMapSettings).not.toHaveBeenCalled();
+  });
+
+  it('supports pin color selection and Undo/Redo on pin edits and deletes', () => {
+    const onUpdateMapSettings = vi.fn();
+    render(
+      <ContextMenuProvider>
+        <BattlemapModal
+          isOpen={true}
+          encounter={makeEncounter()}
+          playerView={false}
+          onTogglePlayerView={vi.fn()}
+          onClose={vi.fn()}
+          onMoveToken={vi.fn()}
+          onSetMapImage={vi.fn()}
+          onAddTemplate={vi.fn()}
+          onClearTemplates={vi.fn()}
+          onToggleFogCells={vi.fn()}
+          onFillAllFog={vi.fn()}
+          onClearAllFog={vi.fn()}
+          onSetTerrainCell={vi.fn()}
+          onClearTerrain={vi.fn()}
+          onUpdateMapSettings={onUpdateMapSettings}
+        />
+      </ContextMenuProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Map pin: Pit Trap (DM only)' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Pin color' }), { target: { value: '#58a6ff' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save pin' }));
+
+    const saved = onUpdateMapSettings.mock.calls[0]?.[0]?.pins as MapPin[];
+    expect(saved.find((p) => p.id === 'pin-dm')?.color).toBe('#58a6ff');
+
+    // Undo restores previous pins and surfaces Redo button.
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeTruthy();
+
+    // Redo via Ctrl+Shift+Z restores Undo and clears Redo.
+    fireEvent.keyDown(window, { key: 'Z', ctrlKey: true, shiftKey: true });
+    expect(screen.queryByRole('button', { name: 'Redo' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+
+  it('shows angle readout on cone/line AoE ghost preview', () => {
+    render(
+      <svg>
+        <BattlemapAoeLayers
+          templates={[]}
+          gridFeet={5}
+          mode="cone"
+          hoverCell={{ x: 2, y: 2 }}
+          previewAngleDeg={45}
+          draftAoE={null}
+          sketches={[]}
+          activeStroke={null}
+          movementTargetNode={null}
+          combatants={[]}
+          activeEffects={[]}
+          dragPreview={null}
+          activeCharSpeedFeet={30}
+          measureStart={null}
+          measureEnd={null}
+          measureFeet={0}
+        />
+      </svg>
+    );
+    expect(screen.getByText('45°')).toBeTruthy();
+  });
+
+  it('persists hidden layer toggles per encounter and supports AoE template Undo/Redo', () => {
+    const onUpdateMapSettings = vi.fn();
+    const onAddTemplate = vi.fn();
+    const encounter = makeEncounter();
+    const { unmount } = render(
+      <ContextMenuProvider>
+        <BattlemapModal
+          isOpen={true}
+          encounter={encounter}
+          playerView={false}
+          onTogglePlayerView={vi.fn()}
+          onClose={vi.fn()}
+          onMoveToken={vi.fn()}
+          onSetMapImage={vi.fn()}
+          onAddTemplate={onAddTemplate}
+          onClearTemplates={vi.fn()}
+          onToggleFogCells={vi.fn()}
+          onFillAllFog={vi.fn()}
+          onClearAllFog={vi.fn()}
+          onSetTerrainCell={vi.fn()}
+          onClearTerrain={vi.fn()}
+          onUpdateMapSettings={onUpdateMapSettings}
+        />
+      </ContextMenuProvider>
+    );
+
+    // Toggle Pins layer hidden and verify localStorage persistence.
+    fireEvent.click(screen.getByRole('button', { name: /Map tools/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pins' }));
+    expect(window.localStorage.getItem('dnd-forge:battlemap-layers:enc-1')).toBe(JSON.stringify(['pins']));
+
+    // Place a Cone AoE rotated with ] (+15°), verify undo/redo.
+    fireEvent.click(screen.getByRole('button', { name: 'Cone' }));
+    fireEvent.keyDown(window, { key: ']' });
+    const svg = screen.getByRole('img', { name: /Battlemap grid/ });
+    svg.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.pointerDown(svg, { clientX: 75, clientY: 75, button: 0, pointerType: 'mouse', pointerId: 1 });
+    expect(onAddTemplate).toHaveBeenCalledWith('cone', 0, 0, 20, 15);
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(onUpdateMapSettings).toHaveBeenCalledWith({ templates: [] });
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeTruthy();
+
+    // Remount and verify Pins layer stayed hidden.
+    unmount();
+    render(
+      <ContextMenuProvider>
+        <BattlemapModal
+          isOpen={true}
+          encounter={encounter}
+          playerView={false}
+          onTogglePlayerView={vi.fn()}
+          onClose={vi.fn()}
+          onMoveToken={vi.fn()}
+          onSetMapImage={vi.fn()}
+          onAddTemplate={vi.fn()}
+          onClearTemplates={vi.fn()}
+          onToggleFogCells={vi.fn()}
+          onFillAllFog={vi.fn()}
+          onClearAllFog={vi.fn()}
+          onSetTerrainCell={vi.fn()}
+          onClearTerrain={vi.fn()}
+          onUpdateMapSettings={vi.fn()}
+        />
+      </ContextMenuProvider>
+    );
+    expect(screen.queryByRole('button', { name: 'Map pin: Pit Trap (DM only)' })).toBeNull();
   });
 });

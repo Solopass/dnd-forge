@@ -574,6 +574,15 @@ export function ClassicPassivesTicker({
         {renderPassiveChips(store, true)}
         <span className="beyond-passives-bar__sep" aria-hidden="true" />
         <div className="beyond-passives-bar__skills">{renderSkillPills(store)}</div>
+        <button
+          type="button"
+          className="beyond-ticker__ctrl beyond-passives-bar__ctrl"
+          aria-label="Passives bar settings"
+          title="Switch between Ticker, Bar, Compact, or Off"
+          onClick={(e) => contextMenu.openAtElement(e.currentTarget, menuLabel, buildTickerMenuItems())}
+        >
+          ⚙
+        </button>
       </div>
     );
   }
@@ -629,6 +638,15 @@ export function ClassicPassivesTicker({
           onClick={() => setPaused((p) => !p)}
         >
           {paused ? '▸' : '‖'}
+        </button>
+        <button
+          type="button"
+          className="beyond-ticker__ctrl"
+          aria-label="Ticker settings"
+          title="Ticker feeds, speed, and style (Ticker / Bar / Compact / Off)"
+          onClick={(e) => contextMenu.openAtElement(e.currentTarget, menuLabel, buildTickerMenuItems())}
+        >
+          ⚙
         </button>
       </div>
     </div>

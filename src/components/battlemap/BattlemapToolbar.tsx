@@ -38,8 +38,10 @@ interface BattlemapToolbarProps {
   setSketchEraser?: Dispatch<SetStateAction<boolean>>;
   canUndo?: boolean;
   onUndo?: () => void;
+  undoLabel?: string;
   canRedo?: boolean;
   onRedo?: () => void;
+  redoLabel?: string;
   hiddenLayers?: ReadonlySet<MapLayerKey>;
   onToggleLayer?: (key: MapLayerKey) => void;
   groupSelected: boolean;
@@ -89,8 +91,10 @@ export function BattlemapToolbar({
   setSketchEraser,
   canUndo = false,
   onUndo,
+  undoLabel,
   canRedo = false,
   onRedo,
+  redoLabel,
   hiddenLayers,
   onToggleLayer,
   groupSelected,
@@ -208,7 +212,7 @@ export function BattlemapToolbar({
           <button
             type="button"
             className="btn btn-sm"
-            title="Undo last sketch, fog, terrain, or pin edit (Ctrl+Z)"
+            title={undoLabel ? `Undo ${undoLabel} (Ctrl+Z)` : 'Undo last sketch, fog, terrain, or pin edit (Ctrl+Z)'}
             onClick={onUndo}
           >
             Undo
@@ -218,7 +222,7 @@ export function BattlemapToolbar({
           <button
             type="button"
             className="btn btn-sm"
-            title="Redo last undone map edit (Ctrl+Shift+Z / Ctrl+Y)"
+            title={redoLabel ? `Redo ${redoLabel} (Ctrl+Shift+Z / Ctrl+Y)` : 'Redo last undone map edit (Ctrl+Shift+Z / Ctrl+Y)'}
             onClick={onRedo}
           >
             Redo

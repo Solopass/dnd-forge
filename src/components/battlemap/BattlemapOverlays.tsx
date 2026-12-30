@@ -242,7 +242,13 @@ export const BattlemapVisionAndFog: React.FC<{
   onPinClick?: (pin: MapPin) => void;
   onPinPointerDown?: (e: React.PointerEvent<SVGGElement>, pin: MapPin) => void;
   draggingPin?: { id: string; x: number; y: number } | null;
-}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings, pins = [], onPinClick, onPinPointerDown, draggingPin }) => (
+}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings, pins = [], onPinClick, onPinPointerDown, draggingPin }) => {
+  const [hoveredPinId, setHoveredPinId] = React.useState<string | null>(null);
+  const mapW = cols * CELL_PX;
+  const mapH = rows * CELL_PX;
+  const visiblePins = pins.filter((pin) => !playerView || !pin.dmOnly);
+  const hoveredPin = !draggingPin && hoveredPinId ? visiblePins.find((p) => p.id === hoveredPinId && p.note) ?? null : null;
+  return (
   <>
     {/* Dynamic Vision Line-of-Sight Darkness */}
     {visibleCells &&
@@ -353,9 +359,7 @@ export const BattlemapVisionAndFog: React.FC<{
     ))}
 
     {/* Map Pins / Room Notes */}
-    {pins
-      .filter((pin) => !playerView || !pin.dmOnly)
-      .map((pin) => {
+    {visiblePins.map((pin) => {
         const displayPos = draggingPin?.id === pin.id ? draggingPin : pin;
         const cx = displayPos.x * CELL_PX + CELL_PX / 2;
         const cy = displayPos.y * CELL_PX + CELL_PX / 2;
@@ -363,14 +367,20 @@ export const BattlemapVisionAndFog: React.FC<{
         const tooltip = pin.note ? `${pin.label}: ${pin.note}` : pin.label;
         const shortLabel = pin.label.slice(0, 12);
         const tagW = Math.max(24, shortLabel.length * 6.5 + 10);
+        const labelX = Math.max(2, Math.min(Math.max(2, mapW - tagW - 2), cx - tagW / 2));
+        const flipAbove = cy + 31 > mapH;
+        const labelY = flipAbove ? Math.max(2, cy - 29) : cy + 14;
         return (
           <g
             key={pin.id}
             role="button"
             tabIndex={0}
             aria-label={`Map pin: ${pin.label}${pin.dmOnly ? ' (DM only)' : ''}`}
+            onPointerEnter={() => setHoveredPinId(pin.id)}
+            onPointerLeave={() => setHoveredPinId((prev) => (prev === pin.id ? null : prev))}
             onPointerDown={(e) => {
               e.stopPropagation();
+              setHoveredPinId(null);
               onPinPointerDown?.(e, pin);
             }}
             onClick={(e) => {
@@ -404,8 +414,8 @@ export const BattlemapVisionAndFog: React.FC<{
               {pin.dmOnly ? 'DM' : 'P'}
             </text>
             <rect
-              x={cx - tagW / 2}
-              y={cy + 14}
+              x={labelX}
+              y={labelY}
               width={tagW}
               height={15}
               rx={3}
@@ -415,8 +425,8 @@ export const BattlemapVisionAndFog: React.FC<{
               className="no-pointer"
             />
             <text
-              x={cx}
-              y={cy + 24.5}
+              x={labelX + tagW / 2}
+              y={labelY + 10.5}
               textAnchor="middle"
               fontSize={9}
               fontWeight={600}
@@ -428,5 +438,47 @@ export const BattlemapVisionAndFog: React.FC<{
           </g>
         );
       })}
+    {hoveredPin && (() => {
+      const cx = hoveredPin.x * CELL_PX + CELL_PX / 2;
+      const cy = hoveredPin.y * CELL_PX + CELL_PX / 2;
+      const noteText = (hoveredPin.note ?? '').slice(0, 64);
+      const headerText = hoveredPin.dmOnly ? `${hoveredPin.label} (DM)` : hoveredPin.label;
+      const boxW = Math.min(220, Math.max(96, Math.max(headerText.length, noteText.length) * 5.8 + 16));
+      const boxH = 36;
+      const boxX = Math.max(4, Math.min(Math.max(4, mapW - boxW - 4), cx - boxW / 2));
+      const boxY = cy - boxH - 18 >= 4 ? cy - boxH - 18 : Math.min(Math.max(4, mapH - boxH - 4), cy + 32);
+      return (
+        <g data-testid="map-pin-tooltip" className="no-pointer">
+          <rect
+            x={boxX}
+            y={boxY}
+            width={boxW}
+            height={boxH}
+            rx={4}
+            fill="var(--bg-base-dark)"
+            stroke={hoveredPin.color ?? (hoveredPin.dmOnly ? 'var(--accent-purple-dark)' : 'var(--accent-amber-dark)')}
+            strokeWidth={1.25}
+          />
+          <text
+            x={boxX + 8}
+            y={boxY + 13}
+            fontSize={9.5}
+            fontWeight={700}
+            fill="var(--text-primary-dark)"
+          >
+            {headerText.slice(0, 32)}
+          </text>
+          <text
+            x={boxX + 8}
+            y={boxY + 27}
+            fontSize={8.5}
+            fill="var(--text-muted-dark)"
+          >
+            {noteText}
+          </text>
+        </g>
+      );
+    })()}
   </>
-);
+  );
+};

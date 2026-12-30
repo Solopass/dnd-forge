@@ -318,23 +318,32 @@ export function BattlemapModal({
   const eraserPushedRef = useRef(false);
   const [activeStroke, setActiveStroke] = useState<MapSketchStroke | null>(null);
   type MapUndoEntry =
-    | { kind: 'sketches'; prev: MapSketchStroke[] }
-    | { kind: 'fog'; prev: string[] }
-    | { kind: 'terrain'; prev: TerrainCell[] }
-    | { kind: 'pins'; prev: MapPin[] }
-    | { kind: 'templates'; prev: BattlemapTemplate[] };
+    | { kind: 'sketches'; prev: MapSketchStroke[]; label?: string }
+    | { kind: 'fog'; prev: string[]; label?: string }
+    | { kind: 'terrain'; prev: TerrainCell[]; label?: string }
+    | { kind: 'pins'; prev: MapPin[]; label?: string }
+    | { kind: 'templates'; prev: BattlemapTemplate[]; label?: string };
   const [undoStack, setUndoStack] = useState<MapUndoEntry[]>([]);
   const [redoStack, setRedoStack] = useState<MapUndoEntry[]>([]);
   const pushUndo = (entry: MapUndoEntry) => {
     setUndoStack((prev) => [...prev.slice(-29), entry]);
     setRedoStack([]);
   };
-  const snapshotFor = (kind: MapUndoEntry['kind']): MapUndoEntry => {
-    if (kind === 'sketches') return { kind: 'sketches', prev: sketches };
-    if (kind === 'fog') return { kind: 'fog', prev: fogCells };
-    if (kind === 'terrain') return { kind: 'terrain', prev: terrainCells };
-    if (kind === 'templates') return { kind: 'templates', prev: templates };
-    return { kind: 'pins', prev: encounter.map?.pins ?? [] };
+  const snapshotFor = (kind: MapUndoEntry['kind'], label?: string): MapUndoEntry => {
+    if (kind === 'sketches') return { kind: 'sketches', prev: sketches, label };
+    if (kind === 'fog') return { kind: 'fog', prev: fogCells, label };
+    if (kind === 'terrain') return { kind: 'terrain', prev: terrainCells, label };
+    if (kind === 'templates') return { kind: 'templates', prev: templates, label };
+    return { kind: 'pins', prev: encounter.map?.pins ?? [], label };
+  };
+  const undoKindLabel = (entry?: MapUndoEntry): string | undefined => {
+    if (!entry) return undefined;
+    if (entry.label) return entry.label;
+    if (entry.kind === 'sketches') return 'sketch';
+    if (entry.kind === 'fog') return 'fog';
+    if (entry.kind === 'terrain') return 'terrain';
+    if (entry.kind === 'templates') return 'template';
+    return 'pin';
   };
   const applyUndoEntry = (entry: MapUndoEntry) => {
     if (entry.kind === 'sketches') onUpdateMapSettings({ sketches: entry.prev });
@@ -347,10 +356,12 @@ export function BattlemapModal({
   const lastRedo = redoStack[redoStack.length - 1];
   const canUndo = Boolean(lastUndo && (!playerView || lastUndo.kind === 'sketches' || lastUndo.kind === 'templates'));
   const canRedo = Boolean(lastRedo && (!playerView || lastRedo.kind === 'sketches' || lastRedo.kind === 'templates'));
+  const undoLabel = canUndo ? undoKindLabel(lastUndo) : undefined;
+  const redoLabel = canRedo ? undoKindLabel(lastRedo) : undefined;
   const handleUndo = () => {
     if (!lastUndo) return;
     if (playerView && lastUndo.kind !== 'sketches' && lastUndo.kind !== 'templates') return;
-    const current = snapshotFor(lastUndo.kind);
+    const current = snapshotFor(lastUndo.kind, lastUndo.label);
     applyUndoEntry(lastUndo);
     setUndoStack((prev) => prev.slice(0, -1));
     setRedoStack((prev) => [...prev.slice(-29), current]);
@@ -358,13 +369,13 @@ export function BattlemapModal({
   const handleRedo = () => {
     if (!lastRedo) return;
     if (playerView && lastRedo.kind !== 'sketches' && lastRedo.kind !== 'templates') return;
-    const current = snapshotFor(lastRedo.kind);
+    const current = snapshotFor(lastRedo.kind, lastRedo.label);
     applyUndoEntry(lastRedo);
     setRedoStack((prev) => prev.slice(0, -1));
     setUndoStack((prev) => [...prev.slice(-29), current]);
   };
   const handleClearTemplates = () => {
-    if (templates.length > 0) pushUndo({ kind: 'templates', prev: templates });
+    if (templates.length > 0) pushUndo({ kind: 'templates', prev: templates, label: 'clear templates' });
     onClearTemplates();
   };
   const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number; origX: number; origY: number } | null>(null);
@@ -934,7 +945,7 @@ export function BattlemapModal({
       return;
     }
     if (isAoeMode) {
-      pushUndo({ kind: 'templates', prev: templates });
+      pushUndo({ kind: 'templates', prev: templates, label: 'template' });
       onAddTemplate(mode, gx, gy, aoeSizeFeet, previewAngleDeg);
       return;
     }
@@ -1048,7 +1059,7 @@ export function BattlemapModal({
     if (pinDrag) {
       if (pinDrag.moved && (pinDrag.x !== pinDrag.origX || pinDrag.y !== pinDrag.origY)) {
         pinJustDraggedRef.current = true;
-        pushUndo({ kind: 'pins', prev: mapPins });
+        pushUndo({ kind: 'pins', prev: mapPins, label: 'pin move' });
         onUpdateMapSettings({
           pins: mapPins.map((p) => (p.id === pinDrag.id ? { ...p, x: pinDrag.x, y: pinDrag.y } : p)),
         });
@@ -1739,8 +1750,10 @@ export function BattlemapModal({
         setSketchEraser={setSketchEraser}
         canUndo={canUndo}
         onUndo={handleUndo}
+        undoLabel={undoLabel}
         canRedo={canRedo}
         onRedo={handleRedo}
+        redoLabel={redoLabel}
         hiddenLayers={hiddenLayers}
         onToggleLayer={toggleLayer}
         groupSelected={groupSelected}
@@ -1849,7 +1862,7 @@ export function BattlemapModal({
                   const nextPins = editingPin.id
                     ? existing.map((p) => (p.id === editingPin.id ? nextPin : p))
                     : [...existing, nextPin];
-                  pushUndo({ kind: 'pins', prev: existing });
+                  pushUndo({ kind: 'pins', prev: existing, label: 'pin save' });
                   onUpdateMapSettings({ pins: nextPins });
                   setEditingPin(null);
                 }}
@@ -1862,7 +1875,7 @@ export function BattlemapModal({
                   className="btn btn-sm"
                   onClick={() => {
                     const existing = encounter.map?.pins ?? [];
-                    pushUndo({ kind: 'pins', prev: existing });
+                    pushUndo({ kind: 'pins', prev: existing, label: 'pin delete' });
                     onUpdateMapSettings({ pins: existing.filter((p) => p.id !== editingPin.id) });
                     setEditingPin(null);
                   }}

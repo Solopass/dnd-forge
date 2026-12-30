@@ -603,11 +603,11 @@ describe('Battlemap Phase 1 & 2 improvements', () => {
       ({ left: 0, top: 0, width: 600, height: 400, right: 600, bottom: 400, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
     fireEvent.pointerDown(svg, { clientX: 75, clientY: 75, button: 0, pointerType: 'mouse', pointerId: 1 });
     expect(onAddTemplate).toHaveBeenCalledWith('cone', 0, 0, 20, 15);
-    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('title')).toBe('Undo template (Ctrl+Z)');
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(onUpdateMapSettings).toHaveBeenCalledWith({ templates: [] });
-    expect(screen.getByRole('button', { name: 'Redo' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Redo' }).getAttribute('title')).toBe('Redo template (Ctrl+Shift+Z / Ctrl+Y)');
 
     // Remount and verify Pins layer stayed hidden.
     unmount();
@@ -633,5 +633,48 @@ describe('Battlemap Phase 1 & 2 improvements', () => {
       </ContextMenuProvider>
     );
     expect(screen.queryByRole('button', { name: 'Map pin: Pit Trap (DM only)' })).toBeNull();
+  });
+
+  it('clamps edge pin labels inside map bounds and shows read-only hover tooltip for notes', () => {
+    const edgePins: MapPin[] = [
+      { id: 'pin-left', x: 0, y: 0, label: 'West Entrance', note: 'Loose brick on left', dmOnly: false },
+      { id: 'pin-bot', x: 9, y: 9, label: 'South Gate', note: 'Locked DC 15', dmOnly: true },
+    ];
+    render(
+      <svg>
+        <BattlemapVisionAndFog
+          cols={10}
+          rows={10}
+          gridFeet={5}
+          visibleCells={null}
+          dimCells={null}
+          fogSet={new Set()}
+          playerView={false}
+          mapLights={undefined}
+          selectBox={null}
+          activePings={[]}
+          pins={edgePins}
+        />
+      </svg>
+    );
+
+    const leftPin = screen.getByRole('button', { name: 'Map pin: West Entrance' });
+    const leftRect = leftPin.querySelector('rect')!;
+    expect(Number(leftRect.getAttribute('x'))).toBeGreaterThanOrEqual(2);
+
+    const botPin = screen.getByRole('button', { name: 'Map pin: South Gate (DM only)' });
+    const botRect = botPin.querySelector('rect')!;
+    // Bottom-row pin label flips above the pin instead of clipping below rows * CELL_PX.
+    expect(Number(botRect.getAttribute('y'))).toBeLessThan(9 * 48 + 24);
+
+    // Hovering a pin with a note shows the read-only SVG tooltip and hides on pointer leave.
+    expect(screen.queryByTestId('map-pin-tooltip')).toBeNull();
+    fireEvent.pointerEnter(leftPin);
+    const tip = screen.getByTestId('map-pin-tooltip');
+    expect(tip.textContent).toContain('West Entrance');
+    expect(tip.textContent).toContain('Loose brick on left');
+
+    fireEvent.pointerLeave(leftPin);
+    expect(screen.queryByTestId('map-pin-tooltip')).toBeNull();
   });
 });

@@ -378,6 +378,11 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
           <Suspense fallback={null}>
             <ItemInspectorPanel
               item={inspectedItem}
+              isPartyStashItem={Boolean(
+                inspectedItem &&
+                  !store.rawChar.items.some((it) => it.id === inspectedItem.id) &&
+                  store.campaign?.partyStash?.some((it) => it.id === inspectedItem.id)
+              )}
               sheet={store.resolvedSheet}
               sheetItems={store.rawChar.items}
               onTriggerActivity={triggerActivity}
@@ -389,6 +394,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
               onUpdateQuantity={store.updateItemQuantity}
               onUpdateContainer={store.updateItemContainer}
               onDepositToPartyStash={store.depositItemToPartyStash}
+              onClaimPartyStashItem={store.claimPartyStashItem}
+              onUpdatePartyStashQuantity={store.updatePartyStashQuantity}
               onUpdateMagic={store.updateItemMagic}
               onReportFix={(it) => {
                 const entityId = entityIdForSheetItem(it.id, new Set(store.compendium.map((e) => e.id)));

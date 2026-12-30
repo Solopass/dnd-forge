@@ -627,6 +627,23 @@ export function useCampaignActions(core: StoreCore) {
     [rawChar.ruleset, applyPartyStashMutation, appendLog]
   );
 
+  const updatePartyStashQuantity = useCallback(
+    (stashItemId: string, delta: number) => {
+      if (!Number.isFinite(delta) || delta === 0) return;
+      const step = Math.trunc(delta);
+      if (step === 0) return;
+      applyPartyStashMutation((prevStash) => {
+        const curItem = prevStash.find((s) => s.id === stashItemId);
+        if (!curItem) return prevStash;
+        const nextQty = (curItem.quantity ?? 1) + step;
+        return nextQty > 0
+          ? prevStash.map((s) => (s.id === stashItemId ? { ...s, quantity: nextQty } : s))
+          : prevStash.filter((s) => s.id !== stashItemId);
+      });
+    },
+    [applyPartyStashMutation]
+  );
+
   const upsertDowntimeProject = useCallback(
     (project: DowntimeProject) => {
       persistCampaign((prev) => {
@@ -709,6 +726,7 @@ export function useCampaignActions(core: StoreCore) {
     depositItemToPartyStash,
     claimPartyStashItem,
     addPartyStashItem,
+    updatePartyStashQuantity,
     upsertDowntimeProject,
     advanceDowntimeDays,
     deleteDowntimeProject,

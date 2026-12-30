@@ -26,6 +26,10 @@ interface ItemInspectorPanelProps {
   onUpdateQuantity: (id: string, delta: number) => void;
   onUpdateContainer: (id: string, container: string) => void;
   onDepositToPartyStash: (id: string) => void;
+  /** True when the inspected entity lives in campaign.partyStash rather than the character's sheet. */
+  isPartyStashItem?: boolean;
+  onClaimPartyStashItem?: (stashId: string, amount?: number) => void;
+  onUpdatePartyStashQuantity?: (stashId: string, delta: number) => void;
   onRemoveItem: (id: string) => void;
   onUpdateMagic?: (id: string, patch: { magicBonus?: 0 | 1 | 2 | 3; customName?: string; acFormula?: CompendiumEntity['acFormula'] | null }) => void;
   /** Opens the Report / fix editor for the compendium entry this item came from (omitted when it is not from the compendium). */
@@ -72,6 +76,9 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   onUpdateQuantity,
   onUpdateContainer,
   onDepositToPartyStash,
+  isPartyStashItem = false,
+  onClaimPartyStashItem,
+  onUpdatePartyStashQuantity,
   onRemoveItem,
   onUpdateMagic,
   onReportFix,
@@ -151,6 +158,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
           <div className="inspector-title">{displayItemName(item)}</div>
           <div className="pill-row inspector-pills">
             <span className="badge">{item.category.toUpperCase()}</span>
+            {isPartyStashItem && <span className="badge">PARTY STASH</span>}
             {item.ruleset && <span className="badge">{item.ruleset}</span>}
             {item.source && <span className="badge">{item.source}</span>}
             {item.alsoIn && item.alsoIn.length > 0 && (
@@ -209,7 +217,55 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
       )}
 
       {/* Quick State Controls */}
-      {isPhysical && (
+      {isPhysical && isPartyStashItem && (
+        <div className="subpanel forge-row inspector-controls" data-testid="inspector-stash-controls">
+          {onUpdatePartyStashQuantity && (
+            <div className="forge-row inspector-qty-group">
+              <button
+                type="button"
+                className="btn inspector-qty-btn"
+                aria-label="Decrease party stash quantity"
+                onClick={() => onUpdatePartyStashQuantity(item.id, -1)}
+              >
+                -
+              </button>
+              <span className="tabular inspector-qty-val">
+                ×{item.quantity ?? 1}
+              </span>
+              <button
+                type="button"
+                className="btn inspector-qty-btn"
+                aria-label="Increase party stash quantity"
+                onClick={() => onUpdatePartyStashQuantity(item.id, 1)}
+              >
+                +
+              </button>
+            </div>
+          )}
+          {onClaimPartyStashItem && (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary text-sm"
+                onClick={() => onClaimPartyStashItem(item.id, 1)}
+              >
+                Claim 1 → Sheet
+              </button>
+              {(item.quantity ?? 1) > 1 && (
+                <button
+                  type="button"
+                  className="btn text-sm"
+                  onClick={() => onClaimPartyStashItem(item.id, item.quantity ?? 1)}
+                >
+                  Claim All ({item.quantity ?? 1})
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {isPhysical && !isPartyStashItem && (
         <div className="subpanel forge-row inspector-controls">
           <button
             type="button"
@@ -267,7 +323,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
         </div>
       )}
 
-      {isPhysical && canHaveMagicBonus(item) && onUpdateMagic && (
+      {isPhysical && !isPartyStashItem && canHaveMagicBonus(item) && onUpdateMagic && (
         <div className="subpanel magic-row">
           <label className="forge-muted text-sm" htmlFor={`magic-bonus-${item.id}`}>Magic bonus</label>
           <select

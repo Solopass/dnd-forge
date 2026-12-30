@@ -169,19 +169,34 @@ export function computeCharacterSheet(
   let bestFormulaAc = 10 + abilityModifiers.dex;
   let bestFormulaSource = 'Unarmored (10 + DEX)';
 
-  if (
-    !wearingArmor &&
-    raw.classes.some(
+  if (!wearingArmor) {
+    const draconicClass = raw.classes.find(
       (c) =>
         c.className.toLowerCase() === 'sorcerer' &&
         (c.subclassName ?? '').toLowerCase().includes('draconic')
-    )
-  ) {
-    const draconicAc = 13 + abilityModifiers.dex;
-    if (draconicAc > bestFormulaAc) {
-      bestFormulaAc = draconicAc;
-      bestFormulaSource = 'Draconic Resilience (13 + DEX)';
-      bestFormulaParts = [{ kind: 'base', label: 'Draconic Resilience', value: 13, source: { kind: 'class', name: 'Draconic Resilience' } }, dexPart(null)!];
+    );
+    if (draconicClass) {
+      if (raw.ruleset === '2024') {
+        if (draconicClass.level >= 3) {
+          const draconicAc = 10 + abilityModifiers.dex + abilityModifiers.cha;
+          if (draconicAc > bestFormulaAc) {
+            bestFormulaAc = draconicAc;
+            bestFormulaSource = 'Draconic Resilience (10 + DEX + CHA)';
+            bestFormulaParts = [
+              { kind: 'base', label: 'Draconic Resilience', value: 10, source: { kind: 'class', name: 'Draconic Resilience' } },
+              dexPart(null)!,
+              { kind: 'base', label: 'CHA', value: abilityModifiers.cha, source: { kind: 'class', name: 'Draconic Resilience' } },
+            ];
+          }
+        }
+      } else {
+        const draconicAc = 13 + abilityModifiers.dex;
+        if (draconicAc > bestFormulaAc) {
+          bestFormulaAc = draconicAc;
+          bestFormulaSource = 'Draconic Resilience (13 + DEX)';
+          bestFormulaParts = [{ kind: 'base', label: 'Draconic Resilience', value: 13, source: { kind: 'class', name: 'Draconic Resilience' } }, dexPart(null)!];
+        }
+      }
     }
   }
 
@@ -587,7 +602,7 @@ export function computeCharacterSheet(
       ...(ability ? [{ kind: 'base' as const, label: ability.toUpperCase(), value: abilityModifiers[ability], ...(casterNames(ability) ? { detail: casterNames(ability) } : {}) }] : []),
     ];
     const b = startBreakdown(label, base);
-    if (exhaustion2024Penalty !== 0) b.add(exhaustionPart());
+    if (exhaustion2024Penalty !== 0 && !withBase) b.add(exhaustionPart());
     for (const part of itemParts) b.add(part);
     return b.finish();
   };
@@ -630,7 +645,7 @@ export function computeCharacterSheet(
       const d20Pen = exhaustionD20Penalty(raw.exhaustion, effectiveExhaustionRule);
       const speedPen = getEditionRule('exhaustionSpeedPenaltyFeetPerLevel', effectiveExhaustionRule) * raw.exhaustion;
       conditionWarnings.push(
-        `Exhaustion ${raw.exhaustion}: ${d20Pen} to d20 Tests & Save DCs; ${speedPen} ft Speed.`
+        `Exhaustion ${raw.exhaustion}: ${d20Pen} to d20 Tests; ${speedPen} ft Speed.`
       );
     } else {
       const halvesAt = getEditionRule('exhaustionHalvesSpeedAtLevel', effectiveExhaustionRule) ?? 2;

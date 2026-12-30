@@ -114,7 +114,7 @@ export function CombatantRowCard({
     // one compact row: the active combatant and the one you click show the full card below
     return (
       <div
-        className={`card combatant-row ${isDown ? 'combatant-row--down' : ''} ${node.hidden ? 'combatant-row--hidden' : ''} ${node.ownerId ? 'combatant-row--owned' : ''}`}
+        className={`card combatant-row ${isActive ? 'combatant-active' : ''} ${isDown ? 'combatant-row--down' : ''} ${node.hidden ? 'combatant-row--hidden' : ''} ${node.ownerId ? 'combatant-row--owned' : ''}`}
         data-combatant-row={node.id}
         onClick={onToggleExpanded}
         onContextMenu={(e) => contextMenu.openFromEvent(e, `${node.name} actions`, rowMenuItems())}

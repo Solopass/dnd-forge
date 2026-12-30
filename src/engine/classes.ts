@@ -160,10 +160,11 @@ export const CLASS_DEFINITIONS: ClassDefinition[] = [
       { name: 'Armorer', summary: 'Arcane Armor, Thunder Gauntlets & Defensive Field.' },
       { name: 'Battle Smith', summary: 'Steel Defender companion & INT-based weapon attacks.' },
     ],
-    resourcePoolsForLevel: (level) =>
-      level >= 3
-        ? [{ id: 'auto_class_defensive_field', name: 'Defensive Field', current: Math.max(2, Math.ceil(level / 2)), max: Math.max(2, Math.ceil(level / 2)), recovery: 'long_rest', isAutoClassPool: true }]
-        : [],
+    resourcePoolsForLevel: (level) => {
+      if (level < 3) return [];
+      const pb = Math.ceil(level / 4) + 1;
+      return [{ id: 'auto_class_defensive_field', name: 'Defensive Field', current: pb, max: pb, recovery: 'long_rest', isAutoClassPool: true }];
+    },
   },
   {
     className: 'Barbarian',

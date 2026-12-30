@@ -82,9 +82,6 @@ export function getCombatantsInAoe(
     const span = sizeToGridCells(node.size);
     const nx = node.x;
     const ny = node.y;
-    const centerX = nx + span / 2;
-    const centerY = ny + span / 2;
-    const tokenRadiusCells = span / 2;
 
     if (tpl.kind === 'sphere') {
       const closestX = Math.max(nx, Math.min(originX, nx + span));
@@ -106,21 +103,21 @@ export function getCombatantsInAoe(
     // a cone or line starts at its caster, who is not in it: skip the token standing on the starting cell
     if (tpl.x >= nx && tpl.x < nx + span && tpl.y >= ny && tpl.y < ny + span) return false;
 
-    const dx = centerX - originX;
-    const dy = centerY - originY;
-    const proj = dx * dirX + dy * dirY;
-    const perp = Math.abs(-dx * dirY + dy * dirX);
-
-    if (tpl.kind === 'line') {
-      return proj >= -0.25 && proj <= sizeCells + 0.25 && perp <= 0.6 + tokenRadiusCells * 0.5;
+    // Check each occupied grid cell so Large/Gargantuan tokens clipped on an edge are hit.
+    for (let cy = ny; cy < ny + span; cy++) {
+      for (let cx = nx; cx < nx + span; cx++) {
+        const dx = cx + 0.5 - originX;
+        const dy = cy + 0.5 - originY;
+        const proj = dx * dirX + dy * dirY;
+        const perp = Math.abs(-dx * dirY + dy * dirX);
+        if (tpl.kind === 'line') {
+          if (proj >= -0.25 && proj <= sizeCells + 0.25 && perp <= 0.65) return true;
+        } else {
+          if (proj >= 0 && proj <= sizeCells + 0.25 && perp <= Math.max(0.5, proj * 0.55)) return true;
+        }
+      }
     }
-
-    // Cone: width at distance d equals d (half-angle ~26.6 deg, i.e. perp <= proj * 0.55)
-    return (
-      proj >= 0 &&
-      proj <= sizeCells + tokenRadiusCells * 0.5 &&
-      perp <= Math.max(0.5, proj * 0.55) + tokenRadiusCells * 0.4
-    );
+    return false;
   });
 }
 

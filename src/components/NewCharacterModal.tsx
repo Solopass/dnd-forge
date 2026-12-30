@@ -511,7 +511,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
                       value={activeAbilities[key]}
                       onChange={(e) => {
                         const val = Math.max(3, Math.min(20, Number.parseInt(e.target.value, 10) || 10));
-                        setRolledScores({ ...activeAbilities, [key]: val });
+                        setRolledScores((prev) => ({ ...(abilityMode === 'rolled' ? prev : activeAbilities), [key]: val }));
                         setAbilityMode('rolled');
                       }}
                       className="forge-input tabular"

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { itemInactiveNote } from '../engine/item-notes';
 import { ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
@@ -85,6 +85,9 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   onBackToCombat,
 }) => {
   const [upcastLevel, setUpcastLevel] = useState<number | null>(null);
+  useEffect(() => {
+    setUpcastLevel(null);
+  }, [item?.id]);
   const [damageTypes, setDamageTypes] = useState<Record<string, string>>({});
   const refreshApi = useSheetRefresh();
 

@@ -211,6 +211,7 @@ function maskBit(mask: number, r: number, c: number): boolean {
 function scorePenalty(modules: boolean[][]): number {
   const n = modules.length;
   let score = 0;
+  // Rule 1: 5+ consecutive same-color modules in row or column
   for (let r = 0; r < n; r++) {
     let run = 1;
     for (let c = 1; c < n; c++) {
@@ -233,6 +234,43 @@ function scorePenalty(modules: boolean[][]): number {
     }
     if (run >= 5) score += 3 + (run - 5);
   }
+  // Rule 2: 2x2 blocks of same-color modules
+  for (let r = 0; r < n - 1; r++) {
+    for (let c = 0; c < n - 1; c++) {
+      const v = modules[r]?.[c];
+      if (v === modules[r]?.[c + 1] && v === modules[r + 1]?.[c] && v === modules[r + 1]?.[c + 1]) {
+        score += 3;
+      }
+    }
+  }
+  // Rule 3: finder-like patterns (1:1:3:1:1 dark/light/dark/light/dark with 4 light)
+  const isPat = (arr: boolean[]): boolean =>
+    arr.length === 11 &&
+    ((Boolean(arr[0]) && !arr[1] && Boolean(arr[2]) && Boolean(arr[3]) && Boolean(arr[4]) && !arr[5] && Boolean(arr[6]) && !arr[7] && !arr[8]) && !arr[9] && !arr[10] ||
+      (!arr[0] && !arr[1] && !arr[2] && !arr[3] && Boolean(arr[4]) && !arr[5] && Boolean(arr[6]) && Boolean(arr[7]) && Boolean(arr[8]) && !arr[9] && Boolean(arr[10])));
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c <= n - 11; c++) {
+      const slice: boolean[] = [];
+      for (let k = 0; k < 11; k++) slice.push(Boolean(modules[r]?.[c + k]));
+      if (isPat(slice)) score += 40;
+    }
+  }
+  for (let c = 0; c < n; c++) {
+    for (let r = 0; r <= n - 11; r++) {
+      const slice: boolean[] = [];
+      for (let k = 0; k < 11; k++) slice.push(Boolean(modules[r + k]?.[c]));
+      if (isPat(slice)) score += 40;
+    }
+  }
+  // Rule 4: dark module ratio deviation from 50%
+  let dark = 0;
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) if (modules[r]?.[c]) dark++;
+  }
+  const pct = (dark * 100) / (n * n);
+  const prev5 = Math.floor(pct / 5) * 5;
+  const next5 = prev5 + 5;
+  score += Math.min(Math.abs(prev5 - 50), Math.abs(next5 - 50)) * 2;
   return score;
 }
 

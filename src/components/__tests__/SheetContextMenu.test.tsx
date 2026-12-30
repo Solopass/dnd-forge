@@ -83,6 +83,7 @@ describe('Sheet block context menus', () => {
           onToggleAttuned={() => {}}
           onUpdateQuantity={onUpdateQuantity}
           onUpdateCurrency={() => {}}
+          defaultViewMode="list"
         />
       </ContextMenuProvider>
     );

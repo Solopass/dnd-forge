@@ -76,6 +76,7 @@ describe('Why an item does nothing', () => {
         onToggleEquipped={noop}
         onToggleAttuned={noop}
         onUpdateQuantity={noop}
+        defaultViewMode="list"
       />
     );
     const notes = screen.getAllByTestId('item-inactive-note').map((n) => n.textContent);

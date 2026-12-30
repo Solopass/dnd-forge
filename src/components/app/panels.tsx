@@ -237,6 +237,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
       setRightTab('inspector');
       if (uiMode === 'classic') setShowClassicCombat(true);
     },
+    inspectedItemId: inspectedItem?.id ?? null,
     onOpenCompendium: (cat) => {
       setPaletteInitialCat(cat);
       setPaletteInitialRuleset('all');
@@ -247,7 +248,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
 
   // The same blocks, one node each, for the Modular Grid widgets (and the Unified battlemap view).
   // They draw the "modular" flavour: compact where Classic is roomy. Modular has no inspector pane, so no onInspectItem.
-  const modularBoardProps: SheetBoardProps = { ...boardProps, onInspectItem: undefined };
+  const modularBoardProps: SheetBoardProps = { ...boardProps, onInspectItem: undefined, inspectedItemId: null };
   const sheetBlocks = {
     hpNode: <HpBlock {...vitalsProps} layoutVariant="modular" acEffectNotes={activeSpellEffectNotes(store.rawChar.items)} />,
     restNode: (

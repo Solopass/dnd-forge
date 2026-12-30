@@ -76,4 +76,31 @@ describe('ToolsPopover (Map tools menu)', () => {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('button', { name: 'Fog All' })).toBeNull();
   });
+
+  it('flips left-aligned when right-aligned would clip off the left edge of the viewport', () => {
+    mount();
+    const button = screen.getByRole('button', { name: /Map tools/ });
+    const origRect = HTMLElement.prototype.getBoundingClientRect;
+    const origWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this === button) {
+        return { left: 20, right: 120, top: 40, bottom: 72, width: 100, height: 32, x: 20, y: 40, toJSON: () => {} };
+      }
+      if (this.classList.contains('tools-popover__panel')) {
+        return { left: -220, right: 120, top: 76, bottom: 276, width: 340, height: 200, x: -220, y: 76, toJSON: () => {} };
+      }
+      return origRect.call(this);
+    };
+
+    try {
+      fireEvent.click(button);
+      const panel = screen.getByRole('group', { name: 'Map tools' });
+      expect(panel.style.left).toBe('0px');
+      expect(panel.style.right).toBe('auto');
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = origRect;
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origWidth });
+    }
+  });
 });

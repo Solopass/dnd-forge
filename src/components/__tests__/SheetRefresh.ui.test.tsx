@@ -27,6 +27,7 @@ const hub = (items: CompendiumEntity[]) => (
     onToggleEquipped={() => {}}
     onToggleAttuned={() => {}}
     onUpdateQuantity={() => {}}
+    defaultViewMode="list"
   />
 );
 

@@ -8,10 +8,11 @@ export interface ActionListBlockProps {
   onTriggerActivity: (activity: ResolvedActivity, slotLevelOverride?: number, asRitual?: boolean) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
   onInspectItem?: (itemId: string) => void;
+  inspectedItemId?: string | null;
 }
 
 /** Macros, pinned favorites and the Actions / Bonus Actions / Reactions / Free sections. */
-export function ActionListBlock({ sheet, list, onTriggerActivity, onRollInlineExpression, onInspectItem }: ActionListBlockProps) {
+export function ActionListBlock({ sheet, list, onTriggerActivity, onRollInlineExpression, onInspectItem, inspectedItemId }: ActionListBlockProps) {
   const { pinnedIds, matchesFilter } = list;
   const renderActivityRow = (act: ResolvedActivity) => (
     <ActivityRow
@@ -22,6 +23,7 @@ export function ActionListBlock({ sheet, list, onTriggerActivity, onRollInlineEx
       onTriggerActivity={onTriggerActivity}
       onRollInlineExpression={onRollInlineExpression}
       onInspectItem={onInspectItem}
+      inspectedItemId={inspectedItemId}
     />
   );
   return (

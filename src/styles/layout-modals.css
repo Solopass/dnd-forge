@@ -182,6 +182,23 @@ dialog.forge-dialog::backdrop {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.forge-list-row--inspectable {
+  cursor: pointer;
+  padding-inline: 6px;
+  margin-inline: -6px;
+  border-radius: var(--radius-sm);
+  transition: background-color 120ms ease;
+}
+
+.forge-list-row--inspectable:hover {
+  background: var(--bg-surface-hover, rgba(148, 163, 184, 0.1));
+}
+
+.forge-list-row--inspected {
+  background: var(--bg-surface-active, rgba(59, 130, 246, 0.14));
+  box-shadow: inset 2px 0 0 var(--accent-blue, #3b82f6);
+}
+
 .forge-muted {
   font-size: var(--fs-md);
   color: var(--text-secondary);

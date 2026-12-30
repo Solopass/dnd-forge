@@ -1,5 +1,5 @@
 import React from 'react';
-import type { MapLight, TerrainCell } from '../../types/combat';
+import type { MapLight, MapPin, TerrainCell } from '../../types/combat';
 import { CELL_PX } from './battlemapUtils';
 
 export interface ActivePing {
@@ -238,7 +238,9 @@ export const BattlemapVisionAndFog: React.FC<{
   mapLights: readonly MapLight[] | undefined;
   selectBox: { x0: number; y0: number; x1: number; y1: number; add: boolean } | null;
   activePings: readonly ActivePing[];
-}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings }) => (
+  pins?: readonly MapPin[];
+  onPinClick?: (pin: MapPin) => void;
+}> = ({ cols, rows, gridFeet, visibleCells, dimCells, fogSet, playerView, mapLights, selectBox, activePings, pins = [], onPinClick }) => (
   <>
     {/* Dynamic Vision Line-of-Sight Darkness */}
     {visibleCells &&
@@ -347,5 +349,80 @@ export const BattlemapVisionAndFog: React.FC<{
         />
       </g>
     ))}
+
+    {/* Map Pins / Room Notes */}
+    {pins
+      .filter((pin) => !playerView || !pin.dmOnly)
+      .map((pin) => {
+        const cx = pin.x * CELL_PX + CELL_PX / 2;
+        const cy = pin.y * CELL_PX + CELL_PX / 2;
+        const fill = pin.color ?? (pin.dmOnly ? 'var(--accent-purple-dark)' : 'var(--accent-amber-dark)');
+        const tooltip = pin.note ? `${pin.label}: ${pin.note}` : pin.label;
+        const shortLabel = pin.label.slice(0, 12);
+        const tagW = Math.max(24, shortLabel.length * 6.5 + 10);
+        return (
+          <g
+            key={pin.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`Map pin: ${pin.label}${pin.dmOnly ? ' (DM only)' : ''}`}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPinClick?.(pin);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onPinClick?.(pin);
+              }
+            }}
+          >
+            <title>{tooltip}</title>
+            <polygon
+              points={`${cx},${cy - 12} ${cx + 11},${cy} ${cx},${cy + 12} ${cx - 11},${cy}`}
+              fill={fill}
+              stroke="var(--bg-base-dark)"
+              strokeWidth={2}
+            />
+            <text
+              x={cx}
+              y={cy + 3.5}
+              textAnchor="middle"
+              fontSize={9.5}
+              fontWeight={700}
+              fill="var(--text-primary-dark)"
+              className="no-pointer"
+            >
+              {pin.dmOnly ? 'DM' : 'P'}
+            </text>
+            <rect
+              x={cx - tagW / 2}
+              y={cy + 14}
+              width={tagW}
+              height={15}
+              rx={3}
+              fill="var(--bg-base-dark)"
+              stroke={fill}
+              strokeWidth={1}
+              className="no-pointer"
+            />
+            <text
+              x={cx}
+              y={cy + 24.5}
+              textAnchor="middle"
+              fontSize={9}
+              fontWeight={600}
+              fill="var(--text-primary-dark)"
+              className="no-pointer"
+            >
+              {shortLabel}
+            </text>
+          </g>
+        );
+      })}
   </>
 );

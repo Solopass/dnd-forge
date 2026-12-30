@@ -8,6 +8,7 @@ import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { EntityImage } from '../EntityImage';
 import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
 import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
+import { handleInspectRowClick, inspectRowClass } from './inspect-row';
 
 export interface FeaturesBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -15,11 +16,12 @@ export interface FeaturesBlockProps {
   onRollCheck?: (input: RollCheckInput) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
   onInspectItem?: (itemId: string) => void;
+  inspectedItemId?: string | null;
   onOpenBuilderDrawer?: () => void;
 }
 
 /** Features, feats, proficiencies, details and notes. */
-export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpression, onInspectItem, onOpenBuilderDrawer }: FeaturesBlockProps) {
+export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpression, onInspectItem, inspectedItemId, onOpenBuilderDrawer }: FeaturesBlockProps) {
   const contextMenu = useContextMenu();
   const openFeatChoices = useOpenFeatChoices();
   const sourceTitle = (type: 'armor' | 'weapon' | 'tool', name: string): string =>
@@ -147,7 +149,8 @@ export function FeaturesBlock({ sheet, rawChar, onRollCheck, onRollInlineExpress
           return (
           <div
             key={feat.id}
-            className="forge-list-row action-economy__list-row-2"
+            className={inspectRowClass('forge-list-row action-economy__list-row-2', Boolean(onInspectItem), inspectedItemId === feat.id)}
+            onClick={onInspectItem ? (e) => handleInspectRowClick(e, () => onInspectItem(feat.id)) : undefined}
             onContextMenu={(e) => contextMenu.openFromEvent(e, `${feat.name} actions`, buildFeatMenu())}
             onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${feat.name} actions`, buildFeatMenu)}
           >

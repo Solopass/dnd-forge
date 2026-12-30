@@ -19,8 +19,12 @@ interface BattlemapAoeLayersProps {
   ownedCharacterId?: string;
   activeCharSpeedFeet: number;
   measureStart: { x: number; y: number } | null;
+  measureWaypoints?: Array<{ x: number; y: number }>;
   measureEnd: { x: number; y: number } | null;
   measureFeet: number;
+  measureStatus?: { label: string; tone: 'ok' | 'dash' | 'over' };
+  movementTrail?: ReadonlyArray<{ x: number; y: number }>;
+  aoeSizeFeet?: number;
 }
 
 /** Placed AoE templates, movement range circle, draggable AoE draft, ghost preview, freehand sketches, and ruler. */
@@ -40,8 +44,12 @@ export function BattlemapAoeLayers({
   ownedCharacterId,
   activeCharSpeedFeet,
   measureStart,
+  measureWaypoints = [],
   measureEnd,
   measureFeet,
+  measureStatus,
+  movementTrail = [],
+  aoeSizeFeet,
 }: BattlemapAoeLayersProps) {
   return (
     <>
@@ -203,7 +211,7 @@ export function BattlemapAoeLayers({
 
       {/* AoE Ghost Hover Preview */}
       {hoverCell && (mode === 'sphere' || mode === 'cone' || mode === 'line' || mode === 'cube') && (() => {
-        const radiusFeet = mode === 'cone' ? 15 : mode === 'line' ? 30 : 20;
+        const radiusFeet = aoeSizeFeet ?? (mode === 'cone' ? 15 : mode === 'line' ? 30 : 20);
         const cx = hoverCell.x * CELL_PX + CELL_PX / 2;
         const cy = hoverCell.y * CELL_PX + CELL_PX / 2;
         const pxSize = (radiusFeet / gridFeet) * CELL_PX;
@@ -233,39 +241,96 @@ export function BattlemapAoeLayers({
         />
       ))}
 
-      {/* Measurement Ruler */}
-      {measureStart && measureEnd && (
+      {/* Persistent Movement Trail for the Active Turn */}
+      {movementTrail.length >= 2 && (
         <g className="no-pointer">
-          <line
-            x1={measureStart.x * CELL_PX + CELL_PX / 2}
-            y1={measureStart.y * CELL_PX + CELL_PX / 2}
-            x2={measureEnd.x * CELL_PX + CELL_PX / 2}
-            y2={measureEnd.y * CELL_PX + CELL_PX / 2}
-            stroke="var(--accent-blue-dark)"
-            strokeWidth={3}
-            strokeDasharray="6 4"
-          />
-          <rect
-            x={measureEnd.x * CELL_PX + 6}
-            y={Math.max(4, measureEnd.y * CELL_PX - 14)}
-            width={48}
-            height={20}
-            rx={4}
-            fill="var(--bg-base-dark)"
-            stroke="var(--accent-blue-dark)"
-          />
-          <text
-            x={measureEnd.x * CELL_PX + 30}
-            y={Math.max(18, measureEnd.y * CELL_PX)}
-            textAnchor="middle"
-            fill="var(--text-primary-dark)"
-            fontSize={11}
-            fontWeight={700}
-          >
-            {measureFeet} ft
-          </text>
+          {movementTrail.slice(1).map((pt, idx) => {
+            const prev = movementTrail[idx]!;
+            const fade = Math.max(0.22, Math.min(0.85, (idx + 1) / (movementTrail.length - 1)));
+            return (
+              <line
+                key={`trail-${idx}-${pt.x}-${pt.y}`}
+                x1={prev.x * CELL_PX + CELL_PX / 2}
+                y1={prev.y * CELL_PX + CELL_PX / 2}
+                x2={pt.x * CELL_PX + CELL_PX / 2}
+                y2={pt.y * CELL_PX + CELL_PX / 2}
+                stroke="var(--accent-blue-dark)"
+                strokeWidth={3}
+                strokeDasharray="4 4"
+                strokeLinecap="round"
+                strokeOpacity={fade}
+              />
+            );
+          })}
+          {movementTrail.slice(0, -1).map((pt, idx) => {
+            const fade = Math.max(0.25, Math.min(0.8, (idx + 1) / movementTrail.length));
+            return (
+              <circle
+                key={`trail-dot-${idx}-${pt.x}-${pt.y}`}
+                cx={pt.x * CELL_PX + CELL_PX / 2}
+                cy={pt.y * CELL_PX + CELL_PX / 2}
+                r={3.5}
+                fill="var(--accent-blue-dark)"
+                fillOpacity={fade}
+              />
+            );
+          })}
         </g>
       )}
+
+      {/* Measurement Ruler */}
+      {measureStart && measureEnd && (() => {
+        const pts = [measureStart, ...measureWaypoints, measureEnd];
+        const strokeColor =
+          measureStatus?.tone === 'over'
+            ? 'var(--accent-red-dark)'
+            : measureStatus?.tone === 'dash'
+              ? 'var(--accent-amber-dark)'
+              : 'var(--accent-blue-dark)';
+        const labelText = measureStatus ? `${measureFeet} ft · ${measureStatus.label}` : `${measureFeet} ft`;
+        const boxWidth = Math.max(48, labelText.length * 7 + 14);
+        return (
+          <g className="no-pointer">
+            <polyline
+              fill="none"
+              points={pts.map((p) => `${p.x * CELL_PX + CELL_PX / 2},${p.y * CELL_PX + CELL_PX / 2}`).join(' ')}
+              stroke={strokeColor}
+              strokeWidth={3}
+              strokeDasharray="6 4"
+            />
+            {measureWaypoints.map((wp, idx) => (
+              <circle
+                key={`wp-${idx}-${wp.x}-${wp.y}`}
+                cx={wp.x * CELL_PX + CELL_PX / 2}
+                cy={wp.y * CELL_PX + CELL_PX / 2}
+                r={4.5}
+                fill={strokeColor}
+                stroke="var(--bg-base-dark)"
+                strokeWidth={1.5}
+              />
+            ))}
+            <rect
+              x={measureEnd.x * CELL_PX + 6}
+              y={Math.max(4, measureEnd.y * CELL_PX - 14)}
+              width={boxWidth}
+              height={20}
+              rx={4}
+              fill="var(--bg-base-dark)"
+              stroke={strokeColor}
+            />
+            <text
+              x={measureEnd.x * CELL_PX + 6 + boxWidth / 2}
+              y={Math.max(18, measureEnd.y * CELL_PX)}
+              textAnchor="middle"
+              fill="var(--text-primary-dark)"
+              fontSize={11}
+              fontWeight={700}
+            >
+              {labelText}
+            </text>
+          </g>
+        );
+      })()}
     </>
   );
 }

@@ -12,8 +12,11 @@ import {
   EMPTY_TERRAIN,
   LIGHT_BRUSHES,
   MENU_TOOL_LABELS,
+  MIN_ZOOM,
   SKETCH_COLORS,
+  SKETCH_WIDTHS,
   type DraftAoE,
+  type MapLayerKey,
   type MapMode,
 } from './battlemap/battlemapUtils';
 import { SelectedTokenBar } from './battlemap/SelectedTokenBar';
@@ -29,9 +32,13 @@ import {
   AmbientLight,
   BattlemapScene,
   CombatEncounterState,
+  MapPin,
   MapPingEvent,
   MapSketchStroke,
+  type TerrainCell,
 } from '../types/combat';
+
+const EMPTY_FOG_SET = new Set<string>();
 import { ModalDialog } from './ModalDialog';
 import { fitZoom } from '../engine/map-fit';
 import type { CreatureSize } from '../types/compendium';
@@ -259,13 +266,111 @@ export function BattlemapModal({
     setZoom(next);
     manualZoom = byHand ? next : manualZoom;
   };
+  const [aoeSizeFeet, setAoeSizeFeet] = useState<number>(20);
+  const focusActiveToken = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const active =
+      encounter.combatants[encounter.activeTurnIndex] ??
+      encounter.combatants.find((c) => c.id === selectedTokenId) ??
+      null;
+    if (!active) return;
+    setSelectedTokenId(active.id);
+    const tx = ((active.x ?? 0) + 0.5) * CELL_PX * zoom;
+    const ty = ((active.y ?? 0) + 0.5) * CELL_PX * zoom;
+    const targetLeft = Math.max(0, tx - el.clientWidth / 2);
+    const targetTop = Math.max(0, ty - el.clientHeight / 2);
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
+    } else {
+      el.scrollLeft = targetLeft;
+      el.scrollTop = targetTop;
+    }
+  };
   const [showCalibrate, setShowCalibrate] = useState(false);
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
   const [sketchColor, setSketchColor] = useState<string>(SKETCH_COLORS[0]);
+  const [sketchWidth, setSketchWidth] = useState<number>(SKETCH_WIDTHS[1].width);
+  const [sketchEraser, setSketchEraser] = useState(false);
+  const eraserPushedRef = useRef(false);
   const [activeStroke, setActiveStroke] = useState<MapSketchStroke | null>(null);
+  const [undoStack, setUndoStack] = useState<
+    Array<
+      | { kind: 'sketches'; prev: MapSketchStroke[] }
+      | { kind: 'fog'; prev: string[] }
+      | { kind: 'terrain'; prev: TerrainCell[] }
+    >
+  >([]);
+  const pushUndo = (
+    entry:
+      | { kind: 'sketches'; prev: MapSketchStroke[] }
+      | { kind: 'fog'; prev: string[] }
+      | { kind: 'terrain'; prev: TerrainCell[] }
+  ) => {
+    setUndoStack((prev) => [...prev.slice(-29), entry]);
+  };
+  const handleUndo = () => {
+    const last = undoStack[undoStack.length - 1];
+    if (!last) return;
+    if (last.kind === 'sketches') onUpdateMapSettings({ sketches: last.prev });
+    else if (last.kind === 'fog') onUpdateMapSettings({ fogCells: last.prev });
+    else if (last.kind === 'terrain') onUpdateMapSettings({ terrainCells: last.prev });
+    setUndoStack((prev) => prev.slice(0, -1));
+  };
   const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number; origX: number; origY: number } | null>(null);
   const [dragWaypoints, setDragWaypoints] = useState<Array<{ x: number; y: number }>>([]);
+  const [hiddenLayers, setHiddenLayers] = useState<Set<MapLayerKey>>(() => new Set());
+  const toggleLayer = (key: MapLayerKey) => {
+    setHiddenLayers((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+  const [editingPin, setEditingPin] = useState<{
+    id?: string;
+    x: number;
+    y: number;
+    label: string;
+    note: string;
+    dmOnly: boolean;
+  } | null>(null);
+  const mapPins = encounter.map?.pins ?? [];
+  const turnKey = `${encounter.round}:${encounter.activeTurnIndex}`;
+  const [movementTrail, setMovementTrail] = useState<{
+    combatantId: string;
+    turnKey: string;
+    points: Array<{ x: number; y: number }>;
+  } | null>(null);
+  useEffect(() => {
+    setMovementTrail((prev) => (prev && prev.turnKey !== turnKey ? null : prev));
+  }, [turnKey]);
+  const recordTrailStep = (combatantId: string, pathPoints: ReadonlyArray<{ x: number; y: number }>) => {
+    if (pathPoints.length < 2) return;
+    setMovementTrail((prev) => {
+      const same = prev && prev.combatantId === combatantId && prev.turnKey === turnKey;
+      const base = same ? prev.points : [pathPoints[0]!];
+      const nextPts = [...base];
+      for (let i = 1; i < pathPoints.length; i += 1) {
+        const pt = pathPoints[i]!;
+        const last = nextPts[nextPts.length - 1];
+        if (!last || last.x !== pt.x || last.y !== pt.y) nextPts.push(pt);
+      }
+      return { combatantId, turnKey, points: nextPts.slice(-30) };
+    });
+  };
+  const trailCombatant = movementTrail
+    ? encounter.combatants.find((c) => c.id === movementTrail.combatantId)
+    : undefined;
+  const activeTrailPoints =
+    movementTrail &&
+    movementTrail.turnKey === turnKey &&
+    !(playerView && trailCombatant && trailCombatant.hidden && trailCombatant.kind !== 'pc')
+      ? movementTrail.points
+      : [];
   const [measureStart, setMeasureStart] = useState<{ x: number; y: number } | null>(null);
+  const [measureWaypoints, setMeasureWaypoints] = useState<Array<{ x: number; y: number }>>([]);
   const [measureEnd, setMeasureEnd] = useState<{ x: number; y: number } | null>(null);
   /** true only while the pointer is down; the finished line stays until the next click or Esc */
   const [measuring, setMeasuring] = useState(false);
@@ -351,6 +456,10 @@ export function BattlemapModal({
         );
         if (triggers.length > 0) setOaPrompt({ moverId: node.id, moverName: node.name, triggers });
         onMoveToken(node.id, nx, ny, releaseGrapples ? { releaseGrapples: true } : undefined);
+        recordTrailStep(node.id, [
+          { x: curX, y: curY },
+          { x: nx, y: ny },
+        ]);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -471,6 +580,7 @@ export function BattlemapModal({
   useEffect(() => {
     if (mode !== 'measure') {
       setMeasureStart(null);
+      setMeasureWaypoints([]);
       setMeasureEnd(null);
       setMeasuring(false);
     }
@@ -505,52 +615,101 @@ export function BattlemapModal({
   }, [dragPreview, groupSelected, selectedSet]);
 
   useEffect(() => {
-    if (!isOpen || embedded) return;
+    if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (dragPreview || e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !embedded && undoStack.length > 0) {
+        e.preventDefault();
+        handleUndo();
+        return;
+      }
+      if (dragPreview || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape' && mode !== 'move' && !measureStart && !draftAoE && !e.defaultPrevented) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setMode('move');
+        return;
+      }
       const key = e.key.toLowerCase();
-      if (key === 'g') {
+      if (key === 'm' || key === 'v') {
+        e.preventDefault();
+        setMode('move');
+      } else if (key === 't') {
+        e.preventDefault();
+        setMode('target');
+      } else if (key === 'd') {
+        e.preventDefault();
+        setMode('measure');
+      } else if (key === 'p') {
+        e.preventDefault();
+        setMode('ping');
+      } else if (key === 's') {
+        e.preventDefault();
+        setMode('sketch');
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        changeZoom((z) => Math.min(2, Number((z + 0.25).toFixed(2))));
+      } else if (e.key === '-') {
+        e.preventDefault();
+        changeZoom((z) => Math.max(MIN_ZOOM, Number((z - 0.25).toFixed(2))));
+      } else if (e.key === '0' || (!embedded && key === 'g')) {
         e.preventDefault();
         fitToArea(true);
-      } else if (key === 'f' && !playerView && selectedTokenId && onFallToken) {
+      } else if (!embedded && key === 'f' && !playerView && selectedTokenId && onFallToken) {
         const token = encounter.combatants.find((c) => c.id === selectedTokenId);
         if (token && (token.elevationFeet ?? 0) > 0) {
           e.preventDefault();
           onFallToken(token.id);
         }
-      } else if (key === 'r' && !playerView && selectedTokenId && onResetTokenMovement) {
+      } else if (!embedded && key === 'r' && !playerView && selectedTokenId && onResetTokenMovement) {
         e.preventDefault();
         onResetTokenMovement(selectedTokenId);
+        setMovementTrail((prev) => (prev?.combatantId === selectedTokenId ? null : prev));
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, embedded, dragPreview, playerView, selectedTokenId, encounter.combatants, onFallToken, onResetTokenMovement, fitToArea]);
+  }, [isOpen, embedded, mode, measureStart, draftAoE, dragPreview, playerView, selectedTokenId, encounter.combatants, onFallToken, onResetTokenMovement, fitToArea, undoStack]);
 
   useEffect(() => {
     if (!measureStart) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      // first Esc only clears the ruler; the dialog's own Esc must not also close the map
-      e.stopImmediatePropagation();
-      // the native <dialog> closes on Esc as the key's default action, so stopping propagation is not enough
-      e.preventDefault();
-      setMeasureStart(null);
-      setMeasureEnd(null);
-      setMeasuring(false);
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Escape') {
+        // first Esc only clears the ruler; the dialog's own Esc must not also close the map
+        e.stopImmediatePropagation();
+        // the native <dialog> closes on Esc as the key's default action, so stopping propagation is not enough
+        e.preventDefault();
+        setMeasureStart(null);
+        setMeasureWaypoints([]);
+        setMeasureEnd(null);
+        setMeasuring(false);
+      } else if (e.key === ' ' && measureEnd) {
+        e.preventDefault();
+        setMeasureWaypoints((prev) => {
+          if (prev.length >= 18) return prev;
+          const last = prev[prev.length - 1] ?? measureStart;
+          if (last.x === measureEnd.x && last.y === measureEnd.y) return prev;
+          return [...prev, measureEnd];
+        });
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        setMeasureWaypoints((prev) => prev.slice(0, -1));
+      }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [measureStart]);
+  }, [measureStart, measureEnd]);
 
   const toSvgCoords = (clientX: number, clientY: number): { sx: number; sy: number } => {
     const svg = svgRef.current;
-    if (!svg) return { sx: 0, sy: 0 };
+    if (!svg || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return { sx: 0, sy: 0 };
     const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { sx: 0, sy: 0 };
     const sx = Math.max(0, Math.min(cols * CELL_PX, ((clientX - rect.left) / rect.width) * (cols * CELL_PX)));
     const sy = Math.max(0, Math.min(rows * CELL_PX, ((clientY - rect.top) / rect.height) * (rows * CELL_PX)));
     return { sx, sy };
@@ -578,6 +737,32 @@ export function BattlemapModal({
     else if (mode === 'erase_terrain') onSetTerrainCell(gx, gy, null);
   };
 
+  const eraseStrokeAt = (sx: number, sy: number) => {
+    if (hiddenLayers.has('sketches')) return;
+    const hit = sketches.find((st) => {
+      const thresh = Math.max(10, st.width * 2 + 6);
+      const t2 = thresh * thresh;
+      for (let i = 1; i < st.points.length; i += 1) {
+        const a = st.points[i - 1]!;
+        const b = st.points[i]!;
+        const vx = b.x - a.x;
+        const vy = b.y - a.y;
+        const len2 = vx * vx + vy * vy;
+        const u = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((sx - a.x) * vx + (sy - a.y) * vy) / len2));
+        const dx = sx - (a.x + u * vx);
+        const dy = sy - (a.y + u * vy);
+        if (dx * dx + dy * dy <= t2) return true;
+      }
+      return false;
+    });
+    if (!hit) return;
+    if (!eraserPushedRef.current) {
+      eraserPushedRef.current = true;
+      pushUndo({ kind: 'sketches', prev: sketches });
+    }
+    onUpdateMapSettings({ sketches: sketches.filter((s) => s.id !== hit.id) });
+  };
+
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (embedded) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -603,16 +788,27 @@ export function BattlemapModal({
       onToggleMapLight?.(gx, gy, brush.bright, brush.dim);
       return;
     }
+    if (mode === 'pin') {
+      if (playerView) return;
+      setEditingPin({ x: gx, y: gy, label: '', note: '', dmOnly: true });
+      return;
+    }
     if (mode === 'sketch') {
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
         // ignore synthetic event capture errors
       }
+      if (sketchEraser) {
+        setIsPainting(true);
+        eraserPushedRef.current = false;
+        eraseStrokeAt(sx, sy);
+        return;
+      }
       setActiveStroke({
         id: `sk-${Date.now().toString(36)}`,
         color: sketchColor,
-        width: 3,
+        width: sketchWidth,
         points: [{ x: Math.round(sx), y: Math.round(sy) }],
       });
       return;
@@ -623,6 +819,13 @@ export function BattlemapModal({
       } catch {
         // ignore synthetic event capture errors
       }
+      if (e.shiftKey && measureStart && measureEnd) {
+        setMeasureWaypoints((prev) => (prev.length >= 18 ? prev : [...prev, measureEnd]));
+        setMeasureEnd({ x: gx, y: gy });
+        setMeasuring(true);
+        return;
+      }
+      setMeasureWaypoints([]);
       setMeasureStart({ x: gx, y: gy });
       setMeasureEnd({ x: gx, y: gy });
       setMeasuring(true);
@@ -646,8 +849,7 @@ export function BattlemapModal({
       return;
     }
     if (isAoeMode) {
-      const radius = mode === 'cone' ? 15 : mode === 'line' ? 30 : 20;
-      onAddTemplate(mode, gx, gy, radius, previewAngleDeg);
+      onAddTemplate(mode, gx, gy, aoeSizeFeet, previewAngleDeg);
       return;
     }
     if (
@@ -666,6 +868,11 @@ export function BattlemapModal({
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {
         // ignore synthetic event capture errors
+      }
+      if (mode === 'fog_paint' || mode === 'fog_reveal') {
+        pushUndo({ kind: 'fog', prev: fogCells });
+      } else {
+        pushUndo({ kind: 'terrain', prev: terrainCells });
       }
       setIsPainting(true);
       lastPaintedCellRef.current = '';
@@ -735,6 +942,8 @@ export function BattlemapModal({
           ? { ...prev, points: [...prev.points, { x: Math.round(sx), y: Math.round(sy) }] }
           : null
       );
+    } else if (mode === 'sketch' && sketchEraser && isPainting) {
+      eraseStrokeAt(sx, sy);
     } else if (mode === 'measure' && measureStart && measuring) {
       setMeasureEnd({ x: gx, y: gy });
     } else if (isPainting) {
@@ -775,6 +984,7 @@ export function BattlemapModal({
                 }
               : undefined;
           onMoveToken(dragPreview.id, dragPreview.x, dragPreview.y, moveOpts);
+          recordTrailStep(dragPreview.id, pathPoints);
           if (armedForMover) setReleaseBeforeMoveId(null);
         }
       }
@@ -790,6 +1000,7 @@ export function BattlemapModal({
     }
     if (activeStroke) {
       if (activeStroke.points.length >= 2) {
+        pushUndo({ kind: 'sketches', prev: sketches });
         onAddSketchStroke?.(activeStroke);
       }
       setActiveStroke(null);
@@ -797,16 +1008,50 @@ export function BattlemapModal({
     if (mode === 'measure') setMeasuring(false);
     setDraggingAoE(false);
     setIsPainting(false);
+    eraserPushedRef.current = false;
     lastPaintedCellRef.current = '';
   };
 
 
-  const measureFeet =
-    measureStart && measureEnd
-      ? gridType === 'hex'
-        ? measureHexDistanceFeet(measureStart, measureEnd, gridFeet)
-        : Math.max(Math.abs(measureEnd.x - measureStart.x), Math.abs(measureEnd.y - measureStart.y)) * gridFeet
-      : 0;
+  const measureFeet = useMemo(() => {
+    if (!measureStart || !measureEnd) return 0;
+    const pts = [measureStart, ...measureWaypoints, measureEnd];
+    let total = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      const a = pts[i - 1]!;
+      const b = pts[i]!;
+      total +=
+        gridType === 'hex'
+          ? measureHexDistanceFeet(a, b, gridFeet)
+          : Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * gridFeet;
+    }
+    return total;
+  }, [measureStart, measureWaypoints, measureEnd, gridType, gridFeet]);
+
+  const measureStatus = useMemo((): { label: string; tone: 'ok' | 'dash' | 'over' } | undefined => {
+    if (!measureStart || !measureEnd || measureFeet <= 0) return undefined;
+    const speedToken =
+      (selectedTokenId ? encounter.combatants.find((c) => c.id === selectedTokenId) : undefined) ??
+      encounter.combatants[encounter.activeTurnIndex] ??
+      null;
+    if (!speedToken) return undefined;
+    const rawSpeed =
+      speedToken.speedFeet ??
+      (speedToken.id === ownedCharacterId || speedToken.characterId === ownedCharacterId
+        ? activeCharSpeedFeet
+        : 30);
+    const singleSpeed = effectiveSpeedFeet(speedToken, rawSpeed, encounter.activeEffects);
+    const maxCurrent = singleSpeed * (speedToken.dashed ? 2 : 1);
+    const remaining = Math.max(0, maxCurrent - (speedToken.movementUsedFeet ?? 0));
+    if (measureFeet <= remaining) {
+      return { label: `${remaining - measureFeet} ft left`, tone: 'ok' };
+    }
+    const dashBonus = speedToken.dashed ? 0 : singleSpeed;
+    if (dashBonus > 0 && measureFeet <= remaining + dashBonus) {
+      return { label: 'Dash', tone: 'dash' };
+    }
+    return { label: `+${measureFeet - (remaining + dashBonus)} over`, tone: 'over' };
+  }, [measureStart, measureEnd, measureFeet, selectedTokenId, encounter.combatants, encounter.activeTurnIndex, encounter.activeEffects, ownedCharacterId, activeCharSpeedFeet]);
 
   const visibleCombatants = encounter.combatants.filter((c, idx) => {
     if (!playerView) return true;
@@ -1042,16 +1287,23 @@ export function BattlemapModal({
           />
         )}
 
-        <BattlemapTerrainAndGrid terrainCells={terrainCells} cols={cols} rows={rows} gridOpacity={gridOpacity} gridType={gridType} playerView={playerView} />
+        <BattlemapTerrainAndGrid
+          terrainCells={hiddenLayers.has('terrain') ? EMPTY_TERRAIN : terrainCells}
+          cols={cols}
+          rows={rows}
+          gridOpacity={hiddenLayers.has('grid') ? 0 : gridOpacity}
+          gridType={gridType}
+          playerView={playerView}
+        />
 
         <BattlemapAoeLayers
-          templates={templates}
+          templates={hiddenLayers.has('aoe') ? [] : templates}
           gridFeet={gridFeet}
           mode={mode}
           hoverCell={hoverCell}
           previewAngleDeg={previewAngleDeg}
           draftAoE={draftAoE}
-          sketches={sketches}
+          sketches={hiddenLayers.has('sketches') ? [] : sketches}
           activeStroke={activeStroke}
           movementTargetNode={movementTargetNode}
           combatants={encounter.combatants}
@@ -1060,8 +1312,12 @@ export function BattlemapModal({
           ownedCharacterId={ownedCharacterId}
           activeCharSpeedFeet={activeCharSpeedFeet}
           measureStart={measureStart}
+          measureWaypoints={measureWaypoints}
           measureEnd={measureEnd}
           measureFeet={measureFeet}
+          measureStatus={measureStatus}
+          movementTrail={activeTrailPoints}
+          aoeSizeFeet={aoeSizeFeet}
         />
 
         {/* Combatant Tokens */}
@@ -1139,11 +1395,22 @@ export function BattlemapModal({
           gridFeet={gridFeet}
           visibleCells={visibleCells}
           dimCells={dimCells}
-          fogSet={fogSet}
+          fogSet={hiddenLayers.has('fog') ? EMPTY_FOG_SET : fogSet}
           playerView={playerView}
-          mapLights={mapLights}
+          mapLights={hiddenLayers.has('light') ? undefined : mapLights}
           selectBox={selectBox}
           activePings={activePings}
+          pins={hiddenLayers.has('pins') ? [] : mapPins}
+          onPinClick={(pin) =>
+            setEditingPin({
+              id: pin.id,
+              x: pin.x,
+              y: pin.y,
+              label: pin.label,
+              note: pin.note ?? '',
+              dmOnly: Boolean(pin.dmOnly),
+            })
+          }
         />
       </svg>
     </div>
@@ -1338,14 +1605,25 @@ export function BattlemapModal({
       <BattlemapToolbar
         mode={mode}
         setMode={setMode}
+        aoeSizeFeet={aoeSizeFeet}
+        setAoeSizeFeet={setAoeSizeFeet}
         sketchColor={sketchColor}
         setSketchColor={setSketchColor}
+        sketchWidth={sketchWidth}
+        setSketchWidth={setSketchWidth}
+        sketchEraser={sketchEraser}
+        setSketchEraser={setSketchEraser}
+        canUndo={undoStack.length > 0}
+        onUndo={handleUndo}
+        hiddenLayers={hiddenLayers}
+        onToggleLayer={toggleLayer}
         groupSelected={groupSelected}
         selectedCount={selectedSet.size}
         clearSelection={() => setSelectedIds([])}
         zoom={zoom}
         changeZoom={changeZoom}
         fitToArea={fitToArea}
+        onFocusActive={focusActiveToken}
         activeMapToolLabel={activeMapToolLabel}
         dmTools={dmTools}
         playerView={playerView}
@@ -1372,6 +1650,99 @@ export function BattlemapModal({
         onToggleMapLight={onToggleMapLight}
         onClearMapLights={onClearMapLights}
       />
+
+      {editingPin && (
+        <div
+          className="forge-row wrap gap-2 battlemap__pin-bar"
+          role="region"
+          aria-label={editingPin.id ? 'Edit map pin' : 'New map pin'}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              setEditingPin(null);
+            }
+          }}
+        >
+          {dmTools && !playerView ? (
+            <>
+              <input
+                type="text"
+                className="forge-input"
+                aria-label="Pin label"
+                placeholder="Label (e.g. Room 1, Trap)"
+                value={editingPin.label}
+                maxLength={40}
+                onChange={(e) => setEditingPin((p) => (p ? { ...p, label: e.target.value } : null))}
+              />
+              <input
+                type="text"
+                className="forge-input"
+                aria-label="Pin note"
+                placeholder="Optional note..."
+                value={editingPin.note}
+                maxLength={240}
+                onChange={(e) => setEditingPin((p) => (p ? { ...p, note: e.target.value } : null))}
+              />
+              <button
+                type="button"
+                className={`pill ${editingPin.dmOnly ? 'active' : ''}`}
+                aria-pressed={editingPin.dmOnly}
+                onClick={() => setEditingPin((p) => (p ? { ...p, dmOnly: !p.dmOnly } : null))}
+              >
+                {editingPin.dmOnly ? 'DM only' : 'Visible to players'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  const label = editingPin.label.trim() || 'Pin';
+                  const nextPin: MapPin = {
+                    id: editingPin.id ?? `pin-${Date.now().toString(36)}`,
+                    x: editingPin.x,
+                    y: editingPin.y,
+                    label,
+                    note: editingPin.note.trim() || undefined,
+                    dmOnly: editingPin.dmOnly,
+                  };
+                  const existing = encounter.map?.pins ?? [];
+                  const nextPins = editingPin.id
+                    ? existing.map((p) => (p.id === editingPin.id ? nextPin : p))
+                    : [...existing, nextPin];
+                  onUpdateMapSettings({ pins: nextPins });
+                  setEditingPin(null);
+                }}
+              >
+                Save pin
+              </button>
+              {editingPin.id && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    const existing = encounter.map?.pins ?? [];
+                    onUpdateMapSettings({ pins: existing.filter((p) => p.id !== editingPin.id) });
+                    setEditingPin(null);
+                  }}
+                >
+                  Delete
+                </button>
+              )}
+              <button type="button" className="btn btn-sm" onClick={() => setEditingPin(null)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <strong>{editingPin.label}</strong>
+              {editingPin.note && <span className="muted">{editingPin.note}</span>}
+              <button type="button" className="btn btn-sm" onClick={() => setEditingPin(null)}>
+                Close
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {showCalibrate && (
         <BattlemapCalibratePanel

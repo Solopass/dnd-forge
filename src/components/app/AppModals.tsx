@@ -369,6 +369,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               onAddMacro: store.addMacro,
               onAddScriptMacro: store.addScriptMacro,
               onSaveToBinder: store.upsertCampaignEntry,
+              onShareHandout: store.shareHandoutToPlayers,
             }}
           />
         </Suspense>

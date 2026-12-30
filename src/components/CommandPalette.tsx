@@ -341,9 +341,12 @@ export function CommandPalette({
                   e.preventDefault();
                   if (filteredActions.length === 0) return;
                   const delta = e.key === 'ArrowDown' ? 1 : -1;
-                  setSelectedActionIdx((idx) =>
-                    Math.min(filteredActions.length - 1, Math.max(0, idx + delta)),
-                  );
+                  const nextIdx = Math.min(filteredActions.length - 1, Math.max(0, clampedActionIdx + delta));
+                  setSelectedActionIdx(nextIdx);
+                  const nextAction = filteredActions[nextIdx];
+                  if (nextAction) {
+                    document.getElementById(`action-row-${nextAction.id}`)?.scrollIntoView?.({ block: 'nearest' });
+                  }
                 } else if (e.key === 'Enter' && t instanceof HTMLInputElement) {
                   const chosen = filteredActions[clampedActionIdx];
                   if (chosen) {
@@ -498,6 +501,7 @@ export function CommandPalette({
                   filteredActions.map((action, idx) => (
                     <button
                       key={action.id}
+                      id={`action-row-${action.id}`}
                       type="button"
                       aria-pressed={idx === clampedActionIdx}
                       className={`compendium__row ${idx === clampedActionIdx ? 'is-selected' : ''}`}

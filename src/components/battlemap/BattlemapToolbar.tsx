@@ -22,6 +22,7 @@ const TERRAIN_TOOLS: ReadonlyArray<{ mode: MapMode; label: string }> = [
   { mode: 'secret', label: 'Secret Door' },
   { mode: 'difficult', label: 'Difficult' },
   { mode: 'water', label: 'Water' },
+  { mode: 'hazard', label: 'Hazard' },
   { mode: 'erase_terrain', label: 'Erase' },
 ];
 

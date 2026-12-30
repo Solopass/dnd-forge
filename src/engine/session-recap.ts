@@ -35,7 +35,7 @@ export function extractSessionRecapStats(entries: readonly CombatLogEntry[]): Se
 
     if (entry.severity === 'crit') {
       stats.crits.push(msg);
-      const actorMatch = msg.match(/^([A-Z][\w' -]{0,27}?)\s+(?:scored|rolled|crit|hit|dealt)\b/);
+      const actorMatch = msg.match(/^([A-Z][\w' -]{0,27}?)\s+(?:scored|rolled|critically hits?|crit|hits?|dealt)\b/);
       if (actorMatch?.[1]) {
         const actor = actorMatch[1].trim();
         critCounts.set(actor, (critCounts.get(actor) ?? 0) + 1);
@@ -44,7 +44,7 @@ export function extractSessionRecapStats(entries: readonly CombatLogEntry[]): Se
       stats.fumbles.push(msg);
     }
 
-    const dmgMatch = msg.match(/\b(\d+)\s+damage\b/i);
+    const dmgMatch = msg.match(/\b(\d+)\s+(?:[a-z]+\s+)?damage\b/i);
     if (dmgMatch?.[1]) {
       const dmg = Number.parseInt(dmgMatch[1], 10);
       if (Number.isFinite(dmg) && (stats.maxDamageHit === null || dmg > stats.maxDamageHit)) {
@@ -52,7 +52,7 @@ export function extractSessionRecapStats(entries: readonly CombatLogEntry[]): Se
       }
     }
 
-    if (/\b(defeated|killed|slain|drops? to 0|unconscious|is dead|fell)\b/i.test(msg)) {
+    if (/\b(defeated|killed|slain|drops? to 0|dropped to 0|is dead)\b|\b(?<!no longer )unconscious\b|\bfell (?:unconscious|at 0|to 0)\b/i.test(msg)) {
       stats.downed.push(msg);
     }
     if (/\b\d+\s*xp\b/i.test(msg)) {
@@ -99,7 +99,7 @@ export function buildSessionRecapMarkdown(
   const addSection = (heading: string, items: readonly string[], limit = 12) => {
     if (items.length === 0) return;
     lines.push(`## ${heading}`);
-    for (const item of items.slice(0, limit)) lines.push(`- ${item}`);
+    for (const item of items.slice(0, limit)) lines.push(`- ${item.replace(/\r?\n+/g, ' ').trim()}`);
     if (items.length > limit) lines.push(`- *(${items.length - limit} more omitted)*`);
     lines.push('');
   };
@@ -237,4 +237,43 @@ export function openTavernGazettePrint(html: string): boolean {
     }
   }, 150);
   return true;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Wraps plain-text occurrences of known Campaign Binder titles in @Entity or
+ * @[Multi Word] mention syntax so saved session chronicles populate backlinks.
+ * Leaves headings, existing @mentions, and [[wiki links]] untouched.
+ */
+export function autoLinkBinderEntities(text: string, titles: readonly string[]): string {
+  const unique = Array.from(
+    new Set(
+      titles
+        .map((t) => t.trim())
+        .filter((t) => t.length >= 3)
+    )
+  ).sort((a, b) => b.length - a.length);
+
+  if (!text || unique.length === 0) return text;
+
+  const lines = text.split('\n');
+  return lines
+    .map((line) => {
+      if (line.trimStart().startsWith('#')) return line;
+      let out = line;
+      for (const title of unique) {
+        const mention = /\s/.test(title) ? `@[${title}]` : `@${title}`;
+        const pattern = new RegExp(`(?<![@\\w\\[])\\b${escapeRegExp(title)}\\b(?![\\w\\]])`, 'g');
+        // Split around already-formed @[...] or [[...]] tokens so we don't double-wrap.
+        const segments = out.split(/(@\[[^\]]+\]|\[\[[^\]]+\]\])/g);
+        out = segments
+          .map((seg) => (seg.startsWith('@[') || seg.startsWith('[[') ? seg : seg.replace(pattern, () => mention)))
+          .join('');
+      }
+      return out;
+    })
+    .join('\n');
 }

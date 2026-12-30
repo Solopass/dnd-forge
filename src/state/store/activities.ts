@@ -276,7 +276,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       slotLevelOverride?: number,
       asRitual = false,
       targetIds: string[] = [],
-      skipMaterialCheck = false
+      skipMaterialCheck = false,
+      skipConcentrationCheck = false
     ) => {
       // everyone chosen is too far away: say so before a slot or the action is spent
       const enc = core.encounterRef.current ?? encounter;
@@ -319,7 +320,26 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           appendLog(msg, 'warn');
           core.pushToast(msg, 'warn', undefined, {
             label: 'Cast anyway?',
-            onClick: () => triggerActivity(activity, slotLevelOverride, asRitual, targetIds, true),
+            onClick: () => triggerActivity(activity, slotLevelOverride, asRitual, targetIds, true, skipConcentrationCheck),
+          });
+          return;
+        }
+      }
+      // Ask "Cast anyway?" before spending any slot if this would break active concentration.
+      if (!skipConcentrationCheck && readTurnAssistantEnabled() && activity.concentration) {
+        const existingConc = enc.activeEffects.find(
+          (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
+        );
+        const warning = getConcentrationOverwriteWarning(
+          existingConc?.name,
+          activity.parentItemName || activity.name,
+          true
+        );
+        if (warning) {
+          appendLog(`${warning} Nothing was spent.`, 'warn');
+          core.pushToast(warning, 'warn', undefined, {
+            label: 'Cast anyway?',
+            onClick: () => triggerActivity(activity, slotLevelOverride, asRitual, targetIds, skipMaterialCheck, true),
           });
           return;
         }
@@ -425,20 +445,6 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           );
         } else if ((compCheck.consumed || !compCheck.ok) && compCheck.warning) {
           appendLog(`${activity.name}: ${compCheck.warning}`, 'warn');
-        }
-      }
-
-      if (readTurnAssistantEnabled() && activity.concentration) {
-        const existingConc = encounter.activeEffects.find(
-          (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
-        );
-        const warning = getConcentrationOverwriteWarning(
-          existingConc?.name,
-          activity.parentItemName || activity.name,
-          true
-        );
-        if (warning && typeof window !== 'undefined' && typeof window.confirm === 'function') {
-          if (!window.confirm(`${warning}\n\nCast anyway?`)) return;
         }
       }
 

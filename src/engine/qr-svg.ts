@@ -184,15 +184,15 @@ function applyFormatBits(modules: boolean[][], mask: number): void {
     if (row && c >= 0 && c < n) row[c] = val;
   };
 
-  for (let i = 0; i <= 5; i++) set(8, i, bit(i));
-  set(8, 7, bit(6));
+  for (let i = 0; i <= 5; i++) set(i, 8, bit(i));
+  set(7, 8, bit(6));
   set(8, 8, bit(7));
-  set(7, 8, bit(8));
-  for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+  set(8, 7, bit(8));
+  for (let i = 9; i < 15; i++) set(8, 14 - i, bit(i));
 
-  for (let i = 0; i < 7; i++) set(n - 1 - i, 8, bit(i));
+  for (let i = 0; i < 8; i++) set(8, n - 1 - i, bit(i));
+  for (let i = 8; i < 15; i++) set(n - 15 + i, 8, bit(i));
   set(n - 8, 8, true); // Fixed dark module per ISO/IEC 18004
-  for (let i = 7; i < 15; i++) set(8, n - 15 + i, bit(i));
 }
 
 function maskBit(mask: number, r: number, c: number): boolean {

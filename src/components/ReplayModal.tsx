@@ -20,7 +20,7 @@ import {
   type SessionListEntry,
   type SessionRecord,
 } from '../engine/replay';
-import { buildSessionRecapMarkdown, buildTavernGazetteHtml, openTavernGazettePrint } from '../engine/session-recap';
+import { autoLinkBinderEntities, buildSessionRecapMarkdown, buildTavernGazetteHtml, openTavernGazettePrint } from '../engine/session-recap';
 import type { CombatLogEntry } from '../types/combat';
 import type { ReplayData, ReplayListInfo } from '../state/store/replay';
 
@@ -40,6 +40,7 @@ export interface ReplayApi {
   onAddMacro?: (label: string, expr: string) => import('../state/store/table-tools').TableToolResult;
   onAddScriptMacro?: (label: string, script: string) => import('../state/store/table-tools').TableToolResult;
   onSaveToBinder?: (entry: Omit<import('../types/campaign').CampaignEntry, 'updatedAt'>) => void;
+  onShareHandout?: (entry: import('../types/campaign').CampaignEntry) => void;
 }
 
 interface ReplayModalProps {
@@ -80,8 +81,10 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
   const [scriptOpen, setScriptOpen] = useState(false);
   const [recapCopied, setRecapCopied] = useState(false);
   const [binderSaved, setBinderSaved] = useState(false);
+  const [gazetteShared, setGazetteShared] = useState(false);
   const recapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const binderTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const tRef = useRef(0);
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const loadSeqRef = useRef(0);
@@ -117,8 +120,10 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
       setScriptOpen(false);
       setRecapCopied(false);
       setBinderSaved(false);
+      setGazetteShared(false);
       clearTimeout(recapTimerRef.current);
       clearTimeout(binderTimerRef.current);
+      clearTimeout(shareTimerRef.current);
     }
   }, [isOpen]);
 
@@ -127,6 +132,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
       loadSeqRef.current += 1;
       clearTimeout(recapTimerRef.current);
       clearTimeout(binderTimerRef.current);
+      clearTimeout(shareTimerRef.current);
     },
     []
   );
@@ -361,12 +367,16 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
             disabled={!data || data.events.length === 0}
             onClick={() => {
               const { title, md } = buildRecap();
+              const linkedBody = autoLinkBinderEntities(
+                md,
+                api.campaign.entries.map((e) => e.title)
+              );
               api.onSaveToBinder?.({
                 id: `recap-${selected?.kind === 'recorded' ? selected.session.id : Date.now().toString(36)}`,
                 category: 'session',
                 title,
                 summary: `Auto-saved chronicle (${data?.events.length ?? 0} events)`,
-                body: md,
+                body: linkedBody,
                 tags: ['recap', 'chronicle'],
                 status: 'active',
               });
@@ -376,6 +386,32 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
             }}
           >
             {binderSaved ? 'Saved to Binder' : 'Save to Binder'}
+          </button>
+        )}
+        {api.onShareHandout && (
+          <button
+            type="button"
+            className="btn"
+            data-testid="replay-share-gazette-btn"
+            disabled={!data || data.events.length === 0}
+            onClick={() => {
+              const { title, md } = buildRecap();
+              api.onShareHandout?.({
+                id: `gazette-${selected?.kind === 'recorded' ? selected.session.id : Date.now().toString(36)}`,
+                category: 'session',
+                title,
+                summary: `Tavern Gazette (${data?.events.length ?? 0} events)`,
+                body: md,
+                tags: ['gazette', 'recap'],
+                status: 'active',
+                updatedAt: new Date().toISOString(),
+              });
+              setGazetteShared(true);
+              clearTimeout(shareTimerRef.current);
+              shareTimerRef.current = window.setTimeout(() => setGazetteShared(false), 1800);
+            }}
+          >
+            {gazetteShared ? 'Sent to players!' : 'Send Gazette to Players'}
           </button>
         )}
       </div>
@@ -535,7 +571,9 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
                 type="button"
                 className="btn"
                 onClick={() => {
+                  loadSeqRef.current += 1;
                   setPlaying(false);
+                  setLoading(false);
                   setSelected(null);
                   setData(null);
                 }}

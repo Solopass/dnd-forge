@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tabletopSoundboard } from '../../engine/soundboard';
 import {
   computeTravelPlan,
   rollDailyTravelChecks,
@@ -11,7 +12,10 @@ interface TravelCalculatorCardProps {
   weather?: string;
   defaultPartySize?: number;
   onAdvanceClock?: (deltaMinutes: number) => void;
+  onSetWeather?: (weather: string) => void;
 }
+
+const WEATHER_PRESETS = ['Clear', 'Rain', 'Storm', 'Fog', 'Snow'] as const;
 
 const TERRAINS: { value: TerrainType; label: string }[] = [
   { value: 'road', label: 'Road' },
@@ -24,7 +28,7 @@ const TERRAINS: { value: TerrainType; label: string }[] = [
   { value: 'arctic', label: 'Arctic' },
 ];
 
-export function TravelCalculatorCard({ weather, defaultPartySize = 4, onAdvanceClock }: TravelCalculatorCardProps) {
+export function TravelCalculatorCard({ weather, defaultPartySize = 4, onAdvanceClock, onSetWeather }: TravelCalculatorCardProps) {
   const [mode, setMode] = useState<'hexes' | 'miles'>('hexes');
   const [hexes, setHexes] = useState(4);
   const [milesPerHex, setMilesPerHex] = useState(6);
@@ -33,11 +37,26 @@ export function TravelCalculatorCard({ weather, defaultPartySize = 4, onAdvanceC
   const [terrain, setTerrain] = useState<TerrainType>('road');
   const [partySize, setPartySize] = useState(defaultPartySize);
   const [mounted, setMounted] = useState(false);
+  const [selectedWeather, setSelectedWeather] = useState(weather?.trim() || 'Clear');
   const [clockAdvanced, setClockAdvanced] = useState(false);
+  const [appliedToTable, setAppliedToTable] = useState(false);
   const [dailyCheck, setDailyCheck] = useState<DailyTravelCheckResult | null>(null);
   const clockTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const applyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const prevWeatherRef = useRef<string>(weather?.trim() ?? '');
 
-  useEffect(() => () => clearTimeout(clockTimerRef.current), []);
+  useEffect(() => {
+    const incoming = weather?.trim() ?? '';
+    if (incoming && incoming !== prevWeatherRef.current) {
+      setSelectedWeather(incoming);
+    }
+    prevWeatherRef.current = incoming;
+  }, [weather]);
+
+  useEffect(() => () => {
+    clearTimeout(clockTimerRef.current);
+    clearTimeout(applyTimerRef.current);
+  }, []);
 
   const plan = useMemo(
     () =>
@@ -48,17 +67,46 @@ export function TravelCalculatorCard({ weather, defaultPartySize = 4, onAdvanceC
         pace,
         terrain,
         partySize,
-        weather,
+        weather: selectedWeather,
         mounted,
       }),
-    [mode, hexes, milesPerHex, distanceMiles, pace, terrain, partySize, weather, mounted]
+    [mode, hexes, milesPerHex, distanceMiles, pace, terrain, partySize, selectedWeather, mounted]
   );
+
+  const handleApplyToTable = () => {
+    onSetWeather?.(selectedWeather);
+    const w = selectedWeather.toLowerCase();
+    if (w.includes('rain') || w.includes('storm')) {
+      if (tabletopSoundboard.getActiveLoop() !== 'rain') {
+        tabletopSoundboard.toggleAmbient('rain');
+      }
+    } else if (tabletopSoundboard.getActiveLoop() === 'rain') {
+      tabletopSoundboard.stopAmbient();
+    }
+    setAppliedToTable(true);
+    clearTimeout(applyTimerRef.current);
+    applyTimerRef.current = window.setTimeout(() => setAppliedToTable(false), 1800);
+  };
 
   return (
     <div className="card forge-stack" data-testid="travel-calculator-card">
       <div className="card-header">
         <div className="forge-section-label">HEX / MILE TRAVEL CALCULATOR</div>
-        {weather?.trim() && <span className="badge">Weather: {weather}</span>}
+        <select
+          aria-label="Travel weather"
+          className="forge-input"
+          value={selectedWeather}
+          onChange={(e) => setSelectedWeather(e.target.value)}
+        >
+          {WEATHER_PRESETS.map((w) => (
+            <option key={w} value={w}>
+              {w}
+            </option>
+          ))}
+          {!WEATHER_PRESETS.some((w) => w.toLowerCase() === selectedWeather.toLowerCase()) && (
+            <option value={selectedWeather}>{selectedWeather}</option>
+          )}
+        </select>
       </div>
 
       <div className="forge-row wrap gap-2">
@@ -196,10 +244,20 @@ export function TravelCalculatorCard({ weather, defaultPartySize = 4, onAdvanceC
           type="button"
           className="btn btn-sm"
           data-testid="travel-roll-day-btn"
-          onClick={() => setDailyCheck(rollDailyTravelChecks(terrain, weather))}
+          onClick={() => setDailyCheck(rollDailyTravelChecks(terrain, selectedWeather))}
         >
           Roll Day Check
         </button>
+        {onSetWeather && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            data-testid="travel-apply-table-btn"
+            onClick={handleApplyToTable}
+          >
+            {appliedToTable ? 'Applied to table!' : 'Apply Day to Table'}
+          </button>
+        )}
         {dailyCheck && (
           <span
             className={`badge ${dailyCheck.encounterTriggered ? 'badge-warning' : ''}`}

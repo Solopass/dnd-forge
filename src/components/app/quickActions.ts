@@ -1,4 +1,5 @@
 import { PASSIVES_STRIP_LABELS, PASSIVES_STRIP_MODES, setPassivesBar } from '../../engine/column-layout';
+import { readFavoriteRolls } from '../../engine/favorite-rolls';
 import type { DmHubTab } from '../DmHubModal';
 import type { AppSectionProps } from './types';
 
@@ -188,7 +189,7 @@ export function buildQuickActions(
     });
   }
 
-  // DM Studio tab jumps
+  // DM Studio tab jumps & live table commands
   if (!ui.isPlayerRole) {
     for (const [key, label] of DM_TABS) {
       actions.push({
@@ -199,6 +200,68 @@ export function buildQuickActions(
         onRun: () => ui.setDmSection(key),
       });
     }
+
+    for (const weather of ['Clear', 'Rain', 'Storm', 'Fog', 'Snow'] as const) {
+      actions.push({
+        id: `weather-${weather.toLowerCase()}`,
+        label: `Weather: ${weather}`,
+        group: 'Live Table',
+        keywords: `weather tv overlay ${weather.toLowerCase()}`,
+        onRun: () => store.setCampaignWeather(weather),
+      });
+    }
+
+    for (const [mins, label] of [
+      [10, '+10 min'],
+      [60, '+1 hour'],
+      [480, '+8 hours'],
+    ] as const) {
+      actions.push({
+        id: `clock-${mins}`,
+        label: `Clock: Advance ${label}`,
+        group: 'Live Table',
+        keywords: `clock time advance ${label}`,
+        onRun: () => store.advanceCampaignClock(mins),
+      });
+    }
+
+    actions.push(
+      {
+        id: 'map-fog-all',
+        label: 'Map: Fog All',
+        group: 'Battlemap',
+        keywords: 'fog cover map dark hide all',
+        onRun: () => store.fillAllFog(),
+      },
+      {
+        id: 'map-clear-fog',
+        label: 'Map: Clear Fog',
+        group: 'Battlemap',
+        keywords: 'fog clear reveal map all',
+        onRun: () => store.clearAllFog(),
+      },
+    );
+
+    for (const entry of store.campaign?.entries ?? []) {
+      actions.push({
+        id: `binder-${entry.id}`,
+        label: `Binder: ${entry.title}`,
+        group: 'Binder',
+        keywords: `binder ${entry.category} ${entry.tags.join(' ')} ${entry.summary}`.toLowerCase(),
+        onRun: () => ui.setDmSection('binder'),
+      });
+    }
+  }
+
+  // Favorite roll macros for active character
+  for (const fav of readFavoriteRolls(store.rawChar.id)) {
+    actions.push({
+      id: `fav-roll-${fav.id}`,
+      label: `Roll: ${fav.label} (${fav.expression})`,
+      group: 'Quick Rolls',
+      keywords: `roll macro favorite dice ${fav.label.toLowerCase()} ${fav.expression}`,
+      onRun: () => store.rollInlineExpression(fav.label, fav.expression),
+    });
   }
 
   // Character switching

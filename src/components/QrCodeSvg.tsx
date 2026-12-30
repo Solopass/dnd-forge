@@ -12,7 +12,7 @@ interface QrCodeSvgProps {
  */
 export function QrCodeSvg({ value, label = 'QR code', size = 112 }: QrCodeSvgProps) {
   const matrix = useMemo(() => generateQrMatrix(value), [value]);
-  if (!matrix) return null;
+  if (!matrix || matrix.length === 0) return null;
 
   const quiet = 2;
   const dim = matrix.length + quiet * 2;

@@ -156,10 +156,11 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
   const classes: ClassLevel[] = [];
 
   for (const part of parts) {
-    const match = part.match(/^([A-Za-z\s]+?)\s+(\d+)$/);
-    if (!match || !match[1] || !match[2]) continue;
+    const match = part.match(/^([A-Za-z\s]+?)(?:\s*\(([^)]*)\))?\s+(\d+)$/);
+    if (!match || !match[1] || !match[3]) continue;
     const className = match[1].trim();
-    const level = Math.max(1, Number.parseInt(match[2], 10) || 1);
+    const subclass = match[2]?.trim();
+    const level = Math.max(1, Number.parseInt(match[3], 10) || 1);
     const lower = className.toLowerCase();
 
     const casterProgression: ClassLevel['casterProgression'] =
@@ -183,7 +184,14 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
         : 8;
 
     const spellcastingAbility = DDB_CASTING_ABILITY[lower];
-    classes.push({ className, level, hitDie, casterProgression, ...(spellcastingAbility ? { spellcastingAbility } : {}) });
+    classes.push({
+      className,
+      level,
+      hitDie,
+      casterProgression,
+      ...(subclass ? { subclass } : {}),
+      ...(spellcastingAbility ? { spellcastingAbility } : {}),
+    });
   }
 
   return classes.length > 0
@@ -774,7 +782,8 @@ export function buildCharacterFromDdbFields(
   const headersGroupedBeforeSpells = !sawSpellBeforeHeader && headerLevels.size > 0;
   const sortedHeaderIndices = [...headerLevels.keys()].sort((a, b) => a - b);
   const resolveSpellLevelForIndex = (idxNum: number, fallbackLevel: number): number => {
-    let resolved = fallbackLevel;
+    const firstHeader = sortedHeaderIndices[0];
+    let resolved = firstHeader !== undefined ? (headerLevels.get(firstHeader) ?? fallbackLevel) : fallbackLevel;
     for (const hIdx of sortedHeaderIndices) {
       if (hIdx <= idxNum) resolved = headerLevels.get(hIdx) ?? resolved;
       else break;
@@ -809,7 +818,7 @@ export function buildCharacterFromDdbFields(
       const prepRaw = getField(`spellPrepared${idx}`);
       const hasPrepKey = hasFieldKey(`spellPrepared${idx}`);
       const isPrepared = hasPrepKey
-        ? ['o', 'yes', 'p', 'true', '•'].includes(prepRaw.toLowerCase())
+        ? ['o', 'on', 'yes', 'p', 'true', '•'].includes(prepRaw.toLowerCase())
         : true;
       addImportedSpell(trimmedVal, {
         source: getField(`spellSource${idx}`),
@@ -853,8 +862,20 @@ export function buildCharacterFromDdbFields(
       (it) => it.name.toLowerCase() === eqName.toLowerCase() && it.category !== 'spell'
     );
     if (existing) {
-      if (qtyRaw) existing.quantity = quantity;
-      if (weight !== undefined) existing.weight = weight;
+      const fromEquipmentRow = existing.id.startsWith('ddb-eq-');
+      if (fromEquipmentRow) {
+        const prevQty = existing.quantity ?? 1;
+        const nextQty = prevQty + quantity;
+        if (existing.weight !== undefined && weight !== undefined) {
+          existing.weight = Math.round(((existing.weight * prevQty + weight * quantity) / nextQty) * 1000) / 1000;
+        } else if (weight !== undefined) {
+          existing.weight = weight;
+        }
+        existing.quantity = nextQty;
+      } else {
+        if (qtyRaw) existing.quantity = quantity;
+        if (weight !== undefined) existing.weight = weight;
+      }
       continue;
     }
 

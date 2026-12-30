@@ -58,19 +58,28 @@ const TERRAIN_MULTIPLIER: Record<TerrainType, number> = {
 function getWeatherModifier(weather: string | undefined): { multiplier: number; waterMultiplier: number; note: string | null } {
   const w = (weather ?? '').trim().toLowerCase();
   if (!w) return { multiplier: 1, waterMultiplier: 1, note: null };
-  if (/storm|blizzard|hurricane|gale|tornado/.test(w)) {
-    return { multiplier: 0.5, waterMultiplier: 1, note: 'Severe weather halves travel speed and obscures vision.' };
+
+  let multiplier = 1;
+  let waterMultiplier = 1;
+  const notes: string[] = [];
+
+  if (/\b(storm|thunderstorm|blizzard|hurricane|gale|tornado)\b/.test(w)) {
+    multiplier = 0.5;
+    notes.push('Severe weather halves travel speed and obscures vision.');
+  } else if (/\b(heavy rain|snow|sleet|fog|foggy|mist|misty)\b/.test(w)) {
+    multiplier = 0.75;
+    notes.push('Poor weather slows travel by 25%.');
+  } else if (/\b(rain|drizzle|shower)\b/.test(w)) {
+    multiplier = 0.9;
+    notes.push('Light rain slightly slows marching speed (-10%).');
   }
-  if (/heavy rain|snow|sleet|fog|mist/.test(w)) {
-    return { multiplier: 0.75, waterMultiplier: 1, note: 'Poor weather slows travel by 25%.' };
+
+  if (/\b(heat|scorching|hot|drought)\b/.test(w)) {
+    waterMultiplier = 2;
+    notes.push('Extreme heat doubles daily water consumption (2 gal/day).');
   }
-  if (/heat|scorching|hot|drought/.test(w)) {
-    return { multiplier: 1, waterMultiplier: 2, note: 'Extreme heat doubles daily water consumption (2 gal/day).' };
-  }
-  if (/rain|drizzle|shower/.test(w)) {
-    return { multiplier: 0.9, waterMultiplier: 1, note: 'Light rain slightly slows marching speed (-10%).' };
-  }
-  return { multiplier: 1, waterMultiplier: 1, note: null };
+
+  return { multiplier, waterMultiplier, note: notes.length > 0 ? notes.join(' ') : null };
 }
 
 export function computeTravelPlan(input: TravelPlanInput): TravelPlanResult {
@@ -89,7 +98,9 @@ export function computeTravelPlan(input: TravelPlanInput): TravelPlanResult {
   const effectiveMilesPerDay = Number(
     Math.max(1, pace.milesPerDay * terrainMultiplier * weatherMod.multiplier * mountedMultiplier).toFixed(1)
   );
-  const effectiveMph = Number(Math.max(0.25, effectiveMilesPerDay / 8).toFixed(2));
+  const effectiveMph = Number(
+    Math.max(0.25, pace.mph * terrainMultiplier * weatherMod.multiplier * mountedMultiplier).toFixed(2)
+  );
   const hours = rawMiles > 0 ? Number((rawMiles / effectiveMph).toFixed(1)) : 0;
   const days = rawMiles > 0 ? Math.max(0.1, Number((rawMiles / effectiveMilesPerDay).toFixed(1))) : 0;
   const fullDays = rawMiles > 0 ? Math.ceil(rawMiles / effectiveMilesPerDay) : 0;
@@ -145,7 +156,7 @@ export function rollDailyTravelChecks(
   const weatherMod = getWeatherModifier(weather);
   const harshWeather = weatherMod.multiplier <= 0.75 || weatherMod.waterMultiplier > 1;
   const navigationDc = (terrain === 'road' || terrain === 'plains' ? 10 : 15) + (harshWeather ? 2 : 0);
-  const forageDc = FORAGE_BASE_DC[terrain] + (harshWeather ? 2 : 0);
+  const forageDc = (FORAGE_BASE_DC[terrain] ?? 10) + (harshWeather ? 2 : 0);
   const encounterThreshold =
     (terrain === 'road' ? 19 : terrain === 'plains' || terrain === 'forest' ? 17 : 16) -
     (weatherMod.multiplier <= 0.5 ? 1 : 0);

@@ -702,6 +702,30 @@ export function useCampaignActions(core: StoreCore) {
     [persistCampaign, rawChar.name, rawChar.classes]
   );
 
+  const upsertCampaignShop = useCallback(
+    (shop: import('../../types/campaign').CampaignShop) => {
+      persistCampaign((prev) => {
+        const list = prev.shops ?? [];
+        const exists = list.some((s) => s.id === shop.id);
+        return {
+          ...prev,
+          shops: exists ? list.map((s) => (s.id === shop.id ? shop : s)) : [shop, ...list],
+        };
+      });
+    },
+    [persistCampaign]
+  );
+
+  const deleteCampaignShop = useCallback(
+    (shopId: string) => {
+      persistCampaign((prev) => ({
+        ...prev,
+        shops: (prev.shops ?? []).filter((s) => s.id !== shopId),
+      }));
+    },
+    [persistCampaign]
+  );
+
   return {
     switchCampaign,
     createCampaign,
@@ -731,5 +755,7 @@ export function useCampaignActions(core: StoreCore) {
     advanceDowntimeDays,
     deleteDowntimeProject,
     updateCampaignBastion,
+    upsertCampaignShop,
+    deleteCampaignShop,
   };
 }

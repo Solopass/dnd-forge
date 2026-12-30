@@ -46,7 +46,10 @@ describe('soundboard event triggers', () => {
     expect(resolveSfxForLogLine({ text: 'Attack', card: { d20: { kept: [20] } } }, allOn)).toBe('fanfare');
     expect(resolveSfxForLogLine({ text: 'CRIT!', tone: 'crit' }, allOn)).toBe('fanfare');
     expect(resolveSfxForLogLine({ text: 'Attack', card: { d20: { kept: [1] } } }, allOn)).toBe('thunder');
+    expect(resolveSfxForLogLine({ text: 'Critical miss!', tone: 'fumble' }, allOn)).toBe('thunder');
     expect(resolveSfxForLogLine({ text: 'Goblin drops to 0 HP!' }, allOn)).toBe('sword');
+    expect(resolveSfxForLogLine({ text: 'Goblin dropped to 0 HP!' }, allOn)).toBe('sword');
+    expect(resolveSfxForLogLine({ text: 'Hero is no longer unconscious.' }, allOn)).toBeNull();
     expect(resolveSfxForLogLine({ text: 'Rolled initiative for the party.' }, allOn)).toBe('initiative');
     expect(resolveSfxForLogLine({ text: 'Claimed 50 gp from the chest.' }, allOn)).toBe('coins');
     expect(resolveSfxForLogLine({ text: 'Pip casts Fireball (3rd-level spell slot).' }, allOn)).toBe('fireball');

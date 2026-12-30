@@ -6,7 +6,7 @@ import {
   type TreasureRollResult,
   type TreasureTier,
 } from '../../engine/dm-tools';
-import type { CampaignRecord } from '../../types/campaign';
+import type { CampaignRecord, CampaignShop } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
 import type { CompendiumEntity } from '../../types/compendium';
 
@@ -19,7 +19,9 @@ interface LootTabProps {
   onDistributeGold: (totalGp: number) => Promise<void>;
   onAddPartyLoot: (gp: number, items: string[]) => void;
   onAssignLootToCharacter?: (itemName: string, characterId: string) => Promise<void>;
-  onBuyShopItem: (item: ShopItem, deductGold: boolean) => void;
+  onBuyShopItem: (item: ShopItem, deductGold: boolean) => boolean | void;
+  onUpsertShop?: (shop: CampaignShop) => void;
+  onDeleteShop?: (shopId: string) => void;
   onSellInventoryItem?: (itemId: string, sellGp: number) => boolean;
 }
 
@@ -33,6 +35,8 @@ export function LootTab({
   onAddPartyLoot,
   onAssignLootToCharacter,
   onBuyShopItem,
+  onUpsertShop,
+  onDeleteShop,
   onSellInventoryItem,
 }: LootTabProps) {
   const [treasureTier, setTreasureTier] = useState<TreasureTier>('5-10');
@@ -42,11 +46,23 @@ export function LootTab({
   const [lootRecipientId, setLootRecipientId] = useState('');
   const [sellItemId, setSellItemId] = useState('');
   const [sellPriceGp, setSellPriceGp] = useState('5');
+  const [newShopName, setNewShopName] = useState('');
+  const [newShopLocationId, setNewShopLocationId] = useState('');
+  const [selectedShopId, setSelectedShopId] = useState<string>('');
+  const [customItemName, setCustomItemName] = useState('');
+  const [customItemGp, setCustomItemGp] = useState('10');
+  const [customItemStock, setCustomItemStock] = useState('1');
 
   const shopItems = generateShopInventory(shopTier);
+  const savedShops = campaign.shops ?? [];
+  const activeShop = savedShops.find((s) => s.id === selectedShopId) ?? savedShops[0] ?? null;
+  const locationEntries = campaign.entries.filter((e) => e.category === 'location');
   const sellableItems = activeCharacterItems.filter(
     (i) => i.category === 'gear' || i.category === 'weapon' || i.category === 'armor' || i.category === 'shield'
   );
+
+  const adjustedPrice = (baseGp: number, modPct: number) =>
+    Math.max(1, Math.round(baseGp * (1 + modPct / 100)));
 
   return (
     <div className="forge-stack">
@@ -251,6 +267,256 @@ export function LootTab({
           </table>
         </div>
       </div>
+
+      {onUpsertShop && (
+        <div className="card forge-stack" data-testid="saved-shops-card">
+          <div className="forge-row-between wrap gap-2">
+            <span className="forge-section-label mb-0">SAVED LOCATION SHOPS ({savedShops.length})</span>
+            <div className="forge-row wrap gap-2">
+              <input
+                type="text"
+                className="forge-input dm-hub__input-12"
+                placeholder="Shop name (e.g. Harbor Smithy)"
+                value={newShopName}
+                onChange={(e) => setNewShopName(e.target.value)}
+              />
+              <select
+                aria-label="Link shop to Binder location"
+                className="forge-input"
+                value={newShopLocationId}
+                onChange={(e) => setNewShopLocationId(e.target.value)}
+              >
+                <option value="">Link location (optional)</option>
+                {locationEntries.map((loc) => (
+                  <option key={loc.id} value={loc.id}>
+                    {loc.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  const id = `shop-${Date.now().toString(36)}`;
+                  const name = newShopName.trim() || `${shopTier.charAt(0).toUpperCase() + shopTier.slice(1)} Merchant`;
+                  const shop: CampaignShop = {
+                    id,
+                    name,
+                    locationEntryId: newShopLocationId || undefined,
+                    priceModPct: 0,
+                    items: shopItems.map((it) => ({
+                      id: it.id,
+                      name: it.name,
+                      category: it.category,
+                      rarity: it.rarity,
+                      notes: it.notes,
+                      priceGp: it.priceGp,
+                      stock: 3,
+                    })),
+                  };
+                  onUpsertShop(shop);
+                  setSelectedShopId(id);
+                  setNewShopName('');
+                }}
+              >
+                Save Current Shop
+              </button>
+            </div>
+          </div>
+
+          {savedShops.length > 0 && activeShop && (
+            <>
+              <div className="forge-row-between wrap gap-2">
+                <div className="pill-row">
+                  {savedShops.map((shop) => (
+                    <button
+                      key={shop.id}
+                      type="button"
+                      className={`pill ${activeShop.id === shop.id ? 'active' : ''}`}
+                      onClick={() => setSelectedShopId(shop.id)}
+                    >
+                      {shop.name}
+                    </button>
+                  ))}
+                </div>
+                <div className="forge-row wrap gap-2">
+                  <label className="forge-row gap-1 text-sm tabular">
+                    <span>Price mod: {activeShop.priceModPct >= 0 ? `+${activeShop.priceModPct}` : activeShop.priceModPct}%</span>
+                    <input
+                      aria-label="Shop price modifier percent"
+                      type="range"
+                      min={-50}
+                      max={100}
+                      step={5}
+                      value={activeShop.priceModPct}
+                      onChange={(e) =>
+                        onUpsertShop({ ...activeShop, priceModPct: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    data-testid="shop-restock-all-btn"
+                    onClick={() =>
+                      onUpsertShop({
+                        ...activeShop,
+                        items: activeShop.items.map((x) => ({ ...x, stock: Math.max(x.stock, 3) })),
+                      })
+                    }
+                  >
+                    Restock All
+                  </button>
+                  {onDeleteShop && (
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => {
+                        onDeleteShop(activeShop.id);
+                        setSelectedShopId('');
+                      }}
+                    >
+                      Delete Shop
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="forge-stack dm-hub__stack-2">
+                {activeShop.items.map((item) => {
+                  const finalPrice = adjustedPrice(item.priceGp, activeShop.priceModPct);
+                  return (
+                    <div key={item.id} className="forge-list-row">
+                      <span className="text-md">
+                        <strong>{item.name}</strong> ({item.category}) —{' '}
+                        <span className="tabular">{finalPrice} GP</span>
+                      </span>
+                      <div className="forge-row gap-1">
+                        <span className="badge tabular">Stock: {item.stock}</span>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          aria-label={`Decrease stock for ${item.name}`}
+                          disabled={item.stock <= 0}
+                          onClick={() =>
+                            onUpsertShop({
+                              ...activeShop,
+                              items: activeShop.items.map((x) =>
+                                x.id === item.id ? { ...x, stock: Math.max(0, x.stock - 1) } : x
+                              ),
+                            })
+                          }
+                        >
+                          -
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          aria-label={`Increase stock for ${item.name}`}
+                          onClick={() =>
+                            onUpsertShop({
+                              ...activeShop,
+                              items: activeShop.items.map((x) =>
+                                x.id === item.id ? { ...x, stock: x.stock + 1 } : x
+                              ),
+                            })
+                          }
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={item.stock <= 0}
+                          onClick={() => {
+                            const ok = onBuyShopItem(
+                              {
+                                id: item.id,
+                                name: item.name,
+                                category: item.category as ShopItem['category'],
+                                rarity: item.rarity as ShopItem['rarity'],
+                                notes: item.notes,
+                                priceGp: finalPrice,
+                              },
+                              true
+                            );
+                            if (ok !== false) {
+                              onUpsertShop({
+                                ...activeShop,
+                                items: activeShop.items.map((x) =>
+                                  x.id === item.id ? { ...x, stock: Math.max(0, x.stock - 1) } : x
+                                ),
+                              });
+                            }
+                          }}
+                        >
+                          Buy ({finalPrice}g)
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="forge-row wrap gap-2" data-testid="shop-custom-item-row">
+                <input
+                  type="text"
+                  className="forge-input flex-1"
+                  aria-label="Custom shop item name"
+                  placeholder="Custom item name (e.g. Silvered Dagger)"
+                  value={customItemName}
+                  onChange={(e) => setCustomItemName(e.target.value)}
+                />
+                <input
+                  type="number"
+                  min={1}
+                  className="forge-input tabular dm-hub__input-7"
+                  aria-label="Custom shop item price GP"
+                  value={customItemGp}
+                  onChange={(e) => setCustomItemGp(e.target.value)}
+                />
+                <input
+                  type="number"
+                  min={1}
+                  className="forge-input tabular dm-hub__input-short"
+                  aria-label="Custom shop item stock"
+                  value={customItemStock}
+                  onChange={(e) => setCustomItemStock(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!customItemName.trim()}
+                  onClick={() => {
+                    const name = customItemName.trim();
+                    if (!name) return;
+                    const priceGp = Math.max(1, Number.parseInt(customItemGp, 10) || 1);
+                    const stock = Math.max(1, Number.parseInt(customItemStock, 10) || 1);
+                    onUpsertShop({
+                      ...activeShop,
+                      items: [
+                        ...activeShop.items,
+                        {
+                          id: `cust-${Date.now().toString(36)}`,
+                          name,
+                          category: 'gear',
+                          rarity: 'common',
+                          notes: 'Custom shop item',
+                          priceGp,
+                          stock,
+                        },
+                      ],
+                    });
+                    setCustomItemName('');
+                  }}
+                >
+                  + Add Item
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {onSellInventoryItem && (
         <div className="card forge-stack">

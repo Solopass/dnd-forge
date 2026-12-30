@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { analyzeTurnOptions, type TurnAssistantCharacterLike } from '../engine/turn-assistant';
 
 interface TurnAssistantBannerProps {
@@ -14,6 +14,9 @@ interface TurnAssistantBannerProps {
 export function TurnAssistantBanner({ enabled, character, onSelectAction }: TurnAssistantBannerProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [used, setUsed] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    setUsed(new Set());
+  }, [character]);
   const options = useMemo(() => (enabled ? analyzeTurnOptions(character) : null), [enabled, character]);
 
   if (!enabled || !options) return null;
@@ -86,6 +89,20 @@ export function TurnAssistantBanner({ enabled, character, onSelectAction }: Turn
           </button>
         </div>
       </div>
+
+      {!collapsed && options.conditionTips.length > 0 && (
+        <div
+          className="forge-row wrap gap-1"
+          data-testid="turn-assistant-conditions"
+          aria-label="Active condition reminders"
+        >
+          {options.conditionTips.map((tip) => (
+            <span key={tip.condition} className="badge badge-warning">
+              {tip.condition}: {tip.suggestion}
+            </span>
+          ))}
+        </div>
+      )}
 
       {!collapsed && (
         <div className="turn-assistant-grid">

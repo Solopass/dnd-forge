@@ -9,6 +9,7 @@ interface WorldMapTabProps {
   onUpsertWorldMapPin?: (pin: WorldMapPin) => void;
   onDeleteWorldMapPin?: (pinId: string) => void;
   onAdvanceClock?: (deltaMinutes: number) => void;
+  onSetWeather?: (weather: string) => void;
 }
 
 export function WorldMapTab({
@@ -17,6 +18,7 @@ export function WorldMapTab({
   onUpsertWorldMapPin,
   onDeleteWorldMapPin,
   onAdvanceClock,
+  onSetWeather,
 }: WorldMapTabProps) {
   const [pinLabel, setPinLabel] = useState('');
   const [pinKind, setPinKind] = useState<WorldMapPin['kind']>('location');
@@ -170,7 +172,11 @@ export function WorldMapTab({
         );
       })()}
 
-      <TravelCalculatorCard weather={campaign.clock?.weather} onAdvanceClock={onAdvanceClock} />
+      <TravelCalculatorCard
+        weather={campaign.clock?.weather}
+        onAdvanceClock={onAdvanceClock}
+        onSetWeather={onSetWeather}
+      />
     </div>
   );
 }

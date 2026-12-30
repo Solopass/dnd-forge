@@ -82,10 +82,10 @@ export function resolveSfxForLogLine(
   if (settings.crit && (natural === 20 || line.tone === 'crit')) {
     return 'fanfare';
   }
-  if (settings.fumble && natural === 1) {
+  if (settings.fumble && (natural === 1 || line.tone === 'fumble')) {
     return 'thunder';
   }
-  if (settings.zeroHp && /\b(drops? to 0|unconscious|defeated|is dead|slain)\b/i.test(line.text)) {
+  if (settings.zeroHp && /\b(drops? to 0|dropped to 0|defeated|is dead|slain)\b|\b(?<!no longer )unconscious\b/i.test(line.text)) {
     return 'sword';
   }
   if (settings.initiative && /\binitiative\b/i.test(line.text)) {
@@ -105,6 +105,7 @@ class TabletopSoundboard {
   private masterGain: GainNode | null = null;
   private activeNodes: AudioNode[] = [];
   private activeLoopId: AmbientPresetId | null = null;
+  private customAudio: HTMLAudioElement | null = null;
   private volume = 0.35;
 
   private ensureContext(): AudioContext | null {
@@ -162,8 +163,7 @@ class TabletopSoundboard {
     this.stopAmbient();
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) {
-      this.activeLoopId = preset;
-      return preset;
+      return null;
     }
 
     try {
@@ -220,12 +220,12 @@ class TabletopSoundboard {
         drone.start();
         this.activeNodes.push(drone, droneGain);
       }
+      this.activeLoopId = preset;
+      return preset;
     } catch {
-      // ignore headless/blocked Web Audio
+      this.stopAmbient();
+      return null;
     }
-
-    this.activeLoopId = preset;
-    return preset;
   }
 
   playSfx(sfx: SfxPresetId): void {
@@ -278,11 +278,17 @@ class TabletopSoundboard {
   }
 
   playInitiativeAlertSound(overrideUrl?: string): void {
+    if (this.volume <= 0) return;
     const url = (overrideUrl ?? getCustomInitiativeSoundUrl()).trim();
     if (url && typeof Audio !== 'undefined') {
       try {
+        if (this.customAudio) {
+          this.customAudio.pause();
+          this.customAudio.currentTime = 0;
+        }
         const audio = new Audio(url);
-        audio.volume = Math.max(0.1, Math.min(1, this.volume));
+        audio.volume = Math.max(0, Math.min(1, this.volume));
+        this.customAudio = audio;
         void audio.play().catch(() => {
           this.playSfx('initiative');
         });

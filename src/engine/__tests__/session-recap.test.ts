@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildSessionRecapMarkdown, buildTavernGazetteHtml, extractSessionRecapStats } from '../session-recap';
+import {
+  autoLinkBinderEntities,
+  buildSessionRecapMarkdown,
+  buildTavernGazetteHtml,
+  extractSessionRecapStats,
+} from '../session-recap';
 import type { CombatLogEntry } from '../../types/combat';
 
 const sampleLog: CombatLogEntry[] = [
@@ -47,5 +52,13 @@ describe('session-recap', () => {
     expect(html).toContain('Heroic Strikes (Crits)');
     expect(html).toContain('<strong>18</strong> Biggest Hit');
     expect(html).toContain('MVP Crits: <strong>Lyra</strong>');
+  });
+
+  it('auto-links known binder entities without touching headings or existing mentions', () => {
+    const md = '# Lyra and Harbor Tavern\n- Lyra met Captain Vane at Harbor Tavern.\n- Already @Lyra and @[Harbor Tavern].';
+    const linked = autoLinkBinderEntities(md, ['Lyra', 'Harbor Tavern', 'Captain Vane', 'Al']);
+    expect(linked).toBe(
+      '# Lyra and Harbor Tavern\n- @Lyra met @[Captain Vane] at @[Harbor Tavern].\n- Already @Lyra and @[Harbor Tavern].'
+    );
   });
 });

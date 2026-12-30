@@ -482,7 +482,21 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
         }
         path = parsed;
       }
-      if (senderName === null || combatantId === null || x === null || y === null || releaseGrapples === null) return null;
+      if (
+        senderName === null ||
+        combatantId === null ||
+        x === null ||
+        y === null ||
+        !Number.isInteger(x) ||
+        !Number.isInteger(y) ||
+        x < 0 ||
+        x > 200 ||
+        y < 0 ||
+        y > 200 ||
+        releaseGrapples === null
+      ) {
+        return null;
+      }
       return {
         type,
         ...base,
@@ -588,7 +602,14 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const brightFeet = num(raw['brightFeet']);
       const dimFeet = num(raw['dimFeet']);
       if (senderName === null || combatantId === null || brightFeet === null || dimFeet === null) return null;
-      return { type, ...base, senderName, combatantId, brightFeet, dimFeet };
+      return {
+        type,
+        ...base,
+        senderName,
+        combatantId,
+        brightFeet: Math.max(0, Math.min(300, brightFeet)),
+        dimFeet: Math.max(0, Math.min(300, dimFeet)),
+      };
     }
     case 'token_mount': {
       const combatantId = str(raw['combatantId'], ID_MAX);
@@ -773,7 +794,15 @@ export class ChunkReassembler {
       p = { total: chunk.total, parts: new Map(), chars: 0, startedAt: this.now() };
       this.partials.set(key, p);
     }
-    if (p.total !== chunk.total || p.parts.has(chunk.index)) return null;
+    if (p.total !== chunk.total) {
+      this.partials.delete(key);
+      return null;
+    }
+    const existing = p.parts.get(chunk.index);
+    if (existing !== undefined) {
+      if (existing !== chunk.data) this.partials.delete(key);
+      return null;
+    }
     p.chars += chunk.data.length;
     if (p.chars > MAX_MESSAGE_CHARS) {
       this.partials.delete(key);

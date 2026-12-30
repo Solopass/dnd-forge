@@ -61,4 +61,25 @@ describe('travel-calculator', () => {
     expect(storm.forageDc).toBe(22);
     expect(storm.summary).toContain('Encounter triggered');
   });
+
+  it('combines speed and water weather modifiers and uses pace mph for hours', () => {
+    const hotFog = computeTravelPlan({
+      distanceMiles: 12,
+      pace: 'normal',
+      terrain: 'road',
+      partySize: 4,
+      weather: 'hot and foggy',
+    });
+    expect(hotFog.weatherMultiplier).toBe(0.75);
+    expect(hotFog.waterGallonsNeeded).toBe(8);
+    expect(hotFog.weatherNote).toContain('doubles daily water');
+
+    const fastShort = computeTravelPlan({
+      distanceMiles: 4,
+      pace: 'fast',
+      terrain: 'road',
+      partySize: 1,
+    });
+    expect(fastShort.hours).toBe(1);
+  });
 });

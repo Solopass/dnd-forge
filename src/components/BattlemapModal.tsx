@@ -104,7 +104,7 @@ interface BattlemapModalProps {
   onToggleFogCells: (cellKeys: string[], mode: 'paint' | 'reveal') => void;
   onFillAllFog: () => void;
   onClearAllFog: () => void;
-  onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | null) => void;
+  onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | 'hazard' | null) => void;
   onToggleDoor?: (x: number, y: number) => void;
   onSetCombatantLight?: (combatantId: string, brightFeet: number, dimFeet: number) => void;
   /** DM only: sets how far a token sees in the dark (0 removes it). */
@@ -829,6 +829,7 @@ export function BattlemapModal({
     else if (mode === 'door') onSetTerrainCell(gx, gy, 'door');
     else if (mode === 'window') onSetTerrainCell(gx, gy, 'window');
     else if (mode === 'secret') onSetTerrainCell(gx, gy, 'secret');
+    else if (mode === 'hazard') onSetTerrainCell(gx, gy, 'hazard');
     else if (mode === 'erase_terrain') onSetTerrainCell(gx, gy, null);
   };
 
@@ -958,6 +959,7 @@ export function BattlemapModal({
       mode === 'door' ||
       mode === 'window' ||
       mode === 'secret' ||
+      mode === 'hazard' ||
       mode === 'erase_terrain'
     ) {
       if (playerView) return;

@@ -80,4 +80,18 @@ describe('ClassicPassivesTicker actionable resource & spell slot chips', () => {
     fireEvent.click(slotBtn);
     expect(adjustResourcePool).toHaveBeenLastCalledWith('spell_slot_1', 1);
   });
+
+  it('opens Ticker settings menu when clicking the gear button on the right of the ticker', () => {
+    const { store, ui } = makeProps();
+    render(
+      <ContextMenuProvider>
+        <ClassicPassivesTicker store={store} ui={ui} variant="ticker" />
+      </ContextMenuProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ticker settings' }));
+    expect(screen.getByRole('menu', { name: 'Ticker settings' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Bar' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Ticker' })).toBeTruthy();
+  });
 });

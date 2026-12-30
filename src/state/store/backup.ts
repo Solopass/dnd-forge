@@ -406,7 +406,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       } finally {
         pastRef.current = [];
         futureRef.current = [];
-        setHistoryCounts({ past: 0, future: 0 });
+        setHistoryCounts({ past: 0, future: 0, undoHistory: [], redoHistory: [] });
         bumpUndoToken();
       }
       const baseText = `Restored ${summary.importedCharacters} character(s), ${summary.importedEntities} custom compendium item(s), ${summary.importedEncounters} encounter(s). Your previous data was saved first (${safety.fileName}).`;

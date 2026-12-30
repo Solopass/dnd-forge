@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CombatEncounterState } from '../types/combat';
 import { Activity, CompendiumEntity, CreatureSize, MonsterStatMeta, MultiattackStep } from '../types/compendium';
 import { ActionEconomy } from '../types/core';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
 import { dedupeCompendium } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
+import { ENCOUNTER_WAVES_KEY, WAVES_CHANGED_EVENT, popNextWave, readWaveQueue } from '../storage/encounter-waves';
 import { evaluateEncounterDifficulty } from '../engine/encounter-math';
 import { AiProposalsStrip } from './AiProposalsStrip';
 import type { AiProposalEntry } from '../engine/live-sync';
@@ -183,6 +184,48 @@ export function SummonCombatDrawer({
   const difficulty =
     monsterCrs.length > 0 ? evaluateEncounterDifficulty(partyLevels, monsterCrs) : null;
 
+  const [waveQueueCount, setWaveQueueCount] = useState(() => readWaveQueue().length);
+  const [waveNotice, setWaveNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncWaves = () => setWaveQueueCount(readWaveQueue().length);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === ENCOUNTER_WAVES_KEY) syncWaves();
+    };
+    window.addEventListener(WAVES_CHANGED_EVENT, syncWaves);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(WAVES_CHANGED_EVENT, syncWaves);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
+  const handleSpawnNextWave = () => {
+    const popped = popNextWave(srdMonsters);
+    if (!popped.ok) {
+      setWaveQueueCount(readWaveQueue().length);
+      if (popped.waveName) {
+        setWaveNotice(`No matching monsters found for wave "${popped.waveName}".`);
+      }
+      return;
+    }
+    setWaveNotice(null);
+    setWaveQueueCount(popped.result.remaining.length);
+    for (const m of popped.result.monsters) {
+      const meta = m.monsterMeta;
+      const dexMod = meta?.dexModifier ?? (meta?.abilities?.dex !== undefined ? Math.floor((meta.abilities.dex - 10) / 2) : 0);
+      onAddMonster(
+        m.name,
+        meta?.ac ?? 12,
+        meta?.hp ?? 10,
+        dexMod,
+        m.activities,
+        meta?.cr,
+        meta
+      );
+    }
+  };
+
   const applyCombatantDelta = (id: string, sign: 1 | -1) => {
     const raw = hpDeltas[id] ?? '';
     const amount = Math.abs(Number.parseInt(raw, 10));
@@ -291,6 +334,16 @@ export function SummonCombatDrawer({
             )}
             {!isPlayerRole && (
               <>
+                {waveQueueCount > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={handleSpawnNextWave}
+                    title={`Spawn the next queued encounter wave (${waveQueueCount} remaining)`}
+                  >
+                    Spawn Next Wave ({waveQueueCount})
+                  </button>
+                )}
                 <button type="button" className="btn btn-sm btn-warning" onClick={onResetEncounter} title="Clear monsters/summons and reset to Round 1">
                   Reset
                 </button>
@@ -308,6 +361,11 @@ export function SummonCombatDrawer({
             )}
           </div>
         </div>
+        {waveNotice && (
+          <div className="badge badge--danger" role="status">
+            {waveNotice}
+          </div>
+        )}
       </div>
 
       {!playerView && (

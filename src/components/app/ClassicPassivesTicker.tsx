@@ -312,12 +312,45 @@ export function ClassicPassivesTicker({
             tone: 'gold',
             content: (
               <span className="beyond-ticker__group tabular">
-                {pools.map((p) => (
-                  <span key={p.id} className="beyond-passive-chip">
-                    <span className="beyond-passive-chip__label">{p.name}</span>
-                    <strong>{p.current}/{p.max}</strong>
-                  </span>
-                ))}
+                {pools.map((p) => {
+                  const canSpend = !isDuplicate && p.current > 0;
+                  const canRestore = !isDuplicate && p.current < p.max;
+                  return isDuplicate ? (
+                    <span key={p.id} className="beyond-passive-chip">
+                      <span className="beyond-passive-chip__label">{p.name}</span>
+                      <strong>{p.current}/{p.max}</strong>
+                    </span>
+                  ) : (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="beyond-quick-skill-btn tabular"
+                      title={
+                        canSpend
+                          ? `${p.name} (${p.current}/${p.max}) — click to spend 1, right-click to restore 1`
+                          : `${p.name} (${p.current}/${p.max}) — click to restore 1`
+                      }
+                      aria-label={
+                        canSpend
+                          ? `Spend 1 ${p.name} (${p.current} of ${p.max} remaining)`
+                          : `Restore 1 ${p.name} (${p.current} of ${p.max} remaining)`
+                      }
+                      onClick={() => {
+                        if (canSpend) store.adjustResourcePool(p.id, -1);
+                        else if (canRestore) store.adjustResourcePool(p.id, 1);
+                      }}
+                      onContextMenu={(e) => {
+                        if (!canRestore) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        store.adjustResourcePool(p.id, 1);
+                      }}
+                    >
+                      <span className="beyond-passive-chip__label">{p.name}</span>
+                      <strong>{p.current}/{p.max}</strong>
+                    </button>
+                  );
+                })}
               </span>
             ),
           });
@@ -333,12 +366,46 @@ export function ClassicPassivesTicker({
             tone: 'blue',
             content: (
               <span className="beyond-ticker__group tabular">
-                {slots.map((s) => (
-                  <span key={s.id} className="beyond-passive-chip">
-                    <span className="beyond-passive-chip__label">{s.name.replace(/ Spell Slots?/i, '').replace(/ Slots?/i, '')}</span>
-                    <strong>{s.current}/{s.max}</strong>
-                  </span>
-                ))}
+                {slots.map((s) => {
+                  const shortName = s.name.replace(/ Spell Slots?/i, '').replace(/ Slots?/i, '');
+                  const canSpend = !isDuplicate && s.current > 0;
+                  const canRestore = !isDuplicate && s.current < s.max;
+                  return isDuplicate ? (
+                    <span key={s.id} className="beyond-passive-chip">
+                      <span className="beyond-passive-chip__label">{shortName}</span>
+                      <strong>{s.current}/{s.max}</strong>
+                    </span>
+                  ) : (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="beyond-quick-skill-btn tabular"
+                      title={
+                        canSpend
+                          ? `${s.name} (${s.current}/${s.max}) — click to spend 1, right-click to restore 1`
+                          : `${s.name} (${s.current}/${s.max}) — click to restore 1`
+                      }
+                      aria-label={
+                        canSpend
+                          ? `Spend 1 ${shortName} slot (${s.current} of ${s.max} remaining)`
+                          : `Restore 1 ${shortName} slot (${s.current} of ${s.max} remaining)`
+                      }
+                      onClick={() => {
+                        if (canSpend) store.adjustResourcePool(s.id, -1);
+                        else if (canRestore) store.adjustResourcePool(s.id, 1);
+                      }}
+                      onContextMenu={(e) => {
+                        if (!canRestore) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        store.adjustResourcePool(s.id, 1);
+                      }}
+                    >
+                      <span className="beyond-passive-chip__label">{shortName}</span>
+                      <strong>{s.current}/{s.max}</strong>
+                    </button>
+                  );
+                })}
               </span>
             ),
           });

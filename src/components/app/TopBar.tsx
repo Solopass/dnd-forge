@@ -6,7 +6,7 @@ import { MoreMenu, type MoreMenuItem } from './MoreMenu';
 import { detectRulesetPreset } from '../../engine/ruleset-config';
 import { BUILTIN_PRESETS, standardPreset, BASE_LABELS } from '../../engine/layout-preset';
 import type { AppSectionProps } from './types';
-import { useContextMenu } from '../ContextMenuProvider';
+import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
 
 export function TopBar({ store, ui }: AppSectionProps) {
   const contextMenu = useContextMenu();
@@ -343,7 +343,28 @@ export function TopBar({ store, ui }: AppSectionProps) {
           className="btn btn-icon btn-subtle-tinted"
           disabled={!store.canUndo}
           onClick={store.undo}
-          title={store.undoLabel ? `Undo: ${store.undoLabel} (Ctrl+Z)` : 'Undo (Ctrl+Z)'}
+          onContextMenu={(e) => {
+            if (!store.canUndo || store.undoHistory.length === 0) return;
+            contextMenu.openFromEvent(
+              e,
+              'Undo History',
+              store.undoHistory.map((label, idx) => ({
+                key: `undo-${idx}`,
+                label: idx === 0 ? label : `${idx + 1}. ${label}`,
+                onSelect: () => store.undoSteps(idx + 1),
+              }))
+            );
+          }}
+          onKeyDown={(e) => {
+            handleContextMenuKey(e, contextMenu, 'Undo History', () =>
+              store.undoHistory.map((label, idx) => ({
+                key: `undo-${idx}`,
+                label: idx === 0 ? label : `${idx + 1}. ${label}`,
+                onSelect: () => store.undoSteps(idx + 1),
+              }))
+            );
+          }}
+          title={store.undoLabel ? `Undo: ${store.undoLabel} (Ctrl+Z) — right-click for history` : 'Undo (Ctrl+Z)'}
           aria-label={store.undoLabel ? `Undo: ${store.undoLabel}` : 'Undo'}
         >
           <UndoIcon />
@@ -353,7 +374,28 @@ export function TopBar({ store, ui }: AppSectionProps) {
           className="btn btn-icon btn-subtle-tinted"
           disabled={!store.canRedo}
           onClick={store.redo}
-          title={store.redoLabel ? `Redo: ${store.redoLabel} (Ctrl+Y)` : 'Redo (Ctrl+Y)'}
+          onContextMenu={(e) => {
+            if (!store.canRedo || store.redoHistory.length === 0) return;
+            contextMenu.openFromEvent(
+              e,
+              'Redo History',
+              store.redoHistory.map((label, idx) => ({
+                key: `redo-${idx}`,
+                label: idx === 0 ? label : `${idx + 1}. ${label}`,
+                onSelect: () => store.redoSteps(idx + 1),
+              }))
+            );
+          }}
+          onKeyDown={(e) => {
+            handleContextMenuKey(e, contextMenu, 'Redo History', () =>
+              store.redoHistory.map((label, idx) => ({
+                key: `redo-${idx}`,
+                label: idx === 0 ? label : `${idx + 1}. ${label}`,
+                onSelect: () => store.redoSteps(idx + 1),
+              }))
+            );
+          }}
+          title={store.redoLabel ? `Redo: ${store.redoLabel} (Ctrl+Y) — right-click for history` : 'Redo (Ctrl+Y)'}
           aria-label={store.redoLabel ? `Redo: ${store.redoLabel}` : 'Redo'}
         >
           <RedoIcon />

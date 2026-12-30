@@ -163,7 +163,7 @@ export function BattlemapActionBar({
               <option key={act.id} value={act.id}>
                 {act.name}
                 {act.computedAttackBonus !== null
-                  ? ` (+${act.computedAttackBonus})`
+                  ? ` (${act.computedAttackBonus >= 0 ? '+' : ''}${act.computedAttackBonus})`
                   : act.computedSaveDc !== null
                     ? ` (DC ${act.computedSaveDc})`
                     : ''}

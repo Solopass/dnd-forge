@@ -136,10 +136,9 @@ describe('breakdown sums: the d20 numbers', () => {
     ];
     const sheet = expectAll(sheetOf({ classes, items: [wand], ruleset: '2024', exhaustion: 1 }));
     const dc = sheet.breakdowns['spell.dc']!;
-    expect(dc.parts.map((p) => p.label)).toEqual(['Base', 'Proficiency bonus', 'INT', 'Exhaustion (1)', 'Wand of the War Mage']);
+    expect(dc.parts.map((p) => p.label)).toEqual(['Base', 'Proficiency bonus', 'INT', 'Wand of the War Mage']);
     expect(dc.parts[2]!.detail).toBe('Wizard');
     expect(sheet.spellcasting.saveDc.modifiers).toEqual([
-      { id: 'exhaustion-2024', source: 'Exhaustion (1)', value: -2 },
       { id: 'spell-dc-item', source: 'Items & Features', value: 2 },
     ]);
     expect(sheet.spellcasting.dcByAbility.map((r) => r.ability).sort()).toEqual(['int', 'wis']);

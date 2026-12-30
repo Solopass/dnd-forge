@@ -431,7 +431,10 @@ export class LiveTableSession {
     // a same-computer tab's claim is kept too, so the DM can address that player (a direct link keeps it on the seat)
     if (!linkId && this.role === 'host' && msg.type === 'claim_token') {
       const peer = this.localPeers.get(msg.senderId);
-      if (peer) peer.claimedTokenId = msg.combatantId;
+      const takenByOther = Array.from(this.localPeers.values()).some(
+        (other) => other.id !== msg.senderId && other.claimedTokenId === msg.combatantId
+      );
+      if (peer && !takenByOther) peer.claimedTokenId = msg.combatantId;
     }
     if (msg.type === 'conc_result' && this.role !== 'host') return;
     if ((msg.type === 'conc_check' || msg.type === 'conc_settled' || msg.type === 'death_hit') && !this.aiMessageIsForMe(msg.to, linkId !== undefined)) return;

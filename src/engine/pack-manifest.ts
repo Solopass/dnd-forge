@@ -472,15 +472,20 @@ export function convertLegacyManifest(raw: unknown, repo: { owner: string; repo:
   const content: string[] = [];
   const categoryHints: Record<string, ItemCategory> = {};
   const inlineEntities: Record<string, unknown>[] = [];
+  const isSafeLegacyPath = (p: string): boolean =>
+    Boolean(p) && !p.startsWith('/') && !/^[A-Za-z]:/.test(p) && !/(^|\/)\.\.(\/|$)/.test(p) && !/%2e%2e/i.test(p);
   for (const spec of Array.isArray(o.entities) ? o.entities : []) {
     if (typeof spec === 'string') {
-      content.push(normalizePackPath(spec));
+      const p = normalizePackPath(spec);
+      if (isSafeLegacyPath(p)) content.push(p);
     } else if (typeof spec === 'object' && spec !== null) {
       const s = spec as { path?: unknown; category?: unknown };
       if (typeof s.path === 'string') {
         const p = normalizePackPath(s.path);
-        content.push(p);
-        if (typeof s.category === 'string') categoryHints[p] = s.category as ItemCategory;
+        if (isSafeLegacyPath(p)) {
+          content.push(p);
+          if (typeof s.category === 'string') categoryHints[p] = s.category as ItemCategory;
+        }
       } else {
         inlineEntities.push(spec as Record<string, unknown>);
       }
@@ -489,8 +494,10 @@ export function convertLegacyManifest(raw: unknown, repo: { owner: string; repo:
   const characters: string[] = [];
   const inlineCharacters: Record<string, unknown>[] = [];
   for (const spec of Array.isArray(o.characters) ? o.characters : []) {
-    if (typeof spec === 'string') characters.push(normalizePackPath(spec));
-    else if (typeof spec === 'object' && spec !== null) inlineCharacters.push(spec as Record<string, unknown>);
+    if (typeof spec === 'string') {
+      const p = normalizePackPath(spec);
+      if (isSafeLegacyPath(p)) characters.push(p);
+    } else if (typeof spec === 'object' && spec !== null) inlineCharacters.push(spec as Record<string, unknown>);
   }
   const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim() : repo.repo;
   const id = isFree5eRepo(repo.owner, repo.repo) ? FREE5E_PACK_ID : slugifyPackText(repo.repo) || 'pack';

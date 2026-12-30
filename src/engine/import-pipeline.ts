@@ -172,7 +172,7 @@ function looksLikeCsv(text: string): boolean {
   const d = detectDelimiter(lines[0]!);
   if (!d) return false;
   const header = lines[0]!.split(d).map((h) => h.trim().replace(/^"|"$/g, '').toLowerCase());
-  return header.some((h) => /^(name|item|spell|monster|creature|weapon|armor|title)(\s|$)/.test(h)) && header.length >= 2;
+  return header.some((h) => /^(name|item|spell|monster|creature|weapon|armor|title)$/.test(h)) && header.length >= 2;
 }
 
 /** Works out what a piece of text is from what is in it, not from the file extension. */
@@ -290,11 +290,12 @@ function csvRowToRaw(row: Record<string, string>, category: ItemCategory): Recor
   if (category === 'weapon' || (category === 'spell' && row.damage)) {
     if (damage && damage.kind !== 'invalid') {
       const props = (row.properties ?? '').toLowerCase();
-      const ranged = /range|thrown|ammunition/.test(props) && !/melee/.test(row.type?.toLowerCase() ?? '') && /ranged/i.test(`${row.type ?? ''} ${row.properties ?? ''}`);
+      const ranged = /ammunition/.test(props) || (/range|thrown/.test(props) && !/melee/.test(row.type?.toLowerCase() ?? '') && /ranged/i.test(`${row.type ?? ''} ${row.properties ?? ''}`));
       const ability = ranged || /finesse/.test(props) ? 'dex' : 'str';
+      const weaponDamage = /[+\-@]/.test(damage.value) ? damage.value : `${damage.value}+@mod`;
       raw.activities = [
         category === 'weapon'
-          ? { id: `act-${slug}`, name, type: 'attack', actionEconomy: 'action', attackAbility: ability, attackBonusFormula: '@mod+@prof', damageFormula: `${damage.value}+@mod`, ...(row.damageType ? { damageType: row.damageType.toLowerCase() } : {}) }
+          ? { id: `act-${slug}`, name, type: 'attack', actionEconomy: 'action', attackAbility: ability, attackBonusFormula: '@mod+@prof', damageFormula: weaponDamage, ...(row.damageType ? { damageType: row.damageType.toLowerCase() } : {}) }
           : { id: `act-${slug}`, name, type: row.save ? 'save' : 'utility', actionEconomy: 'action', ...(row.save ? { saveAbility: row.save.slice(0, 3).toLowerCase(), saveDcFormula: '8+@prof+@spell' } : {}), damageFormula: damage.value, ...(row.damageType ? { damageType: row.damageType.toLowerCase() } : {}) },
       ];
     } else if (row.damage) {

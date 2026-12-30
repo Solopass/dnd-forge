@@ -4,7 +4,7 @@ import { CombatEncounterState } from '../../types/combat';
 import { RecoveryTrigger } from '../../types/core';
 import { applyRestRecovery, createBlankCharacter } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
-import { applyHpDelta, deathFailureLine, deathFailuresFrom, shapeLine } from '../../engine/hp-change';
+import { applyHpDelta, deathFailureLine, deathFailuresFrom, effectiveMaxHp, shapeLine } from '../../engine/hp-change';
 import { resolveConditionRollMode } from '../../engine/conditions';
 import { explainRollMode } from '../../engine/roll-reasons';
 import { endSpellEffects } from '../../engine/spell-effects';
@@ -552,21 +552,27 @@ export function useCharacterActions(core: StoreCore) {
     const sign = conMod >= 0 ? '+' : '';
     const roll = evaluateDiceExpression(`1d${primaryDie}${sign}${conMod}`, 'normal');
     const healed = Math.max(1, roll.total);
-    const nextCurrent = Math.min(curChar.hp.max, curChar.hp.current + healed);
-    persistCharacter((prev) => ({
-      ...prev,
-      hp: {
-        ...prev.hp,
-        current: Math.min(prev.hp.max, prev.hp.current + healed),
-      },
-      resources: prev.resources.map((r) =>
-        r.id === 'hit_dice' ? { ...r, current: Math.max(0, r.current - 1) } : r
-      ),
-    }));
+    const cap = effectiveMaxHp(curChar.hp);
+    const nextCurrent = Math.min(cap, curChar.hp.current + healed);
+    persistCharacter((prev) => {
+      const prevCap = effectiveMaxHp(prev.hp);
+      const updatedHp = Math.min(prevCap, prev.hp.current + healed);
+      return {
+        ...prev,
+        hp: {
+          ...prev.hp,
+          current: updatedHp,
+        },
+        deathSaves: prev.hp.current <= 0 && updatedHp > 0 ? { successes: 0, failures: 0 } : prev.deathSaves,
+        resources: prev.resources.map((r) =>
+          r.id === 'hit_dice' ? { ...r, current: Math.max(0, r.current - 1) } : r
+        ),
+      };
+    });
     persistEncounter((prev) => ({
       ...prev,
       combatants: prev.combatants.map((c) =>
-        c.id === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
+        (c.characterId ?? c.id) === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
       ),
     }));
     appendLog(`Spent Hit Die (1d${primaryDie}${sign}${conMod}): healed ${healed} HP.`, 'roll', {
@@ -580,7 +586,8 @@ export function useCharacterActions(core: StoreCore) {
       const curChar = rawCharRef.current ?? rawChar;
       const hitDicePool = curChar.resources.find((r) => r.id === 'hit_dice');
       const available = hitDicePool?.current ?? 0;
-      const toSpend = Math.min(available, Math.max(0, Math.floor(count)));
+      const safeCount = Number.isFinite(count) ? Math.floor(count) : 0;
+      const toSpend = Math.min(available, Math.max(0, safeCount));
       if (toSpend <= 0) return;
       const die = dieSize ?? curChar.classes[0]?.hitDie ?? 8;
       const conMod = resolvedSheet.abilities.con.modifier;
@@ -594,21 +601,27 @@ export function useCharacterActions(core: StoreCore) {
         totalHealed += val;
       }
       hitDiceSpentAtRef.current = Date.now();
-      const nextCurrent = Math.min(curChar.hp.max, curChar.hp.current + totalHealed);
-      persistCharacter((prev) => ({
-        ...prev,
-        hp: {
-          ...prev.hp,
-          current: Math.min(prev.hp.max, prev.hp.current + totalHealed),
-        },
-        resources: prev.resources.map((r) =>
-          r.id === 'hit_dice' ? { ...r, current: Math.max(0, r.current - toSpend) } : r
-        ),
-      }));
+      const cap = effectiveMaxHp(curChar.hp);
+      const nextCurrent = Math.min(cap, curChar.hp.current + totalHealed);
+      persistCharacter((prev) => {
+        const prevCap = effectiveMaxHp(prev.hp);
+        const updatedHp = Math.min(prevCap, prev.hp.current + totalHealed);
+        return {
+          ...prev,
+          hp: {
+            ...prev.hp,
+            current: updatedHp,
+          },
+          deathSaves: prev.hp.current <= 0 && updatedHp > 0 ? { successes: 0, failures: 0 } : prev.deathSaves,
+          resources: prev.resources.map((r) =>
+            r.id === 'hit_dice' ? { ...r, current: Math.max(0, r.current - toSpend) } : r
+          ),
+        };
+      });
       persistEncounter((prev) => ({
         ...prev,
         combatants: prev.combatants.map((c) =>
-          c.id === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
+          (c.characterId ?? c.id) === curChar.id ? { ...c, hp: { ...c.hp, current: nextCurrent } } : c
         ),
       }));
       appendLog(`Short Rest Hit Dice (${toSpend}×d${die}${sign}${conMod} = [${rolls.join(', ')}]): healed ${totalHealed} HP.`, 'roll', {

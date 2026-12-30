@@ -489,6 +489,12 @@ export function buildCharacterFromDdbFields(
     const dmgPrimaryMatch = dmgTrimmed.match(/^([0-9dD+\-\s]+?)\s+([a-zA-Z]{3,})(?:\s|$)/);
     const parsedDmgFormula = (dmgPrimaryMatch ? dmgPrimaryMatch[1] ?? '' : dmgTrimmed).replace(/\s+/g, '');
     const parsedDmgType = dmgPrimaryMatch?.[2]?.toLowerCase();
+    if (dmgPrimaryMatch && dmgPrimaryMatch[0].length < dmgTrimmed.length) {
+      const trailing = dmgTrimmed.slice(dmgPrimaryMatch[0].length).trim();
+      if (trailing && /\d+d\d+/i.test(trailing)) {
+        warnings.push(`${wpnName}: kept primary damage "${parsedDmgFormula}${parsedDmgType ? ` ${parsedDmgType}` : ''}"; extra damage "${trailing}" needs manual review.`);
+      }
+    }
 
     const srdWpn = findSrdEntityMatch(wpnName, ['weapon', 'gear'], char.ruleset, extraPool);
     if (srdWpn) {

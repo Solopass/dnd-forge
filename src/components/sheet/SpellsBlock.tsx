@@ -5,6 +5,7 @@ import type { ItemCategory } from '../../types/compendium';
 import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { EntityImage } from '../EntityImage';
 import { ActivityRow, ECONOMY_SECTIONS, isSpellActivity, type ActionListState } from './action-list';
+import { handleInspectRowClick, inspectRowClass } from './inspect-row';
 
 export interface SpellsBlockProps {
   sheet: ResolvedCharacterSheet;
@@ -15,6 +16,7 @@ export interface SpellsBlockProps {
   onTogglePrepared?: (itemId: string) => void;
   onAdjustResource?: (poolId: string, delta: number) => void;
   onInspectItem?: (itemId: string) => void;
+  inspectedItemId?: string | null;
   onOpenCompendium?: (category: ItemCategory) => void;
 }
 
@@ -28,6 +30,7 @@ export function SpellsBlock({
   onTogglePrepared,
   onAdjustResource,
   onInspectItem,
+  inspectedItemId,
   onOpenCompendium,
 }: SpellsBlockProps) {
   const { spellbookFilter, setSpellbookFilter, matchesFilter } = list;
@@ -166,7 +169,7 @@ export function SpellsBlock({
             : sheet.actionsByEconomy[s.key]
           ).filter((act) => isSpellActivity(act) && matchesFilter(act))
         ).map((act) => (
-  <ActivityRow key={act.id} act={act} sheet={sheet} list={list} onTriggerActivity={onTriggerActivity} onRollInlineExpression={onRollInlineExpression} onInspectItem={onInspectItem} />
+  <ActivityRow key={act.id} act={act} sheet={sheet} list={list} onTriggerActivity={onTriggerActivity} onRollInlineExpression={onRollInlineExpression} onInspectItem={onInspectItem} inspectedItemId={inspectedItemId} />
 ))}
         {(() => {
           const allSpells = (rawChar?.items ?? [])
@@ -211,7 +214,11 @@ export function SpellsBlock({
                 </div>
               </div>
               {allSpells.map((sp) => (
-                <div key={sp.id} className="forge-list-row action-economy__list-row">
+                <div
+                  key={sp.id}
+                  className={inspectRowClass('forge-list-row action-economy__list-row', Boolean(onInspectItem), inspectedItemId === sp.id)}
+                  onClick={onInspectItem ? (e) => handleInspectRowClick(e, () => onInspectItem(sp.id)) : undefined}
+                >
                   <div className="forge-row gap-2 wrap">
                     <EntityImage src={sp.imageUrl} icon={sp.icon ?? defaultIconForEntity(sp)} name={sp.name} category="spell" size="badge" />
                     <span className="badge tabular text-xs">

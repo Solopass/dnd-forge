@@ -21,7 +21,20 @@ export type MapMode =
   | 'window'
   | 'secret'
   | 'erase_terrain'
-  | 'light';
+  | 'light'
+  | 'pin';
+
+export type MapLayerKey = 'grid' | 'terrain' | 'aoe' | 'sketches' | 'fog' | 'light' | 'pins';
+
+export const LAYER_OPTIONS: ReadonlyArray<{ key: MapLayerKey; label: string }> = [
+  { key: 'grid', label: 'Grid' },
+  { key: 'terrain', label: 'Terrain' },
+  { key: 'aoe', label: 'AoEs' },
+  { key: 'sketches', label: 'Sketches' },
+  { key: 'fog', label: 'Fog' },
+  { key: 'light', label: 'Lights' },
+  { key: 'pins', label: 'Pins' },
+];
 
 export interface DraftAoE {
   kind: AoeShape;
@@ -51,6 +64,7 @@ export const MENU_TOOL_LABELS: Partial<Record<MapMode, string>> = {
   water: 'Water',
   erase_terrain: 'Erase',
   light: 'Light',
+  pin: 'Pin',
 };
 export const EMPTY_TERRAIN: TerrainCell[] = [];
 export const AMBIENT_OPTIONS: ReadonlyArray<{ value: AmbientLight; label: string }> = [
@@ -65,6 +79,11 @@ export const LIGHT_BRUSHES = [
   { id: 'brazier', label: 'Brazier (40/80 ft)', bright: 40, dim: 40 },
 ] as const;
 export const SKETCH_COLORS = ['#f85149', '#58a6ff', '#3fb950', '#f59e0b', '#f0f6fc'] as const;
+export const SKETCH_WIDTHS = [
+  { label: 'Thin', width: 2 },
+  { label: 'Med', width: 4 },
+  { label: 'Thick', width: 8 },
+] as const;
 
 export function getTokenColor(node: CombatantNode): string {
   if (node.tokenColor) return node.tokenColor;

@@ -9,6 +9,7 @@ import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { EntityImage } from '../EntityImage';
 import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
 import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
+import { handleInspectRowClick, inspectRowClass } from './inspect-row';
 
 export type ActionFilter = 'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration';
 
@@ -192,10 +193,11 @@ export interface ActivityRowProps {
   onTriggerActivity: (activity: ResolvedActivity, slotLevelOverride?: number, asRitual?: boolean) => void;
   onRollInlineExpression: (label: string, expression: string) => void;
   onInspectItem?: (itemId: string) => void;
+  inspectedItemId?: string | null;
 }
 
 /** One action or spell row: name, badges, description, pin, ritual, cast level and the Use button. */
-export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineExpression, onInspectItem }: ActivityRowProps) {
+export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineExpression, onInspectItem, inspectedItemId }: ActivityRowProps) {
   const contextMenu = useContextMenu();
   const { pinnedIds, togglePin, upcastOverrides, setUpcastOverrides } = list;
   const desc = act.resolvedDescription ?? act.description;
@@ -280,7 +282,8 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
   return (
     <div
       key={act.id}
-      className="forge-list-row"
+      className={inspectRowClass('forge-list-row', Boolean(onInspectItem), inspectedItemId === act.parentItemId)}
+      onClick={onInspectItem ? (e) => handleInspectRowClick(e, () => onInspectItem(act.parentItemId)) : undefined}
       onContextMenu={(e) => contextMenu.openFromEvent(e, `${act.name} actions`, buildActionItems())}
       onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${act.name} actions`, buildActionItems)}
     >

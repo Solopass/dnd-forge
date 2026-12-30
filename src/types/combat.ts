@@ -216,6 +216,16 @@ export interface MapPingEvent {
   timestamp: number;
 }
 
+export interface MapPin {
+  id: string;
+  x: number;
+  y: number;
+  label: string;
+  note?: string;
+  dmOnly?: boolean;
+  color?: string;
+}
+
 export interface BattlemapScene {
   id: string;
   name: string;
@@ -273,5 +283,6 @@ export interface CombatEncounterState {
     autoRevealFog?: boolean;
     ambientLight?: AmbientLight;
     lights?: MapLight[];
+    pins?: MapPin[];
   };
 }

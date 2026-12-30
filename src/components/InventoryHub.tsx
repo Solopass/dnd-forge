@@ -1,7 +1,7 @@
 import { BreakdownTrigger } from './sheet/StatBreakdown';
 import { itemInactiveNote } from '../engine/item-notes';
 import type { StatBreakdown } from '../types/breakdown';
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CampaignRecord } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
 import { CompendiumEntity, ItemCategory } from '../types/compendium';
@@ -12,6 +12,11 @@ import { EntityImage } from './EntityImage';
 import { handleContextMenuKey, useContextMenu } from './ContextMenuProvider';
 import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 import { useSheetRefresh } from './SheetRefreshContext';
+import { handleInspectRowClick, inspectRowClass } from './sheet/inspect-row';
+import { InventoryGrid } from './inventory/InventoryGrid';
+
+export type InventoryViewMode = 'grid' | 'list';
+export type InventorySortKey = 'default' | 'name' | 'equipped' | 'weight' | 'qty' | 'category';
 
 interface InventoryHubProps {
   mode: 'personal' | 'party' | 'both';
@@ -33,13 +38,135 @@ interface InventoryHubProps {
   onDepositToPartyStash?: (id: string) => void;
   onClaimPartyStashItem?: (stashId: string) => void;
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
-  onOpenGearDrawer?: () => void;
   onInspectItem?: (itemId: string) => void;
+  inspectedItemId?: string | null;
+  onOpenGearDrawer?: () => void;
   onOpenCompendium?: (category: ItemCategory) => void;
+  /** Initial Grid vs List layout (defaults to saved preference, or 'grid'). */
+  defaultViewMode?: InventoryViewMode;
 }
 
 const CONTAINERS = ['All', 'Equipped', 'Carried', 'Backpack', 'Bag of Holding', 'Pouch'] as const;
+const CONTAINER_CHOICES: Array<{ label: string; value: string }> = [
+  { label: 'Carried', value: '' },
+  { label: 'Backpack', value: 'Backpack' },
+  { label: 'Bag of Holding', value: 'Bag of Holding' },
+  { label: 'Pouch', value: 'Pouch' },
+];
 const COINS = ['pp', 'gp', 'ep', 'sp', 'cp'] as const;
+const VIEW_MODE_KEY = 'dnd-forge:inventory-view';
+const SORT_KEY = 'dnd-forge:inventory-sort';
+const PARTY_ORDER_KEY = 'dnd-forge:party-stash-order';
+
+function personalOrderKey(characterName: string): string {
+  return `dnd-forge:inventory-order:${characterName.trim().toLowerCase() || 'default'}`;
+}
+
+function readInitialViewMode(fallback?: InventoryViewMode): InventoryViewMode {
+  if (fallback) return fallback;
+  try {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem(VIEW_MODE_KEY) : null;
+    if (saved === 'list' || saved === 'grid') return saved;
+  } catch {
+    // Ignore storage access errors in restricted contexts.
+  }
+  return 'grid';
+}
+
+function readInitialSortKey(): InventorySortKey {
+  try {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem(SORT_KEY) : null;
+    if (
+      saved === 'default' ||
+      saved === 'name' ||
+      saved === 'equipped' ||
+      saved === 'weight' ||
+      saved === 'qty' ||
+      saved === 'category'
+    ) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+  return 'default';
+}
+
+function readStoredOrder(key: string): string[] {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStoredOrder(key: string, ids: string[]): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+function applySlotOrder(list: CompendiumEntity[], orderIds: string[]): CompendiumEntity[] {
+  if (orderIds.length === 0) return list;
+  const rank = new Map(orderIds.map((id, idx) => [id, idx]));
+  return [...list].sort((a, b) => {
+    const rA = rank.get(a.id);
+    const rB = rank.get(b.id);
+    if (rA !== undefined && rB !== undefined) return rA - rB;
+    if (rA !== undefined) return -1;
+    if (rB !== undefined) return 1;
+    return 0;
+  });
+}
+
+function moveItemId(currentIds: string[], sourceId: string, targetId: string): string[] {
+  const from = currentIds.indexOf(sourceId);
+  const to = currentIds.indexOf(targetId);
+  if (from === -1 || to === -1 || from === to) return currentIds;
+  const next = [...currentIds];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved!);
+  return next;
+}
+
+function sortItems(list: CompendiumEntity[], sortBy: InventorySortKey, customOrder: string[]): CompendiumEntity[] {
+  if (sortBy === 'default') return applySlotOrder(list, customOrder);
+  const copy = [...list];
+  copy.sort((a, b) => {
+    switch (sortBy) {
+      case 'name':
+        return displayItemName(a).localeCompare(displayItemName(b));
+      case 'equipped': {
+        const eqDiff = Number(Boolean(b.equipped)) - Number(Boolean(a.equipped));
+        return eqDiff !== 0 ? eqDiff : displayItemName(a).localeCompare(displayItemName(b));
+      }
+      case 'weight': {
+        const wA = (a.weight ?? 0) * (a.quantity ?? 1);
+        const wB = (b.weight ?? 0) * (b.quantity ?? 1);
+        return wB - wA || displayItemName(a).localeCompare(displayItemName(b));
+      }
+      case 'qty': {
+        const qDiff = (b.quantity ?? 1) - (a.quantity ?? 1);
+        return qDiff !== 0 ? qDiff : displayItemName(a).localeCompare(displayItemName(b));
+      }
+      case 'category': {
+        const cDiff = a.category.localeCompare(b.category);
+        return cDiff !== 0 ? cDiff : displayItemName(a).localeCompare(displayItemName(b));
+      }
+    }
+  });
+  return copy;
+}
+
+function containerDropValue(pill: (typeof CONTAINERS)[number]): string | null {
+  if (pill === 'All' || pill === 'Equipped') return null;
+  return pill === 'Carried' ? '' : pill;
+}
 
 export const InventoryHub: React.FC<InventoryHubProps> = ({
   mode,
@@ -61,14 +188,48 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   onAddPartyStashItem,
   onOpenGearDrawer,
   onInspectItem,
+  inspectedItemId,
   onOpenCompendium,
+  defaultViewMode,
 }) => {
   const [activeView, setActiveView] = useState<'personal' | 'party'>(
     mode === 'party' ? 'party' : 'personal'
   );
+  const [viewMode, setViewModeState] = useState<InventoryViewMode>(() => readInitialViewMode(defaultViewMode));
+  const [sortBy, setSortByState] = useState<InventorySortKey>(readInitialSortKey);
+  const [personalSearch, setPersonalSearch] = useState('');
+  const [partySearch, setPartySearch] = useState('');
   const [containerFilter, setContainerFilter] = useState<string>('All');
+  const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [stashName, setStashName] = useState('');
   const [stashQty, setStashQty] = useState(1);
+
+  const pOrderKey = personalOrderKey(characterName);
+  const [personalOrder, setPersonalOrder] = useState<string[]>(() => readStoredOrder(pOrderKey));
+  const [partyOrder, setPartyOrder] = useState<string[]>(() => readStoredOrder(PARTY_ORDER_KEY));
+
+  useEffect(() => {
+    setPersonalOrder(readStoredOrder(pOrderKey));
+  }, [pOrderKey]);
+
+  const setViewMode = (next: InventoryViewMode) => {
+    setViewModeState(next);
+    try {
+      window.localStorage.setItem(VIEW_MODE_KEY, next);
+    } catch {
+      // Ignore storage access errors.
+    }
+  };
+
+  const setSortBy = (next: InventorySortKey) => {
+    setSortByState(next);
+    try {
+      window.localStorage.setItem(SORT_KEY, next);
+    } catch {
+      // Ignore storage access errors.
+    }
+  };
 
   const contextMenu = useContextMenu();
   const refreshApi = useSheetRefresh();
@@ -87,14 +248,245 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
       i.category === 'gear'
   );
 
-  const filteredPersonal = gearItems.filter((item) => {
-    if (containerFilter === 'All') return true;
-    if (containerFilter === 'Equipped') return Boolean(item.equipped);
-    if (containerFilter === 'Carried') return !item.container;
-    return item.container === containerFilter;
-  });
+  const personalQuery = personalSearch.trim().toLowerCase();
+  const partyQuery = partySearch.trim().toLowerCase();
+
+  const filteredPersonal = useMemo(() => {
+    const byContainer = gearItems.filter((item) => {
+      if (containerFilter === 'All') return true;
+      if (containerFilter === 'Equipped') return Boolean(item.equipped);
+      if (containerFilter === 'Carried') return !item.container;
+      return item.container === containerFilter;
+    });
+    const byQuery = personalQuery
+      ? byContainer.filter((item) => {
+          const name = displayItemName(item).toLowerCase();
+          return (
+            name.includes(personalQuery) ||
+            item.category.toLowerCase().includes(personalQuery) ||
+            (item.container ?? '').toLowerCase().includes(personalQuery)
+          );
+        })
+      : byContainer;
+    return sortItems(byQuery, sortBy, personalOrder);
+  }, [gearItems, containerFilter, personalQuery, sortBy, personalOrder]);
 
   const partyStash = campaign?.partyStash ?? [];
+  const filteredPartyStash = useMemo(() => {
+    const byQuery = partyQuery
+      ? partyStash.filter((item) => {
+          const name = displayItemName(item).toLowerCase();
+          return (
+            name.includes(partyQuery) ||
+            item.category.toLowerCase().includes(partyQuery)
+          );
+        })
+      : partyStash;
+    return sortItems(byQuery, sortBy, partyOrder);
+  }, [partyStash, partyQuery, sortBy, partyOrder]);
+
+  const handleReorderPersonal = (sourceId: string, targetId: string) => {
+    const baseOrder = sortItems(gearItems, sortBy, personalOrder).map((it) => it.id);
+    const nextOrder = moveItemId(baseOrder, sourceId, targetId);
+    setPersonalOrder(nextOrder);
+    writeStoredOrder(pOrderKey, nextOrder);
+    if (sortBy !== 'default') setSortBy('default');
+  };
+
+  const handleReorderParty = (sourceId: string, targetId: string) => {
+    const baseOrder = sortItems(partyStash, sortBy, partyOrder).map((it) => it.id);
+    const nextOrder = moveItemId(baseOrder, sourceId, targetId);
+    setPartyOrder(nextOrder);
+    writeStoredOrder(PARTY_ORDER_KEY, nextOrder);
+    if (sortBy !== 'default') setSortBy('default');
+  };
+
+  const buildPersonalItemMenu = (item: CompendiumEntity): ContextMenuItem[] => {
+    const itemsList: ContextMenuItem[] = [
+      { key: 'g-item', group: displayItemName(item) },
+    ];
+    if (onInspectItem) {
+      itemsList.push({
+        key: 'inspect',
+        label: 'Inspect item',
+        onSelect: () => onInspectItem(item.id),
+      });
+    }
+    itemsList.push({
+      key: 'equip',
+      label: item.equipped ? 'Unequip' : 'Equip',
+      onSelect: () => onToggleEquipped(item.id),
+    });
+    if (item.requiresAttunement) {
+      itemsList.push({
+        key: 'attune',
+        label: item.attuned ? 'Unattune' : 'Attune',
+        onSelect: () => onToggleAttuned(item.id),
+      });
+    }
+    itemsList.push({
+      key: 'qty',
+      label: `Quantity (×${item.quantity ?? 1})`,
+      pills: [
+        { key: 'qty-m1', label: '−1', onSelect: () => onUpdateQuantity(item.id, -1) },
+        { key: 'qty-p1', label: '+1', onSelect: () => onUpdateQuantity(item.id, 1) },
+        { key: 'qty-p5', label: '+5', onSelect: () => onUpdateQuantity(item.id, 5) },
+      ],
+    });
+    if (onUpdateContainer) {
+      const currentContainer = item.container ?? '';
+      itemsList.push({
+        key: 'container',
+        label: 'Move to',
+        closeOnSelect: true,
+        pills: CONTAINER_CHOICES.map((c) => ({
+          key: `ctr-${c.value || 'carried'}`,
+          label: c.label,
+          active: currentContainer === c.value,
+          onSelect: () => onUpdateContainer(item.id, c.value),
+        })),
+      });
+    }
+    if (staleIds.has(item.id) && refreshApi) {
+      itemsList.push({
+        key: 'refresh',
+        label: 'Update from compendium',
+        onSelect: () => refreshApi.refresh([item.id]),
+      });
+    }
+    if (onDepositToPartyStash) {
+      itemsList.push({
+        key: 'deposit',
+        label: 'Send 1 to party stash',
+        onSelect: () => onDepositToPartyStash(item.id),
+      });
+    }
+    itemsList.push({
+      key: 'copy',
+      label: 'Copy name',
+      onSelect: () => copyToClipboard(displayItemName(item)),
+    });
+    return itemsList;
+  };
+
+  const buildPartyItemMenu = (item: CompendiumEntity): ContextMenuItem[] => {
+    const itemsList: ContextMenuItem[] = [
+      { key: 'g-stash', group: `${displayItemName(item)} (×${item.quantity ?? 1})` },
+    ];
+    if (onClaimPartyStashItem) {
+      itemsList.push({
+        key: 'claim',
+        label: `Claim 1 → ${characterName}`,
+        onSelect: () => onClaimPartyStashItem(item.id),
+      });
+    }
+    if (onInspectItem) {
+      itemsList.push({
+        key: 'inspect',
+        label: 'Inspect item',
+        onSelect: () => onInspectItem(item.id),
+      });
+    }
+    itemsList.push({
+      key: 'copy',
+      label: 'Copy name',
+      onSelect: () => copyToClipboard(displayItemName(item)),
+    });
+    return itemsList;
+  };
+
+  const readDroppedItemId = (e: React.DragEvent): string | null => {
+    let id: string | null = null;
+    try {
+      const fromTransfer = e.dataTransfer?.getData('text/plain');
+      if (fromTransfer) id = fromTransfer;
+    } catch {
+      // Ignore synthetic events without dataTransfer.
+    }
+    id = id ?? draggingItemId;
+    return id && gearItems.some((it) => it.id === id) ? id : null;
+  };
+
+  const viewToggle = (
+    <div className="inv-view-toggle" role="group" aria-label="Inventory layout">
+      <button
+        type="button"
+        className={`pill ${viewMode === 'grid' ? 'active' : ''}`}
+        aria-pressed={viewMode === 'grid'}
+        onClick={() => setViewMode('grid')}
+      >
+        Grid
+      </button>
+      <button
+        type="button"
+        className={`pill ${viewMode === 'list' ? 'active' : ''}`}
+        aria-pressed={viewMode === 'list'}
+        onClick={() => setViewMode('list')}
+      >
+        List
+      </button>
+    </div>
+  );
+
+  const activeSearch = view === 'party' ? partySearch : personalSearch;
+  const setActiveSearch = view === 'party' ? setPartySearch : setPersonalSearch;
+
+  const filterBar = (
+    <div className="inv-filter-bar">
+      <div className="inv-search-wrap">
+        <input
+          type="search"
+          className="forge-input inv-search-input"
+          aria-label={view === 'party' ? 'Filter party stash' : 'Filter inventory'}
+          placeholder={view === 'party' ? 'Filter party stash…' : 'Filter items…'}
+          value={activeSearch}
+          onChange={(e) => setActiveSearch(e.target.value)}
+        />
+        {activeSearch && (
+          <button
+            type="button"
+            className="inv-search-clear"
+            aria-label="Clear item filter"
+            onClick={() => setActiveSearch('')}
+          >
+            ×
+          </button>
+        )}
+      </div>
+      <select
+        aria-label="Sort inventory"
+        className="forge-input inv-sort-select"
+        value={sortBy}
+        onChange={(e) => setSortBy(e.target.value as InventorySortKey)}
+      >
+        <option value="default">Sort: Default</option>
+        <option value="name">Sort: Name</option>
+        <option value="equipped">Sort: Equipped</option>
+        <option value="weight">Sort: Weight</option>
+        <option value="qty">Sort: Quantity</option>
+        <option value="category">Sort: Category</option>
+      </select>
+      {viewToggle}
+    </div>
+  );
+
+  const personalEmptyMsg = personalQuery
+    ? `No items matching "${personalSearch.trim()}" in ${containerFilter}.`
+    : `No items in ${containerFilter}.`;
+
+  const partyEmptyMsg = partyQuery
+    ? `No party stash items matching "${partySearch.trim()}".`
+    : 'Party Shared Inventory is empty. Deposit items from your inventory or add shared loot above.';
+
+  const personalHoverHint = onInspectItem
+    ? 'Click: Inspect · Shift+Click/E: Equip · Drag: Move · Right-click: Actions'
+    : 'Shift+Click/E: Equip · Drag: Move · Right-click: Actions';
+
+  const partyHoverHint = onClaimPartyStashItem
+    ? 'Click: Claim 1 · Drag: Reorder · Right-click: Actions'
+    : onInspectItem
+      ? 'Click: Inspect · Drag: Reorder · Right-click: Actions'
+      : 'Drag: Reorder · Right-click: Actions';
 
   return (
     <div className="forge-stack">
@@ -110,8 +502,32 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             </button>
             <button
               type="button"
-              className={`pill ${view === 'party' ? 'active' : ''}`}
+              className={`pill ${view === 'party' ? 'active' : ''} ${dropTarget === 'party-tab' ? 'inv-drop-target' : ''}`}
               onClick={() => setActiveView('party')}
+              onDragOver={
+                onDepositToPartyStash
+                  ? (e) => {
+                      if (!draggingItemId) return;
+                      e.preventDefault();
+                      setDropTarget('party-tab');
+                    }
+                  : undefined
+              }
+              onDragLeave={() => {
+                if (dropTarget === 'party-tab') setDropTarget(null);
+              }}
+              onDrop={
+                onDepositToPartyStash
+                  ? (e) => {
+                      e.preventDefault();
+                      setDropTarget(null);
+                      const id = readDroppedItemId(e);
+                      if (id) onDepositToPartyStash(id);
+                      setDraggingItemId(null);
+                    }
+                  : undefined
+              }
+              title={onDepositToPartyStash ? 'Switch to Party Shared (or drop an item here to send 1)' : undefined}
             >
               Party Shared ({partyStash.length})
             </button>
@@ -210,82 +626,81 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
           )}
 
           <div className="pill-row text-xs">
-            {CONTAINERS.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={`pill ${containerFilter === c ? 'active' : ''}`}
-                onClick={() => setContainerFilter(c)}
-              >
-                {c}
-              </button>
-            ))}
+            {CONTAINERS.map((c) => {
+              const targetVal = containerDropValue(c);
+              const canDrop = Boolean(onUpdateContainer && targetVal !== null);
+              const dropKey = `ctr-${c}`;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  className={`pill ${containerFilter === c ? 'active' : ''} ${dropTarget === dropKey ? 'inv-drop-target' : ''}`}
+                  onClick={() => setContainerFilter(c)}
+                  onDragOver={
+                    canDrop
+                      ? (e) => {
+                          if (!draggingItemId) return;
+                          e.preventDefault();
+                          setDropTarget(dropKey);
+                        }
+                      : undefined
+                  }
+                  onDragLeave={() => {
+                    if (dropTarget === dropKey) setDropTarget(null);
+                  }}
+                  onDrop={
+                    canDrop
+                      ? (e) => {
+                          e.preventDefault();
+                          setDropTarget(null);
+                          const id = readDroppedItemId(e);
+                          if (id && targetVal !== null) onUpdateContainer!(id, targetVal);
+                          setDraggingItemId(null);
+                        }
+                      : undefined
+                  }
+                  title={canDrop ? `Filter by ${c} (or drop an item here to move it)` : undefined}
+                >
+                  {c}
+                </button>
+              );
+            })}
           </div>
 
+          {filterBar}
+
           <div className="forge-stack inv-scroll-personal">
-            {filteredPersonal.length === 0 ? (
-              <div className="forge-muted text-md">
-                No items in {containerFilter}.
-              </div>
+            {viewMode === 'grid' ? (
+              <InventoryGrid
+                items={filteredPersonal}
+                allItems={items}
+                staleIds={staleIds}
+                inspectedItemId={inspectedItemId}
+                emptyMessage={personalEmptyMsg}
+                minSlots={12}
+                hoverHint={personalHoverHint}
+                buildMenu={buildPersonalItemMenu}
+                onSlotClick={onInspectItem ? (item) => onInspectItem(item.id) : undefined}
+                onQuickToggleEquipped={(item) => onToggleEquipped(item.id)}
+                onQuickToggleAttuned={(item) => onToggleAttuned(item.id)}
+                onDragStartItem={(id) => setDraggingItemId(id)}
+                onDragEndItem={() => {
+                  setDraggingItemId(null);
+                  setDropTarget(null);
+                }}
+                onReorderItems={handleReorderPersonal}
+                testId="inv-grid-personal"
+              />
+            ) : filteredPersonal.length === 0 ? (
+              <div className="forge-muted text-md">{personalEmptyMsg}</div>
             ) : (
               filteredPersonal.map((item) => {
-                const buildItemMenu = (): ContextMenuItem[] => {
-                  const itemsList: ContextMenuItem[] = [
-                    { key: 'g-item', group: displayItemName(item) },
-                  ];
-                  if (onInspectItem) {
-                    itemsList.push({
-                      key: 'inspect',
-                      label: 'Inspect item',
-                      onSelect: () => onInspectItem(item.id),
-                    });
-                  }
-                  itemsList.push({
-                    key: 'equip',
-                    label: item.equipped ? 'Unequip' : 'Equip',
-                    onSelect: () => onToggleEquipped(item.id),
-                  });
-                  if (item.requiresAttunement) {
-                    itemsList.push({
-                      key: 'attune',
-                      label: item.attuned ? 'Unattune' : 'Attune',
-                      onSelect: () => onToggleAttuned(item.id),
-                    });
-                  }
-                  itemsList.push({
-                    key: 'qty',
-                    label: `Quantity (×${item.quantity ?? 1})`,
-                    pills: [
-                      { key: 'qty-m1', label: '−1', onSelect: () => onUpdateQuantity(item.id, -1) },
-                      { key: 'qty-p1', label: '+1', onSelect: () => onUpdateQuantity(item.id, 1) },
-                      { key: 'qty-p5', label: '+5', onSelect: () => onUpdateQuantity(item.id, 5) },
-                    ],
-                  });
-                  if (staleIds.has(item.id) && refreshApi) {
-                    itemsList.push({
-                      key: 'refresh',
-                      label: 'Update from compendium',
-                      onSelect: () => refreshApi.refresh([item.id]),
-                    });
-                  }
-                  if (onDepositToPartyStash) {
-                    itemsList.push({
-                      key: 'deposit',
-                      label: 'Send 1 to party stash',
-                      onSelect: () => onDepositToPartyStash(item.id),
-                    });
-                  }
-                  itemsList.push({
-                    key: 'copy',
-                    label: 'Copy name',
-                    onSelect: () => copyToClipboard(displayItemName(item)),
-                  });
-                  return itemsList;
-                };
+                const buildItemMenu = () => buildPersonalItemMenu(item);
                 return (
                 <div
                   key={item.id}
-                  className="forge-list-row"
+                  className={inspectRowClass('forge-list-row', Boolean(onInspectItem), inspectedItemId === item.id)}
+                  onClick={onInspectItem ? (e) => handleInspectRowClick(e, () => onInspectItem(item.id)) : undefined}
                   onContextMenu={(e) => contextMenu.openFromEvent(e, `${displayItemName(item)} actions`, buildItemMenu())}
                   onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${displayItemName(item)} actions`, buildItemMenu)}
                 >
@@ -428,22 +843,49 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             </form>
           )}
 
+          {filterBar}
+
           <div className="forge-stack inv-scroll-party">
-            {partyStash.length === 0 ? (
-              <div className="forge-muted text-md">
-                Party Shared Inventory is empty. Deposit items from your inventory or add shared loot above.
-              </div>
+            {viewMode === 'grid' ? (
+              <InventoryGrid
+                items={filteredPartyStash}
+                isPartyStash
+                inspectedItemId={inspectedItemId}
+                emptyMessage={partyEmptyMsg}
+                minSlots={8}
+                hoverHint={partyHoverHint}
+                buildMenu={buildPartyItemMenu}
+                onSlotClick={
+                  onClaimPartyStashItem
+                    ? (item) => onClaimPartyStashItem(item.id)
+                    : onInspectItem
+                      ? (item) => onInspectItem(item.id)
+                      : undefined
+                }
+                onReorderItems={handleReorderParty}
+                testId="inv-grid-party"
+              />
+            ) : filteredPartyStash.length === 0 ? (
+              <div className="forge-muted text-md">{partyEmptyMsg}</div>
             ) : (
-              partyStash.map((item) => (
-                <div key={item.id} className="forge-list-row">
-                  <div>
-                    <strong>{displayItemName(item)}</strong>{' '}
-                    <span className="badge tabular">×{item.quantity ?? 1}</span>
-                    {item.entries[0] && (
-                      <div className="forge-muted text-xs">
-                        {item.entries[0]}
-                      </div>
-                    )}
+              filteredPartyStash.map((item) => (
+                <div
+                  key={item.id}
+                  className="forge-list-row"
+                  onContextMenu={(e) => contextMenu.openFromEvent(e, `${displayItemName(item)} actions`, buildPartyItemMenu(item))}
+                  onKeyDown={(e) => handleContextMenuKey(e, contextMenu, `${displayItemName(item)} actions`, () => buildPartyItemMenu(item))}
+                >
+                  <div className="forge-row gap-2 wrap">
+                    <EntityImage src={item.imageUrl} icon={item.icon ?? defaultIconForEntity(item)} name={item.name} category={item.category} size="badge" />
+                    <div>
+                      <strong>{displayItemName(item)}</strong>{' '}
+                      <span className="badge tabular">×{item.quantity ?? 1}</span>
+                      {item.entries[0] && (
+                        <div className="forge-muted text-xs">
+                          {item.entries[0]}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   {onClaimPartyStashItem && (
                     <button

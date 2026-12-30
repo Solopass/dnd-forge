@@ -63,6 +63,7 @@ export interface ActionEconomyBoardProps {
   onClaimPartyStashItem?: (stashId: string) => void;
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
   onInspectItem?: (itemId: string) => void;
+  inspectedItemId?: string | null;
   onOpenCompendium?: (category: ItemCategory) => void;
   /** Editable Description panel and Companions panel (built once in app/panels.tsx); shown as tabs in the classic layout and as sections in the unified one. */
   descriptionNode?: ReactNode;
@@ -111,6 +112,7 @@ export function ActionEconomyBoard({
   onClaimPartyStashItem,
   onAddPartyStashItem,
   onInspectItem,
+  inspectedItemId,
   onOpenCompendium,
   onLog,
   descriptionNode,
@@ -165,6 +167,7 @@ export function ActionEconomyBoard({
       onTriggerActivity={onTriggerActivity}
       onRollInlineExpression={onRollInlineExpression}
       onInspectItem={onInspectItem}
+      inspectedItemId={inspectedItemId}
     />
   );
 
@@ -199,6 +202,7 @@ export function ActionEconomyBoard({
               onTogglePrepared={onTogglePrepared}
               onAdjustResource={onAdjustResource}
               onInspectItem={onInspectItem}
+              inspectedItemId={inspectedItemId}
               onOpenCompendium={onOpenCompendium}
             />
           </>
@@ -226,6 +230,7 @@ export function ActionEconomyBoard({
               onAddPartyStashItem={onAddPartyStashItem}
               onOpenGearDrawer={onOpenGearDrawer}
               onInspectItem={onInspectItem}
+              inspectedItemId={inspectedItemId}
               onOpenCompendium={onOpenCompendium}
             />
           </section>
@@ -238,6 +243,7 @@ export function ActionEconomyBoard({
             onRollCheck={onRollCheck}
             onRollInlineExpression={onRollInlineExpression}
             onInspectItem={onInspectItem}
+            inspectedItemId={inspectedItemId}
             onOpenBuilderDrawer={onOpenBuilderDrawer}
           />
         );

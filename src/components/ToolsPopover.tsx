@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { handleRovingKeys } from '../lib/roving-keys';
 
 const FOCUSABLE = 'button:not([disabled]), select:not([disabled]), input:not([disabled])';
+const VIEWPORT_PAD = 8;
 
 /**
  * A button that opens a small panel of controls (buttons, selects) under it: the "Map tools" menu of the
@@ -25,6 +26,34 @@ export function ToolsPopover({
   const panelRef = useRef<HTMLDivElement>(null);
   const [focusOnOpen, setFocusOnOpen] = useState<'first' | 'last' | null>(null);
   const panelId = useId();
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const alignPanel = () => {
+      const btn = buttonRef.current;
+      const panel = panelRef.current;
+      if (!btn || !panel) return;
+      const vw = window.innerWidth;
+      const btnRect = btn.getBoundingClientRect();
+      const panelWidth = panel.getBoundingClientRect().width || Math.min(340, vw * 0.86);
+
+      // Prefer right-aligned (panel grows left), but flip/clamp when it would clip off-screen.
+      if (btnRect.right - panelWidth >= VIEWPORT_PAD) {
+        panel.style.left = 'auto';
+        panel.style.right = '0px';
+      } else if (btnRect.left + panelWidth <= vw - VIEWPORT_PAD) {
+        panel.style.left = '0px';
+        panel.style.right = 'auto';
+      } else {
+        const clampedLeft = Math.max(VIEWPORT_PAD, Math.min(vw - panelWidth - VIEWPORT_PAD, btnRect.left));
+        panel.style.left = `${clampedLeft - btnRect.left}px`;
+        panel.style.right = 'auto';
+      }
+    };
+    alignPanel();
+    window.addEventListener('resize', alignPanel);
+    return () => window.removeEventListener('resize', alignPanel);
+  }, [open]);
 
   useEffect(() => {
     if (!open || !focusOnOpen) return;

@@ -61,6 +61,7 @@ export interface ActionEconomyBoardProps {
   onSimplifyCurrency?: () => void;
   onDepositToPartyStash?: (itemId: string) => void;
   onClaimPartyStashItem?: (stashId: string) => void;
+  onUpdatePartyStashQuantity?: (stashId: string, delta: number) => void;
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
   onInspectItem?: (itemId: string) => void;
   inspectedItemId?: string | null;
@@ -110,6 +111,7 @@ export function ActionEconomyBoard({
   onSimplifyCurrency,
   onDepositToPartyStash,
   onClaimPartyStashItem,
+  onUpdatePartyStashQuantity,
   onAddPartyStashItem,
   onInspectItem,
   inspectedItemId,
@@ -227,6 +229,7 @@ export function ActionEconomyBoard({
               onSimplifyCurrency={onSimplifyCurrency}
               onDepositToPartyStash={onDepositToPartyStash}
               onClaimPartyStashItem={onClaimPartyStashItem}
+              onUpdatePartyStashQuantity={onUpdatePartyStashQuantity}
               onAddPartyStashItem={onAddPartyStashItem}
               onOpenGearDrawer={onOpenGearDrawer}
               onInspectItem={onInspectItem}

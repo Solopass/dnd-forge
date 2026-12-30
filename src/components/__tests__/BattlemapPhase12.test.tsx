@@ -677,4 +677,33 @@ describe('Battlemap Phase 1 & 2 improvements', () => {
     fireEvent.pointerLeave(leftPin);
     expect(screen.queryByTestId('map-pin-tooltip')).toBeNull();
   });
+
+  it('wraps long MapPin notes across multiple lines in the hover tooltip', () => {
+    const longNote =
+      'Hidden pressure plate beneath the cracked flagstone triggers poison darts from both walls unless wedged open first';
+    render(
+      <svg>
+        <BattlemapVisionAndFog
+          cols={10}
+          rows={10}
+          gridFeet={5}
+          visibleCells={null}
+          dimCells={null}
+          fogSet={new Set()}
+          playerView={false}
+          mapLights={undefined}
+          selectBox={null}
+          activePings={[]}
+          pins={[{ id: 'pin-long', x: 4, y: 4, label: 'Hall Trap', note: longNote, dmOnly: true }]}
+        />
+      </svg>
+    );
+
+    fireEvent.pointerEnter(screen.getByRole('button', { name: 'Map pin: Hall Trap (DM only)' }));
+    const tip = screen.getByTestId('map-pin-tooltip');
+    const textEls = tip.querySelectorAll('text');
+    // 1 header line + 3 wrapped note lines
+    expect(textEls.length).toBe(4);
+    expect(tip.textContent).toContain('poison darts');
+  });
 });

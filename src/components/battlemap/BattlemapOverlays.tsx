@@ -441,10 +441,39 @@ export const BattlemapVisionAndFog: React.FC<{
     {hoveredPin && (() => {
       const cx = hoveredPin.x * CELL_PX + CELL_PX / 2;
       const cy = hoveredPin.y * CELL_PX + CELL_PX / 2;
-      const noteText = (hoveredPin.note ?? '').slice(0, 64);
-      const headerText = hoveredPin.dmOnly ? `${hoveredPin.label} (DM)` : hoveredPin.label;
-      const boxW = Math.min(220, Math.max(96, Math.max(headerText.length, noteText.length) * 5.8 + 16));
-      const boxH = 36;
+      const rawNote = (hoveredPin.note ?? '').trim();
+      const maxChars = 42;
+      const maxLines = 3;
+      const noteLines: string[] = [];
+      if (rawNote) {
+        const words = rawNote.split(/\s+/);
+        let cur = '';
+        let truncated = false;
+        for (const word of words) {
+          const candidate = cur ? `${cur} ${word}` : word;
+          if (candidate.length <= maxChars) {
+            cur = candidate;
+          } else {
+            if (cur) noteLines.push(cur);
+            if (noteLines.length >= maxLines) {
+              truncated = true;
+              cur = '';
+              break;
+            }
+            cur = word.length > maxChars ? word.slice(0, maxChars - 1) : word;
+          }
+        }
+        if (cur && noteLines.length < maxLines) noteLines.push(cur);
+        else if (cur) truncated = true;
+        if (truncated && noteLines.length > 0) {
+          const last = noteLines[noteLines.length - 1]!;
+          noteLines[noteLines.length - 1] = last.length >= maxChars ? `${last.slice(0, maxChars - 1)}…` : `${last}…`;
+        }
+      }
+      const headerText = (hoveredPin.dmOnly ? `${hoveredPin.label} (DM)` : hoveredPin.label).slice(0, 32);
+      const longestLine = Math.max(headerText.length, ...noteLines.map((l) => l.length), 0);
+      const boxW = Math.min(248, Math.max(96, longestLine * 5.6 + 16));
+      const boxH = 22 + Math.max(1, noteLines.length) * 11.5;
       const boxX = Math.max(4, Math.min(Math.max(4, mapW - boxW - 4), cx - boxW / 2));
       const boxY = cy - boxH - 18 >= 4 ? cy - boxH - 18 : Math.min(Math.max(4, mapH - boxH - 4), cy + 32);
       return (
@@ -466,16 +495,19 @@ export const BattlemapVisionAndFog: React.FC<{
             fontWeight={700}
             fill="var(--text-primary-dark)"
           >
-            {headerText.slice(0, 32)}
+            {headerText}
           </text>
-          <text
-            x={boxX + 8}
-            y={boxY + 27}
-            fontSize={8.5}
-            fill="var(--text-muted-dark)"
-          >
-            {noteText}
-          </text>
+          {noteLines.map((line, idx) => (
+            <text
+              key={idx}
+              x={boxX + 8}
+              y={boxY + 26 + idx * 11.5}
+              fontSize={8.5}
+              fill="var(--text-muted-dark)"
+            >
+              {line}
+            </text>
+          ))}
         </g>
       );
     })()}

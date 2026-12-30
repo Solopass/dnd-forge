@@ -37,6 +37,7 @@ interface InventoryHubProps {
   onSimplifyCurrency?: () => void;
   onDepositToPartyStash?: (id: string, amount?: number) => void;
   onClaimPartyStashItem?: (stashId: string, amount?: number) => void;
+  onUpdatePartyStashQuantity?: (stashId: string, delta: number) => void;
   onAddPartyStashItem?: (name: string, category: ItemCategory, quantity: number) => void;
   onInspectItem?: (itemId: string) => void;
   inspectedItemId?: string | null;
@@ -185,6 +186,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   onSimplifyCurrency,
   onDepositToPartyStash,
   onClaimPartyStashItem,
+  onUpdatePartyStashQuantity,
   onAddPartyStashItem,
   onOpenGearDrawer,
   onInspectItem,
@@ -1036,15 +1038,40 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                       )}
                     </div>
                   </div>
-                  {onClaimPartyStashItem && (
-                    <button
-                      type="button"
-                      className="btn btn-primary inv-claim-btn"
-                      onClick={() => onClaimPartyStashItem(item.id)}
-                    >
-                      Claim →
-                    </button>
-                  )}
+                  <div className="pill-row inv-item-controls">
+                    {onUpdatePartyStashQuantity && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn inv-qty-btn"
+                          aria-label={`Decrease ${item.name} quantity`}
+                          onClick={() => onUpdatePartyStashQuantity(item.id, -1)}
+                        >
+                          -
+                        </button>
+                        <span className="tabular text-sm">
+                          ×{item.quantity ?? 1}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn inv-qty-btn"
+                          aria-label={`Increase ${item.name} quantity`}
+                          onClick={() => onUpdatePartyStashQuantity(item.id, 1)}
+                        >
+                          +
+                        </button>
+                      </>
+                    )}
+                    {onClaimPartyStashItem && (
+                      <button
+                        type="button"
+                        className="btn btn-primary inv-claim-btn"
+                        onClick={() => onClaimPartyStashItem(item.id)}
+                      >
+                        Claim →
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))
             )}

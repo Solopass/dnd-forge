@@ -533,4 +533,40 @@ describe('RuneScape-style InventoryGrid & HoverCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Claim' }));
     expect(onClaim).toHaveBeenCalledWith('arr-s', 4);
   });
+
+  it('renders inline -/+ quantity buttons on Party Shared list rows without triggering inspect', () => {
+    const onInspect = vi.fn();
+    const onUpdateStashQty = vi.fn();
+    const campaign = {
+      partyLootGp: 50,
+      partyStash: [
+        mkItem({ id: 'st-tor', name: 'Torch', category: 'gear', quantity: 3, entries: [], activities: [] }),
+      ],
+    } as unknown as CampaignRecord;
+
+    render(
+      <ContextMenuProvider>
+        <InventoryHub
+          mode="party"
+          characterName="Pip"
+          items={[]}
+          attunementCount={0}
+          campaign={campaign}
+          defaultViewMode="list"
+          onToggleEquipped={vi.fn()}
+          onToggleAttuned={vi.fn()}
+          onUpdateQuantity={vi.fn()}
+          onUpdatePartyStashQuantity={onUpdateStashQty}
+          onInspectItem={onInspect}
+        />
+      </ContextMenuProvider>
+    );
+
+    fireEvent.click(screen.getByLabelText('Decrease Torch quantity'));
+    expect(onUpdateStashQty).toHaveBeenCalledWith('st-tor', -1);
+
+    fireEvent.click(screen.getByLabelText('Increase Torch quantity'));
+    expect(onUpdateStashQty).toHaveBeenCalledWith('st-tor', 1);
+    expect(onInspect).not.toHaveBeenCalled();
+  });
 });

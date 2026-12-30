@@ -231,6 +231,7 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onSimplifyCurrency: store.simplifyCurrency,
     onDepositToPartyStash: store.depositItemToPartyStash,
     onClaimPartyStashItem: store.claimPartyStashItem,
+    onUpdatePartyStashQuantity: store.updatePartyStashQuantity,
     onAddPartyStashItem: store.addPartyStashItem,
     onInspectItem: (itemId) => {
       setInspectedItemId(itemId);

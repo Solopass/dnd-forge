@@ -9,6 +9,7 @@ import {
   ContextMenuProvider,
   handleContextMenuKey,
   useContextMenu,
+  useRegisterContextMenuFallback,
 } from '../ContextMenuProvider';
 import { SettingsModal } from '../SettingsModal';
 
@@ -288,6 +289,51 @@ describe('ContextMenuProvider', () => {
 
     const menu = screen.getByRole('menu', { name: 'Row menu' });
     expect(dialog.contains(menu)).toBe(true);
+  });
+
+  it('suppresses native browser menu globally and opens registered fallback menu on unhandled areas', () => {
+    const onRestore = vi.fn();
+    function FallbackHarness() {
+      useRegisterContextMenuFallback('Passives bar settings', () => [
+        { key: 'ticker-on', label: 'Ticker', onSelect: onRestore },
+      ]);
+      return (
+        <div>
+          <div data-testid="empty-area">Empty background</div>
+          <input data-testid="text-box" aria-label="Text input" />
+        </div>
+      );
+    }
+
+    render(
+      <ContextMenuProvider>
+        <FallbackHarness />
+      </ContextMenuProvider>
+    );
+
+    const emptyEl = screen.getByTestId('empty-area');
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 60 });
+    act(() => {
+      emptyEl.dispatchEvent(ev);
+    });
+    expect(ev.defaultPrevented).toBe(true);
+    expect(screen.getByRole('menu', { name: 'Passives bar settings' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ticker' }));
+    expect(onRestore).toHaveBeenCalledTimes(1);
+
+    // Shift+Right-Click and text inputs still preserve native menu.
+    const shiftEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, shiftKey: true });
+    act(() => {
+      emptyEl.dispatchEvent(shiftEv);
+    });
+    expect(shiftEv.defaultPrevented).toBe(false);
+
+    const inputEv = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => {
+      screen.getByTestId('text-box').dispatchEvent(inputEv);
+    });
+    expect(inputEv.defaultPrevented).toBe(false);
   });
 });
 

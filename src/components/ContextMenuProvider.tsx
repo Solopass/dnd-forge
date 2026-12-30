@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -46,6 +47,15 @@ const NOOP_API: ContextMenuApi = {
 
 const ContextMenuContext = createContext<ContextMenuApi>(NOOP_API);
 
+interface FallbackMenuEntry {
+  label: string;
+  getItems: () => ContextMenuItem[];
+}
+
+const ContextMenuFallbackContext = createContext<
+  ((entry: FallbackMenuEntry | null) => void) | null
+>(null);
+
 function withSelectionCopy(items: ContextMenuItem[]): ContextMenuItem[] {
   const selected = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() ?? '' : '';
   if (!selected) return items;
@@ -65,6 +75,34 @@ const LONG_PRESS_MOVE_SLOP_PX = 8;
 
 export function ContextMenuProvider({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
+  const fallbackRef = useRef<FallbackMenuEntry | null>(null);
+  const setFallback = useCallback((entry: FallbackMenuEntry | null) => {
+    fallbackRef.current = entry;
+  }, []);
+
+  useEffect(() => {
+    const onGlobalContextMenu = (e: MouseEvent) => {
+      if (e.defaultPrevented) return;
+      if (shouldPreserveNativeContextMenu(e.target, e.shiftKey)) return;
+      e.preventDefault();
+      const fallback = fallbackRef.current;
+      const baseItems = fallback ? fallback.getItems() : [];
+      const items = withSelectionCopy(baseItems);
+      if (items.length === 0) return;
+      const label = fallback?.label ?? 'Quick actions';
+      const returnFocusTo =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setMenu({
+        x: e.clientX,
+        y: e.clientY,
+        label,
+        items,
+        returnFocusTo,
+      });
+    };
+    document.addEventListener('contextmenu', onGlobalContextMenu);
+    return () => document.removeEventListener('contextmenu', onGlobalContextMenu);
+  }, []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -200,10 +238,28 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
 
   return (
     <ContextMenuContext.Provider value={api}>
-      {children}
+      <ContextMenuFallbackContext.Provider value={setFallback}>
+        {children}
+      </ContextMenuFallbackContext.Provider>
       {menu && <ContextMenu menu={menu} onClose={close} />}
     </ContextMenuContext.Provider>
   );
+}
+
+/** Register a global fallback menu used when right-clicking unhandled areas of the app. */
+export function useRegisterContextMenuFallback(
+  label: string,
+  getItems: () => ContextMenuItem[],
+  enabled = true
+): void {
+  const setFallback = useContext(ContextMenuFallbackContext);
+  const getItemsRef = useRef(getItems);
+  getItemsRef.current = getItems;
+  useEffect(() => {
+    if (!setFallback || !enabled) return;
+    setFallback({ label, getItems: () => getItemsRef.current() });
+    return () => setFallback(null);
+  }, [setFallback, label, enabled]);
 }
 
 export function useContextMenu(): ContextMenuApi {

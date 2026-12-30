@@ -20,6 +20,8 @@ import {
 import { peerStatusText } from './liveTableText';
 import { RawCharacterState } from '../types/character';
 import { ModalDialog } from './ModalDialog';
+import { generateQrMatrix } from '../engine/qr-svg';
+import { QrCodeSvg } from './QrCodeSvg';
 
 type LiveTab = 'local' | 'webrtc' | 'share';
 export const LIVE_TAB_STORAGE_KEY = 'dnd-forge-live-table-tab';
@@ -166,6 +168,10 @@ export function LiveTableModal({
   };
   const [turnUrl, setTurnUrl] = useState(turn?.url ?? '');
   const [turnUser, setTurnUser] = useState(turn?.username ?? '');
+  useEffect(() => {
+    setTurnUrl(turn?.url ?? '');
+    setTurnUser(turn?.username ?? '');
+  }, [turn?.url, turn?.username]);
   const [turnSecret, setTurnSecret] = useState('');
   const [turnNote, setTurnNote] = useState('');
   const [relayUrl, setRelayUrl] = useState(readRelayUrl);
@@ -208,15 +214,35 @@ export function LiveTableModal({
   // a #join= / #reply= link opened this page: fill the matching box
   useEffect(() => {
     if (!incomingCode) return;
+    let cancelled = false;
     setTabState('webrtc');
     if (incomingCode.kind === 'invite') {
       setIncomingInvite(incomingCode.code);
       setJoinNote('Invite link received. Click Join to create your reply.');
     } else {
       setIncomingReply(incomingCode.code);
-      void linkReply(incomingCode.code);
+      const found = extractLiveCode(incomingCode.code);
+      if (found.kind === 'reply') {
+        void onCompleteWebRtcReply(found.code)
+          .then((res) => {
+            if (cancelled) return;
+            setIncomingReply('');
+            setHostNote(`Linked ${res.name}. They appear under Players in a moment.`);
+          })
+          .catch((err) => {
+            if (cancelled) return;
+            const msg = err instanceof Error ? err.message : String(err);
+            setHostNote(msg);
+            onLog(`Link failed: ${msg}`, 'warn');
+          });
+      } else {
+        void linkReply(incomingCode.code);
+      }
     }
     onIncomingCodeHandled?.();
+    return () => {
+      cancelled = true;
+    };
     // only when a new code arrives
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incomingCode]);
@@ -762,6 +788,25 @@ export function LiveTableModal({
                   Save Relay
                 </button>
               </div>
+              {relayRoom && generateQrMatrix(relayRoom) && (
+                <div className="forge-row wrap gap-3 qr-pairing-row" data-testid="relay-qr-pairing">
+                  <QrCodeSvg value={relayRoom} label={`QR code for room ${relayRoom}`} size={96} />
+                  <div className="forge-stack gap-1">
+                    <div className="forge-muted text-sm">
+                      Scan to copy room code <strong className="tabular">{relayRoom}</strong> on another device.
+                    </div>
+                    <div className="forge-row">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => void copyText('Room Code', relayRoom)}
+                      >
+                        Copy code
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className="forge-row wrap gap-2">
                 <button
                   type="button"

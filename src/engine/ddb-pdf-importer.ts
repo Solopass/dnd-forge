@@ -26,12 +26,16 @@ function pickBestMatch(
   pool: readonly CompendiumEntity[],
   exact: string,
   norm: string,
-  ruleset: Ruleset
+  ruleset: Ruleset,
+  strictRuleset = false
 ): CompendiumEntity | undefined {
+  const sameRuleset = pool.filter((e) => e.ruleset === ruleset || e.ruleset === 'homebrew');
+  const exactOrNormSame =
+    sameRuleset.find((e) => e.name.toLowerCase() === exact) ??
+    sameRuleset.find((e) => normalizeLookupName(e.name) === norm);
+  if (exactOrNormSame || strictRuleset) return exactOrNormSame;
   return (
-    pool.find((e) => e.ruleset === ruleset && e.name.toLowerCase() === exact) ??
     pool.find((e) => e.name.toLowerCase() === exact) ??
-    pool.find((e) => e.ruleset === ruleset && normalizeLookupName(e.name) === norm) ??
     pool.find((e) => normalizeLookupName(e.name) === norm)
   );
 }
@@ -39,12 +43,15 @@ function pickBestMatch(
 /**
  * Matches a PDF entity name against custom content ("mine"), built-in SRD packs + SRD entries,
  * and finally Free5e fallback entries. Exact name matches beat normalized matches within each tier.
+ * When `strictRuleset` is true, cross-ruleset matches are disallowed (used for class features/feats
+ * whose mechanics and text differ sharply between 2014 and 2024).
  */
 function findSrdEntityMatch(
   rawName: string,
   categories: ItemCategory[],
   ruleset: Ruleset,
-  extraPool: readonly CompendiumEntity[] = []
+  extraPool: readonly CompendiumEntity[] = [],
+  strictRuleset = false
 ): CompendiumEntity | undefined {
   const exact = rawName.trim().toLowerCase();
   const norm = normalizeLookupName(rawName);
@@ -63,10 +70,26 @@ function findSrdEntityMatch(
   const free5ePool = usableExtra.filter((e) => sourceTierOf(e) === 'free5e');
 
   return (
-    pickBestMatch(minePool, exact, norm, ruleset) ??
-    pickBestMatch(srdPool, exact, norm, ruleset) ??
-    pickBestMatch(free5ePool, exact, norm, ruleset)
+    pickBestMatch(minePool, exact, norm, ruleset, strictRuleset) ??
+    pickBestMatch(srdPool, exact, norm, ruleset, strictRuleset) ??
+    pickBestMatch(free5ePool, exact, norm, ruleset, strictRuleset)
   );
+}
+
+const SPELLCASTING_CLASS_RE = /\b(artificer|bard|cleric|druid|paladin|ranger|sorcerer|warlock|wizard)\s+spells\b/gi;
+
+function isWrongClassFeature(entity: CompendiumEntity, classes: readonly ClassLevel[]): boolean {
+  if (entity.category !== 'feature') return false;
+  if (!/\bspellcasting\b/i.test(entity.name)) return false;
+  if (classes.length === 0) return false;
+  const charClassSet = new Set(classes.map((c) => c.className.toLowerCase()));
+  const text = entity.entries.join(' ');
+  const mentioned = new Set<string>();
+  for (const m of text.matchAll(SPELLCASTING_CLASS_RE)) {
+    if (m[1]) mentioned.add(m[1].toLowerCase());
+  }
+  if (mentioned.size === 0) return false;
+  return ![...mentioned].some((cls) => charClassSet.has(cls));
 }
 
 export interface PdfImportSummary {
@@ -133,10 +156,11 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
   const classes: ClassLevel[] = [];
 
   for (const part of parts) {
-    const match = part.match(/^([A-Za-z\s]+?)\s+(\d+)$/);
-    if (!match || !match[1] || !match[2]) continue;
+    const match = part.match(/^([A-Za-z\s]+?)(?:\s*\(([^)]*)\))?\s+(\d+)$/);
+    if (!match || !match[1] || !match[3]) continue;
     const className = match[1].trim();
-    const level = Math.max(1, Number.parseInt(match[2], 10) || 1);
+    const subclass = match[2]?.trim();
+    const level = Math.max(1, Number.parseInt(match[3], 10) || 1);
     const lower = className.toLowerCase();
 
     const casterProgression: ClassLevel['casterProgression'] =
@@ -160,7 +184,14 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
         : 8;
 
     const spellcastingAbility = DDB_CASTING_ABILITY[lower];
-    classes.push({ className, level, hitDie, casterProgression, ...(spellcastingAbility ? { spellcastingAbility } : {}) });
+    classes.push({
+      className,
+      level,
+      hitDie,
+      casterProgression,
+      ...(subclass ? { subclass } : {}),
+      ...(spellcastingAbility ? { spellcastingAbility } : {}),
+    });
   }
 
   return classes.length > 0
@@ -420,7 +451,7 @@ export function buildCharacterFromDdbFields(
   const ideals = getField('Ideals');
   const bonds = getField('Bonds');
   const flaws = getField('Flaws');
-  const backstory = getField('Backstory');
+  const backstory = getField('Backstory').replace(/\u00a0/g, ' ');
   if (alignment || size || traits || ideals || bonds || flaws || backstory) {
     char.details = {
       ...(char.details ?? {}),
@@ -538,6 +569,16 @@ export function buildCharacterFromDdbFields(
           )
         : undefined;
 
+    const isUnarmedStrike = /^unarmed\s+strike$/i.test(wpnName.trim());
+    const parsedAtkNum = Number.parseInt(atkBonus.replace(/\s+/g, ''), 10);
+    const parsedDmgNum = Number.parseInt(parsedDmgFormula, 10);
+    const unarmedMatchesStr =
+      isUnarmedStrike &&
+      Number.isFinite(parsedAtkNum) &&
+      parsedAtkNum === abilityMods.str + profBonus &&
+      /^\d+$/.test(parsedDmgFormula) &&
+      parsedDmgNum === 1 + abilityMods.str;
+
     importedItems.push({
       id: `ddb-wpn-${i}-${Date.now().toString(36)}`,
       name: wpnName,
@@ -552,10 +593,18 @@ export function buildCharacterFromDdbFields(
           name: wpnName,
           type: 'attack',
           actionEconomy: 'action',
-          ...(inferredFallback ? { attackAbility: inferredFallback.attackAbility } : {}),
-          attackBonusFormula: inferredFallback?.attackBonusFormula || atkBonus || '@str + @prof',
-          damageFormula: inferredFallback?.damageFormula || parsedDmgFormula || '1d8',
-          damageType: parsedDmgType || 'slashing',
+          ...(unarmedMatchesStr
+            ? { attackAbility: 'str' as AbilityKey }
+            : inferredFallback
+              ? { attackAbility: inferredFallback.attackAbility }
+              : {}),
+          attackBonusFormula: unarmedMatchesStr
+            ? '@mod+@prof'
+            : inferredFallback?.attackBonusFormula || atkBonus || '@str + @prof',
+          damageFormula: unarmedMatchesStr
+            ? '1+@mod'
+            : inferredFallback?.damageFormula || parsedDmgFormula || '1d8',
+          damageType: parsedDmgType || (isUnarmedStrike ? 'bludgeoning' : 'slashing'),
           description: wpnNotes
             ? `${wpnNotes} (${atkBonus || 'attack'}, ${dmgRaw || 'damage'})`
             : `Imported from D&D Beyond PDF (${atkBonus || 'attack'}, ${dmgRaw || 'damage'}).`,
@@ -733,7 +782,8 @@ export function buildCharacterFromDdbFields(
   const headersGroupedBeforeSpells = !sawSpellBeforeHeader && headerLevels.size > 0;
   const sortedHeaderIndices = [...headerLevels.keys()].sort((a, b) => a - b);
   const resolveSpellLevelForIndex = (idxNum: number, fallbackLevel: number): number => {
-    let resolved = fallbackLevel;
+    const firstHeader = sortedHeaderIndices[0];
+    let resolved = firstHeader !== undefined ? (headerLevels.get(firstHeader) ?? fallbackLevel) : fallbackLevel;
     for (const hIdx of sortedHeaderIndices) {
       if (hIdx <= idxNum) resolved = headerLevels.get(hIdx) ?? resolved;
       else break;
@@ -768,7 +818,7 @@ export function buildCharacterFromDdbFields(
       const prepRaw = getField(`spellPrepared${idx}`);
       const hasPrepKey = hasFieldKey(`spellPrepared${idx}`);
       const isPrepared = hasPrepKey
-        ? ['o', 'yes', 'p', 'true', '•'].includes(prepRaw.toLowerCase())
+        ? ['o', 'on', 'yes', 'p', 'true', '•'].includes(prepRaw.toLowerCase())
         : true;
       addImportedSpell(trimmedVal, {
         source: getField(`spellSource${idx}`),
@@ -800,14 +850,32 @@ export function buildCharacterFromDdbFields(
     const parsedQty = Number.parseInt(qtyRaw.replace(/[^\d]/g, ''), 10);
     const quantity = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
     const parsedWeight = Number.parseFloat(weightRaw.replace(/[^\d.]/g, ''));
-    const weight = Number.isFinite(parsedWeight) && parsedWeight >= 0 ? parsedWeight : undefined;
+    // D&D Beyond PDF's Eq Weight column is total stack weight, while computeCarryLoad multiplies weight * quantity.
+    const weight =
+      Number.isFinite(parsedWeight) && parsedWeight >= 0
+        ? quantity > 1
+          ? Math.round((parsedWeight / quantity) * 1000) / 1000
+          : parsedWeight
+        : undefined;
 
     const existing = importedItems.find(
       (it) => it.name.toLowerCase() === eqName.toLowerCase() && it.category !== 'spell'
     );
     if (existing) {
-      if (qtyRaw) existing.quantity = quantity;
-      if (weight !== undefined) existing.weight = weight;
+      const fromEquipmentRow = existing.id.startsWith('ddb-eq-');
+      if (fromEquipmentRow) {
+        const prevQty = existing.quantity ?? 1;
+        const nextQty = prevQty + quantity;
+        if (existing.weight !== undefined && weight !== undefined) {
+          existing.weight = Math.round(((existing.weight * prevQty + weight * quantity) / nextQty) * 1000) / 1000;
+        } else if (weight !== undefined) {
+          existing.weight = weight;
+        }
+        existing.quantity = nextQty;
+      } else {
+        if (qtyRaw) existing.quantity = quantity;
+        if (weight !== undefined) existing.weight = weight;
+      }
       continue;
     }
 
@@ -902,6 +970,7 @@ export function buildCharacterFromDdbFields(
       const name = currentName.trim();
       if (!name) return;
       const bodyText = currentBody.join('\n').trim();
+      if (!bodyText && /^(?:hit points|proficiencies)$/i.test(name)) return;
 
       if (/archetype|subclass/i.test(name)) {
         const subMatch = bodyText.match(/^\|\s*(.+)$/m);
@@ -951,12 +1020,17 @@ export function buildCharacterFromDdbFields(
         if (restMatch?.[0]) entries.push(`Uses: ${restMatch[0]}`);
         if (bodyText) entries.push(bodyText);
 
-        const matchedFeature = findSrdEntityMatch(
+        const rawMatchedFeature = findSrdEntityMatch(
           name,
           ['feature', 'feat'],
           char.ruleset,
-          extraPool
+          extraPool,
+          true
         );
+        const matchedFeature =
+          rawMatchedFeature && !isWrongClassFeature(rawMatchedFeature, char.classes)
+            ? rawMatchedFeature
+            : undefined;
         if (matchedFeature) {
           const clone = structuredClone(matchedFeature);
           clone.id = `ddb-${clone.category}-${slug}`;

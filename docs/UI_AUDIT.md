@@ -76,7 +76,7 @@ Checked working: action filters (ALL/ATTACK/SAVE/HEAL/SUMMON/CONC), adding a spe
 
 - ~~`src/App.tsx` is 1,989 lines mixing 3 layouts × DM/Player × views.~~ Split 2026-11-25: App.tsx is 43 lines; see `src/components/app/`.
 - ~~748 inline `style={{…}}` objects across `App.tsx` and components.~~ Phase 4 (2026-11-25): down to 210. Static values moved to `src/styles/utilities.css` and `components.css`, type/spacing scale in `tokens.css`, hex/rgba literals replaced by tokens. What is left is computed (positions, widths from data, state colors) plus 2 `--label-N` custom properties. `src/styles/__tests__/inline-style-budget.test.ts` fails if the count grows.
-- Silent `catch { /* ignore */ }` blocks in 15 places; the ones around user actions (C5, `SettingsModal`, `ModularCanvas`) should report to the status console.
+- Silent `catch { /* ignore */ }` blocks: audited 2026-12-30 — write `catch` blocks in `SettingsModal.tsx` (lines 224, 237) and `ModularCanvas.tsx` (line 130) already report to the status console via `onLog?.(..., 'warn')`; only read-only `localStorage.getItem` fallbacks remain silent.
 
 ## Dev environment
 

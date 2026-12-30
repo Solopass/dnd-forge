@@ -23,6 +23,7 @@ import { notifyReactionSeatNotice } from './reaction-notify';
 import { checkSpellComponent } from '../../engine/spell-components';
 import type { LiveCombatActionKind } from '../../engine/live-types';
 import type { ActiveEffect } from '../../types/combat';
+import { getConcentrationOverwriteWarning, readTurnAssistantEnabled } from '../../engine/turn-assistant';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
 import type { useCombatActions } from './combat';
@@ -275,7 +276,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       slotLevelOverride?: number,
       asRitual = false,
       targetIds: string[] = [],
-      skipMaterialCheck = false
+      skipMaterialCheck = false,
+      skipConcentrationCheck = false
     ) => {
       // everyone chosen is too far away: say so before a slot or the action is spent
       const enc = core.encounterRef.current ?? encounter;
@@ -318,7 +320,26 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           appendLog(msg, 'warn');
           core.pushToast(msg, 'warn', undefined, {
             label: 'Cast anyway?',
-            onClick: () => triggerActivity(activity, slotLevelOverride, asRitual, targetIds, true),
+            onClick: () => triggerActivity(activity, slotLevelOverride, asRitual, targetIds, true, skipConcentrationCheck),
+          });
+          return;
+        }
+      }
+      // Ask "Cast anyway?" before spending any slot if this would break active concentration.
+      if (!skipConcentrationCheck && readTurnAssistantEnabled() && activity.concentration) {
+        const existingConc = enc.activeEffects.find(
+          (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
+        );
+        const warning = getConcentrationOverwriteWarning(
+          existingConc?.name,
+          activity.parentItemName || activity.name,
+          true
+        );
+        if (warning) {
+          appendLog(`${warning} Nothing was spent.`, 'warn');
+          core.pushToast(warning, 'warn', undefined, {
+            label: 'Cast anyway?',
+            onClick: () => triggerActivity(activity, slotLevelOverride, asRitual, targetIds, skipMaterialCheck, true),
           });
           return;
         }

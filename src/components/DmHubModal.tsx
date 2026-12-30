@@ -65,6 +65,8 @@ interface DmHubModalProps {
   onAddPartyLoot: (gp: number, items: string[]) => void;
   onDistributeGold: (totalGp: number) => Promise<void>;
   onBuyShopItem: (item: ShopItem, chargeGold: boolean) => boolean;
+  onUpsertShop?: (shop: import('../types/campaign').CampaignShop) => void;
+  onDeleteShop?: (shopId: string) => void;
   onSellInventoryItem?: (itemId: string, sellGp: number) => boolean;
   onUpdateBastion?: (updater: (prev: BastionState) => BastionState) => void;
   onAwardXp: (totalXp: number) => Promise<void>;
@@ -111,6 +113,8 @@ export function DmHubModal({
   onAddPartyLoot,
   onDistributeGold,
   onBuyShopItem,
+  onUpsertShop,
+  onDeleteShop,
   onSellInventoryItem,
   onUpdateBastion,
   onAwardXp,
@@ -273,6 +277,8 @@ export function DmHubModal({
           onAddPartyLoot={onAddPartyLoot}
           onAssignLootToCharacter={onAssignLootToCharacter}
           onBuyShopItem={onBuyShopItem}
+          onUpsertShop={onUpsertShop}
+          onDeleteShop={onDeleteShop}
           onSellInventoryItem={onSellInventoryItem}
         />
       )}
@@ -303,6 +309,8 @@ export function DmHubModal({
           onSetWorldMapImage={onSetWorldMapImage}
           onUpsertWorldMapPin={onUpsertWorldMapPin}
           onDeleteWorldMapPin={onDeleteWorldMapPin}
+          onAdvanceClock={onAdvanceClock}
+          onSetWeather={onSetWeather}
         />
       )}
 

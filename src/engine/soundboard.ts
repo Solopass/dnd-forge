@@ -25,11 +25,87 @@ export function setCustomInitiativeSoundUrl(url: string): void {
   }
 }
 
+export interface EventSfxSettings {
+  crit: boolean;
+  fumble: boolean;
+  spellCast: boolean;
+  zeroHp?: boolean;
+  initiative?: boolean;
+  loot?: boolean;
+}
+
+export const EVENT_SFX_STORAGE_KEY = 'sidereroll-event-sfx';
+export const DEFAULT_EVENT_SFX: EventSfxSettings = {
+  crit: false,
+  fumble: false,
+  spellCast: false,
+  zeroHp: false,
+  initiative: false,
+  loot: false,
+};
+
+export function readEventSfxSettings(): EventSfxSettings {
+  try {
+    const raw = localStorage.getItem(EVENT_SFX_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_EVENT_SFX };
+    const parsed = JSON.parse(raw) as Partial<EventSfxSettings>;
+    return {
+      crit: Boolean(parsed.crit),
+      fumble: Boolean(parsed.fumble),
+      spellCast: Boolean(parsed.spellCast),
+      zeroHp: Boolean(parsed.zeroHp),
+      initiative: Boolean(parsed.initiative),
+      loot: Boolean(parsed.loot),
+    };
+  } catch {
+    return { ...DEFAULT_EVENT_SFX };
+  }
+}
+
+export function saveEventSfxSettings(next: EventSfxSettings): void {
+  try {
+    localStorage.setItem(EVENT_SFX_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Picks an automatic SFX preset for a newly logged console line based on the user's
+ * event-trigger settings. Returns null when nothing should play.
+ */
+export function resolveSfxForLogLine(
+  line: { text: string; tone?: string; card?: { d20?: { kept: number[] } } },
+  settings: EventSfxSettings
+): SfxPresetId | null {
+  const natural = line.card?.d20?.kept[0];
+  if (settings.crit && (natural === 20 || line.tone === 'crit')) {
+    return 'fanfare';
+  }
+  if (settings.fumble && (natural === 1 || line.tone === 'fumble')) {
+    return 'thunder';
+  }
+  if (settings.zeroHp && /\b(drops? to 0|dropped to 0|defeated|is dead|slain)\b|\b(?<!no longer )unconscious\b/i.test(line.text)) {
+    return 'sword';
+  }
+  if (settings.initiative && /\binitiative\b/i.test(line.text)) {
+    return 'initiative';
+  }
+  if (settings.loot && /\b(\d+\s*(?:gp|sp|cp|ep|pp)|loot|treasure)\b/i.test(line.text)) {
+    return 'coins';
+  }
+  if (settings.spellCast && /\bcasts?\b|\bspell slot\b/i.test(line.text)) {
+    return 'fireball';
+  }
+  return null;
+}
+
 class TabletopSoundboard {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private activeNodes: AudioNode[] = [];
   private activeLoopId: AmbientPresetId | null = null;
+  private customAudio: HTMLAudioElement | null = null;
   private volume = 0.35;
 
   private ensureContext(): AudioContext | null {
@@ -87,8 +163,7 @@ class TabletopSoundboard {
     this.stopAmbient();
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) {
-      this.activeLoopId = preset;
-      return preset;
+      return null;
     }
 
     try {
@@ -145,12 +220,12 @@ class TabletopSoundboard {
         drone.start();
         this.activeNodes.push(drone, droneGain);
       }
+      this.activeLoopId = preset;
+      return preset;
     } catch {
-      // ignore headless/blocked Web Audio
+      this.stopAmbient();
+      return null;
     }
-
-    this.activeLoopId = preset;
-    return preset;
   }
 
   playSfx(sfx: SfxPresetId): void {
@@ -203,11 +278,17 @@ class TabletopSoundboard {
   }
 
   playInitiativeAlertSound(overrideUrl?: string): void {
+    if (this.volume <= 0) return;
     const url = (overrideUrl ?? getCustomInitiativeSoundUrl()).trim();
     if (url && typeof Audio !== 'undefined') {
       try {
+        if (this.customAudio) {
+          this.customAudio.pause();
+          this.customAudio.currentTime = 0;
+        }
         const audio = new Audio(url);
-        audio.volume = Math.max(0.1, Math.min(1, this.volume));
+        audio.volume = Math.max(0, Math.min(1, this.volume));
+        this.customAudio = audio;
         void audio.play().catch(() => {
           this.playSfx('initiative');
         });

@@ -139,9 +139,11 @@ export const BattlemapTerrainAndGrid: React.FC<{
       const fill =
         cell.kind === 'wall' || cell.kind === 'secret'
           ? 'color-mix(in srgb, var(--text-secondary-dark) 72%, transparent)'
-          : cell.kind === 'difficult'
-            ? 'color-mix(in srgb, var(--accent-amber-dark) 35%, transparent)'
-            : 'color-mix(in srgb, var(--accent-blue-dark) 35%, transparent)';
+          : cell.kind === 'hazard'
+            ? 'color-mix(in srgb, var(--accent-red-dark) 32%, transparent)'
+            : cell.kind === 'difficult'
+              ? 'color-mix(in srgb, var(--accent-amber-dark) 35%, transparent)'
+              : 'color-mix(in srgb, var(--accent-blue-dark) 35%, transparent)';
       return (
         <g key={`ter-${cell.x}-${cell.y}`} className="no-pointer">
           <rect
@@ -154,13 +156,27 @@ export const BattlemapTerrainAndGrid: React.FC<{
             stroke={
               cell.kind === 'wall' || cell.kind === 'secret'
                 ? 'var(--text-secondary-dark)'
-                : cell.kind === 'water'
-                  ? 'var(--accent-blue-dark)'
-                  : 'var(--accent-amber-dark)'
+                : cell.kind === 'hazard'
+                  ? 'var(--accent-red-dark)'
+                  : cell.kind === 'water'
+                    ? 'var(--accent-blue-dark)'
+                    : 'var(--accent-amber-dark)'
             }
             strokeWidth={cell.kind === 'wall' || cell.kind === 'secret' ? 1.5 : 1}
-            strokeDasharray={cell.kind === 'difficult' ? '4 2' : cell.kind === 'water' ? '2 2' : undefined}
+            strokeDasharray={cell.kind === 'difficult' || cell.kind === 'hazard' ? '4 2' : cell.kind === 'water' ? '2 2' : undefined}
           />
+          {cell.kind === 'hazard' && (
+            <text
+              x={cell.x * CELL_PX + CELL_PX / 2}
+              y={cell.y * CELL_PX + CELL_PX / 2 + 5}
+              textAnchor="middle"
+              fontSize={16}
+              fontWeight={700}
+              fill="var(--accent-red-dark)"
+            >
+              !
+            </text>
+          )}
           {elevationBadge}
         </g>
       );

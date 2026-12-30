@@ -20,6 +20,7 @@ import { SheetRefreshProvider } from './components/SheetRefreshContext';
 import { ContextMenuProvider } from './components/ContextMenuProvider';
 import { CustomizeBar, ModularCustomizeBar } from './components/app/CustomizeBar';
 import { DiceTrayOverlay } from './components/DiceTrayOverlay';
+import { TurnAssistantBanner } from './components/TurnAssistantBanner';
 
 export function App() {
   const store = useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER);
@@ -37,6 +38,14 @@ export function App() {
       <AppBanners store={store} ui={ui} />
 
       {panels.turnStripNode}
+
+      <TurnAssistantBanner
+        enabled={isPlayerRole && ui.turnAssistantEnabled}
+        character={store.rawChar}
+        onSelectAction={(label, slot) => {
+          store.appendLog?.(`${store.rawChar.name} used ${slot.toUpperCase()}: ${label}.`, 'info');
+        }}
+      />
 
       {ui.columns.editing && (
         <CustomizeBar

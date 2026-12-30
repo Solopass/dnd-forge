@@ -154,7 +154,7 @@ export interface MapLight {
 export interface TerrainCell {
   x: number;
   y: number;
-  kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret';
+  kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | 'hazard';
   doorOpen?: boolean;
   /** Locked door/secret passage marker (DM-facing state). */
   doorLocked?: boolean;
@@ -162,6 +162,10 @@ export interface TerrainCell {
   revealed?: boolean;
   /** Optional cell elevation in feet (e.g. +10 for ledge, -5 for pit). */
   elevationFeet?: number;
+  /** Optional metadata for painted hazard cells. */
+  hazardLabel?: string;
+  hazardSaveDc?: number;
+  hazardDamage?: string;
 }
 
 export interface TemplateHazard {

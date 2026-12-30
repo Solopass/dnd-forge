@@ -188,6 +188,8 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     addPartyLoot: campaign.addPartyLoot,
     distributeGoldToParty: campaign.distributeGoldToParty,
     buyShopItemForActiveCharacter: campaign.buyShopItemForActiveCharacter,
+    upsertCampaignShop: campaign.upsertCampaignShop,
+    deleteCampaignShop: campaign.deleteCampaignShop,
     sellInventoryItemForActiveCharacter: campaign.sellInventoryItemForActiveCharacter,
     updateCampaignBastion: campaign.updateCampaignBastion,
     awardPartyXp: campaign.awardPartyXp,

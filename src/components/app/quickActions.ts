@@ -1,0 +1,330 @@
+import { PASSIVES_STRIP_LABELS, PASSIVES_STRIP_MODES, setPassivesBar } from '../../engine/column-layout';
+import { readFavoriteRolls } from '../../engine/favorite-rolls';
+import type { DmHubTab } from '../DmHubModal';
+import type { AppSectionProps } from './types';
+
+export interface QuickAction {
+  id: string;
+  label: string;
+  group: string;
+  keywords?: string;
+  shortcut?: string;
+  onRun: () => void;
+}
+
+const DM_TABS: ReadonlyArray<readonly [DmHubTab | 'battlemap', string]> = [
+  ['party', 'Party & Sync'],
+  ['binder', 'Campaign Binder'],
+  ['clock', 'World Clock'],
+  ['loot', 'Loot & Shops'],
+  ['dmscreen', 'DM Screen'],
+  ['xp', 'Party XP & Milestones'],
+  ['improv', 'Improv'],
+  ['worldmap', 'World Map'],
+  ['soundboard', 'Soundboard'],
+  ['tools', 'Table Tools'],
+  ['battlemap', 'Tactical Battlemap'],
+];
+
+/**
+ * Builds keyboard-searchable quick actions for the Command Palette (`Ctrl+K` → `>`).
+ */
+export function buildQuickActions(
+  store: AppSectionProps['store'],
+  ui: AppSectionProps['ui'],
+): QuickAction[] {
+  const actions: QuickAction[] = [];
+
+  // Role & layout switching
+  actions.push(
+    {
+      id: 'role-toggle',
+      label: ui.isPlayerRole ? 'Switch to DM Studio' : 'Switch to Player View',
+      group: 'Workspace',
+      keywords: 'role dm player mode switch',
+      onRun: () => ui.setTableRolePersisted(ui.isPlayerRole ? 'dm' : 'player'),
+    },
+    {
+      id: 'open-battlemap',
+      label: 'Open Tactical Battlemap',
+      group: 'Workspace',
+      keywords: 'map vtt grid tokens battlemap',
+      onRun: () => {
+        if (!ui.isPlayerRole) ui.setDmSection('battlemap');
+        else if (ui.uiMode === 'unified') ui.setUnifiedView('vtt');
+        else ui.setBattlemapOpen(true);
+      },
+    },
+    {
+      id: 'open-settings',
+      label: 'Open Settings',
+      group: 'Workspace',
+      keywords: 'preferences options settings layout',
+      onRun: () => ui.openSettings(),
+    },
+    {
+      id: 'open-themes',
+      label: 'Open Theme Studio',
+      group: 'Workspace',
+      keywords: 'colors dark light theme appearance',
+      onRun: () => ui.setThemeStudioOpen(true),
+    },
+    {
+      id: 'open-presets',
+      label: 'Manage Layout Presets',
+      group: 'Workspace',
+      keywords: 'layout presets save share import',
+      onRun: () => ui.setLayoutPresetsOpen(true),
+    },
+    {
+      id: 'open-shortcuts',
+      label: 'Keyboard Shortcuts & Tips',
+      group: 'Workspace',
+      keywords: 'help keys hotkeys shortcuts',
+      onRun: () => ui.setShortcutsOpen(true),
+    },
+  );
+
+  // Player layout switcher
+  if (ui.isPlayerRole) {
+    actions.push(
+      {
+        id: 'layout-classic',
+        label: 'Layout: Beyond Classic',
+        group: 'Layout',
+        keywords: 'classic beyond layout',
+        onRun: () => {
+          ui.setModularEnabled(false);
+          ui.setUiMode('classic');
+        },
+      },
+      {
+        id: 'layout-unified',
+        label: 'Layout: Unified Command',
+        group: 'Layout',
+        keywords: 'unified command vtt layout',
+        onRun: () => {
+          ui.setModularEnabled(false);
+          ui.setUiMode('unified');
+        },
+      },
+      {
+        id: 'layout-modular',
+        label: 'Layout: Modular Grid',
+        group: 'Layout',
+        keywords: 'modular grid blocks widgets layout',
+        onRun: () => ui.setModularEnabled(true),
+      },
+    );
+
+    for (const mode of PASSIVES_STRIP_MODES) {
+      actions.push({
+        id: `passives-${mode}`,
+        label: `Passives bar: ${PASSIVES_STRIP_LABELS[mode]}`,
+        group: 'Layout',
+        keywords: `ticker bar compact off passives ${mode}`,
+        onRun: () => ui.columns.updateSaved((c) => setPassivesBar(c, mode)),
+      });
+    }
+  }
+
+  // Character & combat actions
+  actions.push(
+    {
+      id: 'roll-initiative',
+      label: 'Roll Initiative',
+      group: 'Combat',
+      keywords: 'init turn combat start roll',
+      onRun: () => store.rollCharacterInitiative(),
+    },
+    {
+      id: 'short-rest',
+      label: 'Short Rest',
+      group: 'Character',
+      keywords: 'rest heal hit dice recovery',
+      onRun: () => ui.setShortRestOpen(true),
+    },
+    {
+      id: 'long-rest',
+      label: 'Long Rest',
+      group: 'Character',
+      keywords: 'rest heal sleep spells slots reset',
+      onRun: () => store.takeRest('long_rest'),
+    },
+    {
+      id: 'open-roster',
+      label: ui.isPlayerRole ? 'Open Character Roster' : 'Open Party Manager',
+      group: 'Character',
+      keywords: 'party roster switch character import',
+      onRun: () => ui.setCharManagerOpen(true),
+    },
+  );
+
+  if (ui.isPlayerRole) {
+    actions.push({
+      id: 'level-up',
+      label: 'Level Up Character',
+      group: 'Character',
+      keywords: 'level up class subclass hp',
+      onRun: () => ui.setLevelUpOpen(true),
+    });
+  }
+
+  if (store.canUndo) {
+    actions.push({
+      id: 'undo',
+      label: store.undoLabel ? `Undo: ${store.undoLabel}` : 'Undo',
+      group: 'History',
+      shortcut: 'Ctrl+Z',
+      onRun: () => store.undo(),
+    });
+  }
+  if (store.canRedo) {
+    actions.push({
+      id: 'redo',
+      label: store.redoLabel ? `Redo: ${store.redoLabel}` : 'Redo',
+      group: 'History',
+      shortcut: 'Ctrl+Y',
+      onRun: () => store.redo(),
+    });
+  }
+
+  // DM Studio tab jumps & live table commands
+  if (!ui.isPlayerRole) {
+    for (const [key, label] of DM_TABS) {
+      actions.push({
+        id: `dm-tab-${key}`,
+        label: `DM Studio: ${label}`,
+        group: 'DM Studio',
+        keywords: `dm tab ${label.toLowerCase()}`,
+        onRun: () => ui.setDmSection(key),
+      });
+    }
+
+    for (const weather of ['Clear', 'Rain', 'Storm', 'Fog', 'Snow'] as const) {
+      actions.push({
+        id: `weather-${weather.toLowerCase()}`,
+        label: `Weather: ${weather}`,
+        group: 'Live Table',
+        keywords: `weather tv overlay ${weather.toLowerCase()}`,
+        onRun: () => store.setCampaignWeather(weather),
+      });
+    }
+
+    for (const [mins, label] of [
+      [10, '+10 min'],
+      [60, '+1 hour'],
+      [480, '+8 hours'],
+    ] as const) {
+      actions.push({
+        id: `clock-${mins}`,
+        label: `Clock: Advance ${label}`,
+        group: 'Live Table',
+        keywords: `clock time advance ${label}`,
+        onRun: () => store.advanceCampaignClock(mins),
+      });
+    }
+
+    actions.push(
+      {
+        id: 'map-fog-all',
+        label: 'Map: Fog All',
+        group: 'Battlemap',
+        keywords: 'fog cover map dark hide all',
+        onRun: () => store.fillAllFog(),
+      },
+      {
+        id: 'map-clear-fog',
+        label: 'Map: Clear Fog',
+        group: 'Battlemap',
+        keywords: 'fog clear reveal map all',
+        onRun: () => store.clearAllFog(),
+      },
+    );
+
+    for (const entry of store.campaign?.entries ?? []) {
+      actions.push({
+        id: `binder-${entry.id}`,
+        label: `Binder: ${entry.title}`,
+        group: 'Binder',
+        keywords: `binder ${entry.category} ${entry.tags.join(' ')} ${entry.summary}`.toLowerCase(),
+        onRun: () => ui.setDmSection('binder'),
+      });
+    }
+  }
+
+  // Favorite roll macros for active character
+  for (const fav of readFavoriteRolls(store.rawChar.id)) {
+    actions.push({
+      id: `fav-roll-${fav.id}`,
+      label: `Roll: ${fav.label} (${fav.expression})`,
+      group: 'Quick Rolls',
+      keywords: `roll macro favorite dice ${fav.label.toLowerCase()} ${fav.expression}`,
+      onRun: () => store.rollInlineExpression(fav.label, fav.expression),
+    });
+  }
+
+  // Character switching
+  for (const pc of store.characterList) {
+    if (pc.id === store.rawChar.id) continue;
+    actions.push({
+      id: `switch-pc-${pc.id}`,
+      label: `Switch character: ${pc.name}`,
+      group: 'Characters',
+      keywords: `switch character pc ${pc.name.toLowerCase()}`,
+      onRun: () => void store.switchCharacter(pc.id),
+    });
+  }
+
+  return actions;
+}
+
+export const RECENT_QUICK_ACTIONS_KEY = 'dnd-forge-recent-quick-actions';
+const MAX_RECENT_ACTIONS = 5;
+
+export function readRecentQuickActionIds(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_QUICK_ACTIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function recordRecentQuickAction(id: string): string[] {
+  const next = [id, ...readRecentQuickActionIds().filter((x) => x !== id)].slice(0, MAX_RECENT_ACTIONS);
+  try {
+    localStorage.setItem(RECENT_QUICK_ACTIONS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+/**
+ * Filters quick actions by query (stripping a leading `>` prefix).
+ * When the query is empty and `recentIds` are supplied, recent actions float to the top.
+ */
+export function filterQuickActions(
+  actions: readonly QuickAction[],
+  rawQuery: string,
+  recentIds: readonly string[] = [],
+): QuickAction[] {
+  const cleaned = rawQuery.trimStart().replace(/^>\s*/, '').trim().toLowerCase();
+  if (!cleaned) {
+    if (recentIds.length === 0) return [...actions];
+    const rank = new Map(recentIds.map((id, idx) => [id, idx]));
+    return [...actions].sort((a, b) => {
+      const ra = rank.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const rb = rank.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return ra - rb;
+    });
+  }
+  const terms = cleaned.split(/\s+/);
+  return actions.filter((action) => {
+    const haystack = `${action.label} ${action.group} ${action.keywords ?? ''}`.toLowerCase();
+    return terms.every((t) => haystack.includes(t));
+  });
+}

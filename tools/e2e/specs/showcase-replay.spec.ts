@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 import { check, closeSession, openApp, openSession, setRole, waitForStartup, type Session } from '../lib/app';
-import { cellPoint, closeMapTools, dragCells, dragToken, mapSvg, openBattlemap, openMapTools, tokenCell } from '../lib/battlemap';
+import { cellPoint, closeMapTools, dragCells, dragToken, mapSvg, openBattlemap, openMapTools, selectBrush, selectLightBrush, tokenCell } from '../lib/battlemap';
 import { setRandom, setupCombat } from '../lib/combat';
 import { closeDialogs } from '../lib/live';
 import { folderFiles, readFolderFile, useOpfsFolderPicker } from '../lib/opfs';
@@ -51,24 +51,20 @@ check('record showcase battlemap + combat session and export replay backup + rec
   await closeDialogs(page);
 
   // 1. Build a small dungeon slice: wall, toggleable door, window, secret door
-  await openMapTools(page);
-  await page.getByLabel('Fog and terrain brush').selectOption('wall');
+  await selectBrush(page, 'wall');
   await dragCells(page, [6, 1], [6, 6], 12);
 
-  await openMapTools(page);
-  await page.getByLabel('Fog and terrain brush').selectOption('door');
+  await selectBrush(page, 'door');
   await closeMapTools(page);
   const doorPt = await cellPoint(page, 6, 3);
   await page.mouse.click(doorPt.x, doorPt.y);
 
-  await openMapTools(page);
-  await page.getByLabel('Fog and terrain brush').selectOption('window');
+  await selectBrush(page, 'window');
   await closeMapTools(page);
   const winPt = await cellPoint(page, 6, 4);
   await page.mouse.click(winPt.x, winPt.y);
 
-  await openMapTools(page);
-  await page.getByLabel('Fog and terrain brush').selectOption('secret');
+  await selectBrush(page, 'secret');
   await closeMapTools(page);
   const secPt = await cellPoint(page, 6, 5);
   await page.mouse.click(secPt.x, secPt.y);
@@ -84,7 +80,7 @@ check('record showcase battlemap + combat session and export replay backup + rec
   const visionBtn = page.getByRole('button', { name: /^Vision (ON|OFF)$/ });
   if ((await visionBtn.innerText()).includes('OFF')) await visionBtn.click();
   await page.getByLabel('Ambient light').selectOption('dark');
-  await page.getByLabel('Map light brush').selectOption('torch');
+  await selectLightBrush(page, 'torch');
   await closeMapTools(page);
   const torchPt = await cellPoint(page, 10, 3);
   await page.mouse.click(torchPt.x, torchPt.y);

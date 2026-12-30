@@ -52,9 +52,14 @@ interface FallbackMenuEntry {
   getItems: () => ContextMenuItem[];
 }
 
-const ContextMenuFallbackContext = createContext<
-  ((entry: FallbackMenuEntry | null) => void) | null
->(null);
+type FallbackSetter = (
+  entry:
+    | FallbackMenuEntry
+    | null
+    | ((prev: FallbackMenuEntry | null) => FallbackMenuEntry | null)
+) => void;
+
+const ContextMenuFallbackContext = createContext<FallbackSetter | null>(null);
 
 function withSelectionCopy(items: ContextMenuItem[]): ContextMenuItem[] {
   const selected = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() ?? '' : '';
@@ -76,8 +81,8 @@ const LONG_PRESS_MOVE_SLOP_PX = 8;
 export function ContextMenuProvider({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const fallbackRef = useRef<FallbackMenuEntry | null>(null);
-  const setFallback = useCallback((entry: FallbackMenuEntry | null) => {
-    fallbackRef.current = entry;
+  const setFallback = useCallback<FallbackSetter>((next) => {
+    fallbackRef.current = typeof next === 'function' ? next(fallbackRef.current) : next;
   }, []);
 
   useEffect(() => {
@@ -257,8 +262,9 @@ export function useRegisterContextMenuFallback(
   getItemsRef.current = getItems;
   useEffect(() => {
     if (!setFallback || !enabled) return;
-    setFallback({ label, getItems: () => getItemsRef.current() });
-    return () => setFallback(null);
+    const entry: FallbackMenuEntry = { label, getItems: () => getItemsRef.current() };
+    setFallback(entry);
+    return () => setFallback((prev) => (prev === entry ? null : prev));
   }, [setFallback, label, enabled]);
 }
 

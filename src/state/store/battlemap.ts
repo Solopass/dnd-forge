@@ -36,7 +36,11 @@ export function useBattlemapActions(core: StoreCore) {
     scenes,
     setActivePings,
     pushToast,
+    campaign,
   } = core;
+  const campaignWeather = campaign.clock?.weather ?? '';
+  const weatherRef = useRef(campaignWeather);
+  weatherRef.current = campaignWeather;
   const pingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   useEffect(
     () => () => {
@@ -289,6 +293,21 @@ export function useBattlemapActions(core: StoreCore) {
           const hMsg = `Hazard (${h.label}): ${mover.name} entered zone — DC ${h.saveDc} ${h.saveAbility.toUpperCase()} save (${h.damageFormula}${h.damageType ? ` ${h.damageType}` : ''}${h.halfOnSave ? ', half on save' : ''}).`;
           appendLog(hMsg, 'warn');
           pushToast(hMsg, 'warn');
+        }
+      }
+      if (mover && (currentEnc.map?.terrainCells?.length ?? 0) > 0) {
+        const cellHazard = (currentEnc.map?.terrainCells ?? []).find(
+          (t) => t.kind === 'hazard' && t.x === x && t.y === y
+        );
+        if (cellHazard) {
+          const label = cellHazard.hazardLabel || 'Hazard';
+          const detail = [
+            cellHazard.hazardSaveDc ? `DC ${cellHazard.hazardSaveDc}` : '',
+            cellHazard.hazardDamage ? cellHazard.hazardDamage : '',
+          ].filter(Boolean).join(' · ');
+          const cMsg = `Hazard (${label}): ${mover.name} stepped onto a hazard cell${detail ? ` — ${detail}` : ''}.`;
+          appendLog(cMsg, 'warn');
+          pushToast(cMsg, 'warn');
         }
       }
       if (!isDragging && overSpeed && mover && !hitDifficultTerrain) {
@@ -560,7 +579,12 @@ export function useBattlemapActions(core: StoreCore) {
   }, [persistEncounter]);
 
   const setTerrainCell = useCallback(
-    (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | null) => {
+    (
+      x: number,
+      y: number,
+      kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | 'hazard' | null,
+      hazardMeta?: { label?: string; saveDc?: number; damage?: string }
+    ) => {
       persistEncounter((prev) => {
         const filtered = (prev.map?.terrainCells ?? []).filter((t) => !(t.x === x && t.y === y));
         const nextTerrain = kind
@@ -570,7 +594,16 @@ export function useBattlemapActions(core: StoreCore) {
                 ? { x, y, kind, doorOpen: false }
                 : kind === 'secret'
                   ? { x, y, kind, doorOpen: false, revealed: false }
-                  : { x, y, kind },
+                  : kind === 'hazard'
+                    ? {
+                        x,
+                        y,
+                        kind,
+                        hazardLabel: hazardMeta?.label?.trim() || 'Trap / Hazard',
+                        ...(hazardMeta?.saveDc ? { hazardSaveDc: hazardMeta.saveDc } : {}),
+                        ...(hazardMeta?.damage?.trim() ? { hazardDamage: hazardMeta.damage.trim() } : {}),
+                      }
+                    : { x, y, kind },
             ]
           : filtered;
         return {
@@ -591,18 +624,15 @@ export function useBattlemapActions(core: StoreCore) {
 
   const toggleMapDoor = useCallback(
     (x: number, y: number) => {
-      const currentEnc = encounterRef.current ?? encounter;
-      const currentTarget = (currentEnc.map?.terrainCells ?? []).find(
-        (t) => t.x === x && t.y === y && (t.kind === 'door' || t.kind === 'secret')
-      );
-      if (!currentTarget) return;
-      const nextOpen = !currentTarget.doorOpen;
+      let toggledTo: boolean | null = null;
       persistEncounter((prev) => {
         const currentCells = prev.map?.terrainCells ?? [];
         const target = currentCells.find(
           (t) => t.x === x && t.y === y && (t.kind === 'door' || t.kind === 'secret')
         );
         if (!target) return prev;
+        const nextOpen = !target.doorOpen;
+        toggledTo = nextOpen;
         const nextTerrain = currentCells.map((t) =>
           t.x === x && t.y === y && (t.kind === 'door' || t.kind === 'secret')
             ? {
@@ -634,18 +664,18 @@ export function useBattlemapActions(core: StoreCore) {
         return { ...prev, map: nextMap };
       });
       const session = liveSessionRef.current;
-      if (session && session.getState().role === 'host') {
+      if (toggledTo !== null && session && session.getState().role === 'host') {
         session.broadcast({
           type: 'door_toggle',
           senderId: session.senderId,
           senderName: rawChar.name,
           x,
           y,
-          doorOpen: nextOpen,
+          doorOpen: toggledTo,
         });
       }
     },
-    [persistEncounter, encounterRef, encounter, liveSessionRef, rawChar.name]
+    [persistEncounter, liveSessionRef, rawChar.name]
   );
 
   const setCombatantLight = useCallback(
@@ -751,6 +781,7 @@ export function useBattlemapActions(core: StoreCore) {
           encounter: encounterRef.current,
           sharedHandout: sharedHandoutRef.current,
           pings: activePingsRef.current.filter((p) => Date.now() - p.timestamp < 3200),
+          weather: weatherRef.current,
         });
       }
     };
@@ -766,8 +797,9 @@ export function useBattlemapActions(core: StoreCore) {
       encounter,
       sharedHandout: activeSharedHandout,
       pings: activePings.filter((p) => Date.now() - p.timestamp < 3200),
+      weather: campaignWeather,
     });
-  }, [encounter, activeSharedHandout, activePings]);
+  }, [encounter, activeSharedHandout, activePings, campaignWeather]);
 
   const saveCurrentMapAsScene = useCallback(
     async (name: string) => {

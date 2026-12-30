@@ -571,6 +571,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onAddPartyLoot: store.addPartyLoot,
     onDistributeGold: store.distributeGoldToParty,
     onBuyShopItem: store.buyShopItemForActiveCharacter,
+    onUpsertShop: store.upsertCampaignShop,
+    onDeleteShop: store.deleteCampaignShop,
     onSellInventoryItem: store.sellInventoryItemForActiveCharacter,
     onUpdateBastion: store.updateCampaignBastion,
     onAwardXp: store.awardPartyXp,

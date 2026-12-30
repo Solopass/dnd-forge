@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildSessionRecapMarkdown, extractSessionRecapStats } from '../session-recap';
+import {
+  autoLinkBinderEntities,
+  buildSessionRecapMarkdown,
+  buildTavernGazetteHtml,
+  extractSessionRecapStats,
+} from '../session-recap';
 import type { CombatLogEntry } from '../../types/combat';
 
 const sampleLog: CombatLogEntry[] = [
@@ -30,5 +35,30 @@ describe('session-recap', () => {
     expect(md).toContain('## Loot & Rewards');
     expect(md).toContain('## XP Awarded');
     expect(md).toContain('Cliffhanger at the bridge.');
+  });
+
+  it('builds a printable HTML tavern gazette and escapes untrusted text', () => {
+    const html = buildTavernGazetteHtml('<script>alert(1)</script> Watch', sampleLog, {
+      campaignName: 'Ashen Vale',
+      weather: 'Rain',
+      notes: 'Meet at the &Inn.',
+    });
+    expect(html).toContain('<!doctype html>');
+    expect(html).toContain('Ashen Vale');
+    expect(html).toContain('Weather: Rain');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; Watch');
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('Meet at the &amp;Inn.');
+    expect(html).toContain('Heroic Strikes (Crits)');
+    expect(html).toContain('<strong>18</strong> Biggest Hit');
+    expect(html).toContain('MVP Crits: <strong>Lyra</strong>');
+  });
+
+  it('auto-links known binder entities without touching headings or existing mentions', () => {
+    const md = '# Lyra and Harbor Tavern\n- Lyra met Captain Vane at Harbor Tavern.\n- Already @Lyra and @[Harbor Tavern].';
+    const linked = autoLinkBinderEntities(md, ['Lyra', 'Harbor Tavern', 'Captain Vane', 'Al']);
+    expect(linked).toBe(
+      '# Lyra and Harbor Tavern\n- @Lyra met @[Captain Vane] at @[Harbor Tavern].\n- Already @Lyra and @[Harbor Tavern].'
+    );
   });
 });

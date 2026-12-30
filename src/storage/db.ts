@@ -471,19 +471,47 @@ export async function deleteReplaySession(sessionId: string): Promise<{ frames: 
 
 export async function exportFullBundle(options: { includeReplays?: boolean } = {}): Promise<BackupBundle> {
   const includeReplays = options.includeReplays !== false;
-  const [characters, compendiumRecords, encounters, campaigns, scenes, dupDecisions, contentFixes, packs, gameLog, replayFrames, replayAssets] = await Promise.all([
-    db.characters.toArray(),
-    db.compendium.toArray(),
-    db.encounters.toArray(),
-    db.campaigns.toArray(),
-    db.scenes.toArray(),
-    db.dupDecisions.toArray(),
-    db.contentFixes.toArray(),
-    db.packs.toArray(),
-    db.gameLog.orderBy('seq').toArray(),
-    includeReplays ? db.replayFrames.orderBy('seq').toArray() : Promise.resolve(undefined),
-    includeReplays ? db.replayAssets.toArray() : Promise.resolve(undefined),
-  ]);
+  const tables = includeReplays
+    ? [
+        db.characters,
+        db.compendium,
+        db.encounters,
+        db.campaigns,
+        db.scenes,
+        db.dupDecisions,
+        db.contentFixes,
+        db.packs,
+        db.gameLog,
+        db.replayFrames,
+        db.replayAssets,
+      ]
+    : [
+        db.characters,
+        db.compendium,
+        db.encounters,
+        db.campaigns,
+        db.scenes,
+        db.dupDecisions,
+        db.contentFixes,
+        db.packs,
+        db.gameLog,
+      ];
+  const [characters, compendiumRecords, encounters, campaigns, scenes, dupDecisions, contentFixes, packs, gameLog, replayFrames, replayAssets] =
+    await db.transaction('r', tables, async () =>
+      Promise.all([
+        db.characters.toArray(),
+        db.compendium.toArray(),
+        db.encounters.toArray(),
+        db.campaigns.toArray(),
+        db.scenes.toArray(),
+        db.dupDecisions.toArray(),
+        db.contentFixes.toArray(),
+        db.packs.toArray(),
+        db.gameLog.orderBy('seq').toArray(),
+        includeReplays ? db.replayFrames.orderBy('seq').toArray() : Promise.resolve(undefined),
+        includeReplays ? db.replayAssets.toArray() : Promise.resolve(undefined),
+      ])
+    );
 
   const compendium: CompendiumEntity[] = compendiumRecords.map(({ searchTokens: _omit, ...rest }) => rest);
 
@@ -639,8 +667,13 @@ export async function importBackupBundle(
   pushSkippedWarning(candidate.replayFrames, validReplayFrames.length, 'replay frame');
   pushSkippedWarning(candidate.replayAssets, validReplayAssets.length, 'replay asset');
 
-  if (mode === 'replace' && Array.isArray(candidate.characters) && candidate.characters.length > 0 && validCharacters.length === 0) {
-    throw new Error('Invalid backup bundle: no valid characters found; refusing to replace existing data.');
+  if (mode === 'replace') {
+    if (!Array.isArray(candidate.characters)) {
+      throw new Error('Invalid backup bundle: missing characters array; refusing to replace existing data.');
+    }
+    if (candidate.characters.length > 0 && validCharacters.length === 0) {
+      throw new Error('Invalid backup bundle: no valid characters found; refusing to replace existing data.');
+    }
   }
 
   await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog, db.replayFrames, db.replayAssets], async () => {

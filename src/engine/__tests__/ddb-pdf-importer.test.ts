@@ -423,4 +423,137 @@ describe('ddb-pdf-importer diagnostics', () => {
     expect(cloak?.attuned).toBe(true);
     expect(Array.isArray(summary.character.resources)).toBe(true);
   });
+
+  it('does not hijack 2014 Ranger features with 2024 or wrong-class compendium entries', () => {
+    const bard2024Spellcasting = {
+      id: 'srd24-feat-bard-spellcasting',
+      name: 'Spellcasting',
+      source: 'SRD 5.2',
+      ruleset: '2024' as const,
+      category: 'feature' as const,
+      activities: [],
+      entries: ['You have learned to cast spells through your bardic arts. Charisma is your spellcasting ability for your Bard spells.'],
+    };
+    const bard2014Spellcasting = {
+      id: 'srd14-feat-bard-spellcasting',
+      name: 'Spellcasting',
+      source: 'SRD 5.1',
+      ruleset: '2014' as const,
+      category: 'feature' as const,
+      activities: [],
+      entries: ['Charisma is your spellcasting ability for your Bard spells.'],
+    };
+    const ranger2024FavoredEnemy = {
+      id: 'srd24-feat-favored-enemy',
+      name: 'Favored Enemy',
+      source: 'SRD 5.2',
+      ruleset: '2024' as const,
+      category: 'feature' as const,
+      activities: [],
+      entries: ["You always have the Hunter's Mark spell prepared."],
+    };
+
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian the Wise',
+        ClassLevel: 'Ranger 4',
+        WIS: '14',
+        FeaturesTraits1: [
+          '=== RANGER FEATURES ===',
+          '* Favored Enemy • PHB 91',
+          'You have advantage on Survival checks to track your favored enemies.',
+          '* Spellcasting • PHB 91',
+          'You can cast known ranger spells using WIS as your spellcasting modifier (Spell DC 12, Spell Attack +4).',
+        ].join('\n'),
+      },
+      'Fallback',
+      '2014',
+      [bard2024Spellcasting, bard2014Spellcasting, ranger2024FavoredEnemy]
+    );
+
+    const favored = summary.character.items.find((i) => i.name === 'Favored Enemy');
+    expect(favored?.ruleset).toBe('2014');
+    expect(favored?.entries.join(' ')).toContain('advantage on Survival checks');
+    expect(favored?.entries.join(' ')).not.toContain("Hunter's Mark");
+
+    const spellcasting = summary.character.items.find((i) => i.name === 'Spellcasting');
+    expect(spellcasting?.ruleset).toBe('2014');
+    expect(spellcasting?.entries.join(' ')).toContain('ranger spells using WIS');
+    expect(spellcasting?.entries.join(' ')).not.toContain('Bard spells');
+  });
+
+  it('converts standard Unarmed Strike to dynamic STR formulas, skips empty boilerplate stubs, and cleans NBSP backstory', () => {
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian the Wise',
+        ClassLevel: 'Ranger 4',
+        STR: '16',
+        'Wpn Name': 'Unarmed Strike',
+        'Wpn1 AtkBonus': '+5',
+        'Wpn1 Damage': '4 Bludgeoning',
+        FeaturesTraits1: [
+          '=== RANGER FEATURES ===',
+          '* Hit Points • PHB 90',
+          '* Proficiencies • PHB 90',
+          '* Darkvision • BR 41',
+          'You can see in darkness up to 60 ft.',
+        ].join('\n'),
+        Backstory: 'Hello\u00a0world\u00a0from\u00a0Durant.',
+      },
+      'Fallback',
+      '2014'
+    );
+
+    const unarmed = summary.character.items.find((i) => i.name === 'Unarmed Strike');
+    expect(unarmed?.activities[0]?.attackAbility).toBe('str');
+    expect(unarmed?.activities[0]?.attackBonusFormula).toBe('@mod+@prof');
+    expect(unarmed?.activities[0]?.damageFormula).toBe('1+@mod');
+    expect(unarmed?.activities[0]?.damageType).toBe('bludgeoning');
+
+    expect(summary.character.items.some((i) => i.name === 'Hit Points')).toBe(false);
+    expect(summary.character.items.some((i) => i.name === 'Proficiencies')).toBe(false);
+    expect(summary.character.items.some((i) => i.name === 'Darkvision')).toBe(true);
+
+    expect(summary.character.details?.backstory).toBe('Hello world from Durant.');
+  });
+
+  it('converts DDB PDF total stack weights to per-unit weights for encumbrance math', () => {
+    const summary = buildCharacterFromDdbFields(
+      {
+        CharacterName: 'Xillian the Wise',
+        ClassLevel: 'Ranger 4',
+        STR: '16',
+        'Eq Name0': 'Rations (1 day)',
+        'Eq Qty0': '10',
+        'Eq Weight0': '20 lb.',
+        'Eq Name1': 'Piton',
+        'Eq Qty1': '10',
+        'Eq Weight1': '2.5 lb.',
+        'Eq Name2': 'Arrows',
+        'Eq Qty2': '20',
+        'Eq Weight2': '1 lb.',
+        'Eq Name3': 'Backpack',
+        'Eq Qty3': '1',
+        'Eq Weight3': '5 lb.',
+      },
+      'Fallback',
+      '2014'
+    );
+
+    const rations = summary.character.items.find((i) => i.name === 'Rations (1 day)');
+    expect(rations?.quantity).toBe(10);
+    expect(rations?.weight).toBe(2);
+
+    const piton = summary.character.items.find((i) => i.name === 'Piton');
+    expect(piton?.quantity).toBe(10);
+    expect(piton?.weight).toBe(0.25);
+
+    const arrows = summary.character.items.find((i) => i.name === 'Arrows');
+    expect(arrows?.quantity).toBe(20);
+    expect(arrows?.weight).toBe(0.05);
+
+    const backpack = summary.character.items.find((i) => i.name === 'Backpack');
+    expect(backpack?.quantity).toBe(1);
+    expect(backpack?.weight).toBe(5);
+  });
 });

@@ -17,10 +17,24 @@ const EMPTY_ENCOUNTER: CombatEncounterState = {
   log: [],
 };
 
+export type WeatherEffectKind = 'rain' | 'storm' | 'fog' | 'snow' | null;
+
+/** Maps World Clock weather labels to a subtle CSS overlay kind for the Player Display TV view. */
+export function weatherEffectKind(weather: string | undefined): WeatherEffectKind {
+  const clean = (weather ?? '').trim().toLowerCase();
+  if (!clean || clean.includes('clear') || clean.includes('overcast')) return null;
+  if (clean.includes('thunder') || clean.includes('storm')) return 'storm';
+  if (clean.includes('blizzard') || clean.includes('snow') || clean.includes('sleet')) return 'snow';
+  if (clean.includes('fog') || clean.includes('mist')) return 'fog';
+  if (clean.includes('rain') || clean.includes('drizzle') || clean.includes('shower')) return 'rain';
+  return null;
+}
+
 export function PlayerDisplayApp() {
   const [encounter, setEncounter] = useState<CombatEncounterState>(EMPTY_ENCOUNTER);
   const [sharedHandout, setSharedHandout] = useState<SharedHandoutPayload | null>(null);
   const [pings, setPings] = useState<MapPingEvent[]>([]);
+  const [weather, setWeather] = useState<string>('');
   const [synced, setSynced] = useState(false);
 
   useEffect(() => {
@@ -31,6 +45,7 @@ export function PlayerDisplayApp() {
         if (evt.data.encounter) setEncounter(evt.data.encounter as CombatEncounterState);
         setSharedHandout((evt.data.sharedHandout as SharedHandoutPayload | null) ?? null);
         setPings(Array.isArray(evt.data.pings) ? (evt.data.pings as MapPingEvent[]) : []);
+        if (typeof evt.data.weather === 'string') setWeather(evt.data.weather);
         setSynced(true);
       }
     };
@@ -40,6 +55,7 @@ export function PlayerDisplayApp() {
 
   const visibleCombatants = encounter.combatants.filter((c) => !c.hidden || c.kind === 'pc');
   const activeId = encounter.combatants[encounter.activeTurnIndex]?.id;
+  const weatherKind = weatherEffectKind(weather);
 
   return (
     <main className="player-display-shell">
@@ -47,6 +63,7 @@ export function PlayerDisplayApp() {
         <div className="forge-row">
           <strong>{encounter.name}</strong>
           <span className="badge tabular">Round {encounter.round}</span>
+          {weatherKind && <span className="badge" data-testid="player-display-weather-badge">{weather}</span>}
           <span className="badge">{synced ? 'Live Synced' : 'Awaiting DM Tab'}</span>
         </div>
         <span className="muted-label">Sidereroll • Player Display (No DM Spoilers)</span>
@@ -76,6 +93,13 @@ export function PlayerDisplayApp() {
               onUpdateMapSettings={() => {}}
             />
           </Suspense>
+          {weatherKind && (
+            <div
+              className={`player-display-weather player-display-weather--${weatherKind}`}
+              data-weather={weatherKind}
+              aria-hidden="true"
+            />
+          )}
         </section>
 
         <aside className="panel forge-stack player-display-sidebar">

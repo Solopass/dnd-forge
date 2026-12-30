@@ -92,7 +92,7 @@ export function WorldMapTab({
           const xPct = Math.max(2, Math.min(98, ((e.clientX - rect.left) / rect.width) * 100));
           const yPct = Math.max(2, Math.min(98, ((e.clientY - rect.top) / rect.height) * 100));
           const newPin: WorldMapPin = {
-            id: `pin-${Date.now().toString(36)}`,
+            id: `pin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
             xPct: Number(xPct.toFixed(1)),
             yPct: Number(yPct.toFixed(1)),
             label: pinLabel.trim() || `Pin ${(campaign.worldMapPins?.length ?? 0) + 1}`,

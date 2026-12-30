@@ -51,7 +51,7 @@ export function simulateEncounterDifficulty(
   const rawTrials = Number.isFinite(opts?.trials) ? (opts!.trials as number) : 80;
   const rawMaxRounds = Number.isFinite(opts?.maxRounds) ? (opts!.maxRounds as number) : 20;
   const trials = Math.max(10, Math.min(500, Math.round(rawTrials)));
-  const maxRounds = Math.max(1, Math.round(rawMaxRounds));
+  const maxRounds = Math.max(1, Math.min(100, Math.round(rawMaxRounds)));
   const rand = mulberry32(opts?.seed ?? 1337);
 
   if (party.length === 0 || enemies.length === 0) {
@@ -96,7 +96,7 @@ export function simulateEncounterDifficulty(
         avgDamage: Math.max(1, Number.isFinite(u.avgDamage) ? u.avgDamage : 1),
         init: rollD20() + (Number.isFinite(u.initiativeBonus) ? (u.initiativeBonus as number) : 0),
       })),
-    ].sort((a, b) => b.init - a.init);
+    ].sort((a, b) => b.init - a.init || rand() - 0.5);
 
     let rounds = 0;
     while (rounds < maxRounds) {

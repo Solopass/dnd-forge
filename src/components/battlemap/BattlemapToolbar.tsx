@@ -77,6 +77,12 @@ interface BattlemapToolbarProps {
   onUpdateMapSettings: (patch: { dynamicVision?: boolean; autoRevealFog?: boolean; ambientLight?: AmbientLight }) => void;
   onToggleMapLight?: (x: number, y: number, brightFeet: number, dimFeet: number) => void;
   onClearMapLights?: () => void;
+  hazardLabel?: string;
+  setHazardLabel?: (v: string) => void;
+  hazardSaveDc?: string;
+  setHazardSaveDc?: (v: string) => void;
+  hazardDamage?: string;
+  setHazardDamage?: (v: string) => void;
 }
 
 export function BattlemapToolbar({
@@ -130,6 +136,12 @@ export function BattlemapToolbar({
   onUpdateMapSettings,
   onToggleMapLight,
   onClearMapLights,
+  hazardLabel = 'Trap / Hazard',
+  setHazardLabel,
+  hazardSaveDc = '',
+  setHazardSaveDc,
+  hazardDamage = '',
+  setHazardDamage,
 }: BattlemapToolbarProps) {
   return (
     <div className="forge-row-between wrap gap-2 battlemap__toolbar">
@@ -339,6 +351,34 @@ export function BattlemapToolbar({
                   </button>
                 ))}
               </div>
+              {mode === 'hazard' && setHazardLabel && setHazardSaveDc && setHazardDamage && (
+                <div className="tools-popover__row" data-testid="hazard-brush-config">
+                  <input
+                    type="text"
+                    className="forge-input battlemap__input"
+                    aria-label="Hazard label"
+                    placeholder="Label (e.g. Pit Trap)"
+                    value={hazardLabel}
+                    onChange={(e) => setHazardLabel(e.target.value)}
+                  />
+                  <input
+                    type="number"
+                    className="forge-input battlemap__input"
+                    aria-label="Hazard save DC"
+                    placeholder="DC"
+                    value={hazardSaveDc}
+                    onChange={(e) => setHazardSaveDc(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="forge-input battlemap__input"
+                    aria-label="Hazard damage"
+                    placeholder="2d6 fire"
+                    value={hazardDamage}
+                    onChange={(e) => setHazardDamage(e.target.value)}
+                  />
+                </div>
+              )}
               <div className="tools-popover__row">
                 <button type="button" className="btn" onClick={onFillAllFog}>Fog All</button>
                 {fogCells.length > 0 && (

@@ -632,7 +632,8 @@ export function useCombatTargeting(
         appendLog('Select one or more targets first.', 'warn');
         return;
       }
-      const chosen = encounter.combatants.filter((c) => targetIds.includes(c.id));
+      const curEnc = core.encounterRef.current ?? encounter;
+      const chosen = curEnc.combatants.filter((c) => targetIds.includes(c.id));
       if (chosen.length === 0) return;
 
       if (liveStatus.role === 'player') {
@@ -651,7 +652,7 @@ export function useCombatTargeting(
         return;
       }
 
-      const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
+      const attackerNode = curEnc.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, chosen);
       const affects = affectsOf(activity);
       const targets = chosen.filter((t) => {
@@ -669,7 +670,7 @@ export function useCombatTargeting(
         (t) => (ability ? sheetOf(t)?.abilities[ability].save.final : undefined),
         defensesOf,
         conditionsOf,
-        (t) => isTokenInWater(t, encounter.map?.terrainCells)
+        (t) => isTokenInWater(t, curEnc.map?.terrainCells)
       );
       const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, targets.find((t) => t.id === o.targetId))]));
       const hpUpdates = new Map(
@@ -799,7 +800,8 @@ export function useCombatTargeting(
   const targetAutoCombatants = useCallback(
     (attackerName: string, targetIds: string[], activity: Activity) => {
       // in the order chosen: that is the order the darts are dealt in
-      const chosen = targetIds.flatMap((id) => encounter.combatants.find((c) => c.id === id) ?? []);
+      const curEnc = core.encounterRef.current ?? encounter;
+      const chosen = targetIds.flatMap((id) => curEnc.combatants.find((c) => c.id === id) ?? []);
       if (chosen.length === 0) return;
 
       if (liveStatus.role === 'player') {
@@ -808,11 +810,11 @@ export function useCombatTargeting(
         return;
       }
 
-      const attackerNode = encounter.combatants.find((c) => c.name === attackerName);
+      const attackerNode = curEnc.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, chosen);
       // the darts go to those within range (an activity that names no range is not checked)
       const targets = chosen.filter((t) => {
-        const far = activity.attackRange ? outOfRange(attackerNode, t, activity, encounter.map?.gridFeet ?? 5) : undefined;
+        const far = activity.attackRange ? outOfRange(attackerNode, t, activity, curEnc.map?.gridFeet ?? 5) : undefined;
         if (far) appendLog(`${attackerName} → ${t.name} (${activity.name}): ${far}.`, 'warn', { visibility: vis });
         return !far;
       });
@@ -823,7 +825,7 @@ export function useCombatTargeting(
         targets,
         undefined,
         defensesOf,
-        (t) => isTokenInWater(t, encounter.map?.terrainCells)
+        (t) => isTokenInWater(t, curEnc.map?.terrainCells)
       ).map((o) => {
         const node = targets.find((t) => t.id === o.targetId);
         return stopped.has(o.targetId) && node

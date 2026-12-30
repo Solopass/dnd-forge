@@ -400,7 +400,10 @@ export class LiveTableSession {
         this.onMessageCb({ ...msg, senderId: seat.seatId });
         return;
       }
-      if (RELAY_TYPES.has(msg.type)) this.relayFrom(linkId, msg);
+      if (RELAY_TYPES.has(msg.type)) {
+        if (!seat) return;
+        this.relayFrom(linkId, { ...msg, senderId: seat.seatId });
+      }
       if (seat) {
         seat.lastSeen = Date.now();
         if (msg.type === 'claim_token') {
@@ -696,7 +699,7 @@ export class LiveTableSession {
       void entry.link
         .restartIce()
         .then((offer) => {
-          if (!offer) return;
+          if (!offer || this.links.get(entry.id) !== entry) return;
           this.sendOn(entry.id, { type: 'rtc_restart', senderId: this.senderId, kind: 'offer', sdp: offer.sdp });
         })
         .catch(() => {
@@ -713,7 +716,9 @@ export class LiveTableSession {
     try {
       if (msg.kind === 'offer' && this.role === 'player') {
         const answer = await entry.link.applyRestart({ type: 'offer', sdp: msg.sdp });
-        if (answer) this.sendOn(linkId, { type: 'rtc_restart', senderId: this.senderId, kind: 'answer', sdp: answer.sdp });
+        if (answer && this.links.get(linkId) === entry) {
+          this.sendOn(linkId, { type: 'rtc_restart', senderId: this.senderId, kind: 'answer', sdp: answer.sdp });
+        }
       } else if (msg.kind === 'answer' && this.role === 'host') {
         await entry.link.applyRestart({ type: 'answer', sdp: msg.sdp });
       }

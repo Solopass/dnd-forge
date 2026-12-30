@@ -57,8 +57,11 @@ export function deathFailureLine(name: string, count: number, total?: number): s
 }
 
 function damageOwn(hp: HpSheet['hp'], damage: number): HpSheet['hp'] {
-  const absorbed = Math.min(hp.temp, damage);
-  return { ...hp, temp: hp.temp - absorbed, current: Math.max(0, hp.current - (damage - absorbed)) };
+  const safeDamage = Number.isFinite(damage) ? Math.max(0, damage) : 0;
+  const safeTemp = Number.isFinite(hp.temp) ? Math.max(0, hp.temp) : 0;
+  const safeCurrent = Number.isFinite(hp.current) ? Math.max(0, hp.current) : 0;
+  const absorbed = Math.min(safeTemp, safeDamage);
+  return { ...hp, temp: safeTemp - absorbed, current: Math.max(0, safeCurrent - (safeDamage - absorbed)) };
 }
 
 /** Effective maximum HP after subtracting any active `maxPenalty` (floored at 0). */
@@ -148,12 +151,14 @@ export function applyMaxHpReduction(
   amount: number,
   opts?: { floorAtOne?: boolean }
 ): { hp: HpSheet['hp']; effectiveMax: number; reducedBy: number; died: boolean } {
-  const safe = Math.max(0, Math.floor(amount));
-  const prevPenalty = hp.maxPenalty ?? 0;
-  const maxAllowedPenalty = opts?.floorAtOne ? Math.max(0, hp.max - 1) : hp.max;
+  const safe = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  const safeMax = Number.isFinite(hp.max) ? Math.max(0, hp.max) : 0;
+  const maxAllowedPenalty = opts?.floorAtOne ? Math.max(0, safeMax - 1) : safeMax;
+  const rawPrevPenalty = Number.isFinite(hp.maxPenalty) ? Math.max(0, hp.maxPenalty ?? 0) : 0;
+  const prevPenalty = Math.min(maxAllowedPenalty, rawPrevPenalty);
   const nextPenalty = Math.max(prevPenalty, Math.min(maxAllowedPenalty, prevPenalty + safe));
   const reducedBy = nextPenalty - prevPenalty;
-  const effectiveMax = Math.max(0, hp.max - nextPenalty);
+  const effectiveMax = Math.max(0, safeMax - nextPenalty);
   const nextHp: HpSheet['hp'] = {
     ...hp,
     current: Math.min(hp.current, effectiveMax),

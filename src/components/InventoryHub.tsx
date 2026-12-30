@@ -967,7 +967,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!stashName.trim()) return;
-                onAddPartyStashItem(stashName, 'gear', stashQty);
+                onAddPartyStashItem(stashName.trim(), 'gear', stashQty);
                 setStashName('');
                 setStashQty(1);
               }}

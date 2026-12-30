@@ -63,7 +63,7 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), RELAY_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    return await fetch(url, { ...init, redirect: 'error', signal: controller.signal });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw new Error('Signaling relay timed out.');
@@ -115,5 +115,9 @@ export async function fetchSignalFromRelay(
   if (typeof data?.code !== 'string' || !data.code.trim()) {
     throw new Error(`No ${slot} code found in room ${room}.`);
   }
-  return data.code.trim();
+  const trimmed = data.code.trim();
+  if (trimmed.length > 65_536) {
+    throw new Error(`Relay ${slot} code exceeds maximum allowed size.`);
+  }
+  return trimmed;
 }

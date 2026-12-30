@@ -28,6 +28,12 @@ import {
   recordRecentQuickAction,
   type QuickAction,
 } from './app/quickActions';
+import {
+  addFavoriteRoll,
+  readFavoriteRolls,
+  removeFavoriteRoll,
+  type FavoriteRoll,
+} from '../engine/favorite-rolls';
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
@@ -70,6 +76,8 @@ interface CommandPaletteProps {
   onImportJsonText: (rawJson: string, fileName?: string) => Promise<void>;
   /** Keyboard-searchable quick actions shown when typing '>' or clicking Actions. */
   quickActions?: readonly QuickAction[];
+  /** Active character ID used for per-character Favorite Roll Macros inside Actions mode. */
+  activeCharacterId?: string;
 }
 
 type PaletteTab = 'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists' | 'gaps';
@@ -124,7 +132,17 @@ export function CommandPalette({
   onCopyAsHomebrew,
   onImportJsonText,
   quickActions,
+  activeCharacterId,
 }: CommandPaletteProps) {
+  const [favRolls, setFavRolls] = useState<FavoriteRoll[]>(() =>
+    activeCharacterId ? readFavoriteRolls(activeCharacterId) : []
+  );
+  const [favLabel, setFavLabel] = useState('');
+  const [favExpr, setFavExpr] = useState('1d20');
+
+  useEffect(() => {
+    setFavRolls(activeCharacterId ? readFavoriteRolls(activeCharacterId) : []);
+  }, [activeCharacterId, isOpen]);
   const contextMenu = useContextMenu();
   const [section, setSection] = useState<'compendium' | 'content'>(sectionProp);
   const [tab, setTab] = useState<PaletteTab>('search');
@@ -495,6 +513,55 @@ export function CommandPalette({
             )}
             {isActionsMode ? (
               <div className="compendium__list" aria-label="Quick actions">
+                {activeCharacterId && (
+                  <div className="card forge-stack" data-testid="palette-favorite-rolls">
+                    <div className="forge-row wrap gap-2">
+                      <span className="forge-section-label mb-0">FAVORITE ROLLS</span>
+                      <input
+                        type="text"
+                        className="forge-input"
+                        aria-label="Favorite roll label"
+                        placeholder="Label (e.g. Stealth)"
+                        value={favLabel}
+                        onChange={(e) => setFavLabel(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        className="forge-input"
+                        aria-label="Favorite roll expression"
+                        placeholder="1d20+7"
+                        value={favExpr}
+                        onChange={(e) => setFavExpr(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={!favLabel.trim() || !favExpr.trim()}
+                        onClick={() => {
+                          setFavRolls(addFavoriteRoll(activeCharacterId, favLabel, favExpr));
+                          setFavLabel('');
+                        }}
+                      >
+                        + Pin Roll
+                      </button>
+                    </div>
+                    {favRolls.length > 0 && (
+                      <div className="pill-row">
+                        {favRolls.map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            className="pill"
+                            title={`Remove favorite roll ${r.label}`}
+                            onClick={() => setFavRolls(removeFavoriteRoll(activeCharacterId, r.id))}
+                          >
+                            {r.label} ({r.expression}) ×
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {filteredActions.length === 0 ? (
                   <div className="forge-muted text-sm">No matching quick actions.</div>
                 ) : (

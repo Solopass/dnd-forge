@@ -159,6 +159,12 @@ export function SettingsModal({
   const [patSavedNotice, setPatSavedNotice] = useState(false);
   const [initiativeSfxUrl, setInitiativeSfxUrl] = useState<string>(getCustomInitiativeSoundUrl);
   const [sfxSavedNotice, setSfxSavedNotice] = useState(false);
+  useEffect(() => {
+    if (!isOpen) {
+      setPatSavedNotice(false);
+      setSfxSavedNotice(false);
+    }
+  }, [isOpen]);
   const [audience, setAudience] = useState<BreakdownAudience>(() => readBreakdownAudience());
   const [systemIsDark, setSystemIsDark] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true
@@ -593,7 +599,7 @@ export function SettingsModal({
               type="button"
               className="btn btn-primary"
               onClick={() => {
-                setCustomInitiativeSoundUrl(initiativeSfxUrl);
+                setCustomInitiativeSoundUrl(initiativeSfxUrl.trim());
                 setSfxSavedNotice(true);
               }}
             >

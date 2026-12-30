@@ -128,6 +128,7 @@ export function BinderTab({
     setEntrySummary('');
     setEntryBody('');
     setEntryImage(undefined);
+    setEntryStatus('active');
     setMentionQuery(null);
     setActiveSuggestionIdx(0);
   };
@@ -299,7 +300,19 @@ export function BinderTab({
                     <button
                       type="button"
                       className="btn btn-danger"
-                      onClick={() => onDeleteEntry(entry.id)}
+                      onClick={() => {
+                        onDeleteEntry(entry.id);
+                        if (editingId === entry.id) {
+                          setEditingId(null);
+                          setEntryTitle('');
+                          setEntrySummary('');
+                          setEntryBody('');
+                          setEntryImage(undefined);
+                          setEntryStatus('active');
+                          setMentionQuery(null);
+                          setActiveSuggestionIdx(0);
+                        }
+                      }}
                     >
                       Delete
                     </button>

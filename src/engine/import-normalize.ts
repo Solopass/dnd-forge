@@ -191,12 +191,12 @@ export function normalizeCr(raw: unknown): string | undefined {
     return undefined;
   }
   if (!text) return undefined;
-  if (CR_FRACTIONS[text]) return CR_FRACTIONS[text];
+  if (Object.hasOwn(CR_FRACTIONS, text)) return CR_FRACTIONS[text];
   if (/^(?:1\/8|1\/4|1\/2)$/.test(text)) return text;
   if (!/^\d+(?:\.\d+)?$/.test(text)) return undefined;
   const n = Number.parseFloat(text);
-  const frac = CR_FRACTIONS[String(n)];
-  if (frac) return frac;
+  const key = String(n);
+  if (Object.hasOwn(CR_FRACTIONS, key)) return CR_FRACTIONS[key];
   return Number.isInteger(n) && n >= 0 && n <= 30 ? String(n) : undefined;
 }
 
@@ -838,7 +838,7 @@ function resolveCategory(raw: unknown, fallback: ItemCategory | undefined, notes
   if (typeof raw === 'string' && raw.trim()) {
     const key = raw.trim().toLowerCase();
     if ((KNOWN_CATEGORIES as readonly string[]).includes(key)) return key as ItemCategory;
-    const alias = CATEGORY_ALIASES[key];
+    const alias = Object.hasOwn(CATEGORY_ALIASES, key) ? CATEGORY_ALIASES[key] : undefined;
     if (alias) {
       notes.push(`category "${raw.trim().slice(0, 30)}" read as ${alias}`);
       return alias;

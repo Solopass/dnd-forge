@@ -14,14 +14,26 @@ export function readFavoriteRolls(characterId: string): FavoriteRoll[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (r): r is FavoriteRoll =>
+    const seen = new Set<string>();
+    const valid: FavoriteRoll[] = [];
+    for (const r of parsed) {
+      if (
         typeof r === 'object' &&
         r !== null &&
         typeof r.id === 'string' &&
+        r.id.trim() &&
         typeof r.label === 'string' &&
-        typeof r.expression === 'string'
-    );
+        r.label.trim() &&
+        typeof r.expression === 'string' &&
+        r.expression.trim() &&
+        !seen.has(r.id)
+      ) {
+        seen.add(r.id);
+        valid.push({ id: r.id, label: r.label.trim(), expression: r.expression.trim() });
+        if (valid.length >= MAX_FAVORITE_ROLLS) break;
+      }
+    }
+    return valid;
   } catch {
     return [];
   }

@@ -239,6 +239,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         section={paletteSection}
         initialContentTab={paletteContentTab}
         isPlayerRole={isPlayerRole}
+        activeCharacterId={store.rawChar.id}
         initialCategory={paletteInitialCat}
         initialRuleset={paletteInitialRuleset}
         ownedItemNames={store.rawChar.items.map((i) => i.name)}

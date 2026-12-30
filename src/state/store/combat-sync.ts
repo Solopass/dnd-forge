@@ -87,11 +87,12 @@ export function useCombatSheetSync(core: StoreCore) {
         core.seatChecksRef.current.delete(o.targetId);
         return;
       }
-      core.promptSeatConcentration(o.targetId, o.concentrationDc);
+      const curEnc = core.encounterRef.current ?? encounter;
       const concentrating =
         node.conditions.some((c) => c.toLowerCase() === 'concentrating') ||
-        encounter.activeEffects.some((e) => e.sourceCombatantId === o.targetId && e.isConcentration);
+        curEnc.activeEffects.some((e) => e.sourceCombatantId === o.targetId && e.isConcentration);
       if (!concentrating) return;
+      core.promptSeatConcentration(o.targetId, o.concentrationDc);
       const isPc = node.kind === 'pc';
       appendLog(`Concentration Check: ${o.targetName} (DC ${o.concentrationDc} CON save).`, 'warn', isPc ? {} : { visibility: vis });
       if (isPc) setPendingConcDc(o.concentrationDc, node.characterId ?? node.id);
@@ -131,7 +132,8 @@ export function useCombatSheetSync(core: StoreCore) {
   /** Writes a targeted hit to the sheet of a character who is not the open one. */
   const hitSavedSheet = useCallback(
     (o: { targetId: string; targetName: string; appliedDamage: number; nextHp: number; tempRemaining: number; isCrit?: boolean }, change: HpChange | undefined) => {
-      const before = encounter.combatants.find((c) => c.id === o.targetId);
+      const curEnc = core.encounterRef.current ?? encounter;
+      const before = curEnc.combatants.find((c) => c.id === o.targetId);
       const failures = before && !change ? deathFailuresFrom(before.hp, o.appliedDamage, o.isCrit) : 0;
       syncSavedPcFromCombatant(o.targetId, (prevChar) =>
         change ? { ...prevChar, ...change.sheet } : { ...prevChar, hp: { ...prevChar.hp, current: o.nextHp, temp: o.tempRemaining }, deathSaves: addDeathFailures(prevChar.deathSaves, failures) }
@@ -304,7 +306,11 @@ export function useCombatSheetSync(core: StoreCore) {
           );
           if (r.passed) continue;
         }
-        const res = applyMaxHpReduction(node.hp, drainAmt, { floorAtOne: rule.floorAtOne });
+        const prevUpdate = updates.get(node.id);
+        const workingHp = prevUpdate
+          ? { ...node.hp, current: prevUpdate.current, ...(prevUpdate.penalty > 0 ? { maxPenalty: prevUpdate.penalty } : {}) }
+          : node.hp;
+        const res = applyMaxHpReduction(workingHp, drainAmt, { floorAtOne: rule.floorAtOne });
         if (res.reducedBy <= 0) continue;
         updates.set(node.id, { penalty: res.hp.maxPenalty ?? 0, current: res.hp.current });
         appendLog(

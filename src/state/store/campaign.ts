@@ -108,19 +108,28 @@ export function useCampaignActions(core: StoreCore) {
 
   const advanceCampaignClock = useCallback(
     (deltaMinutes: number) => {
-      const { clock: nextClock, expiredTimers } = advanceWorldClock(campaign.clock, deltaMinutes);
-      const daysElapsed = Math.max(0, nextClock.day - campaign.clock.day);
-      persistCampaign((prev) => ({
-        ...prev,
-        clock: nextClock,
-        downtimeProjects:
-          daysElapsed > 0
-            ? (prev.downtimeProjects ?? []).map((p) => ({
-                ...p,
-                daysDone: Math.min(p.daysTotal, p.daysDone + daysElapsed),
-              }))
-            : prev.downtimeProjects,
-      }));
+      if (!Number.isFinite(deltaMinutes)) return;
+      const snapshot = campaignRef.current ?? campaign;
+      const prevDay = snapshot.clock.day;
+      const hasBastion = Boolean(snapshot.bastion) || (snapshot.downtimeProjects ?? []).some((p) => p.kind === 'bastion');
+      const { clock: nextClock, expiredTimers } = advanceWorldClock(snapshot.clock, deltaMinutes);
+      const daysElapsed = Math.max(0, nextClock.day - prevDay);
+      campaignRef.current = { ...snapshot, clock: nextClock };
+      persistCampaign((prev) => {
+        const res = advanceWorldClock(prev.clock, deltaMinutes);
+        const elapsed = Math.max(0, res.clock.day - prev.clock.day);
+        return {
+          ...prev,
+          clock: res.clock,
+          downtimeProjects:
+            elapsed > 0
+              ? (prev.downtimeProjects ?? []).map((p) => ({
+                  ...p,
+                  daysDone: Math.min(p.daysTotal, p.daysDone + elapsed),
+                }))
+              : prev.downtimeProjects,
+        };
+      });
       appendLog(
         `World Clock: Day ${nextClock.day} • ${String(nextClock.hour).padStart(2, '0')}:${String(nextClock.minute).padStart(2, '0')}.`,
         'info'
@@ -130,8 +139,7 @@ export function useCampaignActions(core: StoreCore) {
         appendLog(msg, 'warn');
         pushToast(msg, 'warn');
       }
-      const hasBastion = Boolean(campaign.bastion) || (campaign.downtimeProjects ?? []).some((p) => p.kind === 'bastion');
-      if (hasBastion && daysElapsed > 0 && Math.floor(campaign.clock.day / 7) < Math.floor(nextClock.day / 7)) {
+      if (hasBastion && daysElapsed > 0 && Math.floor(prevDay / 7) < Math.floor(nextClock.day / 7)) {
         const msg = `2024 Bastion Turn reached (Day ${nextClock.day}) — roll a d100 Bastion Event in World Clock.`;
         appendLog(msg, 'warn');
         pushToast(msg, 'warn', undefined, {
@@ -215,6 +223,10 @@ export function useCampaignActions(core: StoreCore) {
 
   const buyShopItemForActiveCharacter = useCallback(
     (item: ShopItem, chargeGold: boolean): boolean => {
+      if (!Number.isFinite(item.priceGp) || item.priceGp < 0) {
+        appendLog(`Invalid price for ${item.name}.`, 'warn');
+        return false;
+      }
       const currentGp = rawChar.currency?.gp ?? 0;
       if (chargeGold && currentGp < item.priceGp) {
         appendLog(
@@ -246,14 +258,26 @@ export function useCampaignActions(core: StoreCore) {
             entries: [item.notes],
           };
 
+      let purchased = false;
       persistCharacter((prev) => {
         const cur = prev.currency ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+        if (chargeGold && cur.gp < item.priceGp) {
+          return prev;
+        }
+        purchased = true;
         return {
           ...prev,
-          currency: chargeGold ? { ...cur, gp: Math.max(0, cur.gp - item.priceGp) } : cur,
+          currency: chargeGold ? { ...cur, gp: cur.gp - item.priceGp } : cur,
           items: [addedEntity, ...prev.items],
         };
       });
+      if (!purchased) {
+        appendLog(
+          `Insufficient GP for ${item.name}: ${rawChar.name} does not have ${item.priceGp} GP.`,
+          'warn'
+        );
+        return false;
+      }
       appendLog(
         chargeGold
           ? `${rawChar.name} purchased ${item.name} for ${item.priceGp} GP.`
@@ -267,11 +291,15 @@ export function useCampaignActions(core: StoreCore) {
 
   const sellInventoryItemForActiveCharacter = useCallback(
     (itemId: string, sellGp: number): boolean => {
+      if (!Number.isFinite(sellGp) || sellGp < 0) return false;
       const latest = core.rawCharRef.current;
       const target = latest.items.find((i) => i.id === itemId);
       if (!target) return false;
       const credit = Math.max(0, Math.round(sellGp));
+      let sold = false;
       persistCharacter((prev) => {
+        if (!prev.items.some((i) => i.id === itemId)) return prev;
+        sold = true;
         const cur = prev.currency ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
         const nextItems = prev.items.flatMap((i) => {
           if (i.id !== itemId) return [i];
@@ -284,6 +312,7 @@ export function useCampaignActions(core: StoreCore) {
           items: nextItems,
         };
       });
+      if (!sold) return false;
       appendLog(`${latest.name} sold ${target.name} for +${credit} GP.`, 'info');
       pushToast(`Sold ${target.name} (+${credit} GP)`, 'info');
       return true;
@@ -327,12 +356,16 @@ export function useCampaignActions(core: StoreCore) {
   const triggerPartyMilestoneLevelUp = useCallback(async () => {
     const nextList = characterList.map((c) => {
       if (c.classes.length === 0) return c;
+      const totalLevel = c.classes.reduce((sum, cl) => sum + cl.level, 0);
+      if (totalLevel >= 20) return c;
       const updatedClasses = c.classes.map((cl, idx) =>
-        idx === 0 ? { ...cl, level: Math.min(20, cl.level + 1) } : cl
+        idx === 0 ? { ...cl, level: cl.level + 1 } : cl
       );
       const conScore = c.baseAbilities.con + c.bonusAbilities.con;
-      const newMaxHp = computeFixedMaxHp(updatedClasses, conScore, c.items);
-      const hpDiff = Math.max(1, newMaxHp - c.hp.max);
+      const oldFixedMaxHp = computeFixedMaxHp(c.classes, conScore, c.items);
+      const newFixedMaxHp = computeFixedMaxHp(updatedClasses, conScore, c.items);
+      const hpDiff = Math.max(1, newFixedMaxHp - oldFixedMaxHp);
+      const newMaxHp = c.hp.max + hpDiff;
       const totalAbilities = {
         str: c.baseAbilities.str + c.bonusAbilities.str,
         dex: c.baseAbilities.dex + c.bonusAbilities.dex,

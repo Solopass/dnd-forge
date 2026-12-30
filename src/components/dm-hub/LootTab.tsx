@@ -297,7 +297,7 @@ export function LootTab({
                 type="button"
                 className="btn btn-primary"
                 onClick={() => {
-                  const id = `shop-${Date.now().toString(36)}`;
+                  const id = `shop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
                   const name = newShopName.trim() || `${shopTier.charAt(0).toUpperCase() + shopTier.slice(1)} Merchant`;
                   const shop: CampaignShop = {
                     id,
@@ -497,7 +497,7 @@ export function LootTab({
                       items: [
                         ...activeShop.items,
                         {
-                          id: `cust-${Date.now().toString(36)}`,
+                          id: `cust-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
                           name,
                           category: 'gear',
                           rarity: 'common',

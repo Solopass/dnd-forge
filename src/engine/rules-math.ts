@@ -485,11 +485,12 @@ export function computeCharacterSheet(
     } else if (halvesSpeedAt !== null && raw.exhaustion >= halvesSpeedAt) {
       const preExhaustionWalk =
         baseWalkSpeed + speedParts.reduce((acc, m) => acc + m.value, 0);
+      const speedZeroed = raw.exhaustion >= 5;
       speedParts.push({
         kind: 'add',
         label: `Exhaustion (${raw.exhaustion})`,
-        value: -Math.ceil(preExhaustionWalk / 2),
-        detail: 'speed halved',
+        value: speedZeroed ? -preExhaustionWalk : -Math.ceil(preExhaustionWalk / 2),
+        detail: speedZeroed ? 'speed 0' : 'speed halved',
         source: { kind: 'condition', name: `Exhaustion (${raw.exhaustion})` },
         modId: 'exhaustion-speed-2014',
       });

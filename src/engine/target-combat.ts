@@ -251,10 +251,13 @@ export function adjustDamageForTargetDefenses(
 }
 
 function applyDamageToHp(hp: CombatantNode['hp'], damage: number): { nextHp: number; tempRemaining: number } {
-  const absorbed = Math.min(hp.temp, damage);
-  const tempRemaining = Math.max(0, hp.temp - absorbed);
-  const rem = Math.max(0, damage - absorbed);
-  return { nextHp: Math.max(0, hp.current - rem), tempRemaining };
+  const safeDamage = Number.isFinite(damage) ? Math.max(0, damage) : 0;
+  const safeTemp = Number.isFinite(hp.temp) ? Math.max(0, hp.temp) : 0;
+  const safeCurrent = Number.isFinite(hp.current) ? Math.max(0, hp.current) : 0;
+  const absorbed = Math.min(safeTemp, safeDamage);
+  const tempRemaining = Math.max(0, safeTemp - absorbed);
+  const rem = Math.max(0, safeDamage - absorbed);
+  return { nextHp: Math.max(0, safeCurrent - rem), tempRemaining };
 }
 
 const MASTERY_HIT_NOTES: Record<WeaponMastery, string> = {

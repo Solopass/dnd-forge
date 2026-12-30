@@ -104,7 +104,12 @@ interface BattlemapModalProps {
   onToggleFogCells: (cellKeys: string[], mode: 'paint' | 'reveal') => void;
   onFillAllFog: () => void;
   onClearAllFog: () => void;
-  onSetTerrainCell: (x: number, y: number, kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | 'hazard' | null) => void;
+  onSetTerrainCell: (
+    x: number,
+    y: number,
+    kind: 'wall' | 'difficult' | 'water' | 'door' | 'window' | 'secret' | 'hazard' | null,
+    hazardMeta?: { label?: string; saveDc?: number; damage?: string }
+  ) => void;
   onToggleDoor?: (x: number, y: number) => void;
   onSetCombatantLight?: (combatantId: string, brightFeet: number, dimFeet: number) => void;
   /** DM only: sets how far a token sees in the dark (0 removes it). */
@@ -448,6 +453,9 @@ export function BattlemapModal({
   /** true only while the pointer is down; the finished line stays until the next click or Esc */
   const [measuring, setMeasuring] = useState(false);
   const [isPainting, setIsPainting] = useState(false);
+  const [hazardLabel, setHazardLabel] = useState('Trap / Hazard');
+  const [hazardSaveDc, setHazardSaveDc] = useState('13');
+  const [hazardDamage, setHazardDamage] = useState('2d6');
   const [hoverCell, setHoverCell] = useState<{ x: number; y: number } | null>(null);
   const [draftAoE, setDraftAoE] = useState<DraftAoE | null>(null);
   const [draggingAoE, setDraggingAoE] = useState(false);
@@ -829,7 +837,14 @@ export function BattlemapModal({
     else if (mode === 'door') onSetTerrainCell(gx, gy, 'door');
     else if (mode === 'window') onSetTerrainCell(gx, gy, 'window');
     else if (mode === 'secret') onSetTerrainCell(gx, gy, 'secret');
-    else if (mode === 'hazard') onSetTerrainCell(gx, gy, 'hazard');
+    else if (mode === 'hazard') {
+      const dc = Number.parseInt(hazardSaveDc, 10);
+      onSetTerrainCell(gx, gy, 'hazard', {
+        label: hazardLabel,
+        saveDc: Number.isFinite(dc) && dc > 0 ? dc : undefined,
+        damage: hazardDamage,
+      });
+    }
     else if (mode === 'erase_terrain') onSetTerrainCell(gx, gy, null);
   };
 
@@ -1373,8 +1388,9 @@ export function BattlemapModal({
           eraserPushedRef.current = false;
           setDraggingAoE(false);
         }}
-        onPointerLeave={() => {
+        onPointerLeave={(e) => {
           setHoverCell(null);
+          if (svgRef.current?.hasPointerCapture?.(e.pointerId)) return;
           handleSvgPointerUp();
         }}
       >
@@ -1790,6 +1806,12 @@ export function BattlemapModal({
         onUpdateMapSettings={onUpdateMapSettings}
         onToggleMapLight={onToggleMapLight}
         onClearMapLights={onClearMapLights}
+        hazardLabel={hazardLabel}
+        setHazardLabel={setHazardLabel}
+        hazardSaveDc={hazardSaveDc}
+        setHazardSaveDc={setHazardSaveDc}
+        hazardDamage={hazardDamage}
+        setHazardDamage={setHazardDamage}
       />
 
       {editingPin && (

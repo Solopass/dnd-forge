@@ -188,8 +188,8 @@ export function detectFormat(rawText: string, opts: Pick<PipelineOptions, 'assum
     return json.ok ? classifyJson(json.value) : 'invalid-json';
   }
   if (/\[_metadata_:/i.test(text) || isFree5eIndexPage(text, opts.name)) return 'free5e-markdown';
-  if (/Armor\s*Class\b/i.test(text) && /Hit\s*Points\b/i.test(text)) return 'homebrew-markdown';
   if (looksLikeCsv(text)) return 'csv';
+  if (/Armor\s*Class\b/i.test(text) && /Hit\s*Points\b/i.test(text)) return 'homebrew-markdown';
   if (/^\s*\|.+\|\s*$/m.test(text)) return 'free5e-markdown';
   if (/^#{1,6}\s+\S/m.test(text) || /^\s*\*\*[^*\n]+\*\*/.test(text)) return 'homebrew-markdown';
   if (/^\W*(type|category|level|casting time|range|duration|components|damage|armor class|hit points|challenge)\s*:/im.test(text)) return 'homebrew-markdown';

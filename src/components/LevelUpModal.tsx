@@ -98,6 +98,7 @@ export function LevelUpModal({
     setShowAllClassFeatures(false);
     setChoiceEntityIds([]);
     setExpertiseSkills([]);
+    setConfirmedUnpicked('');
   }, [isOpen, character.id]);
 
   const classIndex = useMemo(() => buildClassIndex(installedPacks), [installedPacks]);
@@ -415,8 +416,14 @@ export function LevelUpModal({
                 setSelectedClass(e.target.value);
                 setRolledHpDie(null);
                 setSubclassInput('');
+                setAsiMode('none');
+                setAsiPrimary('');
+                setAsiSecondary('');
+                setSelectedFeatId('');
+                setSelectedSpellIds([]);
                 setChoiceEntityIds([]);
                 setExpertiseSkills([]);
+                setConfirmedUnpicked('');
               }}
             >
               {classOptions.map((def) => {

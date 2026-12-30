@@ -714,9 +714,20 @@ export function syncClassResourcePools(
       }
     }
     for (const pool of [...def.resourcePoolsForLevel(cls.level, abilities, ruleset), ...subclassPools]) {
-      if (seenIds.has(pool.id)) continue;
-      seenIds.add(pool.id);
       const prev = prevMap.get(pool.id);
+      if (seenIds.has(pool.id)) {
+        const existingIdx = autoClassPools.findIndex((p) => p.id === pool.id);
+        const existing = existingIdx >= 0 ? autoClassPools[existingIdx] : undefined;
+        if (existing && pool.max > existing.max) {
+          autoClassPools[existingIdx] = {
+            ...pool,
+            maxSource: pool.maxSource ?? `${cls.className} level ${cls.level}`,
+            current: prev ? carriedCurrent(prev, pool.max) : pool.max,
+          };
+        }
+        continue;
+      }
+      seenIds.add(pool.id);
       autoClassPools.push({
         ...pool,
         maxSource: pool.maxSource ?? `${cls.className} level ${cls.level}`,

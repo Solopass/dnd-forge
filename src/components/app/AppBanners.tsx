@@ -11,8 +11,10 @@ import { pickImage } from '../../lib/image-upload';
 import { BackupBanner } from './BackupBanner';
 import { AutoDmBanner } from './AutoDmBanner';
 import { HeroBannerChips } from './HeroBannerChips';
-import { ClassicPassivesTicker, CompactPassivesChips } from './ClassicPassivesTicker';
+import { ClassicPassivesTicker, CompactPassivesChips, buildPassivesStripTailItems } from './ClassicPassivesTicker';
+import { buildGlobalContextMenu } from './globalContextMenu';
 import { getPassivesBar } from '../../engine/column-layout';
+import { handleContextMenuKey, useContextMenu, useRegisterContextMenuFallback } from '../ContextMenuProvider';
 
 export function AppBanners({ store, ui }: AppSectionProps) {
   const {
@@ -27,8 +29,17 @@ export function AppBanners({ store, ui }: AppSectionProps) {
     classSummary,
     columns,
   } = ui;
+  const contextMenu = useContextMenu();
   const stripMode = columns.config.strip;
   const passivesBar = getPassivesBar(columns.config);
+  const passivesMenuLabel = 'Passives bar settings';
+  const showClassicStrip = isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden';
+  const buildPassivesMenu = () => [
+    { key: 'g-passives', group: passivesMenuLabel },
+    ...buildPassivesStripTailItems(ui),
+  ];
+  const globalMenu = buildGlobalContextMenu(store, ui);
+  useRegisterContextMenuFallback(globalMenu.label, () => buildGlobalContextMenu(store, ui).items, true);
   // the alert is for players, and it goes away once my own token has an initiative in this fight
   const myId = store.claimedTokenId ?? store.rawChar.id;
   const myCombatant = store.encounter.combatants.find((c) => c.id === myId);
@@ -64,8 +75,12 @@ export function AppBanners({ store, ui }: AppSectionProps) {
         <ClassicPassivesTicker store={store} ui={ui} variant="ticker" />
       )}
 
-      {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden' && (
-        <div className="beyond-hero-banner">
+      {showClassicStrip && (
+        <div
+          className="beyond-hero-banner"
+          onContextMenu={(e) => contextMenu.openFromEvent(e, passivesMenuLabel, buildPassivesMenu())}
+          onKeyDown={(e) => handleContextMenuKey(e, contextMenu, passivesMenuLabel, buildPassivesMenu)}
+        >
           <div className="beyond-hero-identity">
             <label
               className="beyond-crest beyond-crest--clickable"
@@ -105,8 +120,13 @@ export function AppBanners({ store, ui }: AppSectionProps) {
         </div>
       )}
 
-      {isPlayerRole && !modularMode && uiMode === 'classic' && stripMode !== 'hidden' && (
-        <div className="beyond-ability-bar" aria-label="Ability scores and combat vitals">
+      {showClassicStrip && (
+        <div
+          className="beyond-ability-bar"
+          aria-label="Ability scores and combat vitals"
+          onContextMenu={(e) => contextMenu.openFromEvent(e, passivesMenuLabel, buildPassivesMenu())}
+          onKeyDown={(e) => handleContextMenuKey(e, contextMenu, passivesMenuLabel, buildPassivesMenu)}
+        >
           <div className="beyond-ability-strip">
             {(['str', 'dex', 'con', 'int', 'wis', 'cha'] as const).map((key) => {
               const ab = store.resolvedSheet.abilities[key];

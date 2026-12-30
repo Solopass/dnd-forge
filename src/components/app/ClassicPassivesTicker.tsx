@@ -116,7 +116,7 @@ function renderSkillPills(store: AppSectionProps['store'], isDuplicate = false) 
   );
 }
 
-function buildPassivesStripTailItems(ui: AppSectionProps['ui']): ContextMenuItem[] {
+export function buildPassivesStripTailItems(ui: AppSectionProps['ui']): ContextMenuItem[] {
   const currentMode = getPassivesBar(ui.columns.config);
   const items: ContextMenuItem[] = [
     {

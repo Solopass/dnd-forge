@@ -36,7 +36,11 @@ export function useBattlemapActions(core: StoreCore) {
     scenes,
     setActivePings,
     pushToast,
+    campaign,
   } = core;
+  const campaignWeather = campaign.clock?.weather ?? '';
+  const weatherRef = useRef(campaignWeather);
+  weatherRef.current = campaignWeather;
   const pingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   useEffect(
     () => () => {
@@ -751,6 +755,7 @@ export function useBattlemapActions(core: StoreCore) {
           encounter: encounterRef.current,
           sharedHandout: sharedHandoutRef.current,
           pings: activePingsRef.current.filter((p) => Date.now() - p.timestamp < 3200),
+          weather: weatherRef.current,
         });
       }
     };
@@ -766,8 +771,9 @@ export function useBattlemapActions(core: StoreCore) {
       encounter,
       sharedHandout: activeSharedHandout,
       pings: activePings.filter((p) => Date.now() - p.timestamp < 3200),
+      weather: campaignWeather,
     });
-  }, [encounter, activeSharedHandout, activePings]);
+  }, [encounter, activeSharedHandout, activePings, campaignWeather]);
 
   const saveCurrentMapAsScene = useCallback(
     async (name: string) => {

@@ -22,6 +22,12 @@ import {
 } from '../engine/compendium-dedupe';
 import { EntityDetail } from './EntityDetail';
 import { ModalDialog } from './ModalDialog';
+import {
+  filterQuickActions,
+  readRecentQuickActionIds,
+  recordRecentQuickAction,
+  type QuickAction,
+} from './app/quickActions';
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
@@ -62,6 +68,8 @@ interface CommandPaletteProps {
   /** Opens the Homebrew Builder on a copy of this entry ("Copy as homebrew"). */
   onCopyAsHomebrew?: (entityId: string) => void;
   onImportJsonText: (rawJson: string, fileName?: string) => Promise<void>;
+  /** Keyboard-searchable quick actions shown when typing '>' or clicking Actions. */
+  quickActions?: readonly QuickAction[];
 }
 
 type PaletteTab = 'search' | 'packs' | 'pdf' | 'markdown' | 'json' | 'dupes' | 'fixes' | 'lists' | 'gaps';
@@ -115,6 +123,7 @@ export function CommandPalette({
   onNewHomebrew,
   onCopyAsHomebrew,
   onImportJsonText,
+  quickActions,
 }: CommandPaletteProps) {
   const contextMenu = useContextMenu();
   const [section, setSection] = useState<'compendium' | 'content'>(sectionProp);
@@ -130,6 +139,9 @@ export function CommandPalette({
   const [classCastableOnly, setClassCastableOnly] = useState(false);
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [query, setQuery] = useState('');
+  const [actionsOnly, setActionsOnly] = useState(false);
+  const [selectedActionIdx, setSelectedActionIdx] = useState(0);
+  const [recentActionIds, setRecentActionIds] = useState<string[]>(() => readRecentQuickActionIds());
   const [pasteText, setPasteText] = useState('');
   const [baseWeaponId, setBaseWeaponId] = useState('');
 
@@ -145,6 +157,9 @@ export function CommandPalette({
       setSpellTagFilter('all');
       setShowAllMatches(false);
       setQuery('');
+      setActionsOnly(false);
+      setSelectedActionIdx(0);
+      setRecentActionIds(readRecentQuickActionIds());
       setBaseWeaponId('');
       setClassCastableOnly(initialCategory === 'spell' && maxCastableSpellLevel > 0);
       setFixTargetId(initialFixEntityId);
@@ -197,6 +212,17 @@ export function CommandPalette({
     if (!next) return;
     setSelectedId(next.id);
     document.getElementById(`cmp-row-${next.id}`)?.scrollIntoView?.({ block: 'nearest' });
+  };
+  const isActionsMode = Boolean(quickActions?.length && (actionsOnly || query.trimStart().startsWith('>')));
+  const filteredActions = useMemo(
+    () => (isActionsMode && quickActions ? filterQuickActions(quickActions, query, recentActionIds) : []),
+    [isActionsMode, quickActions, query, recentActionIds],
+  );
+  const clampedActionIdx = filteredActions.length > 0 ? Math.min(selectedActionIdx, filteredActions.length - 1) : 0;
+  const runQuickAction = (action: QuickAction) => {
+    setRecentActionIds(recordRecentQuickAction(action.id));
+    onClose();
+    action.onRun();
   };
   const fixTarget = fixApi && fixTargetId ? fixApi.getEffective(fixTargetId) : undefined;
   const pendingFixCount = fixApi ? fixApi.fixes.filter((f) => f.status === 'proposed').length : 0;
@@ -310,6 +336,23 @@ export function CommandPalette({
               const t = e.target as HTMLElement;
               const inList = t instanceof HTMLInputElement || t.classList.contains('compendium__row');
               if (!inList) return;
+              if (isActionsMode) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  if (filteredActions.length === 0) return;
+                  const delta = e.key === 'ArrowDown' ? 1 : -1;
+                  setSelectedActionIdx((idx) =>
+                    Math.min(filteredActions.length - 1, Math.max(0, idx + delta)),
+                  );
+                } else if (e.key === 'Enter' && t instanceof HTMLInputElement) {
+                  const chosen = filteredActions[clampedActionIdx];
+                  if (chosen) {
+                    e.preventDefault();
+                    runQuickAction(chosen);
+                  }
+                }
+                return;
+              }
               if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                 e.preventDefault();
                 moveSelection(e.key === 'ArrowDown' ? 1 : -1);
@@ -321,12 +364,34 @@ export function CommandPalette({
               aria-label="Search compendium"
               type="text"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search local spells, weapons, armor, feats, monsters..."
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSelectedActionIdx(0);
+              }}
+              placeholder={
+                quickActions?.length
+                  ? 'Search compendium… or type > for quick actions'
+                  : 'Search local spells, weapons, armor, feats, monsters...'
+              }
               className="combat-drawer__input-12"
             />
             <div className="pill-row combat-drawer__pill-row-3">
-              {(['all', 'spell', 'monster', 'weapon', 'armor', 'gear', 'feat', 'feature', 'background', 'species'] as const).map((cat) => (
+              {quickActions && quickActions.length > 0 && (
+                <button
+                  type="button"
+                  className={`pill ${isActionsMode ? 'active' : ''}`}
+                  aria-pressed={isActionsMode}
+                  onClick={() => {
+                    setActionsOnly((v) => !v);
+                    setSelectedActionIdx(0);
+                    searchRef.current?.focus();
+                  }}
+                  title="Switch between Compendium search and keyboard Quick Actions (or type >)"
+                >
+                  Actions (&gt;)
+                </button>
+              )}
+              {!isActionsMode && (['all', 'spell', 'monster', 'weapon', 'armor', 'gear', 'feat', 'feature', 'background', 'species'] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -425,6 +490,32 @@ export function CommandPalette({
                 )}
               </div>
             )}
+            {isActionsMode ? (
+              <div className="compendium__list" aria-label="Quick actions">
+                {filteredActions.length === 0 ? (
+                  <div className="forge-muted text-sm">No matching quick actions.</div>
+                ) : (
+                  filteredActions.map((action, idx) => (
+                    <button
+                      key={action.id}
+                      type="button"
+                      aria-pressed={idx === clampedActionIdx}
+                      className={`compendium__row ${idx === clampedActionIdx ? 'is-selected' : ''}`}
+                      onMouseEnter={() => setSelectedActionIdx(idx)}
+                      onClick={() => runQuickAction(action)}
+                    >
+                      <div className="forge-row-between gap-2">
+                        <strong>{action.label}</strong>
+                        <span className="forge-row gap-2">
+                          {action.shortcut && <span className="badge">{action.shortcut}</span>}
+                          <span className="badge">{action.group}</span>
+                        </span>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : (
             <div className="compendium__panes">
               <div className="compendium__list" aria-label="Results">
                 {matches.map((item) => (
@@ -560,6 +651,7 @@ export function CommandPalette({
                 )}
               </div>
             </div>
+            )}
           </div>
         )}
 

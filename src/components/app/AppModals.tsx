@@ -36,6 +36,7 @@ import { entityIdForSheetItem } from '../../engine/content-fixes';
 import { featChoiceSpec } from '../../engine/feat-choices';
 import { buildPackSpellListIndex, spellOnClassList } from '../../engine/classes';
 import { FeatChoicesDialog } from '../FeatChoicesDialog';
+import { buildQuickActions } from './quickActions';
 import starterParty from '../../custom-content/characters/starter-party.json';
 import starterParty2024 from '../../custom-content/characters/starter-party-2024.json';
 
@@ -80,6 +81,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setSettingsSection,
     diceTrayEnabled,
     toggleDiceTray,
+    turnAssistantEnabled,
+    toggleTurnAssistant,
     rulesetOpen,
     setRulesetOpen,
     themeStudioOpen,
@@ -303,6 +306,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
         packApi={packApi}
         spellListApi={spellListApi}
         initialFixEntityId={paletteFixEntityId}
+        quickActions={buildQuickActions(store, ui)}
       />
 
       {(() => {
@@ -364,6 +368,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
               activeCharacterName: store.rawChar.name,
               onAddMacro: store.addMacro,
               onAddScriptMacro: store.addScriptMacro,
+              onSaveToBinder: store.upsertCampaignEntry,
             }}
           />
         </Suspense>
@@ -707,6 +712,23 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onTargetSave={store.targetSaveCombatants}
           onAdjustLegendary={store.adjustLegendaryActions}
           onToggleOrRollRecharge={store.toggleOrRollRecharge}
+          isRevealShown={Boolean(store.activeSharedHandout)}
+          onHideReveal={store.hideSharedHandout}
+          onShowToTable={(c, caption) => {
+            const size = c.size ? `${c.size.charAt(0).toUpperCase()}${c.size.slice(1)}` : 'Medium';
+            const type = c.monsterMeta?.creatureType ? ` ${c.monsterMeta.creatureType}` : '';
+            store.shareHandoutToPlayers({
+              id: `reveal-${c.id}`,
+              category: 'handout',
+              title: c.name,
+              summary: caption || `${size}${type}`,
+              body: caption ? `${size}${type}` : '',
+              imageDataUrl: c.portraitUrl,
+              tags: ['reveal'],
+              status: 'active',
+              updatedAt: new Date().toISOString(),
+            });
+          }}
         />
 
         <SettingsModal
@@ -718,6 +740,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           }}
           diceTrayEnabled={diceTrayEnabled}
           onToggleDiceTray={toggleDiceTray}
+          turnAssistantEnabled={turnAssistantEnabled}
+          onToggleTurnAssistant={toggleTurnAssistant}
           uiMode={uiMode}
           onChangeUiMode={setUiMode}
           layoutsLocked={!isPlayerRole}

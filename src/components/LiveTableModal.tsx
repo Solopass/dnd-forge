@@ -20,6 +20,7 @@ import {
 import { peerStatusText } from './liveTableText';
 import { RawCharacterState } from '../types/character';
 import { ModalDialog } from './ModalDialog';
+import { QrCodeSvg } from './QrCodeSvg';
 
 type LiveTab = 'local' | 'webrtc' | 'share';
 export const LIVE_TAB_STORAGE_KEY = 'dnd-forge-live-table-tab';
@@ -762,6 +763,25 @@ export function LiveTableModal({
                   Save Relay
                 </button>
               </div>
+              {relayRoom && (
+                <div className="forge-row wrap gap-3 qr-pairing-row" data-testid="relay-qr-pairing">
+                  <QrCodeSvg value={relayRoom} label={`QR code for room ${relayRoom}`} size={96} />
+                  <div className="forge-stack gap-1">
+                    <div className="forge-muted text-sm">
+                      Scan to copy room code <strong className="tabular">{relayRoom}</strong> on another device.
+                    </div>
+                    <div className="forge-row">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => void copyText('Room Code', relayRoom)}
+                      >
+                        Copy code
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className="forge-row wrap gap-2">
                 <button
                   type="button"

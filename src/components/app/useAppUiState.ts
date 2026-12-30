@@ -23,10 +23,12 @@ import type { WorkspaceLayoutConfig } from '../../types/layout';
 import type { ItemCategory } from '../../types/compendium';
 import type { BuilderDraft, BuilderKind } from '../../engine/entity-builder';
 import type { BuilderSeed } from '../HomebrewBuilderModal';
+import { readTurnAssistantEnabled, saveTurnAssistantEnabled } from '../../engine/turn-assistant';
 import type { PrintKind } from '../../engine/print-model';
 import type { SettingsSection } from '../SettingsModal';
 import { usePrintRouter } from '../print/usePrintRouter';
 import type { DiceTrayRoll } from '../DiceTrayOverlay';
+import { readEventSfxSettings, resolveSfxForLogLine, tabletopSoundboard } from '../../engine/soundboard';
 import type { SheetStore } from './types';
 
 const BATTLEMAP_OPEN_KEY = 'sidereroll-battlemap-open';
@@ -77,6 +79,14 @@ export function useAppUiState(store: SheetStore) {
       return next;
     });
   };
+  const [turnAssistantEnabled, setTurnAssistantEnabled] = useState<boolean>(readTurnAssistantEnabled);
+  const toggleTurnAssistant = () => {
+    setTurnAssistantEnabled((prev) => {
+      const next = !prev;
+      saveTurnAssistantEnabled(next);
+      return next;
+    });
+  };
   const [activeDiceRoll, setActiveDiceRoll] = useState<DiceTrayRoll | null>(null);
   // `store.consoleLines` is newest-first (prepended in store/core.ts).
   const lastRollLineIdRef = useRef<string | null>(store.consoleLines[0]?.id ?? null);
@@ -84,6 +94,8 @@ export function useAppUiState(store: SheetStore) {
     const latest = store.consoleLines[0];
     if (!latest || latest.id === lastRollLineIdRef.current) return;
     lastRollLineIdRef.current = latest.id;
+    const autoSfx = resolveSfxForLogLine(latest, readEventSfxSettings());
+    if (autoSfx) tabletopSoundboard.playSfx(autoSfx);
     if (!diceTrayEnabled || !latest.card) return;
     const natural = latest.card.d20?.kept[0];
     setActiveDiceRoll({
@@ -412,6 +424,8 @@ export function useAppUiState(store: SheetStore) {
     openSettings,
     diceTrayEnabled,
     toggleDiceTray,
+    turnAssistantEnabled,
+    toggleTurnAssistant,
     activeDiceRoll,
     dismissDiceRoll,
     rulesetOpen,

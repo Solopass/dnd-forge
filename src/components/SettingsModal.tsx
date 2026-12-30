@@ -62,6 +62,9 @@ interface SettingsModalProps {
   /** Optional visual dice tray overlay toggle. */
   diceTrayEnabled?: boolean;
   onToggleDiceTray?: () => void;
+  /** Optional "What Can I Do?" turn assistant banner toggle (defaults to off). */
+  turnAssistantEnabled?: boolean;
+  onToggleTurnAssistant?: () => void;
 }
 
 function readStoredScheme(): SchemeChoice {
@@ -139,6 +142,8 @@ export function SettingsModal({
   onShowWelcome,
   diceTrayEnabled,
   onToggleDiceTray,
+  turnAssistantEnabled,
+  onToggleTurnAssistant,
 }: SettingsModalProps) {
   const [scheme, setScheme] = useState<SchemeChoice>(readStoredScheme);
   const [localUiMode, setLocalUiMode] = useState<UiMode>(readStoredUiMode);
@@ -474,6 +479,21 @@ export function SettingsModal({
               disabled={!onToggleDiceTray}
             >
               {diceTrayEnabled ? 'Enabled' : 'Disabled'}
+            </button>
+          </div>
+          <div className="forge-row-between">
+            <div>
+              <strong>Turn Assistant (What Can I Do?)</strong>
+              <div className="forge-muted">Shows legal Action, Bonus Action, and Reaction chips plus Concentration warnings. Off by default.</div>
+            </div>
+            <button
+              type="button"
+              className={`pill ${turnAssistantEnabled ? 'active' : ''}`}
+              aria-pressed={Boolean(turnAssistantEnabled)}
+              onClick={onToggleTurnAssistant}
+              disabled={!onToggleTurnAssistant}
+            >
+              {turnAssistantEnabled ? 'Enabled' : 'Disabled'}
             </button>
           </div>
           <fieldset className="forge-stack settings-audience">

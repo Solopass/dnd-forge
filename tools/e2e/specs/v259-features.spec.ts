@@ -41,7 +41,7 @@ check('binder: keyboard @Entity autocomplete selects with ArrowDown + Enter and 
 
   await titleInput.fill('Elara');
   const notes = page.getByPlaceholder('Motivations, clues, secret doors, [[Links]], @Name or @[Multi Word]...');
-  await notes.fill('Speak with @');
+  await notes.fill('Speak with @V');
   const listbox = page.getByRole('listbox', { name: 'Entity mention suggestions' });
   await listbox.waitFor({ state: 'visible', timeout: 5_000 });
   await notes.press('Enter');

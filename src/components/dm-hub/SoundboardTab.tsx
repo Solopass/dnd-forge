@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
+  readEventSfxSettings,
+  saveEventSfxSettings,
   tabletopSoundboard,
   type AmbientPresetId,
+  type EventSfxSettings,
   type SfxPresetId,
 } from '../../engine/soundboard';
 import { useContextMenu } from '../ContextMenuProvider';
@@ -15,6 +18,14 @@ export function SoundboardTab() {
   const [customAudioUrl, setCustomAudioUrl] = useState<string | null>(null);
   const [customAudioName, setCustomAudioName] = useState('');
   const [loopCustomAudio, setLoopCustomAudio] = useState(true);
+  const [eventSfx, setEventSfx] = useState<EventSfxSettings>(() => readEventSfxSettings());
+
+  const toggleEventSfx = (key: keyof EventSfxSettings, preview: SfxPresetId) => {
+    const next = { ...eventSfx, [key]: !eventSfx[key] };
+    setEventSfx(next);
+    saveEventSfxSettings(next);
+    if (next[key]) tabletopSoundboard.playSfx(preview);
+  };
 
   useEffect(() => {
     return () => {
@@ -151,6 +162,33 @@ export function SoundboardTab() {
         {customAudioUrl && (
           <audio controls loop={loopCustomAudio} src={customAudioUrl} className="dm-hub__audio" />
         )}
+      </div>
+
+      <div className="card forge-stack">
+        <div className="forge-section-label">AUTO EVENT TRIGGERS</div>
+        <p className="muted-label text-sm">
+          Automatically play an offline sound cue when a roll or spell hits the game log.
+        </p>
+        <div className="pill-row">
+          {([
+            ['crit', 'Nat 20 → Fanfare', 'fanfare'],
+            ['fumble', 'Nat 1 → Thunder', 'thunder'],
+            ['spellCast', 'Spell Cast → Fireball', 'fireball'],
+            ['zeroHp', '0 HP / Downed → Sword', 'sword'],
+            ['initiative', 'Initiative → Horn', 'initiative'],
+            ['loot', 'Loot / Coin → Coins', 'coins'],
+          ] as Array<[keyof EventSfxSettings, string, SfxPresetId]>).map(([key, label, preview]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={Boolean(eventSfx[key])}
+              className={`pill ${eventSfx[key] ? 'active' : ''}`}
+              onClick={() => toggleEventSfx(key, preview)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

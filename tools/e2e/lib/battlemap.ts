@@ -110,11 +110,55 @@ export async function openBattlemap(page: Page): Promise<void> {
   await mapSvg(page).waitFor({ state: 'visible', timeout: 10_000 });
 }
 
-/** The "Map tools" popover: opens it when it is closed, returns nothing; callers then use the labelled selects and buttons in it. */
+export const mapToolsPanel = (page: Page): Locator => page.getByRole('group', { name: 'Map tools' });
+
+const BRUSH_LABELS = {
+  fog_paint: 'Fog Paint',
+  fog_reveal: 'Fog Reveal',
+  wall: 'Wall',
+  door: 'Door',
+  window: 'Window',
+  secret: 'Secret Door',
+  difficult: 'Difficult',
+  water: 'Water',
+  erase_terrain: 'Erase',
+} as const;
+
+export type TerrainBrush = keyof typeof BRUSH_LABELS;
+
+const LIGHT_BRUSH_LABELS = {
+  candle: 'Candle',
+  torch: 'Torch',
+  lantern: 'Lantern',
+  brazier: 'Brazier',
+} as const;
+
+export type LightBrush = keyof typeof LIGHT_BRUSH_LABELS;
+
+/** The "Map tools" popover: opens it when it is closed, returns nothing; callers then use the labelled selects and pill buttons in it. */
 export async function openMapTools(page: Page): Promise<void> {
-  if (await page.getByLabel('Fog and terrain brush').isVisible().catch(() => false)) return;
+  const panel = mapToolsPanel(page);
+  if (await panel.isVisible().catch(() => false)) return;
   await page.getByRole('button', { name: /^Map tools/ }).click();
-  await page.getByLabel('Fog and terrain brush').waitFor({ state: 'visible', timeout: 5000 });
+  await panel.waitFor({ state: 'visible', timeout: 5000 });
+}
+
+/** Selects a fog or terrain brush pill inside the "Map tools" popover without toggling it off if already active. */
+export async function selectBrush(page: Page, brush: TerrainBrush): Promise<void> {
+  await openMapTools(page);
+  const btn = mapToolsPanel(page).getByRole('button', { name: BRUSH_LABELS[brush], exact: true });
+  if ((await btn.getAttribute('aria-pressed')) !== 'true') {
+    await btn.click();
+  }
+}
+
+/** Selects a map light brush pill inside the "Map tools" popover without toggling it off if already active. */
+export async function selectLightBrush(page: Page, brush: LightBrush): Promise<void> {
+  await openMapTools(page);
+  const btn = mapToolsPanel(page).getByRole('button', { name: LIGHT_BRUSH_LABELS[brush], exact: true });
+  if ((await btn.getAttribute('aria-pressed')) !== 'true') {
+    await btn.click();
+  }
 }
 
 /** Drag across the empty map from one cell to another (box select, ruler, wall painting). */
@@ -130,8 +174,9 @@ export async function dragCells(page: Page, from: [number, number], to: [number,
 
 /** Closes the "Map tools" popover (it covers the top right of the map) by clicking its button; the chosen brush stays active. */
 export async function closeMapTools(page: Page): Promise<void> {
-  if (await page.getByLabel('Fog and terrain brush').isVisible().catch(() => false)) {
+  const panel = mapToolsPanel(page);
+  if (await panel.isVisible().catch(() => false)) {
     await page.getByRole('button', { name: /^Map tools/ }).click();
-    await page.getByLabel('Fog and terrain brush').waitFor({ state: 'hidden', timeout: 5000 });
+    await panel.waitFor({ state: 'hidden', timeout: 5000 });
   }
 }

@@ -303,6 +303,7 @@ export function DmHubModal({
           onSetWorldMapImage={onSetWorldMapImage}
           onUpsertWorldMapPin={onUpsertWorldMapPin}
           onDeleteWorldMapPin={onDeleteWorldMapPin}
+          onAdvanceClock={onAdvanceClock}
         />
       )}
 

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import type { CampaignRecord, WorldMapPin } from '../../types/campaign';
+import { TravelCalculatorCard } from './TravelCalculatorCard';
 
 interface WorldMapTabProps {
   campaign: CampaignRecord;
   onSetWorldMapImage?: (dataUrl: string | undefined) => void;
   onUpsertWorldMapPin?: (pin: WorldMapPin) => void;
   onDeleteWorldMapPin?: (pinId: string) => void;
+  onAdvanceClock?: (deltaMinutes: number) => void;
 }
 
 export function WorldMapTab({
@@ -14,6 +16,7 @@ export function WorldMapTab({
   onSetWorldMapImage,
   onUpsertWorldMapPin,
   onDeleteWorldMapPin,
+  onAdvanceClock,
 }: WorldMapTabProps) {
   const [pinLabel, setPinLabel] = useState('');
   const [pinKind, setPinKind] = useState<WorldMapPin['kind']>('location');
@@ -166,6 +169,8 @@ export function WorldMapTab({
           </div>
         );
       })()}
+
+      <TravelCalculatorCard weather={campaign.clock?.weather} onAdvanceClock={onAdvanceClock} />
     </div>
   );
 }

@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 import { check, closeSession, openApp, openSession, setRole, waitForStartup, type Session } from '../lib/app';
-import { cellPoint, closeMapTools, mapSvg, openBattlemap, openMapTools } from '../lib/battlemap';
+import { cellPoint, closeMapTools, mapSvg, openBattlemap, openMapTools, selectBrush } from '../lib/battlemap';
 import { setupCombat } from '../lib/combat';
 import { closeDialogs } from '../lib/live';
 
@@ -150,14 +150,12 @@ check('VTT window and secret door brushes work and Player View hides secret door
   await setRole(page, 'dm');
   await openBattlemap(page);
 
-  await openMapTools(page);
-  await page.getByLabel('Fog and terrain brush').selectOption('window');
+  await selectBrush(page, 'window');
   await closeMapTools(page);
   const winPt = await cellPoint(page, 5, 4);
   await page.mouse.click(winPt.x, winPt.y);
 
-  await openMapTools(page);
-  await page.getByLabel('Fog and terrain brush').selectOption('secret');
+  await selectBrush(page, 'secret');
   await closeMapTools(page);
   const secPt = await cellPoint(page, 5, 5);
   await page.mouse.click(secPt.x, secPt.y);

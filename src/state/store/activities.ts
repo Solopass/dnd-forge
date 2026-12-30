@@ -23,6 +23,7 @@ import { notifyReactionSeatNotice } from './reaction-notify';
 import { checkSpellComponent } from '../../engine/spell-components';
 import type { LiveCombatActionKind } from '../../engine/live-types';
 import type { ActiveEffect } from '../../types/combat';
+import { getConcentrationOverwriteWarning, readTurnAssistantEnabled } from '../../engine/turn-assistant';
 import { mergeAttackDamage, rollCardFromResult, type RollCard, type RollCardDamage } from '../../engine/game-log';
 import type { StoreCore } from './core';
 import type { useCombatActions } from './combat';
@@ -424,6 +425,20 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
           );
         } else if ((compCheck.consumed || !compCheck.ok) && compCheck.warning) {
           appendLog(`${activity.name}: ${compCheck.warning}`, 'warn');
+        }
+      }
+
+      if (readTurnAssistantEnabled() && activity.concentration) {
+        const existingConc = encounter.activeEffects.find(
+          (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
+        );
+        const warning = getConcentrationOverwriteWarning(
+          existingConc?.name,
+          activity.parentItemName || activity.name,
+          true
+        );
+        if (warning && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+          if (!window.confirm(`${warning}\n\nCast anyway?`)) return;
         }
       }
 

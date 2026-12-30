@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 import { check, closeSession, openApp, openSession, setRole, waitForStartup, type Session } from '../lib/app';
-import { cellPoint, closeMapTools, dragCells, dragToken, mapSvg, openBattlemap, openMapTools, tokenCell, tokenNames } from '../lib/battlemap';
+import { cellPoint, closeMapTools, dragCells, dragToken, mapSvg, openBattlemap, openMapTools, selectBrush, selectLightBrush, tokenCell, tokenNames } from '../lib/battlemap';
 import { seeText, setRandom, setupCombat } from '../lib/combat';
 import { closeDialogs } from '../lib/live';
 
@@ -18,7 +18,7 @@ afterAll(async () => {
   await closeSession(s);
 });
 
-const rulerText = async (p: Page) => (await mapSvg(p).locator('text').allTextContents()).filter((t) => /\d ft$/.test(t));
+const rulerText = async (p: Page) => (await mapSvg(p).locator('text').allTextContents()).filter((t) => /^\d+ ft(?: · |$)/.test(t));
 const modeButton = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
 const ringCount = (p: Page) => mapSvg(p).locator('.battlemap__group-ring').count();
 const terrainButton = (p: Page) => p.getByRole('button', { name: /^Clear Terrain/ });
@@ -62,9 +62,9 @@ check('drag the paladin next to the foe: it lands on the cell and the foe stays 
 check('ruler: dragging 5 cells measures 25 ft, it stays after release, Esc clears it', async () => {
   await modeButton(page, 'Measure').click();
   await dragCells(page, [2, 6], [7, 6]);
-  expect(await rulerText(page)).toEqual(['25 ft']);
+  expect((await rulerText(page))[0] ?? '').toMatch(/^25 ft(?: · |$)/);
   await page.waitForTimeout(500);
-  expect(await rulerText(page)).toEqual(['25 ft']);
+  expect((await rulerText(page))[0] ?? '').toMatch(/^25 ft(?: · |$)/);
   await page.keyboard.press('Escape');
   expect(await rulerText(page)).toEqual([]);
   await expect(mapSvg(page).isVisible()).resolves.toBe(true); // the first Esc must not close the map
@@ -72,6 +72,7 @@ check('ruler: dragging 5 cells measures 25 ft, it stays after release, Esc clear
 });
 
 check('box select: an empty box selects nothing, a box round three tokens rings all three', async () => {
+  await modeButton(page, 'Move').click();
   await dragCells(page, [0, 8], [4, 11]);
   expect(await ringCount(page)).toBe(0);
   await dragCells(page, [10, 0], [15, 4]);
@@ -81,12 +82,11 @@ check('box select: an empty box selects nothing, a box round three tokens rings 
 });
 
 check('walls: painting a column makes 12 wall cells; a door replaces one and toggles when clicked', async () => {
-  await openMapTools(page);
-  await page.getByLabel('Fog and terrain brush').selectOption('wall');
+  await selectBrush(page, 'wall');
   await dragCells(page, [6, 0], [6, 11], 24);
   await openMapTools(page); // painting on the map closes the popover
   await expect(terrainButton(page).innerText()).resolves.toBe('Clear Terrain (12)');
-  await page.getByLabel('Fog and terrain brush').selectOption('door');
+  await selectBrush(page, 'door');
   await page.keyboard.press('Escape');
   const door = await cellPoint(page, 6, 5);
   await page.mouse.click(door.x, door.y);
@@ -125,8 +125,7 @@ check('darkness: with vision on and the ambient light dark, a player sees no foe
   // back to the DM view, put a torch (20 ft bright) on the paladin's cell, look again as the player
   await openMapTools(page);
   await page.getByRole('button', { name: /^Preview as player/ }).click();
-  await openMapTools(page);
-  await page.getByLabel('Map light brush').selectOption('torch');
+  await selectLightBrush(page, 'torch');
   await closeMapTools(page);
   const at = await cellPoint(page, 11, 3); // an empty cell next to the paladin and the foe
   await page.mouse.click(at.x, at.y);
@@ -254,7 +253,7 @@ check('DM: Fog All covers the grid and Clear Fog removes it; Fog Paint adds fog 
   await page.getByRole('button', { name: /^Clear Fog \(240\)$/ }).click();
   await expect(page.getByRole('button', { name: /^Clear Fog \(/ }).isVisible()).resolves.toBe(false);
 
-  await page.getByLabel('Fog and terrain brush').selectOption('fog_paint');
+  await selectBrush(page, 'fog_paint');
   await dragCells(page, [0, 0], [2, 0], 6);
   await openMapTools(page);
   await expect(page.getByRole('button', { name: /^Clear Fog \([1-9]\d*\)$/ }).isVisible()).resolves.toBe(true);

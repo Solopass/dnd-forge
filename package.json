@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && vitest run",
     "content:validate": "bun run scripts/content-tool.ts validate",
     "content:lint": "bun run scripts/content-tool.ts lint",
     "content:report": "bun run scripts/content-tool.ts report",

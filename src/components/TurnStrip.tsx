@@ -165,7 +165,17 @@ export function TurnStrip({ model, onEndMyTurn, onNextTurn, onShowSummary, onOpe
             </button>
           )}
           {waiting ? (
-            <span className="forge-muted turn-strip__waiting">Turn ended, waiting for the DM</span>
+            <span className="forge-row gap-1">
+              <span className="forge-muted turn-strip__waiting">Turn ended, waiting for the DM</span>
+              <button
+                type="button"
+                className="btn btn-sm"
+                title="Re-send end of turn if the DM did not receive it"
+                onClick={onEndMyTurn}
+              >
+                Retry
+              </button>
+            </span>
           ) : model.endTurn === 'turn_done' ? (
             <button
               type="button"

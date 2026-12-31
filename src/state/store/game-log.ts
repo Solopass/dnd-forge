@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LOG_PAGE, LOG_UI_LIMIT, type GameLogEvent, type GameLogFilter } from '../../engine/game-log';
 import { loadGameLog } from '../../storage/db';
 import type { StoreCore } from './core';
@@ -30,6 +30,8 @@ export function useGameLogActions(core: StoreCore) {
   const { campaign, consoleLines, setConsoleLines, appendLog, flushGameLog, logKeepRef, liveStatus, dmRollsHidden, setDmRollsHidden } = core;
   const [gameLogFilter, setGameLogFilter] = useState<GameLogFilter>('all');
   const [canLoadOlderLog, setCanLoadOlderLog] = useState(false);
+  const activeCampaignIdRef = useRef(campaign.id);
+  activeCampaignIdRef.current = campaign.id;
 
   // show the last 200 saved lines of this campaign (also on a campaign switch: the log belongs to the campaign)
   useEffect(() => {
@@ -65,8 +67,10 @@ export function useGameLogActions(core: StoreCore) {
       setCanLoadOlderLog(false);
       return;
     }
+    const targetCampaignId = campaign.id;
     const oldest = Math.min(...seqs);
-    const rows = await loadGameLog(campaign.id, { limit: LOG_PAGE, beforeSeq: oldest });
+    const rows = await loadGameLog(targetCampaignId, { limit: LOG_PAGE, beforeSeq: oldest });
+    if (activeCampaignIdRef.current !== targetCampaignId) return;
     logKeepRef.current += rows.length;
     setConsoleLines((prev) => {
       const have = new Set(prev.map((l) => l.seq).filter((n): n is number => n !== undefined));

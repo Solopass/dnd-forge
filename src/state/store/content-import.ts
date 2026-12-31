@@ -56,7 +56,7 @@ import { perLevelHpOf, withPerLevelHpChange } from '../../engine/hp-bonus';
 import type { RulesetChoice, StoreCore } from './core';
 import type { useCombatActions } from './combat';
 
-export type PackActionResult = { ok: true; pack?: InstalledPack } | { ok: false; error: string };
+export type PackActionResult = { ok: true; pack?: InstalledPack; staged?: boolean } | { ok: false; error: string };
 export type PackUpdateStatus = 'current' | 'available' | 'unknown';
 
 export type ContentImportDeps = Pick<ReturnType<typeof useCombatActions>, 'addMonsterToEncounter'>;
@@ -117,6 +117,8 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   packsLiveRef.current = packs;
   const compendiumLiveRef = useRef(compendium);
   compendiumLiveRef.current = compendium;
+  const characterListLiveRef = useRef(characterList);
+  characterListLiveRef.current = characterList;
 
   /** Shows the "N new, M exact duplicates, K possible duplicates" preview; `commit` only runs on Import. */
   const stageImport = useCallback(
@@ -175,14 +177,29 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         const ids = new Set(piped.accepted.map((e) => e.id));
         setCompendium((prev) => [...piped.accepted, ...prev.filter((e) => !ids.has(e.id))]);
       }
-      for (const imported of piped.characters) {
-        const ch = prepareImportedCharacter(imported, packsLiveRef.current);
-        await saveCharacter(ch);
-        setCharacterList((prev) => (prev.some((p) => p.id === ch.id) ? prev : [...prev, ch]));
-        setRawChar(ch);
+      if (piped.characters.length > 0) {
+        const existingIds = new Set((await db.characters.toCollection().primaryKeys()).map(String));
+        for (const imported of piped.characters) {
+          const collided = existingIds.has(imported.id);
+          const candidate: RawCharacterState = collided
+            ? {
+                ...structuredClone(imported),
+                id: `char-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+                name: `${imported.name} (Imported)`,
+              }
+            : imported;
+          const ch = prepareImportedCharacter(candidate, packsLiveRef.current);
+          existingIds.add(ch.id);
+          await saveCharacter(ch);
+          setCharacterList((prev) => (prev.some((p) => p.id === ch.id) ? prev : [...prev, ch]));
+          setRawChar(ch);
+          if (collided) {
+            appendLog(`Imported "${imported.name}" as "${ch.name}" to avoid overwriting an existing character with the same ID.`, 'info');
+          }
+        }
       }
     },
-    []
+    [appendLog]
   );
 
   const confirmPendingImport = useCallback(async () => {
@@ -191,8 +208,14 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     // nothing picked yet: the preview stays open until the player chooses 2014 or 2024
     if (pending.rulesetChoice && pending.rulesetChoice.selected === null) return;
     setPendingImport(null);
-    await pending.commit();
-  }, [pendingImport]);
+    try {
+      await pending.commit();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      appendLog(`Import of ${pending.label} failed: ${msg}`, 'warn');
+      pushToast(`Import failed: ${msg}`, 'warn');
+    }
+  }, [pendingImport, appendLog, pushToast]);
 
   const cancelPendingImport = useCallback(() => {
     if (pendingImport) appendLog(`Import of ${pendingImport.label} cancelled; nothing was written.`, 'info');
@@ -254,14 +277,20 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     async (packId: string) => {
       const pack = BUILTIN_CONTENT_PACKS.find((p) => p.id === packId);
       if (!pack) return;
-      const piped = runImportPipelineOnEntities(pack.entities, { name: pack.name, explicitIds: true });
-      await upsertCompendiumEntities(piped.accepted);
-      const refreshed = await db.compendium.toArray();
-      setCompendium(refreshed);
-      logPipelineIssues(piped);
-      appendLog(`Installed "${pack.name}" (${piped.accepted.length} entries added to local Compendium; ${summarizeReport(buildImportReport(piped))}).`, 'info');
+      try {
+        const piped = runImportPipelineOnEntities(pack.entities, { name: pack.name, explicitIds: true });
+        await upsertCompendiumEntities(piped.accepted);
+        const refreshed = await db.compendium.toArray();
+        setCompendium(refreshed);
+        logPipelineIssues(piped);
+        appendLog(`Installed "${pack.name}" (${piped.accepted.length} entries added to local Compendium; ${summarizeReport(buildImportReport(piped))}).`, 'info');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        appendLog(`Failed to install "${pack.name}": ${msg}`, 'warn');
+        pushToast(`Pack install failed: ${msg}`, 'warn');
+      }
     },
-    [appendLog, logPipelineIssues]
+    [appendLog, pushToast, logPipelineIssues]
   );
 
   /** Fields of a D&D Beyond sheet (already read from the PDF) -> import preview with the 2014 / 2024 choice. */
@@ -321,47 +350,59 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   /** Pasted text of any kind (Markdown statblock, Free5e page, JSON, CSV): the pipeline works out what it is. */
   const importMarkdownHomebrew = useCallback(
     async (rawMarkdown: string) => {
-      const byId = new Map(compendium.map((e) => [e.id, e]));
-      const attempt = (chosen: ChoosableRuleset | undefined, quiet: boolean): void => {
-      const { piped, choice } = runWithRuleset(
-        (characterRuleset) => runImportPipeline(rawMarkdown, { name: 'pasted text', characterRuleset, resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) }),
-        chosen
-      );
-      if (!quiet) logPipelineIssues(piped);
-      if (piped.accepted.length === 0 && piped.characters.length === 0) {
-        appendLog(`Nothing was imported from the pasted text (${piped.rejected[0]?.reason ?? 'no entries found'}).`, 'warn');
-        return;
-      }
-      const single = piped.accepted.length === 1 && piped.characters.length === 0 ? piped.accepted[0]! : null;
-      const label = single ? `"${single.name}" (${piped.format === 'free5e-markdown' ? 'Free5e Markdown' : 'pasted text'})` : `${piped.accepted.length} entries (pasted text)`;
-      stageImport(label, piped.accepted, piped.characters.length, async () => {
-        await commitPipelineResult(piped);
-        if (single && single.category === 'monster' && single.monsterMeta) {
-          addMonsterToEncounter(
-            single.name,
-            single.monsterMeta.ac,
-            single.monsterMeta.hp,
-            single.monsterMeta.dexModifier,
-            single.activities,
-            single.monsterMeta.cr,
-            single.monsterMeta,
-            single.entries.join(' '),
-            single.imageUrl
+      try {
+        const byId = new Map(compendiumLiveRef.current.map((e) => [e.id, e]));
+        const attempt = (chosen: ChoosableRuleset | undefined, quiet: boolean): void => {
+          const { piped, choice } = runWithRuleset(
+            (characterRuleset) => runImportPipeline(rawMarkdown, { name: 'pasted text', characterRuleset, resolveEntity: (id) => byId.get(id), classLookup: (className) => getClassDefinition(className, buildClassIndex(packsLiveRef.current)) }),
+            chosen
           );
-        } else if (single) {
-          persistCharacter((prev) => ({ ...prev, items: [single, ...prev.items] }));
-        }
-        appendLog(
-          single
-            ? `Imported "${single.name}" (${single.category}${piped.repaired.length > 0 ? `, repaired: ${piped.repaired[0]!.notes.join('; ')}` : ''}).`
-            : `Imported ${piped.accepted.length} entities and ${piped.characters.length} character(s) from pasted text (${summarizeReport(buildImportReport(piped))}).`,
-          piped.repaired.length > 0 ? 'warn' : 'info'
-        );
-      }, { report: buildImportReport(piped), ...(choice ? { rulesetChoice: choice, reStage: (r: ChoosableRuleset) => attempt(r, true), quiet } : {}) });
-      };
-      attempt(undefined, false);
+          if (!quiet) logPipelineIssues(piped);
+          if (piped.accepted.length === 0 && piped.characters.length === 0) {
+            appendLog(`Nothing was imported from the pasted text (${piped.rejected[0]?.reason ?? 'no entries found'}).`, 'warn');
+            return;
+          }
+          const single = piped.accepted.length === 1 && piped.characters.length === 0 ? piped.accepted[0]! : null;
+          const label = single ? `"${single.name}" (${piped.format === 'free5e-markdown' ? 'Free5e Markdown' : 'pasted text'})` : `${piped.accepted.length} entries (pasted text)`;
+          stageImport(label, piped.accepted, piped.characters.length, async () => {
+            await commitPipelineResult(piped);
+            if (single && single.category === 'monster' && single.monsterMeta) {
+              addMonsterToEncounter(
+                single.name,
+                single.monsterMeta.ac,
+                single.monsterMeta.hp,
+                single.monsterMeta.dexModifier,
+                single.activities,
+                single.monsterMeta.cr,
+                single.monsterMeta,
+                single.entries.join(' '),
+                single.imageUrl
+              );
+            } else if (single) {
+              const sheetItem: CompendiumEntity = {
+                ...structuredClone(single),
+                id: `${single.id}-${Date.now().toString(36)}`,
+                equipped: true,
+                prepared: true,
+              };
+              persistCharacter((prev) => withPerLevelHpChange(prev, [sheetItem, ...prev.items]));
+            }
+            appendLog(
+              single
+                ? `Imported "${single.name}" (${single.category}${piped.repaired.length > 0 ? `, repaired: ${piped.repaired[0]!.notes.join('; ')}` : ''}).`
+                : `Imported ${piped.accepted.length} entities and ${piped.characters.length} character(s) from pasted text (${summarizeReport(buildImportReport(piped))}).`,
+              piped.repaired.length > 0 ? 'warn' : 'info'
+            );
+          }, { report: buildImportReport(piped), ...(choice ? { rulesetChoice: choice, reStage: (r: ChoosableRuleset) => attempt(r, true), quiet } : {}) });
+        };
+        attempt(undefined, false);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        appendLog(`Paste import failed: ${msg}`, 'warn');
+        pushToast(`Import failed: ${msg}`, 'warn');
+      }
     },
-    [compendium, persistCharacter, addMonsterToEncounter, appendLog, stageImport, logPipelineIssues, commitPipelineResult]
+    [persistCharacter, addMonsterToEncounter, appendLog, pushToast, stageImport, logPipelineIssues, commitPipelineResult]
   );
 
   /** A file's text (JSON, 5e.tools, backup bundle, Markdown, CSV). Pass the file name when there is one: it hints the category. */
@@ -389,18 +430,18 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             ]);
             if (refreshedChars.length > 0) {
               setCharacterList(refreshedChars);
-              setRawChar(refreshedChars[0]!);
+              setRawChar((prev) => refreshedChars.find((c) => c.id === prev.id) ?? refreshedChars[0]!);
             }
             setCompendium(refreshedCompendium);
             if (refreshedEncounters.length > 0) {
               setEncounterList(refreshedEncounters);
-              setEncounter(refreshedEncounters[0]!);
+              setEncounter((prev) => refreshedEncounters.find((e) => e.id === prev.id) ?? refreshedEncounters[0]!);
             }
             if (refreshedCampaigns.length > 0) {
               // an old backup has `externalRepo` and no `packs`
               const migrated = refreshedCampaigns.map(migrateCampaignPacks);
               setCampaignList(migrated);
-              setCampaign(migrated[0]!);
+              setCampaign((prev) => migrated.find((c) => c.id === prev.id) ?? migrated[0]!);
             }
             setScenes(refreshedScenes);
             appendLog(
@@ -455,13 +496,13 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       await upsertCompendiumEntities([entity]);
       setCompendium((prev) => [entity, ...prev.filter((i) => i.id !== entity.id)]);
       if (addToSheet && entity.category !== 'monster') {
-        persistCharacter((prev) => ({
-          ...prev,
-          items: [
-            { ...structuredClone(entity), equipped: true, prepared: true },
-            ...prev.items,
-          ],
-        }));
+        const sheetItem: CompendiumEntity = {
+          ...structuredClone(entity),
+          id: `${entity.id}-${Date.now().toString(36)}`,
+          equipped: true,
+          prepared: true,
+        };
+        persistCharacter((prev) => withPerLevelHpChange(prev, [sheetItem, ...prev.items]));
       }
       appendLog(`Created homebrew "${entity.name}" (${entity.category}${piped.repaired.length > 0 ? `; repaired: ${piped.repaired[0]!.notes.join('; ')}` : ''}).`, 'info');
     },
@@ -519,17 +560,27 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         return normQ ? buildSearchTokens(item).includes(normQ) : false;
       });
       // When the user explicitly searches for a magic bonus ("Weapon +1", "+2", "+3"),
-      // also include matching folded variants so they remain discoverable in Ctrl+K.
+      // also include matching folded variants so they remain discoverable in Ctrl+K,
+      // still respecting duplicate decisions and incomplete-monster filtering.
       if (/\+[123]/.test(rawQ)) {
         const seen = new Set(baseMatches.map((e) => e.id));
-        const extra = dedupeCompendium(effectiveCompendium, sourcePriority).filter(
-          (item) => !seen.has(item.id) && item.name.toLowerCase().includes(rawQ)
+        const unFolded = applyDuplicateDecisions(
+          dedupeCompendium(effectiveCompendium, sourcePriority),
+          dupDecisions.filter((d) => !d.orphaned)
         );
+        const extra = unFolded.filter((item) => {
+          if (seen.has(item.id) || !item.name.toLowerCase().includes(rawQ)) return false;
+          if (item.category !== 'monster') return true;
+          const m = item.monsterMeta;
+          if (!m || !Number.isFinite(m.ac) || m.ac <= 0 || !Number.isFinite(m.hp) || m.hp <= 0) return false;
+          const hasCr = m.cr !== undefined && m.cr !== null && String(m.cr).trim() !== '';
+          return hasCr || (!item.packId && /homebrew|custom/i.test(item.source));
+        });
         return extra.length > 0 ? [...baseMatches, ...extra] : baseMatches;
       }
       return baseMatches;
     },
-    [searchableCompendium, effectiveCompendium, sourcePriority]
+    [searchableCompendium, effectiveCompendium, sourcePriority, dupDecisions]
   );
 
   const importSingleCharacter = useCallback(
@@ -538,7 +589,8 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
      * re-sharing their sheet), so its token keeps matching the player's character. File imports keep both.
      */
     async (incoming: RawCharacterState, opts: { replaceSameId?: boolean } = {}) => {
-      const idCollision = characterList.some((c) => c.id === incoming.id);
+      const currentList = characterListLiveRef.current;
+      const idCollision = currentList.some((c) => c.id === incoming.id);
       const replace = idCollision && opts.replaceSameId === true;
       const copy: RawCharacterState = idCollision && !replace
         ? {
@@ -549,6 +601,10 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         : structuredClone(incoming);
       // spell slots, hit dice and class pools from the first moment (a re-shared sheet already has its own)
       const targetChar = replace ? copy : prepareImportedCharacter(copy, packsLiveRef.current);
+      // update the live ref before awaiting so concurrent imports in the same tick see this ID
+      characterListLiveRef.current = replace
+        ? characterListLiveRef.current.map((c) => (c.id === targetChar.id ? targetChar : c))
+        : [...characterListLiveRef.current, targetChar];
       await saveCharacter(targetChar);
       setCharacterList((prev) => (replace ? prev.map((c) => (c.id === targetChar.id ? targetChar : c)) : [...prev, targetChar]));
       setRawChar(targetChar);
@@ -556,7 +612,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       appendLog(`${replace ? 'Updated' : 'Imported'} character "${targetChar.name}".`, 'info');
       pushToast(`${replace ? 'Updated' : 'Imported'} character: ${targetChar.name}`, 'info');
     },
-    [characterList, appendLog, pushToast]
+    [appendLog, pushToast]
   );
 
   /**
@@ -651,6 +707,9 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         fetched.warnings.forEach((w) => appendLog(`  ${repoName}: ${w}`, 'warn'));
 
         const previous = curCompendium.filter((e) => e.packId === packId);
+        if (previous.length > 0 && fetched.entities.length === 0 && fetched.unreadable.length === 0) {
+          throw new Error(`Refusing to replace "${fetched.manifest.name}" (${previous.length} entries) with an empty fetch.`);
+        }
         const incomingIds = new Set(fetched.entities.map((e) => e.id));
         // a file that could not be read this time says nothing about its entries: they stay, marked "unreadable - kept"
         const unreadableFiles = new Set(fetched.unreadable);
@@ -662,7 +721,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         const diff = diffPackEntities(previous, fetched.entities);
         const removedIds = diff.removed.filter((id) => !keptIds.has(id));
         // entries an older repo sync left behind (custom-* ids, no provenance) that this pack carries again
-        const adoption = planLegacyAdoption(compendium, fetched.entities, [fetched.manifest.name, repoName]);
+        const adoption = planLegacyAdoption(curCompendium, fetched.entities, [fetched.manifest.name, repoName]);
         const adoptedOldIds = new Set(adoption.keys());
         const report: ImportReport = {
           ...fetched.report,
@@ -685,19 +744,19 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
           async () => {
             const keep = new Set(fetched.entities.map((e) => e.id));
             const stale = previous.filter((e) => !keep.has(e.id) && !keptIds.has(e.id)).map((e) => e.id);
-            if (adoption.size > 0) {
-              // references first (they point at the old ids), then the old copies go
-              const moved = await adoptEntityIds(adoption);
-              appendLog(`Adopted ${adoption.size} existing entries into ${fetched.manifest.name} (${moved.fixes} fix(es), ${moved.decisions} duplicate decision(s), ${moved.characterItems} sheet item(s) re-pointed).`, 'info');
-            }
             const toDelete = [...stale, ...adoptedOldIds];
-            if (toDelete.length > 0) {
-              await db.compendium.bulkDelete(toDelete);
-              if (stale.length > 0) await markOrphans(new Set(stale), true);
-            }
+            // Upsert incoming entities first so a failed write never leaves the old pack deleted.
             if (fetched.entities.length > 0) {
               await upsertCompendiumEntities(fetched.entities);
               await markOrphans(new Set([...keep, ...keptIds]), false);
+            }
+            if (adoption.size > 0) {
+              const moved = await adoptEntityIds(adoption);
+              appendLog(`Adopted ${adoption.size} existing entries into ${fetched.manifest.name} (${moved.fixes} fix(es), ${moved.decisions} duplicate decision(s), ${moved.characterItems} sheet item(s) re-pointed).`, 'info');
+            }
+            if (toDelete.length > 0) {
+              await db.compendium.bulkDelete(toDelete);
+              if (stale.length > 0) await markOrphans(new Set(stale), true);
             }
             const record: InstalledPack = {
               ...toInstalledPack(fetched, cfg),
@@ -771,7 +830,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
           },
           { replacePackId: packId, report, excludeIds: adoptedOldIds, ...(mode.silent ? { silent: true } : {}) }
         );
-        return { ok: true, ...(installed ? { pack: installed } : {}) };
+        return installed ? { ok: true, pack: installed } : { ok: true, staged: true };
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         appendLog(kind === 'sync' ? `Campaign repo sync failed: ${msg}` : `Pack ${kind} failed: ${msg}`, 'warn');
@@ -837,9 +896,11 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
           const isPackChar = (c: (typeof allChars)[number]) =>
             c.id.startsWith(packPrefix) ||
             (c as (typeof allChars)[number] & { packId?: string }).packId === packId;
+          const deletedIds = new Set<string>();
           for (const ch of allChars) {
             if (opts?.removeCharacters && isPackChar(ch)) {
               await db.characters.delete(ch.id);
+              deletedIds.add(ch.id);
               continue;
             }
             if (opts?.removeFromSheets) {
@@ -847,19 +908,22 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
                 (it) => it.packId !== packId && !removedIds.has(it.id)
               );
               if (filtered.length !== ch.items.length) {
-                await db.characters.put({ ...ch, items: filtered });
+                await db.characters.put(withPerLevelHpChange(ch, filtered));
               }
             }
           }
           const remaining = await db.characters.toArray();
           core.setCharacterList(remaining);
-          if (opts?.removeFromSheets) {
-            core.persistCharacter((prev) => ({
-              ...prev,
-              items: prev.items.filter(
+          const activeWasDeleted = deletedIds.has(rawCharRef.current.id);
+          if (activeWasDeleted) {
+            if (remaining.length > 0) setRawChar(remaining[0]!);
+          } else if (opts?.removeFromSheets) {
+            core.persistCharacter((prev) => {
+              const filtered = prev.items.filter(
                 (it) => it.packId !== packId && !removedIds.has(it.id)
-              ),
-            }));
+              );
+              return filtered.length === prev.items.length ? prev : withPerLevelHpChange(prev, filtered);
+            });
           }
         }
 
@@ -936,13 +1000,14 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   }, [syncTablePacks]);
 
   const syncCampaignExternalRepo = useCallback(
-    async (repoConfig?: ExternalRepoConfig, persistAsCampaignRepo = true) => {
+    async (repoConfig?: ExternalRepoConfig, persistAsCampaignRepo = true): Promise<PackActionResult> => {
       const cfg = repoConfig ?? campaign.externalRepo;
       if (!cfg?.owner || !cfg?.repo) {
-        appendLog('Set an owner/repo (e.g. Solopass/my-campaign) before syncing.', 'warn');
-        return;
+        const error = 'Set an owner/repo (e.g. Solopass/my-campaign) before syncing.';
+        appendLog(error, 'warn');
+        return { ok: false, error };
       }
-      await stagePackFromRepo(cfg, 'sync', persistAsCampaignRepo);
+      return stagePackFromRepo(cfg, 'sync', persistAsCampaignRepo);
     },
     [campaign.externalRepo, appendLog, stagePackFromRepo]
   );
@@ -950,14 +1015,16 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   const syncFree5ePack = useCallback(async () => {
     setFree5eSyncing(true);
     try {
-      await syncCampaignExternalRepo(
+      const res = await syncCampaignExternalRepo(
         { owner: 'Solopass', repo: 'free5e', branch: 'main' },
         false
       );
-      try {
-        localStorage.setItem('sidereroll-free5e-autosynced', '1');
-      } catch {
-        // ignore
+      if (res.ok) {
+        try {
+          localStorage.setItem('sidereroll-free5e-autosynced', '1');
+        } catch {
+          // ignore
+        }
       }
     } finally {
       setFree5eSyncing(false);
@@ -978,8 +1045,9 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         pushToast('Add a GitHub Sync Token in Settings first.', 'warn');
         return;
       }
-      const slug = character.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || character.id;
-      const filePath = `characters/${slug}.json`;
+      const nameSlug = character.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      const idSlug = character.id.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(-8) || 'pc';
+      const filePath = `characters/${nameSlug ? `${nameSlug}-${idSlug}` : idSlug}.json`;
       try {
         await pushFileToGitHubRepo(
           cfg,
@@ -1014,7 +1082,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         return;
       }
       const builtinIds = new Set(BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities).map((e) => e.id));
-      const customOnly = compendium.filter((e) => !builtinIds.has(e.id));
+      const customOnly = compendium.filter((e) => !builtinIds.has(e.id) && !e.packId);
       const packPath = cfg.packPath?.trim() || 'campaign-pack.json';
       try {
         const existingManifest = await tryFetchExistingManifest(cfg, token);

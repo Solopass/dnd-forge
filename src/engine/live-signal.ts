@@ -49,18 +49,31 @@ export function slimSdp(sdp: string): string {
   return lines.join('\r\n') + '\r\n';
 }
 
-async function pipeThrough(bytes: Uint8Array, stream: { readable: ReadableStream<Uint8Array>; writable: WritableStream<BufferSource> }): Promise<Uint8Array> {
+async function pipeThrough(
+  bytes: Uint8Array,
+  stream: { readable: ReadableStream<Uint8Array>; writable: WritableStream<BufferSource> },
+  maxBytes?: number
+): Promise<Uint8Array> {
   const writer = stream.writable.getWriter();
   void writer.write(bytes as unknown as BufferSource).catch(() => undefined);
   void writer.close().catch(() => undefined);
   const reader = stream.readable.getReader();
   const parts: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value);
-    total += value.length;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.length;
+      if (maxBytes !== undefined && total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('oversized');
+      }
+      parts.push(value);
+    }
+  } finally {
+    reader.releaseLock();
   }
   const out = new Uint8Array(total);
   let offset = 0;
@@ -120,6 +133,9 @@ function cleanName(v: unknown, fallback: string): string {
   return typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : fallback;
 }
 
+const MAX_SIGNAL_CODE_LENGTH = 150_000;
+const MAX_DECOMPRESSED_BYTES = 160_000;
+
 /** Reads any code (v1 or v2, with or without prefix, or a whole join link). Throws a plain-words Error when it cannot. */
 export async function decodeSignal(kind: SignalKind, raw: string): Promise<SignalPayload> {
   const found = extractLiveCode(raw);
@@ -134,11 +150,18 @@ export async function decodeSignal(kind: SignalKind, raw: string): Promise<Signa
     throw new Error(kind === 'invite' ? 'That is not an invite code (it looks like a reply or a character code).' : 'That is not a reply code (it looks like an invite or a character code).');
   }
   const label = kind === 'invite' ? 'invite' : 'reply';
+  if (code.length > MAX_SIGNAL_CODE_LENGTH) {
+    throw new Error(`Invalid or oversized WebRTC ${label} code.`);
+  }
   let parsed: unknown;
   try {
     if (version === 2) {
       if (!canCompress()) throw new Error('nocompress');
-      const bytes = await pipeThrough(base64UrlToBytes(code), new DecompressionStream('deflate-raw') as never);
+      const bytes = await pipeThrough(
+        base64UrlToBytes(code),
+        new DecompressionStream('deflate-raw') as never,
+        MAX_DECOMPRESSED_BYTES
+      );
       parsed = JSON.parse(new TextDecoder().decode(bytes));
     } else {
       parsed = JSON.parse(fromBase64Url(code));
@@ -146,6 +169,9 @@ export async function decodeSignal(kind: SignalKind, raw: string): Promise<Signa
   } catch (err) {
     if (err instanceof Error && err.message === 'nocompress') {
       throw new Error('This browser cannot read short codes. Use a current Chrome, Edge, Firefox or Safari.');
+    }
+    if (err instanceof Error && err.message === 'oversized') {
+      throw new Error(`Invalid or oversized WebRTC ${label} code.`);
     }
     throw new Error(`Invalid or corrupted WebRTC ${label} code.`);
   }

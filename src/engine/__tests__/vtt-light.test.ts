@@ -109,8 +109,8 @@ describe('computeVisionField', () => {
     const walls: TerrainCell[] = Array.from({ length: 30 }, (_, i) => ({ x: 20, y: i, kind: 'wall' as const }));
     const field = computeVisionField(viewers, 40, 40, 5, walls, { ambient: 'dark', lights });
     expect(field.visible.size).toBeGreaterThan(100);
-    // the same inputs hit the cache
-    expect(computeVisionField(viewers, 40, 40, 5, walls, { ambient: 'dark', lights })).toBe(field);
+    // the same inputs hit the cache (cloned so callers cannot mutate cached sets)
+    expect(computeVisionField(viewers, 40, 40, 5, walls, { ambient: 'dark', lights })).toStrictEqual(field);
   });
 });
 

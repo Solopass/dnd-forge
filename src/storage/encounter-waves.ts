@@ -27,11 +27,14 @@ function readEncounterList(key: string): EncounterPreset[] {
   }
 }
 
-function saveEncounterList(key: string, next: EncounterPreset[]): void {
+export const MAX_WAVE_ITEM_COUNT = 50;
+
+function saveEncounterList(key: string, next: EncounterPreset[]): boolean {
   try {
     localStorage.setItem(key, JSON.stringify(next));
+    return true;
   } catch {
-    // ignore storage errors
+    return false;
   }
 }
 
@@ -47,13 +50,16 @@ export function readWaveQueue(): EncounterPreset[] {
   return readEncounterList(ENCOUNTER_WAVES_KEY);
 }
 
-export function saveWaveQueue(next: EncounterPreset[]): void {
-  saveEncounterList(ENCOUNTER_WAVES_KEY, next);
-  try {
-    window.dispatchEvent(new Event(WAVES_CHANGED_EVENT));
-  } catch {
-    // ignore non-DOM environments
+export function saveWaveQueue(next: EncounterPreset[]): boolean {
+  const saved = saveEncounterList(ENCOUNTER_WAVES_KEY, next);
+  if (saved) {
+    try {
+      window.dispatchEvent(new Event(WAVES_CHANGED_EVENT));
+    } catch {
+      // ignore non-DOM environments
+    }
   }
+  return saved;
 }
 
 export function resolvePresetMonsters(
@@ -67,7 +73,9 @@ export function resolvePresetMonsters(
       compendiumMonsters.find((m) => m.id === item.entityId) ??
       compendiumMonsters.find((m) => m.name.toLowerCase() === item.name.toLowerCase());
     if (!match) continue;
-    const count = Number.isFinite(item.count) ? Math.max(1, Math.floor(item.count)) : 1;
+    const count = Number.isFinite(item.count)
+      ? Math.min(MAX_WAVE_ITEM_COUNT, Math.max(1, Math.floor(item.count)))
+      : 1;
     for (let i = 0; i < count; i++) {
       out.push(match);
     }
@@ -83,7 +91,7 @@ export interface PoppedWaveResult {
 
 export function popNextWave(
   compendiumMonsters: readonly CompendiumEntity[]
-): { ok: true; result: PoppedWaveResult } | { ok: false; empty?: boolean; waveName?: string } {
+): { ok: true; result: PoppedWaveResult } | { ok: false; empty?: boolean; waveName?: string; storageError?: boolean } {
   const queue = readWaveQueue();
   const [head, ...rest] = queue;
   if (!head) return { ok: false, empty: true };
@@ -91,6 +99,8 @@ export function popNextWave(
   if (monsters.length === 0) {
     return { ok: false, waveName: head.name };
   }
-  saveWaveQueue(rest);
+  if (!saveWaveQueue(rest)) {
+    return { ok: false, waveName: head.name, storageError: true };
+  }
   return { ok: true, result: { wave: head, monsters, remaining: rest } };
 }

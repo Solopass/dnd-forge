@@ -125,7 +125,14 @@ export function normalizeIncomingCharacter(
 
   if (native) {
     const skillProficiencies = Object.fromEntries(SKILLS.map((s) => [s, 0])) as RawCharacterState['skillProficiencies'];
-    if (isObj(raw.skillProficiencies)) Object.assign(skillProficiencies, raw.skillProficiencies);
+    if (isObj(raw.skillProficiencies)) {
+      for (const s of SKILLS) {
+        const val = raw.skillProficiencies[s];
+        if (val === 0 || val === 1 || val === 2 || val === 0.5) {
+          skillProficiencies[s] = val;
+        }
+      }
+    }
     const character: RawCharacterState = {
       ...(raw as unknown as RawCharacterState),
       id,

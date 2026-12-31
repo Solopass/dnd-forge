@@ -163,6 +163,7 @@ export function HomebrewBuilderModal({ isOpen, onClose, seed, extraClasses = [],
             disabled={saving}
             onClick={() => {
               setDrafts((prev) => ({ ...prev, [tab]: blankDraft(tab) }));
+              delete lastGood.current[tab];
               setShowErrors(false);
               setStatus(null);
             }}

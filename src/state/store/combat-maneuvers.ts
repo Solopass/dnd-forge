@@ -148,7 +148,7 @@ export function useCombatManeuvers(
       const linkedGrappler = escapee.grappledById
         ? currentEnc.combatants.find((c) => c.id === escapee.grappledById)
         : undefined;
-      if (linkedGrappler && linkedGrappler.hp.current <= 0) {
+      if (escapee.grappledById && (!linkedGrappler || linkedGrappler.hp.current <= 0)) {
         persistEncounter((prev) => ({
           ...prev,
           combatants: prev.combatants.map((c) =>
@@ -161,7 +161,9 @@ export function useCombatManeuvers(
               : c
           ),
         }));
-        const msg = `${escapee.name} is released from ${linkedGrappler.name}'s grapple (grappler is down).`;
+        const msg = linkedGrappler
+          ? `${escapee.name} is released from ${linkedGrappler.name}'s grapple (grappler is down).`
+          : `${escapee.name} is released from the grapple (grappler is gone).`;
         appendLog(msg, 'info');
         core.pushToast(msg, 'info');
         return;
@@ -170,8 +172,8 @@ export function useCombatManeuvers(
         (linkedGrappler && linkedGrappler.hp.current > 0 ? linkedGrappler : undefined) ??
         (grapplerId && grapplerId !== escapee.id ? currentEnc.combatants.find((c) => c.id === grapplerId) : undefined) ??
         fallbackHostiles[0];
-      if (!grappler) {
-        core.pushToast('Select a grappler token to contest the escape.', 'warn');
+      if (!grappler || grappler.hp.current <= 0) {
+        core.pushToast('Select a living grappler token to contest the escape.', 'warn');
         return;
       }
       const session = core.liveSessionRef.current;
@@ -220,7 +222,9 @@ export function useCombatManeuvers(
     (attackerId: string, targetId?: string, didHit = true) => {
       const currentEnc = encounterRef.current ?? encounter;
       const attacker = currentEnc.combatants.find((c) => c.id === attackerId);
-      if (!attacker || attacker.turnEconomyUsed?.reaction) return;
+      if (!attacker || attacker.hp.current <= 0 || attacker.turnEconomyUsed?.reaction) return;
+      const target = targetId ? currentEnc.combatants.find((c) => c.id === targetId) : undefined;
+      if (targetId && (!target || target.id === attacker.id || target.hp.current <= 0)) return;
       const session = core.liveSessionRef.current;
       if (session && session.getState().role === 'player') {
         session.broadcast({
@@ -229,12 +233,11 @@ export function useCombatManeuvers(
           senderName: attacker.name,
           combatantId: attacker.id,
           action: 'resolve_oa',
-          ...(targetId ? { targetId } : {}),
+          ...(target ? { targetId: target.id } : {}),
           didHit,
         });
         return;
       }
-      const target = targetId ? currentEnc.combatants.find((c) => c.id === targetId) : undefined;
       const sentinelHit = Boolean(didHit && target && hasSentinelTrait(attacker));
       persistEncounter((prev) => ({
         ...prev,

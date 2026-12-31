@@ -88,21 +88,26 @@ export function useCharacterItemActions(core: StoreCore) {
 
   const toggleItemAttuned = useCallback(
     (itemId: string) => {
-      const items = rawCharRef.current.items;
-      const currentAttuned = items.filter((i) => i.requiresAttunement && i.attuned).length;
-      const target = items.find((i) => i.id === itemId);
-      if (target && target.requiresAttunement && !target.attuned && currentAttuned >= 3) {
+      let limitHit = false;
+      persistCharacter((prev) => {
+        const currentAttuned = prev.items.filter((i) => i.requiresAttunement && i.attuned).length;
+        const target = prev.items.find((i) => i.id === itemId);
+        if (target && target.requiresAttunement && !target.attuned && currentAttuned >= 3) {
+          limitHit = true;
+          return prev;
+        }
+        return {
+          ...prev,
+          items: prev.items.map((it) =>
+            it.id === itemId ? { ...it, attuned: !it.attuned } : it
+          ),
+        };
+      });
+      if (limitHit) {
         appendLog('Attunement limit reached (3/3 items). Unattune an item first.', 'warn');
-        return;
       }
-      persistCharacter((prev) => ({
-        ...prev,
-        items: prev.items.map((it) =>
-          it.id === itemId ? { ...it, attuned: !it.attuned } : it
-        ),
-      }));
     },
-    [rawCharRef, persistCharacter, appendLog]
+    [persistCharacter, appendLog]
   );
 
   /** Applies (or replaces) the choices for a feat on the sheet: ability points, skills, expertise, saves, tools. */

@@ -114,6 +114,7 @@ export function TableToolsPanel({
         aria-label="Roll tables"
         onContextMenu={(e) => {
           if (!table && !deck) return;
+          e.preventDefault();
           const items: ContextMenuItem[] = [];
           if (table) {
             items.push({ key: 'g-tbl', group: table.table.name });

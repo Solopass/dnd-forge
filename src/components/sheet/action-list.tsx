@@ -356,7 +356,7 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
             type="button"
             className="btn forge-nowrap"
             title="Cast as Ritual (10 min, spends no spell slot)"
-            onClick={() => onTriggerActivity(act, undefined, true)}
+            onClick={() => onTriggerActivity(effectiveAct, baseSlotLvl || undefined, true)}
           >
             Ritual
           </button>

@@ -103,8 +103,9 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
                       {shortLbl}
                     </span>
                     <div className="pip-row vitals__pip-row">
-                      {Array.from({ length: Math.min(pool.max, 9) }, (_, idx) => {
+                      {Array.from({ length: Math.max(0, Math.min(pool.max, 9)) }, (_, idx) => {
                         const filled = idx < pool.current;
+                        const target = filled ? idx : idx + 1;
                         return (
                           <button
                             key={idx}
@@ -112,7 +113,7 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
                             className={`pip ${filled ? 'filled' : ''}`}
                             aria-pressed={filled}
                             aria-label={`${pool.name} slot ${idx + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
-                            onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
+                            onClick={() => onAdjustResource(pool.id, target - pool.current)}
                           />
                         );
                       })}
@@ -137,8 +138,9 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
               </span>
               {pool.max > 0 && pool.max <= 6 && (
                 <div className="pip-row vitals__pip-row-2">
-                  {Array.from({ length: pool.max }, (_, idx) => {
+                  {Array.from({ length: Math.max(0, pool.max) }, (_, idx) => {
                     const filled = idx < pool.current;
+                    const target = filled ? idx : idx + 1;
                     return (
                       <button
                         key={idx}
@@ -146,7 +148,7 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
                         className={`pip ${filled ? 'filled' : ''}`}
                         aria-pressed={filled}
                         aria-label={`${pool.name} use ${idx + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
-                        onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
+                        onClick={() => onAdjustResource(pool.id, target - pool.current)}
                       />
                     );
                   })}
@@ -197,8 +199,9 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
         </div>
         {pool.max > 0 && pool.max <= 10 && (
           <div className="pip-row">
-            {Array.from({ length: pool.max }, (_, idx) => {
+            {Array.from({ length: Math.max(0, pool.max) }, (_, idx) => {
               const filled = idx < pool.current;
+              const target = filled ? idx : idx + 1;
               return (
                 <button
                   key={idx}
@@ -206,7 +209,7 @@ export function ResourcesBlock({ sheet, layoutVariant = 'classic', onAdjustResou
                   className={`pip ${filled ? 'filled' : ''}`}
                   aria-pressed={filled}
                   aria-label={`${pool.name} ${idx + 1} of ${pool.max} (${filled ? 'available' : 'spent'})`}
-                  onClick={() => onAdjustResource(pool.id, filled ? -1 : 1)}
+                  onClick={() => onAdjustResource(pool.id, target - pool.current)}
                 />
               );
             })}

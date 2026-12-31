@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { createSeededRng } from '../../engine/encounter-math';
 import { cardsFromText } from '../../engine/table-tools';
 import { drawCard, findCard, parseDecks, reconcileDeckState, reshuffleDiscard, sanitizeDeckStates, shuffleDeck as shuffleDeckPure, type DeckState } from '../../engine/card-decks';
@@ -68,6 +68,8 @@ export function useTableToolsActions(core: StoreCore) {
     }
     return out;
   }, [campaign.deckStates, decks]);
+  const deckStatesRef = useRef(deckStates);
+  deckStatesRef.current = deckStates;
 
   const writePack = useCallback(
     async (id: string, next: InstalledPack, empty: boolean) => {
@@ -209,6 +211,7 @@ export function useTableToolsActions(core: StoreCore) {
 
   const saveDeckState = useCallback(
     (key: string, state: DeckState) => {
+      deckStatesRef.current = { ...deckStatesRef.current, [key]: state };
       persistCampaign((prev) => ({ ...prev, deckStates: { ...(sanitizeDeckStates(prev.deckStates) ?? {}), [key]: state } }));
     },
     [persistCampaign]
@@ -230,13 +233,13 @@ export function useTableToolsActions(core: StoreCore) {
   const reshuffleDiscards = useCallback(
     (key: string): boolean => {
       const entry = decks.find((d) => d.key === key);
-      const state = deckStates[key];
+      const state = deckStatesRef.current[key];
       if (!entry || !state || state.discard.length === 0) return false;
       saveDeckState(key, reshuffleDiscard(state, createSeededRng(newSeed())));
       appendLog(`Reshuffled the discards of ${entry.deck.name} (${state.discard.length} cards).`, 'info');
       return true;
     },
-    [decks, deckStates, saveDeckState, appendLog]
+    [decks, saveDeckState, appendLog]
   );
 
   /** The next card of a deck, shuffling first if it was never shuffled. Null when the draw pile is empty. */
@@ -244,12 +247,12 @@ export function useTableToolsActions(core: StoreCore) {
     (key: string) => {
       const entry = decks.find((d) => d.key === key);
       if (!entry) return null;
-      const state = deckStates[key] ?? shuffleDeckPure(entry.deck, createSeededRng(newSeed()));
+      const state = deckStatesRef.current[key] ?? shuffleDeckPure(entry.deck, createSeededRng(newSeed()));
       const drawn = drawCard(state);
       const card = drawn.cardId ? findCard(entry.deck, drawn.cardId) : undefined;
       return { entry, state: drawn.state, card };
     },
-    [decks, deckStates]
+    [decks]
   );
 
   /** Draws the top card for the table (public) or for the DM alone (hidden), and logs it. */

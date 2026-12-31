@@ -134,8 +134,8 @@ export function DmScreenTab({ onRollExpression }: DmScreenTabProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {sec.rows.map((row) => (
-                      <tr key={row.topic}>
+                    {sec.rows.map((row, rIdx) => (
+                      <tr key={`${sec.id}-${row.topic}-${rIdx}`}>
                         <th scope="row">{row.topic}</th>
                         <td className="tabular">
                           {row.diceExpr ? (

@@ -88,14 +88,20 @@ export function fightWonLine(prev: CombatEncounterState, next: CombatEncounterSt
   return `All enemies are down: ${xp.toLocaleString('en-US')} XP${party > 1 ? ` (${Math.floor(xp / party).toLocaleString('en-US')} each for ${party} characters)` : ''}.`;
 }
 
-export function getEncounterMultiplier(monsterCount: number): number {
+const ENCOUNTER_MULTIPLIERS = [0.5, 1, 1.5, 2, 2.5, 3, 4] as const;
+
+export function getEncounterMultiplier(monsterCount: number, partySize = 4): number {
   if (monsterCount <= 0) return 1;
-  if (monsterCount === 1) return 1;
-  if (monsterCount === 2) return 1.5;
-  if (monsterCount <= 6) return 2;
-  if (monsterCount <= 10) return 2.5;
-  if (monsterCount <= 14) return 3;
-  return 4;
+  let idx: number;
+  if (monsterCount === 1) idx = 1;
+  else if (monsterCount === 2) idx = 2;
+  else if (monsterCount <= 6) idx = 3;
+  else if (monsterCount <= 10) idx = 4;
+  else if (monsterCount <= 14) idx = 5;
+  else idx = 6;
+  if (partySize < 3) idx = Math.min(ENCOUNTER_MULTIPLIERS.length - 1, idx + 1);
+  else if (partySize >= 6) idx = Math.max(0, idx - 1);
+  return ENCOUNTER_MULTIPLIERS[idx]!;
 }
 
 export type DifficultyRating = 'Trivial' | 'Easy' | 'Medium' | 'Hard' | 'Deadly';
@@ -124,7 +130,7 @@ export function evaluateEncounterDifficulty(
   }
 
   const rawXp = monsterCrs.reduce((sum, cr) => sum + crToXp(cr), 0);
-  const multiplier = getEncounterMultiplier(monsterCrs.length);
+  const multiplier = getEncounterMultiplier(monsterCrs.length, effectiveLevels.length);
   const adjustedXp = Math.round(rawXp * multiplier);
 
   let rating: DifficultyRating = 'Trivial';

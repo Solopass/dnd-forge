@@ -12,12 +12,19 @@ import { BUILTIN_CONTENT_PACKS } from './srd-packs';
 import { sourceTierOf } from './compendium-dedupe';
 import type { ChoosableRuleset } from './ruleset-suggestion';
 
+function slugifyPdfToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 function normalizeLookupName(name: string): string {
   return name
     .toLowerCase()
     .replace(/\([^)]*\)/g, '')
     .replace(/\s*[+-]\d+\s*$/, '')
-    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -655,7 +662,7 @@ export function buildCharacterFromDdbFields(
     let chargeResourceCost: { poolId: string; amount: number } | undefined;
     if (chargeMatch?.[1] && sourceLabel) {
       const maxCharges = Math.max(1, Number.parseInt(chargeMatch[1], 10) || 1);
-      const poolId = `item-charge-${sourceLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+      const poolId = `item-charge-${slugifyPdfToken(sourceLabel) || 'item'}`;
       if (!char.resources.some((r) => r.id === poolId)) {
         char.resources.push({
           id: poolId,
@@ -678,9 +685,8 @@ export function buildCharacterFromDdbFields(
     const srdSpell = findSrdEntityMatch(spellName, ['spell'], char.ruleset, extraPool);
     if (srdSpell) {
       const clone = structuredClone(srdSpell);
-      const sourceSuffix = sourceLabel
-        ? `-${sourceLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
-        : '';
+      const sourceSlug = sourceLabel ? slugifyPdfToken(sourceLabel) : '';
+      const sourceSuffix = sourceSlug ? `-${sourceSlug}` : '';
       clone.id = `ddb-spell-${srdSpell.id}${sourceSuffix}`;
       if (sourceLabel && !isClassSource) {
         clone.source = sourceLabel;
@@ -729,8 +735,9 @@ export function buildCharacterFromDdbFields(
         ? { poolId: `spell_slot_${inferredLevel}`, amount: 1 }
         : undefined;
 
+    const spellSlug = slugifyPdfToken(spellName) || 'spell';
     importedItems.push({
-      id: `ddb-spell-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
+      id: `ddb-spell-${spellSlug}-${seenSpellKeys.size}`,
       name: spellName,
       source: sourceLabel || 'D&D Beyond PDF',
       ruleset: char.ruleset,
@@ -747,7 +754,7 @@ export function buildCharacterFromDdbFields(
       spellLevel: inferredLevel,
       activities: [
         {
-          id: `act-ddb-${spellName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${seenSpellKeys.size}`,
+          id: `act-ddb-${spellSlug}-${seenSpellKeys.size}`,
           name: `Cast ${spellName}`,
           type: saveAbility ? 'save' : hasSpellAttack ? 'attack' : 'utility',
           actionEconomy: spellActionEconomy,
@@ -896,7 +903,7 @@ export function buildCharacterFromDdbFields(
       importedItems.push(clone);
     } else {
       importedItems.push({
-        id: `ddb-eq-${i}-${eqName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        id: `ddb-eq-${i}-${slugifyPdfToken(eqName) || 'item'}`,
         name: eqName,
         source: 'D&D Beyond PDF',
         ruleset: char.ruleset,
@@ -992,7 +999,7 @@ export function buildCharacterFromDdbFields(
           normalizeLookupName(it.name) === norm
       );
       if (!alreadyExists) {
-        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const slug = slugifyPdfToken(name) || `feature-${importedItems.length}`;
         let actionEconomy: ActionEconomy = 'free';
         if (/\b1\s*Bonus\s*Action\b/i.test(bodyText)) actionEconomy = 'bonus_action';
         else if (/\b1\s*Reaction\b/i.test(bodyText)) actionEconomy = 'reaction';
@@ -1179,8 +1186,10 @@ export async function readDdbPdfFields(arrayBuffer: ArrayBuffer): Promise<Record
       if (!fieldName) continue;
       if (typeof ann.fieldValue === 'string' && ann.fieldValue.trim() !== '') {
         fields[fieldName] = ann.fieldValue.trim();
-      } else if (typeof ann.buttonValue === 'string' && ann.checkBox && Boolean(ann.fieldValue) && ann.fieldValue !== 'Off') {
+      } else if (ann.checkBox && Boolean(ann.fieldValue) && ann.fieldValue !== 'Off') {
         fields[fieldName] = 'Yes';
+      } else if (ann.checkBox && ann.fieldValue === 'Off' && /^spellPrepared\d+$/i.test(fieldName)) {
+        fields[fieldName] = 'Off';
       }
     }
   }

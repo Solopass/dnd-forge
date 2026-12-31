@@ -57,7 +57,19 @@ export function CreationFeatsSection({ ruleset, background, preview, pool, slotL
             </select>
             {value.mode === 'two_one' && (
               <>
-                <select className="forge-input" aria-label="Background +2" value={value.plusTwo ?? ''} onChange={(e) => onChange({ ...value, plusTwo: (e.target.value || undefined) as AbilityKey | undefined })}>
+                <select
+                  className="forge-input"
+                  aria-label="Background +2"
+                  value={value.plusTwo ?? ''}
+                  onChange={(e) => {
+                    const nextPlusTwo = (e.target.value || undefined) as AbilityKey | undefined;
+                    onChange({
+                      ...value,
+                      plusTwo: nextPlusTwo,
+                      plusOne: nextPlusTwo && nextPlusTwo === value.plusOne ? undefined : value.plusOne,
+                    });
+                  }}
+                >
                   <option value="">+2 to...</option>
                   {origin.abilities.map((a) => <option key={a} value={a}>{a.toUpperCase()}</option>)}
                 </select>

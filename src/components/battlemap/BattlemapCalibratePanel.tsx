@@ -89,26 +89,31 @@ export function BattlemapCalibratePanel({
               </button>
             )}
           </div>
-          {onSaveScene && (
+          {(onSaveScene || (scenes.length > 0 && (onLoadScene || onDeleteScene))) && (
             <div className="forge-row wrap">
-              <input
-                type="text"
-                className="input battlemap__input-2"
-                placeholder="Scene name..."
-                value={sceneNameInput}
-                onChange={(e) => setSceneNameInput(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  onSaveScene(sceneNameInput.trim() || encounterName || 'Saved Scene');
-                  setSceneNameInput('');
-                }}
-              >
-                Save Scene
-              </button>
-              {scenes.length > 0 && (
+              {onSaveScene && (
+                <>
+                  <input
+                    type="text"
+                    aria-label="New scene name"
+                    className="input battlemap__input-2"
+                    placeholder="Scene name..."
+                    value={sceneNameInput}
+                    onChange={(e) => setSceneNameInput(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      onSaveScene(sceneNameInput.trim() || encounterName || 'Saved Scene');
+                      setSceneNameInput('');
+                    }}
+                  >
+                    Save Scene
+                  </button>
+                </>
+              )}
+              {scenes.length > 0 && (onLoadScene || onDeleteScene) && (
                 <>
                   <select
                     className="select"
@@ -123,36 +128,42 @@ export function BattlemapCalibratePanel({
                       </option>
                     ))}
                   </select>
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={!selectedSceneId}
-                    onClick={() => selectedSceneId && onLoadScene?.(selectedSceneId)}
-                  >
-                    Load Scene
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={!selectedSceneId}
-                    title="Load scene and carry party HP, conditions, and lights over"
-                    onClick={() => selectedSceneId && onLoadScene?.(selectedSceneId, { carryParty: true })}
-                  >
-                    Carry Party
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    disabled={!selectedSceneId}
-                    onClick={() => {
-                      if (selectedSceneId) {
-                        onDeleteScene?.(selectedSceneId);
-                        setSelectedSceneId('');
-                      }
-                    }}
-                  >
-                    Del Scene
-                  </button>
+                  {onLoadScene && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={!selectedSceneId}
+                        onClick={() => selectedSceneId && onLoadScene(selectedSceneId)}
+                      >
+                        Load Scene
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={!selectedSceneId}
+                        title="Load scene and carry party HP, conditions, and lights over"
+                        onClick={() => selectedSceneId && onLoadScene(selectedSceneId, { carryParty: true })}
+                      >
+                        Carry Party
+                      </button>
+                    </>
+                  )}
+                  {onDeleteScene && (
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      disabled={!selectedSceneId}
+                      onClick={() => {
+                        if (selectedSceneId) {
+                          onDeleteScene(selectedSceneId);
+                          setSelectedSceneId('');
+                        }
+                      }}
+                    >
+                      Del Scene
+                    </button>
+                  )}
                 </>
               )}
             </div>

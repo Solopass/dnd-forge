@@ -15,6 +15,8 @@ export interface DndForgeSetupBundle {
 }
 
 const SETUP_PREFIX = 'FORGE-UI:';
+const MAX_SETUP_CODE_LENGTH = 100_000;
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 function toBase64Utf8(str: string): string {
   const bytes = new TextEncoder().encode(str);
@@ -37,7 +39,7 @@ function fromBase64Utf8(b64: string): string {
 function sanitizeColor(val: unknown, fallback: string): string {
   if (typeof val !== 'string') return fallback;
   const trimmed = val.trim();
-  return /^#[0-9a-fA-F]{3,8}$/.test(trimmed) ? trimmed : fallback;
+  return HEX_COLOR_RE.test(trimmed) ? trimmed : fallback;
 }
 
 function pick<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
@@ -60,7 +62,7 @@ export function sanitizeHouseRules(raw: unknown): HouseRulesConfig | undefined {
 function sanitizeOptionalColor(val: unknown): string | undefined {
   if (typeof val !== 'string') return undefined;
   const trimmed = val.trim();
-  return /^#[0-9a-fA-F]{3,8}$/.test(trimmed) ? trimmed : undefined;
+  return HEX_COLOR_RE.test(trimmed) ? trimmed : undefined;
 }
 
 export function sanitizeThemeOverrides(raw: unknown): ThemeOverrides | undefined {
@@ -147,6 +149,9 @@ export function encodeSetupShareCode(bundle: DndForgeSetupBundle): string {
 
 export function decodeSetupShareCode(rawInput: string): DndForgeSetupBundle {
   const trimmed = rawInput.trim();
+  if (trimmed.length > MAX_SETUP_CODE_LENGTH) {
+    throw new Error('Setup share code is too large.');
+  }
   let parsed: Partial<DndForgeSetupBundle>;
   try {
     const jsonText = trimmed.startsWith(SETUP_PREFIX)

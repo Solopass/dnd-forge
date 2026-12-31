@@ -42,7 +42,7 @@ export function normalizeSearchQuery(raw: string): string {
   return raw
     .toLowerCase()
     .replace(/\{@\w+\s+([^}]+)\}/g, '$1')
-    .replace(/[^a-z0-9\s+-]/g, ' ')
+    .replace(/[^\p{L}\p{N}\s+-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -299,6 +299,7 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
           staleDecisionIds.push(d.id);
           existingDecisionIds.delete(d.id);
           if (existingDecisionIds.has(nextId)) {
+            console.warn(`adoptEntityIds: decision "${d.id}" collided with existing "${nextId}" after remapping; keeping existing.`);
             continue;
           }
           d.id = nextId;
@@ -741,9 +742,15 @@ export async function importBackupBundle(
       if (mode === 'replace') {
         await db.replayFrames.bulkPut(structuredClone(validReplayFrames));
       } else {
-        // merge: a frame already stored (same session, time and kind) is not added twice; new `seq` numbers
-        const have = new Set((await db.replayFrames.toArray()).map((f) => `${f.sessionId}|${f.timestamp}|${f.kind}`));
-        const fresh = validReplayFrames.filter((f) => !have.has(`${f.sessionId}|${f.timestamp}|${f.kind}`));
+        // merge: a frame already stored (same session, time, kind, and payload) is not added twice; new `seq` numbers
+        const frameKey = (f: ReplayFrame) => `${f.sessionId}|${f.timestamp}|${f.kind}|${JSON.stringify(f.data)}`;
+        const have = new Set((await db.replayFrames.toArray()).map(frameKey));
+        const fresh = validReplayFrames.filter((f) => {
+          const key = frameKey(f);
+          if (have.has(key)) return false;
+          have.add(key);
+          return true;
+        });
         await db.replayFrames.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as ReplayFrame));
       }
     }

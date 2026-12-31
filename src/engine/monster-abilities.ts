@@ -86,10 +86,13 @@ export function savesText(saves: Partial<Record<AbilityKey, number>>): string {
 /** A creature's bonus on one save: the stat block's own number, else the ability modifier, else 0 (DEX: the token's Dexterity modifier). */
 export function monsterSaveBonus(meta: Pick<MonsterStatMeta, 'abilities' | 'saves'> | undefined, ability: AbilityKey, dexModifier = 0): number {
   const listed = meta?.saves?.replace(/[−–]/g, '-').match(new RegExp(`\\b(?:${ability}|${FULL[ability]})\\.?\\s*([+-]?\\d+)`, 'i'))?.[1];
-  if (listed !== undefined) return Number(listed);
+  if (listed !== undefined) {
+    const n = Number(listed);
+    if (Number.isFinite(n)) return n;
+  }
   const score = meta?.abilities?.[ability];
-  if (score !== undefined) return modOf(score);
-  return ability === 'dex' ? dexModifier : 0;
+  if (typeof score === 'number' && Number.isFinite(score)) return modOf(score);
+  return ability === 'dex' && Number.isFinite(dexModifier) ? dexModifier : 0;
 }
 
 /** One row per ability for a stat block: score, modifier and save. Empty when the scores are unknown. */

@@ -161,7 +161,13 @@ export function PackGapsPanel({
       <div className="fix-form__row">
         <label className="fix-field packs-panel__field">
           <span>Pack</span>
-          <select value={packId} onChange={(e) => setPackId(e.target.value)}>
+          <select
+            value={packId}
+            onChange={(e) => {
+              setPackId(e.target.value);
+              setPicked(new Set());
+            }}
+          >
             <option value="all">All installed packs</option>
             {packs.map((p) => (
               <option key={p.id} value={p.id}>

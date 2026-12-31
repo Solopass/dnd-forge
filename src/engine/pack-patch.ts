@@ -122,9 +122,21 @@ function setRawPath(raw: Obj, path: string, value: unknown): string | null {
     const acts = Array.isArray(raw.activities) ? raw.activities.filter(isObj) : [];
     const act = acts.find((a) => a.id === parts[1]) ?? acts.find((a) => typeof a.name === 'string' && a.name === parts[1]);
     if (!act) return `no activity "${parts[1]}"`;
-    const key = parts.slice(2).join('.');
-    if (unset) delete act[key];
-    else act[key] = structuredClone(value);
+    const subParts = parts.slice(2);
+    if (subParts.length === 0) return `unsafe path "${path}"`;
+    let cur: Obj = act;
+    for (let i = 0; i < subParts.length - 1; i++) {
+      const seg = subParts[i]!;
+      const next = cur[seg];
+      if (!isObj(next)) {
+        if (unset) return null;
+        cur[seg] = {};
+      }
+      cur = cur[seg] as Obj;
+    }
+    const leaf = subParts[subParts.length - 1]!;
+    if (unset) delete cur[leaf];
+    else cur[leaf] = structuredClone(value);
     return null;
   }
   if (parts[0] === 'monsterMeta') {
@@ -145,8 +157,16 @@ function setRawPath(raw: Obj, path: string, value: unknown): string | null {
 function getPath(e: CompendiumEntity, path: string): unknown {
   const parts = path.split('.');
   if (parts[0] === 'activities') {
-    const act = e.activities.find((a) => a.id === parts[1]);
-    return act ? (act as unknown as Obj)[parts.slice(2).join('.')] : undefined;
+    const act =
+      e.activities.find((a) => a.id === parts[1]) ??
+      e.activities.find((a) => a.name === parts[1]);
+    if (!act) return undefined;
+    let cur: unknown = act;
+    for (const seg of parts.slice(2)) {
+      if (!isObj(cur)) return undefined;
+      cur = cur[seg];
+    }
+    return cur;
   }
   if (parts[0] === 'monsterMeta') return (e.monsterMeta as unknown as Obj | undefined)?.[parts[1]!];
   return (e as unknown as Obj)[path];

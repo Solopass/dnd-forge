@@ -62,7 +62,7 @@ export function resolveConditionRollMode(
   for (const raw of conditions) {
     const c = raw.toLowerCase();
     // 2014: disadvantage on ability checks from level 1, on attacks and saves from level 3
-    const exhaustion = Number(/^exhaustion (\d)$/.exec(c)?.[1] ?? 0);
+    const exhaustion = Number(/^exhaustion (\d+)$/.exec(c)?.[1] ?? 0);
     if (exhaustion >= (kind === 'check' ? 1 : 3)) {
       dis += 1;
       reasons.push(`DIS: ${raw}`);

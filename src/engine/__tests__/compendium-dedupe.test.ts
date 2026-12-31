@@ -164,14 +164,15 @@ describe('findNearDuplicates (synthetic)', () => {
     expect(groups.map((g) => g.members.map((m) => m.id).sort())).toEqual([['m3', 'm4']]);
   });
 
-  it('a homebrew-ruleset copy can be a near duplicate of an SRD one', () => {
+  it('a homebrew-ruleset copy pairs with one edition without chaining 2014 and 2024 together', () => {
     const groups = findNearDuplicates([
       sp('a', "Leomund's Tiny Hut", 3),
       sp('b', 'Tiny Hut', 3, 'Mine', { ruleset: 'homebrew' }),
       sp('c', 'Tiny Hut', 3, 'SRD 5.2', { ruleset: '2024' }),
     ]);
     expect(groups).toHaveLength(1);
-    expect(groups[0]!.members).toHaveLength(3);
+    expect(groups[0]!.members).toHaveLength(2);
+    expect(groups[0]!.members.map((m) => m.ruleset).sort()).not.toEqual(['2014', '2024']);
   });
 
   it('applyDuplicateDecisions: keep-one hides, merge fills, keep-both changes nothing', () => {

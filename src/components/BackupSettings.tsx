@@ -39,7 +39,7 @@ export function BackupSettings({ controls }: { controls: BackupControls }) {
 
   useEffect(() => {
     setNow(Date.now());
-  }, [status.lastAt]);
+  }, [status.lastAt, status.githubLastAt]);
 
   useEffect(() => {
     setRepoDraft(status.githubRepo);

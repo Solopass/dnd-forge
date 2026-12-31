@@ -152,11 +152,56 @@ function classifyJson(value: unknown): DetectedFormat {
   return 'entity-json';
 }
 
+function firstLogicalCsvLine(text: string): { first: string; hasMore: boolean } {
+  let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      if (inQuotes && text[i + 1] === '"') {
+        i++;
+        continue;
+      }
+      inQuotes = !inQuotes;
+    } else if (!inQuotes && (ch === '\n' || ch === '\r')) {
+      const first = text.slice(0, i);
+      const rest = text.slice(i).replace(/^[\r\n]+/, '');
+      return { first, hasMore: rest.trim().length > 0 };
+    }
+  }
+  return { first: text, hasMore: false };
+}
+
+function splitDelimitedOutsideQuotes(line: string, delimiter: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+        continue;
+      }
+      inQuotes = !inQuotes;
+      continue;
+    }
+    if (!inQuotes && ch === delimiter) {
+      out.push(cur.trim());
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
 function detectDelimiter(headerLine: string): string | null {
   let best: string | null = null;
   let bestCount = 0;
   for (const d of [',', '\t', ';', '|']) {
-    const count = headerLine.split(d).length - 1;
+    const count = splitDelimitedOutsideQuotes(headerLine, d).length - 1;
     if (count > bestCount) {
       best = d;
       bestCount = count;
@@ -166,12 +211,13 @@ function detectDelimiter(headerLine: string): string | null {
 }
 
 function looksLikeCsv(text: string): boolean {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return false;
-  if (/^\s*\|/.test(lines[0]!)) return false; // a Markdown table
-  const d = detectDelimiter(lines[0]!);
+  const trimmed = text.replace(/^[\r\n]+/, '');
+  const { first, hasMore } = firstLogicalCsvLine(trimmed);
+  if (!hasMore || !first.trim()) return false;
+  if (/^\s*\|/.test(first)) return false; // a Markdown table
+  const d = detectDelimiter(first);
   if (!d) return false;
-  const header = lines[0]!.split(d).map((h) => h.trim().replace(/^"|"$/g, '').toLowerCase());
+  const header = splitDelimitedOutsideQuotes(first, d).map((h) => h.toLowerCase());
   return header.some((h) => /^(name|item|spell|monster|creature|weapon|armor|title)$/.test(h)) && header.length >= 2;
 }
 
@@ -399,7 +445,8 @@ function collectJson(value: unknown, hint: ItemCategory | undefined, out: Collec
     return;
   }
   const wrapperKey = Object.keys(value).find((k) => k in WRAPPER_KEYS && Array.isArray(value[k]));
-  const isEntityLike = typeof value.name === 'string' && (typeof value.category === 'string' || Array.isArray(value.activities) || value.monsterMeta !== undefined);
+  const hasName = typeof value.name === 'string' || (typeof value.name === 'number' && Number.isFinite(value.name));
+  const isEntityLike = hasName && (typeof value.category === 'string' || Array.isArray(value.activities) || value.monsterMeta !== undefined);
   if (wrapperKey && !isEntityLike) {
     for (const k of Object.keys(value)) {
       if (k in WRAPPER_KEYS && Array.isArray(value[k])) collectJson(value[k], WRAPPER_KEYS[k] ?? hint, out, depth + 1, `${k}`);
@@ -504,7 +551,16 @@ function parseBundle(value: Record<string, unknown>, ctx: Ctx): PipelineResult {
   const list = Array.isArray(value.compendium) ? value.compendium : [];
   const rejected: Rejection[] = [];
   const items = sanitizeEntityList(list, { ...ctx.sanitize, fallbackCategory: undefined }, rejected, 'backup entry');
-  const chars = Array.isArray(value.characters) ? value.characters.filter((c): c is RawCharacterState => isObj(c)) : [];
+  const chars: RawCharacterState[] = [];
+  if (Array.isArray(value.characters)) {
+    value.characters.forEach((c, i) => {
+      if (isObj(c) && typeof c.id === 'string' && typeof c.name === 'string' && Array.isArray(c.items) && Array.isArray(c.classes)) {
+        chars.push(c as unknown as RawCharacterState);
+      } else {
+        rejected.push({ source: `backup character ${i + 1}`, reason: 'missing id, name, items, or classes' });
+      }
+    });
+  }
   const bundle = { ...value, compendium: items.map((i) => i.entity) };
   return makeResult('app-bundle', items, rejected, [], chars, bundle);
 }

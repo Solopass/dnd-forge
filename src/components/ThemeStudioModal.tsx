@@ -140,8 +140,10 @@ export function ThemeStudioModal({
   };
 
   const openEditorTab = (next: 'quick' | 'advanced') => {
-    setDraft(structuredClone(activeTheme));
-    setCustomName(`${activeTheme.name} Custom`);
+    if (tab !== 'quick' && tab !== 'advanced') {
+      setDraft(structuredClone(activeTheme));
+      setCustomName(`${activeTheme.name} Custom`);
+    }
     setTab(next);
   };
 

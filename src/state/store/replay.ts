@@ -122,6 +122,8 @@ export function useReplayActions(core: StoreCore) {
       await appendReplayFrames(frames, assets);
     } catch {
       for (const hash of Object.keys(assets)) r.written.delete(hash);
+      r.frames = [...frames, ...r.frames];
+      r.assets = { ...assets, ...r.assets };
       // replay is a convenience: a failed write must never break play
     }
   }, []);

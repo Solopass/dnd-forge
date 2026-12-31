@@ -84,7 +84,7 @@ interface DmHubModalProps {
   onUpsertDowntime?: (project: DowntimeProject) => void;
   onAdvanceDowntime?: (deltaDays: number) => void;
   onDeleteDowntime?: (projectId: string) => void;
-  onSyncCampaignRepo?: (config?: ExternalRepoConfig) => Promise<void>;
+  onSyncCampaignRepo?: (config?: ExternalRepoConfig) => Promise<unknown>;
   onPushCampaignRepo?: (config?: ExternalRepoConfig) => Promise<void>;
   onPromptPartyRoll?: (label: string, kind: 'check' | 'save', abilityOrSkill: string, dc?: number) => void;
   onLogBastionEvent?: (message: string) => void;
@@ -144,6 +144,7 @@ export function DmHubModal({
     onTabChange?.(next);
   };
   const [newCampName, setNewCampName] = useState('');
+  const [confirmDeleteCampId, setConfirmDeleteCampId] = useState<string | null>(null);
 
   const monsterCrs = encounter.combatants
     .filter((c) => c.kind === 'monster')
@@ -187,15 +188,39 @@ export function DmHubModal({
         >
           + New Campaign
         </button>
-        {campaignList.length > 1 && (
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => void onDeleteCampaign(campaign.id)}
-          >
-            Del
-          </button>
-        )}
+        {campaignList.length > 1 &&
+          (confirmDeleteCampId === campaign.id ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={async () => {
+                  try {
+                    await onDeleteCampaign(campaign.id);
+                  } finally {
+                    setConfirmDeleteCampId(null);
+                  }
+                }}
+              >
+                Confirm Del
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setConfirmDeleteCampId(null)}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => setConfirmDeleteCampId(campaign.id)}
+            >
+              Del
+            </button>
+          ))}
       </div>
       <div className="forge-row wrap">
         <span className="tabular forge-muted text-md">

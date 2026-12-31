@@ -141,6 +141,15 @@ export function ModularCanvas({
   ];
 
   const resizingRef = useRef(false);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+
+  useEffect(() => () => {
+    resizeCleanupRef.current?.();
+    resizeCleanupRef.current = null;
+  }, []);
+
   const startResizePointer = (
     widgetId: WidgetId,
     startSpan: WidgetColSpan,
@@ -150,6 +159,8 @@ export function ModularCanvas({
     startY: number,
     axis: 'x' | 'y' | 'both'
   ) => {
+    // clean up any previous drag listener if still attached
+    resizeCleanupRef.current?.();
     // the block is draggable for reordering; while a handle is held, that drag must not start
     resizingRef.current = true;
     const canvasWidth = canvasRef.current?.getBoundingClientRect().width || 1100;
@@ -171,23 +182,26 @@ export function ModularCanvas({
         id: widgetId,
         text: nextHeight ? `${nextSpan}/12 cols • ${nextHeight}px` : `${nextSpan}/12 cols`,
       });
-      onChangeLayout(resizeWidget(layout, widgetId, nextSpan, undefined, nextHeight));
+      onChangeLayout(resizeWidget(layoutRef.current, widgetId, nextSpan, undefined, nextHeight));
     };
 
-    const onUp = () => {
+    const cleanup = () => {
       resizingRef.current = false;
       setResizingInfo(null);
       window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('pointerup', cleanup);
+      window.removeEventListener('pointercancel', cleanup);
+      if (resizeCleanupRef.current === cleanup) resizeCleanupRef.current = null;
     };
 
+    resizeCleanupRef.current = cleanup;
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('pointerup', cleanup);
+    window.addEventListener('pointercancel', cleanup);
   };
 
   const gapPx = gapPxFor(layout.gap);
+  const widgetIdsKey = layout.widgets.map((w) => w.id).join('|');
   // pack: measure every block and give it as many small grid rows as it is tall. A ResizeObserver keeps it right when content changes.
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -208,7 +222,7 @@ export function ModularCanvas({
     const ro = new ResizeObserver(measure);
     canvas.querySelectorAll(':scope > [data-widget-id]').forEach((el) => ro.observe(el));
     return () => ro.disconnect();
-  });
+  }, [gapPx, widgetIdsKey]);
 
   const renderActivityCompact = (act: ResolvedActivity) => {
     const dmg = act.computedDamage;
@@ -249,6 +263,7 @@ export function ModularCanvas({
             className="btn btn-sm modular-canvas__btn"
             style={{ color: pinnedIds.includes(act.id) ? 'var(--accent-gold)' : 'var(--text-muted)' }}
             onClick={() => togglePin(act.id)}
+            aria-pressed={pinnedIds.includes(act.id)}
             aria-label={pinnedIds.includes(act.id) ? `Unpin ${act.name}` : `Pin ${act.name}`}
           >
             {pinnedIds.includes(act.id) ? '★' : '☆'}
@@ -659,6 +674,13 @@ export function ModularCanvas({
                       const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
                       startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'x');
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                      e.preventDefault();
+                      const curIdx = ALL_COL_SPANS.indexOf(w.colSpan);
+                      const nextIdx = Math.max(0, Math.min(ALL_COL_SPANS.length - 1, curIdx + (e.key === 'ArrowRight' ? 1 : -1)));
+                      onChangeLayout(resizeWidget(layoutRef.current, w.id, ALL_COL_SPANS[nextIdx]!));
+                    }}
                   />
                   <div
                     role="separator"
@@ -673,9 +695,19 @@ export function ModularCanvas({
                       const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
                       startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'y');
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                      e.preventDefault();
+                      const cardEl = e.currentTarget.parentElement;
+                      const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
+                      const nextH = Math.max(160, Math.round(h + (e.key === 'ArrowDown' ? 24 : -24)));
+                      onChangeLayout(resizeWidget(layoutRef.current, w.id, w.colSpan, undefined, nextH));
+                    }}
                   />
                   <div
+                    role="separator"
                     aria-label={`Resize ${w.label} width and height`}
+                    tabIndex={0}
                     className="widget-resize-handle-corner"
                     title="Drag corner to resize width & height"
                     onPointerDown={(e) => {
@@ -683,6 +715,20 @@ export function ModularCanvas({
                       const cardEl = e.currentTarget.parentElement;
                       const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
                       startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'both');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        const curIdx = ALL_COL_SPANS.indexOf(w.colSpan);
+                        const nextIdx = Math.max(0, Math.min(ALL_COL_SPANS.length - 1, curIdx + (e.key === 'ArrowRight' ? 1 : -1)));
+                        onChangeLayout(resizeWidget(layoutRef.current, w.id, ALL_COL_SPANS[nextIdx]!));
+                      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        const cardEl = e.currentTarget.parentElement;
+                        const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
+                        const nextH = Math.max(160, Math.round(h + (e.key === 'ArrowDown' ? 24 : -24)));
+                        onChangeLayout(resizeWidget(layoutRef.current, w.id, w.colSpan, undefined, nextH));
+                      }
                     }}
                   />
                 </>

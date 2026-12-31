@@ -160,25 +160,44 @@ function classify5eToolsItem(
   activities: Activity[];
 } {
   const itemType = (typeof rec.type === 'string' ? (rec.type.split('|')[0] ?? '') : '').toUpperCase();
-  const propList = Array.isArray(rec.property) ? rec.property.map((p) => (String(p).split('|')[0] ?? '').toUpperCase()) : [];
+  const propList = Array.isArray(rec.property)
+    ? rec.property.map((p) => {
+        const raw = typeof p === 'string' ? p : typeof p === 'object' && p !== null && typeof (p as { uid?: unknown }).uid === 'string' ? (p as { uid: string }).uid : '';
+        return (raw.split('|')[0] ?? '').toUpperCase();
+      })
+    : [];
 
   if (itemType === 'M' || itemType === 'R') {
     const ability: AbilityKey = propList.includes('F') || itemType === 'R' ? 'dex' : 'str';
     const dmg = typeof rec.dmg1 === 'string' ? rec.dmg1 : '1d6';
+    const dmg2 = propList.includes('V') && typeof rec.dmg2 === 'string' && rec.dmg2.trim() ? rec.dmg2.trim() : undefined;
+    const activities: Activity[] = [
+      {
+        id: `5et-wpn-${slug}`,
+        name: String(rec.name),
+        type: 'attack',
+        actionEconomy: 'action',
+        attackAbility: ability,
+        attackBonusFormula: `@${ability} + @prof`,
+        damageFormula: `${dmg} + @${ability}`,
+        description: entries[0] ?? String(rec.name),
+      },
+    ];
+    if (dmg2) {
+      activities.push({
+        id: `5et-wpn-${slug}-2h`,
+        name: `${String(rec.name)} (Two-Handed)`,
+        type: 'attack',
+        actionEconomy: 'action',
+        attackAbility: ability,
+        attackBonusFormula: `@${ability} + @prof`,
+        damageFormula: `${dmg2} + @${ability}`,
+        description: `Two-handed versatile attack (${dmg2}).`,
+      });
+    }
     return {
       category: 'weapon',
-      activities: [
-        {
-          id: `5et-wpn-${slug}`,
-          name: String(rec.name),
-          type: 'attack',
-          actionEconomy: 'action',
-          attackAbility: ability,
-          attackBonusFormula: `@${ability} + @prof`,
-          damageFormula: `${dmg} + @${ability}`,
-          description: entries[0] ?? String(rec.name),
-        },
-      ],
+      activities,
     };
   }
 

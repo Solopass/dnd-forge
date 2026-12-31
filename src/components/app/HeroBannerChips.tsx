@@ -210,7 +210,7 @@ export function HeroBannerChips({ store, ui }: AppSectionProps) {
           type="button"
           className={`btn hero-bar-customize-btn ${menuOpen ? 'active' : ''}`}
           aria-expanded={menuOpen}
-          aria-haspopup="true"
+          aria-haspopup="dialog"
           aria-label="Customize hero bar items"
           title="Add, remove, or reorder items in this bar"
           onClick={() => setMenuOpen((o) => !o)}

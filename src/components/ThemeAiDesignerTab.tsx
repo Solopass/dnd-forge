@@ -154,6 +154,7 @@ export function ThemeAiDesignerTab({
               <button
                 key={t}
                 type="button"
+                aria-pressed={target === t}
                 className={`pill ${target === t ? 'active' : ''}`}
                 onClick={() => setTarget(t)}
               >
@@ -194,6 +195,7 @@ export function ThemeAiDesignerTab({
               <button
                 key={tag}
                 type="button"
+                aria-pressed={selectedMoods.includes(tag)}
                 className={`pill theme-ai-mood-btn ${selectedMoods.includes(tag) ? 'active' : ''}`}
                 onClick={() => toggleMood(tag)}
               >
@@ -206,6 +208,7 @@ export function ThemeAiDesignerTab({
               <button
                 key={s}
                 type="button"
+                aria-pressed={schemePref === s}
                 className={`pill ${schemePref === s ? 'active' : ''}`}
                 onClick={() => setSchemePref(s)}
               >
@@ -266,7 +269,7 @@ export function ThemeAiDesignerTab({
           </button>
         </div>
 
-        {errorMsg && <div className="theme-ai-error">{errorMsg}</div>}
+        {errorMsg && <div className="theme-ai-error" role="alert">{errorMsg}</div>}
 
         {parsed && (
           <div className="subpanel forge-stack theme-preview-box">

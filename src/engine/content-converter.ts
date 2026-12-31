@@ -8,11 +8,32 @@ import type { WeaponProperty } from './content-vocabulary';
 import { AbilityKey, Ruleset } from '../types/core';
 import { buildWeaponData, propertiesFromFiveEToolsCodes, propertiesFromText, rangeFromText, versatileDamageFromText } from './weapon-data';
 
+const VALID_CATEGORIES = new Set<ItemCategory>([
+  'weapon', 'armor', 'shield', 'gear', 'spell', 'feat', 'feature', 'infusion', 'monster', 'background',
+]);
+
+function parseBoolFlag(val: unknown): boolean | undefined {
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'number') return val !== 0;
+  if (typeof val === 'string') {
+    const low = val.trim().toLowerCase();
+    if (low === 'true' || low === 'yes' || low === '1') return true;
+    if (low === 'false' || low === 'no' || low === '0' || low === '') return false;
+  }
+  return undefined;
+}
+
 function slugify(value: string): string {
-  return value
+  const s = value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '');
+  if (s) return s;
+  let h = 0;
+  for (let i = 0; i < value.length; i += 1) h = ((h << 5) - h + value.charCodeAt(i)) | 0;
+  return `u${Math.abs(h).toString(36)}`;
 }
 
 function asStringArray(val: unknown): string[] {
@@ -178,13 +199,13 @@ function inferActivitiesFromRaw(
   if (category === 'weapon') {
     const srdDmg = raw.damage as Record<string, unknown> | undefined;
     const dmg =
-      typeof raw.dmg1 === 'string'
-        ? raw.dmg1
-        : typeof srdDmg?.damage_dice === 'string'
-          ? srdDmg.damage_dice
-          : typeof raw.damage_dice === 'string'
-            ? raw.damage_dice
-            : '1d8';
+      typeof raw.dmg1 === 'string' && raw.dmg1.trim()
+        ? raw.dmg1.trim()
+        : typeof srdDmg?.damage_dice === 'string' && srdDmg.damage_dice.trim()
+          ? srdDmg.damage_dice.trim()
+          : typeof raw.damage_dice === 'string' && raw.damage_dice.trim()
+            ? raw.damage_dice.trim()
+            : undefined;
     const srdProps = Array.isArray(raw.properties)
       ? raw.properties.map((p) => String((p as Record<string, unknown>)?.index ?? p).toLowerCase())
       : [];
@@ -193,6 +214,13 @@ function inferActivitiesFromRaw(
     const isRanged = raw.type === 'R' || /ranged/i.test(String(raw.weapon_range ?? raw.category_range ?? ''));
     const ab: AbilityKey = isRanged ? 'dex' : isFinesse ? 'dex' : 'str';
     const srdDmgType = (srdDmg?.damage_type as Record<string, unknown> | undefined)?.name;
+    const dmgType =
+      typeof raw.dmgType === 'string' && raw.dmgType.trim()
+        ? raw.dmgType.trim()
+        : typeof srdDmgType === 'string' && srdDmgType.trim()
+          ? srdDmgType.trim().toLowerCase()
+          : undefined;
+    if (!dmg) return [];
     return [
       {
         id: `act-${id}`,
@@ -202,12 +230,7 @@ function inferActivitiesFromRaw(
         attackAbility: ab,
         attackBonusFormula: '@mod+@prof',
         damageFormula: `${dmg}+@mod`,
-        damageType:
-          typeof raw.dmgType === 'string'
-            ? raw.dmgType
-            : typeof srdDmgType === 'string'
-              ? srdDmgType.toLowerCase()
-              : 'slashing',
+        damageType: dmgType,
         description: entries[0],
       },
     ];
@@ -282,7 +305,12 @@ export function convertRawEntityToSidereroll(
   sourceOverride?: string,
   idPrefix = 'custom'
 ): CompendiumEntity | null {
-  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+  const name =
+    typeof raw.name === 'string'
+      ? raw.name.trim()
+      : typeof raw.name === 'number' && Number.isFinite(raw.name)
+        ? String(raw.name)
+        : '';
   if (!name) return null;
 
   const rawEquipCat = String(
@@ -294,7 +322,10 @@ export function convertRawEntityToSidereroll(
       : rawEquipCat === 'armor'
         ? 'armor'
         : defaultCategory;
-  const category = (typeof raw.category === 'string' ? raw.category : inferredCat) as ItemCategory;
+  const rawCatLower = typeof raw.category === 'string' ? raw.category.trim().toLowerCase() : '';
+  const category: ItemCategory = VALID_CATEGORIES.has(rawCatLower as ItemCategory)
+    ? (rawCatLower as ItemCategory)
+    : inferredCat;
   const prefix =
     category === 'spell'
       ? 'spl'
@@ -309,10 +340,12 @@ export function convertRawEntityToSidereroll(
               : category === 'feature'
                 ? 'ftr'
                 : 'gear';
+  const resolvedRuleset: Ruleset =
+    String(raw.ruleset ?? '').trim() === '2024' ? '2024' : ruleset;
   const id =
     typeof raw.id === 'string' && raw.id.trim()
       ? raw.id.trim()
-      : `${idPrefix}-${prefix}-${slugify(name)}`;
+      : `${idPrefix}-${prefix}-${slugify(name)}${resolvedRuleset === '2024' ? '-2024' : ''}`;
 
   const baseEntries = normalizeEntries(raw.entries ?? raw.desc, raw.description);
   const higherEntries = normalizeEntries(raw.higher_level);
@@ -335,15 +368,21 @@ export function convertRawEntityToSidereroll(
     id,
     name,
     source: resolvedSource,
-    ruleset: raw.ruleset === '2024' ? '2024' : ruleset,
+    ruleset: resolvedRuleset,
     category,
     imageUrl,
-    entries: entries.length > 0 ? entries : [name],
+    entries,
     activities: inferActivitiesFromRaw(raw, id, name, category, entries),
   };
 
-  if (typeof raw.weight === 'number') {
-    entity.weight = raw.weight;
+  const parsedWeight =
+    typeof raw.weight === 'number'
+      ? raw.weight
+      : typeof raw.weight === 'string' && raw.weight.trim() !== ''
+        ? Number(raw.weight)
+        : Number.NaN;
+  if (Number.isFinite(parsedWeight) && parsedWeight >= 0) {
+    entity.weight = parsedWeight;
   }
 
   if (category === 'weapon') {
@@ -385,10 +424,12 @@ export function convertRawEntityToSidereroll(
     entity.range = extractRangeString(raw.range);
     entity.components = extractComponentsString(raw.components, raw.material);
     entity.duration = duration;
-    entity.concentration = Boolean(raw.concentration ?? raw.requires_concentration ?? concentration);
-    entity.ritual = Boolean(
-      raw.ritual ?? raw.requires_ritual ?? (raw.meta as Record<string, unknown> | undefined)?.ritual
-    );
+    entity.concentration =
+      parseBoolFlag(raw.concentration ?? raw.requires_concentration) ?? concentration;
+    entity.ritual =
+      parseBoolFlag(
+        raw.ritual ?? raw.requires_ritual ?? (raw.meta as Record<string, unknown> | undefined)?.ritual
+      ) ?? false;
   }
 
   if (category === 'monster') {
@@ -421,10 +462,10 @@ export function convertRawEntityToSidereroll(
         typeof crSource === 'number'
           ? String(crSource)
           : typeof crSource === 'string'
-            ? crSource
+            ? crSource.trim()
             : typeof (crSource as Record<string, unknown> | undefined)?.cr === 'string'
-              ? String((crSource as Record<string, unknown>).cr)
-              : '1';
+              ? String((crSource as Record<string, unknown>).cr).trim()
+              : '';
       const traitsList = Array.isArray(raw.special_abilities)
         ? (raw.special_abilities as Array<Record<string, unknown>>)
             .filter((t) => typeof t?.name === 'string')
@@ -432,8 +473,8 @@ export function convertRawEntityToSidereroll(
         : undefined;
 
       entity.monsterMeta = {
-        ac: typeof acRaw === 'number' ? acRaw : 12,
-        hp: typeof hpRaw === 'number' ? hpRaw : 22,
+        ac: typeof acRaw === 'number' && Number.isFinite(acRaw) ? acRaw : 0,
+        hp: typeof hpRaw === 'number' && Number.isFinite(hpRaw) ? hpRaw : 0,
         dexModifier: Math.floor((dexScore - 10) / 2),
         abilities: cleanAbilityScores(raw),
         saves: savesFromRaw(raw),
@@ -461,19 +502,23 @@ export function splitMarkdownBlocks(rawText: string): string[] {
   const normalized = rawText.replace(/\r\n/g, '\n').trim();
   if (!normalized) return [];
 
-  // Split by horizontal rules (`---`) first if present
+  // Split by horizontal rules (`---`) only when at least 2 chunks look like separate entries
+  // (avoiding shredding a single statblock that uses internal `---` dividers).
   const hrParts = normalized
     .split(/\n-{3,}\n/)
     .map((p) => p.trim())
     .filter(Boolean);
-  if (hrParts.length > 1) return hrParts;
+  if (hrParts.length > 1) {
+    const entryLikeCount = hrParts.filter((p) => /^#{1,3}\s+\S/.test(p)).length;
+    if (entryLikeCount >= 2) return hrParts;
+  }
 
-  // Otherwise split on top-level `# ` or `## ` headings when multiple headings exist
-  const headingParts = normalized
-    .split(/\n(?=#{1,2}\s+[^\n]+)/)
+  // Otherwise split on top-level `# ` headings (avoiding splitting on `## Actions` inside a statblock).
+  const h1Parts = normalized
+    .split(/\n(?=#\s+[^\n]+)/)
     .map((p) => p.trim())
     .filter(Boolean);
-  if (headingParts.length > 1) return headingParts;
+  if (h1Parts.length > 1) return h1Parts;
 
   return [normalized];
 }
@@ -507,28 +552,36 @@ export function convertMarkdownToSidererollList(
   return out;
 }
 
-function splitCsvLine(line: string, delimiter: string): string[] {
-  const cells: string[] = [];
+function parseCsvRows(rawText: string, delimiter: string): string[][] {
+  const text = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  const rows: string[][] = [];
+  let row: string[] = [];
   let cur = '';
   let inQuotes = false;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i]!;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
     if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
+      if (inQuotes && text[i + 1] === '"') {
         cur += '"';
         i += 1;
       } else {
         inQuotes = !inQuotes;
       }
     } else if (ch === delimiter && !inQuotes) {
-      cells.push(cur.trim());
+      row.push(cur.trim());
       cur = '';
+    } else if (ch === '\n' && !inQuotes) {
+      row.push(cur.trim());
+      cur = '';
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
     } else {
       cur += ch;
     }
   }
-  cells.push(cur.trim());
-  return cells;
+  row.push(cur.trim());
+  if (row.some((c) => c !== '')) rows.push(row);
+  return rows;
 }
 
 export function convertCsvToSidererollList(
@@ -538,27 +591,32 @@ export function convertCsvToSidererollList(
   sourceOverride?: string,
   delimiter = ','
 ): CompendiumEntity[] {
-  const lines = rawText
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length < 2) return [];
+  const rows = parseCsvRows(rawText, delimiter);
+  if (rows.length < 2) return [];
 
-  const headers = splitCsvLine(lines[0]!, delimiter).map((h) => h.trim());
+  const headers = rows[0]!.map((h) => h.trim());
   const out: CompendiumEntity[] = [];
+  const seenIds = new Set<string>();
 
-  for (let i = 1; i < lines.length; i += 1) {
-    const values = splitCsvLine(lines[i]!, delimiter);
+  for (let i = 1; i < rows.length; i += 1) {
+    const values = rows[i]!;
     const row: Record<string, unknown> = {};
     headers.forEach((h, idx) => {
       const val = values[idx];
       if (val !== undefined && val !== '') {
-        row[h] = /^\d+$/.test(val) ? Number.parseInt(val, 10) : val;
+        row[h] = /^-?\d+(?:\.\d+)?$/.test(val) ? Number(val) : val;
       }
     });
     const entity = convertRawEntityToSidereroll(row, defaultCategory, ruleset, sourceOverride);
-    if (entity) out.push(entity);
+    if (!entity) continue;
+    let finalId = entity.id;
+    let suffix = 2;
+    while (seenIds.has(finalId)) {
+      finalId = `${entity.id}-${suffix++}`;
+    }
+    seenIds.add(finalId);
+    entity.id = finalId;
+    out.push(entity);
   }
   return out;
 }

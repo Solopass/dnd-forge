@@ -78,7 +78,8 @@ export function useStoreHydration({
           db.campaigns.toArray(),
           db.scenes.toArray(),
         ]);
-        if (active && allSaved.length > 0) {
+        if (!active) return;
+        if (allSaved.length > 0) {
           const existingIds = new Set(allSaved.map((c) => c.id));
           const missingRepoChars = CUSTOM_REPO_CHARACTERS.filter((c) => !existingIds.has(c.id));
           for (const rc of missingRepoChars) {
@@ -106,7 +107,7 @@ export function useStoreHydration({
             setCharacterList([initialCharacter, ...CUSTOM_REPO_CHARACTERS]);
           }
         }
-        if (active && savedEncounters.length > 0) {
+        if (savedEncounters.length > 0) {
           setEncounterList(savedEncounters);
           const primary =
             savedEncounters.find((e) => e.id === initialEncounter.id) ?? savedEncounters[0]!;
@@ -115,7 +116,7 @@ export function useStoreHydration({
           await saveEncounter(initialEncounter);
           if (active) setEncounterList([initialEncounter]);
         }
-        if (active && savedCampaigns.length > 0) {
+        if (savedCampaigns.length > 0) {
           // older saves have one `externalRepo` and no `packs`: it becomes packs[0]
           const campaigns: CampaignRecord[] = [];
           for (const c of savedCampaigns) {
@@ -123,8 +124,10 @@ export function useStoreHydration({
             if (m !== c) await saveCampaign(m);
             campaigns.push(m);
           }
-          setCampaignList(campaigns);
-          setCampaign(campaigns[0]!);
+          if (active) {
+            setCampaignList(campaigns);
+            setCampaign(campaigns[0]!);
+          }
         } else {
           await saveCampaign(defaultCampaign);
           if (active) setCampaignList([defaultCampaign]);

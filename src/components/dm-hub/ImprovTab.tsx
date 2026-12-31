@@ -52,27 +52,29 @@ export function ImprovTab({
             <button
               type="button"
               className="btn"
-              onClick={() => {
-                onUpsertEntry({ id: `npc-${Date.now().toString(36)}`, ...previewNpc });
-                setPreviewNpc(null);
-              }}
-            >
-              Save NPC to Binder
-            </button>
-          </div>
-        )}
-        {previewTavern && (
-          <div className="subpanel forge-stack dm-hub__subpanel-3">
-            <strong>{previewTavern.title}</strong>
-            <span className="muted-label">{previewTavern.summary}</span>
-            <div className="pre-wrap text-md">{previewTavern.body}</div>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                onUpsertEntry({ id: `tav-${Date.now().toString(36)}`, ...previewTavern });
-                setPreviewTavern(null);
-              }}
+                onClick={() => {
+                  const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+                  onUpsertEntry({ id: `npc-${id}`, ...previewNpc });
+                  setPreviewNpc(null);
+                }}
+              >
+                Save NPC to Binder
+              </button>
+            </div>
+          )}
+          {previewTavern && (
+            <div className="subpanel forge-stack dm-hub__subpanel-3">
+              <strong>{previewTavern.title}</strong>
+              <span className="muted-label">{previewTavern.summary}</span>
+              <div className="pre-wrap text-md">{previewTavern.body}</div>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+                  onUpsertEntry({ id: `tav-${id}`, ...previewTavern });
+                  setPreviewTavern(null);
+                }}
             >
               Save Tavern to Binder
             </button>

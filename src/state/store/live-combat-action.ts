@@ -17,6 +17,34 @@ export function handleRemoteCombatAction(core: StoreCore, msg: CombatActionMessa
   const actor = encounterRef.current.combatants.find((c) => c.id === msg.combatantId);
   if (!actor || actor.hp.current <= 0) return;
 
+  const refuseAction = (refusedMsg: string): void => {
+    appendLog(refusedMsg, 'warn');
+    const session = liveSessionRef.current;
+    if (session && msg.senderId) {
+      session.sendTo(msg.senderId, {
+        type: 'seat_notice',
+        senderId: session.senderId,
+        to: msg.senderId,
+        code: 'action_refused',
+        message: refusedMsg,
+      });
+    }
+  };
+
+  const requiresAction =
+    msg.action === 'dash' ||
+    msg.action === 'disengage' ||
+    msg.action === 'dodge' ||
+    msg.action === 'help' ||
+    msg.action === 'ready' ||
+    msg.action === 'hide' ||
+    msg.action === 'escape_grapple' ||
+    msg.action === 'utilize';
+  if (requiresAction && actor.turnEconomyUsed?.action) {
+    refuseAction(`${actor.name} cannot take ${msg.action}: Action already used this turn.`);
+    return;
+  }
+
   if (msg.action === 'dash') {
     const baseSpeed =
       actor.speedFeet ??
@@ -78,18 +106,7 @@ export function handleRemoteCombatAction(core: StoreCore, msg: CombatActionMessa
     appendLog(`${actor.name} readies an action: "${description}" (Trigger: ${trigger}).`, 'info');
   } else if (msg.action === 'trigger_ready' && actor.readiedAction) {
     if (actor.turnEconomyUsed?.reaction) {
-      const refusedMsg = `${actor.name} cannot trigger their Readied action: Reaction already used this round.`;
-      appendLog(refusedMsg, 'warn');
-      const session = liveSessionRef.current;
-      if (session && msg.senderId) {
-        session.sendTo(msg.senderId, {
-          type: 'seat_notice',
-          senderId: session.senderId,
-          to: msg.senderId,
-          code: 'action_refused',
-          message: refusedMsg,
-        });
-      }
+      refuseAction(`${actor.name} cannot trigger their Readied action: Reaction already used this round.`);
       return;
     }
     const { trigger, description } = actor.readiedAction;
@@ -119,6 +136,14 @@ export function handleRemoteCombatAction(core: StoreCore, msg: CombatActionMessa
     const maxPassive = hostiles.reduce((max, h) => {
       if ((h.characterId ?? h.id) === rawChar.id) {
         return Math.max(max, 10 + resolvedSheet.skills.perception.final);
+      }
+      const sensesMatch = h.monsterMeta?.senses?.match(/\bpassive\s+perception\s+(\d+)/i);
+      if (sensesMatch) {
+        return Math.max(max, Number(sensesMatch[1]));
+      }
+      const skillMatch = h.monsterMeta?.skills?.match(/\bperception\s+([+-]?\d+)/i);
+      if (skillMatch) {
+        return Math.max(max, 10 + Number(skillMatch[1]));
       }
       const wisScore = h.monsterMeta?.abilities?.wis;
       const wisMod = wisScore !== undefined ? Math.floor((wisScore - 10) / 2) : 0;
@@ -151,6 +176,7 @@ export function handleRemoteCombatAction(core: StoreCore, msg: CombatActionMessa
                 ...c,
                 grappledById: undefined,
                 conditions: c.conditions.filter((cond) => cond.trim().toLowerCase() !== 'grappled'),
+                turnEconomyUsed: { ...c.turnEconomyUsed, action: true },
               }
             : c
         ),
@@ -201,17 +227,7 @@ export function handleRemoteCombatAction(core: StoreCore, msg: CombatActionMessa
       const remaining = Math.max(0, turnBudget - (actor.movementUsedFeet ?? 0));
       const blocked = standUpBlockedReason(actor, speed, remaining);
       if (blocked) {
-        appendLog(blocked, 'warn');
-        const session = liveSessionRef.current;
-        if (session && msg.senderId) {
-          session.sendTo(msg.senderId, {
-            type: 'seat_notice',
-            senderId: session.senderId,
-            to: msg.senderId,
-            code: 'action_refused',
-            message: blocked,
-          });
-        }
+        refuseAction(blocked);
       } else {
         persistEncounter((prev) => ({
           ...prev,

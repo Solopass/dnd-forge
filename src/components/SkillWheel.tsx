@@ -366,6 +366,14 @@ export function SkillWheel({
                 })
               }
               onMouseLeave={() => setHovered(null)}
+              onFocus={() =>
+                setHovered({
+                  title: `${arc.ability.toUpperCase()} (${ab.score.final})`,
+                  subtitle: `Check ${sign}${checkMod} • Save ${ab.save.final >= 0 ? '+' : ''}${ab.save.final}`,
+                  bonus: checkMod,
+                })
+              }
+              onBlur={() => setHovered(null)}
             >
               <path
                 d={describeRingSector(cx, cy, 43, 86, arc.startDeg + 0.8, arc.endDeg - 0.8)}

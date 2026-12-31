@@ -206,7 +206,9 @@ class WebRtcLink implements LiveLink {
   }
 
   async restartIce(): Promise<LiveSdp | null> {
-    this.pc.restartIce();
+    if (typeof this.pc.restartIce === 'function') {
+      this.pc.restartIce();
+    }
     await this.pc.setLocalDescription(await this.pc.createOffer({ iceRestart: true }));
     await waitForIceGathering(this.pc, this.iceTimeoutMs);
     return localSdp(this.pc);

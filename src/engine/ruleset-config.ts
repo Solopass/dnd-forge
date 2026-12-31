@@ -53,11 +53,19 @@ export function readStoredHouseRules(): HouseRulesConfig {
   try {
     const raw = localStorage.getItem(HOUSE_RULES_STORAGE_KEY);
     if (!raw) return { ...RULESET_2024_DEFAULTS };
-    const parsed = JSON.parse(raw) as Partial<HouseRulesConfig>;
-    return {
-      ...RULESET_2024_DEFAULTS,
-      ...parsed,
-    };
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...RULESET_2024_DEFAULTS };
+    }
+    const src = parsed as Record<string, unknown>;
+    const out: HouseRulesConfig = { ...RULESET_2024_DEFAULTS };
+    for (const def of RULE_DEFINITIONS) {
+      const val = src[def.key];
+      if (typeof val === 'string' && def.options.some((o) => o.value === val)) {
+        (out as unknown as Record<string, string>)[def.key] = val;
+      }
+    }
+    return out;
   } catch {
     return { ...RULESET_2024_DEFAULTS };
   }

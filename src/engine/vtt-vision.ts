@@ -134,15 +134,39 @@ function collectSources(combatants: CombatantNode[], lights: MapLight[], safeGri
   return out;
 }
 
-let lastKey: unknown[] | null = null;
+let lastSig: string | null = null;
 let lastField: VisionField | null = null;
+
+function visionCacheKey(
+  combatants: CombatantNode[],
+  cols: number,
+  rows: number,
+  gridFeet: number,
+  terrainCells: TerrainCell[],
+  options: VisionOptions
+): string {
+  const cKey = combatants
+    .map((c) => `${c.id}:${c.kind}:${c.x ?? 0},${c.y ?? 0}:${c.size ?? ''}:${c.hidden ? 1 : 0}:${c.hp.current}:${c.visionFeet ?? ''}:${c.darkvisionFeet ?? ''}:${c.monsterMeta?.senses ?? ''}:${c.lightBrightFeet ?? 0}:${c.lightDimFeet ?? 0}`)
+    .join(';');
+  const tKey = terrainCells
+    .map((t) => `${t.x},${t.y}:${t.kind}:${t.doorOpen ? 1 : 0}:${t.revealed ? 1 : 0}`)
+    .join(';');
+  const lKey = (options.lights ?? [])
+    .map((l) => `${l.x},${l.y}:${l.brightFeet}:${l.dimFeet}`)
+    .join(';');
+  return `${cols}x${rows}@${gridFeet}|${options.ambient ?? ''}|${cKey}|${tKey}|${lKey}`;
+}
+
+function cloneField(field: VisionField): VisionField {
+  return { visible: new Set(field.visible), dim: new Set(field.dim) };
+}
 
 /**
  * What the party can see. A cell is seen when a viewer has line of sight to it, it is within the viewer's
  * range, and it is lit: by the ambient level, by a token or map light with line of sight to the cell (walls
  * and closed doors block light as well as sight), or within the viewer's darkvision (darkness reads as dim,
  * dim reads as bright). With ambient `bright` (the default) this is plain line-of-sight vision.
- * The last result is cached by input identity, so repeated calls with unchanged state are free.
+ * The last result is cached by input content signature and cloned on return so callers cannot mutate the cache.
  */
 export function computeVisionField(
   combatants: CombatantNode[],
@@ -152,13 +176,13 @@ export function computeVisionField(
   terrainCells: TerrainCell[] = [],
   options: VisionOptions = {}
 ): VisionField {
-  const key = [combatants, cols, rows, gridFeet, terrainCells, options.ambient, options.lights];
-  if (lastKey && lastField && key.every((v, i) => v === lastKey?.[i])) {
-    return lastField;
+  const sig = visionCacheKey(combatants, cols, rows, gridFeet, terrainCells, options);
+  if (lastSig === sig && lastField) {
+    return cloneField(lastField);
   }
   const field = computeVisionFieldUncached(combatants, cols, rows, gridFeet, terrainCells, options);
-  lastKey = key;
-  lastField = field;
+  lastSig = sig;
+  lastField = cloneField(field);
   return field;
 }
 

@@ -117,16 +117,24 @@ export function resolveRepoAssetUrl(rawUrl: string | undefined, config: External
   return sanitizeImageRef(trimmed, { repo: { owner: config.owner, repo: config.repo, ref: config.branch?.trim() || 'main' } });
 }
 
+function encodePathSegments(filePath: string): string {
+  return filePath
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+}
+
 async function fetchRepoText(
   config: ExternalRepoConfig,
   filePath: string,
   token?: string
 ): Promise<string> {
   const cleanPath = filePath.replace(/^\.?\//, '');
+  const encodedPath = encodePathSegments(cleanPath);
   const branch = config.branch?.trim() || 'main';
 
   if (token?.trim()) {
-    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${cleanPath}?ref=${encodeURIComponent(branch)}`;
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`;
     const res = await fetch(apiUrl, {
       headers: {
         Authorization: `Bearer ${token.trim()}`,
@@ -140,7 +148,7 @@ async function fetchRepoText(
     return res.text();
   }
 
-  const rawUrl = `https://raw.githubusercontent.com/${config.owner}/${config.repo}/${branch}/${cleanPath}`;
+  const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/${encodePathSegments(branch)}/${encodedPath}`;
   const res = await fetch(rawUrl);
   if (res.status === 404) throw new RepoFileNotFoundError(`Not found: ${cleanPath}`);
   if (!res.ok) {
@@ -562,10 +570,10 @@ export async function fetchPackFromGitHub(
   try {
     rawManifest = await fetchRepoJson(pinned, packPath, token);
   } catch (err) {
-    if (err instanceof RepoFileNotFoundError) rememberNoPack(missingKey);
-    const treeFallback = await fetchFree5eTreeFromGitHub(pinned, token, sha);
-    if (treeFallback) return treeFallback;
     if (err instanceof RepoFileNotFoundError) {
+      rememberNoPack(missingKey);
+      const treeFallback = await fetchFree5eTreeFromGitHub(pinned, token, sha);
+      if (treeFallback) return treeFallback;
       const refLabel = config.branch?.trim() || 'main';
       throw new Error(
         `No pack found at ${config.owner}/${config.repo} (branch: ${refLabel}). Check the repository name, branch, and pack layout.`
@@ -666,7 +674,7 @@ export async function pushFileToGitHubRepo(
   }
   const cleanPath = filePath.replace(/^\.?\//, '');
   const branch = config.branch?.trim() || 'main';
-  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${cleanPath}`;
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}/contents/${encodePathSegments(cleanPath)}`;
 
   let existingSha: string | undefined;
   const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
@@ -678,6 +686,9 @@ export async function pushFileToGitHubRepo(
   if (checkRes.ok) {
     const info = (await checkRes.json()) as { sha?: string };
     existingSha = info.sha;
+  } else if (checkRes.status !== 404) {
+    const errText = await checkRes.text().catch(() => '');
+    throw new Error(`GitHub read failed (${checkRes.status}) for ${cleanPath}${errText ? `: ${errText.slice(0, 180)}` : ''}`);
   }
 
   const putRes = await fetch(apiUrl, {
@@ -769,11 +780,18 @@ export async function fetchFree5eSpellClassPatch(
     const listPaths = (files ?? []).filter((p) => free5eSpellListClass(p));
     if (listPaths.length === 0) return null;
     const lists: Record<string, string[]> = {};
+    let fetchedCount = 0;
     await Promise.all(
       listPaths.map(async (p) => {
-        lists[free5eSpellListClass(p) as string] = parseSpellListPage(await fetchRepoText(config, p, token));
+        try {
+          lists[free5eSpellListClass(p) as string] = parseSpellListPage(await fetchRepoText(config, p, token));
+          fetchedCount += 1;
+        } catch {
+          // skip individual failed list pages instead of aborting the whole patch
+        }
       })
     );
+    if (fetchedCount === 0) return null;
     const applied = applySpellLists([...spells], lists);
     return applied.entities.filter((e, i) => JSON.stringify(e.classes ?? []) !== JSON.stringify(spells[i]?.classes ?? []));
   } catch {

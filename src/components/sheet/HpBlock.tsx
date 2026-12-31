@@ -94,6 +94,7 @@ export function HpBlock({
           <button
             type="button"
             className={`pill forge-nowrap ${inspectAc ? 'active' : ''}`}
+            aria-expanded={inspectAc}
             onClick={() => setInspectAc((v) => !v)}
             title="Inspect AC formula or set manual AC override"
           >
@@ -138,6 +139,7 @@ export function HpBlock({
           <button
             type="button"
             className="stat-tile"
+            aria-expanded={inspectAc}
             onClick={() => setInspectAc((v) => !v)}
             aria-label={`AC ${sheet.ac.final}${sheet.breakdowns.ac ? `. ${breakdownText(sheet.breakdowns.ac)}` : ''}. Click to inspect AC math or set override`}
           >
@@ -251,6 +253,7 @@ export function HpBlock({
           <button
             type="button"
             className="pill"
+            aria-expanded={inspectSenses}
             onClick={() => setInspectSenses((v) => !v)}
             title="Edit Senses & Movement Speeds"
           >
@@ -423,6 +426,7 @@ export function HpBlock({
         <button
           type="button"
           className={`pill ${showHpExtras ? 'active' : ''}`}
+          aria-expanded={showHpExtras}
           onClick={() => setShowHpExtras((v) => !v)}
           title="Half/Double damage and Temp HP"
         >
@@ -521,6 +525,7 @@ export function HpBlock({
             <button
               type="button"
               className="btn"
+              aria-label="Add death save success"
               onClick={() => onUpdateDeathSaves('successes', (sheet.deathSaves.successes + 1) % 4)}
             >
               +
@@ -531,6 +536,7 @@ export function HpBlock({
             <button
               type="button"
               className="btn"
+              aria-label="Add death save failure"
               onClick={() => onUpdateDeathSaves('failures', (sheet.deathSaves.failures + 1) % 4)}
             >
               +

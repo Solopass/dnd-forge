@@ -275,7 +275,10 @@ export function EquipmentSpellDrawer({
                     type="number"
                     min={0}
                     value={coins[coin]}
-                    onChange={(e) => onUpdateCurrency(coin, Number.parseInt(e.target.value, 10) || 0)}
+                    onChange={(e) => {
+                      const parsed = Number.parseInt(e.target.value, 10);
+                      onUpdateCurrency(coin, Number.isFinite(parsed) ? Math.max(0, parsed) : 0);
+                    }}
                     className="forge-input tabular"
                   />
                 </label>

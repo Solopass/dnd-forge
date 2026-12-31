@@ -28,7 +28,7 @@ export interface QualityScore {
 const PENALTY: Record<QualitySeverity, number> = { high: 25, medium: 10, low: 3 };
 const SEVERITY_ORDER: Record<QualitySeverity, number> = { high: 0, medium: 1, low: 2 };
 
-const blank = (v: string | undefined): boolean => v === undefined || v.trim() === '';
+const blank = (v: string | number | undefined | null): boolean => v === undefined || v === null || String(v).trim() === '';
 
 /** Two words glued together ("AjarNette"), digits inside a word ("Sw0rd") or stray symbols: a typical OCR / copy-paste scar. */
 const GLUED_WORD = /^(?!(?:Mc|Mac|De|Di|La|Le|Von|Van|O)[A-Z])[A-Z][a-z]{2,}[A-Z][a-z]{2,}$/;
@@ -268,7 +268,7 @@ export interface QualityClash {
   other: CompendiumEntity;
 }
 
-const nameKey = (e: CompendiumEntity): string => `${normalizeEntityName(e.name)}|${e.category}`;
+const nameKey = (e: CompendiumEntity): string => `${normalizeEntityName(e.name)}|${e.category}|${e.ruleset}`;
 
 /** Pack entries that share a name with an entry of `against` (exact), or are possible near duplicates of one. */
 export function findCrossPackClashes(entities: readonly CompendiumEntity[], against: readonly CompendiumEntity[]): QualityClash[] {
@@ -328,7 +328,8 @@ export function buildQualityReport(input: QualityReportInput): string {
   for (const s of scored) {
     for (const i of s.issues) {
       const cur = byCode.get(i.code);
-      byCode.set(i.code, { count: (cur?.count ?? 0) + 1, severity: i.severity });
+      const severity = cur && SEVERITY_ORDER[cur.severity] < SEVERITY_ORDER[i.severity] ? cur.severity : i.severity;
+      byCode.set(i.code, { count: (cur?.count ?? 0) + 1, severity });
     }
   }
   const codes = [...byCode.entries()].sort((a, b) => b[1].count - a[1].count || cmp(a[0], b[0]));

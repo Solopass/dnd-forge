@@ -63,7 +63,17 @@ export function useCampaignPackActions(core: StoreCore, deps: CampaignPackDeps) 
         if (!res.ok) return { ok: false, error: res.error };
         note += ' Review the import preview to update your own copy too.';
       }
-      persistCampaign((prev) => ({ ...prev, packs: upsertCampaignPack(prev.packs ?? [], { ...entry, sha }) }));
+      let updated = true;
+      persistCampaign((prev) => {
+        const current = prev.packs ?? [];
+        const existing = current.find((p) => packKey(p) === key.toLowerCase());
+        if (!existing) {
+          updated = false;
+          return prev;
+        }
+        return { ...prev, packs: upsertCampaignPack(current, { ...existing, sha }) };
+      });
+      if (!updated) return { ok: false, error: 'That pack was removed from this campaign while updating.' };
       appendLog(`Campaign "${campaign.name}": ${entry.owner}/${entry.repo} re-pinned ${entry.sha ? entry.sha.slice(0, 7) : '(unpinned)'} -> ${sha.slice(0, 7)}.`, 'info');
       return { ok: true, note };
     },

@@ -90,8 +90,10 @@ describe('vtt-vision cache invalidation and clone safety', () => {
     kind: 'pc',
     ac: 15,
     hp: { current: 20, max: 20, temp: 0 },
+    initiative: 10,
     dexModifier: 2,
     conditions: [],
+    turnEconomyUsed: { action: false, bonus_action: false, reaction: false, free: false, special: false },
     x: 2,
     y: 5,
     visionFeet: 60,
@@ -199,7 +201,7 @@ describe('rules and parsing guards from 03c1167', () => {
 
   it('guards non-finite scores and modifiers in spell-limits and monster-abilities', () => {
     const parts = explainPreparedLimit(
-      [{ className: 'Wizard', level: Number.NaN }],
+      [{ className: 'Wizard', level: Number.NaN, hitDie: 6, casterProgression: 'full' }],
       { str: 0, dex: 0, con: 0, int: Number.POSITIVE_INFINITY, wis: 0, cha: 0 },
       '2014'
     );

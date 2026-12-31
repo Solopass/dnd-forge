@@ -74,9 +74,21 @@ export function BinderTab({
   const mentionSuggestions = useMemo(() => {
     if (!mentionQuery) return [];
     const q = mentionQuery.query.trim().toLowerCase();
-    return campaign.entries
-      .filter((e) => e.id !== editingId && (!q || e.title.toLowerCase().includes(q)))
-      .slice(0, 6);
+    const matches = campaign.entries.filter(
+      (e) => e.id !== editingId && (!q || e.title.toLowerCase().includes(q))
+    );
+    if (!q) return matches.slice(0, 6);
+    const rank = (title: string) => {
+      const lower = title.toLowerCase();
+      if (lower.startsWith(q)) return 0;
+      if (lower.includes(` ${q}`)) return 1;
+      return 2;
+    };
+    return matches
+      .map((entry, idx) => ({ entry, idx, r: rank(entry.title) }))
+      .sort((a, b) => a.r - b.r || a.idx - b.idx)
+      .slice(0, 6)
+      .map((item) => item.entry);
   }, [campaign.entries, editingId, mentionQuery]);
 
   const detectMention = (text: string, caret: number) => {
@@ -445,7 +457,9 @@ export function BinderTab({
                     role="option"
                     aria-selected={isSelected}
                     className={`pill ${isSelected ? 'active' : ''}`}
-                    onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                    onMouseMove={() => {
+                      if (activeSuggestionIdx !== idx) setActiveSuggestionIdx(idx);
+                    }}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       insertMention(item.title);

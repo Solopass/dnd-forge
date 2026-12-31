@@ -129,4 +129,61 @@ describe('BinderTab keyboard @Entity autocomplete and inline links', () => {
     expect(screen.queryByRole('listbox', { name: 'Entity mention suggestions' })).toBeNull();
     expect(textarea.value).toBe('');
   });
+
+  it('ranks prefix mention matches ahead of word-start and substring matches', () => {
+    const campaignWithVault: CampaignRecord = {
+      ...sampleCampaign,
+      entries: [
+        {
+          id: 'e-vault',
+          category: 'location',
+          title: 'Sunken Vault of Thornwatch',
+          summary: 'Flooded keep',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+        {
+          id: 'e-val',
+          category: 'location',
+          title: 'Old Vale',
+          summary: 'Quiet valley',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+        {
+          id: 'e-silver',
+          category: 'location',
+          title: 'Silverson Hall',
+          summary: 'Guild hall',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+        ...sampleCampaign.entries,
+      ],
+    };
+    render(
+      <BinderTab
+        campaign={campaignWithVault}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+    const textarea = screen.getByPlaceholderText(/Motivations, clues/i) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Visit @v', selectionStart: 8 } });
+    const options = Array.from(
+      screen.getByRole('listbox', { name: 'Entity mention suggestions' }).querySelectorAll('[role="option"]')
+    ).map((el) => el.textContent);
+    expect(options[0]).toBe('@Vex');
+    expect(options.slice(1, 3)).toEqual(['@Sunken Vault of Thornwatch', '@Old Vale']);
+    expect(options[3]).toBe('@Silverson Hall');
+  });
 });

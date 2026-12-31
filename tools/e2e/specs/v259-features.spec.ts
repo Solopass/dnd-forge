@@ -38,6 +38,7 @@ check('binder: keyboard @Entity autocomplete selects with ArrowDown + Enter and 
   // Create two entries so @ mention autocomplete has targets.
   await titleInput.fill('Vex');
   await page.getByRole('button', { name: 'Add to Campaign Binder', exact: true }).click();
+  await page.locator('details summary', { hasText: 'Vex' }).first().waitFor({ state: 'visible', timeout: 5_000 });
 
   await titleInput.fill('Elara');
   const notes = page.getByPlaceholder('Motivations, clues, secret doors, [[Links]], @Name or @[Multi Word]...');

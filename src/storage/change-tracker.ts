@@ -17,9 +17,9 @@ export function pendingChangeSince(): number | null {
   return pendingSince;
 }
 
-/** Call after a successful backup that started at `startedAt`; changes made during the write stay pending. */
+/** Call after a successful backup that started at `startedAt`; changes made during the write (including same-ms) stay pending. */
 export function markBackedUp(startedAt: number): void {
-  pendingSince = lastTouch <= startedAt ? null : lastTouch;
+  pendingSince = lastTouch < startedAt ? null : lastTouch;
 }
 
 export function resetChangeTracker(): void {

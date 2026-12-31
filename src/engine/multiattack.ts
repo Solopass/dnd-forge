@@ -119,7 +119,7 @@ function parseStepList(clause: string, attacks: readonly Activity[]): Multiattac
 
 /** Generates all combinations of `total` attacks across `chosen` attack names (e.g. 2x [Scimitar, Pistol]). */
 function generateCombinations(total: number, names: readonly string[]): MultiattackStep[][] | null {
-  if (total < 1 || total > 4 || names.length < 2) return null;
+  if (total < 1 || total > MAX_STEPS_COUNT || names.length < 2) return null;
   const out: MultiattackStep[][] = [];
   const rec = (idx: number, left: number, cur: MultiattackStep[]) => {
     if (out.length > MAX_OPTIONS) return;

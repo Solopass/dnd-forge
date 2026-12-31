@@ -274,6 +274,10 @@ export interface SpellDraft {
   artCredit?: string;
   icon?: string;
   rider: RiderDraft;
+  /** Activities after the first (carried through unchanged on save). */
+  extraActivities?: Activity[];
+  /** Modifiers the form does not edit (carried through unchanged on save). */
+  keptModifiers?: CompendiumEntity['modifiers'];
 }
 
 /**
@@ -305,6 +309,10 @@ export interface FeatureDraft {
   rider: RiderDraft;
   /** Feat data (used when `category` is 'feat'). */
   feat: FeatDraft;
+  /** Activities the form does not edit (carried through unchanged on save). */
+  keptActivities?: Activity[];
+  /** Modifiers the form does not edit (carried through unchanged on save). */
+  keptModifiers?: CompendiumEntity['modifiers'];
 }
 
 /** The feat fields of the builder. What the form has no field for (grants other than skills, repeatKey, caps) rides along in `kept`. */
@@ -348,6 +356,8 @@ export interface ItemDraft {
   versatileDamage: string;
   damage: string;
   damageType: string;
+  /** When false, weapon damage omits `+@mod` (preserved when editing such an item). */
+  weaponUsesMod?: boolean;
   /** +0..+3 on attack and damage rolls. */
   magicBonus: string;
   /** Armor */
@@ -360,6 +370,10 @@ export interface ItemDraft {
   imageUrl: string;
   artCredit?: string;
   icon?: string;
+  /** Activities the form does not edit (non-weapon items or extra weapon activities). */
+  keptActivities?: Activity[];
+  /** Modifiers the form does not edit (carried through unchanged on save). */
+  keptModifiers?: CompendiumEntity['modifiers'];
 }
 
 export type BuilderDraft = MonsterDraft | SpellDraft | ItemDraft | FeatureDraft;

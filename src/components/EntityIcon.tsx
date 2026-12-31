@@ -120,6 +120,7 @@ export function EntityIcon({ icon, category, size = 14, label, className }: Enti
       strokeLinejoin="round"
       className={className ? `entity-icon ${className}` : 'entity-icon'}
       data-icon={key}
+      focusable="false"
       {...aria}
     >
       <IconPaths k={key} />

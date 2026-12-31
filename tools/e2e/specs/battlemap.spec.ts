@@ -83,8 +83,9 @@ check('box select: an empty box selects nothing, a box round three tokens rings 
 
 check('walls: painting a column makes 12 wall cells; a door replaces one and toggles when clicked', async () => {
   await selectBrush(page, 'wall');
+  await closeMapTools(page);
   await dragCells(page, [6, 0], [6, 11], 24);
-  await openMapTools(page); // painting on the map closes the popover
+  await openMapTools(page);
   await expect(terrainButton(page).innerText()).resolves.toBe('Clear Terrain (12)');
   await selectBrush(page, 'door');
   await page.keyboard.press('Escape');

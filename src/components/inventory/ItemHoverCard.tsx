@@ -109,7 +109,7 @@ export function ItemHoverCard({
 
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
-  }, [anchorRect]);
+  }, [anchorRect, item.id, isStale, isPartyStash, hint]);
 
   const qty = item.quantity ?? 1;
   const totalWeight = item.weight !== undefined ? Math.round(item.weight * qty * 100) / 100 : null;

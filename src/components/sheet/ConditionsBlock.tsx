@@ -102,6 +102,7 @@ export function ConditionsBlock({
         <button
           type="button"
           className={`btn btn-defenses flex-1 ${showDefenseEditor ? 'btn-primary' : ''}`}
+          aria-expanded={showDefenseEditor}
           onClick={() => setShowDefenseEditor((v) => !v)}
           title="Edit damage resistances, immunities, and vulnerabilities"
         >
@@ -111,6 +112,7 @@ export function ConditionsBlock({
           <button
             type="button"
             className={`btn flex-1 ${sheet.wildShapeForm || showWildShapePicker ? 'btn-primary' : ''}`}
+            aria-expanded={showWildShapePicker}
             onClick={() => setShowWildShapePicker((v) => !v)}
             title="Shift into Wild Shape / Polymorph beast form"
           >

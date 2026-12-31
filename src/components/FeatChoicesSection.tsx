@@ -173,7 +173,8 @@ export function FeatChoicesSection({ feat, sheet, value, onChange, spellPool, on
               onChange={(e) => {
                 const next = [...(value.tools ?? [])];
                 next[i] = e.target.value;
-                onChange({ ...value, tools: next.filter((t, j) => t.trim() || j < i) });
+                while (next.length > 0 && !next[next.length - 1]?.trim()) next.pop();
+                onChange({ ...value, tools: next });
               }}
             />
           ))}

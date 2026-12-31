@@ -86,13 +86,19 @@ export function ActionToolbarBlock({
             </button>
           </div>
         )}
-        {(onToggleBuff || macroNode) && (
+        {(concentrationNode ||
+          onToggleRider ||
+          (onToggleSpellEffect && rawChar) ||
+          (onToggleBuff && flankingRule !== 'off') ||
+          onDash ||
+          onSpendRider ||
+          macroNode) && (
           <div className="pill-row" aria-label="Combat buff toggles">
             {concentrationNode}
-            {onToggleBuff && onToggleRider && (
+            {onToggleRider && (
               <RiderToggleButtons riders={buttons.riders} activeBuffs={activeBuffs} activeRiders={activeRiders} onToggle={onToggleRider} />
             )}
-            {onToggleBuff && onToggleSpellEffect && rawChar && <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />}
+            {onToggleSpellEffect && rawChar && <SpellEffectButtons items={rawChar.items} onToggle={onToggleSpellEffect} />}
             {onToggleBuff && flankingRule !== 'off' && (
               <button
                 type="button"
@@ -113,7 +119,7 @@ export function ActionToolbarBlock({
                 Dash (2× Move)
               </button>
             )}
-            {onToggleBuff && onSpendRider && (
+            {onSpendRider && (
               <RiderSpendButtons
                 key={sheet.id}
                 riders={buttons.riders}

@@ -34,7 +34,7 @@ export function normalizeEntityName(name: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '');
+    .replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
 /**
@@ -136,11 +136,14 @@ export function mergeEntities(winner: CompendiumEntity, others: readonly Compend
         out.classes = merged;
       }
     }
-    if (!out.entries.length && d.entries.length) out.entries = d.entries;
-    if (!out.activities.length && d.activities.length) out.activities = d.activities;
-    if (!out.modifiers?.length && d.modifiers?.length) out.modifiers = d.modifiers;
+    if (!out.entries.length && d.entries.length) out.entries = [...d.entries];
+    if (!out.activities.length && d.activities.length) out.activities = structuredClone(d.activities);
+    if (!out.modifiers?.length && d.modifiers?.length) out.modifiers = structuredClone(d.modifiers);
     for (const k of fillable) {
-      if (out[k] === undefined && d[k] !== undefined) (out as unknown as Record<string, unknown>)[k] = d[k];
+      if (out[k] === undefined && d[k] !== undefined) {
+        const val = d[k];
+        (out as unknown as Record<string, unknown>)[k] = typeof val === 'object' && val !== null ? structuredClone(val) : val;
+      }
     }
   }
   return out;
@@ -207,7 +210,7 @@ export function dedupeCompendium(
 
 // ---------------------------------------------------------------- near duplicates
 
-const POSSESSIVE_PREFIX = /^[A-Z][\w-]*'s\s+/;
+const POSSESSIVE_PREFIX = /^[\p{L}][\p{L}\p{N}-]*['’]s\s+/u;
 const GENERIC_ITEM_NOUNS = new Set([
   'pack',
   'tools',
@@ -436,6 +439,19 @@ export function findNearDuplicates(
       }
       return r;
     };
+    const concreteRuleset = list.map((e) => (e.ruleset === '2014' || e.ruleset === '2024' ? e.ruleset : null));
+    const rootRuleset: Array<'2014' | '2024' | null> = [...concreteRuleset];
+    const union = (a: number, b: number): void => {
+      const ra = find(a);
+      const rb = find(b);
+      if (ra === rb) return;
+      const ca = rootRuleset[ra];
+      const cb = rootRuleset[rb];
+      // Never chain concrete 2014 and 2024 entries into one group via a homebrew bridge.
+      if (ca && cb && ca !== cb) return;
+      parent[ra] = rb;
+      rootRuleset[rb] = ca ?? cb ?? null;
+    };
     // Cheap pre-filter: a similarity >= 0.85 needs comparable name lengths, and possessive-stripped
     // names are compared through the same helper, so sort by stripped length to prune.
     const keyLen = list.map((e) => normalizeEntityName(stripPossessiveAndNotes(e.name)).length);
@@ -446,7 +462,7 @@ export function findNearDuplicates(
         const j = order[oj]!;
         if (keyLen[j]! > keyLen[i]! * 1.4 + 2) break;
         if (find(i) === find(j)) continue;
-        if (areNearDuplicates(list[i]!, list[j]!)) parent[find(i)] = find(j);
+        if (areNearDuplicates(list[i]!, list[j]!)) union(i, j);
       }
     }
     const buckets = new Map<number, CompendiumEntity[]>();
@@ -494,7 +510,8 @@ export function applyDuplicateDecisions(
   const byId = new Map(entities.map((e) => [e.id, e]));
   for (const d of decisions) {
     if (d.action === 'keep-both' || !d.keepId) continue;
-    const keep = byId.get(d.keepId);
+    const rawKeep = byId.get(d.keepId);
+    const keep = rawKeep ? (replace.get(rawKeep.id) ?? rawKeep) : undefined;
     const others = d.memberIds.filter((m) => m !== d.keepId).map((m) => byId.get(m)).filter((o): o is CompendiumEntity => !!o);
     if (!keep || others.length === 0) continue;
     for (const o of others) hide.add(o.id);

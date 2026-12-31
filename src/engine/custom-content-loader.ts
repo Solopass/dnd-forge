@@ -7,6 +7,8 @@ import { normalizeEntries } from './entries';
 import { pickIconRef, pickImageRef } from './image-ref';
 import { applySrdItemEffects } from './srd-item-modifiers';
 import { normalizeIncomingCharacter, type ClassLookup } from './character-adapter';
+import { normalizeLayoutConfig } from './layout-engine';
+import { sanitizeThemeDefinition } from './setup-sharing';
 export { normalizeEntries };
 
 /**
@@ -103,14 +105,15 @@ function collectEntities(
     if (!mod || typeof mod !== 'object') continue;
     if (Array.isArray(mod)) {
       for (const item of mod) {
-        if (item && typeof item === 'object') {
-          const norm = normalizeCustomEntity(item as Record<string, unknown>, fallbackCategory);
-          if (norm) out.push(norm);
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
+          const rec = item as Record<string, unknown>;
+          const norm = normalizeCustomEntity(rec, fallbackCategory);
+          if (norm && entityProblem(rec, norm) === null) out.push(norm);
         }
       }
     } else {
       const norm = normalizeCustomEntity(mod, fallbackCategory);
-      if (norm) out.push(norm);
+      if (norm && entityProblem(mod, norm) === null) out.push(norm);
     }
   }
   return out;
@@ -156,17 +159,21 @@ export const CUSTOM_REPO_CHARACTERS: RawCharacterState[] = Object.values(charact
 
 export const CUSTOM_REPO_THEMES: ThemeDefinition[] = (
   Object.values(themeModules) as unknown[]
-).filter(
-  (mod): mod is ThemeDefinition =>
-    Boolean(mod && typeof mod === 'object' && 'name' in mod && 'tokens' in mod)
-);
+)
+  .filter(
+    (mod): mod is Partial<ThemeDefinition> =>
+      Boolean(mod && typeof mod === 'object' && !Array.isArray(mod) && 'name' in mod && 'tokens' in mod)
+  )
+  .map((mod) => sanitizeThemeDefinition(mod));
 
 export const CUSTOM_REPO_LAYOUTS: WorkspaceLayoutConfig[] = (
   Object.values(layoutModules) as unknown[]
-).filter(
-  (mod): mod is WorkspaceLayoutConfig =>
-    Boolean(mod && typeof mod === 'object' && 'name' in mod && 'widgets' in mod)
-);
+)
+  .filter(
+    (mod): mod is Partial<WorkspaceLayoutConfig> =>
+      Boolean(mod && typeof mod === 'object' && !Array.isArray(mod) && 'name' in mod && 'widgets' in mod)
+  )
+  .map((mod) => normalizeLayoutConfig(mod));
 
 export const ITEM_CATEGORIES: readonly CompendiumEntity['category'][] = [
   'weapon', 'armor', 'shield', 'gear', 'spell', 'feature', 'feat', 'infusion', 'monster', 'background', 'species',

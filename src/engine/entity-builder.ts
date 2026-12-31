@@ -206,7 +206,8 @@ function featureToEntity(d: FeatureDraft, opts: DraftOptions): DraftResult {
       ...(trim(d.artCredit ?? '') ? { artCredit: trim(d.artCredit ?? '') } : {}),
       ...(trim(d.icon ?? '') ? { icon: trim(d.icon ?? '') } : {}),
       entries: lines(d.description),
-      activities: [],
+      activities: d.keptActivities ? d.keptActivities.map((a) => ({ ...a })) : [],
+      ...(d.keptModifiers?.length ? { modifiers: d.keptModifiers.map((m) => ({ ...m })) } : {}),
       ...(feat ? { feat } : {}),
     },
     rider
@@ -282,7 +283,8 @@ function spellToEntity(d: SpellDraft, opts: DraftOptions): DraftResult {
     ritual: d.ritual,
     classes: d.classes,
     entries: [...(schoolLine ? [schoolLine] : []), ...description],
-    activities: [activity],
+    activities: [activity, ...(d.extraActivities ?? []).map((a) => ({ ...a }))],
+    ...(d.keptModifiers?.length ? { modifiers: d.keptModifiers.map((m) => ({ ...m })) } : {}),
   }, rider);
 }
 
@@ -322,19 +324,24 @@ function itemToEntity(d: ItemDraft, opts: DraftOptions): DraftResult {
 
   const id = newHomebrewId(name, d.id, opts.now);
   const b = bonus ?? 0;
+  const weaponModPart =
+    damage && (d.weaponUsesMod === false || damage.includes('@mod')) ? '' : '+@mod';
   const activities: Activity[] =
     d.category === 'weapon' && damage
-      ? [{
-          id: `act-${id}`,
-          name,
-          type: 'attack',
-          actionEconomy: 'action',
-          attackAbility: d.weaponAbility,
-          attackBonusFormula: `@mod+@prof${b ? `+${b}` : ''}`,
-          damageFormula: `${damage}+@mod${b ? `+${b}` : ''}`,
-          ...(trim(d.damageType) ? { damageType: trim(d.damageType).toLowerCase() } : {}),
-        }]
-      : [];
+      ? [
+          {
+            id: `act-${id}`,
+            name,
+            type: 'attack',
+            actionEconomy: 'action',
+            attackAbility: d.weaponAbility,
+            attackBonusFormula: `@mod+@prof${b ? `+${b}` : ''}`,
+            damageFormula: `${damage}${weaponModPart}${b ? `+${b}` : ''}`,
+            ...(trim(d.damageType) ? { damageType: trim(d.damageType).toLowerCase() } : {}),
+          },
+          ...(d.keptActivities ?? []).map((a) => ({ ...a })),
+        ]
+      : (d.keptActivities ?? []).map((a) => ({ ...a }));
   const rarityLine = d.rarity === 'none' ? '' : `${cap(d.rarity)}${d.attunement ? ' (requires attunement)' : ''}`;
   const entries = [
     ...(rarityLine ? [rarityLine] : []),
@@ -369,6 +376,7 @@ function itemToEntity(d: ItemDraft, opts: DraftOptions): DraftResult {
       ? { acFormula: { base: armorBase, dexCap: d.armorKind === 'light' ? null : d.armorKind === 'medium' ? 2 : 0 } }
       : {}),
     ...(flat !== null && flat !== undefined ? { acFlatBonus: flat } : {}),
+    ...(d.keptModifiers?.length ? { modifiers: d.keptModifiers.map((m) => ({ ...m })) } : {}),
     entries,
     activities,
   });
@@ -402,6 +410,7 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
   if (entity.category === 'spell') {
     const d = blankSpellDraft();
     const act = entity.activities[0];
+    const extraActivities = entity.activities.length > 1 ? entity.activities.slice(1).map((a) => ({ ...a })) : undefined;
     const schoolRe = new RegExp(`^(?:(${SPELL_SCHOOLS.join('|')}) cantrip|\\d(?:st|nd|rd|th)-level (${SPELL_SCHOOLS.join('|')}))$`, 'i');
     const sm = entity.entries[0]?.match(schoolRe);
     const school = sm ? cap((sm[1] ?? sm[2] ?? '').toLowerCase()) : '';
@@ -429,6 +438,8 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       ...(act?.upcastStep && act.upcastStep > 1 ? { upcastStep: String(act.upcastStep) } : {}),
       description,
       rider: riderToDraft(entity.rider, Boolean(opts.copy)),
+      ...(extraActivities ? { extraActivities } : {}),
+      ...(entity.modifiers?.length ? { keptModifiers: entity.modifiers.map((m) => ({ ...m })) } : {}),
     };
   }
   if (entity.category === 'feature' || entity.category === 'feat') {
@@ -439,6 +450,8 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
       description: entity.entries.join('\n'),
       rider: riderToDraft(entity.rider, Boolean(opts.copy)),
       feat: entity.category === 'feat' ? featToDraft(entity.feat) : blankFeatDraft(),
+      ...(entity.activities.length > 0 ? { keptActivities: entity.activities.map((a) => ({ ...a })) } : {}),
+      ...(entity.modifiers?.length ? { keptModifiers: entity.modifiers.map((m) => ({ ...m })) } : {}),
     };
   }
   const itemCategories: readonly ItemCategory[] = ['weapon', 'armor', 'shield', 'gear', 'infusion'];
@@ -462,8 +475,17 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     else charges = line.slice(9);
   }
   const act = entity.activities[0];
-  const bonusMatch = act?.attackBonusFormula?.match(/\+(\d)$/);
-  const dmgMatch = act?.damageFormula?.match(/^(.*?)\+@mod(?:\+\d)?$/);
+  const bonusMatch = act?.attackBonusFormula?.match(/\+(\d+)$/);
+  const dmgMatch = act?.damageFormula?.match(/^(.*?)\+@mod(?:\+\d+)?$/);
+  const weaponUsesMod = category === 'weapon' && act?.damageFormula ? Boolean(dmgMatch) : true;
+  const keptActivities =
+    category === 'weapon'
+      ? entity.activities.length > 1
+        ? entity.activities.slice(1).map((a) => ({ ...a }))
+        : undefined
+      : entity.activities.length > 0
+        ? entity.activities.map((a) => ({ ...a }))
+        : undefined;
   const base = entity.acFormula?.base;
   return {
     ...d,
@@ -484,11 +506,14 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     versatileDamage: entity.weapon?.versatileDamage ?? '',
     damage: dmgMatch?.[1] ?? act?.damageFormula ?? d.damage,
     damageType: act?.damageType ?? '',
+    weaponUsesMod,
     magicBonus: bonusMatch?.[1] ?? '0',
     armorBase: base !== undefined ? String(base) : d.armorBase,
     armorKind: entity.acFormula?.dexCap === null ? 'light' : entity.acFormula?.dexCap === 0 ? 'heavy' : 'medium',
     acBonus: entity.acFlatBonus !== undefined ? String(entity.acFlatBonus) : '',
     charges,
     description: rest.join('\n'),
+    ...(keptActivities ? { keptActivities } : {}),
+    ...(entity.modifiers?.length ? { keptModifiers: entity.modifiers.map((m) => ({ ...m })) } : {}),
   };
 }

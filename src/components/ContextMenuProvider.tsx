@@ -181,7 +181,12 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
     setMenu((prev) => {
       if (restoreFocus && prev?.returnFocusTo && prev.returnFocusTo.isConnected) {
         const target = prev.returnFocusTo;
-        queueMicrotask(() => target.focus());
+        queueMicrotask(() => {
+          const active = document.activeElement;
+          if (!active || active === document.body || active === document.documentElement) {
+            target.focus();
+          }
+        });
       }
       return null;
     });

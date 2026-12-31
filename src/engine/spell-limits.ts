@@ -81,14 +81,16 @@ export function explainPreparedLimit(
     const key = cls.className.trim().toLowerCase();
     const source = { kind: 'class' as const, name: cls.className };
     const rule = key === 'artificer' ? ARTIFICER_PREPARES : !usesTable ? PREPARES_2014[key] : undefined;
+    const level = Number.isFinite(cls.level) ? cls.level : 0;
     if (rule) {
-      const eff = rule.half ? Math.floor(cls.level / 2) : cls.level;
-      const mod = abilityMods[rule.ability];
+      const eff = rule.half ? Math.floor(level / 2) : level;
+      const rawMod = abilityMods[rule.ability];
+      const mod = Number.isFinite(rawMod) ? rawMod : 0;
       const value = Math.max(1, eff + mod);
-      parts.push({ kind: 'add', label: `${cls.className} ${cls.level}`, value, detail: `${rule.half ? 'half level' : 'level'} ${eff} + ${rule.ability.toUpperCase()} ${mod}${eff + mod < 1 ? ', at least 1' : ''}`, source });
+      parts.push({ kind: 'add', label: `${cls.className} ${level}`, value, detail: `${rule.half ? 'half level' : 'level'} ${eff} + ${rule.ability.toUpperCase()} ${mod}${eff + mod < 1 ? ', at least 1' : ''}`, source });
     } else if (usesTable) {
-      const n = row(PREPARED_2024[key], cls.level);
-      if (n !== null) parts.push({ kind: 'add', label: `${cls.className} ${cls.level}`, value: n, detail: 'class table', source });
+      const n = row(PREPARED_2024[key], level);
+      if (n !== null) parts.push({ kind: 'add', label: `${cls.className} ${level}`, value: n, detail: 'class table', source });
     }
   }
   return parts;

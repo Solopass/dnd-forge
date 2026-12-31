@@ -76,8 +76,11 @@ export function XpTab({
                 type="button"
                 className="btn btn-primary"
                 onClick={async () => {
-                  await onMilestoneLevelUp();
-                  setConfirmMilestone(false);
+                  try {
+                    await onMilestoneLevelUp();
+                  } finally {
+                    setConfirmMilestone(false);
+                  }
                 }}
               >
                 Confirm +1 Level for {characterList.length} PC(s)

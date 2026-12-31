@@ -221,7 +221,7 @@ export function planActivityRoll(
   if (handledTargetAttack && activity.computedAttackBonus !== null) {
     const abilityMod = activity.attackAbility
       ? sheet.abilities[activity.attackAbility].modifier
-      : Math.max(0, activity.computedAttackBonus - sheet.proficiencyBonus.final);
+      : activity.computedAttackBonus - sheet.proficiencyBonus.final;
     plan.targetAttack = { abilityMod, extraAttackBonusExpr: `${blessTerm}${flankBonus}`, rollModeOverride: attackMode };
   }
   if (activity.computedSaveDc !== null) {

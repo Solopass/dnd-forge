@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CharacterMacro } from '../engine/character-macros';
 import {
   COMMAND_EXAMPLES,
@@ -46,6 +46,15 @@ export function MacroBar({
   const [scriptError, setScriptError] = useState('');
   const [scriptInfo, setScriptInfo] = useState('');
   const [stepLogs, setStepLogs] = useState<CommandStepLog[]>([]);
+  const mountedRef = useRef(true);
+  const runSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const add = () => {
     const res = onAdd(label, expr);
@@ -70,12 +79,17 @@ export function MacroBar({
 
   const runScript = async (raw: string) => {
     if (!onRunScript) return;
+    const seq = ++runSeqRef.current;
     setScriptError('');
     setScriptInfo('');
     setStepLogs([]);
     const res = await onRunScript(raw, {
-      onStep: (entry) => setStepLogs((prev) => [...prev, entry]),
+      onStep: (entry) => {
+        if (!mountedRef.current || runSeqRef.current !== seq) return;
+        setStepLogs((prev) => [...prev, entry]);
+      },
     });
+    if (!mountedRef.current || runSeqRef.current !== seq) return;
     if (res.ok) {
       setScriptInfo(`Done: ${res.executed} step${res.executed === 1 ? '' : 's'}.`);
     } else {

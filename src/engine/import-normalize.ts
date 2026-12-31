@@ -58,7 +58,7 @@ const CATEGORY_ALIASES: Record<string, ItemCategory> = {
 };
 
 export function slugifyText(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
 }
 
 // ---------------------------------------------------------------- text
@@ -387,8 +387,9 @@ function sanitizeActivity(raw: unknown, index: number, entityId: string, entityN
       act[key] = res.value;
     }
   }
-  if (typeof raw.upcastStep === 'number' && Number.isFinite(raw.upcastStep) && Math.floor(raw.upcastStep) > 1) {
-    act.upcastStep = Math.floor(raw.upcastStep);
+  const upcastStep = toNumber(raw.upcastStep);
+  if (upcastStep && Math.floor(upcastStep.n) > 1) {
+    act.upcastStep = Math.floor(upcastStep.n);
   }
   for (const key of ['attackAbility', 'saveAbility'] as const) {
     const value = raw[key];
@@ -686,7 +687,7 @@ function sanitizeRider(raw: unknown, entityId: string, notes: string[]): RiderDe
     return undefined;
   }
   const givenId = typeof raw.id === 'string' ? raw.id : '';
-  const slug = (givenId || label).toLowerCase().replace(/[^a-z0-9:_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const slug = (givenId || label).toLowerCase().replace(/[^\p{L}\p{N}:_-]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   const id = slug || `${entityId}-rider`;
   if (!givenId) notes.push(`rider id missing: set to "${id}"`);
   const mode = typeof raw.mode === 'string' ? (RIDER_MODES as readonly string[]).find((m) => m === (raw.mode as string).trim().toLowerCase()) : undefined;
@@ -1039,6 +1040,9 @@ function sanitizeEntityUnsafe(raw: unknown, ctx: SanitizeContext): EntityOutcome
         continue;
       }
       if (isObj(m) && target && value) {
+        if (formulaRaw) {
+          notes.push(`modifier "${target.slice(0, 40)}" had both value (${value.n}) and formula ("${formulaRaw.slice(0, 40)}"): kept value`);
+        }
         const condition = str(m.condition, 200);
         if (!isKnownModifierTarget(target)) {
           notes.push(`modifier target "${target.slice(0, 40)}" is unknown: modifier removed`);

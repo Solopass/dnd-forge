@@ -179,7 +179,7 @@ export function LayoutPresetsDialog({ isOpen, onClose, presets, currentBase, onC
                 const f = e.target.files?.[0];
                 e.target.value = '';
                 if (!f) return;
-                if (f.size > 64 * 1024) return setImportError('This file is too big to be a layout (over 32 KB).');
+                if (f.size > 64 * 1024) return setImportError('This file is too big to be a layout (over 64 KB).');
                 void f.text().then((t) => { setImportText(t); preview(t); });
               }}
             />

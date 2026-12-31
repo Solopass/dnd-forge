@@ -426,6 +426,9 @@ export function checkCommandPermission(cmd: GameCommand, ctx: CommandContext): {
     case 'adjust_hp':
       return isOwn(cmd.tokenId) ? { ok: true } : { ok: false, error: ctx.ownedTokenId ? `Players can only modify their own token (${ctx.ownedTokenId}).` : 'Claim a token before running token commands during a Live Table.' };
     case 'mount':
+      return isOwn(cmd.riderId) && isOwn(cmd.mountId)
+        ? { ok: true }
+        : { ok: false, error: 'Players can only mount their own tokens.' };
     case 'dismount':
     case 'set_mount_control':
       return isOwn(cmd.riderId) ? { ok: true } : { ok: false, error: 'Players can only mount or dismount their own token.' };
@@ -472,138 +475,111 @@ export async function runCommands(
     }
     const cmd = commands[i]!;
     const resolvedCmd: GameCommand = (() => {
-      if ('tokenId' in cmd && cmd.tokenId !== undefined) {
+      if ('tokenId' in cmd) {
         return { ...cmd, tokenId: handlers.resolveTokenId(cmd.tokenId) };
       }
       if ('riderId' in cmd) {
-        return { ...cmd, riderId: handlers.resolveTokenId(cmd.riderId) };
+        const riderId = handlers.resolveTokenId(cmd.riderId);
+        if ('mountId' in cmd) {
+          return { ...cmd, riderId, mountId: handlers.resolveTokenId(cmd.mountId) };
+        }
+        return { ...cmd, riderId };
       }
       return cmd;
     })();
     const perm = checkCommandPermission(resolvedCmd, ctx);
     if (!perm.ok) {
-      const entry: CommandStepLog = { index: i, type: cmd.type, ok: false, message: perm.error };
+      const entry: CommandStepLog = { index: i, type: resolvedCmd.type, ok: false, message: perm.error };
       log.push(entry);
       opts?.onStep?.(entry);
       if (stopOnError) return { ok: false, executed, failedAt: i, error: perm.error, log };
       continue;
     }
     try {
-      let message: string = cmd.type;
-      switch (cmd.type) {
+      let message: string = resolvedCmd.type;
+      switch (resolvedCmd.type) {
         case 'roll':
-          handlers.roll(cmd.expr, cmd.label ?? `Script: ${cmd.expr}`);
-          message = `Rolled ${cmd.expr}${cmd.label ? ` (${cmd.label})` : ''}`;
+          handlers.roll(resolvedCmd.expr, resolvedCmd.label ?? `Script: ${resolvedCmd.expr}`);
+          message = `Rolled ${resolvedCmd.expr}${resolvedCmd.label ? ` (${resolvedCmd.label})` : ''}`;
           break;
         case 'log':
-          handlers.log(cmd.message, cmd.severity ?? 'info');
-          message = `Logged: ${cmd.message}`;
+          handlers.log(resolvedCmd.message, resolvedCmd.severity ?? 'info');
+          message = `Logged: ${resolvedCmd.message}`;
           break;
-        case 'dash': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.dash(id);
-          message = `Dash (${id})`;
+        case 'dash':
+          handlers.dash(resolvedCmd.tokenId!);
+          message = `Dash (${resolvedCmd.tokenId})`;
           break;
-        }
-        case 'disengage': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.disengage(id);
-          message = `Disengage (${id})`;
+        case 'disengage':
+          handlers.disengage(resolvedCmd.tokenId!);
+          message = `Disengage (${resolvedCmd.tokenId})`;
           break;
-        }
-        case 'dodge': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.dodge(id);
-          message = `Dodge (${id})`;
+        case 'dodge':
+          handlers.dodge(resolvedCmd.tokenId!);
+          message = `Dodge (${resolvedCmd.tokenId})`;
           break;
-        }
-        case 'help': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.help(id);
-          message = `Help (${id})`;
+        case 'help':
+          handlers.help(resolvedCmd.tokenId!);
+          message = `Help (${resolvedCmd.tokenId})`;
           break;
-        }
-        case 'hide': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.hide(id);
-          message = `Hide (${id})`;
+        case 'hide':
+          handlers.hide(resolvedCmd.tokenId!);
+          message = `Hide (${resolvedCmd.tokenId})`;
           break;
-        }
-        case 'utilize': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.utilize(id);
-          message = `Utilize (${id})`;
+        case 'utilize':
+          handlers.utilize(resolvedCmd.tokenId!);
+          message = `Utilize (${resolvedCmd.tokenId})`;
           break;
-        }
         case 'end_turn':
           handlers.endTurn();
           message = 'Ended turn';
           break;
-        case 'move_token': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.moveToken(id, cmd.x, cmd.y);
-          message = `Moved ${id} to (${cmd.x}, ${cmd.y})`;
+        case 'move_token':
+          handlers.moveToken(resolvedCmd.tokenId, resolvedCmd.x, resolvedCmd.y);
+          message = `Moved ${resolvedCmd.tokenId} to (${resolvedCmd.x}, ${resolvedCmd.y})`;
           break;
-        }
-        case 'set_elevation': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.setElevation(id, cmd.feet);
-          message = `Elevation ${id} -> ${cmd.feet} ft`;
+        case 'set_elevation':
+          handlers.setElevation(resolvedCmd.tokenId, resolvedCmd.feet);
+          message = `Elevation ${resolvedCmd.tokenId} -> ${resolvedCmd.feet} ft`;
           break;
-        }
-        case 'mount': {
-          const riderId = handlers.resolveTokenId(cmd.riderId);
-          const mountId = handlers.resolveTokenId(cmd.mountId);
-          handlers.mount(riderId, mountId);
-          message = `Mounted ${riderId} on ${mountId}`;
+        case 'mount':
+          handlers.mount(resolvedCmd.riderId, resolvedCmd.mountId);
+          message = `Mounted ${resolvedCmd.riderId} on ${resolvedCmd.mountId}`;
           break;
-        }
-        case 'dismount': {
-          const riderId = handlers.resolveTokenId(cmd.riderId);
-          handlers.dismount(riderId);
-          message = `Dismounted ${riderId}`;
+        case 'dismount':
+          handlers.dismount(resolvedCmd.riderId);
+          message = `Dismounted ${resolvedCmd.riderId}`;
           break;
-        }
-        case 'set_mount_control': {
-          const riderId = handlers.resolveTokenId(cmd.riderId);
-          handlers.setMountControl(riderId, cmd.control);
-          message = `Mount control ${riderId} -> ${cmd.control}`;
+        case 'set_mount_control':
+          handlers.setMountControl(resolvedCmd.riderId, resolvedCmd.control);
+          message = `Mount control ${resolvedCmd.riderId} -> ${resolvedCmd.control}`;
           break;
-        }
-        case 'hold_breath': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.holdBreath(id);
-          message = `Holding breath (${id})`;
+        case 'hold_breath':
+          handlers.holdBreath(resolvedCmd.tokenId);
+          message = `Holding breath (${resolvedCmd.tokenId})`;
           break;
-        }
-        case 'surface_breath': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.surfaceBreath(id);
-          message = `Surfaced / gasped (${id})`;
+        case 'surface_breath':
+          handlers.surfaceBreath(resolvedCmd.tokenId);
+          message = `Surfaced / gasped (${resolvedCmd.tokenId})`;
           break;
-        }
-        case 'toggle_condition': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.toggleCondition(id, cmd.condition);
-          message = `Toggled ${cmd.condition} on ${id}`;
+        case 'toggle_condition':
+          handlers.toggleCondition(resolvedCmd.tokenId, resolvedCmd.condition);
+          message = `Toggled ${resolvedCmd.condition} on ${resolvedCmd.tokenId}`;
           break;
-        }
-        case 'adjust_hp': {
-          const id = handlers.resolveTokenId(cmd.tokenId);
-          handlers.adjustHp(id, cmd.delta);
-          message = `Adjusted HP ${id} by ${cmd.delta >= 0 ? `+${cmd.delta}` : cmd.delta}`;
+        case 'adjust_hp':
+          handlers.adjustHp(resolvedCmd.tokenId, resolvedCmd.delta);
+          message = `Adjusted HP ${resolvedCmd.tokenId} by ${resolvedCmd.delta >= 0 ? `+${resolvedCmd.delta}` : resolvedCmd.delta}`;
           break;
-        }
         case 'resolve_repeat_save':
-          handlers.resolveRepeatSave(cmd.promptId, cmd.outcome ?? 'roll');
-          message = `Resolved repeat save ${cmd.promptId} (${cmd.outcome ?? 'roll'})`;
+          handlers.resolveRepeatSave(resolvedCmd.promptId, resolvedCmd.outcome ?? 'roll');
+          message = `Resolved repeat save ${resolvedCmd.promptId} (${resolvedCmd.outcome ?? 'roll'})`;
           break;
         case 'set_house_rule':
-          handlers.setHouseRule(cmd.key, cmd.value);
-          message = `Rule ${cmd.key} -> ${cmd.value}`;
+          handlers.setHouseRule(resolvedCmd.key, resolvedCmd.value);
+          message = `Rule ${resolvedCmd.key} -> ${resolvedCmd.value}`;
           break;
         case 'wait': {
-          const ms = Math.min(COMMAND_LIMITS.maxWaitMs, Math.max(0, cmd.ms));
+          const ms = Math.min(COMMAND_LIMITS.maxWaitMs, Math.max(0, resolvedCmd.ms));
           await (handlers.sleep ?? defaultSleep)(ms, opts?.signal);
           if (opts?.signal?.aborted) {
             return { ok: false, executed, aborted: true, failedAt: i, error: 'Script cancelled.', log };

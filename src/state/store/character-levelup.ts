@@ -78,9 +78,16 @@ export function useCharacterLevelUp(core: StoreCore) {
       );
 
       const buildNext = (prev: RawCharacterState): RawCharacterState => {
-        const exists = prev.classes.some(
+        const existingClass = prev.classes.find(
           (c) => c.className.toLowerCase() === input.className.toLowerCase()
         );
+        if (
+          (existingClass && existingClass.level >= 20) ||
+          prev.classes.reduce((n, c) => n + c.level, 0) >= 20
+        ) {
+          return prev;
+        }
+        const exists = Boolean(existingClass);
         const nextClasses: ClassLevel[] = exists
           ? prev.classes.map((c) =>
               c.className.toLowerCase() === input.className.toLowerCase()

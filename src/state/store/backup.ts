@@ -415,7 +415,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         const detail = followUpErrors.join('; ');
         const text = `${baseText} Follow-up step(s) failed: ${detail}`;
         appendLog(`Backup restored, but follow-up failed: ${detail}`, 'warn');
-        return { ok: true, summary: text };
+        return { ok: false, error: text };
       }
       appendLog(baseText, 'info');
       return { ok: true, summary: baseText };
@@ -449,7 +449,12 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     if (!startupDone) return;
     let active = true;
     (async () => {
-      const persisted = await requestPersistentStorage();
+      let persisted: boolean | null = null;
+      try {
+        persisted = await requestPersistentStorage();
+      } catch (err) {
+        appendLog(`Could not request persistent storage: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+      }
       let meta: Awaited<ReturnType<typeof readBackupMeta>> = {};
       let metaError: string | null = null;
       try {
@@ -458,11 +463,28 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         metaError = err instanceof Error ? err.message : String(err);
         appendLog(`Could not read backup settings: ${metaError}`, 'warn');
       }
-      const handle = await loadBackupFolder();
+      let handle: BackupDirHandle | null = null;
+      let startupError: string | null = metaError;
+      try {
+        handle = await loadBackupFolder();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        startupError = startupError ?? msg;
+        appendLog(`Could not load backup folder: ${msg}`, 'warn');
+      }
       if (!active) return;
       lastAtRef.current = meta.lastBackupAt ?? null;
       folderRef.current = handle;
-      const perm: FolderPermission | 'none' = handle ? await folderPermission(handle) : 'none';
+      let perm: FolderPermission | 'none' = 'none';
+      if (handle) {
+        try {
+          perm = await folderPermission(handle);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          startupError = startupError ?? msg;
+          appendLog(`Could not check backup folder permission: ${msg}`, 'warn');
+        }
+      }
       if (!active) return;
       permissionRef.current = perm;
       patchStatus({
@@ -471,7 +493,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         folderName: handle?.name ?? null,
         permission: perm,
         persisted,
-        error: metaError ?? meta.lastError ?? null,
+        error: startupError ?? meta.lastError ?? null,
         folderSupported: folderPickerSupported(),
         ready: true,
         githubRepo: meta.githubRepo ?? '',

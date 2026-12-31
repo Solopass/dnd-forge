@@ -342,7 +342,10 @@ export function CharacterBuilderDrawer({
                     min={1}
                     max={30}
                     value={character.baseAbilities[key]}
-                    onChange={(e) => updateAbility('baseAbilities', key, Number.parseInt(e.target.value, 10) || 10)}
+                    onChange={(e) => {
+                      const parsed = Number.parseInt(e.target.value, 10);
+                      updateAbility('baseAbilities', key, Number.isFinite(parsed) ? parsed : 10);
+                    }}
                     className="forge-input tabular"
                   />
                   <input

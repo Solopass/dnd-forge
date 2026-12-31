@@ -700,8 +700,24 @@ export function readStoredCustomThemes(): ThemeDefinition[] {
   try {
     const raw = localStorage.getItem(CUSTOM_THEMES_STORAGE_KEY);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as ThemeDefinition[]) : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ThemeDefinition =>
+        Boolean(
+          item &&
+            typeof item === 'object' &&
+            !Array.isArray(item) &&
+            typeof (item as Record<string, unknown>).id === 'string' &&
+            typeof (item as Record<string, unknown>).name === 'string' &&
+            (item as Record<string, unknown>).tokens &&
+            typeof (item as Record<string, unknown>).tokens === 'object' &&
+            (item as Record<string, unknown>).typography &&
+            typeof (item as Record<string, unknown>).typography === 'object' &&
+            (item as Record<string, unknown>).surface &&
+            typeof (item as Record<string, unknown>).surface === 'object'
+        )
+    );
   } catch {
     return [];
   }

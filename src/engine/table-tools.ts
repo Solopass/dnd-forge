@@ -142,7 +142,7 @@ export function rowsFromText(text: string): { weight: number; text: string }[] {
   for (const line of text.split(/\r?\n/)) {
     const t = line.trim();
     if (!t) continue;
-    const m = /^(\d{1,3})\s*[:|]\s*(.+)$/.exec(t);
+    const m = /^(\d{1,3})\s*(?:[:|]|-\s)\s*(.+)$/.exec(t);
     rows.push(m ? { weight: Math.max(1, Number.parseInt(m[1]!, 10)), text: m[2]!.trim() } : { weight: 1, text: t });
   }
   return rows;

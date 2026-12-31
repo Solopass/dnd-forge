@@ -285,8 +285,8 @@ export function removeFeatChoices<T extends ChoiceSheet>(char: T, sheetId: strin
     next.hp = { ...next.hp, max, current: Math.min(max, Math.max(0, next.hp.current + (max - char.hp.max))) };
     lines.push(`max HP ${-applied.hp > 0 ? '+' : ''}${-applied.hp}`);
   }
-  for (const k of applied.skills ?? []) if (next.skillProficiencies[k] === 1) next.skillProficiencies[k] = 0;
   for (const k of applied.expertise ?? []) if (next.skillProficiencies[k] === 2) next.skillProficiencies[k] = 1;
+  for (const k of applied.skills ?? []) if (next.skillProficiencies[k] === 1) next.skillProficiencies[k] = 0;
   if (applied.saves?.length) next.saveProficiencies = next.saveProficiencies.filter((a) => !applied.saves!.includes(a));
   if (applied.tools?.length && char.structuredProficiencies) {
     next.structuredProficiencies = { ...char.structuredProficiencies, tools: char.structuredProficiencies.tools.filter((t) => !applied.tools!.some((x) => x.toLowerCase() === t.toLowerCase())) };

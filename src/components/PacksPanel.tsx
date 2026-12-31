@@ -63,12 +63,13 @@ export function PacksPanel({ api }: { api: PackApi }) {
 
   const failedTable = (api.tableSync?.results ?? []).filter((r) => r.status === 'needs-access' || r.status === 'network' || r.status === 'error');
 
-  const run = async (key: string, job: () => Promise<PackOutcome>, okMessage: string) => {
+  const run = async (key: string, job: () => Promise<PackOutcome>, okMessage: string): Promise<boolean> => {
     setBusy(key);
     setMessage('');
     try {
       const res = await job();
       setMessage(res.ok ? okMessage : res.error);
+      return res.ok;
     } finally {
       setBusy(null);
     }
@@ -80,8 +81,8 @@ export function PacksPanel({ api }: { api: PackApi }) {
       setMessage('Enter a repo as owner/repo (optionally owner/repo@ref).');
       return;
     }
-    await run('add', () => api.install(parsed), 'Review the import preview to finish installing.');
-    setSpec('');
+    const ok = await run('add', () => api.install(parsed), 'Review the import preview to finish installing.');
+    if (ok) setSpec('');
   };
 
   return (

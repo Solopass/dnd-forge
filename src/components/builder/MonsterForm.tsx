@@ -194,7 +194,7 @@ export function MonsterForm({ draft, errors, onChange }: Props) {
             {(a.kind === 'attack' || a.kind === 'save') && (
               <div className="forge-grid-3">
                 <TextField label="Damage dice" value={a.damage} error={errors[`actions.${i}.damage`]} onChange={(damage) => setAction(i, { damage })} placeholder={a.kind === 'attack' ? '2d6+4, empty = none' : '2d6+4'} tabular />
-                <Field label="Damage type">
+                <Field label="Damage type" error={errors[`actions.${i}.damageType`]}>
                   <input list="builder-damage-types" className="forge-input" value={a.damageType} onChange={(e) => setAction(i, { damageType: e.target.value })} />
                 </Field>
               </div>

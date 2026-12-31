@@ -131,10 +131,14 @@ export function ContentFixesReview({ api }: { api: ContentFixApi }) {
               const file = e.target.files?.[0];
               e.target.value = '';
               if (!file) return;
-              const res = await api.importText(await file.text());
-              setMessage(
-                `Imported ${res.imported} fix(es) as proposed${res.skipped.length > 0 ? `; skipped ${res.skipped.length}: ${res.skipped.slice(0, 3).join('; ')}` : ''}.`
-              );
+              try {
+                const res = await api.importText(await file.text());
+                setMessage(
+                  `Imported ${res.imported} fix(es) as proposed${res.skipped.length > 0 ? `; skipped ${res.skipped.length}: ${res.skipped.slice(0, 3).join('; ')}` : ''}.`
+                );
+              } catch (err) {
+                setMessage(`Could not read fixes file: ${err instanceof Error ? err.message : String(err)}`);
+              }
             }}
           />
         </div>

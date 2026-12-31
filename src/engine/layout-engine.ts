@@ -245,7 +245,7 @@ export function resizeWidget(
             heightPx:
               heightPx === null
                 ? undefined
-                : typeof heightPx === 'number'
+                : typeof heightPx === 'number' && Number.isFinite(heightPx)
                   ? Math.max(180, Math.min(820, Math.round(heightPx)))
                   : w.heightPx,
           }

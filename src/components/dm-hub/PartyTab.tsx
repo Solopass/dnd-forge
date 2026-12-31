@@ -15,7 +15,7 @@ interface PartyTabProps {
   campaignPacksApi?: CampaignPacksApi;
   onOpenCharacterSheet?: (charId: string) => void;
   onPromptPartyRoll?: (label: string, kind: 'check' | 'save', key: string, dc?: number) => void;
-  onSyncCampaignRepo?: (config: ExternalRepoConfig) => Promise<void>;
+  onSyncCampaignRepo?: (config: ExternalRepoConfig) => Promise<unknown>;
   onPushCampaignRepo?: (overrideConfig?: ExternalRepoConfig) => Promise<void>;
 }
 
@@ -34,14 +34,15 @@ export function PartyTab({
   const [splitSp, setSplitSp] = useState('0');
   const [splitCp, setSplitCp] = useState('0');
   const [splitXp, setSplitXp] = useState('0');
-  const [splitCount, setSplitCount] = useState(String(Math.max(1, characterList.length || 4)));
+  const [splitCount, setSplitCount] = useState<string | null>(null);
   const [groupSkill, setGroupSkill] = useState<SkillKey>('stealth');
   const [groupDc, setGroupDc] = useState('12');
   const [groupResults, setGroupResults] = useState<
     Array<{ id: string; name: string; d20: number; mod: number; total: number }>
   >([]);
 
-  const partySize = Math.max(1, Number.parseInt(splitCount, 10) || characterList.length || 4);
+  const splitCountText = splitCount ?? String(Math.max(1, characterList.length || 4));
+  const partySize = Math.max(1, Number.parseInt(splitCountText, 10) || characterList.length || 4);
   const coinShare = splitCurrency(
     {
       gp: Number.parseInt(splitGp, 10) || 0,
@@ -183,7 +184,7 @@ export function PartyTab({
               type="number"
               min={1}
               className="forge-input tabular dm-hub__input-3"
-              value={splitCount}
+              value={splitCountText}
               onChange={(e) => setSplitCount(e.target.value)}
             />
           </label>

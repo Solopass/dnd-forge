@@ -120,6 +120,10 @@ export function ContentFixEditor({ entity, title, initialNote = '', submitLabel 
   const changes = diffEntities(entity, buildEdited());
 
   const submit = async () => {
+    if (!note.trim()) {
+      setError('Add a note saying what is wrong.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -234,7 +238,7 @@ export function ContentFixEditor({ entity, title, initialNote = '', submitLabel 
 
       <label className="fix-field">
         <span>Note (required): what is wrong?</span>
-        <input className="forge-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Damage should be 2d6 per the book, p. 123" />
+        <input className="forge-input" aria-required="true" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Damage should be 2d6 per the book, p. 123" />
       </label>
 
       <div className="forge-muted text-sm" data-testid="fix-change-count">

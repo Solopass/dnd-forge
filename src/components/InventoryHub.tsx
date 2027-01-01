@@ -831,7 +831,9 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                 buildMenu={buildPersonalItemMenu}
                 onSlotClick={onInspectItem ? (item) => onInspectItem(item.id) : undefined}
                 onQuickToggleEquipped={(item) => onToggleEquipped(item.id)}
-                onQuickToggleAttuned={(item) => onToggleAttuned(item.id)}
+                onQuickToggleAttuned={(item) => {
+                  if (item.requiresAttunement) onToggleAttuned(item.id);
+                }}
                 onDragStartItem={(id) => setDraggingItemId(id)}
                 onDragEndItem={() => {
                   setDraggingItemId(null);
@@ -886,6 +888,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     <button
                       type="button"
                       className="btn inv-qty-btn"
+                      disabled={(item.quantity ?? 1) <= 0}
                       onClick={() => onUpdateQuantity(item.id, -1)}
                     >
                       -

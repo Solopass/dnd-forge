@@ -136,7 +136,8 @@ describe('whisper privacy', () => {
     sessions.push(host.session, ann.session, bob.session);
     await connect(host, ann);
     await connect(host, bob);
-    host.session.sendTo('pl-ann', { type: 'whisper', senderId: host.session.senderId, senderName: 'DM', to: 'pl-ann', text: 'you notice a trap', timestamp: 1 });
+    const annSeatId = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
+    host.session.sendTo(annSeatId, { type: 'whisper', senderId: host.session.senderId, senderName: 'DM', to: annSeatId, text: 'you notice a trap', timestamp: 1 });
     await flush(12);
     expect(count(ann, 'whisper')).toBe(1);
     expect(count(bob, 'whisper')).toBe(0);

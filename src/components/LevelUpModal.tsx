@@ -420,6 +420,7 @@ export function LevelUpModal({
                 setAsiPrimary('');
                 setAsiSecondary('');
                 setSelectedFeatId('');
+                setFeatPicks({});
                 setSelectedSpellIds([]);
                 setChoiceEntityIds([]);
                 setExpertiseSkills([]);

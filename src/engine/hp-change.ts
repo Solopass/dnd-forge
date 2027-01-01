@@ -169,6 +169,9 @@ export function applyMaxHpReduction(
 
 export function applyHpDelta(sheet: HpSheet, delta: number, crit = false): HpChange {
   const beast = sheet.wildShapeForm;
+  if (!Number.isFinite(delta)) {
+    return { sheet: { hp: sheet.hp, wildShapeForm: beast, deathSaves: sheet.deathSaves } };
+  }
   if (!beast) {
     const cap = effectiveMaxHp(sheet.hp);
     const hp = delta < 0 ? damageOwn(sheet.hp, -delta) : { ...sheet.hp, current: Math.min(cap, sheet.hp.current + delta) };

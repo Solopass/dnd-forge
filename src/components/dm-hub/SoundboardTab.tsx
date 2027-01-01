@@ -28,6 +28,10 @@ export function SoundboardTab() {
   };
 
   useEffect(() => {
+    return tabletopSoundboard.subscribe(setActiveAmbient);
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
     };
@@ -142,7 +146,6 @@ export function SoundboardTab() {
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
-                if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
                 setCustomAudioUrl(URL.createObjectURL(f));
                 setCustomAudioName(f.name);
                 e.target.value = '';

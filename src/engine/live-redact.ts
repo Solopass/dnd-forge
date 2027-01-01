@@ -30,26 +30,55 @@ export function standInHpForBand(band: HealthBand): { current: number; max: numb
   return { current, max: 100, temp: 0 };
 }
 
-/** Removes everything a player must not know about one non-PC combatant, and adds its band. */
+/** Removes everything a player must not know about one non-PC combatant using an explicit allowlist, and adds its band. */
 function redactCombatant(c: CombatantNode): CombatantNode {
-  const {
-    hp,
-    ac: _ac,
-    monsterMeta: _meta,
-    actions: _actions,
-    notes: _notes,
-    legendaryActions: _legendary,
-    rechargeStates: _recharge,
-    ...rest
-  } = c;
-  void _ac;
-  void _meta;
-  void _actions;
-  void _notes;
-  void _legendary;
-  void _recharge;
+  const redacted: Partial<CombatantNode> & { healthBand: HealthBand } = {
+    id: c.id,
+    name: c.name,
+    kind: c.kind,
+    initiative: c.initiative,
+    dexModifier: c.dexModifier,
+    conditions: c.conditions,
+    healthBand: healthBandOf(c.hp.current, c.hp.max),
+  };
+  if (c.ownerId !== undefined) redacted.ownerId = c.ownerId;
+  if (c.characterId !== undefined) redacted.characterId = c.characterId;
+  if (c.cr !== undefined) redacted.cr = c.cr;
+  if (c.size !== undefined) redacted.size = c.size;
+  if (c.hidden !== undefined) redacted.hidden = c.hidden;
+  if (c.portraitUrl !== undefined) redacted.portraitUrl = c.portraitUrl;
+  if (c.visionFeet !== undefined) redacted.visionFeet = c.visionFeet;
+  if (c.darkvisionFeet !== undefined) redacted.darkvisionFeet = c.darkvisionFeet;
+  if (c.lightBrightFeet !== undefined) redacted.lightBrightFeet = c.lightBrightFeet;
+  if (c.lightDimFeet !== undefined) redacted.lightDimFeet = c.lightDimFeet;
+  if (c.speedFeet !== undefined) redacted.speedFeet = c.speedFeet;
+  if (c.speedBeforeStop !== undefined) redacted.speedBeforeStop = c.speedBeforeStop;
+  if (c.movementUsedFeet !== undefined) redacted.movementUsedFeet = c.movementUsedFeet;
+  if (c.dashed !== undefined) redacted.dashed = c.dashed;
+  if (c.disengaged !== undefined) redacted.disengaged = c.disengaged;
+  if (c.dodging !== undefined) redacted.dodging = c.dodging;
+  if (c.hasSentinel !== undefined) redacted.hasSentinel = c.hasSentinel;
+  if (c.grappledById !== undefined) redacted.grappledById = c.grappledById;
+  if (c.mountedOnId !== undefined) redacted.mountedOnId = c.mountedOnId;
+  if (c.mountControl !== undefined) redacted.mountControl = c.mountControl;
+  if (c.holdingBreath !== undefined) redacted.holdingBreath = c.holdingBreath;
+  if (c.breathRoundsRemaining !== undefined) redacted.breathRoundsRemaining = c.breathRoundsRemaining;
+  if (c.chokeRoundsRemaining !== undefined) redacted.chokeRoundsRemaining = c.chokeRoundsRemaining;
+  if (c.helped !== undefined) redacted.helped = c.helped;
+  if (c.readiedAction !== undefined) redacted.readiedAction = c.readiedAction;
+  if (c.elevationFeet !== undefined) redacted.elevationFeet = c.elevationFeet;
+  if (c.x !== undefined) redacted.x = c.x;
+  if (c.y !== undefined) redacted.y = c.y;
+  if (c.tokenColor !== undefined) redacted.tokenColor = c.tokenColor;
+  if (c.raging !== undefined) redacted.raging = c.raging;
+  if (c.shielded !== undefined) redacted.shielded = c.shielded;
+  if (c.vexedBy !== undefined) redacted.vexedBy = c.vexedBy;
+  if (c.sapped !== undefined) redacted.sapped = c.sapped;
+  if (c.slowPenaltyFeet !== undefined) redacted.slowPenaltyFeet = c.slowPenaltyFeet;
+  if (c.cleaveUsedThisTurn !== undefined) redacted.cleaveUsedThisTurn = c.cleaveUsedThisTurn;
+  if (c.nickUsedThisTurn !== undefined) redacted.nickUsedThisTurn = c.nickUsedThisTurn;
   // the stripped copy deliberately has no hp/ac: `healthBand` stands in for them
-  return { ...rest, healthBand: healthBandOf(hp.current, hp.max) } as unknown as CombatantNode;
+  return redacted as unknown as CombatantNode;
 }
 
 /**
@@ -84,10 +113,13 @@ export function redactEncounterForPlayers(enc: CombatEncounterState): CombatEnco
       return { ...e, linkedSummonIds: e.linkedSummonIds.filter((id) => !hiddenIds.has(id)) };
     });
 
-  const log = enc.log.filter((l) => {
-    const text = l.message.toLowerCase();
-    return !logNames.some((n) => text.includes(n));
-  });
+  const log = enc.log
+    .filter((l) => {
+      if (l.visibility === 'dm' || l.visibility === 'self') return false;
+      const text = (l.publicText ?? l.message).toLowerCase();
+      return !logNames.some((n) => text.includes(n));
+    })
+    .map((l) => (typeof l.publicText === 'string' ? { ...l, message: l.publicText } : l));
 
   return { ...enc, combatants, activeTurnIndex: activeIndex, activeEffects, log };
 }

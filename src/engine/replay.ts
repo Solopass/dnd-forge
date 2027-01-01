@@ -568,7 +568,8 @@ export function playbackClock(speed: PlaybackSpeed, skipGapsOverMs = QUIET_GAP_M
   const factor = speed === 'fast' ? 8 : speed;
   return {
     advance(current: number, wallDeltaMs: number, activity: readonly number[], end: number): number {
-      let next = current + wallDeltaMs * factor;
+      const safeDelta = Number.isFinite(wallDeltaMs) && wallDeltaMs > 0 ? wallDeltaMs : 0;
+      let next = current + safeDelta * factor;
       if (speed === 'fast') {
         // first activity strictly after `current`
         let lo = 0;

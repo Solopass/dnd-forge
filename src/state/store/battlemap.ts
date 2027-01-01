@@ -848,8 +848,11 @@ export function useBattlemapActions(core: StoreCore) {
               c.kind === 'npc' ||
               (c.kind === 'summon' && !prev.combatants.some((o) => o.id === c.ownerId && o.kind === 'monster'))
           );
+          const keptIds = new Set(party.map((c) => c.id));
           nextCombatants = party.map((c, idx) => ({
             ...c,
+            ...(c.grappledById && !keptIds.has(c.grappledById) ? { grappledById: undefined } : {}),
+            ...(c.mountedOnId && !keptIds.has(c.mountedOnId) ? { mountedOnId: undefined } : {}),
             x: Math.min(Math.max(1, c.x ?? (1 + (idx % 4))), Math.max(0, scene.cols - 1)),
             y: Math.min(Math.max(1, c.y ?? (1 + Math.floor(idx / 4))), Math.max(0, scene.rows - 1)),
           }));
@@ -898,9 +901,17 @@ export function useBattlemapActions(core: StoreCore) {
     async (sceneId: string) => {
       await deleteSceneRecord(sceneId);
       setScenes((prev) => prev.filter((s) => s.id !== sceneId));
+      core.persistCampaign((prev) =>
+        prev.entries.some((e) => e.sceneId === sceneId)
+          ? {
+              ...prev,
+              entries: prev.entries.map((e) => (e.sceneId === sceneId ? { ...e, sceneId: undefined } : e)),
+            }
+          : prev
+      );
       appendLog('Deleted battlemap scene.', 'info');
     },
-    [appendLog]
+    [core.persistCampaign, appendLog]
   );
 
   const setCombatantPortrait = useCallback(

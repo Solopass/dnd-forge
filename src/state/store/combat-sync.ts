@@ -50,17 +50,27 @@ export function useCombatSheetSync(core: StoreCore) {
         core.persistCharacter(updater);
         return;
       }
-      let ownAc: number | undefined;
-      core.persistSavedCharacter(targetCharId, (saved) => {
+      const applySavedUpdate = (saved: StoreCore['rawChar']) => {
         const changed = updater(saved);
         const updated = saved.hp.current > 0 && changed.hp.current <= 0 ? { ...changed, items: endSpellEffects(changed.items, 'concentration') } : changed;
-        // out of the beast form: the token gets the character's own AC back (the open sheet does this by itself)
-        // or the AC without a spell that has ended
-        if ((saved.wildShapeForm && !updated.wildShapeForm) || saved.items.some((i, n) => i.effectActive && updated.items[n]?.effectActive === false)) ownAc = computeCharacterSheet(updated, houseRules).ac.final;
-        return updated.hp.current <= 0 ? { ...updated, conditions: updated.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : updated;
+        const acChanged = (saved.wildShapeForm && !updated.wildShapeForm) || saved.items.some((i, n) => i.effectActive && updated.items[n]?.effectActive === false);
+        const nextAc = acChanged ? computeCharacterSheet(updated, houseRules).ac.final : undefined;
+        return {
+          nextChar: updated.hp.current <= 0 ? { ...updated, conditions: updated.conditions.filter((x) => x.toLowerCase() !== 'concentrating') } : updated,
+          nextAc,
+        };
+      };
+      const snapshotSaved = core.characterList.find((c) => c.id === targetCharId);
+      const fallbackAc = snapshotSaved ? applySavedUpdate(snapshotSaved).nextAc : undefined;
+      let ownAc: number | undefined;
+      core.persistSavedCharacter(targetCharId, (saved) => {
+        const res = applySavedUpdate(saved);
+        if (res.nextAc !== undefined) ownAc = res.nextAc;
+        return res.nextChar;
       });
-      if (ownAc !== undefined) {
-        const ac = ownAc;
+      const resolvedAc = ownAc ?? fallbackAc;
+      if (resolvedAc !== undefined) {
+        const ac = resolvedAc;
         persistEncounter((prev) => ({ ...prev, combatants: prev.combatants.map((c) => (c.id === combatantId ? { ...c, ac } : c)) }));
       }
     },
@@ -82,7 +92,7 @@ export function useCombatSheetSync(core: StoreCore) {
   const askConcentration = useCallback(
     (o: { targetId: string; targetName: string; concentrationDc: number | null; nextHp: number }, node: CombatantNode | undefined, vis: LogVisibility) => {
       // the open sheet asks in `adjustHp`, its player included
-      if (!node || !o.concentrationDc || o.targetId === rawChar.id) return;
+      if (!node || !o.concentrationDc || (node.characterId ?? node.id) === rawChar.id) return;
       if (o.nextHp <= 0) {
         core.seatChecksRef.current.delete(o.targetId);
         return;
@@ -120,13 +130,14 @@ export function useCombatSheetSync(core: StoreCore) {
   const reportDeathHit = useCallback(
     (combatantId: string, name: string, failures: number) => {
       if (failures <= 0) return;
-      const id = encounter.combatants.find((c) => c.id === combatantId)?.characterId ?? combatantId;
+      const curEnc = core.encounterRef.current ?? encounter;
+      const id = curEnc.combatants.find((c) => c.id === combatantId)?.characterId ?? combatantId;
       const saves = core.characterList.find((c) => c.id === id)?.deathSaves;
-      core.sendSeatDeathHit(combatantId, failures);
       if (saves && saves.failures >= 3) return;
+      core.sendSeatDeathHit(combatantId, failures);
       appendLog(deathFailureLine(name, failures, saves && addDeathFailures(saves, failures).failures), 'warn');
     },
-    [encounter.combatants, core.characterList, core.sendSeatDeathHit, appendLog]
+    [core.encounterRef, encounter.combatants, core.characterList, core.sendSeatDeathHit, appendLog]
   );
 
   /** Writes a targeted hit to the sheet of a character who is not the open one. */

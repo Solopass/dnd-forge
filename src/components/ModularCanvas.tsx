@@ -201,7 +201,9 @@ export function ModularCanvas({
   };
 
   const gapPx = gapPxFor(layout.gap);
-  const widgetIdsKey = layout.widgets.map((w) => w.id).join('|');
+  const widgetIdsKey = layout.widgets
+    .map((w) => `${w.id}:${w.colSpan ?? ''}:${w.heightPreset ?? ''}:${w.heightPx ?? ''}:${w.size ?? ''}`)
+    .join('|');
   // pack: measure every block and give it as many small grid rows as it is tall. A ResizeObserver keeps it right when content changes.
   useEffect(() => {
     const canvas = canvasRef.current;

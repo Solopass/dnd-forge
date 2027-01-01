@@ -181,6 +181,39 @@ function isImageUrl(v: unknown): v is string {
   return typeof v === 'string' && v.length <= IMAGE_MAX && /^data:image\/(png|jpe?g|gif|webp|avif);base64,/i.test(v);
 }
 
+function cleanSharedShop(v: unknown): { shopId: string; name: string; priceModPct: number; items: LiveShopItem[] } | null {
+  if (!isObj(v)) return null;
+  const shopId = str(v['shopId'], ID_MAX);
+  const name = str(v['name'], 120);
+  const priceModPct = num(v['priceModPct']);
+  const rawItems = v['items'];
+  if (shopId === null || shopId === '' || name === null || name === '' || priceModPct === null) return null;
+  if (!Array.isArray(rawItems) || rawItems.length > 200) return null;
+  const items: LiveShopItem[] = [];
+  for (const it of rawItems) {
+    if (!isObj(it)) return null;
+    const id = str(it['id'], ID_MAX);
+    const itemName = str(it['name'], 120);
+    const category = str(it['category'], 60);
+    const priceGp = num(it['priceGp']);
+    const stock = num(it['stock']);
+    const rarity = it['rarity'] === undefined ? undefined : str(it['rarity'], 40);
+    const notes = it['notes'] === undefined ? undefined : str(it['notes'], 300);
+    if (id === null || itemName === null || category === null || priceGp === null || stock === null || rarity === null || notes === null) return null;
+    if (priceGp < 0 || !Number.isInteger(stock) || stock < 0) return null;
+    items.push({
+      id,
+      name: itemName,
+      category,
+      priceGp: Math.round(priceGp),
+      stock,
+      ...(rarity !== undefined ? { rarity } : {}),
+      ...(notes !== undefined ? { notes } : {}),
+    });
+  }
+  return { shopId, name, priceModPct: Math.max(-90, Math.min(500, Math.round(priceModPct))), items };
+}
+
 function cleanHandout(v: unknown): { id: string; title: string; summary: string; body: string; imageDataUrl?: string } | null {
   if (!isObj(v)) return null;
   const id = str(v['id'], ID_MAX);
@@ -442,35 +475,9 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
     case 'handout_hide':
       return { type, ...base };
     case 'shop_show': {
-      const shopId = str(raw['shopId'], ID_MAX);
-      const name = str(raw['name'], 120);
-      const priceModPct = num(raw['priceModPct']);
-      const rawItems = raw['items'];
-      if (senderName === null || shopId === null || shopId === '' || name === null || name === '' || priceModPct === null) return null;
-      if (!Array.isArray(rawItems) || rawItems.length > 200) return null;
-      const items: LiveShopItem[] = [];
-      for (const it of rawItems) {
-        if (!isObj(it)) return null;
-        const id = str(it['id'], ID_MAX);
-        const itemName = str(it['name'], 120);
-        const category = str(it['category'], 60);
-        const priceGp = num(it['priceGp']);
-        const stock = num(it['stock']);
-        const rarity = it['rarity'] === undefined ? undefined : str(it['rarity'], 40);
-        const notes = it['notes'] === undefined ? undefined : str(it['notes'], 300);
-        if (id === null || itemName === null || category === null || priceGp === null || stock === null || rarity === null || notes === null) return null;
-        if (priceGp < 0 || !Number.isInteger(stock) || stock < 0) return null;
-        items.push({
-          id,
-          name: itemName,
-          category,
-          priceGp: Math.round(priceGp),
-          stock,
-          ...(rarity !== undefined ? { rarity } : {}),
-          ...(notes !== undefined ? { notes } : {}),
-        });
-      }
-      return { type, ...base, senderName, shopId, name, priceModPct: Math.max(-90, Math.min(500, Math.round(priceModPct))), items };
+      const shop = cleanSharedShop(raw);
+      if (senderName === null || !shop) return null;
+      return { type, ...base, senderName, ...shop };
     }
     case 'shop_hide':
       return { type, ...base };
@@ -764,11 +771,25 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const partyLootGp = num(raw['partyLootGp']);
       const handoutRaw = raw['handout'];
       const handout = handoutRaw === null || handoutRaw === undefined ? null : cleanHandout(handoutRaw);
+      const shopRaw = raw['shop'];
+      const shop = shopRaw === undefined ? undefined : shopRaw === null ? null : cleanSharedShop(shopRaw);
       const yourClaim = raw['yourClaim'] === null || raw['yourClaim'] === undefined ? null : str(raw['yourClaim'], ID_MAX);
       if (senderName === null || campaignId === null || !packs || partyLootGp === null) return null;
       if (!isEncounterShape(raw['encounter']) || !isStashShape(raw['partyStash'])) return null;
-      if ((handoutRaw !== null && handoutRaw !== undefined && !handout) || (raw['yourClaim'] != null && yourClaim === null)) return null;
-      return { type, ...base, senderName, encounter: cleanReceivedEncounter(raw['encounter']), campaignId, packs, partyLootGp, partyStash: raw['partyStash'] as never, handout, yourClaim };
+      if ((handoutRaw !== null && handoutRaw !== undefined && !handout) || (shopRaw !== undefined && shopRaw !== null && !shop) || (raw['yourClaim'] != null && yourClaim === null)) return null;
+      return {
+        type,
+        ...base,
+        senderName,
+        encounter: cleanReceivedEncounter(raw['encounter']),
+        campaignId,
+        packs,
+        partyLootGp,
+        partyStash: raw['partyStash'] as never,
+        handout,
+        ...(shop !== undefined ? { shop } : {}),
+        yourClaim,
+      };
     }
     case 'kick':
     case 'leave':

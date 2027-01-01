@@ -202,6 +202,10 @@ export interface CombatLogEntry {
   timestamp: number;
   message: string;
   severity: 'info' | 'warning' | 'crit' | 'fumble';
+  /** Optional visibility marker: 'dm' and 'self' entries are omitted from player encounter snapshots. */
+  visibility?: 'public' | 'dm' | 'self';
+  /** Optional player-safe replacement text used instead of `message` when redacting for players. */
+  publicText?: string;
 }
 
 export interface MapSketchStroke {

@@ -89,14 +89,16 @@ describe('AI seats over the session', () => {
     const seat = host.peers.find((p) => p.name === 'Bot');
     expect([seat?.client, seat?.aiMode]).toEqual(['cli', 'approve']);
     expect(host.peers.find((p) => p.name === 'Ann')?.client).toBeUndefined();
-    expect(bot.received.filter((m) => m.type === 'ai_control')).toMatchObject([{ seatId: 'pl-bot', mode: 'approve' }]);
+    expect(bot.received.filter((m) => m.type === 'ai_control')).toMatchObject([{ seatId: seat?.seatId, mode: 'approve' }]);
     expect(count(ann, 'ai_control')).toBe(0);
   });
 
   it('setAiMode tells that seat only, is remembered across a rejoin, and refuses a browser seat', async () => {
     const { host, net, bot, ann } = await aiTable();
-    expect(host.session.setAiMode('pl-bot', 'auto')).toBe(true);
-    expect(host.session.setAiMode('pl-ann', 'auto')).toBe(false);
+    const botSeatId = host.peers.find((p) => p.name === 'Bot')?.seatId ?? '';
+    const annSeatId = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
+    expect(host.session.setAiMode(botSeatId, 'auto')).toBe(true);
+    expect(host.session.setAiMode(annSeatId, 'auto')).toBe(false);
     await flush(10);
     expect(bot.received.filter((m) => m.type === 'ai_control').map((m) => (m as { mode: string }).mode)).toEqual(['approve', 'auto']);
     expect(count(ann, 'ai_control')).toBe(0);
@@ -114,9 +116,10 @@ describe('AI seats over the session', () => {
 
   it('a proposal reaches the DM only, stamped with the seat id, and is never relayed to another player', async () => {
     const { host, bot, ann } = await aiTable();
+    const botSeatId = host.peers.find((p) => p.name === 'Bot')?.seatId ?? '';
     bot.session.broadcast({ ...proposal, senderId: bot.session.senderId } as never);
     await flush(12);
-    expect(host.received.filter((m) => m.type === 'ai_proposal')).toMatchObject([{ senderId: 'pl-bot', proposalId: 'pr-1' }]);
+    expect(host.received.filter((m) => m.type === 'ai_proposal')).toMatchObject([{ senderId: botSeatId, proposalId: 'pr-1' }]);
     expect(count(ann, 'ai_proposal')).toBe(0);
     expect(JSON.stringify(ann.received)).not.toContain('Attack the goblin');
   });
@@ -130,12 +133,13 @@ describe('AI seats over the session', () => {
 
   it('a decision reaches the addressed seat only; a player cannot send one', async () => {
     const { host, bot, ann } = await aiTable();
-    host.session.sendTo('pl-bot', { type: 'ai_decision', senderId: host.session.senderId, to: 'pl-bot', proposalId: 'pr-1', approved: true });
+    const botSeatId = host.peers.find((p) => p.name === 'Bot')?.seatId ?? '';
+    host.session.sendTo(botSeatId, { type: 'ai_decision', senderId: host.session.senderId, to: botSeatId, proposalId: 'pr-1', approved: true });
     await flush(12);
     expect(count(bot, 'ai_decision')).toBe(1);
     expect(count(ann, 'ai_decision')).toBe(0);
-    ann.session.broadcast({ type: 'ai_decision', senderId: ann.session.senderId, to: 'pl-bot', proposalId: 'pr-1', approved: true });
-    ann.session.broadcast({ type: 'ai_control', senderId: ann.session.senderId, seatId: 'pl-bot', mode: 'auto' });
+    ann.session.broadcast({ type: 'ai_decision', senderId: ann.session.senderId, to: botSeatId, proposalId: 'pr-1', approved: true });
+    ann.session.broadcast({ type: 'ai_control', senderId: ann.session.senderId, seatId: botSeatId, mode: 'auto' });
     await flush(12);
     expect(count(host, 'ai_decision')).toBe(0);
     expect(count(bot, 'ai_decision')).toBe(1);

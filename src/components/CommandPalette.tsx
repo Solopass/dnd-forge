@@ -171,6 +171,7 @@ export function CommandPalette({
       setSelectedId(null);
       setCategoryFilter(initialCategory);
       setRulesetFilter(initialRuleset);
+      setCustomOnly(false);
       setSpellLevelFilter('all');
       setSpellTagFilter('all');
       setShowAllMatches(false);
@@ -741,9 +742,13 @@ export function CommandPalette({
                     className="btn btn-primary"
                     disabled={free5eSyncing}
                     onClick={async () => {
-                      await onSyncFree5ePack();
-                      setSection('compendium');
-                      setTab('search');
+                      try {
+                        await onSyncFree5ePack();
+                        setSection('compendium');
+                        setTab('search');
+                      } catch {
+                        // error is logged/toasted by the sync handler
+                      }
                     }}
                     title="Pull native Markdown spells, feats, and gear directly from github.com/Solopass/free5e (CC-BY-4.0)"
                   >
@@ -758,11 +763,15 @@ export function CommandPalette({
                   type="button"
                   className="btn"
                   onClick={async () => {
-                    for (const p of BUILTIN_CONTENT_PACKS) {
-                      await onInstallContentPack(p.id);
+                    try {
+                      for (const p of BUILTIN_CONTENT_PACKS) {
+                        await onInstallContentPack(p.id);
+                      }
+                      setSection('compendium');
+                      setTab('search');
+                    } catch {
+                      // error is logged/toasted by the install handler
                     }
-                    setSection('compendium');
-                    setTab('search');
                   }}
                 >
                   Re-sync All
@@ -816,9 +825,14 @@ export function CommandPalette({
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                await onImportDdbPdf(file);
-                e.target.value = '';
-                onClose();
+                try {
+                  await onImportDdbPdf(file);
+                  onClose();
+                } catch {
+                  // error is logged/toasted by the importer handler
+                } finally {
+                  e.target.value = '';
+                }
               }}
               className="combat-drawer__input-13"
             />
@@ -845,9 +859,13 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`}
                 className="btn btn-primary"
                 onClick={async () => {
                   if (!pasteText.trim()) return;
-                  await onImportHomebrew(pasteText);
-                  setPasteText('');
-                  onClose();
+                  try {
+                    await onImportHomebrew(pasteText);
+                    setPasteText('');
+                    onClose();
+                  } catch {
+                    // error is logged/toasted by the importer handler
+                  }
                 }}
               >
                 Parse &amp; Add
@@ -864,10 +882,15 @@ Claws. +7 to hit, 2d8 + 5 slashing damage`}
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
-                const text = await file.text();
-                await onImportJsonText(text, file.name);
-                e.target.value = '';
-                onClose();
+                try {
+                  const text = await file.text();
+                  await onImportJsonText(text, file.name);
+                  onClose();
+                } catch {
+                  // error is logged/toasted by the importer handler
+                } finally {
+                  e.target.value = '';
+                }
               }}
               className="combat-drawer__input-13"
             />

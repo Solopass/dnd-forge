@@ -627,7 +627,7 @@ export function LootTab({
                               },
                               true
                             );
-                            if (ok !== false) {
+                            if (ok === true) {
                               onUpsertShop({
                                 ...activeShop,
                                 items: activeShop.items.map((x) =>

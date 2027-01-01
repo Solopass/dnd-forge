@@ -310,9 +310,12 @@ export function advanceTurn(
     }
     nextEffects = updatedEffects;
 
+    const removedBeforeStart = nextCombatants.filter(
+      (c, idx) => idx < nextIndex && expiredSummons.has(c.id)
+    ).length;
     nextCombatants = nextCombatants.filter((c) => !expiredSummons.has(c.id));
     if (expiredSummons.has(startingCombatant.id)) {
-      const fallbackIdx = Math.min(nextIndex, Math.max(0, nextCombatants.length - 1));
+      const fallbackIdx = Math.min(Math.max(0, nextIndex - removedBeforeStart), Math.max(0, nextCombatants.length - 1));
       startingCombatant = nextCombatants[fallbackIdx];
     }
 

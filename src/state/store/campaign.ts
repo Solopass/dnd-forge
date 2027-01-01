@@ -36,6 +36,8 @@ export function useCampaignActions(core: StoreCore) {
   const campaignRef = useRef(campaign);
   campaignRef.current = campaign;
 
+  const consumedShopReqIdsRef = useRef<Set<string>>(new Set());
+
   const rawCharItemsRef = useRef(rawChar.items);
   rawCharItemsRef.current = rawChar.items;
 
@@ -52,7 +54,9 @@ export function useCampaignActions(core: StoreCore) {
             }
           }
           setPendingShopRequests([]);
+          consumedShopReqIdsRef.current.clear();
         }
+        campaignRef.current = found;
         setCampaign(found);
         appendLog(`Switched campaign binder to "${found.name}".`, 'info');
       }
@@ -93,6 +97,8 @@ export function useCampaignActions(core: StoreCore) {
           }
         }
         setPendingShopRequests([]);
+        consumedShopReqIdsRef.current.clear();
+        campaignRef.current = remaining[0];
         setCampaign(remaining[0]);
       }
       appendLog('Deleted campaign from local storage.', 'warn');
@@ -571,40 +577,55 @@ export function useCampaignActions(core: StoreCore) {
 
   const approveShopBuyRequest = useCallback(
     (requestId: string) => {
+      if (consumedShopReqIdsRef.current.has(requestId)) return;
       const req = pendingShopRequests.find((r) => r.id === requestId);
       if (!req) return;
+      consumedShopReqIdsRef.current.add(requestId);
       setPendingShopRequests((prev) => prev.filter((r) => r.id !== requestId));
-      const shop = (campaignRef.current.shops ?? []).find((s) => s.id === req.shopId);
-      if (!shop) {
-        appendLog(`Approved ${req.senderName}'s purchase of "${req.itemName}" (${req.priceGp} GP).`, 'info');
+
+      let updatedShop: CampaignShop | null = null;
+      let failureMsg: string | null = null;
+      persistCampaign((prev) => {
+        const shop = (prev.shops ?? []).find((s) => s.id === req.shopId);
+        if (!shop) {
+          failureMsg = `Cannot approve ${req.senderName}'s request for "${req.itemName}": shop not found.`;
+          return prev;
+        }
+        const targetItem = shop.items.find((it) => it.id === req.itemId);
+        if (!targetItem) {
+          failureMsg = `Cannot approve ${req.senderName}'s request for "${req.itemName}": item no longer in shop.`;
+          return prev;
+        }
+        if (targetItem.stock <= 0) {
+          failureMsg = `Cannot approve ${req.senderName}'s request for "${req.itemName}": out of stock.`;
+          return prev;
+        }
+        updatedShop = {
+          ...shop,
+          items: shop.items.map((it) =>
+            it.id === req.itemId ? { ...it, stock: Math.max(0, it.stock - 1) } : it
+          ),
+        };
+        const next: typeof prev = {
+          ...prev,
+          shops: (prev.shops ?? []).map((s) => (s.id === updatedShop!.id ? updatedShop! : s)),
+        };
+        campaignRef.current = next;
+        return next;
+      });
+
+      if (failureMsg) {
+        appendLog(failureMsg, 'warn');
+        pushToast(failureMsg, 'warn');
         return;
       }
-      const targetItem = shop.items.find((it) => it.id === req.itemId);
-      if (targetItem && targetItem.stock <= 0) {
-        const msg = `Cannot approve ${req.senderName}'s request for "${req.itemName}": out of stock.`;
-        appendLog(msg, 'warn');
-        pushToast(msg, 'warn');
-        return;
-      }
-      const updatedShop: CampaignShop = {
-        ...shop,
-        items: shop.items.map((it) =>
-          it.id === req.itemId ? { ...it, stock: Math.max(0, it.stock - 1) } : it
-        ),
-      };
-      campaignRef.current = {
-        ...campaignRef.current,
-        shops: (campaignRef.current.shops ?? []).map((s) => (s.id === updatedShop.id ? updatedShop : s)),
-      };
-      persistCampaign((prev) => ({
-        ...prev,
-        shops: (prev.shops ?? []).map((s) => (s.id === updatedShop.id ? updatedShop : s)),
-      }));
-      if (activeSharedShop?.shopId === updatedShop.id) {
-        shareShopToPlayers(updatedShop);
+      if (!updatedShop) return;
+      const shopResult: CampaignShop = updatedShop;
+      if (activeSharedShop?.shopId === shopResult.id) {
+        shareShopToPlayers(shopResult);
       }
       appendLog(
-        `Approved ${req.senderName}'s purchase of "${req.itemName}" (${req.priceGp} GP) from "${updatedShop.name}".`,
+        `Approved ${req.senderName}'s purchase of "${req.itemName}" (${req.priceGp} GP) from "${shopResult.name}".`,
         'info'
       );
     },
@@ -889,10 +910,12 @@ export function useCampaignActions(core: StoreCore) {
       persistCampaign((prev) => {
         const list = prev.shops ?? [];
         const exists = list.some((s) => s.id === shop.id);
-        return {
+        const next: typeof prev = {
           ...prev,
           shops: exists ? list.map((s) => (s.id === shop.id ? shop : s)) : [shop, ...list],
         };
+        campaignRef.current = next;
+        return next;
       });
     },
     [persistCampaign]
@@ -900,10 +923,14 @@ export function useCampaignActions(core: StoreCore) {
 
   const deleteCampaignShop = useCallback(
     (shopId: string) => {
-      persistCampaign((prev) => ({
-        ...prev,
-        shops: (prev.shops ?? []).filter((s) => s.id !== shopId),
-      }));
+      persistCampaign((prev) => {
+        const next: typeof prev = {
+          ...prev,
+          shops: (prev.shops ?? []).filter((s) => s.id !== shopId),
+        };
+        campaignRef.current = next;
+        return next;
+      });
       if (activeSharedShop?.shopId === shopId) {
         hideSharedShop();
       }

@@ -26,6 +26,10 @@ Stack: React 19, TypeScript 5.7 (`strict`, `noUncheckedIndexedAccess`), Vite 6, 
 | `bun run content:gaps --pack <dir> [--code a,b] [--limit N] [--json]` | Compact gap list (one line per gap, 60 lines by default). |
 | `bun run content:patch --pack <dir> <patches.json> [--dry-run]` | Apply a tiny patch map to the pack's JSON files. |
 | `bun run content:apply-fixes --pack <dir> <fixes.json> [--dry-run]` | Write approved table fixes (exported fixes file) into the pack's JSON files. |
+| `bun run layout:validate [path ...]` | Validate external `.sidereroll-layout.json` presets (default: `src/custom-content/layouts`). |
+| `bun run layout:encode <file.json>` | Encode a layout JSON file into a shareable `SRL1:` code. |
+| `bun run layout:decode <code\|file> [--out path]` | Decode an `SRL1:` code or JSON file to normalized `.sidereroll-layout.json`. |
+| `bun run layout:list` / `bun run layout:schema` | List built-in presets, or print the JSON preset schema, widget IDs, and an example. |
 | `bun run sim --scenario <id\|all> [--fights N] [--seed S]` | Play scripted combat fights headless and check the rules after every action (`--list`, `--replay <seed>`; `tools/combat-sim/README.md`). |
 | `bun run srd:fix` | Rewrite built-in SRD JSON from `scripts/srd-data-fix.ts`; idempotent, prints a report. |
 | `bun run srd:monster-abilities [--refresh]` | Populate SRD monster ability scores/saves from 5e-bits (cached in git-ignored `local-content/`). Network: never run in tests or CI. |

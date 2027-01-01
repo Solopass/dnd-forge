@@ -509,7 +509,7 @@ export function entityToDraft(entity: CompendiumEntity, opts: { copy?: boolean }
     weaponUsesMod,
     magicBonus: bonusMatch?.[1] ?? '0',
     armorBase: base !== undefined ? String(base) : d.armorBase,
-    armorKind: entity.acFormula?.dexCap === null ? 'light' : entity.acFormula?.dexCap === 0 ? 'heavy' : 'medium',
+    armorKind: entity.acFormula?.dexCap === null ? 'light' : entity.acFormula?.dexCap === 0 ? 'heavy' : entity.acFormula?.dexCap === 2 ? 'medium' : d.armorKind,
     acBonus: entity.acFlatBonus !== undefined ? String(entity.acFlatBonus) : '',
     charges,
     description: rest.join('\n'),

@@ -202,11 +202,13 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     [appendLog]
   );
 
+  const committingImportRef = useRef(false);
   const confirmPendingImport = useCallback(async () => {
     const pending = pendingImport;
-    if (!pending) return;
+    if (!pending || committingImportRef.current) return;
     // nothing picked yet: the preview stays open until the player chooses 2014 or 2024
     if (pending.rulesetChoice && pending.rulesetChoice.selected === null) return;
+    committingImportRef.current = true;
     setPendingImport(null);
     try {
       await pending.commit();
@@ -214,6 +216,8 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       const msg = err instanceof Error ? err.message : String(err);
       appendLog(`Import of ${pending.label} failed: ${msg}`, 'warn');
       pushToast(`Import failed: ${msg}`, 'warn');
+    } finally {
+      committingImportRef.current = false;
     }
   }, [pendingImport, appendLog, pushToast]);
 
@@ -892,9 +896,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
 
         if (opts?.removeFromSheets || opts?.removeCharacters) {
           const allChars = await db.characters.toArray();
-          const packPrefix = `${packId}:`;
           const isPackChar = (c: (typeof allChars)[number]) =>
-            c.id.startsWith(packPrefix) ||
             (c as (typeof allChars)[number] & { packId?: string }).packId === packId;
           const deletedIds = new Set<string>();
           for (const ch of allChars) {

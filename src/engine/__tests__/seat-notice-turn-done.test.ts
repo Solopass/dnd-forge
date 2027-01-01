@@ -99,9 +99,10 @@ describe('turn_done', () => {
     expect(notices(bob).map((n) => n.code)).toContain('action_refused');
     ann.session.broadcast(done(ann, 'pc-ann'));
     await flush(10);
+    const annSeatId = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
     const got = host.received.filter((m) => m.type === 'turn_done');
     expect(got).toHaveLength(1);
-    expect(got[0]).toMatchObject({ senderId: 'pl-ann', combatantId: 'pc-ann' });
+    expect(got[0]).toMatchObject({ senderId: annSeatId, combatantId: 'pc-ann' });
   });
 
   it('is not relayed to the other players and is ignored without a claim', async () => {

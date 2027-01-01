@@ -46,7 +46,8 @@ describe('card_dealt privacy', () => {
     sessions.push(host.session, ann.session, bob.session);
     await connect(host, ann);
     await connect(host, bob);
-    host.session.sendTo('pl-ann', { type: 'card_dealt', senderId: host.session.senderId, senderName: 'DM', to: 'pl-ann', deckName: 'Fate', card: { name: 'The Sun' }, timestamp: 1 });
+    const annSeatId = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
+    host.session.sendTo(annSeatId, { type: 'card_dealt', senderId: host.session.senderId, senderName: 'DM', to: annSeatId, deckName: 'Fate', card: { name: 'The Sun' }, timestamp: 1 });
     await flush(12);
     expect(count(ann, 'card_dealt')).toBe(1);
     expect(count(bob, 'card_dealt')).toBe(0);

@@ -392,14 +392,23 @@ export async function appendGameLog(events: GameLogEvent[]): Promise<number[]> {
 
 /** Newest-first page of one campaign's log: the last `limit` rows, or the `limit` rows older than `beforeSeq`. */
 export async function loadGameLog(campaignId: string, options: { limit: number; beforeSeq?: number }): Promise<GameLogEvent[]> {
-  // primary-key (seq) order within the campaign, newest first: `seq` is the true order of play
-  return db.gameLog
-    .where('campaignId')
-    .equals(campaignId)
-    .reverse()
-    .filter((r) => options.beforeSeq === undefined || (r.seq ?? 0) < options.beforeSeq)
-    .limit(options.limit)
+  // timestamp order (via [campaignId+timestamp] index) newest first, with `seq` breaking ties so merged rows appear chronologically without renumbering existing `seq`s
+  const rows = await db.gameLog
+    .where('[campaignId+timestamp]')
+    .between([campaignId, Dexie.minKey], [campaignId, Dexie.maxKey], true, true)
     .toArray();
+  rows.sort((a, b) => b.timestamp - a.timestamp || (b.seq ?? 0) - (a.seq ?? 0));
+  if (options.beforeSeq === undefined) return rows.slice(0, options.limit);
+  const pivot = await db.gameLog.get(options.beforeSeq);
+  const filtered =
+    pivot && pivot.campaignId === campaignId
+      ? rows.filter(
+          (r) =>
+            r.timestamp < pivot.timestamp ||
+            (r.timestamp === pivot.timestamp && (r.seq ?? 0) < (pivot.seq ?? 0))
+        )
+      : rows.filter((r) => (r.seq ?? 0) < options.beforeSeq!);
+  return filtered.slice(0, options.limit);
 }
 
 /** Time-ordered log rows of one campaign between two moments (both included); `seq` breaks ties. Uses the `[campaignId+timestamp]` index. */
@@ -677,35 +686,56 @@ export async function importBackupBundle(
     }
   }
 
+  const pickNewerByUpdatedAt = async <T extends { id: string; updatedAt?: string }>(
+    table: { bulkGet: (ids: string[]) => Promise<(T | undefined)[]> },
+    incoming: T[]
+  ): Promise<T[]> => {
+    const existing = await table.bulkGet(incoming.map((r) => r.id));
+    return incoming.filter((item, idx) => {
+      const local = existing[idx];
+      if (!local) return true;
+      const incMs = item.updatedAt ? Date.parse(item.updatedAt) : Number.NaN;
+      const locMs = local.updatedAt ? Date.parse(local.updatedAt) : Number.NaN;
+      if (Number.isFinite(incMs) && Number.isFinite(locMs)) return incMs >= locMs;
+      return true;
+    });
+  };
+
   await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog, db.replayFrames, db.replayAssets], async () => {
     if (mode === 'replace') {
       await db.characters.clear();
-      await db.compendium.clear();
-      await db.encounters.clear();
-      await db.campaigns.clear();
-      await db.scenes.clear();
-      await db.dupDecisions.clear();
-      await db.contentFixes.clear();
-      await db.packs.clear();
-      await db.gameLog.clear();
-      // a backup made without replays (or with empty/invalid replay arrays) must not wipe the replays that are here
-      if (validReplayFrames.length > 0) await db.replayFrames.clear();
-      if (validReplayAssets.length > 0) await db.replayAssets.clear();
+      if (Array.isArray(candidate.compendium)) await db.compendium.clear();
+      if (Array.isArray(candidate.encounters)) await db.encounters.clear();
+      if (Array.isArray(candidate.campaigns)) await db.campaigns.clear();
+      if (Array.isArray(candidate.scenes)) await db.scenes.clear();
+      if (Array.isArray(candidate.dupDecisions)) await db.dupDecisions.clear();
+      if (Array.isArray(candidate.contentFixes)) await db.contentFixes.clear();
+      if (Array.isArray(candidate.packs)) await db.packs.clear();
+      if (Array.isArray(candidate.gameLog)) await db.gameLog.clear();
+      // a backup made without replays (or with assets and no frames) must not wipe the replays that are here
+      if (validReplayFrames.length > 0) {
+        await db.replayFrames.clear();
+        await db.replayAssets.clear();
+      }
     }
     if (validCharacters.length > 0) {
-      await db.characters.bulkPut(structuredClone(validCharacters));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.characters, validCharacters) : validCharacters;
+      if (rows.length > 0) await db.characters.bulkPut(structuredClone(rows));
     }
     if (validCompendium.length > 0) {
       await upsertCompendiumEntities(validCompendium);
     }
     if (validEncounters.length > 0) {
-      await db.encounters.bulkPut(structuredClone(validEncounters));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.encounters, validEncounters) : validEncounters;
+      if (rows.length > 0) await db.encounters.bulkPut(structuredClone(rows));
     }
     if (validCampaigns.length > 0) {
-      await db.campaigns.bulkPut(structuredClone(validCampaigns));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.campaigns, validCampaigns) : validCampaigns;
+      if (rows.length > 0) await db.campaigns.bulkPut(structuredClone(rows));
     }
     if (validScenes.length > 0) {
-      await db.scenes.bulkPut(structuredClone(validScenes));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.scenes, validScenes) : validScenes;
+      if (rows.length > 0) await db.scenes.bulkPut(structuredClone(rows));
     }
     if (validDecisions.length > 0) {
       await db.dupDecisions.bulkPut(structuredClone(validDecisions));
@@ -721,17 +751,14 @@ export async function importBackupBundle(
         // keep the original `seq` so the order of play is exactly as it was
         await db.gameLog.bulkPut(structuredClone(validGameLog));
       } else {
-        // merge: preserve timestamp ordering across existing and imported rows, skipping lines already in the log
+        // merge: keep existing rows and seq intact, appending only new rows (sorted by timestamp for tidy new seqs)
         const existing = await db.gameLog.toArray();
         const have = new Set(existing.map((r) => `${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
-        const fresh = validGameLog.filter((r) => !have.has(`${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
+        const fresh = validGameLog
+          .filter((r) => !have.has(`${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`))
+          .sort((a, b) => a.timestamp - b.timestamp || (a.seq ?? Number.MAX_SAFE_INTEGER) - (b.seq ?? Number.MAX_SAFE_INTEGER));
         if (fresh.length > 0) {
-          const combined = [...existing, ...fresh]
-            .map((r, idx) => ({ r, idx }))
-            .sort((a, b) => a.r.timestamp - b.r.timestamp || (a.r.seq ?? Number.MAX_SAFE_INTEGER) - (b.r.seq ?? Number.MAX_SAFE_INTEGER) || a.idx - b.idx)
-            .map(({ r: { seq: _seq, ...rest } }) => structuredClone(rest) as GameLogEvent);
-          await db.gameLog.clear();
-          await db.gameLog.bulkAdd(combined);
+          await db.gameLog.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as GameLogEvent));
         }
       }
     }

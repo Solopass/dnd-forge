@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DM_SCREEN_SECTIONS } from '../../engine/dm-tools';
 import { bastionFacilityLimit, estimateScrollScribing, estimateTravelHours, getTravelPace, type TravelPace } from '../../engine/downtime-rules';
 import { DmJargonGlossary, NewDmTip } from './NewDmTip';
 
 interface DmScreenTabProps {
+  campaignId?: string;
   onRollExpression: (label: string, expr: string) => void;
   onBuildStarterSession?: () => void;
 }
 
-export function DmScreenTab({ onRollExpression, onBuildStarterSession }: DmScreenTabProps) {
+export function DmScreenTab({ campaignId, onRollExpression, onBuildStarterSession }: DmScreenTabProps) {
   const [dmScreenFilter, setDmScreenFilter] = useState('');
   const [starterCreated, setStarterCreated] = useState(false);
+
+  useEffect(() => {
+    setStarterCreated(false);
+  }, [campaignId]);
   const [travelMiles, setTravelMiles] = useState('24');
   const [travelPace, setTravelPace] = useState<TravelPace>('normal');
   const [scrollLevel, setScrollLevel] = useState('1');

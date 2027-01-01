@@ -249,7 +249,15 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   const staleIds = new Set((refreshApi?.updates ?? []).map((u) => u.itemId));
   const staleCount = items.filter((i) => staleIds.has(i.id)).length;
   const view = mode === 'both' ? activeView : mode;
-  const coins = currency ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+  const rawCoins = currency ?? { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 };
+  const safeCoin = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
+  const coins = {
+    cp: safeCoin(rawCoins.cp),
+    sp: safeCoin(rawCoins.sp),
+    ep: safeCoin(rawCoins.ep),
+    gp: safeCoin(rawCoins.gp),
+    pp: safeCoin(rawCoins.pp),
+  };
   const totalGpValue =
     coins.pp * 10 + coins.gp + coins.ep * 0.5 + coins.sp * 0.1 + coins.cp * 0.01;
 

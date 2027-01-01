@@ -72,6 +72,28 @@ describe('parseLiveTableMessage', () => {
       encounter: { ...encounter, map: { cols: 10, rows: 10, gridFeet: 5, templates: [], ambientLight: 'pitch' } },
     });
     expect((odd as { encounter: { map: { ambientLight?: string } } }).encounter.map.ambientLight).toBeUndefined();
+
+    const colored = parseLiveTableMessage({
+      type: 'encounter_state',
+      ...base,
+      encounter: {
+        ...encounter,
+        map: {
+          cols: 10,
+          rows: 10,
+          gridFeet: 5,
+          templates: [],
+          lights: [
+            { id: 'torch', x: 2, y: 2, brightFeet: 20, dimFeet: 20, color: '#FFB347', flicker: true },
+            { id: 'bad-color', x: 3, y: 3, brightFeet: 10, dimFeet: 10, color: 'javascript:alert(1)', flicker: 'yes' },
+          ],
+        },
+      },
+    });
+    const coloredLights = (colored as unknown as { encounter: { map: { lights: Array<Record<string, unknown>> } } }).encounter.map.lights;
+    expect(coloredLights[0]).toMatchObject({ id: 'torch', color: '#ffb347', flicker: true });
+    expect(coloredLights[1]?.color).toBeUndefined();
+    expect(coloredLights[1]?.flicker).toBeUndefined();
   });
 
   it('keeps initiativeRolled only when it is a real boolean', () => {
@@ -153,6 +175,11 @@ describe('parseLiveTableMessage', () => {
       })
     ).toBeNull();
     expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: [1], amount: 3, sourceName: 's' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: ['c1'], amount: -5, sourceName: 's' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: ['c1'], amount: 1e308, sourceName: 's' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: ['c1'], amount: 12, sourceName: 'Cure Wounds' })).not.toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_auto', ...base, attackerName: 'Ann', targetIds: ['m1'], activity: { id: 'a', name: 'Boom', type: 'utility', damageFormula: '999d6' } })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'party_stash_sync', ...base, partyLootGp: -10, partyStash: [] })).toBeNull();
   });
 
   it('validates chunk envelopes', () => {

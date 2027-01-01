@@ -382,7 +382,8 @@ export function stripImages(enc: CombatEncounterState): { encounter: CombatEncou
 export function restoreImages<T>(value: T, assets: Readonly<Record<string, string>>): T {
   return mapStrings(value, (s) => {
     if (!isAssetRef(s)) return null;
-    return assets[assetRefHash(s)] ?? '';
+    const hash = assetRefHash(s);
+    return Object.prototype.hasOwnProperty.call(assets, hash) ? assets[hash]! : null;
   });
 }
 
@@ -442,8 +443,12 @@ export function buildTimeline(
   inputEvents: readonly GameLogEvent[],
   bounds: { startAt?: number; endAt?: number } = {}
 ): Timeline {
-  const frames = [...inputFrames].sort((a, b) => a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0));
-  const events = [...inputEvents].sort((a, b) => a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0));
+  const frames = [...inputFrames].sort((a, b) =>
+    a.seq !== undefined && b.seq !== undefined ? a.seq - b.seq : a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0)
+  );
+  const events = [...inputEvents].sort((a, b) =>
+    a.seq !== undefined && b.seq !== undefined ? a.seq - b.seq : a.timestamp - b.timestamp || (a.seq ?? 0) - (b.seq ?? 0)
+  );
 
   const steps: TimelineStep[] = [];
   let fi = 0;
@@ -540,6 +545,11 @@ export function stateAtFrame(timeline: Timeline, idx: number): CombatEncounterSt
   }
   timeline.cursor = { index: idx, state };
   return state;
+}
+
+/** Clears the cached sequential playback cursor (call after mutating `timeline.frames` in place). */
+export function resetTimelineCursor(timeline: Timeline): void {
+  timeline.cursor = null;
 }
 
 /** Log rows up to and including time `t`, oldest first. */

@@ -7,7 +7,7 @@ import { breakdownText } from '../../engine/stat-breakdown';
 import { BreakdownTrigger } from '../sheet/StatBreakdown';
 import { ShieldIcon } from '../Icons';
 import type { AppSectionProps } from './types';
-import { pickImage } from '../../lib/image-upload';
+import { fileToTokenPortraitDataUrl } from '../../lib/image-upload';
 import { BackupBanner } from './BackupBanner';
 import { AutoDmBanner } from './AutoDmBanner';
 import { HeroBannerChips } from './HeroBannerChips';
@@ -102,7 +102,10 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
-                  pickImage(file, 'avatar', (url) => store.setCharacterAvatar(url));
+                  void fileToTokenPortraitDataUrl(file).then(
+                    (url) => store.setCharacterAvatar(url),
+                    () => undefined
+                  );
                   e.target.value = '';
                 }}
               />

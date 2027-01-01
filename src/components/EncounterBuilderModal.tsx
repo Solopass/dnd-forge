@@ -275,7 +275,7 @@ export function EncounterBuilderModal({
       id: `custom-mob-${Date.now().toString(36)}`,
       name: clean,
       source: 'Custom Forge',
-      ruleset: '2014',
+      ruleset: rulesetFilter === 'all' ? '2014' : rulesetFilter,
       category: 'monster',
       monsterMeta: {
         ac: Math.max(5, mAc),

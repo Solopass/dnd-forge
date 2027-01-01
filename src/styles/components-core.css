@@ -196,6 +196,13 @@
 :root .battlemap__map-light-core { fill: var(--accent-map-light); stroke: var(--bg-base-dark); stroke-width: 2; }
 :root .battlemap__map-light-bright { fill: var(--accent-map-light); fill-opacity: 0.1; stroke: var(--accent-map-light); stroke-opacity: 0.4; }
 :root .battlemap__map-light-dim { fill: var(--accent-map-light); fill-opacity: 0.04; stroke: var(--accent-map-light); stroke-opacity: 0.22; stroke-dasharray: 4 4; }
+@keyframes battlemap-light-flicker {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.82; }
+  55% { opacity: 0.96; }
+  78% { opacity: 0.74; }
+}
+:root .battlemap__map-light--flicker { animation: battlemap-light-flicker 2.4s ease-in-out infinite; }
 
 /* Item inspector: magic bonus select + custom name */
 .magic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; }

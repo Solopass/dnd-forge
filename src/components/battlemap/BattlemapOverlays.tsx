@@ -325,15 +325,33 @@ export const BattlemapVisionAndFog: React.FC<{
         const cy = (l.y + 0.5) * CELL_PX;
         const safeGridFeet = gridFeet > 0 ? gridFeet : 5;
         return (
-          <g key={l.id} className="no-pointer">
+          <g key={l.id} className={`no-pointer${l.flicker ? ' battlemap__map-light--flicker' : ''}`}>
             {l.dimFeet > 0 && (
-              <circle cx={cx} cy={cy} r={((l.brightFeet + l.dimFeet) / safeGridFeet) * CELL_PX} className="battlemap__map-light-dim" />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={((l.brightFeet + l.dimFeet) / safeGridFeet) * CELL_PX}
+                className="battlemap__map-light-dim"
+                {...(l.color ? { stroke: l.color, fill: l.color, fillOpacity: 0.08 } : {})}
+              />
             )}
             {l.brightFeet > 0 && (
-              <circle cx={cx} cy={cy} r={(l.brightFeet / safeGridFeet) * CELL_PX} className="battlemap__map-light-bright" />
+              <circle
+                cx={cx}
+                cy={cy}
+                r={(l.brightFeet / safeGridFeet) * CELL_PX}
+                className="battlemap__map-light-bright"
+                {...(l.color ? { stroke: l.color, fill: l.color, fillOpacity: 0.14 } : {})}
+              />
             )}
-            <circle cx={cx} cy={cy} r={7} className="battlemap__map-light-core">
-              <title>{`Map light ${l.brightFeet}/${l.brightFeet + l.dimFeet} ft`}</title>
+            <circle
+              cx={cx}
+              cy={cy}
+              r={7}
+              className="battlemap__map-light-core"
+              {...(l.color ? { fill: l.color } : {})}
+            >
+              <title>{`Map light ${l.brightFeet}/${l.brightFeet + l.dimFeet} ft${l.color ? ` (${l.color})` : ''}${l.flicker ? ' • flicker' : ''}`}</title>
             </circle>
           </g>
         );

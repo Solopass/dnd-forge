@@ -149,6 +149,10 @@ export interface MapLight {
   brightFeet: number;
   /** Extra dim light beyond the bright radius. */
   dimFeet: number;
+  /** Optional tint hex color (e.g. "#ffb347" torch amber, "#60a5fa" arcane blue). */
+  color?: string;
+  /** Optional subtle torch/brazier flicker effect. */
+  flicker?: boolean;
 }
 
 export interface TerrainCell {

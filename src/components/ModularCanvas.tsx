@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { weaponMasteryTip } from '../engine/weapon-mastery';
 import {
   ALL_COL_SPANS,
   gapPxFor,
@@ -248,7 +249,7 @@ export function ModularCanvas({
           <div className="modular-canvas__div-2">
             {act.name}{' '}
             {act.weaponMastery && (
-              <span className="badge modular-canvas__badge">
+              <span className="badge modular-canvas__badge" title={weaponMasteryTip(act.weaponMastery)}>
                 Mastery: {act.weaponMastery}
               </span>
             )}

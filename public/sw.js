@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dnd-forge-v2.63';
+const CACHE_NAME = 'dnd-forge-v2.73';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -12,11 +12,16 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => k.startsWith('dnd-forge-') && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
     )
   );
-  self.clients.claim();
 });
+
+const HASHED_ASSET_RE = /\/assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[^/]+$/;
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
@@ -27,7 +32,8 @@ self.addEventListener('fetch', (event) => {
     let cacheDone = Promise.resolve();
     const responsePromise = fetch(event.request)
       .then((res) => {
-        if (res.ok) {
+        const ct = res.headers.get('content-type') ?? '';
+        if (res.ok && ct.toLowerCase().includes('text/html')) {
           const copy = res.clone();
           cacheDone = caches
             .open(CACHE_NAME)
@@ -46,25 +52,36 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  const isHashedAsset = HASHED_ASSET_RE.test(url.pathname);
   let cacheDone = Promise.resolve();
-  const net = fetch(event.request).then((res) => {
-    if (res.ok && res.status !== 206) {
-      const copy = res.clone();
-      cacheDone = caches
-        .open(CACHE_NAME)
-        .then((cache) => cache.put(event.request, copy))
-        .catch(() => {});
-    }
-    return res;
-  });
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) {
-        return cached;
+  const responsePromise = caches.match(event.request).then((cached) => {
+    if (cached) {
+      if (!isHashedAsset) {
+        cacheDone = fetch(event.request)
+          .then((res) => {
+            if (res.ok && res.status !== 206) {
+              return caches.open(CACHE_NAME).then((cache) => cache.put(event.request, res.clone()));
+            }
+            return undefined;
+          })
+          .catch(() => undefined);
       }
-      return net.catch(() => new Response('Offline', { status: 503, statusText: 'Offline' }));
-    })
-  );
-  event.waitUntil(net.then(() => cacheDone).catch(() => {}));
+      return cached;
+    }
+    return fetch(event.request)
+      .then((res) => {
+        if (res.ok && res.status !== 206) {
+          const copy = res.clone();
+          cacheDone = caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(event.request, copy))
+            .catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => new Response('Offline', { status: 503, statusText: 'Offline' }));
+  });
+  event.respondWith(responsePromise);
+  event.waitUntil(responsePromise.then(() => cacheDone).catch(() => {}));
 });

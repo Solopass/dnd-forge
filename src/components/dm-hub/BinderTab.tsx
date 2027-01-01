@@ -1,6 +1,7 @@
 import { FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { pickImage } from '../../lib/image-upload';
 import { buildBacklinkIndex, normalizeWikiKey, parseWikiLinks, resolveWikiTarget } from '../../engine/wiki-links';
+import { buildCampaignTimeline } from '../../engine/campaign-timeline';
 import type {
   CampaignCategory,
   CampaignEntry,
@@ -47,9 +48,12 @@ export function BinderTab({
 }: BinderTabProps) {
   const [catFilter, setCatFilter] = useState<'all' | CampaignCategory>('all');
   const [entrySearch, setEntrySearch] = useState(initialSearch?.query ?? '');
+  const [focusEntryId, setFocusEntryId] = useState<string | null>(null);
+  const timelineItems = useMemo(() => buildCampaignTimeline(campaign), [campaign]);
   useEffect(() => {
     if (!initialSearch) return;
     setCatFilter('all');
+    setFocusEntryId(null);
     setEntrySearch(initialSearch.query);
     onConsumeInitialSearch?.();
   }, [initialSearch, onConsumeInitialSearch]);
@@ -82,6 +86,7 @@ export function BinderTab({
   );
 
   const filteredEntries = campaign.entries.filter((e) => {
+    if (focusEntryId) return e.id === focusEntryId;
     if (catFilter !== 'all' && e.category !== catFilter) return false;
     const q = entrySearch.trim().toLowerCase();
     if (!q) return true;
@@ -176,7 +181,10 @@ export function BinderTab({
                 key={c.key}
                 type="button"
                 className={`pill ${catFilter === c.key ? 'active' : ''}`}
-                onClick={() => setCatFilter(c.key)}
+                onClick={() => {
+                  setFocusEntryId(null);
+                  setCatFilter(c.key);
+                }}
               >
                 {c.label}
               </button>
@@ -189,7 +197,10 @@ export function BinderTab({
           className="forge-input"
           placeholder="Search NPCs, sessions, locations, quests..."
           value={entrySearch}
-          onChange={(e) => setEntrySearch(e.target.value)}
+          onChange={(e) => {
+            setFocusEntryId(null);
+            setEntrySearch(e.target.value);
+          }}
         />
         <section className="dm-accordion" aria-label="Campaign binder entries">
           {filteredEntries.length === 0 ? (
@@ -348,10 +359,18 @@ export function BinderTab({
                       <button
                         type="button"
                         className="btn btn-primary"
+                        title={
+                          entry.status === 'secret'
+                            ? 'Warning: this entry is marked secret — sharing will reveal it to players.'
+                            : undefined
+                        }
                         onClick={() => onShareHandout(entry)}
                       >
                         Show to Players
                       </button>
+                    )}
+                    {onShareHandout && entry.status === 'secret' && (
+                      <span className="badge">Secret — reveals to players</span>
                     )}
                     {entry.category === 'location' && entry.sceneId && (() => {
                       const linkedScene = scenes.find((s) => s.id === entry.sceneId);
@@ -617,6 +636,8 @@ export function BinderTab({
                 setEntrySummary('');
                 setEntryBody('');
                 setEntryImage(undefined);
+                setEntryStatus('active');
+                setEntrySceneId('');
                 setMentionQuery(null);
                 setActiveSuggestionIdx(0);
               }}
@@ -626,6 +647,42 @@ export function BinderTab({
           )}
         </div>
       </form>
+      <details className="subpanel forge-stack" aria-label="Campaign timeline">
+        <summary className="clickable">
+          <strong>Campaign Timeline ({timelineItems.length})</strong>
+        </summary>
+        {timelineItems.length === 0 ? (
+          <div className="forge-muted text-sm">No milestones yet.</div>
+        ) : (
+          <ul className="forge-stack">
+            {timelineItems.map((item) => (
+              <li key={item.id} className="forge-row-between wrap gap-2">
+                <div>
+                  <strong>{item.title}</strong>{' '}
+                  <span className="badge">{item.kind}</span>
+                  {item.detail && <div className="forge-muted text-sm">{item.detail}</div>}
+                </div>
+                <div className="forge-row gap-2">
+                  {item.dateLabel && <span className="forge-muted text-xs">{item.dateLabel}</span>}
+                  {item.entryId && (
+                    <button
+                      type="button"
+                      className="btn text-sm"
+                      onClick={() => {
+                        setCatFilter('all');
+                        setFocusEntryId(item.entryId ?? null);
+                        setEntrySearch(item.title);
+                      }}
+                    >
+                      Find
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
     </div>
   );
 }

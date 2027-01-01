@@ -125,7 +125,10 @@ export function dropConcentrationForCombatant(
   const activeConc = state.activeEffects.filter(
     (e) => e.sourceCombatantId === combatantId && e.isConcentration
   );
-  if (activeConc.length === 0) return state;
+  const droppedTemplates = (state.map?.templates ?? []).filter(
+    (t) => t.sourceCombatantId === combatantId && t.isConcentration
+  );
+  if (activeConc.length === 0 && droppedTemplates.length === 0) return state;
 
   const dropSummonIds = new Set<string>();
   const nextLog = [...state.log];
@@ -148,6 +151,10 @@ export function dropConcentrationForCombatant(
   if (dropSummonIds.size > 0) {
     nextLog.push(makeLog(state.round, `Dismissed ${dropSummonIds.size} linked summon(s)`, 'warning'));
   }
+  if (droppedTemplates.length > 0) {
+    const names = droppedTemplates.map((t) => t.label || t.kind).join(', ');
+    nextLog.push(makeLog(state.round, `${reason}: removed ${droppedTemplates.length} zone(s) (${names})`, 'warning'));
+  }
 
   return {
     ...state,
@@ -156,6 +163,16 @@ export function dropConcentrationForCombatant(
     activeEffects: state.activeEffects.filter(
       (e) => !(e.sourceCombatantId === combatantId && e.isConcentration)
     ),
+    ...(state.map && droppedTemplates.length > 0
+      ? {
+          map: {
+            ...state.map,
+            templates: state.map.templates.filter(
+              (t) => !(t.sourceCombatantId === combatantId && t.isConcentration)
+            ),
+          },
+        }
+      : {}),
     log: nextLog,
   };
 }

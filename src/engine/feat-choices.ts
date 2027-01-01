@@ -330,7 +330,7 @@ export function sanitizeFeatChoices(raw: unknown): Record<string, FeatChoices> |
   const skillList = (v: unknown): SkillKey[] => (Array.isArray(v) ? v.filter(isSkill).slice(0, 20) : []);
   const abilityRecord = (v: unknown): Partial<Record<AbilityKey, number>> => {
     const r: Partial<Record<AbilityKey, number>> = {};
-    if (v && typeof v === 'object') for (const [k, n] of Object.entries(v)) if (isAbility(k) && typeof n === 'number' && Number.isInteger(n) && Math.abs(n) <= 12) r[k] = n;
+    if (v && typeof v === 'object') for (const [k, n] of Object.entries(v)) if (isAbility(k) && typeof n === 'number' && Number.isInteger(n) && Math.abs(n) <= 6) r[k] = n;
     return r;
   };
   const toolList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((t): t is string => typeof t === 'string').map((t) => t.slice(0, 60)).slice(0, 20) : []);
@@ -345,7 +345,7 @@ export function sanitizeFeatChoices(raw: unknown): Record<string, FeatChoices> |
     if (skillList(a.expertise).length) applied.expertise = skillList(a.expertise);
     if (abilityList(a.saves).length) applied.saves = abilityList(a.saves);
     if (toolList(a.tools).length) applied.tools = toolList(a.tools);
-    if (typeof a.hp === 'number' && Number.isInteger(a.hp) && Math.abs(a.hp) <= 1000) applied.hp = a.hp;
+    if (typeof a.hp === 'number' && Number.isInteger(a.hp) && Math.abs(a.hp) <= 200) applied.hp = a.hp;
     const clean: FeatChoices = {};
     if (abilityList(r.abilities).length) clean.abilities = abilityList(r.abilities);
     if (skillList(r.skills).length) clean.skills = skillList(r.skills);

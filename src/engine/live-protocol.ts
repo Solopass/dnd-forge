@@ -94,12 +94,20 @@ export function cleanReceivedMapLighting(map: Record<string, unknown>): Record<s
       const dim = num(l['dimFeet']);
       if (id === null || x === null || y === null || bright === null || dim === null) continue;
       if (x < 0 || x > 200 || y < 0 || y > 200) continue;
+      const rawColor = l['color'];
+      const color =
+        typeof rawColor === 'string' && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(rawColor.trim())
+          ? rawColor.trim().toLowerCase()
+          : undefined;
+      const flicker = typeof l['flicker'] === 'boolean' ? l['flicker'] : undefined;
       clean.push({
         id,
         x: Math.round(x),
         y: Math.round(y),
         brightFeet: Math.max(0, Math.min(MAP_LIGHT_FEET_MAX, bright)),
         dimFeet: Math.max(0, Math.min(MAP_LIGHT_FEET_MAX, dim)),
+        ...(color ? { color } : {}),
+        ...(flicker !== undefined ? { flicker } : {}),
       });
     }
     out['lights'] = clean;
@@ -724,14 +732,20 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       const targetIds = strList(raw['targetIds'], 100, ID_MAX);
       const activity = raw['activity'];
       if (senderName === null || attackerName === null || !targetIds || !isActivityShape(activity)) return null;
-      // the host rolls this formula: a short string only
+      // the host rolls this formula: a short string only with bounded dice count
       const formula = (activity as { damageFormula?: unknown }).damageFormula;
       if (typeof formula !== 'string' || formula.length > 60) return null;
+      for (const m of formula.matchAll(/(\d+)d\d+/gi)) {
+        if (Number(m[1]) > 100) return null;
+      }
       return { type, ...base, senderName, attackerName, targetIds, activity: activity as never };
     }
     case 'content_fix_proposed': {
       const fix = raw['fix'];
-      if (senderName === null || !isObj(fix) || typeof fix['id'] !== 'string' || typeof fix['entityId'] !== 'string') return null;
+      if (senderName === null || !isObj(fix)) return null;
+      const fixId = str(fix['id'], ID_MAX);
+      const entityId = str(fix['entityId'], ID_MAX);
+      if (fixId === null || entityId === null) return null;
       return { type, ...base, senderName, fix: fix as never };
     }
     case 'campaign_packs': {
@@ -747,14 +761,14 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
     }
     case 'party_stash_sync': {
       const partyLootGp = num(raw['partyLootGp']);
-      if (senderName === null || partyLootGp === null || !isStashShape(raw['partyStash'])) return null;
+      if (senderName === null || partyLootGp === null || partyLootGp < 0 || partyLootGp > 1e9 || !isStashShape(raw['partyStash'])) return null;
       return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never };
     }
     case 'target_heal': {
       const targetIds = strList(raw['targetIds'], 100, ID_MAX);
       const amount = num(raw['amount']);
       const sourceName = str(raw['sourceName'], 200);
-      if (senderName === null || !targetIds || amount === null || sourceName === null) return null;
+      if (senderName === null || !targetIds || amount === null || amount <= 0 || amount > 10000 || sourceName === null) return null;
       return { type, ...base, senderName, targetIds, amount, sourceName };
     }
     case 'target_buff': {

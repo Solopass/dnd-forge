@@ -46,7 +46,7 @@ export function computePushDestination(
   }
   const occupied = new Set<string>();
   for (const c of combatants) {
-    if (c.id === target.id || c.hidden || c.x === undefined || c.y === undefined) continue;
+    if (c.id === target.id || c.x === undefined || c.y === undefined) continue;
     occupied.add(`${c.x},${c.y}`);
   }
 
@@ -57,6 +57,9 @@ export function computePushDestination(
     const nx = curX + stepX;
     const ny = curY + stepY;
     if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) break;
+    if (stepX !== 0 && stepY !== 0) {
+      if (blocked.has(`${curX + stepX},${curY}`) || blocked.has(`${curX},${curY + stepY}`)) break;
+    }
     const key = `${nx},${ny}`;
     if (blocked.has(key) || occupied.has(key)) break;
     curX = nx;
@@ -69,8 +72,8 @@ export function computePushDestination(
 }
 
 /**
- * 2024 Cleave mastery: returns living, visible enemy combatants within 5 ft of `primaryTarget`
- * and within `reachFeet` of `attacker` (excluding `primaryTarget` and `attacker`).
+ * 2024 Cleave mastery: returns living, visible enemy combatants within one square (5 ft on standard grid)
+ * of `primaryTarget` and within `reachFeet` of `attacker` (excluding `primaryTarget` and `attacker`).
  */
 export function findCleaveCandidates(
   attacker: CombatantNode,
@@ -87,9 +90,20 @@ export function findCleaveCandidates(
   ) {
     return [];
   }
-  const isMonster = (c: CombatantNode) =>
-    c.kind === 'monster' || (c.kind === 'summon' && combatants.some((o) => o.id === c.ownerId && o.kind === 'monster'));
+  const byId = new Map(combatants.map((c) => [c.id, c]));
+  const isMonster = (c: CombatantNode): boolean => {
+    const visited = new Set<string>();
+    let cur: CombatantNode | undefined = c;
+    while (cur && !visited.has(cur.id)) {
+      visited.add(cur.id);
+      if (cur.kind === 'monster') return true;
+      if (cur.kind !== 'summon' || !cur.ownerId) return false;
+      cur = byId.get(cur.ownerId);
+    }
+    return false;
+  };
   const attackerIsMonster = isMonster(attacker);
+  const adjacentFeet = Math.max(5, gridFeet);
   return combatants.filter((c) => {
     if (c.id === attacker.id || c.id === primaryTarget.id) return false;
     if (c.hidden || c.hp.current <= 0) return false;
@@ -97,7 +111,7 @@ export function findCleaveCandidates(
     if (isMonster(c) === attackerIsMonster) return false;
     const distToPrimary = measureGridDistanceFeet(primaryTarget, c, gridFeet);
     const distToAttacker = measureGridDistanceFeet(attacker, c, gridFeet);
-    return distToPrimary <= 5 && distToAttacker <= Math.max(5, reachFeet);
+    return distToPrimary <= adjacentFeet && distToAttacker <= Math.max(adjacentFeet, reachFeet);
   });
 }
 
@@ -117,4 +131,25 @@ export function shouldTriggerLairAction(
   }
   if (prevInitiative === undefined) return false;
   return prevInitiative > 20 && nextInitiative <= 20;
+}
+
+/**
+ * Concise plain-English summaries for the eight 2024 Weapon Mastery properties.
+ */
+export const WEAPON_MASTERY_DESCRIPTIONS: Record<string, string> = {
+  cleave: 'Once per turn on a melee hit, make one extra attack against a second creature within 5 ft (same reach, no ability modifier to damage unless negative).',
+  graze: 'On a miss, deal damage equal to the ability modifier used for the attack (same damage type).',
+  nick: 'Once per turn, make the extra Light weapon attack as part of the Attack action instead of using a Bonus Action.',
+  push: 'On a hit against a Large or smaller creature, push it up to 10 ft straight away from you.',
+  sap: 'On a hit, the target has Disadvantage on its next attack roll before the start of your next turn.',
+  slow: 'On a hit that deals damage, reduce the target’s Speed by 10 ft until the start of your next turn (does not stack).',
+  topple: 'On a hit, the target makes a CON save (DC 8 + attack ability mod + PB) or falls Prone.',
+  vex: 'On a hit that deals damage, you have Advantage on your next attack roll against that creature before the end of your next turn.',
+};
+
+/** Returns a tooltip string explaining a 2024 Weapon Mastery property. */
+export function weaponMasteryTip(mastery: string): string {
+  const key = mastery.trim().toLowerCase();
+  const desc = WEAPON_MASTERY_DESCRIPTIONS[key];
+  return desc ? `2024 Weapon Mastery — ${mastery}: ${desc}` : `2024 Weapon Mastery: ${mastery}`;
 }

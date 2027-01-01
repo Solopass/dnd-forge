@@ -440,6 +440,8 @@ export type LiveTableMessageBody =
       senderName: string;
       partyLootGp: number;
       partyStash: CompendiumEntity[];
+      /** What changed. Receivers that understand it apply these to their own stash instead of replacing it. */
+      ops?: import('./party-stash').PartyStashOp[];
     }
   | {
       type: 'target_heal';

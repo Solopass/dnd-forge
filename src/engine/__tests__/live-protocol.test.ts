@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CHUNK_SLICE, CHUNK_THRESHOLD, CHUNK_TTL_MS, ChunkReassembler, chunkSerialized, parseLiveTableMessage } from '../live-protocol';
+import type { CompendiumEntity } from '../../types/compendium';
+import { applyPartyStashOps, diffPartyStash } from '../party-stash';
 import { connect, FakeNetwork, flush, makeSeat } from './live-harness';
 
 const sessions: Array<{ disconnect(): void }> = [];
@@ -321,5 +323,27 @@ describe('live shop messages', () => {
     expect(host.received.some((m) => m.type === 'shop_hide')).toBe(false);
     expect(host.received.some((m) => m.type === 'shop_buy_request')).toBe(true);
     expect(bob.received.some((m) => m.type === 'shop_buy_request')).toBe(false);
+  });
+});
+
+describe('party stash ops', () => {
+  const item = { id: 's1', name: 'Rope', category: 'gear', quantity: 2, activities: [], entries: [] };
+  it('diffs and applies so two edits made at the same moment both survive', () => {
+    const start = [{ ...item, id: 'a', name: 'Arrows', quantity: 5 }] as unknown as CompendiumEntity[];
+    const mine = diffPartyStash(start, [...start, item] as never[]);
+    const theirs = diffPartyStash(start, [{ ...start[0]!, quantity: 3 }] as never[]);
+    expect(mine).toEqual([{ id: 's1', name: 'Rope', category: 'gear', delta: 2, item }]);
+    expect(theirs).toEqual([{ id: 'a', name: 'Arrows', category: 'gear', delta: -2 }]);
+    const merged = applyPartyStashOps(applyPartyStashOps(start, theirs), mine);
+    expect(merged.map((e) => [e.name, e.quantity]).sort()).toEqual([['Arrows', 3], ['Rope', 2]]);
+    expect(applyPartyStashOps(start, [{ id: 'a', name: 'Arrows', category: 'gear', delta: -5 }])).toEqual([]);
+  });
+
+  it('validates ops in a party_stash_sync', () => {
+    const ok = { type: 'party_stash_sync', ...base, partyLootGp: 1, partyStash: [], ops: [{ id: 'a', name: 'A', category: 'gear', delta: 1 }] };
+    expect(parseLiveTableMessage(ok)).toMatchObject({ ops: [{ id: 'a', delta: 1 }] });
+    expect(parseLiveTableMessage({ ...ok, ops: [{ id: 'a', name: 'A', category: 'gear', delta: 1.5 }] })).toBeNull();
+    expect(parseLiveTableMessage({ ...ok, ops: 'x' })).toBeNull();
+    expect(parseLiveTableMessage({ ...ok, ops: undefined })).not.toBeNull();
   });
 });

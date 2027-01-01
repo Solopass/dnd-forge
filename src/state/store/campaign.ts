@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { BastionState, CampaignEntry, CampaignShop, DowntimeProject, SharedHandoutPayload, SharedShopItem, SharedShopPayload, WorldMapPin } from '../../types/campaign';
 import { RawCharacterState } from '../../types/character';
 import { CompendiumEntity } from '../../types/compendium';
+import { diffPartyStash } from '../../engine/party-stash';
 import { syncSpellSlotPools } from '../../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { computeFixedMaxHp, syncClassResourcePools } from '../../engine/classes';
@@ -690,6 +691,7 @@ export function useCampaignActions(core: StoreCore) {
           senderName: rawChar.name,
           partyLootGp: latest.partyLootGp ?? 0,
           partyStash: nextStash,
+          ops: diffPartyStash(latest.partyStash ?? [], nextStash),
         });
       }
     },

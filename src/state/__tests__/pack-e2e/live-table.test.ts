@@ -77,12 +77,12 @@ describe('everything pack: Live Table', () => {
 
     expect(player.result.current.packs).toEqual([]);
     expect(player.result.current.compendium.some((e) => e.packId === PACK_ID)).toBe(false);
+    // host and player share one fake IndexedDB here; drop the host's personal row so the player's database is empty like a real second browser
+    await db.packs.clear();
     await act(async () => void player.result.current.joinLocalTable('E2E'));
     await waitFor(() => expect(player.result.current.packs.map((p) => p.id)).toContain(PACK_ID), { timeout: 10_000 });
     const got = player.result.current.packs.find((p) => p.id === PACK_ID)!;
-    // Host and player share one fake IndexedDB here, and the host's personal copy is already in it, so the install
-    // re-reads that row and keeps it personal. The managed flag for a separate player is checked in campaign-packs-store.test.ts.
-    expect(got).toMatchObject({ sha: SHA_V1, version: '1.0.0' });
+    expect(got).toMatchObject({ sha: SHA_V1, version: '1.0.0', managedByCampaign: true });
     expect(player.result.current.pendingImport).toBeNull();
     // the parts of pack.json that are not entities came along
     expect(got.classes?.map((c) => c.name)).toEqual([CLASS_NAME]);

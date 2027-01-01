@@ -9,6 +9,7 @@ import { cleanAffects } from './creature-types';
 import { AI_ACTION_TYPES, AI_MODES, LIVE_COMBAT_ACTIONS, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
 import type { AiMode, AiProposalAction, LiveCombatActionKind, LiveTableMessage } from './live-sync';
 import type { LiveShopItem } from './live-types';
+import type { PartyStashOp } from './party-stash';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
 import { isHealthBand, standInHpForBand } from './live-redact';
 import type { RollCard, RollCardDamage } from './game-log';
@@ -179,6 +180,22 @@ function withCleanHitSave(activity: unknown): unknown {
 
 function isStashShape(v: unknown): boolean {
   return arrOfObjects(v, 500) && (v as Array<Record<string, unknown>>).every((e) => typeof e['id'] === 'string' && typeof e['name'] === 'string');
+}
+
+function cleanStashOps(v: unknown): PartyStashOp[] | null {
+  if (!Array.isArray(v) || v.length > 200) return null;
+  const out: PartyStashOp[] = [];
+  for (const o of v) {
+    if (!isObj(o)) return null;
+    const id = str(o['id'], ID_MAX);
+    const name = str(o['name'], 200);
+    const category = str(o['category'], 40);
+    const delta = num(o['delta']);
+    if (id === null || name === null || category === null || delta === null || !Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100000) return null;
+    if (o['item'] !== undefined && !isStashShape([o['item']])) return null;
+    out.push({ id, name, category: category as PartyStashOp['category'], delta, ...(o['item'] !== undefined ? { item: o['item'] as never } : {}) });
+  }
+  return out;
 }
 
 function isHpShape(v: unknown): boolean {
@@ -762,7 +779,9 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
     case 'party_stash_sync': {
       const partyLootGp = num(raw['partyLootGp']);
       if (senderName === null || partyLootGp === null || partyLootGp < 0 || partyLootGp > 1e9 || !isStashShape(raw['partyStash'])) return null;
-      return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never };
+      const ops = raw['ops'] === undefined ? undefined : cleanStashOps(raw['ops']);
+      if (ops === null) return null;
+      return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never, ...(ops ? { ops } : {}) };
     }
     case 'target_heal': {
       const targetIds = strList(raw['targetIds'], 100, ID_MAX);

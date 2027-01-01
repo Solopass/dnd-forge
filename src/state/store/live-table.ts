@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { redactEncounterForPlayers } from '../../engine/live-redact';
+import { applyPartyStashOps } from '../../engine/party-stash';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant, sortInitiativeOrder } from '../../engine/combat-machine';
@@ -812,10 +813,12 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'party_stash_sync') {
+      const ops = msg.ops;
       persistCampaign((prev) => ({
         ...prev,
         partyLootGp: msg.partyLootGp,
-        partyStash: msg.partyStash,
+        // apply the change to our own stash so an edit made at the same moment is kept; older senders send no ops
+        partyStash: ops ? applyPartyStashOps(prev.partyStash ?? [], ops) : msg.partyStash,
       }));
       appendLog(`[LIVE] ${msg.senderName} updated Party Shared Inventory.`, 'info');
       return;

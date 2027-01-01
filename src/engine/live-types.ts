@@ -444,6 +444,17 @@ export type LiveTableMessageBody =
       ops?: import('./party-stash').PartyStashOp[];
       /** Change in party gold. When present, receivers add it to their own total instead of taking partyLootGp. */
       goldDelta?: number;
+      /** Host-authoritative stash mode flag (optional for backwards compatibility). */
+      hostAuthoritativeStash?: boolean;
+    }
+  | {
+      /** Sent by a player when the table uses host-authoritative stash mode. The host applies it and broadcasts party_stash_sync. */
+      type: 'party_stash_request';
+      senderId: string;
+      senderName: string;
+      partyLootGp: number;
+      ops: import('./party-stash').PartyStashOp[];
+      goldDelta?: number;
     }
   | {
       type: 'target_heal';
@@ -478,6 +489,8 @@ export type LiveTableMessageBody =
       shop?: { shopId: string; name: string; priceModPct: number; items: LiveShopItem[] } | null;
       /** The battlemap token this player's seat had claimed (null if none). */
       yourClaim: string | null;
+      /** Optional host-authoritative stash mode flag. */
+      hostAuthoritativeStash?: boolean;
     }
   | {
       /** The host removed this player from the table. Handled inside the session (the app only hears a `kicked` event). */

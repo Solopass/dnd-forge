@@ -1,0 +1,16 @@
+# gitleaks configuration for dnd-forge (Sidereroll)
+# Extends the default ruleset and allowlists known false positives (SRD item IDs and local build/e2e artifacts).
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore local build/e2e artifacts and SRD rapier ID false positives"
+paths = [
+  '''^dist/''',
+  '''^tools/e2e/\.tmp/''',
+]
+regexTarget = "line"
+regexes = [
+  '''srd(?:14|24)?-(?:wpn|gear|item)(?:-plus\d+)?-rapier''',
+]

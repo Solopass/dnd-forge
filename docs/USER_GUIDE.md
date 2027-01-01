@@ -617,7 +617,7 @@ Build a monster, spell, item or feature with forms instead of JSON. Open it from
 - Command-line tools (run from a checkout, with `bun`):
   - `bun run content:validate --pack <folder> [--fix]` the pack doctor, optionally applying safe repairs.
   - `bun run content:report --pack <folder> [--out file.md]` the quality report.
-  - Bulk PDF bestiary/book scraping and standalone file conversion now live in the companion `dnd-forge-pdf-converter` repository.
+  - Bulk PDF bestiary/book scraping and standalone file conversion now live in a separate private converter tool.
 - The starter repo is `Solopass/dnd-forge-pack-template`.
 
 ---

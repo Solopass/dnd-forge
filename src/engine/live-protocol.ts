@@ -783,7 +783,17 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (ops === null) return null;
       const goldDelta = optNum(raw['goldDelta']);
       if (goldDelta === null || (goldDelta !== undefined && Math.abs(goldDelta) > 1e9)) return null;
-      return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never, ...(ops ? { ops } : {}), ...(goldDelta !== undefined ? { goldDelta } : {}) };
+      const hostAuthoritativeStash = typeof raw['hostAuthoritativeStash'] === 'boolean' ? raw['hostAuthoritativeStash'] : undefined;
+      return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never, ...(ops ? { ops } : {}), ...(goldDelta !== undefined ? { goldDelta } : {}), ...(hostAuthoritativeStash !== undefined ? { hostAuthoritativeStash } : {}) };
+    }
+    case 'party_stash_request': {
+      const partyLootGp = num(raw['partyLootGp']);
+      if (senderName === null || partyLootGp === null || partyLootGp < 0 || partyLootGp > 1e9) return null;
+      const ops = cleanStashOps(raw['ops']);
+      if (!ops) return null;
+      const goldDelta = optNum(raw['goldDelta']);
+      if (goldDelta === null || (goldDelta !== undefined && Math.abs(goldDelta) > 1e9)) return null;
+      return { type, ...base, senderName, partyLootGp, ops, ...(goldDelta !== undefined ? { goldDelta } : {}) };
     }
     case 'target_heal': {
       const targetIds = strList(raw['targetIds'], 100, ID_MAX);
@@ -824,6 +834,7 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
         handout,
         ...(shop !== undefined ? { shop } : {}),
         yourClaim,
+        ...(typeof raw['hostAuthoritativeStash'] === 'boolean' ? { hostAuthoritativeStash: raw['hostAuthoritativeStash'] } : {}),
       };
     }
     case 'kick':

@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { useSheetStore } from '../../useSheetStore';
-import { SEED_CHARACTER, SEED_ENCOUNTER } from '../../seed';
-import { setupStore, useFreshDatabase, type StoreHook } from '../storeHarness';
+import { act, waitFor } from '@testing-library/react';
+import { setupSecondStore, setupStore, useFreshDatabase, type StoreHook } from '../storeHarness';
 import { db } from '../../../storage/db';
 import { computeCharacterSheet } from '../../../engine/rules-math';
 import { stubVersionedGitHub } from '../../../engine/__tests__/fakeVersionedGithub';
@@ -40,13 +38,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function secondStore(): Promise<StoreHook> {
-  const hook = renderHook(() => useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER));
-  const size = await db.compendium.count();
-  await waitFor(() => expect(hook.result.current.compendium.length).toBe(size), { timeout: 20_000 });
-  return hook;
-}
-
 const GEAR = ['gust-bow', 'cloud-mail', 'wind-buckler', 'thunder-lash', 'static-field'].map(packEntityId);
 const numbers = (h: StoreHook) => {
   const s = h.result.current.resolvedSheet;
@@ -65,7 +56,7 @@ describe('everything pack: Live Table', () => {
   it('a joining player gets the linked pack with its class, plays it with the DM\'s numbers, and rolls and the sheet reach the DM', async () => {
     const host = await setupStore();
     // the player's app is open before the pack exists anywhere, so it can only get it from the table
-    const player = await secondStore();
+    const player = await setupSecondStore();
     // the DM has the pack as a personal pack and links it to the campaign
     await stage(() => host.result.current.installPack({ owner: PACK_OWNER, repo: PACK_REPO }));
     await confirm(host);

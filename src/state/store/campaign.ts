@@ -692,21 +692,37 @@ export function useCampaignActions(core: StoreCore) {
   const applyPartyStashMutation = useCallback(
     (buildNextStash: (prevStash: CompendiumEntity[]) => CompendiumEntity[]) => {
       const latest = campaignRef.current;
-      const nextStash = buildNextStash(latest.partyStash ?? []);
+      const prevStash = latest.partyStash ?? [];
+      const nextStash = buildNextStash(prevStash);
+      const ops = diffPartyStash(prevStash, nextStash);
+      const session = liveSessionRef.current;
+      const role = session?.getState().role ?? 'idle';
+      if (session && role === 'player' && latest.hostAuthoritativeStash) {
+        session.broadcast({
+          type: 'party_stash_request',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          partyLootGp: latest.partyLootGp ?? 0,
+          ops,
+          goldDelta: 0,
+        });
+        return;
+      }
       campaignRef.current = { ...latest, partyStash: nextStash };
       persistCampaign((prev) => ({
         ...prev,
         partyStash: buildNextStash(prev.partyStash ?? []),
       }));
-      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
-        liveSessionRef.current.broadcast({
+      if (session && role !== 'idle') {
+        session.broadcast({
           type: 'party_stash_sync',
-          senderId: liveSessionRef.current.senderId,
+          senderId: session.senderId,
           senderName: rawChar.name,
           partyLootGp: latest.partyLootGp ?? 0,
           partyStash: nextStash,
-          ops: diffPartyStash(latest.partyStash ?? [], nextStash),
+          ops,
           goldDelta: 0,
+          ...(latest.hostAuthoritativeStash !== undefined ? { hostAuthoritativeStash: latest.hostAuthoritativeStash } : {}),
         });
       }
     },

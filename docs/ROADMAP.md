@@ -159,6 +159,18 @@ Goal: Finish the hardening started in v2.73-v2.74 and make releases cheaper to c
   - Horizons `1.4`, `2.1` to `2.4`, `3.1` to `3.4`, and the Horizon 4.1 New-DM pieces (Quick-Start card, Starter Session wizard, tips and glossary, `>Spawn:` quick actions, Binder scene links).
   - v2.73 hardening: service worker cache and install fixes, atomic pack install/uninstall, replay and gazette visibility filtering, live-protocol bounds, 3D AoE and weapon-mastery fixes, campaign timeline fixes, image-upload validation.
   - v2.74: party stash syncs as deltas (`party-stash.ts`), so simultaneous edits are kept.
+- **Remaining Horizon 5 items:**
+  - **5.2 UI toggle:** `hostAuthoritativeStash` and `party_stash_request` protocol/store logic are shipped on `dev` (off by default); add a DM toggle in Live Table / Loot UI when ready.
+  - **5.3 Full DB isolation:** `setupSecondStore` helper is shared in `storeHarness.ts`; both hooks still share one `fake-indexeddb` instance (`clearSharedPacks` works around it).
+  - **5.4 Two-client Live Table E2E** (Playwright spec with two browser contexts), **5.8 Accessibility pass**, and **5.9** remaining mastery/reaction table aids (`ItemHoverCard` mastery tooltip is shipped).
+- **Shipped on `dev` (since `v2.74.0`):**
+  - **5.1** Gold delta sync (`goldDelta` on `party_stash_sync`, plus `addPartyLoot` broadcast).
+  - **5.2** Core/protocol support for `hostAuthoritativeStash` and `party_stash_request` (off by default).
+  - **5.3** Shared `setupSecondStore()` helper in `storeHarness.ts`.
+  - **5.5** `UpdateBanner` + `watchForServiceWorkerUpdate` in `main.tsx`.
+  - **5.6** Scrubbed 5 private-repo mentions from docs + added `.gitleaks.toml` allowlist (`public-audit` passes `high=0, warn=0`).
+  - **5.7** `bun run release:check` pre-release gate script (`scripts/release-check.ts`).
+  - **5.9** `ItemHoverCard.tsx` now displays full `weaponMasteryTip` explanation on hover.
 - **Remaining external-hardware checks:** local `bun run e2e` (`1.1`), real D&D Beyond PDF import (`1.2`), and two-device WebRTC smoke test (`1.3`).
 - **Next build targets:**
   1. **5.3 Isolated second-store harness** and **5.5 update prompt** (small, remove known test and UX gaps).

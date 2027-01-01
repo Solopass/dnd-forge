@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { useSheetStore } from '../useSheetStore';
-import { SEED_CHARACTER, SEED_ENCOUNTER } from '../seed';
-import { setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
+import { act, waitFor } from '@testing-library/react';
+import { setupSecondStore, setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
 import { db } from '../../storage/db';
 import { setStoredGithubPat } from '../../engine/campaign-repo-sync';
 import { createDefaultCampaign } from '../../engine/dm-tools';
@@ -63,15 +61,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function secondStore(): Promise<StoreHook> {
-  const hook = renderHook(() => useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER));
-  const size = await db.compendium.count();
-  await waitFor(() => expect(hook.result.current.compendium.length).toBe(size), { timeout: 20_000 });
-  return hook;
-}
 async function table(room = 'TEST') {
   const host = await setupStore();
-  const player = await secondStore();
+  const player = await setupSecondStore();
   await act(async () => {
     host.result.current.hostLocalTable(room);
   });

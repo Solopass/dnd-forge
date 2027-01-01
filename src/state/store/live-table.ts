@@ -131,6 +131,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     campaign,
     sharedHandoutRef,
   } = core;
+  const campaignRef = useRef(campaign);
+  campaignRef.current = campaign;
   const { importSingleCharacter, syncTablePacks, uninstallPack, targetAttackCombatants, targetSaveCombatants, targetAutoCombatants, healCombatants } = deps;
 
   /** Host: tells the table which packs (enabled and pinned only) this campaign uses. Players' own packs are never sent. */
@@ -287,6 +289,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         ? { shopId: core.activeSharedShop.shopId, name: core.activeSharedShop.name, priceModPct: core.activeSharedShop.priceModPct, items: core.activeSharedShop.items }
         : null,
       yourClaim,
+      ...(campaign.hostAuthoritativeStash !== undefined ? { hostAuthoritativeStash: campaign.hostAuthoritativeStash } : {}),
     };
   };
 
@@ -337,7 +340,12 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       if (role !== 'player') return;
       applyRemoteEncounter(msg.encounter, msg.senderName, msg.yourClaim);
       applyCampaignPacks(msg.packs, msg.campaignId, msg.senderName);
-      persistCampaign((prev) => ({ ...prev, partyLootGp: msg.partyLootGp, partyStash: msg.partyStash }));
+      persistCampaign((prev) => ({
+        ...prev,
+        partyLootGp: msg.partyLootGp,
+        partyStash: msg.partyStash,
+        ...(msg.hostAuthoritativeStash !== undefined ? { hostAuthoritativeStash: msg.hostAuthoritativeStash } : {}),
+      }));
       setActiveSharedHandout(msg.handout ? { ...msg.handout, senderName: msg.senderName } : null);
       if (msg.shop !== undefined) setActiveSharedShop(msg.shop ? { ...msg.shop, senderName: msg.senderName } : null);
       appendLog(`[LIVE] Table state synced from ${msg.senderName}.`, 'info');
@@ -813,14 +821,50 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'party_stash_sync') {
+      if (role === 'host' && campaignRef.current.hostAuthoritativeStash) {
+        // In host-authoritative mode players must send party_stash_request; ignore direct sync writes.
+        return;
+      }
       const ops = msg.ops;
       persistCampaign((prev) => ({
         ...prev,
         partyLootGp: msg.goldDelta !== undefined ? Math.max(0, Number(((prev.partyLootGp ?? 0) + msg.goldDelta).toFixed(2))) : msg.partyLootGp,
         // apply the change to our own stash so an edit made at the same moment is kept; older senders send no ops
         partyStash: ops ? applyPartyStashOps(prev.partyStash ?? [], ops) : msg.partyStash,
+        ...(msg.hostAuthoritativeStash !== undefined ? { hostAuthoritativeStash: msg.hostAuthoritativeStash } : {}),
       }));
       appendLog(`[LIVE] ${msg.senderName} updated Party Shared Inventory.`, 'info');
+      return;
+    }
+
+    if (msg.type === 'party_stash_request' && role === 'host') {
+      if (!campaignRef.current.hostAuthoritativeStash) return;
+      const latest = campaignRef.current;
+      const nextStash = applyPartyStashOps(latest.partyStash ?? [], msg.ops);
+      const nextGold =
+        msg.goldDelta !== undefined
+          ? Math.max(0, Number(((latest.partyLootGp ?? 0) + msg.goldDelta).toFixed(2)))
+          : (latest.partyLootGp ?? 0);
+      campaignRef.current = { ...latest, partyLootGp: nextGold, partyStash: nextStash };
+      persistCampaign((prev) => ({
+        ...prev,
+        partyLootGp:
+          msg.goldDelta !== undefined
+            ? Math.max(0, Number(((prev.partyLootGp ?? 0) + msg.goldDelta).toFixed(2)))
+            : (prev.partyLootGp ?? 0),
+        partyStash: applyPartyStashOps(prev.partyStash ?? [], msg.ops),
+      }));
+      liveSessionRef.current?.broadcast({
+        type: 'party_stash_sync',
+        senderId: liveSessionRef.current.senderId,
+        senderName: msg.senderName,
+        partyLootGp: nextGold,
+        partyStash: nextStash,
+        ops: msg.ops,
+        ...(msg.goldDelta !== undefined ? { goldDelta: msg.goldDelta } : {}),
+        hostAuthoritativeStash: true,
+      });
+      appendLog(`[LIVE] Approved ${msg.senderName}'s Party Shared Inventory request.`, 'info');
       return;
     }
 

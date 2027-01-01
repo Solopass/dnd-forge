@@ -598,7 +598,7 @@ Without a pack: **More ▾ > Content & packs… > Import** has a choice of Paste
 
 ## Converting files
 
-Standalone and bulk file/PDF conversion (PDF, Markdown, CSV, TSV, JSON to Sidereroll entity JSON) lives in the separate `dnd-forge-pdf-converter` repository.
+Standalone and bulk file/PDF conversion (PDF, Markdown, CSV, TSV, JSON to Sidereroll entity JSON) lives in a separate private converter tool.
 
 ## Built-in content (maintainers)
 

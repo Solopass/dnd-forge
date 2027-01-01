@@ -24,6 +24,18 @@ export async function setupStore() {
 
 export type StoreHook = Awaited<ReturnType<typeof setupStore>>;
 
+/**
+ * Mounts a second store hook sharing the test fake-indexeddb (e.g. host + player in one test).
+ * Call `clearSharedPacks: true` before joining if the player should behave like an empty second browser.
+ */
+export async function setupSecondStore(opts?: { clearSharedPacks?: boolean }): Promise<StoreHook> {
+  if (opts?.clearSharedPacks) await db.packs.clear();
+  const hook = renderHook(() => useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER));
+  const size = await db.compendium.count();
+  await waitFor(() => expect(hook.result.current.compendium.length).toBe(size), { timeout: 20_000 });
+  return hook;
+}
+
 export function logTexts(h: StoreHook): string[] {
   return h.result.current.consoleLines.map((l) => l.text);
 }

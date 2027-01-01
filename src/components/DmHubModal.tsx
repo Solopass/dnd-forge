@@ -415,13 +415,36 @@ export function DmHubModal({
   return (
     <div className="forge-stack">
       {tab === 'binder' && renderCampaignBar()}
-      <div className="dm-tabs-bar" role="tablist" aria-label="DM Hub Sections">
+      <div
+        className="dm-tabs-bar"
+        role="tablist"
+        aria-label="DM Hub Sections"
+        onKeyDown={(e) => {
+          const idx = dmTabs.findIndex(([k]) => k === tab);
+          if (idx < 0) return;
+          let nextIdx = -1;
+          if (e.key === 'ArrowRight') nextIdx = (idx + 1) % dmTabs.length;
+          else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + dmTabs.length) % dmTabs.length;
+          else if (e.key === 'Home') nextIdx = 0;
+          else if (e.key === 'End') nextIdx = dmTabs.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            const nextKey = dmTabs[nextIdx]![0];
+            setTab(nextKey);
+            const btn = e.currentTarget.querySelector<HTMLButtonElement>(`#dm-hub-tab-${nextKey}`);
+            btn?.focus();
+          }
+        }}
+      >
         {dmTabs.map(([k, label]) => (
           <button
             key={k}
+            id={`dm-hub-tab-${k}`}
             role="tab"
             type="button"
             aria-selected={tab === k}
+            aria-controls={`dm-hub-panel-${k}`}
+            tabIndex={tab === k ? 0 : -1}
             className={`unified-rail-btn ${tab === k ? 'active' : ''}`}
             onClick={() => setTab(k)}
           >
@@ -429,7 +452,9 @@ export function DmHubModal({
           </button>
         ))}
       </div>
-      {hubContent}
+      <div id={`dm-hub-panel-${tab}`} role="tabpanel" aria-labelledby={`dm-hub-tab-${tab}`}>
+        {hubContent}
+      </div>
     </div>
   );
 }

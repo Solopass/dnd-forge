@@ -207,4 +207,24 @@ describe('DmHubModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm Del' }));
     expect(onDeleteCampaign).toHaveBeenCalledWith('camp-1');
   });
+
+  it('supports keyboard navigation and ARIA tabpanel linkage on the DM Hub tablist', () => {
+    render(<DmHubModal {...makeProps()} />);
+    const tablist = screen.getByRole('tablist', { name: 'DM Hub Sections' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.length).toBeGreaterThan(2);
+    const activeTab = tabs.find((t) => t.getAttribute('aria-selected') === 'true')!;
+    expect(activeTab.getAttribute('tabindex')).toBe('0');
+    const panel = screen.getByRole('tabpanel');
+    expect(panel.getAttribute('aria-labelledby')).toBe(activeTab.id);
+
+    fireEvent.keyDown(tablist, { key: 'ArrowRight' });
+    expect(screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')?.id).not.toBe(activeTab.id);
+
+    fireEvent.keyDown(tablist, { key: 'End' });
+    expect(tabs[tabs.length - 1]!.getAttribute('aria-selected')).toBe('true');
+
+    fireEvent.keyDown(tablist, { key: 'Home' });
+    expect(tabs[0]!.getAttribute('aria-selected')).toBe('true');
+  });
 });

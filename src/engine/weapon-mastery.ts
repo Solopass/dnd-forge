@@ -153,3 +153,31 @@ export function weaponMasteryTip(mastery: string): string {
   const desc = WEAPON_MASTERY_DESCRIPTIONS[key];
   return desc ? `2024 Weapon Mastery — ${mastery}: ${desc}` : `2024 Weapon Mastery: ${mastery}`;
 }
+
+/** Concise one-click table prompt when a weapon with a 2024 Mastery property hits (or misses for Graze). */
+export function formatMasteryApplyPrompt(mastery: string, targetName: string, saveDc?: number): string {
+  const key = mastery.trim().toLowerCase();
+  const target = targetName.trim() || 'target';
+  switch (key) {
+    case 'push':
+      return `Push ${target} up to 10 ft away`;
+    case 'sap':
+      return `Sap ${target}: Disadvantage on its next attack`;
+    case 'slow':
+      return `Slow ${target}: -10 ft Speed until start of your next turn`;
+    case 'topple':
+      return saveDc !== undefined
+        ? `Topple ${target}: CON save DC ${saveDc} or Prone`
+        : `Topple ${target}: CON save or Prone`;
+    case 'vex':
+      return `Vex ${target}: Advantage on your next attack vs ${target}`;
+    case 'cleave':
+      return `Cleave: extra melee attack on another foe within 5 ft of ${target}`;
+    case 'graze':
+      return `Graze ${target}: deal ability modifier damage on miss`;
+    case 'nick':
+      return `Nick: make extra Light weapon attack as part of Attack action`;
+    default:
+      return `Apply ${mastery} mastery to ${target}`;
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WEAPON_MASTERY_DESCRIPTIONS, weaponMasteryTip } from '../weapon-mastery';
+import { formatMasteryApplyPrompt, WEAPON_MASTERY_DESCRIPTIONS, weaponMasteryTip } from '../weapon-mastery';
 
 describe('weapon-mastery', () => {
   it('covers all eight 2024 PHB weapon mastery properties', () => {
@@ -27,5 +27,18 @@ describe('weapon-mastery', () => {
     expect(weaponMasteryTip('Homebrew')).toBe('2024 Weapon Mastery: Homebrew');
     expect(weaponMasteryTip('')).toBe('2024 Weapon Mastery: ');
     expect(weaponMasteryTip('   ')).toBe('2024 Weapon Mastery:    ');
+  });
+
+  it('formats one-click apply prompts for masteries including Topple DC', () => {
+    expect(formatMasteryApplyPrompt('Push', 'Goblin')).toBe('Push Goblin up to 10 ft away');
+    expect(formatMasteryApplyPrompt('Topple', 'Orc', 14)).toBe('Topple Orc: CON save DC 14 or Prone');
+    expect(formatMasteryApplyPrompt('Topple', 'Orc')).toBe('Topple Orc: CON save or Prone');
+    expect(formatMasteryApplyPrompt('Vex', 'Bandit')).toContain('Advantage on your next attack');
+    expect(formatMasteryApplyPrompt('Sap', 'Ogre')).toContain('Disadvantage');
+    expect(formatMasteryApplyPrompt('Slow', 'Wolf')).toContain('-10 ft Speed');
+    expect(formatMasteryApplyPrompt('Cleave', 'Skeleton')).toContain('another foe within 5 ft');
+    expect(formatMasteryApplyPrompt('Graze', 'Knight')).toContain('on miss');
+    expect(formatMasteryApplyPrompt('Nick', 'Imp')).toContain('Attack action');
+    expect(formatMasteryApplyPrompt('Custom', '')).toBe('Apply Custom mastery to target');
   });
 });

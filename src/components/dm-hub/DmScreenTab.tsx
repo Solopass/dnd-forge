@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { DM_SCREEN_SECTIONS } from '../../engine/dm-tools';
 import { bastionFacilityLimit, estimateScrollScribing, estimateTravelHours, getTravelPace, type TravelPace } from '../../engine/downtime-rules';
+import { DmJargonGlossary, NewDmTip } from './NewDmTip';
 
 interface DmScreenTabProps {
   onRollExpression: (label: string, expr: string) => void;
+  onBuildStarterSession?: () => void;
 }
 
-export function DmScreenTab({ onRollExpression }: DmScreenTabProps) {
+export function DmScreenTab({ onRollExpression, onBuildStarterSession }: DmScreenTabProps) {
   const [dmScreenFilter, setDmScreenFilter] = useState('');
+  const [starterCreated, setStarterCreated] = useState(false);
   const [travelMiles, setTravelMiles] = useState('24');
   const [travelPace, setTravelPace] = useState<TravelPace>('normal');
   const [scrollLevel, setScrollLevel] = useState('1');
@@ -41,6 +44,9 @@ export function DmScreenTab({ onRollExpression }: DmScreenTabProps) {
         value={dmScreenFilter}
         onChange={(e) => setDmScreenFilter(e.target.value)}
       />
+      <NewDmTip tipKey="dmscreen" title="What do I do next?">
+        Skim the quick-start card below, or click <strong>Build My First Session</strong> to create a ready-to-run town, two NPCs, a quest hook, and a balanced opening fight.
+      </NewDmTip>
       <details className="card forge-stack" data-testid="new-dm-quickstart">
         <summary className="forge-section-label mb-0">
           FIRST-TIME DM QUICK-START (NEW TO DMING?)
@@ -62,16 +68,36 @@ export function DmScreenTab({ onRollExpression }: DmScreenTabProps) {
             <span className="forge-muted">
               <strong>Quick DC rule of thumb:</strong> Easy <strong>10</strong> · Medium <strong>15</strong> · Hard <strong>20</strong> · Very Hard <strong>25</strong>
             </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => onRollExpression('DM Quick Check (d20)', '1d20')}
-            >
-              Roll Quick d20
-            </button>
+            <div className="forge-row wrap gap-2">
+              {onBuildStarterSession && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    onBuildStarterSession();
+                    setStarterCreated(true);
+                  }}
+                >
+                  Build My First Session
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onRollExpression('DM Quick Check (d20)', '1d20')}
+              >
+                Roll Quick d20
+              </button>
+            </div>
           </div>
+          {starterCreated && (
+            <div className="text-sm forge-muted" role="status">
+              Added 1 location, 2 NPCs, and 1 quest hook to your Binder, and staged the opening encounter.
+            </div>
+          )}
         </div>
       </details>
+      <DmJargonGlossary />
       <details className="card forge-stack">
         <summary className="forge-section-label mb-0">
           TRAVEL, SCROLL SCRIBING &amp; 2024 BASTION CALCULATOR

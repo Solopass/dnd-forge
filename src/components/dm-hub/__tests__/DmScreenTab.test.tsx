@@ -23,4 +23,20 @@ describe('DmScreenTab first-time DM quick-start', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Roll Quick d20' }));
     expect(onRollExpression).toHaveBeenCalledWith('DM Quick Check (d20)', '1d20');
   });
+
+  it('triggers onBuildStarterSession and displays confirmation status', () => {
+    const onBuildStarterSession = vi.fn();
+    render(
+      <DmScreenTab
+        onRollExpression={vi.fn()}
+        onBuildStarterSession={onBuildStarterSession}
+      />
+    );
+
+    fireEvent.click(screen.getByText(/FIRST-TIME DM QUICK-START/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Build My First Session' }));
+    expect(onBuildStarterSession).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('status').textContent).toContain('Added 1 location, 2 NPCs, and 1 quest hook');
+    expect(screen.getByTestId('dm-jargon-glossary').textContent).toContain('DC (Difficulty Class)');
+  });
 });

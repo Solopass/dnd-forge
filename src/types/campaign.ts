@@ -10,6 +10,8 @@ export interface CampaignEntry {
   status: 'active' | 'completed' | 'secret';
   pinned?: boolean;
   imageDataUrl?: string;
+  /** Optional linked Battlemap scene ID for `location` entries. */
+  sceneId?: string;
   updatedAt: string;
 }
 

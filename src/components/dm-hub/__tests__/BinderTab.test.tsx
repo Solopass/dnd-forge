@@ -295,4 +295,49 @@ describe('BinderTab keyboard @Entity autocomplete and inline links', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Keep Quartermaster' }));
     expect(onJumpToShop).toHaveBeenCalledWith('shop-keep');
   });
+
+  it('shows Open Map Scene on linked location entries and invokes onOpenScene', () => {
+    const onOpenScene = vi.fn();
+    const withScene: CampaignRecord = {
+      ...sampleCampaign,
+      entries: sampleCampaign.entries.map((e) =>
+        e.id === 'e-2' ? { ...e, sceneId: 'scene-keep' } : e
+      ),
+    };
+
+    render(
+      <BinderTab
+        campaign={withScene}
+        scenes={[{ id: 'scene-keep', name: 'Sunken Keep Courtyard' }]}
+        onOpenScene={onOpenScene}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Map Scene' }));
+    expect(onOpenScene).toHaveBeenCalledWith('scene-keep');
+  });
+
+  it('shows a non-clickable badge when a linked map scene has been deleted', () => {
+    const orphaned: CampaignRecord = {
+      ...sampleCampaign,
+      entries: sampleCampaign.entries.map((e) =>
+        e.id === 'e-2' ? { ...e, sceneId: 'deleted-scene' } : e
+      ),
+    };
+
+    render(
+      <BinderTab
+        campaign={orphaned}
+        scenes={[{ id: 'scene-keep', name: 'Sunken Keep Courtyard' }]}
+        onOpenScene={vi.fn()}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Open Map Scene' })).toBeNull();
+    expect(screen.getByText('Map scene missing')).toBeTruthy();
+  });
 });

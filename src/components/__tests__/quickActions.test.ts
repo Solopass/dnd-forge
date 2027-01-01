@@ -136,4 +136,50 @@ describe('quickActions', () => {
     stopAmbient.mockRestore();
     playSfx.mockRestore();
   });
+
+  it('exposes Spawn monster actions from compendium in DM mode only', () => {
+    const spawnMonsterFromCompendium = vi.fn().mockReturnValue(['m-1']);
+    const store = makeStore({
+      spawnMonsterFromCompendium,
+      effectiveCompendium: [
+        {
+          id: 'mon-goblin',
+          name: 'Goblin',
+          source: 'SRD',
+          ruleset: '2024',
+          category: 'monster',
+          activities: [],
+          entries: [],
+          monsterMeta: { ac: 15, hp: 7, dexModifier: 2, cr: '1/4' },
+        },
+      ] as unknown as AppSectionProps['store']['effectiveCompendium'],
+    });
+
+    const dmActions = buildQuickActions(store, makeUi({ isPlayerRole: false }));
+    const spawnAction = dmActions.find((a) => a.id === 'spawn-mon-goblin');
+    expect(spawnAction?.label).toBe('Spawn: Goblin (CR 1/4)');
+    spawnAction?.onRun();
+    expect(spawnMonsterFromCompendium).toHaveBeenCalledWith('Goblin', 1);
+
+    const playerActions = buildQuickActions(store, makeUi({ isPlayerRole: true }));
+    expect(playerActions.some((a) => a.id === 'spawn-mon-goblin')).toBe(false);
+  });
+
+  it('does not truncate compendium monsters beyond 60 entries in Spawn actions', () => {
+    const manyMonsters = Array.from({ length: 75 }, (_, i) => ({
+      id: `mon-${i}`,
+      name: `Monster ${String(i).padStart(3, '0')}`,
+      source: 'SRD',
+      ruleset: '2024',
+      category: 'monster',
+      activities: [],
+      entries: [],
+      monsterMeta: { ac: 12, hp: 10, dexModifier: 0, cr: '1/4' },
+    }));
+    const store = makeStore({
+      effectiveCompendium: manyMonsters as unknown as AppSectionProps['store']['effectiveCompendium'],
+    });
+    const dmActions = buildQuickActions(store, makeUi({ isPlayerRole: false }));
+    expect(dmActions.some((a) => a.id === 'spawn-mon-74')).toBe(true);
+  });
 });

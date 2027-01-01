@@ -24,6 +24,8 @@ interface BinderTabProps {
   initialSearch?: { query: string; nonce: number } | null;
   onConsumeInitialSearch?: () => void;
   onJumpToShop?: (shopId: string) => void;
+  scenes?: Array<{ id: string; name: string }>;
+  onOpenScene?: (sceneId: string) => void;
   onUpsertEntry: (entry: Omit<CampaignEntry, 'updatedAt'>) => void;
   onDeleteEntry: (entryId: string) => void;
   onShareHandout?: (entry: CampaignEntry) => void;
@@ -36,6 +38,8 @@ export function BinderTab({
   initialSearch,
   onConsumeInitialSearch,
   onJumpToShop,
+  scenes = [],
+  onOpenScene,
   onUpsertEntry,
   onDeleteEntry,
   onShareHandout,
@@ -56,6 +60,7 @@ export function BinderTab({
   const [entryBody, setEntryBody] = useState('');
   const [entryImage, setEntryImage] = useState<string | undefined>(undefined);
   const [entryStatus, setEntryStatus] = useState<CampaignEntry['status']>('active');
+  const [entrySceneId, setEntrySceneId] = useState('');
   const [mentionQuery, setMentionQuery] = useState<{ start: number; end: number; query: string } | null>(null);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
@@ -148,6 +153,7 @@ export function BinderTab({
       tags: [],
       status: entryStatus,
       imageDataUrl: entryImage,
+      sceneId: entryCat === 'location' && entrySceneId ? entrySceneId : undefined,
     });
     setEditingId(null);
     setEntryTitle('');
@@ -155,6 +161,7 @@ export function BinderTab({
     setEntryBody('');
     setEntryImage(undefined);
     setEntryStatus('active');
+    setEntrySceneId('');
     setMentionQuery(null);
     setActiveSuggestionIdx(0);
   };
@@ -346,6 +353,25 @@ export function BinderTab({
                         Show to Players
                       </button>
                     )}
+                    {entry.category === 'location' && entry.sceneId && (() => {
+                      const linkedScene = scenes.find((s) => s.id === entry.sceneId);
+                      if (onOpenScene && linkedScene) {
+                        return (
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => onOpenScene(linkedScene.id)}
+                          >
+                            Open Map Scene
+                          </button>
+                        );
+                      }
+                      return (
+                        <span className="badge">
+                          {linkedScene ? `Map: ${linkedScene.name}` : 'Map scene missing'}
+                        </span>
+                      );
+                    })()}
                     <button
                       type="button"
                       className="btn"
@@ -357,6 +383,9 @@ export function BinderTab({
                         setEntryBody(entry.body);
                         setEntryImage(entry.imageDataUrl);
                         setEntryStatus(entry.status);
+                        setEntrySceneId(
+                          entry.sceneId && scenes.some((s) => s.id === entry.sceneId) ? entry.sceneId : ''
+                        );
                         setMentionQuery(null);
                         setActiveSuggestionIdx(0);
                       }}
@@ -375,6 +404,7 @@ export function BinderTab({
                           setEntryBody('');
                           setEntryImage(undefined);
                           setEntryStatus('active');
+                          setEntrySceneId('');
                           setMentionQuery(null);
                           setActiveSuggestionIdx(0);
                         }
@@ -423,6 +453,24 @@ export function BinderTab({
             </select>
           </label>
         </div>
+        {entryCat === 'location' && scenes.length > 0 && (
+          <label className="forge-field">
+            <span className="forge-label">LINKED MAP SCENE</span>
+            <select
+              aria-label="Linked map scene"
+              className="forge-input"
+              value={entrySceneId}
+              onChange={(e) => setEntrySceneId(e.target.value)}
+            >
+              <option value="">None</option>
+              {scenes.map((scene) => (
+                <option key={scene.id} value={scene.id}>
+                  {scene.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="forge-field">
           <span className="forge-label">TITLE</span>
           <input

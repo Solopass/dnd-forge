@@ -328,6 +328,31 @@ export function buildQuickActions(
         onRun: () => tabletopSoundboard.playSfx(id),
       });
     }
+
+    const monsterPool = (store.effectiveCompendium ?? store.compendium ?? []).filter(
+      (e) => e.category === 'monster' && Boolean(e.monsterMeta)
+    );
+    const seenMonsters = new Set<string>();
+    const spawnable = monsterPool
+      .filter((m) => {
+        const key = m.name.toLowerCase();
+        if (seenMonsters.has(key)) return false;
+        seenMonsters.add(key);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const monster of spawnable) {
+      const cr = monster.monsterMeta?.cr ?? '?';
+      actions.push({
+        id: `spawn-${monster.id}`,
+        label: `Spawn: ${monster.name} (CR ${cr})`,
+        group: 'Encounter',
+        keywords: `spawn add monster enemy combat ${monster.name.toLowerCase()} cr ${cr}`,
+        onRun: () => {
+          store.spawnMonsterFromCompendium(monster.name, 1);
+        },
+      });
+    }
   }
 
   // Favorite roll macros for active character

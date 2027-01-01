@@ -16,6 +16,7 @@ import {
 } from '../engine/dm-tools';
 import { evaluateEncounterDifficulty } from '../engine/encounter-math';
 import { GeneratedEncounter } from '../engine/improv';
+import { buildStarterSessionPack } from '../engine/starter-session';
 import {
   BastionState,
   CampaignEntry,
@@ -55,6 +56,8 @@ interface DmHubModalProps {
   onConsumeShopJump?: () => void;
   onJumpToBinder?: (query: string) => void;
   onJumpToShop?: (shopId: string) => void;
+  scenes?: Array<{ id: string; name: string }>;
+  onOpenScene?: (sceneId: string) => void;
   onOpenCharacterSheet?: (characterId: string) => void;
   campaign: CampaignRecord;
   campaignList: CampaignRecord[];
@@ -115,6 +118,8 @@ export function DmHubModal({
   onConsumeShopJump,
   onJumpToBinder,
   onJumpToShop,
+  scenes,
+  onOpenScene,
   onOpenCharacterSheet,
   campaign,
   campaignList,
@@ -298,6 +303,8 @@ export function DmHubModal({
           initialSearch={binderJump}
           onConsumeInitialSearch={onConsumeBinderJump}
           onJumpToShop={onJumpToShop}
+          scenes={scenes}
+          onOpenScene={onOpenScene}
           onUpsertEntry={onUpsertEntry}
           onDeleteEntry={onDeleteEntry}
           onShareHandout={onShareHandout}
@@ -345,7 +352,18 @@ export function DmHubModal({
         />
       )}
 
-      {tab === 'dmscreen' && <DmScreenTab onRollExpression={onRollExpression} />}
+      {tab === 'dmscreen' && (
+        <DmScreenTab
+          onRollExpression={onRollExpression}
+          onBuildStarterSession={() => {
+            const pack = buildStarterSessionPack({ partyLevels, seed: 'session-1' });
+            for (const entry of pack.entries) {
+              onUpsertEntry(entry);
+            }
+            onSpawnImprovEncounter?.(pack.encounter);
+          }}
+        />
+      )}
 
       {tab === 'xp' && (
         <XpTab

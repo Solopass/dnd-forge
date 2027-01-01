@@ -130,9 +130,9 @@ Goal: Expand `dnd-forge` from a strong browser VTT/sheet tool into a resilient, 
 ---
 
 ## Current Status & Recommended Next Steps
-- **Done on `dev` (uncommitted batch, full Vitest + `typecheck` + `content:validate` + `vite build` green):** Horizons `1.4`, `2.1`, `2.2`, `2.3`, `2.4`, `3.1`, `3.2`, `3.3` (already present & tested), `3.4`, and the initial **New-DM Quick-Start** card in `DmScreenTab.tsx`.
+- **Shipped on `dev` (`75a01a3`):** Horizons `1.4`, `2.1` (except Binder ↔ Battlemap scene link), `2.2`, `2.3` (except `>Spawn: <monster>`), `2.4`, `3.1`, `3.2`, `3.3` (already present & tested), `3.4`, and the initial **New-DM Quick-Start** card in `DmScreenTab.tsx`. Note: `public/manifest.webmanifest`, `public/icon.svg`, and `public/sw.js` already exist and only need offline precache verification.
 - **Remaining external-hardware checks:** local `bun run e2e` (`1.1`), real D&D Beyond PDF import (`1.2`), and two-device WebRTC smoke test (`1.3`).
 - **Next build targets:**
-  1. **Starter Session Wizard** (New-DM item 1: generate 1 location, 2 NPCs, 1 hook, and 1 balanced encounter in one click).
-  2. **Installable Offline-First PWA** (Horizon 4.2: manifest + service worker precaching).
-  3. **Commit & push** the completed Horizons 1–3 batch on `dev` before cutting `v2.62.0`.
+  1. **Starter Session Wizard & New-DM Helper Tips** (Horizon 4.1: one-click starter pack + toggleable tips & jargon glossary).
+  2. **Command Palette `>Spawn: <monster>`** (Horizon 2.3 completion) & **Binder ↔ Battlemap scene link** (Horizon 2.1 completion).
+  3. **PWA precache verification** (Horizon 4.2) and follow-up PR `dev` → `main` for `v2.62.0`.

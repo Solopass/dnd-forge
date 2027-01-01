@@ -550,6 +550,11 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     onConsumeShopJump: ui.clearShopJump,
     onJumpToBinder: ui.jumpToBinderEntry,
     onJumpToShop: ui.jumpToShop,
+    scenes: store.scenes,
+    onOpenScene: (sceneId: string) => {
+      void store.loadSceneToEncounter(sceneId);
+      ui.setDmSection('battlemap');
+    },
     tableToolsNode,
     campaignPacksApi: {
       campaignPacks: store.campaign.packs ?? [],

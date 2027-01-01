@@ -9,6 +9,7 @@ import {
 import type { CampaignRecord, CampaignShop, ShopBuyRequest } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
 import type { CompendiumEntity } from '../../types/compendium';
+import { NewDmTip } from './NewDmTip';
 
 interface LootTabProps {
   campaign: CampaignRecord;
@@ -109,6 +110,9 @@ export function LootTab({
 
   return (
     <div className="forge-stack">
+      <NewDmTip tipKey="loot" title="What do I do next?">
+        Roll treasure after a big fight, or save a local shop to keep stock persistent. Click <strong>Share Shop</strong> during a Live Table session so players can browse and request items.
+      </NewDmTip>
       <div className="forge-grid-2 dm-hub__grid-2">
         <div className="card forge-stack">
           <div className="forge-section-label">SRD TREASURE &amp; HOARD ROLLER</div>

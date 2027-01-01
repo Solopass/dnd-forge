@@ -319,6 +319,7 @@ describe('useSheetStore characterization', () => {
         "setExhaustion",
         "setGameLogFilter",
         "setGithubBackupRepo",
+        "setHostAuthoritativeStash",
         "setIncludeReplays",
         "setRollMode",
         "setStatOverride",

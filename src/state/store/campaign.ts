@@ -689,6 +689,35 @@ export function useCampaignActions(core: StoreCore) {
     [characterList, rawChar.id, persistCampaign, appendLog]
   );
 
+  const setHostAuthoritativeStash = useCallback(
+    (enabled: boolean) => {
+      const latest = campaignRef.current;
+      const next = { ...latest, hostAuthoritativeStash: enabled };
+      campaignRef.current = next;
+      persistCampaign((prev) => ({ ...prev, hostAuthoritativeStash: enabled }));
+      const session = liveSessionRef.current;
+      if (session && session.getState().role === 'host') {
+        session.broadcast({
+          type: 'party_stash_sync',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          partyLootGp: next.partyLootGp ?? 0,
+          partyStash: next.partyStash ?? [],
+          ops: [],
+          goldDelta: 0,
+          hostAuthoritativeStash: enabled,
+        });
+      }
+      appendLog(
+        enabled
+          ? 'Host-authoritative party stash enabled: players send stash requests for you to apply.'
+          : 'Host-authoritative party stash disabled: players can edit the shared stash directly.',
+        'info'
+      );
+    },
+    [liveSessionRef, persistCampaign, rawChar.name, appendLog]
+  );
+
   const applyPartyStashMutation = useCallback(
     (buildNextStash: (prevStash: CompendiumEntity[]) => CompendiumEntity[]) => {
       const latest = campaignRef.current;
@@ -1002,6 +1031,7 @@ export function useCampaignActions(core: StoreCore) {
     claimPartyStashItem,
     addPartyStashItem,
     updatePartyStashQuantity,
+    setHostAuthoritativeStash,
     upsertDowntimeProject,
     advanceDowntimeDays,
     deleteDowntimeProject,

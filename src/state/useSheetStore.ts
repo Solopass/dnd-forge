@@ -316,6 +316,7 @@ export function useSheetStore(initialCharacter: RawCharacterState, initialEncoun
     claimPartyStashItem: campaign.claimPartyStashItem,
     addPartyStashItem: campaign.addPartyStashItem,
     updatePartyStashQuantity: campaign.updatePartyStashQuantity,
+    setHostAuthoritativeStash: campaign.setHostAuthoritativeStash,
     syncCampaignExternalRepo: contentImport.syncCampaignExternalRepo,
     installPack: contentImport.installPack,
     updatePack: contentImport.updatePack,

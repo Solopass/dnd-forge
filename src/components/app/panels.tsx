@@ -544,6 +544,8 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   };
 
   const sharedDmHubProps = {
+    binderJump: ui.binderJump,
+    onConsumeBinderJump: ui.clearBinderJump,
     tableToolsNode,
     campaignPacksApi: {
       campaignPacks: store.campaign.packs ?? [],

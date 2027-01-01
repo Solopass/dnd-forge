@@ -47,6 +47,8 @@ interface DmHubModalProps {
   campaignPacksApi?: CampaignPacksApi;
   activeTab?: DmHubTab;
   onTabChange?: (tab: DmHubTab) => void;
+  binderJump?: { query: string; nonce: number } | null;
+  onConsumeBinderJump?: () => void;
   onOpenCharacterSheet?: (characterId: string) => void;
   campaign: CampaignRecord;
   campaignList: CampaignRecord[];
@@ -95,6 +97,8 @@ export function DmHubModal({
   campaignPacksApi,
   activeTab: activeTabProp,
   onTabChange,
+  binderJump,
+  onConsumeBinderJump,
   onOpenCharacterSheet,
   campaign,
   campaignList,
@@ -269,6 +273,8 @@ export function DmHubModal({
         <BinderTab
           campaign={campaign}
           activeSharedHandout={activeSharedHandout}
+          initialSearch={binderJump}
+          onConsumeInitialSearch={onConsumeBinderJump}
           onUpsertEntry={onUpsertEntry}
           onDeleteEntry={onDeleteEntry}
           onShareHandout={onShareHandout}

@@ -248,7 +248,13 @@ export function buildQuickActions(
         label: `Binder: ${entry.title}`,
         group: 'Binder',
         keywords: `binder ${entry.category} ${entry.tags.join(' ')} ${entry.summary}`.toLowerCase(),
-        onRun: () => ui.setDmSection('binder'),
+        onRun: () => {
+          if (typeof ui.jumpToBinderEntry === 'function') {
+            ui.jumpToBinderEntry(entry.title);
+          } else {
+            ui.setDmSection('binder');
+          }
+        },
       });
     }
   }

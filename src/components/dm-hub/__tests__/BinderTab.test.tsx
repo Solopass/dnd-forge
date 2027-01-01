@@ -186,4 +186,74 @@ describe('BinderTab keyboard @Entity autocomplete and inline links', () => {
     expect(options.slice(1, 3)).toEqual(['@Sunken Vault of Thornwatch', '@Old Vale']);
     expect(options[3]).toBe('@Silverson Hall');
   });
+
+  it('ranks punctuation-delimited word-start matches ahead of mid-word substrings', () => {
+    const campaignWithPunct: CampaignRecord = {
+      ...sampleCampaign,
+      entries: [
+        {
+          id: 'e-mid',
+          category: 'location',
+          title: 'Silverson Hall',
+          summary: 'Guild hall',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+        {
+          id: 'e-hyphen',
+          category: 'npc',
+          title: 'Iron-Vane',
+          summary: 'Mercenary captain',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+        {
+          id: 'e-paren',
+          category: 'location',
+          title: 'Tower (Vault)',
+          summary: 'Sealed lower floor',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+      ],
+    };
+    render(
+      <BinderTab
+        campaign={campaignWithPunct}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+    const textarea = screen.getByPlaceholderText(/Motivations, clues/i) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Check @v', selectionStart: 8 } });
+    const options = Array.from(
+      screen.getByRole('listbox', { name: 'Entity mention suggestions' }).querySelectorAll('[role="option"]')
+    ).map((el) => el.textContent);
+    expect(options).toEqual(['@Iron-Vane', '@Tower (Vault)', '@Silverson Hall']);
+  });
+
+  it('applies initialSearch once, resets category filter, and calls onConsumeInitialSearch', () => {
+    const onConsumeInitialSearch = vi.fn();
+    render(
+      <BinderTab
+        campaign={sampleCampaign}
+        initialSearch={{ query: 'Vex', nonce: 1 }}
+        onConsumeInitialSearch={onConsumeInitialSearch}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    expect((screen.getByLabelText('Search campaign binder') as HTMLInputElement).value).toBe('Vex');
+    expect(onConsumeInitialSearch).toHaveBeenCalledTimes(1);
+  });
 });

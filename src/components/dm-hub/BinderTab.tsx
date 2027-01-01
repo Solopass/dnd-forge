@@ -21,6 +21,8 @@ const CATEGORIES: Array<{ key: 'all' | CampaignCategory; label: string }> = [
 interface BinderTabProps {
   campaign: CampaignRecord;
   activeSharedHandout?: SharedHandoutPayload | null;
+  initialSearch?: { query: string; nonce: number } | null;
+  onConsumeInitialSearch?: () => void;
   onUpsertEntry: (entry: Omit<CampaignEntry, 'updatedAt'>) => void;
   onDeleteEntry: (entryId: string) => void;
   onShareHandout?: (entry: CampaignEntry) => void;
@@ -30,13 +32,21 @@ interface BinderTabProps {
 export function BinderTab({
   campaign,
   activeSharedHandout,
+  initialSearch,
+  onConsumeInitialSearch,
   onUpsertEntry,
   onDeleteEntry,
   onShareHandout,
   onHideHandout,
 }: BinderTabProps) {
   const [catFilter, setCatFilter] = useState<'all' | CampaignCategory>('all');
-  const [entrySearch, setEntrySearch] = useState('');
+  const [entrySearch, setEntrySearch] = useState(initialSearch?.query ?? '');
+  useEffect(() => {
+    if (!initialSearch) return;
+    setCatFilter('all');
+    setEntrySearch(initialSearch.query);
+    onConsumeInitialSearch?.();
+  }, [initialSearch, onConsumeInitialSearch]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [entryCat, setEntryCat] = useState<CampaignCategory>('npc');
   const [entryTitle, setEntryTitle] = useState('');
@@ -78,10 +88,12 @@ export function BinderTab({
       (e) => e.id !== editingId && (!q || e.title.toLowerCase().includes(q))
     );
     if (!q) return matches.slice(0, 6);
+    const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordStartRe = new RegExp(`[\\s\\-'(/]${escapedQ}`);
     const rank = (title: string) => {
       const lower = title.toLowerCase();
       if (lower.startsWith(q)) return 0;
-      if (lower.includes(` ${q}`)) return 1;
+      if (wordStartRe.test(lower)) return 1;
       return 2;
     };
     return matches

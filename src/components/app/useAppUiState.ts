@@ -192,6 +192,14 @@ export function useAppUiState(store: SheetStore) {
 
   const isPlayerRole = tableRole === 'player' || store.liveStatus.role === 'player';
   const [dmSection, setDmSection] = useState<DmHubTab | 'battlemap'>('party');
+  const [binderJump, setBinderJump] = useState<{ query: string; nonce: number } | null>(null);
+  const binderJumpNonceRef = useRef(0);
+  const jumpToBinderEntry = (query: string) => {
+    binderJumpNonceRef.current += 1;
+    setBinderJump({ query, nonce: binderJumpNonceRef.current });
+    setDmSection('binder');
+  };
+  const clearBinderJump = () => setBinderJump(null);
   const [inspectedPcId, setInspectedPcId] = useState<string | null>(null);
   const openPcSheetFromDm = async (characterId: string) => {
     await store.switchCharacter(characterId);
@@ -502,6 +510,9 @@ export function useAppUiState(store: SheetStore) {
     setConsoleSize,
     dmSection,
     setDmSection,
+    binderJump,
+    jumpToBinderEntry,
+    clearBinderJump,
     inspectedPcId,
     setInspectedPcId,
     inspectedCombatant,

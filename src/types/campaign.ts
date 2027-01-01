@@ -130,6 +130,8 @@ export interface CampaignShopItem {
   notes: string;
   priceGp: number;
   stock: number;
+  /** Optional baseline stock used by Restock All (defaults to 3 when unset). */
+  restockTo?: number;
 }
 
 export interface CampaignShop {

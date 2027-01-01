@@ -23,6 +23,7 @@ interface BinderTabProps {
   activeSharedHandout?: SharedHandoutPayload | null;
   initialSearch?: { query: string; nonce: number } | null;
   onConsumeInitialSearch?: () => void;
+  onJumpToShop?: (shopId: string) => void;
   onUpsertEntry: (entry: Omit<CampaignEntry, 'updatedAt'>) => void;
   onDeleteEntry: (entryId: string) => void;
   onShareHandout?: (entry: CampaignEntry) => void;
@@ -34,6 +35,7 @@ export function BinderTab({
   activeSharedHandout,
   initialSearch,
   onConsumeInitialSearch,
+  onJumpToShop,
   onUpsertEntry,
   onDeleteEntry,
   onShareHandout,
@@ -291,6 +293,46 @@ export function BinderTab({
                             </button>
                           );
                         })}
+                      </div>
+                    );
+                  })()}
+                  {(() => {
+                    const linkedShops = (campaign.shops ?? []).filter((s) => s.locationEntryId === entry.id);
+                    const linkedPins = (campaign.worldMapPins ?? []).filter((p) => p.entryId === entry.id);
+                    if (linkedShops.length === 0 && linkedPins.length === 0) return null;
+                    return (
+                      <div className="forge-row wrap gap-2" aria-label="Linked world items">
+                        {linkedShops.length > 0 && (
+                          <>
+                            <span className="forge-muted text-sm">Shops:</span>
+                            {linkedShops.map((shop) =>
+                              onJumpToShop ? (
+                                <button
+                                  key={shop.id}
+                                  type="button"
+                                  className="pill"
+                                  onClick={() => onJumpToShop(shop.id)}
+                                >
+                                  {shop.name}
+                                </button>
+                              ) : (
+                                <span key={shop.id} className="badge">
+                                  {shop.name}
+                                </span>
+                              )
+                            )}
+                          </>
+                        )}
+                        {linkedPins.length > 0 && (
+                          <>
+                            <span className="forge-muted text-sm">Map pins:</span>
+                            {linkedPins.map((pin) => (
+                              <span key={pin.id} className="badge">
+                                {pin.label}
+                              </span>
+                            ))}
+                          </>
+                        )}
                       </div>
                     );
                   })()}

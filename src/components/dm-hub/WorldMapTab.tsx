@@ -10,6 +10,8 @@ interface WorldMapTabProps {
   onDeleteWorldMapPin?: (pinId: string) => void;
   onAdvanceClock?: (deltaMinutes: number) => void;
   onSetWeather?: (weather: string) => void;
+  onJumpToBinder?: (query: string) => void;
+  onJumpToShop?: (shopId: string) => void;
 }
 
 export function WorldMapTab({
@@ -19,6 +21,8 @@ export function WorldMapTab({
   onDeleteWorldMapPin,
   onAdvanceClock,
   onSetWeather,
+  onJumpToBinder,
+  onJumpToShop,
 }: WorldMapTabProps) {
   const [pinLabel, setPinLabel] = useState('');
   const [pinKind, setPinKind] = useState<WorldMapPin['kind']>('location');
@@ -147,6 +151,9 @@ export function WorldMapTab({
         const linked = activePin.entryId
           ? campaign.entries.find((e) => e.id === activePin.entryId)
           : undefined;
+        const linkedShops = activePin.entryId
+          ? (campaign.shops ?? []).filter((s) => s.locationEntryId === activePin.entryId)
+          : [];
         return (
           <div className="card forge-row-between wrap gap-3">
             <div>
@@ -157,17 +164,58 @@ export function WorldMapTab({
                   Linked Binder Note: <strong>{linked.title}</strong> — {linked.summary}
                 </div>
               )}
+              {linkedShops.length > 0 && (
+                <div className="forge-row wrap gap-2" aria-label="Linked shops">
+                  <span className="muted-label">Shops:</span>
+                  {linkedShops.map((shop) =>
+                    onJumpToShop ? (
+                      <button
+                        key={shop.id}
+                        type="button"
+                        className="pill"
+                        onClick={() => onJumpToShop(shop.id)}
+                      >
+                        {shop.name}
+                      </button>
+                    ) : (
+                      <span key={shop.id} className="badge">
+                        {shop.name}
+                      </span>
+                    )
+                  )}
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              className="btn btn-danger"
-              onClick={() => {
-                onDeleteWorldMapPin?.(activePin.id);
-                setSelectedPinId(null);
-              }}
-            >
-              Remove Pin
-            </button>
+            <div className="forge-row wrap gap-2">
+              {linked && onJumpToBinder && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onJumpToBinder(linked.title)}
+                >
+                  Open in Binder
+                </button>
+              )}
+              {linkedShops.length === 1 && onJumpToShop && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => onJumpToShop(linkedShops[0]!.id)}
+                >
+                  Open Linked Shop
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  onDeleteWorldMapPin?.(activePin.id);
+                  setSelectedPinId(null);
+                }}
+              >
+                Remove Pin
+              </button>
+            </div>
           </div>
         );
       })()}

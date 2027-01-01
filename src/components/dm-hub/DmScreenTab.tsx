@@ -41,6 +41,37 @@ export function DmScreenTab({ onRollExpression }: DmScreenTabProps) {
         value={dmScreenFilter}
         onChange={(e) => setDmScreenFilter(e.target.value)}
       />
+      <details className="card forge-stack" data-testid="new-dm-quickstart">
+        <summary className="forge-section-label mb-0">
+          FIRST-TIME DM QUICK-START (NEW TO DMING?)
+        </summary>
+        <div className="forge-stack gap-2 text-sm">
+          <div>
+            <strong>1. Before the game (5 min):</strong> Pick 1 location, 2 NPCs, 1 simple goal (a hook), and 1 easy-to-medium fight. You do not need to prep every room.
+          </div>
+          <div>
+            <strong>2. Running a scene:</strong> Describe what the players see, then ask <em>&ldquo;What do you do?&rdquo;</em> Only ask for a dice roll when failure would be interesting or change the story.
+          </div>
+          <div>
+            <strong>3. Running a fight:</strong> Roll initiative, go down the turn order, and keep monsters simple (attack the closest hero, flee if badly hurt). Let players narrate big crits and final blows.
+          </div>
+          <div>
+            <strong>4. Wrapping up:</strong> Jot 2–3 bullet notes or click <strong>Download Recap</strong> in Replay so next session starts smoothly.
+          </div>
+          <div className="forge-row-between wrap gap-2">
+            <span className="forge-muted">
+              <strong>Quick DC rule of thumb:</strong> Easy <strong>10</strong> · Medium <strong>15</strong> · Hard <strong>20</strong> · Very Hard <strong>25</strong>
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => onRollExpression('DM Quick Check (d20)', '1d20')}
+            >
+              Roll Quick d20
+            </button>
+          </div>
+        </div>
+      </details>
       <details className="card forge-stack">
         <summary className="forge-section-label mb-0">
           TRAVEL, SCROLL SCRIBING &amp; 2024 BASTION CALCULATOR

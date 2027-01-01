@@ -51,6 +51,8 @@ export function BattlemapCalibratePanel({
 }: BattlemapCalibratePanelProps) {
   const [sceneNameInput, setSceneNameInput] = useState('');
   const [selectedSceneId, setSelectedSceneId] = useState('');
+  const [confirmDeleteScene, setConfirmDeleteScene] = useState(false);
+  const selectedScene = scenes.find((sc) => sc.id === selectedSceneId) ?? null;
 
   return (
     <>
@@ -118,8 +120,11 @@ export function BattlemapCalibratePanel({
                   <select
                     className="select"
                     aria-label="Select battlemap scene"
-                    value={selectedSceneId}
-                    onChange={(e) => setSelectedSceneId(e.target.value)}
+                    value={selectedScene ? selectedScene.id : ''}
+                    onChange={(e) => {
+                      setSelectedSceneId(e.target.value);
+                      setConfirmDeleteScene(false);
+                    }}
                   >
                     <option value="">Scenes ({scenes.length})...</option>
                     {scenes.map((sc) => (
@@ -133,42 +138,86 @@ export function BattlemapCalibratePanel({
                       <button
                         type="button"
                         className="btn"
-                        disabled={!selectedSceneId}
-                        onClick={() => selectedSceneId && onLoadScene(selectedSceneId)}
+                        disabled={!selectedScene}
+                        onClick={() => selectedScene && onLoadScene(selectedScene.id)}
                       >
                         Load Scene
                       </button>
                       <button
                         type="button"
                         className="btn btn-primary"
-                        disabled={!selectedSceneId}
+                        disabled={!selectedScene}
                         title="Load scene and carry party HP, conditions, and lights over"
-                        onClick={() => selectedSceneId && onLoadScene(selectedSceneId, { carryParty: true })}
+                        onClick={() => selectedScene && onLoadScene(selectedScene.id, { carryParty: true })}
                       >
                         Carry Party
                       </button>
                     </>
                   )}
-                  {onDeleteScene && (
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      disabled={!selectedSceneId}
-                      onClick={() => {
-                        if (selectedSceneId) {
-                          onDeleteScene(selectedSceneId);
-                          setSelectedSceneId('');
-                        }
-                      }}
-                    >
-                      Del Scene
-                    </button>
-                  )}
+                  {onDeleteScene &&
+                    (confirmDeleteScene && selectedScene ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-danger"
+                          onClick={() => {
+                            onDeleteScene(selectedScene.id);
+                            setSelectedSceneId('');
+                            setConfirmDeleteScene(false);
+                          }}
+                        >
+                          Confirm Del
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => setConfirmDeleteScene(false)}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        disabled={!selectedScene}
+                        onClick={() => selectedScene && setConfirmDeleteScene(true)}
+                      >
+                        Del Scene
+                      </button>
+                    ))}
                 </>
               )}
             </div>
           )}
         </div>
+        {selectedScene && (
+          <div className="forge-row wrap gap-2" aria-label="Selected scene preview">
+            <span className="muted-label">{selectedScene.name}:</span>
+            <span className="badge tabular">
+              {selectedScene.cols}×{selectedScene.rows} {selectedScene.gridType ?? 'square'}
+            </span>
+            <span className="badge tabular">
+              {selectedScene.terrainCells?.length ?? 0} terrain
+            </span>
+            {(selectedScene.fogCells?.length ?? 0) > 0 && (
+              <span className="badge tabular">
+                {selectedScene.fogCells!.length} fog
+              </span>
+            )}
+            {(selectedScene.lights?.length ?? 0) > 0 && (
+              <span className="badge tabular">
+                {selectedScene.lights!.length} lights
+              </span>
+            )}
+            {selectedScene.ambientLight && (
+              <span className="badge">light: {selectedScene.ambientLight}</span>
+            )}
+            {selectedScene.ambientPresetId && (
+              <span className="badge">ambience: {selectedScene.ambientPresetId}</span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="subpanel forge-row battlemap__subpanel-3">

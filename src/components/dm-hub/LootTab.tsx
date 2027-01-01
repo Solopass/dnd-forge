@@ -6,7 +6,7 @@ import {
   type TreasureRollResult,
   type TreasureTier,
 } from '../../engine/dm-tools';
-import type { CampaignRecord, CampaignShop } from '../../types/campaign';
+import type { CampaignRecord, CampaignShop, ShopBuyRequest } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
 import type { CompendiumEntity } from '../../types/compendium';
 
@@ -23,6 +23,14 @@ interface LootTabProps {
   onUpsertShop?: (shop: CampaignShop) => void;
   onDeleteShop?: (shopId: string) => void;
   onSellInventoryItem?: (itemId: string, sellGp: number) => boolean;
+  initialShopId?: { shopId: string; nonce: number } | null;
+  onConsumeInitialShop?: () => void;
+  onShareShop?: (shop: CampaignShop) => void;
+  onCloseSharedShop?: () => void;
+  activeSharedShopId?: string | null;
+  pendingShopRequests?: ShopBuyRequest[];
+  onApproveShopRequest?: (requestId: string) => void;
+  onDismissShopRequest?: (requestId: string) => void;
 }
 
 export function LootTab({
@@ -38,6 +46,14 @@ export function LootTab({
   onUpsertShop,
   onDeleteShop,
   onSellInventoryItem,
+  initialShopId,
+  onConsumeInitialShop,
+  onShareShop,
+  onCloseSharedShop,
+  activeSharedShopId,
+  pendingShopRequests = [],
+  onApproveShopRequest,
+  onDismissShopRequest,
 }: LootTabProps) {
   const [treasureTier, setTreasureTier] = useState<TreasureTier>('5-10');
   const [treasureMode, setTreasureMode] = useState<'individual' | 'hoard'>('hoard');
@@ -48,7 +64,7 @@ export function LootTab({
   const [sellPriceGp, setSellPriceGp] = useState('5');
   const [newShopName, setNewShopName] = useState('');
   const [newShopLocationId, setNewShopLocationId] = useState('');
-  const [selectedShopId, setSelectedShopId] = useState<string>('');
+  const [selectedShopId, setSelectedShopId] = useState<string>(initialShopId?.shopId ?? '');
   const [customItemName, setCustomItemName] = useState('');
   const [customItemCategory, setCustomItemCategory] = useState<string>('gear');
   const [customItemGp, setCustomItemGp] = useState('10');
@@ -56,6 +72,13 @@ export function LootTab({
   const [shopCategoryFilter, setShopCategoryFilter] = useState<string>('all');
   const [copyStatus, setCopyStatus] = useState<{ shopId: string; ok: boolean } | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!initialShopId) return;
+    setSelectedShopId(initialShopId.shopId);
+    setShopCategoryFilter('all');
+    onConsumeInitialShop?.();
+  }, [initialShopId, onConsumeInitialShop]);
 
   useEffect(() => {
     return () => {
@@ -415,6 +438,29 @@ export function LootTab({
                         : 'Copy failed'
                       : 'Copy Price List'}
                   </button>
+                  {onShareShop && (
+                    activeSharedShopId === activeShop.id ? (
+                      onCloseSharedShop && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          data-testid="shop-close-live-btn"
+                          onClick={onCloseSharedShop}
+                        >
+                          Close Shop
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        data-testid="shop-share-live-btn"
+                        onClick={() => onShareShop(activeShop)}
+                      >
+                        Share Shop
+                      </button>
+                    )
+                  )}
                   <button
                     type="button"
                     className="btn btn-sm"
@@ -466,6 +512,39 @@ export function LootTab({
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {pendingShopRequests.length > 0 && (
+                <div className="subpanel forge-stack gap-2" role="region" aria-label="Pending live shop buy requests" data-testid="shop-pending-requests">
+                  <div className="forge-section-label mb-0">PENDING BUY REQUESTS ({pendingShopRequests.length})</div>
+                  {pendingShopRequests.map((req) => (
+                    <div key={req.id} className="forge-list-row">
+                      <span className="text-md">
+                        <strong>{req.senderName}</strong> wants <strong>{req.itemName}</strong> ({req.priceGp} GP)
+                      </span>
+                      <div className="forge-row gap-1">
+                        {onApproveShopRequest && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => onApproveShopRequest(req.id)}
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {onDismissShopRequest && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => onDismissShopRequest(req.id)}
+                          >
+                            Dismiss
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
 

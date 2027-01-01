@@ -32,6 +32,34 @@ export interface SharedHandoutPayload {
   senderName: string;
 }
 
+export interface SharedShopItem {
+  id: string;
+  name: string;
+  category: string;
+  priceGp: number;
+  stock: number;
+  rarity?: string;
+  notes?: string;
+}
+
+export interface SharedShopPayload {
+  shopId: string;
+  name: string;
+  priceModPct: number;
+  items: SharedShopItem[];
+  senderName: string;
+}
+
+export interface ShopBuyRequest {
+  id: string;
+  senderId: string;
+  senderName: string;
+  shopId: string;
+  itemId: string;
+  itemName: string;
+  priceGp: number;
+}
+
 export interface ClockTimer {
   id: string;
   label: string;

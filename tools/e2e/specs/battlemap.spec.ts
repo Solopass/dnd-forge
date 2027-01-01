@@ -275,5 +275,6 @@ check('DM: save, load, and delete a battlemap scene', async () => {
   await page.getByRole('button', { name: 'Load Scene', exact: true }).click();
 
   await page.getByRole('button', { name: 'Del Scene', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm Del', exact: true }).click();
   await sceneSelect.waitFor({ state: 'hidden', timeout: 5_000 });
 });

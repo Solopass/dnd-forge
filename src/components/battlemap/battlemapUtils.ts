@@ -87,6 +87,21 @@ export const SKETCH_WIDTHS = [
   { label: 'Thick', width: 8 },
 ] as const;
 
+export interface HazardStampPreset {
+  id: string;
+  label: string;
+  kind: 'hazard' | 'difficult';
+  saveDc?: number;
+  damage?: string;
+}
+
+export const HAZARD_STAMP_PRESETS: readonly HazardStampPreset[] = [
+  { id: 'fire-pit', label: 'Fire Pit', kind: 'hazard', saveDc: 13, damage: '2d6 fire' },
+  { id: 'rubble', label: 'Difficult Rubble', kind: 'difficult' },
+  { id: 'web', label: 'Web / Entangle', kind: 'hazard', saveDc: 12, damage: 'restrained' },
+  { id: 'poison-cloud', label: 'Poison Cloud', kind: 'hazard', saveDc: 14, damage: '2d8 poison' },
+] as const;
+
 export function getTokenColor(node: CombatantNode): string {
   if (node.tokenColor) return node.tokenColor;
   if (node.kind === 'pc') return 'var(--accent-blue-dark)';

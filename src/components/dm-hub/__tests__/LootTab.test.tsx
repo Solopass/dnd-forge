@@ -235,4 +235,120 @@ describe('LootTab saved location shops', () => {
     );
     expect(screen.getByTestId('saved-shops-card').textContent).toContain('Rope');
   });
+
+  it('selects initialShopId once, resets category filter, and calls onConsumeInitialShop', () => {
+    const onConsumeInitialShop = vi.fn();
+    const secondShop: CampaignShop = {
+      id: 'shop-2',
+      name: 'Market Stall',
+      priceModPct: 0,
+      items: [
+        {
+          id: 'it-3',
+          name: 'Rope',
+          category: 'gear',
+          rarity: 'common',
+          notes: '50 ft hemp rope',
+          priceGp: 1,
+          stock: 4,
+        },
+      ],
+    };
+
+    render(
+      <LootTab
+        campaign={{ ...sampleCampaign, shops: [sampleShop, secondShop] }}
+        characterList={[]}
+        activeCharacterName="Hero"
+        activeCharacterGp={500}
+        initialShopId={{ shopId: 'shop-2', nonce: 1 }}
+        onConsumeInitialShop={onConsumeInitialShop}
+        onDistributeGold={vi.fn()}
+        onAddPartyLoot={vi.fn()}
+        onBuyShopItem={vi.fn()}
+        onUpsertShop={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('saved-shops-card').textContent).toContain('Rope');
+    expect(onConsumeInitialShop).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles Share Shop and Close Shop controls for Live Table trading', () => {
+    const onShareShop = vi.fn();
+    const onCloseSharedShop = vi.fn();
+    const { rerender } = render(
+      <LootTab
+        campaign={sampleCampaign}
+        characterList={[]}
+        activeCharacterName="Hero"
+        activeCharacterGp={500}
+        onDistributeGold={vi.fn()}
+        onAddPartyLoot={vi.fn()}
+        onBuyShopItem={vi.fn()}
+        onUpsertShop={vi.fn()}
+        onShareShop={onShareShop}
+        onCloseSharedShop={onCloseSharedShop}
+        activeSharedShopId={null}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('shop-share-live-btn'));
+    expect(onShareShop).toHaveBeenCalledWith(sampleShop);
+
+    rerender(
+      <LootTab
+        campaign={sampleCampaign}
+        characterList={[]}
+        activeCharacterName="Hero"
+        activeCharacterGp={500}
+        onDistributeGold={vi.fn()}
+        onAddPartyLoot={vi.fn()}
+        onBuyShopItem={vi.fn()}
+        onUpsertShop={vi.fn()}
+        onShareShop={onShareShop}
+        onCloseSharedShop={onCloseSharedShop}
+        activeSharedShopId={sampleShop.id}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('shop-close-live-btn'));
+    expect(onCloseSharedShop).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders pending buy requests with Approve and Dismiss callbacks', () => {
+    const onApproveShopRequest = vi.fn();
+    const onDismissShopRequest = vi.fn();
+    render(
+      <LootTab
+        campaign={sampleCampaign}
+        characterList={[]}
+        activeCharacterName="Hero"
+        activeCharacterGp={500}
+        onDistributeGold={vi.fn()}
+        onAddPartyLoot={vi.fn()}
+        onBuyShopItem={vi.fn()}
+        onUpsertShop={vi.fn()}
+        pendingShopRequests={[
+          {
+            id: 'req-1',
+            senderId: 'p1',
+            senderName: 'Bryn',
+            shopId: 'shop-1',
+            itemId: 'it-1',
+            itemName: 'Silvered Dagger',
+            priceGp: 110,
+          },
+        ]}
+        onApproveShopRequest={onApproveShopRequest}
+        onDismissShopRequest={onDismissShopRequest}
+      />
+    );
+
+    expect(screen.getByTestId('shop-pending-requests').textContent).toContain('Bryn');
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    expect(onApproveShopRequest).toHaveBeenCalledWith('req-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(onDismissShopRequest).toHaveBeenCalledWith('req-1');
+  });
 });

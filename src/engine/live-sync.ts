@@ -447,6 +447,7 @@ export class LiveTableSession {
     // a notice is for one seat; a turn end only ever reaches the DM's app
     if (msg.type === 'seat_notice' && !this.aiMessageIsForMe(msg.to, linkId !== undefined)) return;
     if (msg.type === 'turn_done' && this.role !== 'host') return;
+    if (msg.type === 'shop_buy_request' && this.role !== 'host') return;
     if ((msg.type === 'ai_control' || msg.type === 'ai_decision') && !this.aiMessageIsForMe(msg.type === 'ai_control' ? msg.seatId : msg.to, linkId !== undefined)) return;
 
     // a dealt card is only ever handed to the player it is addressed to (BroadcastChannel rooms deliver everything to every tab)

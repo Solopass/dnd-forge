@@ -256,4 +256,43 @@ describe('BinderTab keyboard @Entity autocomplete and inline links', () => {
     expect((screen.getByLabelText('Search campaign binder') as HTMLInputElement).value).toBe('Vex');
     expect(onConsumeInitialSearch).toHaveBeenCalledTimes(1);
   });
+
+  it('shows linked shops and map pins on Binder entry cards and jumps to shops', () => {
+    const onJumpToShop = vi.fn();
+    const linkedCampaign: CampaignRecord = {
+      ...sampleCampaign,
+      shops: [
+        {
+          id: 'shop-keep',
+          name: 'Keep Quartermaster',
+          locationEntryId: 'e-2',
+          priceModPct: 0,
+          items: [],
+        },
+      ],
+      worldMapPins: [
+        {
+          id: 'pin-keep',
+          xPct: 50,
+          yPct: 50,
+          label: 'Sunken Keep Pin',
+          kind: 'location',
+          entryId: 'e-2',
+        },
+      ],
+    };
+
+    render(
+      <BinderTab
+        campaign={linkedCampaign}
+        onJumpToShop={onJumpToShop}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Sunken Keep Pin')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep Quartermaster' }));
+    expect(onJumpToShop).toHaveBeenCalledWith('shop-keep');
+  });
 });

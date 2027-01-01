@@ -194,12 +194,20 @@ export function useAppUiState(store: SheetStore) {
   const [dmSection, setDmSection] = useState<DmHubTab | 'battlemap'>('party');
   const [binderJump, setBinderJump] = useState<{ query: string; nonce: number } | null>(null);
   const binderJumpNonceRef = useRef(0);
-  const jumpToBinderEntry = (query: string) => {
+  const jumpToBinderEntry = useCallback((query: string) => {
     binderJumpNonceRef.current += 1;
     setBinderJump({ query, nonce: binderJumpNonceRef.current });
     setDmSection('binder');
-  };
-  const clearBinderJump = () => setBinderJump(null);
+  }, []);
+  const clearBinderJump = useCallback(() => setBinderJump(null), []);
+  const [shopJump, setShopJump] = useState<{ shopId: string; nonce: number } | null>(null);
+  const shopJumpNonceRef = useRef(0);
+  const jumpToShop = useCallback((shopId: string) => {
+    shopJumpNonceRef.current += 1;
+    setShopJump({ shopId, nonce: shopJumpNonceRef.current });
+    setDmSection('loot');
+  }, []);
+  const clearShopJump = useCallback(() => setShopJump(null), []);
   const [inspectedPcId, setInspectedPcId] = useState<string | null>(null);
   const openPcSheetFromDm = async (characterId: string) => {
     await store.switchCharacter(characterId);
@@ -513,6 +521,9 @@ export function useAppUiState(store: SheetStore) {
     binderJump,
     jumpToBinderEntry,
     clearBinderJump,
+    shopJump,
+    jumpToShop,
+    clearShopJump,
     inspectedPcId,
     setInspectedPcId,
     inspectedCombatant,

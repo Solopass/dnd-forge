@@ -1,5 +1,6 @@
 import { PASSIVES_STRIP_LABELS, PASSIVES_STRIP_MODES, setPassivesBar } from '../../engine/column-layout';
 import { readFavoriteRolls } from '../../engine/favorite-rolls';
+import { tabletopSoundboard, type AmbientPresetId, type SfxPresetId } from '../../engine/soundboard';
 import type { DmHubTab } from '../DmHubModal';
 import type { AppSectionProps } from './types';
 
@@ -248,7 +249,108 @@ export function buildQuickActions(
         label: `Binder: ${entry.title}`,
         group: 'Binder',
         keywords: `binder ${entry.category} ${entry.tags.join(' ')} ${entry.summary}`.toLowerCase(),
-        onRun: () => ui.setDmSection('binder'),
+        onRun: () => {
+          if (typeof ui.jumpToBinderEntry === 'function') {
+            ui.jumpToBinderEntry(entry.title);
+          } else {
+            ui.setDmSection('binder');
+          }
+        },
+      });
+    }
+
+    for (const shop of store.campaign?.shops ?? []) {
+      actions.push({
+        id: `shop-${shop.id}`,
+        label: `Shop: ${shop.name}`,
+        group: 'Saved Shops',
+        keywords: `shop merchant loot store buy ${shop.name}`.toLowerCase(),
+        onRun: () => {
+          if (typeof ui.jumpToShop === 'function') {
+            ui.jumpToShop(shop.id);
+          } else {
+            ui.setDmSection('loot');
+          }
+        },
+      });
+    }
+
+    for (const entry of store.rollTables ?? []) {
+      actions.push({
+        id: `table-roll-${entry.key}`,
+        label: `Table: Roll ${entry.table.name}`,
+        group: 'Roll Tables',
+        keywords: `table roll random ${entry.table.name} ${entry.key}`.toLowerCase(),
+        onRun: () => store.rollTable(entry.key),
+      });
+    }
+
+    const ambientPresets: ReadonlyArray<readonly [AmbientPresetId, string]> = [
+      ['tavern', 'Tavern'],
+      ['rain', 'Rain'],
+      ['dungeon', 'Dungeon'],
+      ['battle', 'Battle'],
+    ];
+    for (const [id, label] of ambientPresets) {
+      actions.push({
+        id: `sound-ambient-${id}`,
+        label: `Sound: Ambient ${label}`,
+        group: 'Soundboard',
+        keywords: `sound audio music ambient ${label.toLowerCase()}`,
+        onRun: () => {
+          tabletopSoundboard.toggleAmbient(id);
+        },
+      });
+    }
+    actions.push({
+      id: 'sound-stop-ambient',
+      label: 'Sound: Stop Ambient',
+      group: 'Soundboard',
+      keywords: 'sound audio stop mute silence ambient',
+      onRun: () => tabletopSoundboard.stopAmbient(),
+    });
+
+    const sfxPresets: ReadonlyArray<readonly [SfxPresetId, string]> = [
+      ['sword', 'Sword'],
+      ['fireball', 'Fireball'],
+      ['thunder', 'Thunder'],
+      ['door', 'Door'],
+      ['fanfare', 'Fanfare'],
+      ['coins', 'Coins'],
+      ['initiative', 'Initiative'],
+    ];
+    for (const [id, label] of sfxPresets) {
+      actions.push({
+        id: `sound-sfx-${id}`,
+        label: `Sound: SFX ${label}`,
+        group: 'Soundboard',
+        keywords: `sound audio sfx effect ${label.toLowerCase()}`,
+        onRun: () => tabletopSoundboard.playSfx(id),
+      });
+    }
+
+    const monsterPool = (store.effectiveCompendium ?? store.compendium ?? []).filter(
+      (e) => e.category === 'monster' && Boolean(e.monsterMeta)
+    );
+    const seenMonsters = new Set<string>();
+    const spawnable = monsterPool
+      .filter((m) => {
+        const key = m.name.toLowerCase();
+        if (seenMonsters.has(key)) return false;
+        seenMonsters.add(key);
+        return true;
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const monster of spawnable) {
+      const cr = monster.monsterMeta?.cr ?? '?';
+      actions.push({
+        id: `spawn-${monster.id}`,
+        label: `Spawn: ${monster.name} (CR ${cr})`,
+        group: 'Encounter',
+        keywords: `spawn add monster enemy combat ${monster.name.toLowerCase()} cr ${cr}`,
+        onRun: () => {
+          store.spawnMonsterFromCompendium(monster.name, 1);
+        },
       });
     }
   }

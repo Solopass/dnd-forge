@@ -10,6 +10,8 @@ export interface CampaignEntry {
   status: 'active' | 'completed' | 'secret';
   pinned?: boolean;
   imageDataUrl?: string;
+  /** Optional linked Battlemap scene ID for `location` entries. */
+  sceneId?: string;
   updatedAt: string;
 }
 
@@ -30,6 +32,34 @@ export interface SharedHandoutPayload {
   body: string;
   imageDataUrl?: string;
   senderName: string;
+}
+
+export interface SharedShopItem {
+  id: string;
+  name: string;
+  category: string;
+  priceGp: number;
+  stock: number;
+  rarity?: string;
+  notes?: string;
+}
+
+export interface SharedShopPayload {
+  shopId: string;
+  name: string;
+  priceModPct: number;
+  items: SharedShopItem[];
+  senderName: string;
+}
+
+export interface ShopBuyRequest {
+  id: string;
+  senderId: string;
+  senderName: string;
+  shopId: string;
+  itemId: string;
+  itemName: string;
+  priceGp: number;
 }
 
 export interface ClockTimer {
@@ -130,6 +160,8 @@ export interface CampaignShopItem {
   notes: string;
   priceGp: number;
   stock: number;
+  /** Optional baseline stock used by Restock All (defaults to 3 when unset). */
+  restockTo?: number;
 }
 
 export interface CampaignShop {

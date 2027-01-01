@@ -21,6 +21,11 @@ const CATEGORIES: Array<{ key: 'all' | CampaignCategory; label: string }> = [
 interface BinderTabProps {
   campaign: CampaignRecord;
   activeSharedHandout?: SharedHandoutPayload | null;
+  initialSearch?: { query: string; nonce: number } | null;
+  onConsumeInitialSearch?: () => void;
+  onJumpToShop?: (shopId: string) => void;
+  scenes?: Array<{ id: string; name: string }>;
+  onOpenScene?: (sceneId: string) => void;
   onUpsertEntry: (entry: Omit<CampaignEntry, 'updatedAt'>) => void;
   onDeleteEntry: (entryId: string) => void;
   onShareHandout?: (entry: CampaignEntry) => void;
@@ -30,13 +35,24 @@ interface BinderTabProps {
 export function BinderTab({
   campaign,
   activeSharedHandout,
+  initialSearch,
+  onConsumeInitialSearch,
+  onJumpToShop,
+  scenes = [],
+  onOpenScene,
   onUpsertEntry,
   onDeleteEntry,
   onShareHandout,
   onHideHandout,
 }: BinderTabProps) {
   const [catFilter, setCatFilter] = useState<'all' | CampaignCategory>('all');
-  const [entrySearch, setEntrySearch] = useState('');
+  const [entrySearch, setEntrySearch] = useState(initialSearch?.query ?? '');
+  useEffect(() => {
+    if (!initialSearch) return;
+    setCatFilter('all');
+    setEntrySearch(initialSearch.query);
+    onConsumeInitialSearch?.();
+  }, [initialSearch, onConsumeInitialSearch]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [entryCat, setEntryCat] = useState<CampaignCategory>('npc');
   const [entryTitle, setEntryTitle] = useState('');
@@ -44,6 +60,7 @@ export function BinderTab({
   const [entryBody, setEntryBody] = useState('');
   const [entryImage, setEntryImage] = useState<string | undefined>(undefined);
   const [entryStatus, setEntryStatus] = useState<CampaignEntry['status']>('active');
+  const [entrySceneId, setEntrySceneId] = useState('');
   const [mentionQuery, setMentionQuery] = useState<{ start: number; end: number; query: string } | null>(null);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
@@ -78,10 +95,12 @@ export function BinderTab({
       (e) => e.id !== editingId && (!q || e.title.toLowerCase().includes(q))
     );
     if (!q) return matches.slice(0, 6);
+    const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordStartRe = new RegExp(`[\\s\\-'(/]${escapedQ}`);
     const rank = (title: string) => {
       const lower = title.toLowerCase();
       if (lower.startsWith(q)) return 0;
-      if (lower.includes(` ${q}`)) return 1;
+      if (wordStartRe.test(lower)) return 1;
       return 2;
     };
     return matches
@@ -134,6 +153,7 @@ export function BinderTab({
       tags: [],
       status: entryStatus,
       imageDataUrl: entryImage,
+      sceneId: entryCat === 'location' && entrySceneId ? entrySceneId : undefined,
     });
     setEditingId(null);
     setEntryTitle('');
@@ -141,6 +161,7 @@ export function BinderTab({
     setEntryBody('');
     setEntryImage(undefined);
     setEntryStatus('active');
+    setEntrySceneId('');
     setMentionQuery(null);
     setActiveSuggestionIdx(0);
   };
@@ -282,6 +303,46 @@ export function BinderTab({
                       </div>
                     );
                   })()}
+                  {(() => {
+                    const linkedShops = (campaign.shops ?? []).filter((s) => s.locationEntryId === entry.id);
+                    const linkedPins = (campaign.worldMapPins ?? []).filter((p) => p.entryId === entry.id);
+                    if (linkedShops.length === 0 && linkedPins.length === 0) return null;
+                    return (
+                      <div className="forge-row wrap gap-2" aria-label="Linked world items">
+                        {linkedShops.length > 0 && (
+                          <>
+                            <span className="forge-muted text-sm">Shops:</span>
+                            {linkedShops.map((shop) =>
+                              onJumpToShop ? (
+                                <button
+                                  key={shop.id}
+                                  type="button"
+                                  className="pill"
+                                  onClick={() => onJumpToShop(shop.id)}
+                                >
+                                  {shop.name}
+                                </button>
+                              ) : (
+                                <span key={shop.id} className="badge">
+                                  {shop.name}
+                                </span>
+                              )
+                            )}
+                          </>
+                        )}
+                        {linkedPins.length > 0 && (
+                          <>
+                            <span className="forge-muted text-sm">Map pins:</span>
+                            {linkedPins.map((pin) => (
+                              <span key={pin.id} className="badge">
+                                {pin.label}
+                              </span>
+                            ))}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="forge-row wrap">
                     {onShareHandout && (
                       <button
@@ -292,6 +353,25 @@ export function BinderTab({
                         Show to Players
                       </button>
                     )}
+                    {entry.category === 'location' && entry.sceneId && (() => {
+                      const linkedScene = scenes.find((s) => s.id === entry.sceneId);
+                      if (onOpenScene && linkedScene) {
+                        return (
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => onOpenScene(linkedScene.id)}
+                          >
+                            Open Map Scene
+                          </button>
+                        );
+                      }
+                      return (
+                        <span className="badge">
+                          {linkedScene ? `Map: ${linkedScene.name}` : 'Map scene missing'}
+                        </span>
+                      );
+                    })()}
                     <button
                       type="button"
                       className="btn"
@@ -303,6 +383,9 @@ export function BinderTab({
                         setEntryBody(entry.body);
                         setEntryImage(entry.imageDataUrl);
                         setEntryStatus(entry.status);
+                        setEntrySceneId(
+                          entry.sceneId && scenes.some((s) => s.id === entry.sceneId) ? entry.sceneId : ''
+                        );
                         setMentionQuery(null);
                         setActiveSuggestionIdx(0);
                       }}
@@ -321,6 +404,7 @@ export function BinderTab({
                           setEntryBody('');
                           setEntryImage(undefined);
                           setEntryStatus('active');
+                          setEntrySceneId('');
                           setMentionQuery(null);
                           setActiveSuggestionIdx(0);
                         }
@@ -369,6 +453,24 @@ export function BinderTab({
             </select>
           </label>
         </div>
+        {entryCat === 'location' && scenes.length > 0 && (
+          <label className="forge-field">
+            <span className="forge-label">LINKED MAP SCENE</span>
+            <select
+              aria-label="Linked map scene"
+              className="forge-input"
+              value={entrySceneId}
+              onChange={(e) => setEntrySceneId(e.target.value)}
+            >
+              <option value="">None</option>
+              {scenes.map((scene) => (
+                <option key={scene.id} value={scene.id}>
+                  {scene.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="forge-field">
           <span className="forge-label">TITLE</span>
           <input

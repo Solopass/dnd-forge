@@ -10,6 +10,7 @@ import {
 import type { BastionFacility, BastionState, CampaignRecord, DowntimeProject } from '../../types/campaign';
 import { useContextMenu } from '../ContextMenuProvider';
 import { copyToClipboard } from '../ContextMenu';
+import { NewDmTip } from './NewDmTip';
 
 interface ClockTabProps {
   campaign: CampaignRecord;
@@ -64,6 +65,9 @@ export function ClockTab({
 
   return (
     <div className="forge-stack">
+      <NewDmTip tipKey="clock" title="What do I do next?">
+        Use <strong>+10 min</strong> for exploring a dungeon room, <strong>+1 hr</strong> for a short rest, or <strong>+1 day</strong> when travelling or crafting. Downtime and Bastion turns advance automatically.
+      </NewDmTip>
       <div className="forge-grid-2 dm-hub__grid-2">
         <div
           className="card forge-stack"

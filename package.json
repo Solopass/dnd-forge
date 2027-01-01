@@ -1,12 +1,13 @@
 {
   "name": "dnd-forge",
   "private": true,
-  "version": "2.61.0",
+  "version": "2.62.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && vitest run",
     "content:validate": "bun run scripts/content-tool.ts validate",
     "content:lint": "bun run scripts/content-tool.ts lint",
     "content:report": "bun run scripts/content-tool.ts report",

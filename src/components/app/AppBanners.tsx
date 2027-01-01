@@ -354,6 +354,50 @@ export function AppBanners({ store, ui }: AppSectionProps) {
           </div>
         </div>
       )}
+
+      {store.liveStatus?.role === 'player' && store.activeSharedShop && (
+        <div
+          className="subpanel forge-stack gap-2 m-4"
+          role="region"
+          aria-label={`Live shop: ${store.activeSharedShop.name}`}
+          data-testid="live-shop-player-card"
+        >
+          <div className="forge-row-between wrap gap-2">
+            <div className="forge-row gap-2 wrap">
+              <span className="badge">LIVE SHOP</span>
+              <strong>{store.activeSharedShop.name}</strong>
+              {store.activeSharedShop.priceModPct !== 0 && (
+                <span className="badge tabular">
+                  {store.activeSharedShop.priceModPct > 0 ? '+' : ''}
+                  {store.activeSharedShop.priceModPct}%
+                </span>
+              )}
+            </div>
+            <span className="forge-muted text-sm">Shared by {store.activeSharedShop.senderName}</span>
+          </div>
+          <div className="forge-stack gap-1">
+            {store.activeSharedShop.items.map((item) => (
+              <div key={item.id} className="forge-list-row">
+                <span className="text-md">
+                  <strong>{item.name}</strong> ({item.category}) —{' '}
+                  <span className="tabular">{item.priceGp} GP</span>
+                </span>
+                <div className="forge-row gap-2">
+                  <span className="badge tabular">Stock: {item.stock}</span>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={item.stock <= 0}
+                    onClick={() => store.requestBuyFromSharedShop(item)}
+                  >
+                    Request Buy
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {(store.rawChar.conditions.length > 0 || store.rawChar.exhaustion > 0) && (
         <div
           className="subpanel forge-row-between wrap gap-2"

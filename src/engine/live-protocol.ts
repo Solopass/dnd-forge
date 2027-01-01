@@ -8,6 +8,7 @@ import { cleanInflicts } from './save-conditions';
 import { cleanAffects } from './creature-types';
 import { AI_ACTION_TYPES, AI_MODES, LIVE_COMBAT_ACTIONS, SEAT_NOTICE_CODES, isValidRawCharacter } from './live-sync';
 import type { AiMode, AiProposalAction, LiveCombatActionKind, LiveTableMessage } from './live-sync';
+import type { LiveShopItem } from './live-types';
 import type { CombatEncounterState, CombatantNode, MapLight } from '../types/combat';
 import { isHealthBand, standInHpForBand } from './live-redact';
 import type { RollCard, RollCardDamage } from './game-log';
@@ -440,6 +441,47 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
     }
     case 'handout_hide':
       return { type, ...base };
+    case 'shop_show': {
+      const shopId = str(raw['shopId'], ID_MAX);
+      const name = str(raw['name'], 120);
+      const priceModPct = num(raw['priceModPct']);
+      const rawItems = raw['items'];
+      if (senderName === null || shopId === null || shopId === '' || name === null || name === '' || priceModPct === null) return null;
+      if (!Array.isArray(rawItems) || rawItems.length > 200) return null;
+      const items: LiveShopItem[] = [];
+      for (const it of rawItems) {
+        if (!isObj(it)) return null;
+        const id = str(it['id'], ID_MAX);
+        const itemName = str(it['name'], 120);
+        const category = str(it['category'], 60);
+        const priceGp = num(it['priceGp']);
+        const stock = num(it['stock']);
+        const rarity = it['rarity'] === undefined ? undefined : str(it['rarity'], 40);
+        const notes = it['notes'] === undefined ? undefined : str(it['notes'], 300);
+        if (id === null || itemName === null || category === null || priceGp === null || stock === null || rarity === null || notes === null) return null;
+        if (priceGp < 0 || !Number.isInteger(stock) || stock < 0) return null;
+        items.push({
+          id,
+          name: itemName,
+          category,
+          priceGp: Math.round(priceGp),
+          stock,
+          ...(rarity !== undefined ? { rarity } : {}),
+          ...(notes !== undefined ? { notes } : {}),
+        });
+      }
+      return { type, ...base, senderName, shopId, name, priceModPct: Math.max(-90, Math.min(500, Math.round(priceModPct))), items };
+    }
+    case 'shop_hide':
+      return { type, ...base };
+    case 'shop_buy_request': {
+      const shopId = str(raw['shopId'], ID_MAX);
+      const itemId = str(raw['itemId'], ID_MAX);
+      const itemName = str(raw['itemName'], 120);
+      const priceGp = num(raw['priceGp']);
+      if (senderName === null || shopId === null || shopId === '' || itemId === null || itemId === '' || itemName === null || itemName === '' || priceGp === null || priceGp < 0) return null;
+      return { type, ...base, senderName, shopId, itemId, itemName, priceGp: Math.round(priceGp) };
+    }
     case 'roll_request': {
       const id = str(raw['id'], ID_MAX);
       const label = str(raw['label'], 200);
@@ -838,6 +880,8 @@ export const HOST_ONLY_TYPES: ReadonlySet<string> = new Set([
   'campaign_packs',
   'handout_show',
   'handout_hide',
+  'shop_show',
+  'shop_hide',
   'roll_request',
   'initiative_alert',
   'door_toggle',

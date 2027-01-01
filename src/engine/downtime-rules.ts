@@ -111,3 +111,31 @@ export function rollBastionEvent(roll?: number): BastionEventResult {
     BASTION_EVENTS_2024[0]!;
   return { roll: clamped, name: entry.name, summary: entry.summary };
 }
+
+/** Returns true when advancing the campaign clock crosses at least one 7-day 2024 Bastion turn boundary. */
+export function shouldTriggerBastionTurn(prevDay: number, nextDay: number): boolean {
+  if (!Number.isFinite(prevDay) || !Number.isFinite(nextDay) || nextDay <= prevDay) return false;
+  return Math.floor(prevDay / 7) < Math.floor(nextDay / 7);
+}
+
+/**
+ * Advances all downtime projects by `deltaDays` (clamped at `daysTotal`) and reports
+ * only the projects that newly crossed from incomplete to complete.
+ */
+export function advanceDowntimeProjects<T extends { daysDone: number; daysTotal: number }>(
+  projects: readonly T[],
+  deltaDays: number
+): { projects: T[]; completed: T[] } {
+  const safeDays = Number.isFinite(deltaDays) ? Math.max(0, Math.floor(deltaDays)) : 0;
+  if (safeDays === 0) return { projects: [...projects], completed: [] };
+  const completed: T[] = [];
+  const next = projects.map((p) => {
+    const daysDone = Math.min(p.daysTotal, p.daysDone + safeDays);
+    const updated = daysDone === p.daysDone ? p : { ...p, daysDone };
+    if (p.daysDone < p.daysTotal && daysDone >= p.daysTotal) {
+      completed.push(updated);
+    }
+    return updated;
+  });
+  return { projects: next, completed };
+}

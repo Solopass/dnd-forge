@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { EyeIcon } from '../Icons';
 import { ToolsPopover } from '../ToolsPopover';
 import type { AmbientLight, BattlemapTemplate, MapLight, MapSketchStroke, TerrainCell } from '../../types/combat';
-import { AMBIENT_OPTIONS, LAYER_OPTIONS, LIGHT_BRUSHES, MIN_ZOOM, SKETCH_COLORS, SKETCH_WIDTHS, type MapLayerKey, type MapMode } from './battlemapUtils';
+import { AMBIENT_OPTIONS, HAZARD_STAMP_PRESETS, LAYER_OPTIONS, LIGHT_BRUSHES, MIN_ZOOM, SKETCH_COLORS, SKETCH_WIDTHS, type MapLayerKey, type MapMode } from './battlemapUtils';
 
 const AOE_SIZE_PRESETS = [5, 10, 15, 20, 30, 40, 60, 100] as const;
 
@@ -352,32 +352,58 @@ export function BattlemapToolbar({
                 ))}
               </div>
               {mode === 'hazard' && setHazardLabel && setHazardSaveDc && setHazardDamage && (
-                <div className="tools-popover__row" data-testid="hazard-brush-config">
-                  <input
-                    type="text"
-                    className="forge-input battlemap__input"
-                    aria-label="Hazard label"
-                    placeholder="Label (e.g. Pit Trap)"
-                    value={hazardLabel}
-                    onChange={(e) => setHazardLabel(e.target.value)}
-                  />
-                  <input
-                    type="number"
-                    className="forge-input battlemap__input"
-                    aria-label="Hazard save DC"
-                    placeholder="DC"
-                    value={hazardSaveDc}
-                    onChange={(e) => setHazardSaveDc(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    className="forge-input battlemap__input"
-                    aria-label="Hazard damage"
-                    placeholder="2d6 fire"
-                    value={hazardDamage}
-                    onChange={(e) => setHazardDamage(e.target.value)}
-                  />
-                </div>
+                <>
+                  <div className="tools-popover__row" data-testid="hazard-stamp-presets" role="group" aria-label="Hazard and terrain stamp presets">
+                    {HAZARD_STAMP_PRESETS.map((preset) => {
+                      const isActive = preset.kind === 'hazard' && hazardLabel === preset.label;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          className={`pill ${isActive ? 'active' : ''}`}
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            if (preset.kind === 'difficult') {
+                              setMode('difficult');
+                              return;
+                            }
+                            setHazardLabel(preset.label);
+                            setHazardSaveDc(preset.saveDc !== undefined ? String(preset.saveDc) : '');
+                            setHazardDamage(preset.damage ?? '');
+                          }}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="tools-popover__row" data-testid="hazard-brush-config">
+                    <input
+                      type="text"
+                      className="forge-input battlemap__input"
+                      aria-label="Hazard label"
+                      placeholder="Label (e.g. Pit Trap)"
+                      value={hazardLabel}
+                      onChange={(e) => setHazardLabel(e.target.value)}
+                    />
+                    <input
+                      type="number"
+                      className="forge-input battlemap__input"
+                      aria-label="Hazard save DC"
+                      placeholder="DC"
+                      value={hazardSaveDc}
+                      onChange={(e) => setHazardSaveDc(e.target.value)}
+                    />
+                    <input
+                      type="text"
+                      className="forge-input battlemap__input"
+                      aria-label="Hazard damage"
+                      placeholder="2d6 fire"
+                      value={hazardDamage}
+                      onChange={(e) => setHazardDamage(e.target.value)}
+                    />
+                  </div>
+                </>
               )}
               <div className="tools-popover__row">
                 <button type="button" className="btn" onClick={onFillAllFog}>Fog All</button>

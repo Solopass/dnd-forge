@@ -247,3 +247,52 @@ describe('received darkvision', () => {
     for (const bad of ['15', -5, null, NaN, {}]) expect(readUsed(bad)).not.toHaveProperty('movementUsedFeet');
   });
 });
+
+describe('live shop messages', () => {
+  it('validates shop_show, shop_hide, and shop_buy_request and rejects malformed payloads', () => {
+    const show = parseLiveTableMessage({
+      type: 'shop_show',
+      ...base,
+      shopId: 'shop-1',
+      name: 'Harbor Smithy',
+      priceModPct: 10,
+      items: [{ id: 'it-1', name: 'Dagger', category: 'weapon', priceGp: 2, stock: 3, rarity: 'common', notes: 'Sharp' }],
+    });
+    expect(show && show.type === 'shop_show' ? show.items[0]?.name : '').toBe('Dagger');
+    expect(parseLiveTableMessage({ type: 'shop_show', ...base, shopId: 'shop-1', name: 'X', priceModPct: 0, items: [{ id: 'i', name: 'N', category: 'c', priceGp: -1, stock: 1 }] })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'shop_show', ...base, shopId: 'shop-1', name: 'X', priceModPct: 0, items: [{ id: 'i', name: 'N', category: 'c', priceGp: 5, stock: 1.5 }] })).toBeNull();
+
+    expect(parseLiveTableMessage({ type: 'shop_hide', senderId: 'p1' })).toEqual({ type: 'shop_hide', senderId: 'p1' });
+
+    const req = parseLiveTableMessage({
+      type: 'shop_buy_request',
+      ...base,
+      shopId: 'shop-1',
+      itemId: 'it-1',
+      itemName: 'Dagger',
+      priceGp: 2,
+    });
+    expect(req && req.type === 'shop_buy_request' ? req.priceGp : -1).toBe(2);
+    expect(parseLiveTableMessage({ type: 'shop_buy_request', ...base, shopId: 'shop-1', itemId: 'it-1', itemName: 'Dagger', priceGp: -5 })).toBeNull();
+  });
+
+  it('blocks player-sent shop_show and shop_hide and delivers shop_buy_request only to the host', async () => {
+    const net = new FakeNetwork();
+    const host = makeSeat(net, 'DM');
+    const ann = makeSeat(net, 'Ann');
+    const bob = makeSeat(net, 'Bob');
+    sessions.push(host.session, ann.session, bob.session);
+    await connect(host, ann);
+    await connect(host, bob);
+
+    ann.session.broadcast({ type: 'shop_show', senderId: ann.session.senderId, senderName: 'Ann', shopId: 's', name: 'Fake', priceModPct: 0, items: [] });
+    ann.session.broadcast({ type: 'shop_hide', senderId: ann.session.senderId });
+    ann.session.broadcast({ type: 'shop_buy_request', senderId: ann.session.senderId, senderName: 'Ann', shopId: 's1', itemId: 'i1', itemName: 'Rope', priceGp: 1 });
+    await flush();
+
+    expect(host.received.some((m) => m.type === 'shop_show')).toBe(false);
+    expect(host.received.some((m) => m.type === 'shop_hide')).toBe(false);
+    expect(host.received.some((m) => m.type === 'shop_buy_request')).toBe(true);
+    expect(bob.received.some((m) => m.type === 'shop_buy_request')).toBe(false);
+  });
+});

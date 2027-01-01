@@ -1,12 +1,12 @@
 import { useCallback, useRef } from 'react';
-import { BastionState, CampaignEntry, DowntimeProject, SharedHandoutPayload, WorldMapPin } from '../../types/campaign';
+import { BastionState, CampaignEntry, CampaignShop, DowntimeProject, SharedHandoutPayload, SharedShopItem, SharedShopPayload, WorldMapPin } from '../../types/campaign';
 import { RawCharacterState } from '../../types/character';
 import { CompendiumEntity } from '../../types/compendium';
 import { syncSpellSlotPools } from '../../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { computeFixedMaxHp, syncClassResourcePools } from '../../engine/classes';
 import { advanceWorldClock, createDefaultCampaign, getXpForNextLevel, ShopItem } from '../../engine/dm-tools';
-import { rollBastionEvent } from '../../engine/downtime-rules';
+import { advanceDowntimeProjects, rollBastionEvent, shouldTriggerBastionTurn } from '../../engine/downtime-rules';
 import { db, saveCampaign, saveCharacter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
@@ -26,6 +26,10 @@ export function useCampaignActions(core: StoreCore) {
     setRawChar,
     persistCharacter,
     setActiveSharedHandout,
+    activeSharedShop,
+    setActiveSharedShop,
+    pendingShopRequests,
+    setPendingShopRequests,
     liveSessionRef,
   } = core;
 
@@ -39,11 +43,21 @@ export function useCampaignActions(core: StoreCore) {
     async (campaignId: string) => {
       const found = campaignList.find((c) => c.id === campaignId) ?? (await db.campaigns.get(campaignId));
       if (found) {
+        if (found.id !== campaign.id) {
+          if (activeSharedShop) {
+            setActiveSharedShop(null);
+            const session = liveSessionRef.current;
+            if (session && session.getState().role !== 'idle') {
+              session.broadcast({ type: 'shop_hide', senderId: session.senderId });
+            }
+          }
+          setPendingShopRequests([]);
+        }
         setCampaign(found);
         appendLog(`Switched campaign binder to "${found.name}".`, 'info');
       }
     },
-    [campaignList, appendLog]
+    [campaignList, campaign.id, activeSharedShop, setActiveSharedShop, setPendingShopRequests, liveSessionRef, appendLog]
   );
 
   const createCampaign = useCallback(
@@ -71,11 +85,19 @@ export function useCampaignActions(core: StoreCore) {
       const remaining = campaignList.filter((c) => c.id !== campaignId);
       setCampaignList(remaining);
       if (campaign.id === campaignId && remaining[0]) {
+        if (activeSharedShop) {
+          setActiveSharedShop(null);
+          const session = liveSessionRef.current;
+          if (session && session.getState().role !== 'idle') {
+            session.broadcast({ type: 'shop_hide', senderId: session.senderId });
+          }
+        }
+        setPendingShopRequests([]);
         setCampaign(remaining[0]);
       }
       appendLog('Deleted campaign from local storage.', 'warn');
     },
-    [campaignList, campaign.id, appendLog]
+    [campaignList, campaign.id, activeSharedShop, setActiveSharedShop, setPendingShopRequests, liveSessionRef, appendLog]
   );
 
   const upsertCampaignEntry = useCallback(
@@ -114,7 +136,11 @@ export function useCampaignActions(core: StoreCore) {
       const hasBastion = Boolean(snapshot.bastion) || (snapshot.downtimeProjects ?? []).some((p) => p.kind === 'bastion');
       const { clock: nextClock, expiredTimers } = advanceWorldClock(snapshot.clock, deltaMinutes);
       const daysElapsed = Math.max(0, nextClock.day - prevDay);
-      campaignRef.current = { ...snapshot, clock: nextClock };
+      const { projects: previewProjects, completed: completedProjects } = advanceDowntimeProjects(
+        snapshot.downtimeProjects ?? [],
+        daysElapsed
+      );
+      campaignRef.current = { ...snapshot, clock: nextClock, downtimeProjects: previewProjects };
       persistCampaign((prev) => {
         const res = advanceWorldClock(prev.clock, deltaMinutes);
         const elapsed = Math.max(0, res.clock.day - prev.clock.day);
@@ -123,10 +149,7 @@ export function useCampaignActions(core: StoreCore) {
           clock: res.clock,
           downtimeProjects:
             elapsed > 0
-              ? (prev.downtimeProjects ?? []).map((p) => ({
-                  ...p,
-                  daysDone: Math.min(p.daysTotal, p.daysDone + elapsed),
-                }))
+              ? advanceDowntimeProjects(prev.downtimeProjects ?? [], elapsed).projects
               : prev.downtimeProjects,
         };
       });
@@ -139,7 +162,13 @@ export function useCampaignActions(core: StoreCore) {
         appendLog(msg, 'warn');
         pushToast(msg, 'warn');
       }
-      if (hasBastion && daysElapsed > 0 && Math.floor(prevDay / 7) < Math.floor(nextClock.day / 7)) {
+      if (completedProjects.length > 0) {
+        const titles = completedProjects.map((p) => p.title).join(', ');
+        const msg = `Downtime complete: ${titles}`;
+        appendLog(msg, 'info');
+        pushToast(msg, 'info');
+      }
+      if (hasBastion && shouldTriggerBastionTurn(prevDay, nextClock.day)) {
         const msg = `2024 Bastion Turn reached (Day ${nextClock.day}) — roll a d100 Bastion Event in World Clock.`;
         appendLog(msg, 'warn');
         pushToast(msg, 'warn', undefined, {
@@ -472,6 +501,123 @@ export function useCampaignActions(core: StoreCore) {
     }
   }, []);
 
+  const shareShopToPlayers = useCallback(
+    (shop: CampaignShop) => {
+      const items: SharedShopItem[] = shop.items.map((it) => ({
+        id: it.id,
+        name: it.name,
+        category: it.category,
+        rarity: it.rarity,
+        notes: it.notes,
+        priceGp: Math.max(1, Math.round(it.priceGp * (1 + shop.priceModPct / 100))),
+        stock: it.stock,
+      }));
+      const payload: SharedShopPayload = {
+        shopId: shop.id,
+        name: shop.name,
+        priceModPct: shop.priceModPct,
+        items,
+        senderName: rawChar.name,
+      };
+      setActiveSharedShop(payload);
+      const session = liveSessionRef.current;
+      if (session && session.getState().role !== 'idle') {
+        session.broadcast({
+          type: 'shop_show',
+          senderId: session.senderId,
+          senderName: payload.senderName,
+          shopId: payload.shopId,
+          name: payload.name,
+          priceModPct: payload.priceModPct,
+          items: payload.items,
+        });
+      }
+      appendLog(`Shared shop "${shop.name}" with Live Table.`, 'info');
+    },
+    [rawChar.name, appendLog, setActiveSharedShop, liveSessionRef]
+  );
+
+  const hideSharedShop = useCallback(() => {
+    setActiveSharedShop(null);
+    const session = liveSessionRef.current;
+    if (session && session.getState().role !== 'idle') {
+      session.broadcast({
+        type: 'shop_hide',
+        senderId: session.senderId,
+      });
+    }
+  }, [setActiveSharedShop, liveSessionRef]);
+
+  const requestBuyFromSharedShop = useCallback(
+    (item: SharedShopItem) => {
+      if (!activeSharedShop) return;
+      const session = liveSessionRef.current;
+      if (session && session.getState().role !== 'idle') {
+        session.broadcast({
+          type: 'shop_buy_request',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          shopId: activeSharedShop.shopId,
+          itemId: item.id,
+          itemName: item.name,
+          priceGp: item.priceGp,
+        });
+      }
+      pushToast(`Requested "${item.name}" (${item.priceGp} GP) from ${activeSharedShop.name}.`, 'info');
+      appendLog(`Requested to buy "${item.name}" (${item.priceGp} GP) from ${activeSharedShop.name}.`, 'info');
+    },
+    [activeSharedShop, rawChar.name, pushToast, appendLog, liveSessionRef]
+  );
+
+  const approveShopBuyRequest = useCallback(
+    (requestId: string) => {
+      const req = pendingShopRequests.find((r) => r.id === requestId);
+      if (!req) return;
+      setPendingShopRequests((prev) => prev.filter((r) => r.id !== requestId));
+      const shop = (campaignRef.current.shops ?? []).find((s) => s.id === req.shopId);
+      if (!shop) {
+        appendLog(`Approved ${req.senderName}'s purchase of "${req.itemName}" (${req.priceGp} GP).`, 'info');
+        return;
+      }
+      const targetItem = shop.items.find((it) => it.id === req.itemId);
+      if (targetItem && targetItem.stock <= 0) {
+        const msg = `Cannot approve ${req.senderName}'s request for "${req.itemName}": out of stock.`;
+        appendLog(msg, 'warn');
+        pushToast(msg, 'warn');
+        return;
+      }
+      const updatedShop: CampaignShop = {
+        ...shop,
+        items: shop.items.map((it) =>
+          it.id === req.itemId ? { ...it, stock: Math.max(0, it.stock - 1) } : it
+        ),
+      };
+      campaignRef.current = {
+        ...campaignRef.current,
+        shops: (campaignRef.current.shops ?? []).map((s) => (s.id === updatedShop.id ? updatedShop : s)),
+      };
+      persistCampaign((prev) => ({
+        ...prev,
+        shops: (prev.shops ?? []).map((s) => (s.id === updatedShop.id ? updatedShop : s)),
+      }));
+      if (activeSharedShop?.shopId === updatedShop.id) {
+        shareShopToPlayers(updatedShop);
+      }
+      appendLog(
+        `Approved ${req.senderName}'s purchase of "${req.itemName}" (${req.priceGp} GP) from "${updatedShop.name}".`,
+        'info'
+      );
+    },
+    [pendingShopRequests, setPendingShopRequests, persistCampaign, activeSharedShop, shareShopToPlayers, appendLog, pushToast]
+  );
+
+  const dismissShopBuyRequest = useCallback(
+    (requestId: string) => {
+      setPendingShopRequests((prev) => prev.filter((r) => r.id !== requestId));
+    },
+    [setPendingShopRequests]
+  );
+
   const assignLootItemToCharacter = useCallback(
     async (itemName: string, characterId: string) => {
       const targetPc = characterList.find((c) => c.id === characterId);
@@ -696,16 +842,19 @@ export function useCampaignActions(core: StoreCore) {
   const advanceDowntimeDays = useCallback(
     (deltaDays: number) => {
       const safeDays = Math.max(1, Math.round(deltaDays));
+      const { completed } = advanceDowntimeProjects(campaignRef.current.downtimeProjects ?? [], safeDays);
       persistCampaign((prev) => ({
         ...prev,
-        downtimeProjects: (prev.downtimeProjects ?? []).map((p) => ({
-          ...p,
-          daysDone: Math.min(p.daysTotal, p.daysDone + safeDays),
-        })),
+        downtimeProjects: advanceDowntimeProjects(prev.downtimeProjects ?? [], safeDays).projects,
       }));
       appendLog(`Advanced downtime projects by ${safeDays} day(s).`, 'info');
+      if (completed.length > 0) {
+        const msg = `Downtime complete: ${completed.map((p) => p.title).join(', ')}`;
+        appendLog(msg, 'info');
+        pushToast(msg, 'info');
+      }
     },
-    [persistCampaign, appendLog]
+    [persistCampaign, appendLog, pushToast]
   );
 
   const deleteDowntimeProject = useCallback(
@@ -755,8 +904,12 @@ export function useCampaignActions(core: StoreCore) {
         ...prev,
         shops: (prev.shops ?? []).filter((s) => s.id !== shopId),
       }));
+      if (activeSharedShop?.shopId === shopId) {
+        hideSharedShop();
+      }
+      setPendingShopRequests((prev) => prev.filter((r) => r.shopId !== shopId));
     },
-    [persistCampaign]
+    [persistCampaign, activeSharedShop, hideSharedShop, setPendingShopRequests]
   );
 
   return {
@@ -779,6 +932,11 @@ export function useCampaignActions(core: StoreCore) {
     deleteWorldMapPin,
     shareHandoutToPlayers,
     hideSharedHandout,
+    shareShopToPlayers,
+    hideSharedShop,
+    requestBuyFromSharedShop,
+    approveShopBuyRequest,
+    dismissShopBuyRequest,
     assignLootItemToCharacter,
     depositItemToPartyStash,
     claimPartyStashItem,

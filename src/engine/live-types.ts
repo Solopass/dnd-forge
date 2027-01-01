@@ -80,6 +80,16 @@ export interface AiProposalEntry {
   turnIndex: number;
 }
 
+export interface LiveShopItem {
+  id: string;
+  name: string;
+  category: string;
+  priceGp: number;
+  stock: number;
+  rarity?: string;
+  notes?: string;
+}
+
 export type LiveTableMessageBody =
   | {
       type: 'hello';
@@ -219,6 +229,31 @@ export type LiveTableMessageBody =
   | {
       type: 'handout_hide';
       senderId: string;
+    }
+  | {
+      /** Host-only: share a location shop (with adjusted prices & live stock) to connected players. */
+      type: 'shop_show';
+      senderId: string;
+      senderName: string;
+      shopId: string;
+      name: string;
+      priceModPct: number;
+      items: LiveShopItem[];
+    }
+  | {
+      /** Host-only: close the currently shared live shop on player screens. */
+      type: 'shop_hide';
+      senderId: string;
+    }
+  | {
+      /** Player to DM: request to purchase an item from the currently shared shop. Never relayed. */
+      type: 'shop_buy_request';
+      senderId: string;
+      senderName: string;
+      shopId: string;
+      itemId: string;
+      itemName: string;
+      priceGp: number;
     }
   | {
       type: 'roll_request';

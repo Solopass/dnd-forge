@@ -186,4 +186,158 @@ describe('BinderTab keyboard @Entity autocomplete and inline links', () => {
     expect(options.slice(1, 3)).toEqual(['@Sunken Vault of Thornwatch', '@Old Vale']);
     expect(options[3]).toBe('@Silverson Hall');
   });
+
+  it('ranks punctuation-delimited word-start matches ahead of mid-word substrings', () => {
+    const campaignWithPunct: CampaignRecord = {
+      ...sampleCampaign,
+      entries: [
+        {
+          id: 'e-mid',
+          category: 'location',
+          title: 'Silverson Hall',
+          summary: 'Guild hall',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+        {
+          id: 'e-hyphen',
+          category: 'npc',
+          title: 'Iron-Vane',
+          summary: 'Mercenary captain',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+        {
+          id: 'e-paren',
+          category: 'location',
+          title: 'Tower (Vault)',
+          summary: 'Sealed lower floor',
+          body: '',
+          tags: [],
+          status: 'active',
+          pinned: false,
+          updatedAt: '2026-12-29T00:00:00Z',
+        },
+      ],
+    };
+    render(
+      <BinderTab
+        campaign={campaignWithPunct}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+    const textarea = screen.getByPlaceholderText(/Motivations, clues/i) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: 'Check @v', selectionStart: 8 } });
+    const options = Array.from(
+      screen.getByRole('listbox', { name: 'Entity mention suggestions' }).querySelectorAll('[role="option"]')
+    ).map((el) => el.textContent);
+    expect(options).toEqual(['@Iron-Vane', '@Tower (Vault)', '@Silverson Hall']);
+  });
+
+  it('applies initialSearch once, resets category filter, and calls onConsumeInitialSearch', () => {
+    const onConsumeInitialSearch = vi.fn();
+    render(
+      <BinderTab
+        campaign={sampleCampaign}
+        initialSearch={{ query: 'Vex', nonce: 1 }}
+        onConsumeInitialSearch={onConsumeInitialSearch}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    expect((screen.getByLabelText('Search campaign binder') as HTMLInputElement).value).toBe('Vex');
+    expect(onConsumeInitialSearch).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows linked shops and map pins on Binder entry cards and jumps to shops', () => {
+    const onJumpToShop = vi.fn();
+    const linkedCampaign: CampaignRecord = {
+      ...sampleCampaign,
+      shops: [
+        {
+          id: 'shop-keep',
+          name: 'Keep Quartermaster',
+          locationEntryId: 'e-2',
+          priceModPct: 0,
+          items: [],
+        },
+      ],
+      worldMapPins: [
+        {
+          id: 'pin-keep',
+          xPct: 50,
+          yPct: 50,
+          label: 'Sunken Keep Pin',
+          kind: 'location',
+          entryId: 'e-2',
+        },
+      ],
+    };
+
+    render(
+      <BinderTab
+        campaign={linkedCampaign}
+        onJumpToShop={onJumpToShop}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Sunken Keep Pin')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep Quartermaster' }));
+    expect(onJumpToShop).toHaveBeenCalledWith('shop-keep');
+  });
+
+  it('shows Open Map Scene on linked location entries and invokes onOpenScene', () => {
+    const onOpenScene = vi.fn();
+    const withScene: CampaignRecord = {
+      ...sampleCampaign,
+      entries: sampleCampaign.entries.map((e) =>
+        e.id === 'e-2' ? { ...e, sceneId: 'scene-keep' } : e
+      ),
+    };
+
+    render(
+      <BinderTab
+        campaign={withScene}
+        scenes={[{ id: 'scene-keep', name: 'Sunken Keep Courtyard' }]}
+        onOpenScene={onOpenScene}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Map Scene' }));
+    expect(onOpenScene).toHaveBeenCalledWith('scene-keep');
+  });
+
+  it('shows a non-clickable badge when a linked map scene has been deleted', () => {
+    const orphaned: CampaignRecord = {
+      ...sampleCampaign,
+      entries: sampleCampaign.entries.map((e) =>
+        e.id === 'e-2' ? { ...e, sceneId: 'deleted-scene' } : e
+      ),
+    };
+
+    render(
+      <BinderTab
+        campaign={orphaned}
+        scenes={[{ id: 'scene-keep', name: 'Sunken Keep Courtyard' }]}
+        onOpenScene={vi.fn()}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('button', { name: 'Open Map Scene' })).toBeNull();
+    expect(screen.getByText('Map scene missing')).toBeTruthy();
+  });
 });

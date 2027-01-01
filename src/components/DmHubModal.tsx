@@ -16,13 +16,16 @@ import {
 } from '../engine/dm-tools';
 import { evaluateEncounterDifficulty } from '../engine/encounter-math';
 import { GeneratedEncounter } from '../engine/improv';
+import { buildStarterSessionPack } from '../engine/starter-session';
 import {
   BastionState,
   CampaignEntry,
   CampaignRecord,
+  CampaignShop,
   DowntimeProject,
   ExternalRepoConfig,
   SharedHandoutPayload,
+  ShopBuyRequest,
   WorldMapPin,
 } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
@@ -47,6 +50,14 @@ interface DmHubModalProps {
   campaignPacksApi?: CampaignPacksApi;
   activeTab?: DmHubTab;
   onTabChange?: (tab: DmHubTab) => void;
+  binderJump?: { query: string; nonce: number } | null;
+  onConsumeBinderJump?: () => void;
+  shopJump?: { shopId: string; nonce: number } | null;
+  onConsumeShopJump?: () => void;
+  onJumpToBinder?: (query: string) => void;
+  onJumpToShop?: (shopId: string) => void;
+  scenes?: Array<{ id: string; name: string }>;
+  onOpenScene?: (sceneId: string) => void;
   onOpenCharacterSheet?: (characterId: string) => void;
   campaign: CampaignRecord;
   campaignList: CampaignRecord[];
@@ -75,6 +86,12 @@ interface DmHubModalProps {
   activeSharedHandout?: SharedHandoutPayload | null;
   onShareHandout?: (entry: CampaignEntry) => void;
   onHideHandout?: () => void;
+  activeSharedShopId?: string | null;
+  onShareShop?: (shop: CampaignShop) => void;
+  onCloseSharedShop?: () => void;
+  pendingShopRequests?: ShopBuyRequest[];
+  onApproveShopRequest?: (requestId: string) => void;
+  onDismissShopRequest?: (requestId: string) => void;
   onSetWorldMapImage?: (url: string | undefined) => void;
   onUpsertWorldMapPin?: (pin: WorldMapPin) => void;
   onDeleteWorldMapPin?: (pinId: string) => void;
@@ -95,6 +112,14 @@ export function DmHubModal({
   campaignPacksApi,
   activeTab: activeTabProp,
   onTabChange,
+  binderJump,
+  onConsumeBinderJump,
+  shopJump,
+  onConsumeShopJump,
+  onJumpToBinder,
+  onJumpToShop,
+  scenes,
+  onOpenScene,
   onOpenCharacterSheet,
   campaign,
   campaignList,
@@ -123,6 +148,12 @@ export function DmHubModal({
   activeSharedHandout,
   onShareHandout,
   onHideHandout,
+  activeSharedShopId,
+  onShareShop,
+  onCloseSharedShop,
+  pendingShopRequests,
+  onApproveShopRequest,
+  onDismissShopRequest,
   onSetWorldMapImage,
   onUpsertWorldMapPin,
   onDeleteWorldMapPin,
@@ -269,6 +300,11 @@ export function DmHubModal({
         <BinderTab
           campaign={campaign}
           activeSharedHandout={activeSharedHandout}
+          initialSearch={binderJump}
+          onConsumeInitialSearch={onConsumeBinderJump}
+          onJumpToShop={onJumpToShop}
+          scenes={scenes}
+          onOpenScene={onOpenScene}
           onUpsertEntry={onUpsertEntry}
           onDeleteEntry={onDeleteEntry}
           onShareHandout={onShareHandout}
@@ -298,6 +334,8 @@ export function DmHubModal({
           activeCharacterName={activeCharacterName}
           activeCharacterGp={activeCharacterGp}
           activeCharacterItems={activeCharacterItems}
+          initialShopId={shopJump}
+          onConsumeInitialShop={onConsumeShopJump}
           onDistributeGold={onDistributeGold}
           onAddPartyLoot={onAddPartyLoot}
           onAssignLootToCharacter={onAssignLootToCharacter}
@@ -305,10 +343,27 @@ export function DmHubModal({
           onUpsertShop={onUpsertShop}
           onDeleteShop={onDeleteShop}
           onSellInventoryItem={onSellInventoryItem}
+          activeSharedShopId={activeSharedShopId}
+          onShareShop={onShareShop}
+          onCloseSharedShop={onCloseSharedShop}
+          pendingShopRequests={pendingShopRequests}
+          onApproveShopRequest={onApproveShopRequest}
+          onDismissShopRequest={onDismissShopRequest}
         />
       )}
 
-      {tab === 'dmscreen' && <DmScreenTab onRollExpression={onRollExpression} />}
+      {tab === 'dmscreen' && (
+        <DmScreenTab
+          onRollExpression={onRollExpression}
+          onBuildStarterSession={() => {
+            const pack = buildStarterSessionPack({ partyLevels, seed: 'session-1' });
+            for (const entry of pack.entries) {
+              onUpsertEntry(entry);
+            }
+            onSpawnImprovEncounter?.(pack.encounter);
+          }}
+        />
+      )}
 
       {tab === 'xp' && (
         <XpTab
@@ -336,6 +391,8 @@ export function DmHubModal({
           onDeleteWorldMapPin={onDeleteWorldMapPin}
           onAdvanceClock={onAdvanceClock}
           onSetWeather={onSetWeather}
+          onJumpToBinder={onJumpToBinder}
+          onJumpToShop={onJumpToShop}
         />
       )}
 

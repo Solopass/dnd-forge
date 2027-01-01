@@ -115,6 +115,8 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     persistEncounter,
     setActivePings,
     setActiveSharedHandout,
+    setActiveSharedShop,
+    setPendingShopRequests,
     setPendingRollRequest,
     setInitiativeAlert,
     persistCampaign,
@@ -468,6 +470,41 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
 
     if (msg.type === 'handout_hide' && role === 'player') {
       setActiveSharedHandout(null);
+      return;
+    }
+
+    if (msg.type === 'shop_show' && role === 'player') {
+      setActiveSharedShop({
+        shopId: msg.shopId,
+        name: msg.name,
+        priceModPct: msg.priceModPct,
+        items: msg.items,
+        senderName: msg.senderName,
+      });
+      return;
+    }
+
+    if (msg.type === 'shop_hide' && role === 'player') {
+      setActiveSharedShop(null);
+      return;
+    }
+
+    if (msg.type === 'shop_buy_request' && role === 'host') {
+      const id = `shop-req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      setPendingShopRequests((prev) => [
+        ...prev,
+        {
+          id,
+          senderId: msg.senderId,
+          senderName: msg.senderName,
+          shopId: msg.shopId,
+          itemId: msg.itemId,
+          itemName: msg.itemName,
+          priceGp: msg.priceGp,
+        },
+      ]);
+      pushToast(`${msg.senderName} requested to buy ${msg.itemName} (${msg.priceGp} GP).`, 'info');
+      appendLog(`${msg.senderName} requested to buy ${msg.itemName} (${msg.priceGp} GP) from the live shop.`, 'info');
       return;
     }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   generateShopInventory,
   rollTreasure,
@@ -6,9 +6,10 @@ import {
   type TreasureRollResult,
   type TreasureTier,
 } from '../../engine/dm-tools';
-import type { CampaignRecord, CampaignShop } from '../../types/campaign';
+import type { CampaignRecord, CampaignShop, ShopBuyRequest } from '../../types/campaign';
 import type { RawCharacterState } from '../../types/character';
 import type { CompendiumEntity } from '../../types/compendium';
+import { NewDmTip } from './NewDmTip';
 
 interface LootTabProps {
   campaign: CampaignRecord;
@@ -23,6 +24,14 @@ interface LootTabProps {
   onUpsertShop?: (shop: CampaignShop) => void;
   onDeleteShop?: (shopId: string) => void;
   onSellInventoryItem?: (itemId: string, sellGp: number) => boolean;
+  initialShopId?: { shopId: string; nonce: number } | null;
+  onConsumeInitialShop?: () => void;
+  onShareShop?: (shop: CampaignShop) => void;
+  onCloseSharedShop?: () => void;
+  activeSharedShopId?: string | null;
+  pendingShopRequests?: ShopBuyRequest[];
+  onApproveShopRequest?: (requestId: string) => void;
+  onDismissShopRequest?: (requestId: string) => void;
 }
 
 export function LootTab({
@@ -38,6 +47,14 @@ export function LootTab({
   onUpsertShop,
   onDeleteShop,
   onSellInventoryItem,
+  initialShopId,
+  onConsumeInitialShop,
+  onShareShop,
+  onCloseSharedShop,
+  activeSharedShopId,
+  pendingShopRequests = [],
+  onApproveShopRequest,
+  onDismissShopRequest,
 }: LootTabProps) {
   const [treasureTier, setTreasureTier] = useState<TreasureTier>('5-10');
   const [treasureMode, setTreasureMode] = useState<'individual' | 'hoard'>('hoard');
@@ -48,14 +65,41 @@ export function LootTab({
   const [sellPriceGp, setSellPriceGp] = useState('5');
   const [newShopName, setNewShopName] = useState('');
   const [newShopLocationId, setNewShopLocationId] = useState('');
-  const [selectedShopId, setSelectedShopId] = useState<string>('');
+  const [selectedShopId, setSelectedShopId] = useState<string>(initialShopId?.shopId ?? '');
   const [customItemName, setCustomItemName] = useState('');
+  const [customItemCategory, setCustomItemCategory] = useState<string>('gear');
   const [customItemGp, setCustomItemGp] = useState('10');
   const [customItemStock, setCustomItemStock] = useState('1');
+  const [shopCategoryFilter, setShopCategoryFilter] = useState<string>('all');
+  const [copyStatus, setCopyStatus] = useState<{ shopId: string; ok: boolean } | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!initialShopId) return;
+    setSelectedShopId(initialShopId.shopId);
+    setShopCategoryFilter('all');
+    onConsumeInitialShop?.();
+  }, [initialShopId, onConsumeInitialShop]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const shopItems = generateShopInventory(shopTier);
   const savedShops = campaign.shops ?? [];
   const activeShop = savedShops.find((s) => s.id === selectedShopId) ?? savedShops[0] ?? null;
+  const shopCategories = activeShop
+    ? Array.from(new Set(activeShop.items.map((item) => item.category))).sort()
+    : [];
+  const activeCategoryFilter =
+    shopCategoryFilter !== 'all' && shopCategories.includes(shopCategoryFilter)
+      ? shopCategoryFilter
+      : 'all';
+  const visibleShopItems = activeShop
+    ? activeShop.items.filter((item) => activeCategoryFilter === 'all' || item.category === activeCategoryFilter)
+    : [];
   const locationEntries = campaign.entries.filter((e) => e.category === 'location');
   const sellableItems = activeCharacterItems.filter(
     (i) => i.category === 'gear' || i.category === 'weapon' || i.category === 'armor' || i.category === 'shield'
@@ -66,6 +110,9 @@ export function LootTab({
 
   return (
     <div className="forge-stack">
+      <NewDmTip tipKey="loot" title="What do I do next?">
+        Roll treasure after a big fight, or save a local shop to keep stock persistent. Click <strong>Share Shop</strong> during a Live Table session so players can browse and request items.
+      </NewDmTip>
       <div className="forge-grid-2 dm-hub__grid-2">
         <div className="card forge-stack">
           <div className="forge-section-label">SRD TREASURE &amp; HOARD ROLLER</div>
@@ -333,7 +380,10 @@ export function LootTab({
                       key={shop.id}
                       type="button"
                       className={`pill ${activeShop.id === shop.id ? 'active' : ''}`}
-                      onClick={() => setSelectedShopId(shop.id)}
+                      onClick={() => {
+                        setSelectedShopId(shop.id);
+                        setShopCategoryFilter('all');
+                      }}
                     >
                       {shop.name}
                     </button>
@@ -357,11 +407,72 @@ export function LootTab({
                   <button
                     type="button"
                     className="btn btn-sm"
+                    data-testid="shop-copy-price-list-btn"
+                    onClick={async () => {
+                      const modText = activeShop.priceModPct === 0
+                        ? 'standard prices'
+                        : `${activeShop.priceModPct > 0 ? '+' : ''}${activeShop.priceModPct}% price mod`;
+                      const lines = [
+                        `${activeShop.name} (${modText})`,
+                        ...visibleShopItems.map(
+                          (x) => `- ${x.name} (${x.category}): ${adjustedPrice(x.priceGp, activeShop.priceModPct)} GP [Stock: ${x.stock}]`
+                        ),
+                      ];
+                      let ok = false;
+                      try {
+                        if (navigator.clipboard?.writeText) {
+                          await navigator.clipboard.writeText(lines.join('\n'));
+                          ok = true;
+                        }
+                      } catch {
+                        ok = false;
+                      }
+                      const shopId = activeShop.id;
+                      setCopyStatus({ shopId, ok });
+                      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+                      copyTimerRef.current = setTimeout(
+                        () => setCopyStatus((cur) => (cur?.shopId === shopId ? null : cur)),
+                        1500
+                      );
+                    }}
+                  >
+                    {copyStatus?.shopId === activeShop.id
+                      ? copyStatus.ok
+                        ? 'Copied!'
+                        : 'Copy failed'
+                      : 'Copy Price List'}
+                  </button>
+                  {onShareShop && (
+                    activeSharedShopId === activeShop.id ? (
+                      onCloseSharedShop && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          data-testid="shop-close-live-btn"
+                          onClick={onCloseSharedShop}
+                        >
+                          Close Shop
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        data-testid="shop-share-live-btn"
+                        onClick={() => onShareShop(activeShop)}
+                      >
+                        Share Shop
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
                     data-testid="shop-restock-all-btn"
                     onClick={() =>
                       onUpsertShop({
                         ...activeShop,
-                        items: activeShop.items.map((x) => ({ ...x, stock: Math.max(x.stock, 3) })),
+                        items: activeShop.items.map((x) => ({ ...x, stock: Math.max(x.stock, x.restockTo ?? 3) })),
                       })
                     }
                   >
@@ -374,6 +485,7 @@ export function LootTab({
                       onClick={() => {
                         onDeleteShop(activeShop.id);
                         setSelectedShopId('');
+                        setShopCategoryFilter('all');
                       }}
                     >
                       Delete Shop
@@ -382,8 +494,66 @@ export function LootTab({
                 </div>
               </div>
 
+              {shopCategories.length > 1 && (
+                <div className="pill-row" role="group" aria-label="Filter saved shop by category">
+                  <button
+                    type="button"
+                    className={`pill ${activeCategoryFilter === 'all' ? 'active' : ''}`}
+                    onClick={() => setShopCategoryFilter('all')}
+                  >
+                    All ({activeShop.items.length})
+                  </button>
+                  {shopCategories.map((cat) => {
+                    const count = activeShop.items.filter((x) => x.category === cat).length;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        className={`pill ${activeCategoryFilter === cat ? 'active' : ''}`}
+                        onClick={() => setShopCategoryFilter(cat)}
+                      >
+                        {cat} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {pendingShopRequests.length > 0 && (
+                <div className="subpanel forge-stack gap-2" role="region" aria-label="Pending live shop buy requests" data-testid="shop-pending-requests">
+                  <div className="forge-section-label mb-0">PENDING BUY REQUESTS ({pendingShopRequests.length})</div>
+                  {pendingShopRequests.map((req) => (
+                    <div key={req.id} className="forge-list-row">
+                      <span className="text-md">
+                        <strong>{req.senderName}</strong> wants <strong>{req.itemName}</strong> ({req.priceGp} GP)
+                      </span>
+                      <div className="forge-row gap-1">
+                        {onApproveShopRequest && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => onApproveShopRequest(req.id)}
+                          >
+                            Approve
+                          </button>
+                        )}
+                        {onDismissShopRequest && (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => onDismissShopRequest(req.id)}
+                          >
+                            Dismiss
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="forge-stack dm-hub__stack-2">
-                {activeShop.items.map((item) => {
+                {visibleShopItems.map((item) => {
                   const finalPrice = adjustedPrice(item.priceGp, activeShop.priceModPct);
                   return (
                     <div key={item.id} className="forge-list-row">
@@ -393,6 +563,23 @@ export function LootTab({
                       </span>
                       <div className="forge-row gap-1">
                         <span className="badge tabular">Stock: {item.stock}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          className="forge-input tabular dm-hub__input-short"
+                          aria-label={`Restock target for ${item.name}`}
+                          title="Restock target for Restock All"
+                          value={item.restockTo ?? 3}
+                          onChange={(e) => {
+                            const next = Math.max(0, Number.parseInt(e.target.value, 10) || 0);
+                            onUpsertShop({
+                              ...activeShop,
+                              items: activeShop.items.map((x) =>
+                                x.id === item.id ? { ...x, restockTo: next } : x
+                              ),
+                            });
+                          }}
+                        />
                         <button
                           type="button"
                           className="btn btn-sm"
@@ -467,6 +654,18 @@ export function LootTab({
                   value={customItemName}
                   onChange={(e) => setCustomItemName(e.target.value)}
                 />
+                <select
+                  className="forge-input"
+                  aria-label="Custom shop item category"
+                  value={customItemCategory}
+                  onChange={(e) => setCustomItemCategory(e.target.value)}
+                >
+                  <option value="gear">gear</option>
+                  <option value="weapon">weapon</option>
+                  <option value="armor">armor</option>
+                  <option value="potion">potion</option>
+                  <option value="magic">magic</option>
+                </select>
                 <input
                   type="number"
                   min={1}
@@ -499,7 +698,7 @@ export function LootTab({
                         {
                           id: `cust-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
                           name,
-                          category: 'gear',
+                          category: customItemCategory,
                           rarity: 'common',
                           notes: 'Custom shop item',
                           priceGp,

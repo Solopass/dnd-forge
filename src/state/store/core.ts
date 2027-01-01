@@ -3,7 +3,7 @@ import { createTabSync, openTabSyncChannel, type TabSync } from '../../storage/t
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 let consoleLineSeq = 0;
-import { CampaignRecord, SharedHandoutPayload } from '../../types/campaign';
+import { CampaignRecord, SharedHandoutPayload, SharedShopPayload, ShopBuyRequest } from '../../types/campaign';
 import { RawCharacterState, ResolvedCharacterSheet } from '../../types/character';
 import { BattlemapScene, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { CompendiumEntity } from '../../types/compendium';
@@ -98,6 +98,10 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const [activePings, setActivePings] = useState<MapPingEvent[]>([]);
 
   const [activeSharedHandout, setActiveSharedHandout] = useState<SharedHandoutPayload | null>(null);
+
+  const [activeSharedShop, setActiveSharedShop] = useState<SharedShopPayload | null>(null);
+
+  const [pendingShopRequests, setPendingShopRequests] = useState<ShopBuyRequest[]>([]);
 
   const [activeBuffs, setActiveBuffs] = useState<ActiveBuffState>({
     bless: false,
@@ -1062,6 +1066,10 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setActivePings,
     activeSharedHandout,
     setActiveSharedHandout,
+    activeSharedShop,
+    setActiveSharedShop,
+    pendingShopRequests,
+    setPendingShopRequests,
     activeBuffs: shownBuffs,
     setActiveBuffs,
     setRage,

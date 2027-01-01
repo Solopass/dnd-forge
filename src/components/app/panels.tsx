@@ -544,6 +544,17 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
   };
 
   const sharedDmHubProps = {
+    binderJump: ui.binderJump,
+    onConsumeBinderJump: ui.clearBinderJump,
+    shopJump: ui.shopJump,
+    onConsumeShopJump: ui.clearShopJump,
+    onJumpToBinder: ui.jumpToBinderEntry,
+    onJumpToShop: ui.jumpToShop,
+    scenes: store.scenes,
+    onOpenScene: (sceneId: string) => {
+      void store.loadSceneToEncounter(sceneId);
+      ui.setDmSection('battlemap');
+    },
     tableToolsNode,
     campaignPacksApi: {
       campaignPacks: store.campaign.packs ?? [],
@@ -581,6 +592,12 @@ export function buildAppPanels(store: SheetStore, ui: AppUi) {
     activeSharedHandout: store.activeSharedHandout,
     onShareHandout: store.shareHandoutToPlayers,
     onHideHandout: store.hideSharedHandout,
+    activeSharedShopId: store.activeSharedShop?.shopId ?? null,
+    onShareShop: store.shareShopToPlayers,
+    onCloseSharedShop: store.hideSharedShop,
+    pendingShopRequests: store.pendingShopRequests,
+    onApproveShopRequest: store.approveShopBuyRequest,
+    onDismissShopRequest: store.dismissShopBuyRequest,
     onSetWorldMapImage: store.setWorldMapImage,
     onUpsertWorldMapPin: store.upsertWorldMapPin,
     onDeleteWorldMapPin: store.deleteWorldMapPin,

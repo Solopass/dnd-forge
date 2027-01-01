@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { DM_SCREEN_SECTIONS } from '../../engine/dm-tools';
 import { bastionFacilityLimit, estimateScrollScribing, estimateTravelHours, getTravelPace, type TravelPace } from '../../engine/downtime-rules';
+import { DmJargonGlossary, NewDmTip } from './NewDmTip';
 
 interface DmScreenTabProps {
   onRollExpression: (label: string, expr: string) => void;
+  onBuildStarterSession?: () => void;
 }
 
-export function DmScreenTab({ onRollExpression }: DmScreenTabProps) {
+export function DmScreenTab({ onRollExpression, onBuildStarterSession }: DmScreenTabProps) {
   const [dmScreenFilter, setDmScreenFilter] = useState('');
+  const [starterCreated, setStarterCreated] = useState(false);
   const [travelMiles, setTravelMiles] = useState('24');
   const [travelPace, setTravelPace] = useState<TravelPace>('normal');
   const [scrollLevel, setScrollLevel] = useState('1');
@@ -41,6 +44,60 @@ export function DmScreenTab({ onRollExpression }: DmScreenTabProps) {
         value={dmScreenFilter}
         onChange={(e) => setDmScreenFilter(e.target.value)}
       />
+      <NewDmTip tipKey="dmscreen" title="What do I do next?">
+        Skim the quick-start card below, or click <strong>Build My First Session</strong> to create a ready-to-run town, two NPCs, a quest hook, and a balanced opening fight.
+      </NewDmTip>
+      <details className="card forge-stack" data-testid="new-dm-quickstart">
+        <summary className="forge-section-label mb-0">
+          FIRST-TIME DM QUICK-START (NEW TO DMING?)
+        </summary>
+        <div className="forge-stack gap-2 text-sm">
+          <div>
+            <strong>1. Before the game (5 min):</strong> Pick 1 location, 2 NPCs, 1 simple goal (a hook), and 1 easy-to-medium fight. You do not need to prep every room.
+          </div>
+          <div>
+            <strong>2. Running a scene:</strong> Describe what the players see, then ask <em>&ldquo;What do you do?&rdquo;</em> Only ask for a dice roll when failure would be interesting or change the story.
+          </div>
+          <div>
+            <strong>3. Running a fight:</strong> Roll initiative, go down the turn order, and keep monsters simple (attack the closest hero, flee if badly hurt). Let players narrate big crits and final blows.
+          </div>
+          <div>
+            <strong>4. Wrapping up:</strong> Jot 2–3 bullet notes or click <strong>Download Recap</strong> in Replay so next session starts smoothly.
+          </div>
+          <div className="forge-row-between wrap gap-2">
+            <span className="forge-muted">
+              <strong>Quick DC rule of thumb:</strong> Easy <strong>10</strong> · Medium <strong>15</strong> · Hard <strong>20</strong> · Very Hard <strong>25</strong>
+            </span>
+            <div className="forge-row wrap gap-2">
+              {onBuildStarterSession && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    onBuildStarterSession();
+                    setStarterCreated(true);
+                  }}
+                >
+                  Build My First Session
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onRollExpression('DM Quick Check (d20)', '1d20')}
+              >
+                Roll Quick d20
+              </button>
+            </div>
+          </div>
+          {starterCreated && (
+            <div className="text-sm forge-muted" role="status">
+              Added 1 location, 2 NPCs, and 1 quest hook to your Binder, and staged the opening encounter.
+            </div>
+          )}
+        </div>
+      </details>
+      <DmJargonGlossary />
       <details className="card forge-stack">
         <summary className="forge-section-label mb-0">
           TRAVEL, SCROLL SCRIBING &amp; 2024 BASTION CALCULATOR

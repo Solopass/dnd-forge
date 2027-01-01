@@ -118,6 +118,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
   /** Heals tokens and the saved sheets behind them together: a sheet left behind writes its old number back on the next hit. */
   const healCombatants = useCallback(
     (targetIds: string[], amount: number) => {
+      if (!Number.isFinite(amount) || amount <= 0) return;
       const current = core.encounterRef.current ?? encounter;
       const allowedIds = targetIds.filter((id) => {
         const node = current.combatants.find((c) => c.id === id);
@@ -235,7 +236,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
             conditions: has
               ? prevChar.conditions.filter((x) => x !== condition)
               : [...prevChar.conditions, condition],
-            ...(!has && ['Incapacitated', 'Paralyzed', 'Stunned', 'Unconscious'].includes(condition) ? { items: endSpellEffects(prevChar.items, 'concentration') } : {}),
+            ...(!has && ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].includes(condition) ? { items: endSpellEffects(prevChar.items, 'concentration') } : {}),
           };
         });
       }

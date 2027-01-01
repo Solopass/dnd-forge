@@ -86,12 +86,16 @@ export function getCombatantsInAoe(
     if (tpl.kind === 'sphere') {
       const closestX = Math.max(nx, Math.min(originX, nx + span));
       const closestY = Math.max(ny, Math.min(originY, ny + span));
+      const horizCells = Math.hypot(closestX - originX, closestY - originY);
       const dzCells = Math.abs(node.elevationFeet ?? 0) / stepFeet;
-      const dist = Math.hypot(closestX - originX, closestY - originY, dzCells);
+      // Match 5e grid Chebyshev 3D metric used by measure3dDistanceFeet.
+      const dist = Math.max(horizCells, dzCells);
       return dist <= sizeCells + 0.05;
     }
 
     if (tpl.kind === 'cube') {
+      const elevCells = Math.abs(node.elevationFeet ?? 0) / stepFeet;
+      if (elevCells > sizeCells + 0.05) return false;
       return (
         nx + span > tpl.x &&
         nx < tpl.x + sizeCells &&
@@ -237,8 +241,8 @@ export function computeMoveCostFeet(
 }
 
 export function checkLineOfSightAndCover(
-  attacker: Pick<CombatantNode, 'x' | 'y' | 'size'>,
-  target: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  attacker: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
+  target: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
   encounter: CombatEncounterState
 ): { obscuredOrCover: boolean; reason?: string } {
   if (
@@ -250,11 +254,13 @@ export function checkLineOfSightAndCover(
     return { obscuredOrCover: false };
   }
   const fogSet = new Set(encounter.map?.fogCells ?? []);
-  const wallSet = new Set(
-    (encounter.map?.terrainCells ?? [])
-      .filter((c) => cellBlocksSight(c))
-      .map((c) => `${c.x},${c.y}`)
-  );
+  const wallHeights = new Map<string, number>();
+  for (const c of encounter.map?.terrainCells ?? []) {
+    if (cellBlocksSight(c)) {
+      const h = (c as { heightFeet?: number }).heightFeet ?? 10;
+      wallHeights.set(`${c.x},${c.y}`, h);
+    }
+  }
 
   const tSpan = sizeToGridCells(target.size);
   for (let dy = 0; dy < tSpan; dy++) {
@@ -265,6 +271,7 @@ export function checkLineOfSightAndCover(
     }
   }
 
+  const minElev = Math.min(attacker.elevationFeet ?? 0, target.elevationFeet ?? 0);
   const aSpan = sizeToGridCells(attacker.size);
   const x0 = attacker.x + Math.floor(aSpan / 2);
   const y0 = attacker.y + Math.floor(aSpan / 2);
@@ -275,7 +282,8 @@ export function checkLineOfSightAndCover(
   for (let i = 1; i < steps; i++) {
     const cx = Math.round(x0 + ((x1 - x0) * i) / steps);
     const cy = Math.round(y0 + ((y1 - y0) * i) / steps);
-    if (wallSet.has(`${cx},${cy}`)) {
+    const wallH = wallHeights.get(`${cx},${cy}`);
+    if (wallH !== undefined && minElev < wallH) {
       return { obscuredOrCover: true, reason: 'Cover / Wall' };
     }
   }
@@ -301,13 +309,13 @@ export interface RangeAndCoverInfo {
 }
 
 export function computeRangeAndCover(
-  attacker: Pick<CombatantNode, 'x' | 'y' | 'size'>,
-  target: Pick<CombatantNode, 'x' | 'y' | 'size'>,
+  attacker: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
+  target: Pick<CombatantNode, 'x' | 'y' | 'size' | 'elevationFeet'>,
   encounter: CombatEncounterState,
   activity?: { name?: string; description?: string; range?: string; attackRange?: string }
 ): RangeAndCoverInfo {
   const gridFeet = encounter.map?.gridFeet ?? 5;
-  const distanceFeet = measureGridDistanceFeet(attacker, target, gridFeet);
+  const distanceFeet = measure3dDistanceFeet(attacker, target, gridFeet);
   let rangeStatus: RangeAndCoverInfo['rangeStatus'] = 'in_range';
   if (activity) {
     const spec = parseAttackRangeFeet(activity);
@@ -325,11 +333,14 @@ export function computeRangeAndCover(
     target.x !== undefined &&
     target.y !== undefined
   ) {
-    const wallSet = new Set(
-      (encounter.map?.terrainCells ?? [])
-        .filter((c) => cellBlocksSight(c))
-        .map((c) => `${c.x},${c.y}`)
-    );
+    const minElev = Math.min(attacker.elevationFeet ?? 0, target.elevationFeet ?? 0);
+    const wallHeights = new Map<string, number>();
+    for (const c of encounter.map?.terrainCells ?? []) {
+      if (cellBlocksSight(c)) {
+        const h = (c as { heightFeet?: number }).heightFeet ?? 10;
+        wallHeights.set(`${c.x},${c.y}`, h);
+      }
+    }
     const aSpan = sizeToGridCells(attacker.size);
     const tSpan = sizeToGridCells(target.size);
     const x0 = attacker.x + Math.floor(aSpan / 2);
@@ -342,7 +353,8 @@ export function computeRangeAndCover(
       const cx = Math.round(x0 + ((x1 - x0) * i) / steps);
       const cy = Math.round(y0 + ((y1 - y0) * i) / steps);
       const key = `${cx},${cy}`;
-      if (wallSet.has(key)) hitCells.add(key);
+      const wallH = wallHeights.get(key);
+      if (wallH !== undefined && minElev < wallH) hitCells.add(key);
     }
     wallHits = hitCells.size;
   }
@@ -568,7 +580,12 @@ export function isRangedAttack(activity: { name?: string; description?: string; 
 }
 
 /** The enemy within 5 feet that makes a ranged attack hard: one that can see the attacker and can act. */
-export function enemyBeside(attacker: CombatantNode, combatants: readonly CombatantNode[], gridFeet = 5): CombatantNode | undefined {
+export function enemyBeside(
+  attacker: CombatantNode,
+  combatants: readonly CombatantNode[],
+  gridFeet = 5,
+  encounter?: CombatEncounterState
+): CombatantNode | undefined {
   if (attacker.x === undefined || attacker.y === undefined) return undefined;
   const side = isMonsterSide(attacker, combatants);
   return combatants.find(
@@ -580,7 +597,8 @@ export function enemyBeside(attacker: CombatantNode, combatants: readonly Combat
       !c.hidden &&
       isMonsterSide(c, combatants) !== side &&
       !c.conditions.some((x) => /^(blinded|incapacitated|paralyzed|petrified|stunned|unconscious)$/i.test(x)) &&
-      measureGridDistanceFeet(attacker, c, gridFeet) <= 5
+      measureGridDistanceFeet(attacker, c, gridFeet) <= 5 &&
+      (!encounter || !checkLineOfSightAndCover(c, attacker, encounter).obscuredOrCover)
   );
 }
 
@@ -594,7 +612,7 @@ export function outOfRange(
   if (!attacker || attacker.x === undefined || attacker.y === undefined || target.x === undefined || target.y === undefined) return undefined;
   const spec = parseAttackRangeFeet(activity);
   const max = spec.longFeet ?? spec.normalFeet;
-  const dist = measureGridDistanceFeet(attacker, target, gridFeet);
+  const dist = measure3dDistanceFeet(attacker, target, gridFeet);
   return dist > max ? `Out of range (${dist} ft > ${max} ft)` : undefined;
 }
 

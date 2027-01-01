@@ -505,7 +505,8 @@ describe('what a player receives (redacted encounter) and token_light ownership'
     sessions.push(host.session, annOld.session, annNew.session);
     await connect(host, annOld);
     const annSeatId = host.peers.find((p) => p.name === 'Ann')?.seatId ?? '';
-    expect(annSeatId).toBe('pl-ann-old');
+    expect(annSeatId).toBeTruthy();
+    expect(annSeatId).not.toBe('pl-ann-old');
 
     annOld.session.disconnect();
     await flush(10);

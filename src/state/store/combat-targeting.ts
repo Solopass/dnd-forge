@@ -136,7 +136,7 @@ export function useCombatTargeting(
       const gridFeet = curEnc.map?.gridFeet ?? 5;
 
       // shooting with an enemy beside you; a feat that says otherwise (its own words) lifts it
-      const beside = attackerNode && !ignoresEnemyBeside(sheetItemsOf(attackerNode)) ? enemyBeside(attackerNode, curEnc.combatants, gridFeet) : undefined;
+      const beside = attackerNode && !ignoresEnemyBeside(sheetItemsOf(attackerNode)) ? enemyBeside(attackerNode, curEnc.combatants, gridFeet, curEnc) : undefined;
 
       const inRangeTargets: typeof targets = [];
       const targetDisadvantageReason = new Map<string, string>();
@@ -679,16 +679,18 @@ export function useCombatTargeting(
           .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
       );
 
+      let nextEnc = curEnc;
       if (hpUpdates.size > 0) {
-        persistEncounter((prev) => ({
-          ...prev,
-          combatants: prev.combatants.map((c) => {
+        nextEnc = {
+          ...curEnc,
+          combatants: curEnc.combatants.map((c) => {
             const hpUpd = hpUpdates.get(c.id);
             return hpUpd !== undefined
               ? { ...c, hp: { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } }
               : c;
           }),
-        }));
+        };
+        persistEncounter(() => nextEnc);
       }
 
       for (const o of outcomes) {
@@ -736,20 +738,21 @@ export function useCombatTargeting(
           if (!targetSheet) continue;
           const elemPrompts = matchCombatEventReactions(targetSheet, 'elemental_damage');
           if (elemPrompts.length > 0) {
-            promptedSaveReaction = true;
-            core.setPendingReactionPrompt({
-              combatantId: targetNode.id,
-              combatantName: targetNode.name,
-              event: 'elemental_damage',
-              prompts: elemPrompts,
-            });
+            if (!promptedSaveReaction) {
+              promptedSaveReaction = true;
+              core.setPendingReactionPrompt({
+                combatantId: targetNode.id,
+                combatantName: targetNode.name,
+                event: 'elemental_damage',
+                prompts: elemPrompts,
+              });
+            }
             notifyReactionSeatNotice(core.liveSessionRef.current, targetNode.id, 'elemental_damage', elemPrompts);
-            break;
           }
         }
       }
 
-      if (!promptedSaveReaction) {
+      {
         for (const o of outcomes) {
           if (o.nextHp <= 0) continue;
           const targetNode = targets.find((t) => t.id === o.targetId);
@@ -766,14 +769,16 @@ export function useCombatTargeting(
           });
           if (savePrompts.length > 0) {
             const event = failPrompts.length > 0 ? 'failed_check_or_save' : 'damage_taken';
-            core.setPendingReactionPrompt({
-              combatantId: targetNode.id,
-              combatantName: targetNode.name,
-              event,
-              prompts: savePrompts,
-            });
+            if (!promptedSaveReaction) {
+              promptedSaveReaction = true;
+              core.setPendingReactionPrompt({
+                combatantId: targetNode.id,
+                combatantName: targetNode.name,
+                event,
+                prompts: savePrompts,
+              });
+            }
             notifyReactionSeatNotice(core.liveSessionRef.current, targetNode.id, event, savePrompts);
-            break;
           }
         }
       }
@@ -786,7 +791,7 @@ export function useCombatTargeting(
       }
       if (failed.length > 0 && parseMaxHpReduction(activity.description)) {
         applyMaxHpDrain(
-          core.encounterRef.current ?? encounter,
+          nextEnc,
           activity,
           failed.filter((o) => o.appliedDamage > 0).map((o) => ({ targetId: o.targetId, appliedDamage: o.appliedDamage, damageParts: o.damageParts })),
           vis

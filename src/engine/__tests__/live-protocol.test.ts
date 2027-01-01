@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { CHUNK_SLICE, CHUNK_THRESHOLD, CHUNK_TTL_MS, ChunkReassembler, chunkSerialized, parseLiveTableMessage } from '../live-protocol';
+import type { CompendiumEntity } from '../../types/compendium';
+import { applyPartyStashOps, diffPartyStash } from '../party-stash';
 import { connect, FakeNetwork, flush, makeSeat } from './live-harness';
 
 const sessions: Array<{ disconnect(): void }> = [];
@@ -72,6 +74,28 @@ describe('parseLiveTableMessage', () => {
       encounter: { ...encounter, map: { cols: 10, rows: 10, gridFeet: 5, templates: [], ambientLight: 'pitch' } },
     });
     expect((odd as { encounter: { map: { ambientLight?: string } } }).encounter.map.ambientLight).toBeUndefined();
+
+    const colored = parseLiveTableMessage({
+      type: 'encounter_state',
+      ...base,
+      encounter: {
+        ...encounter,
+        map: {
+          cols: 10,
+          rows: 10,
+          gridFeet: 5,
+          templates: [],
+          lights: [
+            { id: 'torch', x: 2, y: 2, brightFeet: 20, dimFeet: 20, color: '#FFB347', flicker: true },
+            { id: 'bad-color', x: 3, y: 3, brightFeet: 10, dimFeet: 10, color: 'javascript:alert(1)', flicker: 'yes' },
+          ],
+        },
+      },
+    });
+    const coloredLights = (colored as unknown as { encounter: { map: { lights: Array<Record<string, unknown>> } } }).encounter.map.lights;
+    expect(coloredLights[0]).toMatchObject({ id: 'torch', color: '#ffb347', flicker: true });
+    expect(coloredLights[1]?.color).toBeUndefined();
+    expect(coloredLights[1]?.flicker).toBeUndefined();
   });
 
   it('keeps initiativeRolled only when it is a real boolean', () => {
@@ -153,6 +177,11 @@ describe('parseLiveTableMessage', () => {
       })
     ).toBeNull();
     expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: [1], amount: 3, sourceName: 's' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: ['c1'], amount: -5, sourceName: 's' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: ['c1'], amount: 1e308, sourceName: 's' })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_heal', ...base, targetIds: ['c1'], amount: 12, sourceName: 'Cure Wounds' })).not.toBeNull();
+    expect(parseLiveTableMessage({ type: 'target_auto', ...base, attackerName: 'Ann', targetIds: ['m1'], activity: { id: 'a', name: 'Boom', type: 'utility', damageFormula: '999d6' } })).toBeNull();
+    expect(parseLiveTableMessage({ type: 'party_stash_sync', ...base, partyLootGp: -10, partyStash: [] })).toBeNull();
   });
 
   it('validates chunk envelopes', () => {
@@ -294,5 +323,27 @@ describe('live shop messages', () => {
     expect(host.received.some((m) => m.type === 'shop_hide')).toBe(false);
     expect(host.received.some((m) => m.type === 'shop_buy_request')).toBe(true);
     expect(bob.received.some((m) => m.type === 'shop_buy_request')).toBe(false);
+  });
+});
+
+describe('party stash ops', () => {
+  const item = { id: 's1', name: 'Rope', category: 'gear', quantity: 2, activities: [], entries: [] };
+  it('diffs and applies so two edits made at the same moment both survive', () => {
+    const start = [{ ...item, id: 'a', name: 'Arrows', quantity: 5 }] as unknown as CompendiumEntity[];
+    const mine = diffPartyStash(start, [...start, item] as never[]);
+    const theirs = diffPartyStash(start, [{ ...start[0]!, quantity: 3 }] as never[]);
+    expect(mine).toEqual([{ id: 's1', name: 'Rope', category: 'gear', delta: 2, item }]);
+    expect(theirs).toEqual([{ id: 'a', name: 'Arrows', category: 'gear', delta: -2 }]);
+    const merged = applyPartyStashOps(applyPartyStashOps(start, theirs), mine);
+    expect(merged.map((e) => [e.name, e.quantity]).sort()).toEqual([['Arrows', 3], ['Rope', 2]]);
+    expect(applyPartyStashOps(start, [{ id: 'a', name: 'Arrows', category: 'gear', delta: -5 }])).toEqual([]);
+  });
+
+  it('validates ops in a party_stash_sync', () => {
+    const ok = { type: 'party_stash_sync', ...base, partyLootGp: 1, partyStash: [], ops: [{ id: 'a', name: 'A', category: 'gear', delta: 1 }] };
+    expect(parseLiveTableMessage(ok)).toMatchObject({ ops: [{ id: 'a', delta: 1 }] });
+    expect(parseLiveTableMessage({ ...ok, ops: [{ id: 'a', name: 'A', category: 'gear', delta: 1.5 }] })).toBeNull();
+    expect(parseLiveTableMessage({ ...ok, ops: 'x' })).toBeNull();
+    expect(parseLiveTableMessage({ ...ok, ops: undefined })).not.toBeNull();
   });
 });

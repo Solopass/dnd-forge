@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { redactEncounterForPlayers } from '../../engine/live-redact';
+import { applyPartyStashOps } from '../../engine/party-stash';
 import { ActiveEffect, CombatEncounterState, MapPingEvent } from '../../types/combat';
 import { computeVisibleCells, visionOptionsOf } from '../../engine/vtt-vision';
 import { dropConcentrationForCombatant, sortInitiativeOrder } from '../../engine/combat-machine';
@@ -89,6 +90,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
   const knownConditionsRef = useRef<string[] | undefined>(undefined);
   const remoteApplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const sharedCharOwnerRef = useRef<Map<string, string>>(new Map());
   useEffect(
     () => () => {
       if (remoteApplyTimerRef.current !== null) {
@@ -281,6 +283,9 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       handout: handout
         ? { id: handout.id, title: handout.title, summary: handout.summary, body: handout.body, ...(handout.imageDataUrl ? { imageDataUrl: handout.imageDataUrl } : {}) }
         : null,
+      shop: core.activeSharedShop
+        ? { shopId: core.activeSharedShop.shopId, name: core.activeSharedShop.name, priceModPct: core.activeSharedShop.priceModPct, items: core.activeSharedShop.items }
+        : null,
       yourClaim,
     };
   };
@@ -334,6 +339,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       applyCampaignPacks(msg.packs, msg.campaignId, msg.senderName);
       persistCampaign((prev) => ({ ...prev, partyLootGp: msg.partyLootGp, partyStash: msg.partyStash }));
       setActiveSharedHandout(msg.handout ? { ...msg.handout, senderName: msg.senderName } : null);
+      if (msg.shop !== undefined) setActiveSharedShop(msg.shop ? { ...msg.shop, senderName: msg.senderName } : null);
       appendLog(`[LIVE] Table state synced from ${msg.senderName}.`, 'info');
       return;
     }
@@ -418,12 +424,12 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
 
     if (msg.type === 'player_sync' && role === 'host') {
       persistEncounter((prev) => {
-        const exists = prev.combatants.some((c) => c.id === msg.characterId);
-        if (!exists) return prev;
+        const target = prev.combatants.find((c) => c.id === msg.characterId && c.kind === 'pc');
+        if (!target) return prev;
         return {
           ...prev,
           combatants: prev.combatants.map((c) =>
-            c.id === msg.characterId
+            c.id === msg.characterId && c.kind === 'pc'
               ? { ...c, hp: msg.hp, ac: msg.ac, conditions: mergePlayerConditions(c.conditions, msg.conditions, msg.knownConditions), shielded: msg.shielded }
               : c
           ),
@@ -433,6 +439,12 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'character_share') {
+      const owner = sharedCharOwnerRef.current.get(msg.character.id);
+      if (owner && owner !== msg.senderId) {
+        appendLog(`[LIVE] Ignored character share "${msg.character.name}" from ${msg.senderName}: owned by another seat.`, 'warn');
+        return;
+      }
+      sharedCharOwnerRef.current.set(msg.character.id, msg.senderId);
       core.sharedCharIdsRef.current.add(msg.character.id);
       void importSingleCharacter(msg.character, { replaceSameId: true });
       return;
@@ -490,6 +502,19 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'shop_buy_request' && role === 'host') {
+      if (!msg.senderId?.trim()) return;
+      const openShop = core.activeSharedShop;
+      if (openShop && openShop.shopId !== msg.shopId) {
+        appendLog(`[LIVE] Ignored buy request from ${msg.senderName}: shop is not currently shared.`, 'warn');
+        return;
+      }
+      const shop = (campaign.shops ?? []).find((s) => s.id === msg.shopId);
+      const item = shop?.items.find((it) => it.id === msg.itemId);
+      if (!shop || !item || item.stock <= 0) {
+        appendLog(`[LIVE] Ignored invalid or out-of-stock buy request for "${msg.itemName}" from ${msg.senderName}.`, 'warn');
+        return;
+      }
+      const hostPriceGp = Math.max(1, Math.round(item.priceGp * (1 + shop.priceModPct / 100)));
       const id = `shop-req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       setPendingShopRequests((prev) => [
         ...prev,
@@ -497,14 +522,14 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
           id,
           senderId: msg.senderId,
           senderName: msg.senderName,
-          shopId: msg.shopId,
-          itemId: msg.itemId,
-          itemName: msg.itemName,
-          priceGp: msg.priceGp,
+          shopId: shop.id,
+          itemId: item.id,
+          itemName: item.name,
+          priceGp: hostPriceGp,
         },
       ]);
-      pushToast(`${msg.senderName} requested to buy ${msg.itemName} (${msg.priceGp} GP).`, 'info');
-      appendLog(`${msg.senderName} requested to buy ${msg.itemName} (${msg.priceGp} GP) from the live shop.`, 'info');
+      pushToast(`${msg.senderName} requested to buy ${item.name} (${hostPriceGp} GP).`, 'info');
+      appendLog(`${msg.senderName} requested to buy ${item.name} (${hostPriceGp} GP) from the live shop.`, 'info');
       return;
     }
 
@@ -718,9 +743,11 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'target_attack' && role === 'host') {
-      core.targetAttackRef.current({ attackerName: msg.attackerName, targetIds: msg.targetIds, activityName: msg.activity.name });
+      const claimedId = liveSessionRef.current?.getSeat(msg.senderId)?.claimedTokenId;
+      const attackerName = (claimedId ? encounterRef.current.combatants.find((c) => c.id === claimedId)?.name : undefined) ?? msg.attackerName;
+      core.targetAttackRef.current({ attackerName, targetIds: msg.targetIds, activityName: msg.activity.name });
       targetAttackCombatants(
-        msg.attackerName,
+        attackerName,
         msg.targetIds,
         msg.activity,
         msg.customBonus,
@@ -738,12 +765,16 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'target_save' && role === 'host') {
-      targetSaveCombatants(msg.attackerName, msg.targetIds, msg.activity, msg.explicitDc);
+      const claimedId = liveSessionRef.current?.getSeat(msg.senderId)?.claimedTokenId;
+      const attackerName = (claimedId ? encounterRef.current.combatants.find((c) => c.id === claimedId)?.name : undefined) ?? msg.attackerName;
+      targetSaveCombatants(attackerName, msg.targetIds, msg.activity, msg.explicitDc);
       return;
     }
 
     if (msg.type === 'target_auto' && role === 'host') {
-      targetAutoCombatants(msg.attackerName, msg.targetIds, msg.activity);
+      const claimedId = liveSessionRef.current?.getSeat(msg.senderId)?.claimedTokenId;
+      const attackerName = (claimedId ? encounterRef.current.combatants.find((c) => c.id === claimedId)?.name : undefined) ?? msg.attackerName;
+      targetAutoCombatants(attackerName, msg.targetIds, msg.activity);
       return;
     }
 
@@ -782,22 +813,26 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     }
 
     if (msg.type === 'party_stash_sync') {
+      const ops = msg.ops;
       persistCampaign((prev) => ({
         ...prev,
         partyLootGp: msg.partyLootGp,
-        partyStash: msg.partyStash,
+        // apply the change to our own stash so an edit made at the same moment is kept; older senders send no ops
+        partyStash: ops ? applyPartyStashOps(prev.partyStash ?? [], ops) : msg.partyStash,
       }));
       appendLog(`[LIVE] ${msg.senderName} updated Party Shared Inventory.`, 'info');
       return;
     }
 
     if (msg.type === 'target_heal' && role === 'host') {
+      const claimedId = liveSessionRef.current?.getSeat(msg.senderId)?.claimedTokenId;
+      const healerName = (claimedId ? encounterRef.current.combatants.find((c) => c.id === claimedId)?.name : undefined) ?? msg.senderName;
       const healedNames = encounterRef.current.combatants
         .filter((c) => msg.targetIds.includes(c.id))
         .map((c) => c.name);
       healCombatants(msg.targetIds, msg.amount);
       if (healedNames.length > 0) {
-        appendLog(`[LIVE] ${msg.senderName} healed ${healedNames.join(', ')} (+${msg.amount} HP via ${msg.sourceName}).`, 'info');
+        appendLog(`[LIVE] ${healerName} healed ${healedNames.join(', ')} (+${msg.amount} HP via ${msg.sourceName}).`, 'info');
       }
       return;
     }

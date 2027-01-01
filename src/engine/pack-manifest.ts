@@ -393,7 +393,12 @@ export function parsePackManifest(raw: unknown): ManifestResult {
         const cleaned = listVal
           .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
           .map((v) => v.trim());
-        if (cleaned.length > 0) spellLists[clsKey.trim().toLowerCase()] = cleaned;
+        const normalizedKey = clsKey.trim().toLowerCase();
+        if (normalizedKey === '__proto__' || normalizedKey === 'constructor' || normalizedKey === 'prototype') {
+          errors.push(`"spellLists.${clsKey}" is not a valid class key.`);
+          continue;
+        }
+        if (cleaned.length > 0) spellLists[normalizedKey] = cleaned;
       }
     }
   }

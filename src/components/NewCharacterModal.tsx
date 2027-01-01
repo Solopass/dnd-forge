@@ -197,7 +197,7 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
         avatarUrl: avatarUrl.trim() || undefined,
         alignment: alignment.trim() || undefined,
         baseAbilities: activeAbilities,
-        extraEntityIds: [...extraEntityIds, ...choiceEntityIds],
+        extraEntityIds: Array.from(new Set([...extraEntityIds, ...choiceEntityIds])),
         expertiseSkills: expertiseSkills.length > 0 ? expertiseSkills : undefined,
         ...(Object.keys(bgPoints).length > 0 ? { backgroundAbilities: bgPoints } : {}),
         ...(featsInput.feats.length > 0 ? { feats: featsInput.feats } : {}),
@@ -510,7 +510,8 @@ export function NewCharacterModal({ isOpen, onClose, compendiumEntities = [], in
                       max={20}
                       value={activeAbilities[key]}
                       onChange={(e) => {
-                        const val = Math.max(3, Math.min(20, Number.parseInt(e.target.value, 10) || 10));
+                        const parsed = Number.parseInt(e.target.value, 10);
+                        const val = Number.isFinite(parsed) ? Math.max(3, Math.min(20, parsed)) : 10;
                         setRolledScores((prev) => ({ ...(abilityMode === 'rolled' ? prev : activeAbilities), [key]: val }));
                         setAbilityMode('rolled');
                       }}

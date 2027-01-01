@@ -124,6 +124,19 @@ class TabletopSoundboard {
     return this.ctx;
   }
 
+  private listeners = new Set<(loop: AmbientPresetId | null) => void>();
+
+  private notifyListeners(): void {
+    for (const listener of this.listeners) listener(this.activeLoopId);
+  }
+
+  subscribe(listener: (loop: AmbientPresetId | null) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
   getActiveLoop(): AmbientPresetId | null {
     return this.activeLoopId;
   }
@@ -141,6 +154,7 @@ class TabletopSoundboard {
   }
 
   stopAmbient(): void {
+    const hadLoop = this.activeLoopId !== null;
     for (const node of this.activeNodes) {
       try {
         if ('stop' in node && typeof (node as AudioScheduledSourceNode).stop === 'function') {
@@ -153,6 +167,7 @@ class TabletopSoundboard {
     }
     this.activeNodes = [];
     this.activeLoopId = null;
+    if (hadLoop) this.notifyListeners();
   }
 
   toggleAmbient(preset: AmbientPresetId): AmbientPresetId | null {
@@ -221,6 +236,7 @@ class TabletopSoundboard {
         this.activeNodes.push(drone, droneGain);
       }
       this.activeLoopId = preset;
+      this.notifyListeners();
       return preset;
     } catch {
       this.stopAmbient();

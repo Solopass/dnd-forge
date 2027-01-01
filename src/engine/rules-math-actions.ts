@@ -290,19 +290,75 @@ export function resolveCharacterActions(input: ResolveCharacterActionsInput): Re
 
   if (raw.wildShapeForm) {
     const beast = raw.wildShapeForm;
-    const wildActions: ResolvedActivity[] = beast.attacks.map((atk) => ({
-      ...atk,
-      parentItemId: 'wild-shape',
-      parentItemName: beast.name,
-      concentration: false,
-      ritual: false,
-      computedAttackBonus: atk.attackBonusFormula
-        ? evaluateSimpleMath(atk.attackBonusFormula.replace(/^\+/, ''))
-        : null,
-      computedSaveDc: atk.saveDcFormula ? evaluateSimpleMath(atk.saveDcFormula) : null,
-      computedDamage: atk.damageFormula ?? null,
-      resolvedDescription: atk.description,
-    }));
+    const wildActions: ResolvedActivity[] = beast.attacks.map((atk) => {
+      const baseWildAtk = atk.attackBonusFormula
+        ? evaluateSimpleMath(
+            resolveFormulaVariables(
+              atk.attackBonusFormula.replace(/^\+/, ''),
+              abilityModifiers,
+              profFinal,
+              atk.attackAbility,
+              0,
+              effectiveLevel,
+              {
+                saveDc: raw.overrides.spellSaveDc ?? undefined,
+                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
+              }
+            )
+          )
+        : null;
+      const baseWildDc = atk.saveDcFormula
+        ? evaluateSimpleMath(
+            resolveFormulaVariables(
+              atk.saveDcFormula,
+              abilityModifiers,
+              profFinal,
+              atk.attackAbility,
+              0,
+              effectiveLevel,
+              {
+                saveDc: raw.overrides.spellSaveDc ?? undefined,
+                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
+              }
+            )
+          )
+        : null;
+      const resolvedWildDamage = atk.damageFormula
+        ? resolveFormulaVariables(
+            atk.damageFormula,
+            abilityModifiers,
+            profFinal,
+            atk.attackAbility,
+            0,
+            effectiveLevel
+          )
+        : null;
+      const resolvedWildDescription = atk.description
+        ? resolveFormulaVariables(
+            atk.description,
+            abilityModifiers,
+            profFinal,
+            atk.attackAbility,
+            0,
+            effectiveLevel
+          )
+        : atk.description;
+      return {
+        ...atk,
+        parentItemId: 'wild-shape',
+        parentItemName: beast.name,
+        concentration: false,
+        ritual: false,
+        computedAttackBonus:
+          baseWildAtk !== null
+            ? baseWildAtk + attackAllBonus + exhaustion2024Penalty
+            : null,
+        computedSaveDc:
+          baseWildDc !== null ? baseWildDc + exhaustion2024Penalty : null,
+        computedDamage: resolvedWildDamage,
+        resolvedDescription: resolvedWildDescription,
+      };
+    });
     actionsByEconomy.action = [...wildActions, ...actionsByEconomy.action];
   }
 

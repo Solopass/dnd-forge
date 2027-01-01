@@ -10,6 +10,7 @@ import { EntityImage } from '../EntityImage';
 import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
 import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 import { handleInspectRowClick, inspectRowClass } from './inspect-row';
+import { weaponMasteryTip } from '../../engine/weapon-mastery';
 
 export type ActionFilter = 'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration';
 
@@ -316,7 +317,7 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
         {act.weaponMastery && (
           <span
             className="badge action-economy__badge"
-            title={`2024 Weapon Mastery: ${act.weaponMastery}`}
+            title={weaponMasteryTip(act.weaponMastery)}
           >
             Mastery: {act.weaponMastery}
           </span>

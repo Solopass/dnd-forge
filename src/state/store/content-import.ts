@@ -46,12 +46,13 @@ import {
   importBackupBundle,
   markOrphans,
   normalizeSearchQuery,
-  removePackFromDb,
   saveCharacter,
   saveDuplicateDecision,
   savePack,
   upsertCompendiumEntities,
 } from '../../storage/db';
+import { noteDataChanged } from '../../storage/change-tracker';
+import { createBlankCharacter } from '../../engine/rules-math';
 import { perLevelHpOf, withPerLevelHpChange } from '../../engine/hp-bonus';
 import type { RulesetChoice, StoreCore } from './core';
 import type { useCombatActions } from './combat';
@@ -202,11 +203,13 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     [appendLog]
   );
 
+  const committingImportRef = useRef(false);
   const confirmPendingImport = useCallback(async () => {
     const pending = pendingImport;
-    if (!pending) return;
+    if (!pending || committingImportRef.current) return;
     // nothing picked yet: the preview stays open until the player chooses 2014 or 2024
     if (pending.rulesetChoice && pending.rulesetChoice.selected === null) return;
+    committingImportRef.current = true;
     setPendingImport(null);
     try {
       await pending.commit();
@@ -214,6 +217,8 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       const msg = err instanceof Error ? err.message : String(err);
       appendLog(`Import of ${pending.label} failed: ${msg}`, 'warn');
       pushToast(`Import failed: ${msg}`, 'warn');
+    } finally {
+      committingImportRef.current = false;
     }
   }, [pendingImport, appendLog, pushToast]);
 
@@ -737,42 +742,85 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
               ? `${fetched.manifest.name} update to ${fetched.manifest.version} @ ${shortRef} (${diff.added.length} new, ${diff.changed.length} changed, ${removedIds.length} removed${extras})`
               : `${fetched.manifest.name} ${fetched.manifest.version} (${repoName} @ ${shortRef}${extras})`;
 
+        const targetCampaignId = persistAsCampaignRepo ? campaign.id : null;
         await stageImport(
           label,
           fetched.entities,
           fetched.characters.length,
           async () => {
             const keep = new Set(fetched.entities.map((e) => e.id));
-            const stale = previous.filter((e) => !keep.has(e.id) && !keptIds.has(e.id)).map((e) => e.id);
-            const toDelete = [...stale, ...adoptedOldIds];
-            // Upsert incoming entities first so a failed write never leaves the old pack deleted.
-            if (fetched.entities.length > 0) {
-              await upsertCompendiumEntities(fetched.entities);
-              await markOrphans(new Set([...keep, ...keptIds]), false);
-            }
-            if (adoption.size > 0) {
-              const moved = await adoptEntityIds(adoption);
-              appendLog(`Adopted ${adoption.size} existing entries into ${fetched.manifest.name} (${moved.fixes} fix(es), ${moved.decisions} duplicate decision(s), ${moved.characterItems} sheet item(s) re-pointed).`, 'info');
-            }
-            if (toDelete.length > 0) {
-              await db.compendium.bulkDelete(toDelete);
-              if (stale.length > 0) await markOrphans(new Set(stale), true);
-            }
-            const record: InstalledPack = {
-              ...toInstalledPack(fetched, cfg),
-              ...(existing ? { installedAt: existing.installedAt } : {}),
-              // a personal pack the table later pins stays personal; one the table installed stays managed
-              ...((existing ? existing.managedByCampaign : mode.managed) ? { managedByCampaign: true } : {}),
-            };
+            let latestExisting: InstalledPack | undefined;
+            let latestPrevious: CompendiumEntity[] = [];
+            let latestKeptUnreadable: CompendiumEntity[] = [];
+            let latestKeptIds = new Set<string>();
+            let latestAdoption = new Map<string, string>();
+            let latestAdoptedOldIds = new Set<string>();
+            let stale: string[] = [];
+            let toDelete: string[] = [];
+            let moved: Awaited<ReturnType<typeof adoptEntityIds>> | null = null;
+            let packCharacters: RawCharacterState[] = [];
+            let record!: InstalledPack;
+            await db.transaction(
+              'rw',
+              [db.compendium, db.packs, db.characters, db.contentFixes, db.dupDecisions],
+              async () => {
+                // Re-read current DB state inside the transaction so a background sync between preview and confirm cannot be overwritten.
+                const dbPacks = await db.packs.toArray();
+                const dbCompendium = await db.compendium.toArray();
+                latestExisting = dbPacks.find((p) => p.id === packId);
+                if (latestExisting && latestExisting.repo.toLowerCase() !== repoName.toLowerCase()) {
+                  throw new Error(`A pack with the id "${packId}" is already installed from ${latestExisting.repo}. Uninstall it first.`);
+                }
+                latestPrevious = dbCompendium.filter((e) => e.packId === packId);
+                if (latestPrevious.length > 0 && fetched.entities.length === 0 && fetched.unreadable.length === 0) {
+                  throw new Error(`Refusing to replace "${fetched.manifest.name}" (${latestPrevious.length} entries) with an empty fetch.`);
+                }
+                latestKeptUnreadable =
+                  unreadableFiles.size > 0
+                    ? latestPrevious.filter((e) => !keep.has(e.id) && (e.packFile === undefined || unreadableFiles.has(e.packFile)))
+                    : [];
+                latestKeptIds = new Set(latestKeptUnreadable.map((e) => e.id));
+                latestAdoption = planLegacyAdoption(dbCompendium, fetched.entities, [fetched.manifest.name, repoName]);
+                latestAdoptedOldIds = new Set(latestAdoption.keys());
+                stale = latestPrevious.filter((e) => !keep.has(e.id) && !latestKeptIds.has(e.id)).map((e) => e.id);
+                toDelete = [...stale, ...latestAdoptedOldIds];
+
+                // Upsert incoming entities first so a failed write never leaves the old pack deleted.
+                if (fetched.entities.length > 0) {
+                  await upsertCompendiumEntities(fetched.entities);
+                  await markOrphans(new Set([...keep, ...latestKeptIds]), false);
+                }
+                if (latestAdoption.size > 0) {
+                  moved = await adoptEntityIds(latestAdoption);
+                }
+                if (toDelete.length > 0) {
+                  await db.compendium.bulkDelete(toDelete);
+                  if (stale.length > 0) await markOrphans(new Set(stale), true);
+                }
+                record = {
+                  ...toInstalledPack(fetched, cfg),
+                  ...(latestExisting ? { installedAt: latestExisting.installedAt } : {}),
+                  // a personal pack the table later pins stays personal; one the table installed stays managed
+                  ...((latestExisting ? latestExisting.managedByCampaign : mode.managed) ? { managedByCampaign: true } : {}),
+                };
+                await savePack(record);
+                const nextPacks = [...dbPacks.filter((p) => p.id !== record.id), record];
+                // spell slots and class pools, now that the pack's own classes are known
+                // A character that is already saved is the player's copy now (hit points, levels, gear): an update or
+                // a reinstall never writes the pack's file over it. Only characters that are new here are added.
+                const savedIds = new Set((await db.characters.toCollection().primaryKeys()).map(String));
+                packCharacters = fetched.characters
+                  .filter((ch) => !savedIds.has(ch.id))
+                  .map((ch) => prepareImportedCharacter(ch, nextPacks));
+                for (const ch of packCharacters) await saveCharacter(ch);
+              }
+            );
             installed = record;
-            await savePack(record);
             packsLiveRef.current = [...packsLiveRef.current.filter((p) => p.id !== record.id), record];
-            // spell slots and class pools, now that the pack's own classes are known
-            // A character that is already saved is the player's copy now (hit points, levels, gear): an update or
-            // a reinstall never writes the pack's file over it. Only characters that are new here are added.
-            const savedIds = new Set((await db.characters.toCollection().primaryKeys()).map(String));
-            const packCharacters = fetched.characters.filter((ch) => !savedIds.has(ch.id)).map((ch) => prepareImportedCharacter(ch, packsLiveRef.current));
-            for (const ch of packCharacters) await saveCharacter(ch);
+            if (moved && latestAdoption.size > 0) {
+              const m: { fixes: number; decisions: number; characterItems: number } = moved;
+              appendLog(`Adopted ${latestAdoption.size} existing entries into ${fetched.manifest.name} (${m.fixes} fix(es), ${m.decisions} duplicate decision(s), ${m.characterItems} sheet item(s) re-pointed).`, 'info');
+            }
             const keptCharacters = fetched.characters.length - packCharacters.length;
             if (keptCharacters > 0) appendLog(`Kept ${keptCharacters} character(s) you already have from ${fetched.manifest.name}; the pack's copy was not written over them.`, 'info');
 
@@ -797,13 +845,14 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             setPacks((prev) => [...prev.filter((p) => p.id !== record.id), record]);
             setContentFixes(await db.contentFixes.toArray());
             setDupDecisions(await db.dupDecisions.toArray());
-            if (adoption.size > 0) {
+            if (latestAdoption.size > 0) {
               const allChars = await db.characters.toArray();
               setCharacterList(allChars);
               setRawChar((prev) => allChars.find((ch) => ch.id === prev.id) ?? prev);
             }
-            if (persistAsCampaignRepo) {
+            if (persistAsCampaignRepo && targetCampaignId) {
               persistCampaign((prev) => {
+                if (prev.id !== targetCampaignId) return prev;
                 const existingEntryIds = new Set(prev.entries.map((e) => e.id));
                 const newEntries = fetched.entries.filter((e) => !existingEntryIds.has(e.id));
                 return {
@@ -820,9 +869,9 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
               );
               pushToast(`Synced ${repoName} (${fetched.entities.length} items, ${fetched.characters.length} PCs)`, 'info');
             } else {
-              const verb = existing ? 'Updated' : 'Installed';
+              const verb = latestExisting ? 'Updated' : 'Installed';
               appendLog(
-                `${verb} pack "${record.name}" ${record.version} from ${repoName}: ${fetched.entities.length} entities${stale.length > 0 ? `, ${stale.length} removed` : ''}${keptUnreadable.length > 0 ? `, ${keptUnreadable.length} unreadable — kept` : ''} (${summarizeReport(fetched.report)}).`,
+                `${verb} pack "${record.name}" ${record.version} from ${repoName}: ${fetched.entities.length} entities${stale.length > 0 ? `, ${stale.length} removed` : ''}${latestKeptUnreadable.length > 0 ? `, ${latestKeptUnreadable.length} unreadable — kept` : ''} (${summarizeReport(fetched.report)}).`,
                 'info'
               );
               if (!mode.silent) pushToast(`${verb} pack ${record.name}`, 'info');
@@ -838,7 +887,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         return { ok: false, error: msg };
       }
     },
-    [packs, compendium, stageImport, appendLog, pushToast, persistCampaign, setCompendium, setCharacterList, setPacks, setContentFixes, setDupDecisions]
+    [packs, compendium, campaign.id, stageImport, appendLog, pushToast, persistCampaign, setCompendium, setCharacterList, setPacks, setContentFixes, setDupDecisions]
   );
 
   const installPack = useCallback(
@@ -885,34 +934,55 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       const pack = packs.find((p) => p.id === packId);
       if (!pack) return { ok: false, error: 'That pack is not installed.' };
       try {
-        const removed = await removePackFromDb(packId);
+        const removed: string[] = [];
+        const deletedIds = new Set<string>();
+        let remaining: RawCharacterState[] = [];
+        await db.transaction(
+          'rw',
+          [db.compendium, db.packs, db.contentFixes, db.dupDecisions, db.characters],
+          async () => {
+            const owned = await db.compendium.where('packId').equals(packId).primaryKeys();
+            removed.push(...owned.map(String));
+            if (owned.length > 0) await db.compendium.bulkDelete(owned);
+            await db.packs.delete(packId);
+            if (owned.length > 0) await markOrphans(new Set(removed), true);
+
+            if (opts?.removeFromSheets || opts?.removeCharacters) {
+              const removedIds = new Set(removed);
+              const allChars = await db.characters.toArray();
+              const isPackChar = (c: (typeof allChars)[number]) =>
+                (c as (typeof allChars)[number] & { packId?: string }).packId === packId;
+              for (const ch of allChars) {
+                if (opts?.removeCharacters && isPackChar(ch)) {
+                  await db.characters.delete(ch.id);
+                  deletedIds.add(ch.id);
+                  continue;
+                }
+                if (opts?.removeFromSheets) {
+                  const filtered = ch.items.filter(
+                    (it) => it.packId !== packId && !removedIds.has(it.id)
+                  );
+                  if (filtered.length !== ch.items.length) {
+                    await db.characters.put(withPerLevelHpChange(ch, filtered));
+                  }
+                }
+              }
+              remaining = await db.characters.toArray();
+              if (remaining.length === 0 && deletedIds.has(rawCharRef.current.id)) {
+                const blank = createBlankCharacter(`char-${Date.now().toString(36)}`, 'New Character');
+                await db.characters.put(blank);
+                remaining = [blank];
+              }
+            }
+          }
+        );
+        noteDataChanged();
+
         const removedIds = new Set(removed);
         setCompendium((prev) => prev.filter((e) => e.packId !== packId));
         setPacks((prev) => prev.filter((p) => p.id !== packId));
 
         if (opts?.removeFromSheets || opts?.removeCharacters) {
-          const allChars = await db.characters.toArray();
-          const packPrefix = `${packId}:`;
-          const isPackChar = (c: (typeof allChars)[number]) =>
-            c.id.startsWith(packPrefix) ||
-            (c as (typeof allChars)[number] & { packId?: string }).packId === packId;
-          const deletedIds = new Set<string>();
-          for (const ch of allChars) {
-            if (opts?.removeCharacters && isPackChar(ch)) {
-              await db.characters.delete(ch.id);
-              deletedIds.add(ch.id);
-              continue;
-            }
-            if (opts?.removeFromSheets) {
-              const filtered = ch.items.filter(
-                (it) => it.packId !== packId && !removedIds.has(it.id)
-              );
-              if (filtered.length !== ch.items.length) {
-                await db.characters.put(withPerLevelHpChange(ch, filtered));
-              }
-            }
-          }
-          const remaining = await db.characters.toArray();
           core.setCharacterList(remaining);
           const activeWasDeleted = deletedIds.has(rawCharRef.current.id);
           if (activeWasDeleted) {
@@ -938,7 +1008,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         return { ok: false, error: msg };
       }
     },
-    [packs, core, appendLog, pushToast, setCompendium, setPacks, setContentFixes, setDupDecisions]
+    [packs, core, rawCharRef, setRawChar, appendLog, pushToast, setCompendium, setPacks, setContentFixes, setDupDecisions]
   );
 
   /**

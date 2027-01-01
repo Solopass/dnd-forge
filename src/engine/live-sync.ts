@@ -102,6 +102,8 @@ export interface LiveSessionOptions {
   onEvent?: (event: LiveSessionEvent) => void;
   /** Host: the id of the combatant whose turn it is now (the app reads it from the encounter). Used to check `turn_done`. */
   activeCombatantId?: () => string | null;
+  /** Host: optional check that a claimed combatant ID exists and is a claimable PC. */
+  isClaimablePc?: (combatantId: string) => boolean;
 }
 
 interface InviteRecord {
@@ -154,6 +156,7 @@ export class LiveTableSession {
   readonly playerId: string;
   private client: LiveClientKind | undefined;
   private activeCombatantId: (() => string | null) | undefined;
+  private isClaimablePc: ((combatantId: string) => boolean) | undefined;
   private role: LiveTableRole = 'idle';
   private roomCode = '';
   private displayName = 'Adventurer';
@@ -161,6 +164,7 @@ export class LiveTableSession {
   private links = new Map<string, LinkEntry>();
   private seats = new Map<string, Seat>();
   private invites = new Map<string, InviteRecord>();
+  private charOwners = new Map<string, string>();
   /** People in the same-computer (BroadcastChannel) room. */
   private localPeers = new Map<string, LivePeerInfo>();
   private transport: LiveTransport;
@@ -183,6 +187,7 @@ export class LiveTableSession {
     this.playerId = options.playerId || this.senderId;
     this.client = options.client;
     this.activeCombatantId = options.activeCombatantId;
+    this.isClaimablePc = options.isClaimablePc;
     this.onMessageCb = onMessage;
     this.onPeersChangeCb = onPeersChange;
     this.onEventCb = options.onEvent ?? (() => {});
@@ -373,7 +378,41 @@ export class LiveTableSession {
         this.notifySeat(seat, 'action_refused', `The effect was ignored: it must come from your claimed token${claimed ? ` "${claimed}"` : ''}.`);
         return;
       }
+      if (msg.type === 'player_sync') {
+        if (!seat || claimed === null || claimed !== msg.characterId) {
+          this.notifySeat(seat, 'action_refused', 'Sync ignored: character ID does not match your claimed token.');
+          return;
+        }
+        seat.lastSeen = Date.now();
+        this.onMessageCb({ ...msg, senderId: seat.seatId });
+        return;
+      }
+      if (msg.type === 'character_share') {
+        if (!seat) return;
+        const owner = this.charOwners.get(msg.character.id);
+        if (owner && owner !== seat.seatId) {
+          this.notifySeat(seat, 'action_refused', 'Character share ignored: another seat owns this character ID.');
+          return;
+        }
+        this.charOwners.set(msg.character.id, seat.seatId);
+        seat.lastSeen = Date.now();
+        const stamped = { ...msg, senderId: seat.seatId };
+        this.relayFrom(linkId, stamped);
+        this.onMessageCb(stamped);
+        return;
+      }
+      if (msg.type === 'shop_buy_request') {
+        if (!seat) return;
+        seat.lastSeen = Date.now();
+        this.onMessageCb({ ...msg, senderId: seat.seatId });
+        return;
+      }
       if (msg.type === 'claim_token' && seat) {
+        if (this.isClaimablePc && !this.isClaimablePc(msg.combatantId)) {
+          this.emitEvent({ type: 'claim_refused', seatId: seat.seatId, name: seat.name, combatantId: msg.combatantId });
+          this.notifySeat(seat, 'claim_refused', `The claim was refused: "${msg.combatantId}" is not a claimable PC.`);
+          return;
+        }
         const holder = this.connectedHolderOf(msg.combatantId, seat.seatId);
         if (holder) {
           this.emitEvent({ type: 'claim_refused', seatId: seat.seatId, name: seat.name, combatantId: msg.combatantId });
@@ -414,6 +453,27 @@ export class LiveTableSession {
       }
     }
 
+    // BroadcastChannel host-side enforcement (no direct WebRTC link)
+    if (!linkId && this.role === 'host') {
+      if (HOST_ONLY_TYPES.has(msg.type)) return;
+      const peer = this.localPeers.get(msg.senderId);
+      const localClaim = peer?.claimedTokenId ?? null;
+      if (msg.type === 'player_sync' && (!localClaim || localClaim !== msg.characterId)) return;
+      if (msg.type === 'character_share') {
+        const owner = this.charOwners.get(msg.character.id);
+        if (owner && owner !== msg.senderId) return;
+        this.charOwners.set(msg.character.id, msg.senderId);
+      }
+      if (msg.type === 'claim_token') {
+        if (this.isClaimablePc && !this.isClaimablePc(msg.combatantId)) return;
+        const takenByOther = Array.from(this.localPeers.values()).some(
+          (other) => other.id !== msg.senderId && other.claimedTokenId === msg.combatantId
+        );
+        if (takenByOther) return;
+        if (peer) peer.claimedTokenId = msg.combatantId;
+      }
+    }
+
     if (linkId && msg.type === 'hello') {
       this.onLinkHello(linkId, msg);
     } else if (!linkId && msg.type === 'hello') {
@@ -428,19 +488,12 @@ export class LiveTableSession {
       }
     }
 
-    // a same-computer tab's claim is kept too, so the DM can address that player (a direct link keeps it on the seat)
-    if (!linkId && this.role === 'host' && msg.type === 'claim_token') {
-      const peer = this.localPeers.get(msg.senderId);
-      const takenByOther = Array.from(this.localPeers.values()).some(
-        (other) => other.id !== msg.senderId && other.claimedTokenId === msg.combatantId
-      );
-      if (peer && !takenByOther) peer.claimedTokenId = msg.combatantId;
-    }
     if (msg.type === 'conc_result' && this.role !== 'host') return;
     if ((msg.type === 'conc_check' || msg.type === 'conc_settled' || msg.type === 'death_hit') && !this.aiMessageIsForMe(msg.to, linkId !== undefined)) return;
 
-    // a whisper is only ever handed to the browser it is addressed to (BroadcastChannel rooms deliver everything to every tab)
-    if (msg.type === 'whisper' && !whisperIsForMe(msg.to, { isHost: this.role === 'host', ids: [this.playerId, this.senderId] })) return;
+    // a whisper is only ever handed to the browser it is addressed to (BroadcastChannel rooms deliver everything to every tab;
+    // over WebRTC the host already routed sendTo(seatId) to this peer's channel alone)
+    if (msg.type === 'whisper' && !(linkId !== undefined && this.role === 'player') && !whisperIsForMe(msg.to, { isHost: this.role === 'host', ids: [this.playerId, this.senderId] })) return;
 
     // AI seat control: only the addressed seat's app gets ai_control / ai_decision; a proposal only ever reaches the DM's app
     if (msg.type === 'ai_proposal' && this.role !== 'host') return;
@@ -450,8 +503,9 @@ export class LiveTableSession {
     if (msg.type === 'shop_buy_request' && this.role !== 'host') return;
     if ((msg.type === 'ai_control' || msg.type === 'ai_decision') && !this.aiMessageIsForMe(msg.type === 'ai_control' ? msg.seatId : msg.to, linkId !== undefined)) return;
 
-    // a dealt card is only ever handed to the player it is addressed to (BroadcastChannel rooms deliver everything to every tab)
-    if (msg.type === 'card_dealt' && (this.role === 'host' || !dealtCardIsForMe(msg.to, [this.playerId, this.senderId]))) return;
+    // a dealt card is only ever handed to the player it is addressed to (BroadcastChannel rooms deliver everything to every tab;
+    // over WebRTC the host already routed sendTo(seatId) to this peer's channel alone)
+    if (msg.type === 'card_dealt' && (this.role === 'host' || (!(linkId !== undefined && this.role === 'player') && !dealtCardIsForMe(msg.to, [this.playerId, this.senderId])))) return;
 
     // a roll that came over a seat's link is handed to the DM's app with the seat id (the host knows the seat; a roll's own senderId is
     // whatever the sender wrote), so the Auto-DM can tell whose death-save card it is. The copy relayed to the other players is untouched.
@@ -533,9 +587,9 @@ export class LiveTableSession {
     }
     const rejoined = Boolean(seat);
     if (!seat) {
-      // a second tab or device with the same player id gets its own seat while the first is still connected
-      let seatId = playerId;
-      for (let n = 2; this.seats.has(seatId); n++) seatId = `${playerId}~${n}`;
+      // Never reuse playerId directly as seatId (relays expose senderId).
+      let seatId = `seat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      for (let n = 2; this.seats.has(seatId); n++) seatId = `seat-${Date.now().toString(36)}-${n}`;
       seat = { seatId, playerId, name, claimedTokenId: null, lastSeen: Date.now(), linkId: null, client: 'browser', aiMode: 'approve' };
       this.seats.set(seatId, seat);
     }
@@ -683,7 +737,9 @@ export class LiveTableSession {
     }
     const silent = now - entry.lastHeard;
     const disconnectedFor = entry.disconnectedAt === null ? 0 : now - entry.disconnectedAt;
-    if (silent > LOST_AFTER_MS || disconnectedFor > DISCONNECT_GRACE_MS) {
+    // Give the player extra grace so the host can finish an ICE restart before the player tears down the link.
+    const extraGrace = this.role === 'player' ? RECOVERY_TIMEOUT_MS : 0;
+    if (silent > LOST_AFTER_MS + extraGrace || disconnectedFor > DISCONNECT_GRACE_MS + extraGrace) {
       this.tryRecover(entry, now);
       return;
     }

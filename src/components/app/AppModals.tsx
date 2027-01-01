@@ -643,7 +643,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
                 m.activities,
                 m.monsterMeta.cr,
                 m.monsterMeta,
-                m.entries.join(' '),
+                (m.entries ?? []).join(' '),
                 m.imageUrl
               );
             }
@@ -659,7 +659,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
                 m.activities,
                 m.monsterMeta.cr,
                 m.monsterMeta,
-                m.entries.join(' '),
+                (m.entries ?? []).join(' '),
                 m.imageUrl
               );
             }

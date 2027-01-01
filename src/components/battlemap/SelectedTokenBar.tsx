@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { pickImage } from '../../lib/image-upload';
+import { fileToTokenPortraitDataUrl } from '../../lib/image-upload';
 import { formatTokenTacticalBadges, type ManeuverKind } from '../../engine/combat-maneuvers';
 import {
   canBreatheUnderwater,
@@ -438,9 +438,13 @@ export function SelectedTokenBar({
             accept="image/*"
             className="is-hidden"
             onChange={(e) => {
-              pickImage(e.target.files?.[0], 'avatar', (url) =>
-                onSetTokenPortrait?.(selectedToken.id, url)
-              );
+              const file = e.target.files?.[0];
+              if (file) {
+                void fileToTokenPortraitDataUrl(file).then(
+                  (url) => onSetTokenPortrait?.(selectedToken.id, url),
+                  () => undefined
+                );
+              }
               e.target.value = '';
             }}
           />
@@ -498,9 +502,11 @@ export function SelectedTokenBar({
                 max={1000}
                 step={5}
                 value={selectedToken.elevationFeet ?? 0}
-                onChange={(e) =>
-                  onSetTokenElevation(selectedToken.id, Number.parseInt(e.target.value, 10) || 0)
-                }
+                onChange={(e) => {
+                  const parsed = Number.parseInt(e.target.value, 10);
+                  const clamped = Number.isFinite(parsed) ? Math.max(0, Math.min(1000, parsed)) : 0;
+                  onSetTokenElevation(selectedToken.id, clamped);
+                }}
               />
             </label>
           )}

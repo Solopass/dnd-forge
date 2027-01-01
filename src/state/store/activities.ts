@@ -313,8 +313,9 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         return;
       }
       // Ask "Cast anyway?" when a required material component is missing from inventory.
+      const curChar = core.rawCharRef.current ?? rawChar;
       if (!skipMaterialCheck && activity.spellMeta?.components) {
-        const preCheck = checkSpellComponent(activity.spellMeta.components, rawChar.items);
+        const preCheck = checkSpellComponent(activity.spellMeta.components, curChar.items);
         if (!preCheck.ok && (preCheck.consumed || preCheck.costly)) {
           const msg = `${activity.name}: ${preCheck.warning ?? 'Missing required material component.'} Nothing was spent.`;
           appendLog(msg, 'warn');
@@ -328,7 +329,7 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       // Ask "Cast anyway?" before spending any slot if this would break active concentration.
       if (!skipConcentrationCheck && readTurnAssistantEnabled() && activity.concentration) {
         const existingConc = enc.activeEffects.find(
-          (e) => e.sourceCombatantId === rawChar.id && e.isConcentration
+          (e) => e.sourceCombatantId === curChar.id && e.isConcentration
         );
         const warning = getConcentrationOverwriteWarning(
           existingConc?.name,
@@ -348,14 +349,14 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
       const baseSlotMatch = activity.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
       const parsedPoolLevel = baseSlotMatch?.[1] ? Number.parseInt(baseSlotMatch[1], 10) : 0;
       const baseSpellLevel = activity.spellLevel ?? parsedPoolLevel;
-      let effectiveSlotLevel = baseSpellLevel > 0 ? baseSpellLevel : activity.resourceCost?.amount ?? 4;
+      let effectiveSlotLevel = baseSpellLevel > 0 ? baseSpellLevel : activity.resourceCost?.amount ?? 0;
 
       if (asRitual && activity.ritual) {
         spentNote = ' (Ritual — 10 min, no slot spent)';
       } else if (
         activity.freeCastPoolId &&
         !(slotLevelOverride && slotLevelOverride > baseSpellLevel) &&
-        (rawChar.resources.find((r) => r.id === activity.freeCastPoolId)?.current ?? 0) >= 1
+        (curChar.resources.find((r) => r.id === activity.freeCastPoolId)?.current ?? 0) >= 1
       ) {
         // a granted spell's free cast (Magic Initiate): spent before any slot
         spentNote = ' (free cast, no slot spent)';
@@ -371,8 +372,8 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
             : activity.resourceCost.poolId;
 
         const resolution = resolveResourcePoolForCost(
-          rawChar.resources,
-          rawChar.classes,
+          curChar.resources,
+          curChar.classes,
           requestedPoolId,
           activity.resourceCost.amount
         );
@@ -394,13 +395,13 @@ export function useActivitiesActions(core: StoreCore, deps: ActivitiesDeps) {
         if (slotMatch && slotMatch[1]) {
           effectiveSlotLevel = Number.parseInt(slotMatch[1], 10);
         } else if (isPactMagicPoolId(resolution.poolId)) {
-          const pactLevel = rawChar.classes
+          const pactLevel = curChar.classes
             .filter((c) => c.casterProgression === 'pact')
             .reduce((sum, c) => sum + c.level, 0);
           effectiveSlotLevel = Math.min(5, Math.ceil(pactLevel / 2));
         }
 
-        const hasPool = rawChar.resources.some((r) => r.id === resolution.poolId);
+        const hasPool = curChar.resources.some((r) => r.id === resolution.poolId);
         if (hasPool) {
           persistCharacter((prev) => ({
             ...prev,

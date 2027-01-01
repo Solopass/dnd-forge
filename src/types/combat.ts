@@ -149,6 +149,10 @@ export interface MapLight {
   brightFeet: number;
   /** Extra dim light beyond the bright radius. */
   dimFeet: number;
+  /** Optional tint hex color (e.g. "#ffb347" torch amber, "#60a5fa" arcane blue). */
+  color?: string;
+  /** Optional subtle torch/brazier flicker effect. */
+  flicker?: boolean;
 }
 
 export interface TerrainCell {
@@ -202,6 +206,10 @@ export interface CombatLogEntry {
   timestamp: number;
   message: string;
   severity: 'info' | 'warning' | 'crit' | 'fumble';
+  /** Optional visibility marker: 'dm' and 'self' entries are omitted from player encounter snapshots. */
+  visibility?: 'public' | 'dm' | 'self';
+  /** Optional player-safe replacement text used instead of `message` when redacting for players. */
+  publicText?: string;
 }
 
 export interface MapSketchStroke {

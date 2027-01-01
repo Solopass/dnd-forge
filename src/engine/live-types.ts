@@ -440,6 +440,8 @@ export type LiveTableMessageBody =
       senderName: string;
       partyLootGp: number;
       partyStash: CompendiumEntity[];
+      /** What changed. Receivers that understand it apply these to their own stash instead of replacing it. */
+      ops?: import('./party-stash').PartyStashOp[];
     }
   | {
       type: 'target_heal';
@@ -470,6 +472,8 @@ export type LiveTableMessageBody =
       partyLootGp: number;
       partyStash: CompendiumEntity[];
       handout: { id: string; title: string; summary: string; body: string; imageDataUrl?: string } | null;
+      /** Currently shared live shop, if any (optional for backwards compatibility). */
+      shop?: { shopId: string; name: string; priceModPct: number; items: LiveShopItem[] } | null;
       /** The battlemap token this player's seat had claimed (null if none). */
       yourClaim: string | null;
     }

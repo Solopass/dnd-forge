@@ -966,14 +966,15 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
   let packClasses: PackClassDef[] | undefined;
   const parseJsonFile = (path: string): unknown => {
     try {
-      return JSON.parse((files[path] ?? '').replace(/^﻿/, '')) as unknown;
+      const rawText = Object.hasOwn(files, path) ? (files[path] ?? '') : '';
+      return JSON.parse(rawText.replace(/^﻿/, '')) as unknown;
     } catch (err) {
       problems.push(`${path} is not valid JSON (${err instanceof Error ? err.message.slice(0, 100) : 'unreadable'})`);
       return undefined;
     }
   };
 
-  if (files['pack.json'] !== undefined) {
+  if (Object.hasOwn(files, 'pack.json') && files['pack.json'] !== undefined) {
     kind = 'v1';
     const raw = parseJsonFile('pack.json');
     if (raw !== undefined) {
@@ -1040,7 +1041,7 @@ export async function analyzePackFiles(files: Readonly<Record<string, string>>, 
     inlineEntities,
     inlineCharacters,
     read: (path) => {
-      const text = files[path];
+      const text = Object.hasOwn(files, path) ? files[path] : undefined;
       return text === undefined ? Promise.reject(new Error('file not found in the pack')) : Promise.resolve(text);
     },
   });

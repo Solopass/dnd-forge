@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { itemInactiveNote } from '../engine/item-notes';
+import { weaponMasteryTip } from '../engine/weapon-mastery';
 import { ResolvedActivity, ResolvedCharacterSheet } from '../types/character';
 import { CompendiumEntity } from '../types/compendium';
 import type { FieldChange } from '../engine/content-fixes';
@@ -177,7 +178,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
             {item.concentration && <span className="conc-badge">CONC</span>}
             {item.ritual && <span className="ritual-badge">RITUAL</span>}
             {item.weaponMastery && (
-              <span className="badge inspector-mastery-badge">
+              <span className="badge inspector-mastery-badge" title={weaponMasteryTip(item.weaponMastery)}>
                 Mastery: {item.weaponMastery}
               </span>
             )}

@@ -118,10 +118,14 @@ export function resolveRepoAssetUrl(rawUrl: string | undefined, config: External
 }
 
 function encodePathSegments(filePath: string): string {
-  return filePath
-    .split('/')
-    .map((seg) => encodeURIComponent(seg))
-    .join('/');
+  const segments = filePath.split('/');
+  if (segments.length === 0) throw new Error(`Invalid repository path: "${filePath}".`);
+  for (const seg of segments) {
+    if (!seg || seg === '.' || seg === '..') {
+      throw new Error(`Invalid repository path segment "${seg}" in "${filePath}".`);
+    }
+  }
+  return segments.map((seg) => encodeURIComponent(seg)).join('/');
 }
 
 async function fetchRepoText(
@@ -623,8 +627,9 @@ export async function tryFetchExistingManifest(
   try {
     const data = await fetchRepoJson(config, packPath, token);
     return data && typeof data === 'object' ? (data as CampaignPackManifest) : null;
-  } catch {
-    return null;
+  } catch (err) {
+    if (err instanceof RepoFileNotFoundError) return null;
+    throw err;
   }
 }
 

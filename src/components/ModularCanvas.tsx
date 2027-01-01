@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { weaponMasteryTip } from '../engine/weapon-mastery';
 import {
   ALL_COL_SPANS,
   gapPxFor,
@@ -201,7 +202,9 @@ export function ModularCanvas({
   };
 
   const gapPx = gapPxFor(layout.gap);
-  const widgetIdsKey = layout.widgets.map((w) => w.id).join('|');
+  const widgetIdsKey = layout.widgets
+    .map((w) => `${w.id}:${w.colSpan ?? ''}:${w.heightPreset ?? ''}:${w.heightPx ?? ''}:${w.size ?? ''}`)
+    .join('|');
   // pack: measure every block and give it as many small grid rows as it is tall. A ResizeObserver keeps it right when content changes.
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -246,7 +249,7 @@ export function ModularCanvas({
           <div className="modular-canvas__div-2">
             {act.name}{' '}
             {act.weaponMastery && (
-              <span className="badge modular-canvas__badge">
+              <span className="badge modular-canvas__badge" title={weaponMasteryTip(act.weaponMastery)}>
                 Mastery: {act.weaponMastery}
               </span>
             )}

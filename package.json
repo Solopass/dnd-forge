@@ -1,7 +1,7 @@
 {
   "name": "dnd-forge",
   "private": true,
-  "version": "2.62.0",
+  "version": "2.74.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,6 +14,11 @@
     "content:gaps": "bun run scripts/content-tool.ts gaps",
     "content:patch": "bun run scripts/content-tool.ts patch",
     "content:apply-fixes": "bun run scripts/content-tool.ts apply-fixes",
+    "layout:validate": "bun run scripts/layout-tool.ts validate",
+    "layout:encode": "bun run scripts/layout-tool.ts encode",
+    "layout:decode": "bun run scripts/layout-tool.ts decode",
+    "layout:list": "bun run scripts/layout-tool.ts list-builtins",
+    "layout:schema": "bun run scripts/layout-tool.ts schema",
     "version:bump": "bun run scripts/bump-version.ts",
     "srd:fix": "bun run scripts/srd-data-fix.ts",
     "srd:monster-abilities": "bun run scripts/srd-monster-abilities.ts",

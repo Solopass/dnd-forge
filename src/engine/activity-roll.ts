@@ -118,7 +118,7 @@ export function planActivityRoll(
   const parsedPoolLevel = baseSlotMatch?.[1] ? Number.parseInt(baseSlotMatch[1], 10) : 0;
   const baseSpellLevel = activity.spellLevel ?? parsedPoolLevel;
   const effectiveSlotLevel =
-    opts.slotLevel ?? (baseSpellLevel > 0 ? baseSpellLevel : activity.resourceCost?.amount ?? 4);
+    opts.slotLevel ?? (baseSpellLevel > 0 ? baseSpellLevel : activity.resourceCost?.amount ?? 0);
   const extraLevels = baseSpellLevel > 0 ? Math.max(0, effectiveSlotLevel - baseSpellLevel) : 0;
 
   const classes = opts.classes ?? [];

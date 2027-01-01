@@ -56,7 +56,11 @@ export function EncounterBuilderModal({
 
   useEffect(() => {
     const syncWaves = () => setWaveQueue(readWaveQueue());
-    if (isOpen) syncWaves();
+    const syncPresets = () => setPresets(readEncounterPresets());
+    if (isOpen) {
+      syncWaves();
+      syncPresets();
+    }
     const onStorage = (e: StorageEvent) => {
       if (e.key === null || e.key === ENCOUNTER_WAVES_KEY) syncWaves();
     };
@@ -271,7 +275,7 @@ export function EncounterBuilderModal({
       id: `custom-mob-${Date.now().toString(36)}`,
       name: clean,
       source: 'Custom Forge',
-      ruleset: '2014',
+      ruleset: rulesetFilter === 'all' ? '2014' : rulesetFilter,
       category: 'monster',
       monsterMeta: {
         ac: Math.max(5, mAc),
@@ -400,14 +404,17 @@ export function EncounterBuilderModal({
                       type="button"
                       className="pill"
                       onClick={() => {
-                        const loaded: Array<{ entity: CompendiumEntity; count: number }> = [];
+                        const byId = new Map<string, { entity: CompendiumEntity; count: number }>();
                         for (const item of pr.items) {
                           const found =
                             allMonsters.find((m) => m.id === item.entityId) ??
                             allMonsters.find((m) => m.name.toLowerCase() === item.name.toLowerCase());
-                          if (found) loaded.push({ entity: found, count: item.count });
+                          if (!found) continue;
+                          const prev = byId.get(found.id);
+                          if (prev) prev.count += item.count;
+                          else byId.set(found.id, { entity: found, count: item.count });
                         }
-                        setStaged(loaded);
+                        setStaged(Array.from(byId.values()));
                       }}
                     >
                       Load

@@ -163,6 +163,6 @@ export function getEditionRule<K extends EditionRuleKey>(
 
 /** Computes the exhaustion d20 penalty (checks, attacks, saves, initiative, spell DCs) for an edition. */
 export function exhaustionD20Penalty(exhaustion: number, ruleset: Ruleset | string | undefined): number {
-  if (exhaustion <= 0) return 0;
+  if (!Number.isFinite(exhaustion) || exhaustion <= 0) return 0;
   return getEditionRule('exhaustionD20PenaltyPerLevel', ruleset) * exhaustion;
 }

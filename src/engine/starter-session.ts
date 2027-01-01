@@ -21,10 +21,15 @@ export interface StarterSessionOptions {
  * - 1 balanced starter encounter scaled lightly to the party's average level
  */
 export function buildStarterSessionPack(options: StarterSessionOptions = {}): StarterSessionPack {
+  const normalizeLevel = (lv: number): number =>
+    Number.isFinite(lv) ? Math.max(1, Math.min(20, Math.round(lv))) : 1;
+  const safePartySize = Number.isFinite(options.partySize)
+    ? Math.max(1, Math.min(8, Math.round(options.partySize!)))
+    : 4;
   const levels =
     options.partyLevels && options.partyLevels.length > 0
-      ? options.partyLevels.map((lv) => Math.max(1, Math.min(20, Math.round(lv))))
-      : Array.from({ length: Math.max(1, Math.min(8, options.partySize ?? 4)) }, () => 1);
+      ? options.partyLevels.map(normalizeLevel)
+      : Array.from({ length: safePartySize }, () => 1);
   const avgLevel = levels.reduce((sum, lv) => sum + lv, 0) / levels.length;
   const tagSeed = (options.seed ?? Date.now().toString(36)).replace(/[^a-z0-9_-]/gi, '').slice(0, 12) || 's1';
 

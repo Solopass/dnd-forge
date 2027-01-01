@@ -169,3 +169,12 @@ describe('countFeatsToChoose', () => {
     expect(countFeatsToChoose([], undefined)).toBe(0);
   });
 });
+
+describe('sanitizeFeatChoices bounds', () => {
+  it('keeps real feat bonuses and drops absurd ones', () => {
+    const clean = sanitizeFeatChoices({ g: { applied: { abilities: { dex: 6, str: 7 }, hp: 200 } }, h: { applied: { hp: 201 } } });
+    expect(clean?.g?.applied?.abilities).toEqual({ dex: 6 });
+    expect(clean?.g?.applied?.hp).toBe(200);
+    expect(clean?.h?.applied?.hp).toBeUndefined();
+  });
+});

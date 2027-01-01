@@ -196,7 +196,7 @@ function parseClassString(rawClassLevel: string): ClassLevel[] {
       level,
       hitDie,
       casterProgression,
-      ...(subclass ? { subclass } : {}),
+      ...(subclass ? { subclassName: subclass } : {}),
       ...(spellcastingAbility ? { spellcastingAbility } : {}),
     });
   }

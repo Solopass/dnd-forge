@@ -215,7 +215,7 @@ export function LiveTableModal({
   useEffect(() => {
     if (!incomingCode) return;
     let cancelled = false;
-    setTabState('webrtc');
+    setTab('webrtc');
     if (incomingCode.kind === 'invite') {
       setIncomingInvite(incomingCode.code);
       setJoinNote('Invite link received. Click Join to create your reply.');

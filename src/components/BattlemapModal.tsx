@@ -183,7 +183,6 @@ interface BattlemapModalProps {
 }
 
 /** The zoom the user chose by hand this session: it wins over the automatic Fit when a map opens again. */
-let manualZoom: number | null = null;
 
 export function BattlemapModal({
   isOpen,
@@ -274,13 +273,14 @@ export function BattlemapModal({
 }: BattlemapModalProps) {
   const contextMenu = useContextMenu();
   const [mode, setMode] = useState<MapMode>('move');
-  const [zoom, setZoom] = useState(() => manualZoom ?? 1);
+  const manualZoomRef = useRef<number | null>(null);
+  const [zoom, setZoom] = useState(1);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const pinchRef = useRef<{ dist: number; startZoom: number } | null>(null);
   const changeZoom = (next: (z: number) => number) => {
     setZoom((z) => {
       const value = next(z);
-      manualZoom = value;
+      manualZoomRef.current = value;
       return value;
     });
   };
@@ -292,7 +292,7 @@ export function BattlemapModal({
     const areaH = Number.isFinite(maxH) ? maxH : window.innerHeight * 0.6;
     const next = fitZoom(el.clientWidth - 4, areaH - 6, cols, rows);
     setZoom(next);
-    manualZoom = byHand ? next : manualZoom;
+    if (byHand) manualZoomRef.current = next;
   };
   const [aoeSizeFeet, setAoeSizeFeet] = useState<number>(20);
   const focusActiveToken = () => {
@@ -359,13 +359,14 @@ export function BattlemapModal({
   };
   const lastUndo = undoStack[undoStack.length - 1];
   const lastRedo = redoStack[redoStack.length - 1];
-  const canUndo = Boolean(lastUndo && (!playerView || lastUndo.kind === 'sketches' || lastUndo.kind === 'templates'));
-  const canRedo = Boolean(lastRedo && (!playerView || lastRedo.kind === 'sketches' || lastRedo.kind === 'templates'));
+  const isDmUndo = dmTools && !playerView;
+  const canUndo = Boolean(lastUndo && (isDmUndo || lastUndo.kind === 'sketches' || lastUndo.kind === 'templates'));
+  const canRedo = Boolean(lastRedo && (isDmUndo || lastRedo.kind === 'sketches' || lastRedo.kind === 'templates'));
   const undoLabel = canUndo ? undoKindLabel(lastUndo) : undefined;
   const redoLabel = canRedo ? undoKindLabel(lastRedo) : undefined;
   const handleUndo = () => {
     if (!lastUndo) return;
-    if (playerView && lastUndo.kind !== 'sketches' && lastUndo.kind !== 'templates') return;
+    if (!isDmUndo && lastUndo.kind !== 'sketches' && lastUndo.kind !== 'templates') return;
     const current = snapshotFor(lastUndo.kind, lastUndo.label);
     applyUndoEntry(lastUndo);
     setUndoStack((prev) => prev.slice(0, -1));
@@ -373,7 +374,7 @@ export function BattlemapModal({
   };
   const handleRedo = () => {
     if (!lastRedo) return;
-    if (playerView && lastRedo.kind !== 'sketches' && lastRedo.kind !== 'templates') return;
+    if (!isDmUndo && lastRedo.kind !== 'sketches' && lastRedo.kind !== 'templates') return;
     const current = snapshotFor(lastRedo.kind, lastRedo.label);
     applyUndoEntry(lastRedo);
     setRedoStack((prev) => prev.slice(0, -1));
@@ -478,14 +479,14 @@ export function BattlemapModal({
 
   // the first time a map opens in a session it is sized to the visible area; a zoom chosen by hand wins afterwards
   useLayoutEffect(() => {
-    if (!isOpen || embedded || manualZoom !== null) return;
+    if (!isOpen || embedded || manualZoomRef.current !== null) return;
     if ((scrollRef.current?.clientWidth ?? 0) > 0) {
       fitToArea(false);
       return;
     }
     // a dialog is not on screen yet when this runs: measure again a moment later
     const timer = setTimeout(() => {
-      if (manualZoom === null) fitToArea(false);
+      if (manualZoomRef.current === null) fitToArea(false);
     }, 80);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1275,7 +1276,7 @@ export function BattlemapModal({
           const dx = t0.clientX - t1.clientX;
           const dy = t0.clientY - t1.clientY;
           const ratio = Math.hypot(dx, dy) / pinchRef.current.dist;
-          const next = Math.max(0.4, Math.min(2.4, Math.round(pinchRef.current.startZoom * ratio * 20) / 20));
+          const next = Math.max(MIN_ZOOM, Math.min(2, Math.round(pinchRef.current.startZoom * ratio * 20) / 20));
           changeZoom(() => next);
         }
       }}

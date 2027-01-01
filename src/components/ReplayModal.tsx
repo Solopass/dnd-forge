@@ -85,6 +85,7 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
   const recapTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const binderTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const shareTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const revokeTimersRef = useRef<number[]>([]);
   const tRef = useRef(0);
   const logEndRef = useRef<HTMLDivElement | null>(null);
   const loadSeqRef = useRef(0);
@@ -133,6 +134,8 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
       clearTimeout(recapTimerRef.current);
       clearTimeout(binderTimerRef.current);
       clearTimeout(shareTimerRef.current);
+      for (const id of revokeTimersRef.current) clearTimeout(id);
+      revokeTimersRef.current = [];
     },
     []
   );
@@ -203,14 +206,25 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
     return asPlayers && !recordedByPlayer ? encounterAsPlayersSaw(withImages) : withImages;
   }, [rawState, data, asPlayers, recordedByPlayer]);
 
+  const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  const isVisibleToPlayersAtEvent = (e: GameLogEvent): boolean => {
+    if (!eventVisibleTo(e, { isHost: false, ids: [] })) return false;
+    const evState = timeline ? stateAt(timeline, e.timestamp) : rawState;
+    const hiddenNames = (evState?.combatants ?? [])
+      .filter((c) => c.hidden)
+      .map((c) => c.name.trim())
+      .filter(Boolean);
+    if (hiddenNames.length === 0) return true;
+    const hay = `${e.text}\n${e.card?.label ?? ''}`;
+    return !hiddenNames.some((n) => new RegExp(`\\b${escapeRegex(n)}\\b`, 'i').test(hay));
+  };
+
   const lines: GameLogEvent[] = useMemo(() => {
     if (!timeline) return [];
     const upTo = eventsUpTo(timeline, t);
     if (!playerView) return upTo;
-    const hiddenNames = (rawState?.combatants ?? []).filter((c) => c.hidden).map((c) => c.name.trim().toLowerCase()).filter(Boolean);
-    return upTo.filter(
-      (e) => eventVisibleTo(e, { isHost: false, ids: [] }) && !hiddenNames.some((n) => e.text.toLowerCase().includes(n) || (e.card?.label ?? '').toLowerCase().includes(n))
-    );
+    return upTo.filter(isVisibleToPlayersAtEvent);
   }, [timeline, t, playerView, rawState]);
 
   useEffect(() => {
@@ -222,9 +236,12 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
     setT(value);
   };
 
-  const buildRecap = () => {
+  const buildRecap = (forPlayers = playerView) => {
     const title = selected?.kind === 'recorded' ? selected.session.title : 'Session Recap';
-    const entries: CombatLogEntry[] = (data?.events ?? []).map((e, idx) => ({
+    const sourceEvents = forPlayers
+      ? (data?.events ?? []).filter(isVisibleToPlayersAtEvent)
+      : (data?.events ?? []);
+    const entries: CombatLogEntry[] = sourceEvents.map((e, idx) => ({
       id: `replay-${e.seq ?? idx}`,
       round: timeline ? (stateAt(timeline, e.timestamp)?.round ?? 0) : 0,
       timestamp: e.timestamp,
@@ -335,7 +352,11 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
             a.href = url;
             a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'session-recap'}.md`;
             a.click();
-            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            const tId = window.setTimeout(() => {
+              URL.revokeObjectURL(url);
+              revokeTimersRef.current = revokeTimersRef.current.filter((id) => id !== tId);
+            }, 1000);
+            revokeTimersRef.current.push(tId);
           }}
         >
           Recap .md
@@ -346,7 +367,10 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
           disabled={!data || data.events.length === 0}
           onClick={() => {
             const title = selected?.kind === 'recorded' ? selected.session.title : 'Session Chronicle';
-            const entries: CombatLogEntry[] = (data?.events ?? []).map((e, idx) => ({
+            const sourceEvents = playerView
+              ? (data?.events ?? []).filter(isVisibleToPlayersAtEvent)
+              : (data?.events ?? []);
+            const entries: CombatLogEntry[] = sourceEvents.map((e, idx) => ({
               id: `replay-${e.seq ?? idx}`,
               round: timeline ? (stateAt(timeline, e.timestamp)?.round ?? 0) : 0,
               timestamp: e.timestamp,
@@ -395,12 +419,13 @@ export function ReplayModal({ isOpen, onClose, api }: ReplayModalProps) {
             data-testid="replay-share-gazette-btn"
             disabled={!data || data.events.length === 0}
             onClick={() => {
-              const { title, md } = buildRecap();
+              const { title, md } = buildRecap(true);
+              const visibleCount = (data?.events ?? []).filter(isVisibleToPlayersAtEvent).length;
               api.onShareHandout?.({
                 id: `gazette-${selected?.kind === 'recorded' ? selected.session.id : Date.now().toString(36)}`,
                 category: 'session',
                 title,
-                summary: `Tavern Gazette (${data?.events.length ?? 0} events)`,
+                summary: `Tavern Gazette (${visibleCount} events)`,
                 body: md,
                 tags: ['gazette', 'recap'],
                 status: 'active',

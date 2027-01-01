@@ -354,6 +354,7 @@ export function DmHubModal({
 
       {tab === 'dmscreen' && (
         <DmScreenTab
+          campaignId={campaign.id}
           onRollExpression={onRollExpression}
           onBuildStarterSession={() => {
             const pack = buildStarterSessionPack({ partyLevels, seed: 'session-1' });

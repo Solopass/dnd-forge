@@ -27,6 +27,18 @@ export function planDownscale(width: number, height: number, maxEdge: number): {
   return { width: Math.max(1, Math.round(width * k)), height: Math.max(1, Math.round(height * k)) };
 }
 
+/** Centered square crop rectangle inside an image of `width x height` pixels. */
+export function planSquareCrop(width: number, height: number): { sx: number; sy: number; size: number } {
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round(height));
+  const size = Math.min(w, h);
+  return {
+    sx: Math.floor((w - size) / 2),
+    sy: Math.floor((h - size) / 2),
+    size,
+  };
+}
+
 /** Bytes a data URL decodes to (base64 part only). */
 export function dataUrlBytes(dataUrl: string): number {
   const comma = dataUrl.indexOf(',');
@@ -58,8 +70,17 @@ export function encodeWithinBudget(canvas: EncodableCanvas, targetBytes = TARGET
   return best;
 }
 
+/** Hard cap for pass-through SVG/GIF files that cannot be canvas-recompressed. */
+export const MAX_PASS_THROUGH_BYTES = 2 * 1024 * 1024;
+
 /** True for formats that must not be re-encoded. */
 export const isPassThroughImage = (mime: string): boolean => mime === 'image/svg+xml' || mime === 'image/gif';
+
+function assertImageFile(file: File): void {
+  if (file.type && !file.type.startsWith('image/')) {
+    throw new Error('Selected file is not an image.');
+  }
+}
 
 function readAsDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -80,30 +101,63 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Picked file -> compressed data URL. If anything about the canvas path fails, the original file is
- * stored as it was (an upload never gets lost because compression failed).
+ * Picked file -> compressed, EXIF-stripped data URL. Rejects non-image files, oversized pass-through
+ * SVG/GIF files, and decode/canvas failures so callers can report an error cleanly.
  */
 export async function fileToImageDataUrl(file: File, kind: UploadKind): Promise<string> {
-  const original = await readAsDataUrl(file);
-  if (isPassThroughImage(file.type)) return original;
-  try {
-    const img = await loadImage(original);
-    const { width, height } = planDownscale(img.naturalWidth, img.naturalHeight, maxEdgeFor(kind));
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return original;
-    ctx.drawImage(img, 0, 0, width, height);
-    const out = encodeWithinBudget(canvas, targetBytesFor(kind));
-    // Keep the original when recompression did not help (small, already-optimised files).
-    return dataUrlBytes(out) < dataUrlBytes(original) ? out : original;
-  } catch {
+  assertImageFile(file);
+  if (isPassThroughImage(file.type)) {
+    if (file.size > MAX_PASS_THROUGH_BYTES) {
+      throw new Error(`Image exceeds ${Math.round(MAX_PASS_THROUGH_BYTES / (1024 * 1024))} MB limit.`);
+    }
+    const original = await readAsDataUrl(file);
+    if (dataUrlBytes(original) > MAX_PASS_THROUGH_BYTES) {
+      throw new Error(`Image exceeds ${Math.round(MAX_PASS_THROUGH_BYTES / (1024 * 1024))} MB limit.`);
+    }
     return original;
   }
+  const original = await readAsDataUrl(file);
+  const img = await loadImage(original);
+  const { width, height } = planDownscale(img.naturalWidth, img.naturalHeight, maxEdgeFor(kind));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+  ctx.drawImage(img, 0, 0, width, height);
+  return encodeWithinBudget(canvas, targetBytesFor(kind));
 }
 
-/** Calls `onDone` with the compressed data URL; `onFail` (optional) when the file cannot be read at all. */
+/**
+ * Picked file -> centered square, EXIF-stripped token portrait data URL compressed to `MAX_EDGE_SMALL`.
+ * Rejects non-image files, oversized pass-through SVG/GIF files, and decode/canvas failures.
+ */
+export async function fileToTokenPortraitDataUrl(file: File): Promise<string> {
+  assertImageFile(file);
+  if (isPassThroughImage(file.type)) {
+    if (file.size > MAX_PASS_THROUGH_BYTES) {
+      throw new Error(`Image exceeds ${Math.round(MAX_PASS_THROUGH_BYTES / (1024 * 1024))} MB limit.`);
+    }
+    const original = await readAsDataUrl(file);
+    if (dataUrlBytes(original) > MAX_PASS_THROUGH_BYTES) {
+      throw new Error(`Image exceeds ${Math.round(MAX_PASS_THROUGH_BYTES / (1024 * 1024))} MB limit.`);
+    }
+    return original;
+  }
+  const original = await readAsDataUrl(file);
+  const img = await loadImage(original);
+  const { sx, sy, size } = planSquareCrop(img.naturalWidth, img.naturalHeight);
+  const target = Math.min(size, MAX_EDGE_SMALL);
+  const canvas = document.createElement('canvas');
+  canvas.width = target;
+  canvas.height = target;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+  ctx.drawImage(img, sx, sy, size, size, 0, 0, target, target);
+  return encodeWithinBudget(canvas, TARGET_BYTES);
+}
+
+/** Calls `onDone` with the compressed data URL; `onFail` (optional) when the file is invalid or exceeds limits. */
 export function pickImage(file: File | undefined, kind: UploadKind, onDone: (dataUrl: string) => void, onFail?: () => void): void {
   if (!file) return;
   fileToImageDataUrl(file, kind).then(onDone, () => onFail?.());

@@ -392,10 +392,10 @@ export function parseCommandScript(raw: string): ParseCommandResult {
     }
     const checked = validateCommandObject(candidate, lineNo);
     if (!checked.ok) return checked;
-    commands.push(checked.command);
-    if (commands.length > COMMAND_LIMITS.maxSteps) {
+    if (commands.length >= COMMAND_LIMITS.maxSteps) {
       return { ok: false, error: `Script exceeds ${COMMAND_LIMITS.maxSteps} steps.`, line: lineNo };
     }
+    commands.push(checked.command);
   }
   if (commands.length === 0) return { ok: false, error: 'Script has no executable commands.' };
   return { ok: true, commands };
@@ -599,6 +599,10 @@ export async function runCommands(
       opts?.onStep?.(entry);
       if (stopOnError) return { ok: false, executed, failedAt: i, error: msg, log };
     }
+  }
+  const firstFail = log.find((e) => !e.ok);
+  if (firstFail) {
+    return { ok: false, executed, failedAt: firstFail.index, error: firstFail.message, log };
   }
   return { ok: true, executed, log };
 }

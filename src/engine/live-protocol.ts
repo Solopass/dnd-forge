@@ -781,7 +781,9 @@ export function parseLiveTableMessage(raw: unknown): Parsed {
       if (senderName === null || partyLootGp === null || partyLootGp < 0 || partyLootGp > 1e9 || !isStashShape(raw['partyStash'])) return null;
       const ops = raw['ops'] === undefined ? undefined : cleanStashOps(raw['ops']);
       if (ops === null) return null;
-      return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never, ...(ops ? { ops } : {}) };
+      const goldDelta = optNum(raw['goldDelta']);
+      if (goldDelta === null || (goldDelta !== undefined && Math.abs(goldDelta) > 1e9)) return null;
+      return { type, ...base, senderName, partyLootGp, partyStash: raw['partyStash'] as never, ...(ops ? { ops } : {}), ...(goldDelta !== undefined ? { goldDelta } : {}) };
     }
     case 'target_heal': {
       const targetIds = strList(raw['targetIds'], 100, ID_MAX);

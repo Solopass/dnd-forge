@@ -442,6 +442,8 @@ export type LiveTableMessageBody =
       partyStash: CompendiumEntity[];
       /** What changed. Receivers that understand it apply these to their own stash instead of replacing it. */
       ops?: import('./party-stash').PartyStashOp[];
+      /** Change in party gold. When present, receivers add it to their own total instead of taking partyLootGp. */
+      goldDelta?: number;
     }
   | {
       type: 'target_heal';

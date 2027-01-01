@@ -223,14 +223,28 @@ export function useCampaignActions(core: StoreCore) {
 
   const addPartyLoot = useCallback(
     (gp: number, items: string[]) => {
+      const latest = campaignRef.current;
+      campaignRef.current = { ...latest, partyLootGp: Number(((latest.partyLootGp ?? 0) + gp).toFixed(2)) };
       persistCampaign((prev) => ({
         ...prev,
         partyLootGp: Number((prev.partyLootGp + gp).toFixed(2)),
         partyLootItems: [...prev.partyLootItems, ...items],
       }));
+      if (gp !== 0 && Number.isFinite(gp) && liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
+        // sent as a change so a player's stash edit made at the same moment does not wipe it
+        liveSessionRef.current.broadcast({
+          type: 'party_stash_sync',
+          senderId: liveSessionRef.current.senderId,
+          senderName: rawChar.name,
+          partyLootGp: campaignRef.current.partyLootGp,
+          partyStash: latest.partyStash ?? [],
+          ops: [],
+          goldDelta: gp,
+        });
+      }
       appendLog(`Added ${gp} GP and ${items.length} item(s) to Party Stash.`, 'info');
     },
-    [persistCampaign, appendLog]
+    [persistCampaign, appendLog, liveSessionRef, rawChar.name]
   );
 
   const distributeGoldToParty = useCallback(
@@ -692,6 +706,7 @@ export function useCampaignActions(core: StoreCore) {
           partyLootGp: latest.partyLootGp ?? 0,
           partyStash: nextStash,
           ops: diffPartyStash(latest.partyStash ?? [], nextStash),
+          goldDelta: 0,
         });
       }
     },

@@ -8,6 +8,8 @@ import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PlayerDisplayApp } from './components/PlayerDisplayApp';
 import { applyUiSize, readUiSize } from './lib/ui-size';
+import { UpdateBanner } from './components/app/UpdateBanner';
+import { announceUpdate, watchForServiceWorkerUpdate } from './lib/sw-update';
 
 applyUiSize(readUiSize());
 
@@ -17,11 +19,15 @@ const isPlayerDisplay =
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>{isPlayerDisplay ? <PlayerDisplayApp /> : <App />}</ErrorBoundary>
+    {!isPlayerDisplay && <UpdateBanner />}
   </React.StrictMode>
 );
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    navigator.serviceWorker
+      .register('./sw.js', { scope: './' })
+      .then((reg) => watchForServiceWorkerUpdate(reg, () => Boolean(navigator.serviceWorker.controller), announceUpdate))
+      .catch(() => {});
   });
 }

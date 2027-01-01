@@ -20,6 +20,7 @@
     "layout:list": "bun run scripts/layout-tool.ts list-builtins",
     "layout:schema": "bun run scripts/layout-tool.ts schema",
     "version:bump": "bun run scripts/bump-version.ts",
+    "release:check": "bun run scripts/release-check.ts",
     "srd:fix": "bun run scripts/srd-data-fix.ts",
     "srd:monster-abilities": "bun run scripts/srd-monster-abilities.ts",
     "srd:class-tables": "bun run scripts/srd-class-tables.ts",

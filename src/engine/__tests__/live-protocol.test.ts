@@ -345,5 +345,8 @@ describe('party stash ops', () => {
     expect(parseLiveTableMessage({ ...ok, ops: [{ id: 'a', name: 'A', category: 'gear', delta: 1.5 }] })).toBeNull();
     expect(parseLiveTableMessage({ ...ok, ops: 'x' })).toBeNull();
     expect(parseLiveTableMessage({ ...ok, ops: undefined })).not.toBeNull();
+    expect(parseLiveTableMessage({ ...ok, goldDelta: -25.5 })).toMatchObject({ goldDelta: -25.5 });
+    expect(parseLiveTableMessage({ ...ok, goldDelta: 1e12 })).toBeNull();
+    expect(parseLiveTableMessage({ ...ok, goldDelta: 'x' })).toBeNull();
   });
 });

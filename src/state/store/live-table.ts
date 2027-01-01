@@ -816,7 +816,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       const ops = msg.ops;
       persistCampaign((prev) => ({
         ...prev,
-        partyLootGp: msg.partyLootGp,
+        partyLootGp: msg.goldDelta !== undefined ? Math.max(0, Number(((prev.partyLootGp ?? 0) + msg.goldDelta).toFixed(2))) : msg.partyLootGp,
         // apply the change to our own stash so an edit made at the same moment is kept; older senders send no ops
         partyStash: ops ? applyPartyStashOps(prev.partyStash ?? [], ops) : msg.partyStash,
       }));

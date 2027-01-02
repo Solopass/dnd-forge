@@ -556,6 +556,8 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onPushEncounter={store.pushEncounterToPeers}
           onRequestResync={store.requestResync}
           onResyncEveryone={store.resyncEveryone}
+          hostAuthoritativeStash={Boolean(store.campaign.hostAuthoritativeStash)}
+          onSetHostAuthoritativeStash={store.setHostAuthoritativeStash}
           onKickPlayer={store.kickPlayer}
           onSetAiMode={store.setAiSeatMode}
           onShareCharacterToPeers={store.shareActiveCharacterToPeers}

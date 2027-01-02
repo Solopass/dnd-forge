@@ -68,7 +68,7 @@ Things the automated tests cover but no one has clicked through yet. Tick them o
 - [ ] **Update from compendium:** approve a content fix on an item, then use the sheet item's "Update available" button.
 
 ## 6. Private pack
-- [ ] **Converter:** convert a few entries from one of your books with the converter GUI ("Write into pack folder") or `--pack D:\Workspace\dnd-forge-pack-books`.
+- [ ] **Converter:** convert a few entries from one of your books with the converter GUI ("Write into pack folder") or `--pack <your-pack-folder>`.
 - [ ] **Push and check:** push the pack (it's private), and the pack's GitHub check passes.
 - [ ] **Install:** install it in the app (Packs > install from GitHub, with a token that can read private repos), and the entries show up in the compendium.
 - [ ] **Campaign pack:** link it as a campaign pack, and a connected player receives it.

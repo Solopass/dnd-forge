@@ -5,6 +5,7 @@ import { displayItemName } from '../../engine/magic-variants';
 import { defaultIconForEntity } from '../../engine/icon-catalog';
 import { itemInactiveNote } from '../../engine/item-notes';
 import { parse5eToolsEntries } from '../../engine/tags';
+import { weaponMasteryTip } from '../../engine/weapon-mastery';
 import { EntityImage } from '../EntityImage';
 
 export interface ItemHoverCardProps {
@@ -51,7 +52,7 @@ function summarizeWeaponOrArmor(item: CompendiumEntity): string[] {
       facts.push(`Range ${item.weapon.range.normal}/${item.weapon.range.long} ft.`);
     }
     if (item.weaponMastery) {
-      facts.push(`Mastery: ${item.weaponMastery}`);
+      facts.push(weaponMasteryTip(item.weaponMastery));
     }
     if (item.weapon?.properties?.length) {
       facts.push(item.weapon.properties.join(', '));

@@ -43,7 +43,7 @@ bun run content:validate --pack <folder>    # check a pack (add --fix for safe r
 bun run content:report --pack <folder>      # quality report
 ```
 
-Standalone/bulk file and PDF conversion lives in the separate `dnd-forge-pdf-converter` repository.
+Standalone/bulk file and PDF conversion lives in a separate private converter tool.
 
 ## Content and licensing
 

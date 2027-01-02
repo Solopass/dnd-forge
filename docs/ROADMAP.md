@@ -1,6 +1,6 @@
 # D&D Forge — Product & Engineering Roadmap
 
-**Baseline:** `v2.61.0` (`dev` @ `1306e22`, `321` Vitest files / `2,458` tests passing, `typecheck` + `content:validate` + `vite build` green)  
+**Baseline:** `v2.84.0` (`dev` → `main` release; `335` Vitest files / `2,500+` tests passing, `public-audit` `high=0, warn=0`, `typecheck` + `content:validate` + `vite build` green)  
 **Last updated:** 2027-01-01
 
 ## Guiding Principles & Guardrails
@@ -11,8 +11,8 @@
 
 ---
 
-## Horizon 1: Close & Ship v2.62 (Immediate)
-Goal: Cut a clean release from `dev` (`1306e22`) and close the last two external-hardware audit items from `docs/UI_AUDIT.md` and `docs/PLAYTEST_FINDINGS.md`.
+## Horizon 1: Close Out External Checks (Immediate)
+Goal: The v2.62-v2.74 releases are cut and live; close the remaining external-hardware audit items from `docs/UI_AUDIT.md` and `docs/PLAYTEST_FINDINGS.md`.
 
 | Item | Touchpoints | Effort | Exit Criteria |
 |---|---|---|---|
@@ -129,10 +129,48 @@ Goal: Expand `dnd-forge` from a strong browser VTT/sheet tool into a resilient, 
 
 ---
 
+## Horizon 5: Sync Robustness, Release Hygiene & Polish (v2.8x)
+Goal: Finish the hardening started in v2.73-v2.74 and make releases cheaper to cut and safer to trust.
+
+| Item | Touchpoints | Effort | Exit Criteria |
+|---|---|---|---|
+| **5.1 Delta Sync for Gold & Other Shared State** | `party_stash_sync` (`partyLootGp`), `src/engine/party-stash.ts`, `live-protocol.ts` | M | Party gold is sent as `+/-` deltas like stash items, so two simultaneous edits both survive; unit tests mirror the stash-ops tests. |
+| **5.2 Host-Authoritative Stash Option** | `live-table.ts`, `campaign.ts` | M | Optional DM setting: players send stash *requests*, host applies and rebroadcasts (fixes ordering and lets the DM veto); off by default to keep current behavior. |
+| **5.3 Isolated Second-Store Test Harness** | `src/state/__tests__/storeHarness.ts`, `pack-e2e/live-table.test.ts` | S | A `secondStore()` with its own fake IndexedDB, so live-table tests no longer need `db.packs.clear()` workarounds and can assert real player state. |
+| **5.4 Two-Client Live Table E2E** | `tools/e2e/specs/` | M | A Playwright spec with two browser contexts: pack sync to the player, simultaneous stash edits, gazette shows only player-visible events. |
+| **5.5 "New Version Available" Update Prompt** | `public/sw.js`, `src/components/app/AppBanners.tsx` | S | Since the service worker no longer calls `clients.claim()`, show a non-blocking banner when a new worker is waiting, with a Reload button; tested with a fake registration. |
+| **5.6 Public-Audit Allowlist** | `public-audit` skill config, `README.md`, `docs/*` | S | Known-safe hits (item ids like `srd14-wpn-rapier`, repo-name mentions in docs) are allowlisted or reworded so the pre-merge audit passes clean instead of needing manual review. |
+| **5.7 Release Script** | `package.json`, `scripts/` | S | One command runs version bump, full tests, build and prints the `dev` -> `main` PR command, replacing the manual steps used for v2.73-v2.74. |
+| **5.8 Accessibility Pass** | Modals, Battlemap toolbar, Command Palette | M | Keyboard-only run-through of the DM Hub and Live Table; focus traps, labels and contrast issues logged in `docs/UI_AUDIT.md` and fixed. |
+| **5.9 Reaction & Mastery Table Aids** | `combat-targeting.ts`, `weapon-mastery.ts`, `SelectedTokenBar.tsx` | S | Seat notices for every reaction type, and a one-click "Apply mastery" prompt when a mastery weapon hits, using the existing 8 mastery tooltips. |
+
+---
+
+## Explicit Non-Goals
+- **No mandatory cloud accounts or paywalled sync** — Local IndexedDB + file/GitHub/WebRTC workflows remain first-class.
+- **No bloat to the core Player Sheet bundle** — Keep heavy DM tools, importers, and PDF/replay code lazy-loaded in separate Vite chunks.
+- **No breaking legacy saves** — Every Dexie schema or `CampaignRecord` addition stays additive with clean migration/fallback defaults (like `restockTo ?? 3`).
+- **No silent protocol breaks** — New live-table message fields are optional so older clients keep working (as with stash `ops`).
+
+---
+
 ## Current Status & Recommended Next Steps
-- **Shipped on `dev` (`75a01a3`):** Horizons `1.4`, `2.1` (except Binder ↔ Battlemap scene link), `2.2`, `2.3` (except `>Spawn: <monster>`), `2.4`, `3.1`, `3.2`, `3.3` (already present & tested), `3.4`, and the initial **New-DM Quick-Start** card in `DmScreenTab.tsx`. Note: `public/manifest.webmanifest`, `public/icon.svg`, and `public/sw.js` already exist and only need offline precache verification.
+- **Shipped and live (`v2.74.0`, `main` @ `c3f80b5`):**
+  - Horizons `1.4`, `2.1` to `2.4`, `3.1` to `3.4`, and the Horizon 4.1 New-DM pieces (Quick-Start card, Starter Session wizard, tips and glossary, `>Spawn:` quick actions, Binder scene links).
+  - v2.73 hardening: service worker cache and install fixes, atomic pack install/uninstall, replay and gazette visibility filtering, live-protocol bounds, 3D AoE and weapon-mastery fixes, campaign timeline fixes, image-upload validation.
+  - v2.74: party stash syncs as deltas (`party-stash.ts`), so simultaneous edits are kept.
+- **Shipped in `v2.84.0` (Horizon 5):**
+  - **5.1** Gold delta sync (`goldDelta` on `party_stash_sync`, plus `addPartyLoot` broadcast).
+  - **5.2** Host-authoritative party stash core/protocol (`hostAuthoritativeStash`, `party_stash_request`) **and** host-only toggle in `LiveTableModal` (off by default).
+  - **5.3** Shared `setupSecondStore()` helper in `storeHarness.ts` (note: hooks still share one `fake-indexeddb` instance; `clearSharedPacks` isolates pack state).
+  - **5.4** Two-context host-authoritative stash toggle check added to `tools/e2e/specs/live-table.spec.ts`.
+  - **5.5** `UpdateBanner` + `watchForServiceWorkerUpdate` in `main.tsx`.
+  - **5.6** Scrubbed 5 private-repo mentions from docs + added `.gitleaks.toml` allowlist (`public-audit` passes `high=0, warn=0`).
+  - **5.7** `bun run release:check` pre-release gate script (`scripts/release-check.ts`).
+  - **5.8** `DmHubModal` WAI-ARIA `tablist`/`tabpanel` linkage + roving arrow/Home/End keyboard navigation, and `role="region"` on `CommandPalette` list containers.
+  - **5.9** `ItemHoverCard.tsx` full `weaponMasteryTip` hover tooltip + `formatMasteryApplyPrompt` pure helper in `weapon-mastery.ts`.
 - **Remaining external-hardware checks:** local `bun run e2e` (`1.1`), real D&D Beyond PDF import (`1.2`), and two-device WebRTC smoke test (`1.3`).
 - **Next build targets:**
-  1. **Starter Session Wizard & New-DM Helper Tips** (Horizon 4.1: one-click starter pack + toggleable tips & jargon glossary).
-  2. **Command Palette `>Spawn: <monster>`** (Horizon 2.3 completion) & **Binder ↔ Battlemap scene link** (Horizon 2.1 completion).
-  3. **PWA precache verification** (Horizon 4.2) and follow-up PR `dev` → `main` for `v2.62.0`.
+  1. Wire `formatMasteryApplyPrompt` into the hit/action UI (`5.9` follow-up).
+  2. Full separate IndexedDB per store hook (`5.3` follow-up).
+  3. PWA precache verification (Horizon 4.2) and local `bun run e2e` (`1.1`).

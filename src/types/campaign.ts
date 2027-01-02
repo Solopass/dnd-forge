@@ -133,6 +133,8 @@ export interface CampaignRecord {
   partyLootGp: number;
   partyLootItems: string[];
   partyStash?: import('./compendium').CompendiumEntity[];
+  /** When true, players send stash requests to the host instead of mutating the shared stash directly. */
+  hostAuthoritativeStash?: boolean;
   entries: CampaignEntry[];
   worldMapImageDataUrl?: string;
   worldMapPins?: WorldMapPin[];

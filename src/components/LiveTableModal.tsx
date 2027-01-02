@@ -98,6 +98,8 @@ interface LiveTableModalProps {
   pcTokens?: Array<{ id: string; name: string }>;
   claimedTokenId?: string | null;
   onClaimToken?: (combatantId: string) => void;
+  hostAuthoritativeStash?: boolean;
+  onSetHostAuthoritativeStash?: (enabled: boolean) => void;
   onLog: (msg: string, tone?: 'info' | 'warn') => void;
 }
 
@@ -137,6 +139,8 @@ export function LiveTableModal({
   pcTokens = [],
   claimedTokenId,
   onClaimToken,
+  hostAuthoritativeStash = false,
+  onSetHostAuthoritativeStash,
   onLog,
 }: LiveTableModalProps) {
   const [tab, setTabState] = useState<LiveTab>(readStoredLiveTab);
@@ -397,6 +401,16 @@ export function LiveTableModal({
                 Disconnect
               </button>
             </div>
+          )}
+          {liveStatus.role === 'host' && onSetHostAuthoritativeStash && (
+            <label className="forge-row text-md">
+              <input
+                type="checkbox"
+                checked={hostAuthoritativeStash}
+                onChange={(e) => onSetHostAuthoritativeStash(e.target.checked)}
+              />
+              <span>Host-authoritative party stash (players send requests)</span>
+            </label>
           )}
         </div>
 

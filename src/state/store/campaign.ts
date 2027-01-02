@@ -223,14 +223,28 @@ export function useCampaignActions(core: StoreCore) {
 
   const addPartyLoot = useCallback(
     (gp: number, items: string[]) => {
+      const latest = campaignRef.current;
+      campaignRef.current = { ...latest, partyLootGp: Number(((latest.partyLootGp ?? 0) + gp).toFixed(2)) };
       persistCampaign((prev) => ({
         ...prev,
         partyLootGp: Number((prev.partyLootGp + gp).toFixed(2)),
         partyLootItems: [...prev.partyLootItems, ...items],
       }));
+      if (gp !== 0 && Number.isFinite(gp) && liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
+        // sent as a change so a player's stash edit made at the same moment does not wipe it
+        liveSessionRef.current.broadcast({
+          type: 'party_stash_sync',
+          senderId: liveSessionRef.current.senderId,
+          senderName: rawChar.name,
+          partyLootGp: campaignRef.current.partyLootGp,
+          partyStash: latest.partyStash ?? [],
+          ops: [],
+          goldDelta: gp,
+        });
+      }
       appendLog(`Added ${gp} GP and ${items.length} item(s) to Party Stash.`, 'info');
     },
-    [persistCampaign, appendLog]
+    [persistCampaign, appendLog, liveSessionRef, rawChar.name]
   );
 
   const distributeGoldToParty = useCallback(
@@ -675,23 +689,69 @@ export function useCampaignActions(core: StoreCore) {
     [characterList, rawChar.id, persistCampaign, appendLog]
   );
 
+  const setHostAuthoritativeStash = useCallback(
+    (enabled: boolean) => {
+      const latest = campaignRef.current;
+      const next = { ...latest, hostAuthoritativeStash: enabled };
+      campaignRef.current = next;
+      persistCampaign((prev) => ({ ...prev, hostAuthoritativeStash: enabled }));
+      const session = liveSessionRef.current;
+      if (session && session.getState().role === 'host') {
+        session.broadcast({
+          type: 'party_stash_sync',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          partyLootGp: next.partyLootGp ?? 0,
+          partyStash: next.partyStash ?? [],
+          ops: [],
+          goldDelta: 0,
+          hostAuthoritativeStash: enabled,
+        });
+      }
+      appendLog(
+        enabled
+          ? 'Host-authoritative party stash enabled: players send stash requests for you to apply.'
+          : 'Host-authoritative party stash disabled: players can edit the shared stash directly.',
+        'info'
+      );
+    },
+    [liveSessionRef, persistCampaign, rawChar.name, appendLog]
+  );
+
   const applyPartyStashMutation = useCallback(
     (buildNextStash: (prevStash: CompendiumEntity[]) => CompendiumEntity[]) => {
       const latest = campaignRef.current;
-      const nextStash = buildNextStash(latest.partyStash ?? []);
+      const prevStash = latest.partyStash ?? [];
+      const nextStash = buildNextStash(prevStash);
+      const ops = diffPartyStash(prevStash, nextStash);
+      const session = liveSessionRef.current;
+      const role = session?.getState().role ?? 'idle';
+      if (session && role === 'player' && latest.hostAuthoritativeStash) {
+        session.broadcast({
+          type: 'party_stash_request',
+          senderId: session.senderId,
+          senderName: rawChar.name,
+          partyLootGp: latest.partyLootGp ?? 0,
+          ops,
+          goldDelta: 0,
+        });
+        return;
+      }
       campaignRef.current = { ...latest, partyStash: nextStash };
       persistCampaign((prev) => ({
         ...prev,
         partyStash: buildNextStash(prev.partyStash ?? []),
       }));
-      if (liveSessionRef.current && liveSessionRef.current.getState().role !== 'idle') {
-        liveSessionRef.current.broadcast({
+      if (session && role !== 'idle') {
+        session.broadcast({
           type: 'party_stash_sync',
-          senderId: liveSessionRef.current.senderId,
+          senderId: session.senderId,
           senderName: rawChar.name,
           partyLootGp: latest.partyLootGp ?? 0,
           partyStash: nextStash,
-          ops: diffPartyStash(latest.partyStash ?? [], nextStash),
+          ops,
+          goldDelta: 0,
+          ...(latest.hostAuthoritativeStash !== undefined ? { hostAuthoritativeStash: latest.hostAuthoritativeStash } : {}),
         });
       }
     },
@@ -971,6 +1031,7 @@ export function useCampaignActions(core: StoreCore) {
     claimPartyStashItem,
     addPartyStashItem,
     updatePartyStashQuantity,
+    setHostAuthoritativeStash,
     upsertDowntimeProject,
     advanceDowntimeDays,
     deleteDowntimeProject,

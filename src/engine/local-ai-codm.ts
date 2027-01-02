@@ -263,3 +263,56 @@ export async function requestLocalCoDmDraft(params: {
     usedEntryTitles: prompt.usedEntryTitles,
   };
 }
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Wraps unlinked plain-text mentions of Campaign Binder entry titles with `@Title` or `@[Multi Word Title]`
+ * so they become clickable inline wiki links in the Binder. Existing `[[...]]`, `@[...]`, and `@Word` tokens
+ * are preserved untouched.
+ */
+export function autoLinkBinderEntities(
+  text: string,
+  entries: readonly Pick<CampaignEntry, 'title'>[]
+): { text: string; linkedTitles: string[] } {
+  if (!text || entries.length === 0) return { text, linkedTitles: [] };
+
+  const titles = [...new Set(entries.map((e) => e.title.trim()).filter((t) => t.length >= 3))].sort(
+    (a, b) => b.length - a.length
+  );
+  if (titles.length === 0) return { text, linkedTitles: [] };
+
+  const canonicalByLower = new Map<string, string>();
+  for (const title of titles) {
+    const key = title.toLowerCase();
+    if (!canonicalByLower.has(key)) canonicalByLower.set(key, title);
+  }
+
+  // Single-pass alternation: longest titles match first, so shorter titles never nest inside longer ones.
+  const titleAlternation = titles.map(escapeRegExp).join('|');
+  const titleRe = new RegExp(`(^|[^\\w@\\[])(${titleAlternation})(?![\\w\\]])`, 'gi');
+
+  // Split text into protected link/mention spans and plain-text spans.
+  const protectedRe = /(\[\[[^\[\]]+?\]\]|@\[[^\[\]]+?\]|@[A-Za-z][A-Za-z0-9_-]*)/g;
+  const linked = new Set<string>();
+  const parts = text.split(protectedRe);
+
+  const rewritten = parts.map((part, idx) => {
+    // Odd indices are captured protected tokens; leave them untouched.
+    if (idx % 2 === 1) return part;
+    return part.replace(titleRe, (full, lead: string, matched: string) => {
+      const canonical = canonicalByLower.get(matched.toLowerCase());
+      if (!canonical) return full;
+      const mention = /\s/.test(canonical) ? `@[${canonical}]` : `@${canonical}`;
+      linked.add(canonical);
+      return `${lead}${mention}`;
+    });
+  });
+
+  return {
+    text: rewritten.join(''),
+    linkedTitles: [...linked],
+  };
+}

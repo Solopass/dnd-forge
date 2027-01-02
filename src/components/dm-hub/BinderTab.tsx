@@ -5,6 +5,7 @@ import { buildCampaignTimeline } from '../../engine/campaign-timeline';
 import {
   type CoDmPromptKind,
   type LocalAiCoDmConfig,
+  autoLinkBinderEntities,
   readLocalAiCoDmConfig,
   requestLocalCoDmDraft,
 } from '../../engine/local-ai-codm';
@@ -116,7 +117,8 @@ export function BinderTab({
         signal: ctrl.signal,
       });
       if (coDmAbortRef.current !== ctrl) return;
-      setEntryBody((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${res.text}` : res.text));
+      const linked = autoLinkBinderEntities(res.text, campaign.entries);
+      setEntryBody((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${linked.text}` : linked.text));
     } catch (err) {
       if (coDmAbortRef.current !== ctrl) return;
       setCoDmError(err instanceof Error ? err.message : 'Local AI request failed.');

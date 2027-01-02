@@ -4,6 +4,7 @@ import {
   DEFAULT_LOCAL_AI_CODM_CONFIG,
   DEFAULT_LOCAL_AI_ENDPOINT,
   LOCAL_AI_CODM_STORAGE_KEY,
+  autoLinkBinderEntities,
   buildCoDmPrompt,
   readLocalAiCoDmConfig,
   requestLocalCoDmDraft,
@@ -137,5 +138,20 @@ describe('local-ai-codm', () => {
     expect(result.model).toBe('llama3.2');
     expect(result.usedEntryTitles).toEqual(['Stonehill Inn']);
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-links plain-text Binder titles without nesting or double-wrapping existing links', () => {
+    const res = autoLinkBinderEntities(
+      'Meet Elara at Sunken Keep Gate, not @Elara or @[Sunken Keep Gate] or [[Keep]].',
+      [
+        { title: 'Elara' },
+        { title: 'Sunken Keep Gate' },
+        { title: 'Keep' },
+      ]
+    );
+    expect(res.text).toBe(
+      'Meet @Elara at @[Sunken Keep Gate], not @Elara or @[Sunken Keep Gate] or [[Keep]].'
+    );
+    expect(res.linkedTitles).toEqual(['Elara', 'Sunken Keep Gate']);
   });
 });

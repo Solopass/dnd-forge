@@ -37,14 +37,15 @@ export function TokenCropperModal({
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
   const [ring, setRing] = useState<TokenRingStyle>(initialRing);
+  const [previewBg, setPreviewBg] = useState<'dark' | 'light'>('dark');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; startPanX: number; startPanY: number } | null>(null);
   const sessionRef = useRef(0);
-  const viewRef = useRef({ zoom, panX, panY, ring });
-  viewRef.current = { zoom, panX, panY, ring };
+  const viewRef = useRef({ zoom, panX, panY, ring, previewBg });
+  viewRef.current = { zoom, panX, panY, ring, previewBg };
 
   useEffect(() => {
     sessionRef.current += 1;
@@ -72,7 +73,7 @@ export function TokenCropperModal({
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;
       const v = viewRef.current;
-      drawPreview(ctx, img, v.zoom, v.panX, v.panY, v.ring);
+      drawPreview(ctx, img, v.zoom, v.panX, v.panY, v.ring, v.previewBg);
     };
     img.onerror = () => {
       if (!cancelled) setError('Could not load image for cropping.');
@@ -88,8 +89,8 @@ export function TokenCropperModal({
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!isOpen || !img || !ctx) return;
-    drawPreview(ctx, img, zoom, panX, panY, ring);
-  }, [isOpen, zoom, panX, panY, ring]);
+    drawPreview(ctx, img, zoom, panX, panY, ring, previewBg);
+  }, [isOpen, zoom, panX, panY, ring, previewBg]);
 
   const handleApply = async () => {
     if (!imageSrc || saving) return;
@@ -123,9 +124,11 @@ export function TokenCropperModal({
             ref={canvasRef}
             width={PREVIEW_SIZE}
             height={PREVIEW_SIZE}
+            tabIndex={0}
             className="subpanel"
-            aria-label="Circular token preview"
+            aria-label="Circular token preview (drag or use arrow keys to pan, scroll or +/- to zoom)"
             onPointerDown={(e) => {
+              e.currentTarget.focus();
               e.currentTarget.setPointerCapture(e.pointerId);
               dragRef.current = { x: e.clientX, y: e.clientY, startPanX: panX, startPanY: panY };
             }}
@@ -147,6 +150,33 @@ export function TokenCropperModal({
             }}
             onLostPointerCapture={() => {
               dragRef.current = null;
+            }}
+            onWheel={(e) => {
+              e.preventDefault();
+              const delta = e.deltaY < 0 ? 0.1 : -0.1;
+              setZoom((z) => Number(Math.max(1, Math.min(4, z + delta)).toFixed(1)));
+            }}
+            onKeyDown={(e) => {
+              const step = e.shiftKey ? 0.15 : 0.05;
+              if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                setPanX((p) => Number(Math.max(-1, Math.min(1, p - step)).toFixed(2)));
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                setPanX((p) => Number(Math.max(-1, Math.min(1, p + step)).toFixed(2)));
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setPanY((p) => Number(Math.max(-1, Math.min(1, p - step)).toFixed(2)));
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setPanY((p) => Number(Math.max(-1, Math.min(1, p + step)).toFixed(2)));
+              } else if (e.key === '+' || e.key === '=') {
+                e.preventDefault();
+                setZoom((z) => Number(Math.max(1, Math.min(4, z + 0.1)).toFixed(1)));
+              } else if (e.key === '-' || e.key === '_') {
+                e.preventDefault();
+                setZoom((z) => Number(Math.max(1, Math.min(4, z - 0.1)).toFixed(1)));
+              }
             }}
           />
         </div>
@@ -205,6 +235,25 @@ export function TokenCropperModal({
           ))}
         </div>
 
+        <div className="pill-row" role="group" aria-label="Preview grid background">
+          <button
+            type="button"
+            className={`pill ${previewBg === 'dark' ? 'active' : ''}`}
+            aria-pressed={previewBg === 'dark'}
+            onClick={() => setPreviewBg('dark')}
+          >
+            Dark Grid
+          </button>
+          <button
+            type="button"
+            className={`pill ${previewBg === 'light' ? 'active' : ''}`}
+            aria-pressed={previewBg === 'light'}
+            onClick={() => setPreviewBg('light')}
+          >
+            Light Grid
+          </button>
+        </div>
+
         {error && <div className="builder-error" role="alert">{error}</div>}
 
         <div className="forge-row-between">
@@ -239,7 +288,8 @@ function drawPreview(
   zoom: number,
   panX: number,
   panY: number,
-  ring: TokenRingStyle
+  ring: TokenRingStyle,
+  previewBg: 'dark' | 'light'
 ) {
   const { sx, sy, sSize } = planCircularTokenCrop(
     img.naturalWidth,
@@ -254,6 +304,16 @@ function drawPreview(
   const clipRadius = half - ringWidth / 2;
 
   ctx.clearRect(0, 0, PREVIEW_SIZE, PREVIEW_SIZE);
+  // Draw a subtle dark/light grid backdrop behind the circular token preview only (not baked into exported PNG).
+  const cell = 24;
+  const colorA = previewBg === 'dark' ? '#11161d' : '#d8dee4';
+  const colorB = previewBg === 'dark' ? '#1c232d' : '#edf1f5';
+  for (let y = 0; y < PREVIEW_SIZE; y += cell) {
+    for (let x = 0; x < PREVIEW_SIZE; x += cell) {
+      ctx.fillStyle = ((x / cell + y / cell) % 2 === 0) ? colorA : colorB;
+      ctx.fillRect(x, y, cell, cell);
+    }
+  }
   ctx.save();
   ctx.beginPath();
   ctx.arc(half, half, clipRadius, 0, Math.PI * 2);

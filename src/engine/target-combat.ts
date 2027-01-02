@@ -1,6 +1,7 @@
 import { Activity, HitSave } from '../types/compendium';
 import { CombatantNode } from '../types/combat';
 import { AbilityKey, RollMode, WeaponMastery } from '../types/core';
+import { formatMasteryApplyPrompt } from './weapon-mastery';
 import { affectsOf, saveModeFromAffects } from './creature-types';
 import { splitAutoHit } from './auto-hit';
 import { resolveConditionRollMode } from './conditions';
@@ -260,17 +261,6 @@ function applyDamageToHp(hp: CombatantNode['hp'], damage: number): { nextHp: num
   return { nextHp: Math.max(0, safeCurrent - rem), tempRemaining };
 }
 
-const MASTERY_HIT_NOTES: Record<WeaponMastery, string> = {
-  Cleave: 'Cleave: Free attack on adjacent enemy',
-  Graze: 'Graze',
-  Nick: 'Nick: Extra Light attack in Attack action',
-  Push: 'Push: Target pushed up to 10 ft',
-  Sap: 'Sap: Target has Disadvantage on next attack',
-  Slow: 'Slow: Target Speed reduced by 10 ft',
-  Topple: 'Topple: CON Save or Prone',
-  Vex: 'Vex: Advantage on your next attack vs target',
-};
-
 export function resolveTargetAttack(
   activity: Activity,
   target: CombatantNode,
@@ -329,7 +319,7 @@ export function resolveTargetAttack(
     modifierNote = adjusted.note;
     defenseNote = adjusted.note;
     if (weaponMastery && weaponMastery !== 'Graze') {
-      masteryNote = MASTERY_HIT_NOTES[weaponMastery];
+      masteryNote = formatMasteryApplyPrompt(weaponMastery, target.name);
     }
   } else if (!hit && weaponMastery === 'Graze') {
     rawDamage = Math.max(0, attackerAbilityMod);

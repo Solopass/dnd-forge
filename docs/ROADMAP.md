@@ -181,7 +181,7 @@ Goal: Finish the hardening started in v2.73-v2.74 and make releases cheaper to c
   - **Phase 3 (Battlemap & Visual Table — Horizon 4.4):** collision-free `computeSpawnFormation` (`cluster`, `line`, `ambush`, `flank` in `spawn-formations.ts`) and built-in circular token cropper (`TokenCropperModal.tsx` + `image-upload.ts`).
   - **Phase 4 (Opt-In Local AI Co-DM — Horizon 4.3):** `src/engine/local-ai-codm.ts` (off by default, localhost/private-LAN-only URL guardrail, Binder `@Entity`-grounded prompt builder, invalid-JSON guard, `AbortSignal`) wired into `ImprovTab.tsx` and `BinderTab.tsx`.
   - **Local E2E (`1.1`):** Fixed `[content] pack update` wait race in `tools/e2e/specs/content.spec.ts` (`173/174` on full run, then `14/14` on `content.spec.ts`).
+  - **5.3 shipped:** Per-hook isolated `DndForgeDatabase` injection across `src/storage/db.ts` and all 17 store slices (`useSheetStore(..., { db })`, `setupIsolatedStore()`), verified by `isolated-db-store.test.ts` (zero leaked singleton `db` calls).
 - **Remaining external-hardware checks:** real D&D Beyond PDF import (`1.2`), and two-device WebRTC smoke test (`1.3`).
 - **Next build targets:**
-  1. Playwright E2E spec for `v2.88` features (`spawn-formations`, `TokenCropperModal`, 2024 Turn Assistant actions, mocked Co-DM).
-  2. Optional full per-hook `db` injection across store modules (Horizon 5.3).
+  1. Complete real-world DDB PDF (`1.2`) and 2-device WebRTC (`1.3`) checks.

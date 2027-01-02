@@ -3,7 +3,14 @@
 import { afterAll, beforeAll, expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 import { check, closeSession, openApp, openSession, setRole, waitForStartup, type Session } from '../lib/app';
+import { mapSvg, openBattlemap } from '../lib/battlemap';
 import { closeDialogs } from '../lib/live';
+
+// Minimal valid 1x1 PNG (blue pixel) for synthetic portrait upload testing.
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkWPjfDwAEfQHzbZ7rFQAAAABJRU5ErkJggg==',
+  'base64'
+);
 
 let s: Session;
 let page: Page;
@@ -87,4 +94,35 @@ check('DM: Local AI Co-DM is off by default and drafts in Improv and Campaign Bi
   } finally {
     await page.unroute('http://127.0.0.1:11434/v1/chat/completions');
   }
+});
+
+check('DM: TokenCropperModal uploads portrait, switches grid backdrop, pans/zooms via keyboard, and applies crop', async () => {
+  await setRole(page, 'dm');
+  await openBattlemap(page);
+  const firstToken = mapSvg(page).locator('g:has(> title)').first();
+  await firstToken.waitFor({ state: 'visible', timeout: 10_000 });
+  await firstToken.click();
+
+  const fileInput = page.locator('label', { hasText: 'Upload Portrait' }).locator('input[type="file"]');
+  await fileInput.waitFor({ state: 'attached', timeout: 5_000 });
+  await fileInput.setInputFiles({ name: 'token.png', mimeType: 'image/png', buffer: TINY_PNG });
+
+  const cropBtn = page.getByRole('button', { name: 'Crop Ring', exact: true });
+  await cropBtn.waitFor({ state: 'visible', timeout: 5_000 });
+  await cropBtn.click();
+
+  const canvas = page.getByLabel(/Circular token preview/i);
+  await canvas.waitFor({ state: 'visible', timeout: 5_000 });
+  await canvas.focus();
+  await page.keyboard.press('+');
+  await page.keyboard.press('ArrowRight');
+  await page.getByText('Zoom (1.1×)').waitFor({ state: 'visible', timeout: 5_000 });
+
+  const lightBtn = page.getByRole('button', { name: 'Light Grid', exact: true });
+  await lightBtn.click();
+  expect(await lightBtn.getAttribute('aria-pressed')).toBe('true');
+
+  await page.getByRole('button', { name: 'Apply Token', exact: true }).click();
+  await canvas.waitFor({ state: 'hidden', timeout: 5_000 });
+  await closeDialogs(page);
 });

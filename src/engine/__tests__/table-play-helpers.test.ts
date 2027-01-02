@@ -58,6 +58,9 @@ describe('spell-components', () => {
 describe('reactions', () => {
   it('classifies known reaction triggers and filters sheet activities', () => {
     expect(classifyReactionTrigger('Shield').trigger).toBe('hit_by_attack');
+    expect(classifyReactionTrigger('Shield (2024)').trigger).toBe('hit_by_attack');
+    expect(classifyReactionTrigger('Interception', 'Raise your shield to reduce damage.').trigger).toBe('custom');
+    expect(classifyReactionTrigger('Shield of Faith').trigger).toBe('custom');
     expect(classifyReactionTrigger('Counterspell').trigger).toBe('creature_casts_spell');
     expect(classifyReactionTrigger('Custom Parry').trigger).toBe('custom');
 

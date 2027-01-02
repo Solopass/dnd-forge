@@ -298,7 +298,11 @@ export function ImprovTab({
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => abortRef.current?.abort()}
+                  onClick={() => {
+                    abortRef.current?.abort();
+                    abortRef.current = null;
+                    setCoDmLoading(false);
+                  }}
                 >
                   Cancel
                 </button>

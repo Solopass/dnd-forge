@@ -209,6 +209,10 @@ export function BinderTab({
       imageDataUrl: entryImage,
       sceneId: entryCat === 'location' && entrySceneId ? entrySceneId : undefined,
     });
+    coDmAbortRef.current?.abort();
+    coDmAbortRef.current = null;
+    setCoDmLoading(false);
+    setCoDmError(null);
     setEditingId(null);
     setEntryTitle('');
     setEntrySummary('');
@@ -676,7 +680,11 @@ export function BinderTab({
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => coDmAbortRef.current?.abort()}
+                  onClick={() => {
+                    coDmAbortRef.current?.abort();
+                    coDmAbortRef.current = null;
+                    setCoDmLoading(false);
+                  }}
                 >
                   Cancel Draft
                 </button>
@@ -706,6 +714,10 @@ export function BinderTab({
               type="button"
               className="btn"
               onClick={() => {
+                coDmAbortRef.current?.abort();
+                coDmAbortRef.current = null;
+                setCoDmLoading(false);
+                setCoDmError(null);
                 setEditingId(null);
                 setEntryTitle('');
                 setEntrySummary('');

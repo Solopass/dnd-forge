@@ -42,9 +42,14 @@ export function TokenCropperModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; startPanX: number; startPanY: number } | null>(null);
+  const sessionRef = useRef(0);
+  const viewRef = useRef({ zoom, panX, panY, ring });
+  viewRef.current = { zoom, panX, panY, ring };
 
   useEffect(() => {
+    sessionRef.current += 1;
     dragRef.current = null;
+    setSaving(false);
     if (!isOpen) return;
     setZoom(1);
     setPanX(0);
@@ -66,7 +71,8 @@ export function TokenCropperModal({
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (!canvas || !ctx) return;
-      drawPreview(ctx, img, zoom, panX, panY, ring);
+      const v = viewRef.current;
+      drawPreview(ctx, img, v.zoom, v.panX, v.panY, v.ring);
     };
     img.onerror = () => {
       if (!cancelled) setError('Could not load image for cropping.');
@@ -87,16 +93,21 @@ export function TokenCropperModal({
 
   const handleApply = async () => {
     if (!imageSrc || saving) return;
+    const activeSession = sessionRef.current;
     setSaving(true);
     setError(null);
     try {
       const dataUrl = await renderCircularTokenDataUrl(imageSrc, { zoom, panX, panY, ring });
+      if (sessionRef.current !== activeSession) return;
       onApply(dataUrl);
       onClose();
     } catch (e) {
+      if (sessionRef.current !== activeSession) return;
       setError(e instanceof Error ? e.message : 'Failed to crop token image.');
     } finally {
-      setSaving(false);
+      if (sessionRef.current === activeSession) {
+        setSaving(false);
+      }
     }
   };
 

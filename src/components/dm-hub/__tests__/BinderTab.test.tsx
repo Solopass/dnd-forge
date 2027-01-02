@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BinderTab } from '../BinderTab';
+import { LOCAL_AI_CODM_STORAGE_KEY } from '../../../engine/local-ai-codm';
 import type { CampaignRecord } from '../../../types/campaign';
 
 const sampleCampaign: CampaignRecord = {
@@ -339,5 +340,53 @@ describe('BinderTab keyboard @Entity autocomplete and inline links', () => {
 
     expect(screen.queryByRole('button', { name: 'Open Map Scene' })).toBeNull();
     expect(screen.getByText('Map scene missing')).toBeTruthy();
+  });
+
+  it('hides Local AI Co-DM draft button when disabled and appends draft when enabled', async () => {
+    localStorage.removeItem(LOCAL_AI_CODM_STORAGE_KEY);
+    const { unmount } = render(
+      <BinderTab
+        campaign={sampleCampaign}
+        onUpsertEntry={vi.fn()}
+        onDeleteEntry={vi.fn()}
+      />
+    );
+    expect(screen.queryByRole('button', { name: 'Draft Notes (Local AI)' })).toBeNull();
+    unmount();
+
+    localStorage.setItem(
+      LOCAL_AI_CODM_STORAGE_KEY,
+      JSON.stringify({ enabled: true, baseUrl: 'http://127.0.0.1:11434/v1', model: 'llama3.2' })
+    );
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          model: 'llama3.2',
+          choices: [{ message: { content: 'She guards the ledger behind a loose stone.' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    try {
+      render(
+        <BinderTab
+          campaign={sampleCampaign}
+          onUpsertEntry={vi.fn()}
+          onDeleteEntry={vi.fn()}
+        />
+      );
+      fireEvent.change(screen.getByLabelText('TITLE'), { target: { value: 'Sister Maren' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Draft Notes (Local AI)' }));
+
+      const textarea = screen.getByPlaceholderText(/Motivations, clues/i) as HTMLTextAreaElement;
+      await waitFor(() => {
+        expect(textarea.value).toContain('She guards the ledger behind a loose stone.');
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+      localStorage.removeItem(LOCAL_AI_CODM_STORAGE_KEY);
+    }
   });
 });

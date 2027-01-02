@@ -2,6 +2,12 @@ import { FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 
 import { pickImage } from '../../lib/image-upload';
 import { buildBacklinkIndex, normalizeWikiKey, parseWikiLinks, resolveWikiTarget } from '../../engine/wiki-links';
 import { buildCampaignTimeline } from '../../engine/campaign-timeline';
+import {
+  type CoDmPromptKind,
+  type LocalAiCoDmConfig,
+  readLocalAiCoDmConfig,
+  requestLocalCoDmDraft,
+} from '../../engine/local-ai-codm';
 import type {
   CampaignCategory,
   CampaignEntry,
@@ -67,6 +73,10 @@ export function BinderTab({
   const [entrySceneId, setEntrySceneId] = useState('');
   const [mentionQuery, setMentionQuery] = useState<{ start: number; end: number; query: string } | null>(null);
   const [activeSuggestionIdx, setActiveSuggestionIdx] = useState(0);
+  const [coDmConfig] = useState<LocalAiCoDmConfig>(() => readLocalAiCoDmConfig());
+  const [coDmLoading, setCoDmLoading] = useState(false);
+  const [coDmError, setCoDmError] = useState<string | null>(null);
+  const coDmAbortRef = useRef<AbortController | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement | null>(null);
   const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -76,8 +86,47 @@ export function BinderTab({
         clearTimeout(blurTimerRef.current);
         blurTimerRef.current = null;
       }
+      coDmAbortRef.current?.abort();
+      coDmAbortRef.current = null;
     };
   }, []);
+
+  const binderCoDmKind: CoDmPromptKind =
+    entryCat === 'npc'
+      ? 'npc_dialogue'
+      : entryCat === 'location'
+        ? 'location_scene'
+        : entryCat === 'session'
+          ? 'tavern_rumors'
+          : 'encounter_twist';
+
+  const handleDraftWithCoDm = async () => {
+    coDmAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    coDmAbortRef.current = ctrl;
+    setCoDmLoading(true);
+    setCoDmError(null);
+    try {
+      const res = await requestLocalCoDmDraft({
+        config: coDmConfig,
+        kind: binderCoDmKind,
+        userPrompt: [entryTitle.trim(), entrySummary.trim()].filter(Boolean).join(' — '),
+        campaignName: campaign.name,
+        entries: campaign.entries,
+        signal: ctrl.signal,
+      });
+      if (coDmAbortRef.current !== ctrl) return;
+      setEntryBody((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${res.text}` : res.text));
+    } catch (err) {
+      if (coDmAbortRef.current !== ctrl) return;
+      setCoDmError(err instanceof Error ? err.message : 'Local AI request failed.');
+    } finally {
+      if (coDmAbortRef.current === ctrl) {
+        coDmAbortRef.current = null;
+        setCoDmLoading(false);
+      }
+    }
+  };
 
   const backlinks = useMemo(() => buildBacklinkIndex(campaign.entries), [campaign.entries]);
   const entryById = useMemo(
@@ -613,7 +662,33 @@ export function BinderTab({
               Clear Image
             </button>
           )}
+          {coDmConfig.enabled && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={coDmLoading}
+                onClick={() => void handleDraftWithCoDm()}
+              >
+                {coDmLoading ? 'Drafting...' : 'Draft Notes (Local AI)'}
+              </button>
+              {coDmLoading && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => coDmAbortRef.current?.abort()}
+                >
+                  Cancel Draft
+                </button>
+              )}
+            </>
+          )}
         </div>
+        {coDmError && (
+          <div className="builder-error" role="alert">
+            {coDmError}
+          </div>
+        )}
         {activeSharedHandout && onHideHandout && (
           <div className="subpanel forge-row-between dm-hub__subpanel">
             <span className="badge">Showing to Players: {activeSharedHandout.title}</span>

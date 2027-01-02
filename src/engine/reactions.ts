@@ -95,3 +95,41 @@ export function matchCombatEventReactions(
   const allowed = new Set(EVENT_TO_TRIGGERS[event]);
   return findReactionPrompts(sheet).filter((p) => allowed.has(p.trigger));
 }
+
+export interface HitReactionContext {
+  attackTotal?: number;
+  targetAc: number;
+  isCrit?: boolean;
+}
+
+/**
+ * Filters `attack_hit` reaction prompts to avoid noisy alerts when a reaction cannot prevent the hit.
+ * Specifically omits `Shield` on a critical hit or when `attackTotal >= targetAc + 5`, and enriches
+ * `Shield`'s hint with the exact AC math when +5 AC turns the hit into a miss.
+ */
+export function filterEffectiveHitReactions(
+  prompts: readonly ReactionPrompt[],
+  ctx: HitReactionContext
+): ReactionPrompt[] {
+  const out: ReactionPrompt[] = [];
+  for (const p of prompts) {
+    const trimmedName = p.activity.name.trim();
+    const isShield =
+      /^shield$/i.test(trimmedName) ||
+      (p.activity.spellLevel !== undefined && /\bshield\b/i.test(trimmedName) && !/\bfaith\b/i.test(trimmedName));
+    if (isShield) {
+      if (ctx.isCrit) continue;
+      if (ctx.attackTotal !== undefined) {
+        const boostedAc = ctx.targetAc + 5;
+        if (ctx.attackTotal >= boostedAc) continue;
+        out.push({
+          ...p,
+          hint: `+5 AC → AC ${boostedAc} blocks ${ctx.attackTotal} (until start of your next turn).`,
+        });
+        continue;
+      }
+    }
+    out.push(p);
+  }
+  return out;
+}

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { crToXp, evaluateEncounterDifficulty, evaluateEncounterDifficulty2024, generateEncounter, normalizeCr, type GeneratorDifficulty } from '../engine/encounter-math';
 import { simulateEncounterDifficulty } from '../engine/encounter-sim';
+import type { SpawnFormation } from '../engine/spawn-formations';
 import { dedupeCompendium } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
 import { BUILTIN_CONTENT_PACKS } from '../engine/srd-packs';
@@ -35,8 +36,8 @@ interface EncounterBuilderModalProps {
   activeCharacterId?: string;
   ruleset?: '2014' | '2024';
   compendiumMonsters?: CompendiumEntity[];
-  onSpawnMonsters: (monsters: CompendiumEntity[]) => void;
-  onLaunchAndStart?: (monsters: CompendiumEntity[]) => void;
+  onSpawnMonsters: (monsters: CompendiumEntity[], formation?: SpawnFormation) => void;
+  onLaunchAndStart?: (monsters: CompendiumEntity[], formation?: SpawnFormation) => void;
   onCreateCustomMonster: (entity: CompendiumEntity) => void;
   /** Opens the full Homebrew Builder on its Monster tab. */
   onOpenMonsterBuilder?: () => void;
@@ -71,17 +72,31 @@ export function EncounterBuilderModal({
   const [sizeFilter, setSizeFilter] = useState<'all' | CreatureSize>('all');
   const [rulesetFilter, setRulesetFilter] = useState<'all' | '2014' | '2024'>('all');
   const [staged, setStaged] = useState<Array<{ entity: CompendiumEntity; count: number }>>([]);
+  const [spawnFormation, setSpawnFormation] = useState<SpawnFormation>('cluster');
   const [presets, setPresets] = useState<EncounterPreset[]>(readEncounterPresets);
   const [waveQueue, setWaveQueue] = useState<EncounterPreset[]>(readWaveQueue);
   const [presetName, setPresetName] = useState('');
   const [selectedPartyIds, setSelectedPartyIds] = useState<string[]>(() =>
     partyRoster ? defaultSelectedPartyIds(partyRoster, activeCharacterId) : []
   );
+  const wasOpenRef = useRef(isOpen);
+  const prevActiveCharRef = useRef(activeCharacterId);
 
   useEffect(() => {
-    if (isOpen && partyRoster) {
+    const justOpened = isOpen && !wasOpenRef.current;
+    const activeCharChanged = prevActiveCharRef.current !== activeCharacterId;
+    wasOpenRef.current = isOpen;
+    prevActiveCharRef.current = activeCharacterId;
+    if (!isOpen || !partyRoster) return;
+    if (justOpened || activeCharChanged) {
       setSelectedPartyIds(defaultSelectedPartyIds(partyRoster, activeCharacterId));
+      return;
     }
+    const validIds = new Set(partyRoster.map((p) => p.id));
+    setSelectedPartyIds((prev) => {
+      const kept = prev.filter((id) => validIds.has(id));
+      return kept.length === prev.length ? prev : kept;
+    });
   }, [isOpen, partyRoster, activeCharacterId]);
 
   useEffect(() => {
@@ -243,9 +258,9 @@ export function EncounterBuilderModal({
     const expanded = staged.flatMap((s) => Array.from({ length: s.count }, () => s.entity));
     if (expanded.length === 0) return;
     if (startCombat && onLaunchAndStart) {
-      onLaunchAndStart(expanded);
+      onLaunchAndStart(expanded, spawnFormation);
     } else {
-      onSpawnMonsters(expanded);
+      onSpawnMonsters(expanded, spawnFormation);
     }
     setStaged([]);
     onClose();
@@ -303,7 +318,7 @@ export function EncounterBuilderModal({
       setGenNote({ ok: false, text: `Could not find any monsters for wave "${head.name}" in the compendium.` });
       return;
     }
-    onSpawnMonsters(list);
+    onSpawnMonsters(list, spawnFormation);
     setWaveQueue(rest);
     saveWaveQueue(rest);
     onClose();
@@ -344,7 +359,7 @@ export function EncounterBuilderModal({
     };
     onCreateCustomMonster(entity);
     if (spawnNow) {
-      onSpawnMonsters([entity]);
+      onSpawnMonsters([entity], spawnFormation);
     }
     setMName('');
     onClose();
@@ -537,7 +552,7 @@ export function EncounterBuilderModal({
                       onClick={() => {
                         const list = resolvePresetMonsters(pr);
                         if (list.length === 0) return;
-                        onSpawnMonsters(list);
+                        onSpawnMonsters(list, spawnFormation);
                         onClose();
                       }}
                     >
@@ -549,8 +564,8 @@ export function EncounterBuilderModal({
                       onClick={() => {
                         const list = resolvePresetMonsters(pr);
                         if (list.length === 0) return;
-                        if (onLaunchAndStart) onLaunchAndStart(list);
-                        else onSpawnMonsters(list);
+                        if (onLaunchAndStart) onLaunchAndStart(list, spawnFormation);
+                        else onSpawnMonsters(list, spawnFormation);
                         onClose();
                       }}
                     >
@@ -761,6 +776,18 @@ export function EncounterBuilderModal({
                   >
                     Queue Wave
                   </button>
+                  <select
+                    className="select"
+                    aria-label="Spawn formation"
+                    value={spawnFormation}
+                    onChange={(e) => setSpawnFormation(e.target.value as SpawnFormation)}
+                    title="Battlemap placement formation for spawned monsters"
+                  >
+                    <option value="cluster">Formation: Cluster</option>
+                    <option value="line">Formation: Battle Line</option>
+                    <option value="ambush">Formation: Ambush Ring</option>
+                    <option value="flank">Formation: Flank Pincer</option>
+                  </select>
                   <button
                     type="button"
                     className="btn btn-primary"

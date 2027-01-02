@@ -60,6 +60,7 @@ export function useLayoutRules(): LayoutRulesState {
 
   const clearAll = useCallback(() => {
     const next = { ...EMPTY_LAYOUT_RULES, characterPresetIds: {} };
+    rulesRef.current = next;
     setRules(next);
     writeLayoutRules(next);
   }, []);

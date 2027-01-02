@@ -31,44 +31,41 @@ export function useModularLayoutEdit(opts: {
   active: boolean;
 }): ModularEditState {
   const { saved, save, active } = opts;
-  const [draft, setDraft] = useState<WorkspaceLayoutConfig | null>(null);
-  const [past, setPast] = useState<WorkspaceLayoutConfig[]>([]);
-  const [future, setFuture] = useState<WorkspaceLayoutConfig[]>([]);
+  const [history, setHistory] = useState<{
+    draft: WorkspaceLayoutConfig | null;
+    past: WorkspaceLayoutConfig[];
+    future: WorkspaceLayoutConfig[];
+  }>({ draft: null, past: [], future: [] });
+  const { draft, past, future } = history;
   const editing = draft !== null && active;
 
   useEffect(() => {
     if (!active) {
-      setDraft(null);
-      setPast([]);
-      setFuture([]);
+      setHistory({ draft: null, past: [], future: [] });
     }
   }, [active]);
 
   const start = useCallback(() => {
-    setDraft(structuredClone(saved));
-    setPast([]);
-    setFuture([]);
+    setHistory({ draft: structuredClone(saved), past: [], future: [] });
   }, [saved]);
 
   const cancel = useCallback(() => {
-    setDraft(null);
-    setPast([]);
-    setFuture([]);
+    setHistory({ draft: null, past: [], future: [] });
   }, []);
 
   const done = useCallback(() => {
     if (draft) save(draft);
-    setDraft(null);
-    setPast([]);
-    setFuture([]);
+    setHistory({ draft: null, past: [], future: [] });
   }, [draft, save]);
 
   const pushDraft = useCallback((next: WorkspaceLayoutConfig) => {
-    setDraft((prev) => {
-      if (!prev) return prev;
-      setPast((p) => [...p.slice(-(MAX_EDIT_HISTORY - 1)), prev]);
-      setFuture([]);
-      return next;
+    setHistory((prev) => {
+      if (!prev.draft) return prev;
+      return {
+        draft: next,
+        past: [...prev.past.slice(-(MAX_EDIT_HISTORY - 1)), prev.draft],
+        future: [],
+      };
     });
   }, []);
 
@@ -76,26 +73,26 @@ export function useModularLayoutEdit(opts: {
   const update = useCallback((next: WorkspaceLayoutConfig) => pushDraft(next), [pushDraft]);
 
   const undo = useCallback(() => {
-    setPast((p) => {
-      if (p.length === 0) return p;
-      const previous = p[p.length - 1]!;
-      setDraft((cur) => {
-        if (cur) setFuture((f) => [cur, ...f.slice(0, MAX_EDIT_HISTORY - 1)]);
-        return previous;
-      });
-      return p.slice(0, -1);
+    setHistory((prev) => {
+      if (!prev.draft || prev.past.length === 0) return prev;
+      const previous = prev.past[prev.past.length - 1]!;
+      return {
+        draft: previous,
+        past: prev.past.slice(0, -1),
+        future: [prev.draft, ...prev.future.slice(0, MAX_EDIT_HISTORY - 1)],
+      };
     });
   }, []);
 
   const redo = useCallback(() => {
-    setFuture((f) => {
-      if (f.length === 0) return f;
-      const next = f[0]!;
-      setDraft((cur) => {
-        if (cur) setPast((p) => [...p.slice(-(MAX_EDIT_HISTORY - 1)), cur]);
-        return next;
-      });
-      return f.slice(1);
+    setHistory((prev) => {
+      if (!prev.draft || prev.future.length === 0) return prev;
+      const next = prev.future[0]!;
+      return {
+        draft: next,
+        past: [...prev.past.slice(-(MAX_EDIT_HISTORY - 1)), prev.draft],
+        future: prev.future.slice(1),
+      };
     });
   }, []);
 

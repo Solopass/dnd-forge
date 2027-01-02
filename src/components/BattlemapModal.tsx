@@ -1385,6 +1385,11 @@ export function BattlemapModal({
         }}
         onLostPointerCapture={() => {
           setPinDrag(null);
+          setDragPreview(null);
+          setDragWaypoints([]);
+          setSelectBox(null);
+          setActiveStroke(null);
+          setMeasuring(false);
           setIsPainting(false);
           eraserPushedRef.current = false;
           setDraggingAoE(false);

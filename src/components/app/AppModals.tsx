@@ -1,6 +1,7 @@
 import { themeForScheme } from '../../engine/themes';
 import { previewRest } from '../../engine/change-summary';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { computeSpawnFormation, type SpawnFormation } from '../../engine/spawn-formations';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusConsole, CommandPalette } from '../SummonCombatDrawer';
 import { ModalDialog } from '../ModalDialog';
 import { ToastStack } from '../ToastStack';
@@ -44,6 +45,19 @@ const FIRST_RUN_KEY = 'sidereroll-first-run-done';
 
 export function AppModals({ store, ui, panels }: AppLayoutProps) {
   const [newCharKey, setNewCharKey] = useState(0);
+  const encounterPartyRoster = useMemo(() => {
+    const encounterPcIds = new Set(
+      store.encounter.combatants
+        .filter((c) => c.kind === 'pc')
+        .map((c) => c.characterId ?? c.id)
+    );
+    return store.characterList.map((c) => ({
+      id: c.id,
+      name: c.name,
+      level: Math.max(1, c.classes.reduce((s, cl) => s + cl.level, 0)),
+      inEncounter: encounterPcIds.has(c.id),
+    }));
+  }, [store.characterList, store.encounter.combatants]);
   // First start: ask who is playing and which layout (flag in localStorage; not in the Auto-DM flow).
   const [welcomeOpen, setWelcomeOpen] = useState(() => {
     try {
@@ -634,53 +648,81 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           isOpen={encounterBuilderOpen}
           onClose={() => setEncounterBuilderOpen(false)}
           partyLevels={store.characterList.map((c) => c.classes.reduce((s, cl) => s + cl.level, 0))}
-          partyRoster={(() => {
-            const encounterPcIds = new Set(
-              store.encounter.combatants
-                .filter((c) => c.kind === 'pc')
-                .map((c) => c.characterId ?? c.id)
-            );
-            return store.characterList.map((c) => ({
-              id: c.id,
-              name: c.name,
-              level: Math.max(1, c.classes.reduce((s, cl) => s + cl.level, 0)),
-              inEncounter: encounterPcIds.has(c.id),
-            }));
-          })()}
+          partyRoster={encounterPartyRoster}
           activeCharacterId={store.rawChar.id}
           ruleset={store.rawChar.ruleset === '2024' ? '2024' : '2014'}
           compendiumMonsters={store.effectiveCompendium.filter((e) => e.category === 'monster')}
-          onSpawnMonsters={(monsters) => {
-            for (const m of monsters) {
-              if (!m.monsterMeta) continue;
+          onSpawnMonsters={(monsters, formation?: SpawnFormation) => {
+            const valid = monsters.filter((m) => Boolean(m.monsterMeta));
+            const occupied = store.encounter.combatants
+              .filter((c) => c.x !== undefined && c.y !== undefined)
+              .map((c) => ({ x: c.x!, y: c.y! }));
+            const pcs = store.encounter.combatants.filter((c) => c.kind === 'pc' && c.x !== undefined && c.y !== undefined);
+            const partyAnchor = pcs.length > 0
+              ? {
+                  x: Math.round(pcs.reduce((s, c) => s + c.x!, 0) / pcs.length),
+                  y: Math.round(pcs.reduce((s, c) => s + c.y!, 0) / pcs.length),
+                }
+              : undefined;
+            const coords = computeSpawnFormation({
+              count: valid.length,
+              formation: formation ?? 'cluster',
+              cols: store.encounter.map?.cols ?? 20,
+              rows: store.encounter.map?.rows ?? 12,
+              occupied,
+              partyAnchor,
+            });
+            valid.forEach((m, i) => {
+              const meta = m.monsterMeta!;
               store.addMonsterToEncounter(
                 m.name,
-                m.monsterMeta.ac,
-                m.monsterMeta.hp,
-                m.monsterMeta.dexModifier,
+                meta.ac,
+                meta.hp,
+                meta.dexModifier,
                 m.activities,
-                m.monsterMeta.cr,
-                m.monsterMeta,
+                meta.cr,
+                meta,
                 (m.entries ?? []).join(' '),
-                m.imageUrl
+                m.imageUrl,
+                coords[i]
               );
-            }
+            });
           }}
-          onLaunchAndStart={(monsters) => {
-            for (const m of monsters) {
-              if (!m.monsterMeta) continue;
+          onLaunchAndStart={(monsters, formation?: SpawnFormation) => {
+            const valid = monsters.filter((m) => Boolean(m.monsterMeta));
+            const occupied = store.encounter.combatants
+              .filter((c) => c.x !== undefined && c.y !== undefined)
+              .map((c) => ({ x: c.x!, y: c.y! }));
+            const pcs = store.encounter.combatants.filter((c) => c.kind === 'pc' && c.x !== undefined && c.y !== undefined);
+            const partyAnchor = pcs.length > 0
+              ? {
+                  x: Math.round(pcs.reduce((s, c) => s + c.x!, 0) / pcs.length),
+                  y: Math.round(pcs.reduce((s, c) => s + c.y!, 0) / pcs.length),
+                }
+              : undefined;
+            const coords = computeSpawnFormation({
+              count: valid.length,
+              formation: formation ?? 'cluster',
+              cols: store.encounter.map?.cols ?? 20,
+              rows: store.encounter.map?.rows ?? 12,
+              occupied,
+              partyAnchor,
+            });
+            valid.forEach((m, i) => {
+              const meta = m.monsterMeta!;
               store.addMonsterToEncounter(
                 m.name,
-                m.monsterMeta.ac,
-                m.monsterMeta.hp,
-                m.monsterMeta.dexModifier,
+                meta.ac,
+                meta.hp,
+                meta.dexModifier,
                 m.activities,
-                m.monsterMeta.cr,
-                m.monsterMeta,
+                meta.cr,
+                meta,
                 (m.entries ?? []).join(' '),
-                m.imageUrl
+                m.imageUrl,
+                coords[i]
               );
-            }
+            });
             store.startEncounterAlert();
           }}
           onCreateCustomMonster={(entity) => {

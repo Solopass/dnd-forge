@@ -89,4 +89,21 @@ describe('turn-assistant', () => {
     expect(opts.bonusActions).toContain('Cunning Action');
     expect(opts.reactions).toContain('Uncanny Dodge');
   });
+
+  it('includes 2024 standard actions when ruleset is 2024 and surfaces Heroic Inspiration', () => {
+    const opts2024 = analyzeTurnOptions({
+      ruleset: '2024',
+      inspiration: true,
+    });
+    expect(opts2024.actions).toEqual(
+      expect.arrayContaining(['Influence', 'Magic', 'Search', 'Study', 'Utilize'])
+    );
+    expect(opts2024.actions).not.toContain('Cast a Spell');
+    expect(opts2024.heroicInspirationAvailable).toBe(true);
+
+    const opts2014 = analyzeTurnOptions({ ruleset: '2014', inspiration: false });
+    expect(opts2014.actions).toContain('Cast a Spell');
+    expect(opts2014.actions).not.toContain('Utilize');
+    expect(opts2014.heroicInspirationAvailable).toBeUndefined();
+  });
 });

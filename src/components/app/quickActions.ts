@@ -38,15 +38,17 @@ export function buildQuickActions(
   const actions: QuickAction[] = [];
 
   // Role & layout switching
-  actions.push(
-    {
+  if (store.liveStatus?.role !== 'player') {
+    actions.push({
       id: 'role-toggle',
       label: ui.isPlayerRole ? 'Switch to DM Studio' : 'Switch to Player View',
       group: 'Workspace',
       keywords: 'role dm player mode switch',
       shortcut: 'Alt+M',
       onRun: () => ui.setTableRolePersisted(ui.isPlayerRole ? 'dm' : 'player'),
-    },
+    });
+  }
+  actions.push(
     {
       id: 'open-battlemap',
       label: 'Open Tactical Battlemap',

@@ -1,33 +1,26 @@
 import { useCallback } from 'react';
 import { isMagicMissile } from '../../engine/auto-hit';
 import { resolveTargetAuto, resolveTargetAttack, resolveTargetSaves } from '../../engine/target-combat';
-import { isDodgeActive, isFlanking } from '../../engine/combat-maneuvers';
-import {
-  evaluateSqueezing,
-  evaluateUnderwaterAttack,
-  hasCombatantSwimSpeed,
-  isExemptUnderwaterRangedWeapon,
-  isTokenInWater,
-} from '../../engine/environment-rules';
+import { isTokenInWater } from '../../engine/environment-rules';
+import { computePerTargetAttackModifiers, filterAttackTargets } from '../../engine/combat-resolution';
 import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
-import { canCombatantTakeReaction, matchCombatEventReactions } from '../../engine/reactions';
+import {
+  canCombatantTakeReaction,
+  filterEffectiveHitReactions,
+  matchCombatEventReactions,
+} from '../../engine/reactions';
 import { computePushDestination, resolveWeaponMasteryEffects } from '../../engine/weapon-mastery';
 import { notifyReactionSeatNotice } from './reaction-notify';
 import { CombatEncounterState } from '../../types/combat';
 import {
-  checkLineOfSightAndCover,
   enemyBeside,
   ignoresEnemyBeside,
-  isRangedAttack,
-  measureGridDistanceFeet,
   outOfRange,
-  parseAttackRangeFeet,
 } from '../../engine/vtt-aoe';
 import { expandMultiattackSteps, formatMultiattackSteps } from '../../engine/multiattack';
 import { Activity, MultiattackStep } from '../../types/compendium';
 import { RollMode, WeaponMastery } from '../../types/core';
-import { HAND_CAUSE, attackedConditionSources, critCondition } from '../../engine/conditions';
-import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
+import type { ModeCauses } from '../../engine/roll-reasons';
 import { affectsOf, unaffectedReason } from '../../engine/creature-types';
 import { inflictsOf } from '../../engine/save-conditions';
 import { parseMaxHpReduction } from '../../engine/hp-change';
@@ -137,120 +130,57 @@ export function useCombatTargeting(
       /** Same line without a monster's real hit point numbers: that is what the table sees. */
       const publicOf = (text: string, targetId: string, nextHp: number) =>
         targets.find((t) => t.id === targetId)?.kind === 'pc' ? text : text.replace(` (HP -> ${nextHp})`, '');
-      const rangeSpec = parseAttackRangeFeet(activity);
-      const maxRangeFeet = rangeSpec.longFeet ?? rangeSpec.normalFeet;
-      const gridFeet = curEnc.map?.gridFeet ?? 5;
+      const filtered = filterAttackTargets({
+        attacker: attackerNode,
+        attackerName,
+        targets,
+        activity,
+        encounter: curEnc,
+      });
+      for (const skipped of filtered.skippedLogs) {
+        appendLog(skipped, 'warn', { visibility: vis });
+      }
+      const { inRangeTargets, maxRangeFeet, gridFeet } = filtered;
+      if (inRangeTargets.length === 0) return curEnc;
 
       // shooting with an enemy beside you; a feat that says otherwise (its own words) lifts it
       const beside = attackerNode && !ignoresEnemyBeside(sheetItemsOf(attackerNode)) ? enemyBeside(attackerNode, curEnc.combatants, gridFeet, curEnc) : undefined;
 
-      const inRangeTargets: typeof targets = [];
-      const targetDisadvantageReason = new Map<string, string>();
-      const targetUnderwaterDisReasons = new Map<string, string[]>();
-      const attackerInWater = Boolean(attackerNode && isTokenInWater(attackerNode, curEnc.map?.terrainCells));
-      const attackerHasSwim = Boolean(attackerNode && hasCombatantSwimSpeed(attackerNode, curEnc.activeEffects));
-      const exemptUnderwaterRanged = isExemptUnderwaterRangedWeapon(activity.name, activity.description);
-      for (const t of targets) {
-        const hasCoords =
-          attackerNode?.x !== undefined &&
-          attackerNode?.y !== undefined &&
-          t.x !== undefined &&
-          t.y !== undefined;
-        let distFeet = 5;
-        if (hasCoords && attackerNode) {
-          distFeet = measureGridDistanceFeet(attackerNode, t, gridFeet);
-          if (distFeet > maxRangeFeet) {
-            appendLog(
-              `${attackerName} → ${t.name} (${activity.name}): Out of range (${distFeet} ft > ${maxRangeFeet} ft).`,
-              'warn'
-            );
-            continue;
-          }
-          const los = checkLineOfSightAndCover(attackerNode, t, curEnc);
-          if (los.obscuredOrCover) {
-            targetDisadvantageReason.set(t.id, los.reason ?? 'Obscured / Cover');
-          } else if (distFeet > rangeSpec.normalFeet) {
-            targetDisadvantageReason.set(t.id, 'Long Range');
-          }
-        }
-        if (attackerInWater && activity.spellLevel === undefined) {
-          const attackKind = isRangedAttack(activity, distFeet) ? 'ranged' : 'melee';
-          const uw = evaluateUnderwaterAttack({
-            attackKind,
-            damageType: activity.damageType,
-            hasSwimSpeed: attackerHasSwim,
-            isExemptRangedWeapon: exemptUnderwaterRanged,
-            beyondNormalRange: hasCoords && distFeet > rangeSpec.normalFeet,
-            targetSubmerged: isTokenInWater(t, curEnc.map?.terrainCells),
-          });
-          if (uw.autoMiss) {
-            appendLog(
-              `${attackerName} → ${t.name} (${activity.name}): Automatic miss (${uw.reasons.join(', ')}).`,
-              'warn'
-            );
-            continue;
-          }
-          if (uw.disadvantage) {
-            targetUnderwaterDisReasons.set(
-              t.id,
-              uw.reasons.filter((r) => !r.includes('submerged target resists fire'))
-            );
-          }
-        }
-        inRangeTargets.push(t);
-      }
-      if (inRangeTargets.length === 0) return curEnc;
-
       const cardInfo = new Map<string, { mode: RollMode; notes: string[] }>();
       const outcomes = inRangeTargets.map((t) => {
-        const disReason = targetDisadvantageReason.get(t.id);
-        // no map position: a melee attack is taken to be made from within 5 feet
-        const placed = attackerNode?.x !== undefined && attackerNode.y !== undefined && t.x !== undefined && t.y !== undefined;
-        const within5 = placed ? measureGridDistanceFeet(attackerNode, t, gridFeet) <= 5 : maxRangeFeet <= 10 || /\b(reach|melee)\b/i.test(activity.attackRange ?? activity.description ?? '');
-        const own = conditionsOf(t);
-        const state = t.kind === 'pc' && t.hp.current <= 0 ? [...new Set([...own, 'Unconscious'])] : own;
-        const critCause = critCondition(state, within5);
-        const onTarget = causesOf(attackedConditionSources(state, within5));
-        const shot = beside && placed && isRangedAttack(activity, measureGridDistanceFeet(attackerNode, t, gridFeet)) ? [`enemy within 5 ft (${beside.name})`] : [];
-        const dodgeDis = isDodgeActive(t, state) ? ['Dodging'] : [];
-        const helpAdv = t.helped ? ['Help'] : [];
-        const vexAdv = attackerNode && t.vexedBy?.attackerId === attackerNode.id ? ['Vex'] : [];
-        const sapDis = attackerNode?.sapped ? ['Sap'] : [];
-        const attackerSqueezingDis = attackerNode && evaluateSqueezing(attackerNode).attackDisadvantage ? ['Squeezing'] : [];
-        const targetSqueezingAdv = evaluateSqueezing({ conditions: state }).attackersHaveAdvantage ? ['Squeezing'] : [];
-        const uwDis = targetUnderwaterDisReasons.get(t.id) ?? [];
-        const flanked = Boolean(
-          houseRules.flankingRule !== 'off' &&
-          attackerNode &&
-          isFlanking(attackerNode, t, curEnc.combatants)
-        );
-        const flankAdv = houseRules.flankingRule === 'advantage' && flanked ? ['Flanking'] : [];
-        const flankBonusExpr = houseRules.flankingRule === 'plus2' && flanked
-          ? (opts?.extraAttackBonusExpr ? `${opts.extraAttackBonusExpr}+2` : '+2')
-          : (opts?.extraAttackBonusExpr ?? '');
-        const extra: ModeCauses = {
-          advantage: [...onTarget.advantage, ...helpAdv, ...vexAdv, ...flankAdv, ...targetSqueezingAdv],
-          disadvantage: [...onTarget.disadvantage, ...sapDis, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis, ...attackerSqueezingDis, ...uwDis],
-        };
-        // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
-        const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
-        // the target's conditions, cover and long range are further causes: any advantage plus any disadvantage is a normal roll
-        const perTargetMode: RollMode = extra.advantage.length + extra.disadvantage.length > 0 ? modeWithExtraCauses(base, effectiveRollMode, extra) : effectiveRollMode;
+        const disReason = filtered.disadvantageReasonByTarget.get(t.id);
+        const mods = computePerTargetAttackModifiers({
+          attacker: attackerNode,
+          target: t,
+          targetConditions: conditionsOf(t),
+          activity,
+          combatants: curEnc.combatants,
+          gridFeet,
+          maxRangeFeet,
+          enemyBesideAttacker: beside,
+          disadvantageReason: disReason,
+          underwaterDisReasons: filtered.underwaterDisReasonsByTarget.get(t.id),
+          flankingRule: houseRules.flankingRule,
+          effectiveRollMode,
+          rollModeOverride: opts?.rollModeOverride,
+          modeCauses: opts?.modeCauses,
+          extraAttackBonusExpr: opts?.extraAttackBonusExpr,
+        });
         const outcome = resolveTargetAttack(
           activity,
           t,
-          perTargetMode,
+          mods.perTargetMode,
           customBonus,
           undefined,
           weaponMastery,
           attackerAbilityMod,
           houseRules.critRule,
-          flankBonusExpr,
+          mods.flankBonusExpr,
           opts?.critThreshold ?? 20,
           defensesOf(t),
           activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined,
           conditionsOf(t),
-          critCause,
+          mods.critCause,
           isTokenInWater(t, curEnc.map?.terrainCells)
         );
         if (outcome.hitSave) {
@@ -260,9 +190,13 @@ export function useCombatTargeting(
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
         }
-        // The card names why (own conditions, hand switch, flanking, cover or range); the mode itself is unchanged.
-        const causes: ModeCauses = { advantage: [...base.advantage, ...extra.advantage], disadvantage: [...base.disadvantage, ...extra.disadvantage] };
-        cardInfo.set(t.id, { mode: perTargetMode, notes: [...rollModeNotes(causes, perTargetMode), ...(critCause && outcome.hit ? [`Critical: target ${critCause}, within 5 ft`] : [])] });
+        cardInfo.set(t.id, {
+          mode: mods.perTargetMode,
+          notes: [
+            ...mods.baseNotes,
+            ...(mods.critCause && outcome.hit ? [`Critical: target ${mods.critCause}, within 5 ft`] : []),
+          ],
+        });
         return outcome;
       });
       const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, inRangeTargets.find((t) => t.id === o.targetId))]));
@@ -378,7 +312,12 @@ export function useCombatTargeting(
         if (!targetNode || !canCombatantTakeReaction(targetNode)) continue;
         const targetSheet = sheetOf(targetNode);
         if (!targetSheet) continue;
-        const hitPrompts = matchCombatEventReactions(targetSheet, 'attack_hit');
+        const rawHitPrompts = matchCombatEventReactions(targetSheet, 'attack_hit');
+        const hitPrompts = filterEffectiveHitReactions(rawHitPrompts, {
+          attackTotal: o.attackTotal,
+          targetAc: targetNode.ac,
+          isCrit: o.isCrit,
+        });
         const elemPrompts = isElementalHit && o.appliedDamage > 0 ? matchCombatEventReactions(targetSheet, 'elemental_damage') : [];
         const dmgPrompts = o.appliedDamage > 0 ? matchCombatEventReactions(targetSheet, 'damage_taken') : [];
         const seenIds = new Set<string>();

@@ -125,7 +125,9 @@ export function ModularCanvas({
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('dnd-forge-pinned-actions');
-      return raw ? (JSON.parse(raw) as string[]) : [];
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
     } catch {
       return [];
     }
@@ -164,11 +166,24 @@ export function ModularCanvas({
 
   useEffect(() => {
     if (!focusedWidgetId) return;
+    if (isEditing) {
+      setFocusedWidgetId(null);
+      return;
+    }
+    const target = layout.widgets.find((w) => w.id === focusedWidgetId);
+    const hiddenByRole = isPlayerRole && (focusedWidgetId === 'dm_notes' || focusedWidgetId === 'dm_loot');
+    if (!target || !target.visible || hiddenByRole) {
+      setFocusedWidgetId(null);
+    }
+  }, [focusedWidgetId, isEditing, isPlayerRole, layout.widgets]);
+
+  useEffect(() => {
+    if (!focusedWidgetId) return;
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setFocusedWidgetId(null);
-      }
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      e.preventDefault();
+      setFocusedWidgetId(null);
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);

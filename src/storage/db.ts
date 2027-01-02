@@ -819,7 +819,17 @@ export async function importBackupBundle(
     if (mode === 'replace') {
       writePresetHotkeys(incomingHotkeys);
     } else {
-      writePresetHotkeys({ ...incomingHotkeys, ...readPresetHotkeys() });
+      const existingHotkeys = readPresetHotkeys();
+      const existingPresetIds = new Set(Object.values(existingHotkeys));
+      const merged = { ...existingHotkeys };
+      for (const [slotStr, presetId] of Object.entries(incomingHotkeys)) {
+        const slot = Number(slotStr) as keyof typeof merged;
+        if (!merged[slot] && presetId && !existingPresetIds.has(presetId)) {
+          merged[slot] = presetId;
+          existingPresetIds.add(presetId);
+        }
+      }
+      writePresetHotkeys(merged);
     }
   }
   if (candidate.layoutRules !== undefined) {

@@ -75,23 +75,19 @@ export function useAppUiState(store: SheetStore) {
     }
   });
   const toggleDiceTray = () => {
-    setDiceTrayEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(DICE_TRAY_KEY, next ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    const next = !diceTrayEnabled;
+    setDiceTrayEnabled(next);
+    try {
+      localStorage.setItem(DICE_TRAY_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
   };
   const [turnAssistantEnabled, setTurnAssistantEnabled] = useState<boolean>(readTurnAssistantEnabled);
   const toggleTurnAssistant = () => {
-    setTurnAssistantEnabled((prev) => {
-      const next = !prev;
-      saveTurnAssistantEnabled(next);
-      return next;
-    });
+    const next = !turnAssistantEnabled;
+    setTurnAssistantEnabled(next);
+    saveTurnAssistantEnabled(next);
   };
   const [activeDiceRoll, setActiveDiceRoll] = useState<DiceTrayRoll | null>(null);
   // `store.consoleLines` is newest-first (prepended in store/core.ts).
@@ -473,14 +469,12 @@ export function useAppUiState(store: SheetStore) {
       ) {
         if (e.code === 'KeyZ') {
           e.preventDefault();
-          setZenMode((on) => {
-            const next = !on;
-            store.pushToast(
-              next ? 'Zen Mode on — hover the top edge or press Alt+Z to restore the top bar.' : 'Zen Mode off.',
-              'info'
-            );
-            return next;
-          });
+          const next = !zenMode;
+          setZenMode(next);
+          store.pushToast(
+            next ? 'Zen Mode on — hover the top edge or press Alt+Z to restore the top bar.' : 'Zen Mode off.',
+            'info'
+          );
         } else if (e.code === 'KeyB') {
           e.preventDefault();
           if (!isPlayerRole) setDmSection('battlemap');
@@ -492,9 +486,9 @@ export function useAppUiState(store: SheetStore) {
         } else if (e.code === 'KeyP') {
           e.preventDefault();
           setLayoutPresetsOpen(true);
-        } else if (e.code === 'KeyM') {
+        } else if (e.code === 'KeyM' && store.liveStatus.role !== 'player') {
           e.preventDefault();
-          setTableRolePersisted(isPlayerRole ? 'dm' : 'player');
+          setTableRolePersisted(tableRole === 'player' ? 'dm' : 'player');
         } else if (e.code === 'KeyR') {
           const rollInput = document.querySelector<HTMLInputElement>(
             'input[aria-label*="roll" i], input[placeholder*="roll" i], input[placeholder*="1d20" i]'
@@ -547,6 +541,8 @@ export function useAppUiState(store: SheetStore) {
     store,
     shortcutsOpen,
     isPlayerRole,
+    tableRole,
+    zenMode,
     uiMode,
     presetHotkeys,
     applyLayoutPreset,

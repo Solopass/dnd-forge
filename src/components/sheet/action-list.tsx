@@ -64,15 +64,13 @@ export function useActionListState(
   });
 
   const togglePin = (actId: string) => {
-    setPinnedIds((prev) => {
-      const next = prev.includes(actId) ? prev.filter((id) => id !== actId) : [...prev, actId];
-      try {
-        localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
-      } catch (err) {
-        onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      }
-      return next;
-    });
+    const next = pinnedIds.includes(actId) ? pinnedIds.filter((id) => id !== actId) : [...pinnedIds, actId];
+    setPinnedIds(next);
+    try {
+      localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
+    } catch (err) {
+      onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+    }
   };
 
   const matchesFilter = (act: ResolvedActivity): boolean => {

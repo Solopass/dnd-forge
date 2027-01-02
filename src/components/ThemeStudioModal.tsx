@@ -50,6 +50,8 @@ export function ThemeStudioModal({
 }: ThemeStudioModalProps) {
   const [tab, setTab] = useState<StudioTab>('gallery');
   const [draft, setDraft] = useState<ThemeDefinition>(() => structuredClone(activeTheme));
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [customName, setCustomName] = useState(() => `${activeTheme.name} Custom`);
   const [galleryFilter, setGalleryFilter] = useState<'all' | 'dark' | 'light' | 'custom'>('all');
   const [overrideSearch, setOverrideSearch] = useState('');
@@ -81,11 +83,10 @@ export function ThemeStudioModal({
   useEffect(() => () => clearTimeout(noticeTimerRef.current), []);
 
   const updateDraft = (updater: (prev: ThemeDefinition) => ThemeDefinition) => {
-    setDraft((prev) => {
-      const next = updater(prev);
-      onApplyTheme(next);
-      return next;
-    });
+    const next = updater(draftRef.current);
+    draftRef.current = next;
+    setDraft(next);
+    onApplyTheme(next);
   };
 
   const flashNotice = (msg: string) => {

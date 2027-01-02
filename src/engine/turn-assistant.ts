@@ -28,6 +28,7 @@ export interface TurnAssistantOptions {
   reactions: string[];
   concentrationSpell: string | null;
   conditionTips: TurnConditionTip[];
+  heroicInspirationAvailable?: boolean;
 }
 
 export interface TurnAssistantActivityLike {
@@ -41,6 +42,9 @@ export interface TurnAssistantActivityLike {
 }
 
 export interface TurnAssistantCharacterLike {
+  ruleset?: '2014' | '2024' | 'homebrew' | string;
+  inspiration?: boolean;
+  heroicInspiration?: boolean;
   conditions?: readonly string[];
   activeConditions?: readonly string[];
   concentrationSpell?: string | null;
@@ -51,7 +55,8 @@ export interface TurnAssistantCharacterLike {
   classFeatures?: readonly TurnAssistantActivityLike[];
 }
 
-const DEFAULT_ACTIONS = ['Attack', 'Cast a Spell', 'Dash', 'Disengage', 'Dodge', 'Help', 'Hide', 'Ready'];
+const DEFAULT_ACTIONS_2014 = ['Attack', 'Cast a Spell', 'Dash', 'Disengage', 'Dodge', 'Help', 'Hide', 'Ready'];
+const DEFAULT_ACTIONS_2024 = ['Attack', 'Dash', 'Disengage', 'Dodge', 'Help', 'Hide', 'Influence', 'Magic', 'Ready', 'Search', 'Study', 'Utilize'];
 const DEFAULT_REACTIONS = ['Opportunity Attack'];
 
 const CONDITION_TIPS: ReadonlyArray<{ match: string; label: string; suggestion: string; slot: TurnConditionTip['slot'] }> = [
@@ -124,6 +129,7 @@ function classifyEconomy(item: TurnAssistantActivityLike): 'action' | 'bonus' | 
  */
 export function analyzeTurnOptions(char: TurnAssistantCharacterLike | null | undefined): TurnAssistantOptions {
   const conditionTips = extractConditionTips(char);
+  const heroicInspirationAvailable = Boolean(char?.heroicInspiration || char?.inspiration);
   if (conditionTips.some((t) => INCAPACITATING_CONDITIONS.has(t.condition))) {
     return {
       actions: [],
@@ -131,10 +137,11 @@ export function analyzeTurnOptions(char: TurnAssistantCharacterLike | null | und
       reactions: [],
       concentrationSpell: null,
       conditionTips,
+      ...(heroicInspirationAvailable ? { heroicInspirationAvailable: true } : {}),
     };
   }
 
-  const actions = new Set<string>(DEFAULT_ACTIONS);
+  const actions = new Set<string>(char?.ruleset === '2024' ? DEFAULT_ACTIONS_2024 : DEFAULT_ACTIONS_2014);
   const bonusActions = new Set<string>();
   const reactions = new Set<string>(DEFAULT_REACTIONS);
 
@@ -182,6 +189,7 @@ export function analyzeTurnOptions(char: TurnAssistantCharacterLike | null | und
     reactions: Array.from(reactions),
     concentrationSpell: extractConcentrationSpell(char),
     conditionTips,
+    ...(heroicInspirationAvailable ? { heroicInspirationAvailable: true } : {}),
   };
 }
 

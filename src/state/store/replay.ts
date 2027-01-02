@@ -169,14 +169,20 @@ export function useReplayActions(core: StoreCore) {
         persistCampaign(apply);
         return;
       }
-      void db.campaigns.get(campaignId).then((c) => {
-        if (!c) return;
-        const next = apply(c);
-        void saveCampaign(next);
-        setCampaignList((list) => list.map((x) => (x.id === campaignId ? next : x)));
-      });
+      void db.campaigns
+        .get(campaignId)
+        .then(async (c) => {
+          if (!c) return;
+          const next = apply(c);
+          await saveCampaign(next);
+          setCampaignList((list) => list.map((x) => (x.id === campaignId ? next : x)));
+        })
+        .catch((err) => {
+          const reason = err instanceof Error ? err.message : 'Storage write failed';
+          appendLog(`Could not save session update: ${reason}`, 'warn');
+        });
     },
-    [campaignIdRef, persistCampaign, setCampaignList]
+    [campaignIdRef, persistCampaign, setCampaignList, appendLog]
   );
 
   const currentRole = useCallback((): 'host' | 'player' | 'idle' => liveSessionRef.current?.getState().role ?? 'idle', [liveSessionRef]);
@@ -363,10 +369,21 @@ export function useReplayActions(core: StoreCore) {
       if (open?.id === msg.sessionId) return;
       if ((campaignRef.current.sessions ?? []).some((x) => x.id === msg.sessionId)) return; // already recorded (and ended) here
       const begin = () => openSession({ id: msg.sessionId, number: msg.number, title: msg.title, recordedAs: 'player', quiet: true });
-      if (open) void closeActive(Date.now(), true).then(begin);
-      else begin();
+      if (open) {
+        void closeActive(Date.now(), true)
+          .then(begin)
+          .catch((err) => {
+            const reason = err instanceof Error ? err.message : 'Replay close failed';
+            appendLog(`Could not close previous replay session: ${reason}`, 'warn');
+          });
+      } else {
+        begin();
+      }
     } else if (open?.id === msg.sessionId) {
-      void closeActive(Date.now(), true);
+      void closeActive(Date.now(), true).catch((err) => {
+        const reason = err instanceof Error ? err.message : 'Replay close failed';
+        appendLog(`Could not close replay session: ${reason}`, 'warn');
+      });
     }
   };
 

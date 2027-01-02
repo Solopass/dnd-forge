@@ -482,6 +482,18 @@ check('webrtc: human browser player clicks End turn alongside a live AI seat (ta
   }
 });
 
+check('two contexts: host can toggle host-authoritative party stash mode', async () => {
+  const dlg = await openLiveTable(a, 'Remote WebRTC (No Server)');
+  const toggle = dlg.getByLabel('Host-authoritative party stash (players send requests)');
+  await toggle.waitFor({ state: 'visible', timeout: 10_000 });
+  const before = await toggle.isChecked();
+  await toggle.click();
+  expect(await toggle.isChecked()).toBe(!before);
+  await toggle.click();
+  expect(await toggle.isChecked()).toBe(before);
+  await closeDialogs(a);
+});
+
 afterAll(async () => {
   await closeSession(sB).catch(() => undefined);
   await closeSession(sA).catch(() => undefined);

@@ -513,7 +513,7 @@ export function CommandPalette({
               </div>
             )}
             {isActionsMode ? (
-              <div className="compendium__list" aria-label="Quick actions">
+              <div className="compendium__list" role="region" aria-label="Quick actions">
                 {activeCharacterId && (
                   <div className="card forge-stack" data-testid="palette-favorite-rolls">
                     <div className="forge-row wrap gap-2">
@@ -589,7 +589,7 @@ export function CommandPalette({
               </div>
             ) : (
             <div className="compendium__panes">
-              <div className="compendium__list" aria-label="Results">
+              <div className="compendium__list" role="region" aria-label="Results">
                 {matches.map((item) => (
                   <button
                     key={item.id}

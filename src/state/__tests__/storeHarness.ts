@@ -82,6 +82,7 @@ export function useFreshDatabase() {
     await db.transaction('rw', db.tables, () => undefined);
     while (isolatedDbs.length > 0) {
       const extra = isolatedDbs.pop()!;
+      await extra.transaction('rw', extra.tables, () => undefined).catch(() => undefined);
       await extra.delete();
     }
     localStorage.clear();

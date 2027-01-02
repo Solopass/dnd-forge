@@ -154,4 +154,34 @@ describe('local-ai-codm', () => {
     );
     expect(res.linkedTitles).toEqual(['Elara', 'Sunken Keep Gate']);
   });
+
+  it('handles null JSON and non-string content payloads without throwing TypeError', async () => {
+    const nullFetch = vi.fn(async () =>
+      new Response('null', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    ) as unknown as typeof fetch;
+
+    await expect(
+      requestLocalCoDmDraft({
+        config: { enabled: true, baseUrl: DEFAULT_LOCAL_AI_ENDPOINT, model: 'llama3.2' },
+        kind: 'tavern_rumors',
+        fetchImpl: nullFetch,
+      })
+    ).rejects.toThrow(/invalid JSON/i);
+
+    const partsFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: [{ type: 'text', text: 'A lantern flickers.' }] } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    const result = await requestLocalCoDmDraft({
+      config: { enabled: true, baseUrl: DEFAULT_LOCAL_AI_ENDPOINT, model: 'llama3.2' },
+      kind: 'location_scene',
+      fetchImpl: partsFetch,
+    });
+    expect(result.text).toBe('A lantern flickers.');
+  });
 });

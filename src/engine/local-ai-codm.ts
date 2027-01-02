@@ -237,21 +237,33 @@ export async function requestLocalCoDmDraft(params: {
     throw new Error(`Local AI server returned HTTP ${response.status} (${response.statusText || 'error'}).`);
   }
 
-  let data: {
-    choices?: Array<{ message?: { content?: string }; text?: string }>;
-    message?: { content?: string };
-    model?: string;
-  };
+  let rawData: unknown;
   try {
-    data = (await response.json()) as typeof data;
+    rawData = await response.json();
   } catch {
     throw new Error('Local AI server returned invalid JSON.');
   }
-  const content =
+  if (!rawData || typeof rawData !== 'object' || Array.isArray(rawData)) {
+    throw new Error('Local AI server returned invalid JSON.');
+  }
+  const data = rawData as {
+    choices?: Array<{ message?: { content?: unknown }; text?: unknown }>;
+    message?: { content?: unknown };
+    model?: unknown;
+  };
+  const rawContent =
     data.choices?.[0]?.message?.content ??
     data.choices?.[0]?.text ??
     data.message?.content ??
     '';
+  const content =
+    typeof rawContent === 'string'
+      ? rawContent
+      : Array.isArray(rawContent)
+        ? rawContent
+            .map((part) => (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string' ? (part as { text: string }).text : ''))
+            .join('')
+        : '';
   const text = content.trim();
   if (!text) {
     throw new Error('Local AI server returned an empty response.');

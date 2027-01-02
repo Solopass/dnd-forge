@@ -37,6 +37,7 @@ export function useBattlemapActions(core: StoreCore) {
     setActivePings,
     pushToast,
     campaign,
+    db,
   } = core;
   const campaignWeather = campaign.clock?.weather ?? '';
   const weatherRef = useRef(campaignWeather);
@@ -827,7 +828,7 @@ export function useBattlemapActions(core: StoreCore) {
         lights: m?.lights ? m.lights.map((l) => ({ ...l })) : [],
         updatedAt: new Date().toISOString(),
       };
-      await saveScene(scene);
+      await saveScene(scene, db);
       setScenes((prev) => [scene, ...prev.filter((s) => s.id !== scene.id)]);
       appendLog(`Saved battlemap scene "${clean}".`, 'info');
     },
@@ -899,7 +900,7 @@ export function useBattlemapActions(core: StoreCore) {
 
   const deleteScene = useCallback(
     async (sceneId: string) => {
-      await deleteSceneRecord(sceneId);
+      await deleteSceneRecord(sceneId, db);
       setScenes((prev) => prev.filter((s) => s.id !== sceneId));
       core.persistCampaign((prev) =>
         prev.entries.some((e) => e.sceneId === sceneId)

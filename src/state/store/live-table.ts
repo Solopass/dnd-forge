@@ -130,6 +130,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
     setContentFixes,
     campaign,
     sharedHandoutRef,
+    db,
   } = core;
   const campaignRef = useRef(campaign);
   campaignRef.current = campaign;
@@ -191,7 +192,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
       if (held?.raging && !remote.combatants.some((c) => c.id === held.id)) core.setRagingSheets((prev) => ({ ...prev, [rawCharRef.current.id]: true }));
       encounterRef.current = remote;
       setEncounter(remote);
-      void saveEncounter(remote).catch((err) => {
+      void saveEncounter(remote, db).catch((err) => {
         const reason = err instanceof Error ? err.message : 'Storage write failed';
         appendLog(`Could not save synced encounter: ${reason}`, 'warn');
       });
@@ -798,7 +799,7 @@ export function useLiveTableActions(core: StoreCore, deps: LiveTableDeps) {
         appendLog(`[LIVE] Ignored a fix from ${msg.senderName} (unknown entry or malformed).`, 'warn');
         return;
       }
-      void saveContentFix(fix)
+      void saveContentFix(fix, db)
         .then(() => {
           setContentFixes((prev) => [...prev.filter((f) => f.id !== fix.id), fix]);
           appendLog(`[LIVE] ${msg.senderName} proposed a fix for "${entry.name}": ${fix.note}`, 'info');

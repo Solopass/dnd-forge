@@ -196,57 +196,57 @@ export class DndForgeDatabase extends Dexie {
 
 export const db = new DndForgeDatabase();
 
-export async function saveCharacter(character: RawCharacterState): Promise<void> {
+export async function saveCharacter(character: RawCharacterState, targetDb: DndForgeDatabase = db): Promise<void> {
   const cleanPayload = structuredClone(character);
-  await db.characters.put(cleanPayload);
+  await targetDb.characters.put(cleanPayload);
   noteDataChanged();
 }
 
-export async function saveEncounter(encounter: CombatEncounterState): Promise<void> {
+export async function saveEncounter(encounter: CombatEncounterState, targetDb: DndForgeDatabase = db): Promise<void> {
   const cleanPayload = structuredClone(encounter);
-  await db.encounters.put(cleanPayload);
+  await targetDb.encounters.put(cleanPayload);
   noteDataChanged();
 }
 
-export async function saveCampaign(campaign: CampaignRecord): Promise<void> {
+export async function saveCampaign(campaign: CampaignRecord, targetDb: DndForgeDatabase = db): Promise<void> {
   const cleanPayload = structuredClone(campaign);
-  await db.campaigns.put(cleanPayload);
+  await targetDb.campaigns.put(cleanPayload);
   noteDataChanged();
 }
 
-export async function saveScene(scene: BattlemapScene): Promise<void> {
+export async function saveScene(scene: BattlemapScene, targetDb: DndForgeDatabase = db): Promise<void> {
   const cleanPayload = structuredClone(scene);
-  await db.scenes.put(cleanPayload);
+  await targetDb.scenes.put(cleanPayload);
   noteDataChanged();
 }
 
-export async function saveDuplicateDecision(decision: DuplicateDecision): Promise<void> {
-  await db.dupDecisions.put(structuredClone(decision));
+export async function saveDuplicateDecision(decision: DuplicateDecision, targetDb: DndForgeDatabase = db): Promise<void> {
+  await targetDb.dupDecisions.put(structuredClone(decision));
   noteDataChanged();
 }
 
-export async function deleteDuplicateDecision(id: string): Promise<void> {
-  await db.dupDecisions.delete(id);
+export async function deleteDuplicateDecision(id: string, targetDb: DndForgeDatabase = db): Promise<void> {
+  await targetDb.dupDecisions.delete(id);
   noteDataChanged();
 }
 
-export async function saveContentFix(fix: ContentFix): Promise<void> {
-  await db.contentFixes.put(structuredClone(fix));
+export async function saveContentFix(fix: ContentFix, targetDb: DndForgeDatabase = db): Promise<void> {
+  await targetDb.contentFixes.put(structuredClone(fix));
   noteDataChanged();
 }
 
-export async function saveContentFixes(fixes: ContentFix[]): Promise<void> {
-  if (fixes.length > 0) await db.contentFixes.bulkPut(structuredClone(fixes));
+export async function saveContentFixes(fixes: ContentFix[], targetDb: DndForgeDatabase = db): Promise<void> {
+  if (fixes.length > 0) await targetDb.contentFixes.bulkPut(structuredClone(fixes));
   noteDataChanged();
 }
 
-export async function deleteContentFix(id: string): Promise<void> {
-  await db.contentFixes.delete(id);
+export async function deleteContentFix(id: string, targetDb: DndForgeDatabase = db): Promise<void> {
+  await targetDb.contentFixes.delete(id);
   noteDataChanged();
 }
 
-export async function savePack(pack: InstalledPack): Promise<void> {
-  await db.packs.put(structuredClone(pack));
+export async function savePack(pack: InstalledPack, targetDb: DndForgeDatabase = db): Promise<void> {
+  await targetDb.packs.put(structuredClone(pack));
   noteDataChanged();
 }
 
@@ -255,14 +255,14 @@ export async function savePack(pack: InstalledPack): Promise<void> {
  * Content fixes and duplicate decisions that point at them are kept but marked `orphaned`.
  * Returns the removed entity ids.
  */
-export async function removePackFromDb(packId: string): Promise<string[]> {
+export async function removePackFromDb(packId: string, targetDb: DndForgeDatabase = db): Promise<string[]> {
   const removed: string[] = [];
-  await db.transaction('rw', [db.compendium, db.packs, db.contentFixes, db.dupDecisions], async () => {
-    const owned = await db.compendium.where('packId').equals(packId).primaryKeys();
+  await targetDb.transaction('rw', [targetDb.compendium, targetDb.packs, targetDb.contentFixes, targetDb.dupDecisions], async () => {
+    const owned = await targetDb.compendium.where('packId').equals(packId).primaryKeys();
     removed.push(...owned);
-    await db.compendium.bulkDelete(owned);
-    await db.packs.delete(packId);
-    if (owned.length > 0) await markOrphans(new Set(owned), true);
+    await targetDb.compendium.bulkDelete(owned);
+    await targetDb.packs.delete(packId);
+    if (owned.length > 0) await markOrphans(new Set(owned), true, targetDb);
   });
   noteDataChanged();
   return removed;
@@ -273,7 +273,10 @@ export async function removePackFromDb(packId: string): Promise<string[]> {
  * a pack adopted): content fixes, duplicate decisions and the copies on character sheets (whose ids are
  * the entry id plus a "-<time>" suffix). `map` is old id -> new id.
  */
-export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<{ fixes: number; decisions: number; characterItems: number }> {
+export async function adoptEntityIds(
+  map: ReadonlyMap<string, string>,
+  targetDb: DndForgeDatabase = db
+): Promise<{ fixes: number; decisions: number; characterItems: number }> {
   const done = { fixes: 0, decisions: 0, characterItems: 0 };
   if (map.size === 0) return done;
   const prefixes = [...map.keys()].sort((a, b) => b.length - a.length);
@@ -283,12 +286,12 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
     const hit = prefixes.find((old) => id.startsWith(`${old}-`) && /^[a-z0-9]+$/i.test(id.slice(old.length + 1)));
     return hit ? `${map.get(hit)!}${id.slice(hit.length)}` : id;
   };
-  await db.transaction('rw', [db.contentFixes, db.dupDecisions, db.characters], async () => {
-    const fixes = (await db.contentFixes.toArray()).filter((f) => map.has(f.entityId));
+  await targetDb.transaction('rw', [targetDb.contentFixes, targetDb.dupDecisions, targetDb.characters], async () => {
+    const fixes = (await targetDb.contentFixes.toArray()).filter((f) => map.has(f.entityId));
     for (const f of fixes) f.entityId = map.get(f.entityId)!;
-    if (fixes.length > 0) await db.contentFixes.bulkPut(fixes);
+    if (fixes.length > 0) await targetDb.contentFixes.bulkPut(fixes);
     done.fixes = fixes.length;
-    const allDecisions = await db.dupDecisions.toArray();
+    const allDecisions = await targetDb.dupDecisions.toArray();
     const existingDecisionIds = new Set(allDecisions.map((d) => d.id));
     const decisions = allDecisions.filter((d) => d.memberIds.some((m) => map.has(m)) || (d.keepId !== undefined && map.has(d.keepId)));
     const staleDecisionIds: string[] = [];
@@ -314,10 +317,10 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
       }
       toPut.push(d);
     }
-    if (staleDecisionIds.length > 0) await db.dupDecisions.bulkDelete(staleDecisionIds);
-    if (toPut.length > 0) await db.dupDecisions.bulkPut(toPut);
+    if (staleDecisionIds.length > 0) await targetDb.dupDecisions.bulkDelete(staleDecisionIds);
+    if (toPut.length > 0) await targetDb.dupDecisions.bulkPut(toPut);
     done.decisions = toPut.length;
-    const characters = await db.characters.toArray();
+    const characters = await targetDb.characters.toArray();
     const changed: RawCharacterState[] = [];
     for (const ch of characters) {
       if (!Array.isArray(ch.items)) continue;
@@ -331,7 +334,7 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
       });
       if (touched) changed.push({ ...ch, items });
     }
-    if (changed.length > 0) await db.characters.bulkPut(changed);
+    if (changed.length > 0) await targetDb.characters.bulkPut(changed);
   });
   if (done.fixes > 0 || done.decisions > 0 || done.characterItems > 0) {
     noteDataChanged();
@@ -340,35 +343,39 @@ export async function adoptEntityIds(map: ReadonlyMap<string, string>): Promise<
 }
 
 /** Sets or clears `orphaned` on fixes / duplicate decisions that point at the given entity ids. */
-export async function markOrphans(entityIds: ReadonlySet<string>, orphaned: boolean): Promise<void> {
-  const fixes = (await db.contentFixes.toArray()).filter((f) => entityIds.has(f.entityId) && !!f.orphaned !== orphaned);
+export async function markOrphans(entityIds: ReadonlySet<string>, orphaned: boolean, targetDb: DndForgeDatabase = db): Promise<void> {
+  const fixes = (await targetDb.contentFixes.toArray()).filter((f) => entityIds.has(f.entityId) && !!f.orphaned !== orphaned);
   for (const f of fixes) {
     if (orphaned) f.orphaned = true;
     else delete f.orphaned;
   }
-  if (fixes.length > 0) await db.contentFixes.bulkPut(fixes);
-  const decisions = (await db.dupDecisions.toArray()).filter(
+  if (fixes.length > 0) await targetDb.contentFixes.bulkPut(fixes);
+  const decisions = (await targetDb.dupDecisions.toArray()).filter(
     (d) => d.memberIds.some((m) => entityIds.has(m)) && !!d.orphaned !== orphaned
   );
   for (const d of decisions) {
     if (orphaned) d.orphaned = true;
     else delete d.orphaned;
   }
-  if (decisions.length > 0) await db.dupDecisions.bulkPut(decisions);
+  if (decisions.length > 0) await targetDb.dupDecisions.bulkPut(decisions);
 }
 
-export async function deleteSceneRecord(sceneId: string): Promise<void> {
-  await db.scenes.delete(sceneId);
+export async function deleteSceneRecord(sceneId: string, targetDb: DndForgeDatabase = db): Promise<void> {
+  await targetDb.scenes.delete(sceneId);
   noteDataChanged();
 }
 
 /** `trackChange: false` for rebuildable writes (built-in content, Free5e auto-sync) that must not count as the person's edits. */
-export async function upsertCompendiumEntities(entities: CompendiumEntity[], options: { trackChange?: boolean } = {}): Promise<number> {
+export async function upsertCompendiumEntities(
+  entities: CompendiumEntity[],
+  options: { trackChange?: boolean } = {},
+  targetDb: DndForgeDatabase = db
+): Promise<number> {
   const indexed: IndexedCompendiumRecord[] = entities.map((item) => ({
     ...structuredClone(item),
     searchTokens: buildSearchTokens(item),
   }));
-  await db.compendium.bulkPut(indexed);
+  await targetDb.compendium.bulkPut(indexed);
   if (options.trackChange !== false) noteDataChanged();
   return indexed.length;
 }
@@ -377,18 +384,18 @@ export async function upsertCompendiumEntities(entities: CompendiumEntity[], opt
  * Removes the fake one-letter spells ("A".."Z", ids `free5e-spl-a`..) that older Free5e syncs
  * created from the repo's alphabetical index pages (audit item C2). Safe to run on every start.
  */
-export async function removeFree5eIndexJunk(): Promise<number> {
+export async function removeFree5eIndexJunk(targetDb: DndForgeDatabase = db): Promise<number> {
   const junkIds = 'abcdefghijklmnopqrstuvwxyz'.split('').map((letter) => `free5e-spl-${letter}`);
-  const existing = await db.compendium.bulkGet(junkIds);
+  const existing = await targetDb.compendium.bulkGet(junkIds);
   const toDelete = junkIds.filter((_, i) => existing[i] !== undefined);
-  if (toDelete.length > 0) await db.compendium.bulkDelete(toDelete);
+  if (toDelete.length > 0) await targetDb.compendium.bulkDelete(toDelete);
   return toDelete.length;
 }
 
 /** Appends events to the game log (one batch write; counts as a change for backups). Rows get their `seq` from the database. */
-export async function appendGameLog(events: GameLogEvent[]): Promise<number[]> {
+export async function appendGameLog(events: GameLogEvent[], targetDb: DndForgeDatabase = db): Promise<number[]> {
   if (events.length === 0) return [];
-  const keys = await db.gameLog.bulkAdd(
+  const keys = await targetDb.gameLog.bulkAdd(
     events.map(({ seq: _seq, ...rest }) => rest as GameLogEvent),
     { allKeys: true }
   );
@@ -397,15 +404,19 @@ export async function appendGameLog(events: GameLogEvent[]): Promise<number[]> {
 }
 
 /** Newest-first page of one campaign's log: the last `limit` rows, or the `limit` rows older than `beforeSeq`. */
-export async function loadGameLog(campaignId: string, options: { limit: number; beforeSeq?: number }): Promise<GameLogEvent[]> {
+export async function loadGameLog(
+  campaignId: string,
+  options: { limit: number; beforeSeq?: number },
+  targetDb: DndForgeDatabase = db
+): Promise<GameLogEvent[]> {
   // timestamp order (via [campaignId+timestamp] index) newest first, with `seq` breaking ties so merged rows appear chronologically without renumbering existing `seq`s
-  const rows = await db.gameLog
+  const rows = await targetDb.gameLog
     .where('[campaignId+timestamp]')
     .between([campaignId, Dexie.minKey], [campaignId, Dexie.maxKey], true, true)
     .toArray();
   rows.sort((a, b) => b.timestamp - a.timestamp || (b.seq ?? 0) - (a.seq ?? 0));
   if (options.beforeSeq === undefined) return rows.slice(0, options.limit);
-  const pivot = await db.gameLog.get(options.beforeSeq);
+  const pivot = await targetDb.gameLog.get(options.beforeSeq);
   const filtered =
     pivot && pivot.campaignId === campaignId
       ? rows.filter(
@@ -418,49 +429,58 @@ export async function loadGameLog(campaignId: string, options: { limit: number; 
 }
 
 /** Time-ordered log rows of one campaign between two moments (both included); `seq` breaks ties. Uses the `[campaignId+timestamp]` index. */
-export async function loadGameLogRange(campaignId: string, from: number, to: number): Promise<GameLogEvent[]> {
-  return db.gameLog.where('[campaignId+timestamp]').between([campaignId, from], [campaignId, to], true, true).toArray();
+export async function loadGameLogRange(
+  campaignId: string,
+  from: number,
+  to: number,
+  targetDb: DndForgeDatabase = db
+): Promise<GameLogEvent[]> {
+  return targetDb.gameLog.where('[campaignId+timestamp]').between([campaignId, from], [campaignId, to], true, true).toArray();
 }
 
 /** Every log timestamp of a campaign, oldest first (for listing log-only sessions without keeping the rows). */
-export async function loadGameLogTimes(campaignId: string): Promise<number[]> {
-  const times = await db.gameLog.where('campaignId').equals(campaignId).toArray((rows) => rows.map((r) => r.timestamp));
+export async function loadGameLogTimes(campaignId: string, targetDb: DndForgeDatabase = db): Promise<number[]> {
+  const times = await targetDb.gameLog.where('campaignId').equals(campaignId).toArray((rows) => rows.map((r) => r.timestamp));
   return times.sort((a, b) => a - b);
 }
 
 /** Writes replay frames (one batch) and any new pictures they refer to. Pictures already stored are not written again. */
-export async function appendReplayFrames(frames: ReplayFrame[], assets: Record<string, string> = {}): Promise<void> {
+export async function appendReplayFrames(
+  frames: ReplayFrame[],
+  assets: Record<string, string> = {},
+  targetDb: DndForgeDatabase = db
+): Promise<void> {
   const hashes = Object.keys(assets);
   if (frames.length === 0 && hashes.length === 0) return;
-  await db.transaction('rw', [db.replayFrames, db.replayAssets], async () => {
+  await targetDb.transaction('rw', [targetDb.replayFrames, targetDb.replayAssets], async () => {
     if (hashes.length > 0) {
-      const have = new Set((await db.replayAssets.bulkGet(hashes)).filter((a): a is ReplayAsset => a !== undefined).map((a) => a.hash));
+      const have = new Set((await targetDb.replayAssets.bulkGet(hashes)).filter((a): a is ReplayAsset => a !== undefined).map((a) => a.hash));
       const fresh = hashes.filter((h) => !have.has(h)).map((hash): ReplayAsset => ({ hash, dataUrl: assets[hash]! }));
-      if (fresh.length > 0) await db.replayAssets.bulkPut(fresh);
+      if (fresh.length > 0) await targetDb.replayAssets.bulkPut(fresh);
     }
-    if (frames.length > 0) await db.replayFrames.bulkAdd(frames.map(({ seq: _seq, ...rest }) => rest as ReplayFrame));
+    if (frames.length > 0) await targetDb.replayFrames.bulkAdd(frames.map(({ seq: _seq, ...rest }) => rest as ReplayFrame));
   });
   noteDataChanged();
 }
 
 /** All frames of one session in time order. */
-export async function loadReplayFrames(sessionId: string): Promise<ReplayFrame[]> {
-  return db.replayFrames.where('[sessionId+timestamp]').between([sessionId, Dexie.minKey], [sessionId, Dexie.maxKey]).toArray();
+export async function loadReplayFrames(sessionId: string, targetDb: DndForgeDatabase = db): Promise<ReplayFrame[]> {
+  return targetDb.replayFrames.where('[sessionId+timestamp]').between([sessionId, Dexie.minKey], [sessionId, Dexie.maxKey]).toArray();
 }
 
-export async function countReplayFrames(sessionId: string): Promise<number> {
-  return db.replayFrames.where('sessionId').equals(sessionId).count();
+export async function countReplayFrames(sessionId: string, targetDb: DndForgeDatabase = db): Promise<number> {
+  return targetDb.replayFrames.where('sessionId').equals(sessionId).count();
 }
 
 /** Time of the newest frame of a session, or null when it has none. */
-export async function lastReplayFrameTime(sessionId: string): Promise<number | null> {
-  const row = await db.replayFrames.where('[sessionId+timestamp]').between([sessionId, Dexie.minKey], [sessionId, Dexie.maxKey]).last();
+export async function lastReplayFrameTime(sessionId: string, targetDb: DndForgeDatabase = db): Promise<number | null> {
+  const row = await targetDb.replayFrames.where('[sessionId+timestamp]').between([sessionId, Dexie.minKey], [sessionId, Dexie.maxKey]).last();
   return row ? row.timestamp : null;
 }
 
 /** The pictures (data URLs) for a list of hashes, by hash. A hash that is not stored is left out. */
-export async function getReplayAssets(hashes: string[]): Promise<Record<string, string>> {
-  const rows = await db.replayAssets.bulkGet(hashes);
+export async function getReplayAssets(hashes: string[], targetDb: DndForgeDatabase = db): Promise<Record<string, string>> {
+  const rows = await targetDb.replayAssets.bulkGet(hashes);
   const out: Record<string, string> = {};
   for (const r of rows) if (r) out[r.hash] = r.dataUrl;
   return out;
@@ -470,62 +490,68 @@ export async function getReplayAssets(hashes: string[]): Promise<Record<string, 
  * Removes one session's frames, then the pictures nothing refers to any more. The game log is not touched.
  * Returns how many frames and pictures were removed.
  */
-export async function deleteReplaySession(sessionId: string): Promise<{ frames: number; assets: number }> {
-  const result = await db.transaction('rw', [db.replayFrames, db.replayAssets], async () => {
-    const frames = await db.replayFrames.where('sessionId').equals(sessionId).delete();
+export async function deleteReplaySession(
+  sessionId: string,
+  targetDb: DndForgeDatabase = db
+): Promise<{ frames: number; assets: number }> {
+  const result = await targetDb.transaction('rw', [targetDb.replayFrames, targetDb.replayAssets], async () => {
+    const frames = await targetDb.replayFrames.where('sessionId').equals(sessionId).delete();
     const stillUsed = new Set<string>();
-    await db.replayFrames.each((f) => {
+    await targetDb.replayFrames.each((f) => {
       for (const h of assetHashesIn(f.data)) stillUsed.add(h);
     });
-    const unused = (await db.replayAssets.toCollection().primaryKeys()).filter((h) => !stillUsed.has(h));
-    if (unused.length > 0) await db.replayAssets.bulkDelete(unused);
+    const unused = (await targetDb.replayAssets.toCollection().primaryKeys()).filter((h) => !stillUsed.has(h));
+    if (unused.length > 0) await targetDb.replayAssets.bulkDelete(unused);
     return { frames, assets: unused.length };
   });
   noteDataChanged();
   return result;
 }
 
-export async function exportFullBundle(options: { includeReplays?: boolean } = {}): Promise<BackupBundle> {
+export async function exportFullBundle(
+  options: { includeReplays?: boolean } = {},
+  targetDb: DndForgeDatabase = db
+): Promise<BackupBundle> {
   const includeReplays = options.includeReplays !== false;
   const tables = includeReplays
     ? [
-        db.characters,
-        db.compendium,
-        db.encounters,
-        db.campaigns,
-        db.scenes,
-        db.dupDecisions,
-        db.contentFixes,
-        db.packs,
-        db.gameLog,
-        db.replayFrames,
-        db.replayAssets,
+        targetDb.characters,
+        targetDb.compendium,
+        targetDb.encounters,
+        targetDb.campaigns,
+        targetDb.scenes,
+        targetDb.dupDecisions,
+        targetDb.contentFixes,
+        targetDb.packs,
+        targetDb.gameLog,
+        targetDb.replayFrames,
+        targetDb.replayAssets,
       ]
     : [
-        db.characters,
-        db.compendium,
-        db.encounters,
-        db.campaigns,
-        db.scenes,
-        db.dupDecisions,
-        db.contentFixes,
-        db.packs,
-        db.gameLog,
+        targetDb.characters,
+        targetDb.compendium,
+        targetDb.encounters,
+        targetDb.campaigns,
+        targetDb.scenes,
+        targetDb.dupDecisions,
+        targetDb.contentFixes,
+        targetDb.packs,
+        targetDb.gameLog,
       ];
   const [characters, compendiumRecords, encounters, campaigns, scenes, dupDecisions, contentFixes, packs, gameLog, replayFrames, replayAssets] =
-    await db.transaction('r', tables, async () =>
+    await targetDb.transaction('r', tables, async () =>
       Promise.all([
-        db.characters.toArray(),
-        db.compendium.toArray(),
-        db.encounters.toArray(),
-        db.campaigns.toArray(),
-        db.scenes.toArray(),
-        db.dupDecisions.toArray(),
-        db.contentFixes.toArray(),
-        db.packs.toArray(),
-        db.gameLog.orderBy('seq').toArray(),
-        includeReplays ? db.replayFrames.orderBy('seq').toArray() : Promise.resolve(undefined),
-        includeReplays ? db.replayAssets.toArray() : Promise.resolve(undefined),
+        targetDb.characters.toArray(),
+        targetDb.compendium.toArray(),
+        targetDb.encounters.toArray(),
+        targetDb.campaigns.toArray(),
+        targetDb.scenes.toArray(),
+        targetDb.dupDecisions.toArray(),
+        targetDb.contentFixes.toArray(),
+        targetDb.packs.toArray(),
+        targetDb.gameLog.orderBy('seq').toArray(),
+        includeReplays ? targetDb.replayFrames.orderBy('seq').toArray() : Promise.resolve(undefined),
+        includeReplays ? targetDb.replayAssets.toArray() : Promise.resolve(undefined),
       ])
     );
 
@@ -554,7 +580,8 @@ export async function exportFullBundle(options: { includeReplays?: boolean } = {
 
 export async function importBackupBundle(
   rawJson: unknown,
-  mode: 'merge' | 'replace'
+  mode: 'merge' | 'replace',
+  targetDb: DndForgeDatabase = db
 ): Promise<{ importedCharacters: number; importedEntities: number; importedEncounters: number; warnings: string[] }> {
   if (typeof rawJson !== 'object' || rawJson === null || Array.isArray(rawJson)) {
     throw new Error('Invalid JSON payload: expected a root object.');
@@ -714,90 +741,90 @@ export async function importBackupBundle(
     });
   };
 
-  await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog, db.replayFrames, db.replayAssets], async () => {
+  await targetDb.transaction('rw', [targetDb.characters, targetDb.compendium, targetDb.encounters, targetDb.campaigns, targetDb.scenes, targetDb.dupDecisions, targetDb.contentFixes, targetDb.packs, targetDb.gameLog, targetDb.replayFrames, targetDb.replayAssets], async () => {
     if (mode === 'replace') {
       const shouldClearTable = (raw: unknown, validCount: number): boolean =>
         Array.isArray(raw) && (raw.length === 0 || validCount > 0);
-      await db.characters.clear();
-      if (shouldClearTable(candidate.compendium, validCompendium.length)) await db.compendium.clear();
-      if (shouldClearTable(candidate.encounters, validEncounters.length)) await db.encounters.clear();
-      if (shouldClearTable(candidate.campaigns, validCampaigns.length)) await db.campaigns.clear();
-      if (shouldClearTable(candidate.scenes, validScenes.length)) await db.scenes.clear();
-      if (shouldClearTable(candidate.dupDecisions, validDecisions.length)) await db.dupDecisions.clear();
-      if (shouldClearTable(candidate.contentFixes, validFixes.length)) await db.contentFixes.clear();
-      if (shouldClearTable(candidate.packs, validPacks.length)) await db.packs.clear();
-      if (shouldClearTable(candidate.gameLog, validGameLog.length)) await db.gameLog.clear();
+      await targetDb.characters.clear();
+      if (shouldClearTable(candidate.compendium, validCompendium.length)) await targetDb.compendium.clear();
+      if (shouldClearTable(candidate.encounters, validEncounters.length)) await targetDb.encounters.clear();
+      if (shouldClearTable(candidate.campaigns, validCampaigns.length)) await targetDb.campaigns.clear();
+      if (shouldClearTable(candidate.scenes, validScenes.length)) await targetDb.scenes.clear();
+      if (shouldClearTable(candidate.dupDecisions, validDecisions.length)) await targetDb.dupDecisions.clear();
+      if (shouldClearTable(candidate.contentFixes, validFixes.length)) await targetDb.contentFixes.clear();
+      if (shouldClearTable(candidate.packs, validPacks.length)) await targetDb.packs.clear();
+      if (shouldClearTable(candidate.gameLog, validGameLog.length)) await targetDb.gameLog.clear();
       // a backup made without replays (or with assets and no frames) must not wipe the replays that are here
       if (validReplayFrames.length > 0) {
-        await db.replayFrames.clear();
+        await targetDb.replayFrames.clear();
         if (shouldClearTable(candidate.replayAssets, validReplayAssets.length)) {
-          await db.replayAssets.clear();
+          await targetDb.replayAssets.clear();
         }
       }
     }
     if (validCharacters.length > 0) {
-      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.characters, validCharacters) : validCharacters;
-      if (rows.length > 0) await db.characters.bulkPut(structuredClone(rows));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(targetDb.characters, validCharacters) : validCharacters;
+      if (rows.length > 0) await targetDb.characters.bulkPut(structuredClone(rows));
     }
     if (validCompendium.length > 0) {
-      await upsertCompendiumEntities(validCompendium);
+      await upsertCompendiumEntities(validCompendium, {}, targetDb);
     }
     if (validEncounters.length > 0) {
-      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.encounters, validEncounters) : validEncounters;
-      if (rows.length > 0) await db.encounters.bulkPut(structuredClone(rows));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(targetDb.encounters, validEncounters) : validEncounters;
+      if (rows.length > 0) await targetDb.encounters.bulkPut(structuredClone(rows));
     }
     if (validCampaigns.length > 0) {
-      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.campaigns, validCampaigns) : validCampaigns;
-      if (rows.length > 0) await db.campaigns.bulkPut(structuredClone(rows));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(targetDb.campaigns, validCampaigns) : validCampaigns;
+      if (rows.length > 0) await targetDb.campaigns.bulkPut(structuredClone(rows));
     }
     if (validScenes.length > 0) {
-      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(db.scenes, validScenes) : validScenes;
-      if (rows.length > 0) await db.scenes.bulkPut(structuredClone(rows));
+      const rows = mode === 'merge' ? await pickNewerByUpdatedAt(targetDb.scenes, validScenes) : validScenes;
+      if (rows.length > 0) await targetDb.scenes.bulkPut(structuredClone(rows));
     }
     if (validDecisions.length > 0) {
-      await db.dupDecisions.bulkPut(structuredClone(validDecisions));
+      await targetDb.dupDecisions.bulkPut(structuredClone(validDecisions));
     }
     if (validFixes.length > 0) {
-      await db.contentFixes.bulkPut(structuredClone(validFixes));
+      await targetDb.contentFixes.bulkPut(structuredClone(validFixes));
     }
     if (validPacks.length > 0) {
-      await db.packs.bulkPut(structuredClone(validPacks));
+      await targetDb.packs.bulkPut(structuredClone(validPacks));
     }
     if (validGameLog.length > 0) {
       if (mode === 'replace') {
         // keep the original `seq` so the order of play is exactly as it was
-        await db.gameLog.bulkPut(structuredClone(validGameLog));
+        await targetDb.gameLog.bulkPut(structuredClone(validGameLog));
       } else {
         // merge: keep existing rows and seq intact, appending only new rows (sorted by timestamp for tidy new seqs)
         const gameLogKey = (r: GameLogEvent): string =>
           JSON.stringify([r.campaignId, r.timestamp, r.kind, r.visibility, r.senderId, r.tone, r.text]);
-        const existing = await db.gameLog.toArray();
+        const existing = await targetDb.gameLog.toArray();
         const have = new Set(existing.map(gameLogKey));
         const fresh = validGameLog
           .filter((r) => !have.has(gameLogKey(r)))
           .sort((a, b) => a.timestamp - b.timestamp || (a.seq ?? Number.MAX_SAFE_INTEGER) - (b.seq ?? Number.MAX_SAFE_INTEGER));
         if (fresh.length > 0) {
-          await db.gameLog.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as GameLogEvent));
+          await targetDb.gameLog.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as GameLogEvent));
         }
       }
     }
     if (validReplayAssets.length > 0) {
-      await db.replayAssets.bulkPut(structuredClone(validReplayAssets));
+      await targetDb.replayAssets.bulkPut(structuredClone(validReplayAssets));
     }
     if (validReplayFrames.length > 0) {
       if (mode === 'replace') {
-        await db.replayFrames.bulkPut(structuredClone(validReplayFrames));
+        await targetDb.replayFrames.bulkPut(structuredClone(validReplayFrames));
       } else {
         // merge: a frame already stored (same session, time, kind, and payload) is not added twice; new `seq` numbers
         const frameKey = (f: ReplayFrame) => `${f.sessionId}|${f.timestamp}|${f.kind}|${JSON.stringify(f.data)}`;
-        const have = new Set((await db.replayFrames.toArray()).map(frameKey));
+        const have = new Set((await targetDb.replayFrames.toArray()).map(frameKey));
         const fresh = validReplayFrames.filter((f) => {
           const key = frameKey(f);
           if (have.has(key)) return false;
           have.add(key);
           return true;
         });
-        await db.replayFrames.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as ReplayFrame));
+        await targetDb.replayFrames.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as ReplayFrame));
       }
     }
   });

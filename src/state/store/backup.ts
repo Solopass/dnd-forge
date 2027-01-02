@@ -22,7 +22,7 @@ import {
   type FolderPermission,
 } from '../../storage/backup-target';
 import { markBackedUp, pendingChangeSince } from '../../storage/change-tracker';
-import { CURRENT_SCHEMA_VERSION, db, exportFullBundle, importBackupBundle, saveCampaign, saveEncounter, upsertCompendiumEntities } from '../../storage/db';
+import { CURRENT_SCHEMA_VERSION, exportFullBundle, importBackupBundle, saveCampaign, saveEncounter, upsertCompendiumEntities } from '../../storage/db';
 import { decryptArchive, isEncryptedArchive } from '../../engine/encrypted-archive';
 import type { StoreCore } from './core';
 import type { useContentImportActions } from './content-import';
@@ -97,6 +97,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
     bumpUndoToken,
     encounterRef,
     defaultCampaign,
+    db,
   } = core;
   const { syncFree5ePack } = deps;
 
@@ -131,7 +132,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       const now = new Date(startedAt);
       try {
         const includeReplays = reason === 'before-restore' ? true : (await readBackupMeta()).includeReplays !== false;
-        const json = JSON.stringify(slimBundle(await exportFullBundle({ includeReplays })));
+        const json = JSON.stringify(slimBundle(await exportFullBundle({ includeReplays }, db)));
         const fileName = reason === 'before-restore' ? `sidereroll-before-restore-${startedAt}.json` : backupFileName(now);
         let target: BackupTargetKind;
         if (folder && folderUsable) {
@@ -365,7 +366,7 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       if (!safety.ok) return { ok: false, error: `Could not save a safety backup first (${safety.error}). Nothing was replaced.` };
       let summary: Awaited<ReturnType<typeof importBackupBundle>>;
       try {
-        summary = await importBackupBundle(parsed, 'replace');
+        summary = await importBackupBundle(parsed, 'replace', db);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         appendLog(`Restore failed: ${message}`, 'warn');
@@ -375,9 +376,9 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
       try {
         // slim backups leave out the rows the app rebuilds on start: put the built-in content back
         const builtins = [...BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities), ...(await loadCustomRepoEntities())];
-        await upsertCompendiumEntities(builtins, { trackChange: false });
-        if ((await db.encounters.count()) === 0) await saveEncounter(encounterRef.current);
-        if ((await db.campaigns.count()) === 0) await saveCampaign(defaultCampaign);
+        await upsertCompendiumEntities(builtins, { trackChange: false }, db);
+        if ((await db.encounters.count()) === 0) await saveEncounter(encounterRef.current, db);
+        if ((await db.campaigns.count()) === 0) await saveCampaign(defaultCampaign, db);
       } catch (err) {
         followUpErrors.push(err instanceof Error ? err.message : String(err));
       }

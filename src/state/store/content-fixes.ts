@@ -24,13 +24,13 @@ export type FixResult = { ok: true; fix: ContentFix } | { ok: false; error: stri
  * export / import fixes. Fixes live in their own table and layer on top of the stored entries.
  */
 export function useContentFixActions(core: StoreCore) {
-  const { compendium, effectiveCompendium, contentFixes, setContentFixes, appendLog, pushToast, liveSessionRef, liveStatus, rawChar } = core;
+  const { db, compendium, effectiveCompendium, contentFixes, setContentFixes, appendLog, pushToast, liveSessionRef, liveStatus, rawChar } = core;
 
   const authorLabel = (role: TableRole) => (role === 'player' ? 'Player' : 'DM');
 
   const putFix = useCallback(
     async (fix: ContentFix) => {
-      await saveContentFix(fix);
+      await saveContentFix(fix, db);
       setContentFixes((prev) => [...prev.filter((f) => f.id !== fix.id), fix]);
     },
     [setContentFixes]
@@ -98,7 +98,7 @@ export function useContentFixActions(core: StoreCore) {
     async (fixId: string, role: TableRole): Promise<boolean> => {
       if (role !== 'dm') return false;
       const gone = contentFixes.find((f) => f.id === fixId);
-      await deleteContentFix(fixId);
+      await deleteContentFix(fixId, db);
       setContentFixes((prev) => prev.filter((f) => f.id !== fixId));
       appendLog('Fix removed (entry is back to the original).', 'info');
       // the fix lives in its own table, not in the sheet history: Undo puts the same row back
@@ -127,7 +127,7 @@ export function useContentFixActions(core: StoreCore) {
       const { fixes, skipped } = isFixesFile
         ? parseFixesFile(raw, new Set(contentFixes.map((f) => f.id)))
         : patchMapToFixes(raw, compendium);
-      await saveContentFixes(fixes);
+      await saveContentFixes(fixes, db);
       setContentFixes((prev) => [...prev, ...fixes]);
       if (fixes.length > 0) {
         appendLog(`Imported ${fixes.length} fix(es) for review.`, 'info');

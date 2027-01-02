@@ -15,7 +15,7 @@ import { buildVariantBaseIndex, migrateCharacterVariants } from '../../engine/ma
 import { entitiesWithCleanNames } from '../../engine/import-normalize';
 import { BUILTIN_FINGERPRINT_KEY, builtinFingerprint } from '../../engine/builtin-fingerprint';
 import {
-  db,
+  type DndForgeDatabase,
   removeFree5eIndexJunk,
   saveCampaign,
   saveCharacter,
@@ -27,6 +27,7 @@ import { APP_VERSION } from '../../version';
 import type { ConsoleLine, LogOptions } from './types';
 
 interface UseStoreHydrationInput {
+  db: DndForgeDatabase;
   initialCharacter: RawCharacterState;
   initialEncounter: CombatEncounterState;
   defaultCampaign: CampaignRecord;
@@ -49,6 +50,7 @@ interface UseStoreHydrationInput {
 
 /** One-time startup hydration from Dexie, built-in SRD packs, custom content, and Free5e auto-sync. */
 export function useStoreHydration({
+  db,
   initialCharacter,
   initialEncounter,
   defaultCampaign,
@@ -83,14 +85,14 @@ export function useStoreHydration({
           const existingIds = new Set(allSaved.map((c) => c.id));
           const missingRepoChars = CUSTOM_REPO_CHARACTERS.filter((c) => !existingIds.has(c.id));
           for (const rc of missingRepoChars) {
-            await saveCharacter(rc);
+            await saveCharacter(rc, db);
           }
           // Old saves hold "+1 Longsword" as its own item: turn it into the base item + magic bonus.
           const variantIdx = buildVariantBaseIndex(BUILTIN_CONTENT_PACKS.flatMap((p) => p.entities));
           const combined: RawCharacterState[] = [];
           for (const ch of [...allSaved, ...missingRepoChars]) {
             const m = migrateCharacterVariants(ch, variantIdx);
-            if (m.changed) await saveCharacter(m.character);
+            if (m.changed) await saveCharacter(m.character, db);
             combined.push(m.character);
           }
           setCharacterList(combined);
@@ -98,10 +100,10 @@ export function useStoreHydration({
           const lastId = readActiveCharacterId();
           setRawChar(combined.find((c) => c.id === lastId) ?? combined[0]!);
         } else {
-          await saveCharacter(initialCharacter);
-          await upsertCompendiumEntities(initialCharacter.items, { trackChange: false });
+          await saveCharacter(initialCharacter, db);
+          await upsertCompendiumEntities(initialCharacter.items, { trackChange: false }, db);
           for (const rc of CUSTOM_REPO_CHARACTERS) {
-            await saveCharacter(rc);
+            await saveCharacter(rc, db);
           }
           if (active && CUSTOM_REPO_CHARACTERS.length > 0) {
             setCharacterList([initialCharacter, ...CUSTOM_REPO_CHARACTERS]);
@@ -113,7 +115,7 @@ export function useStoreHydration({
             savedEncounters.find((e) => e.id === initialEncounter.id) ?? savedEncounters[0]!;
           setEncounter(primary);
         } else {
-          await saveEncounter(initialEncounter);
+          await saveEncounter(initialEncounter, db);
           if (active) setEncounterList([initialEncounter]);
         }
         if (savedCampaigns.length > 0) {
@@ -121,7 +123,7 @@ export function useStoreHydration({
           const campaigns: CampaignRecord[] = [];
           for (const c of savedCampaigns) {
             const m = migrateCampaignPacks(c);
-            if (m !== c) await saveCampaign(m);
+            if (m !== c) await saveCampaign(m, db);
             campaigns.push(m);
           }
           if (active) {
@@ -129,7 +131,7 @@ export function useStoreHydration({
             setCampaign(campaigns[0]!);
           }
         } else {
-          await saveCampaign(defaultCampaign);
+          await saveCampaign(defaultCampaign, db);
           if (active) setCampaignList([defaultCampaign]);
         }
         if (active && savedScenes.length > 0) {
@@ -160,21 +162,21 @@ export function useStoreHydration({
           }
         }
         if (!canSkipBuiltins) {
-          await upsertCompendiumEntities(combinedEntities, { trackChange: false });
+          await upsertCompendiumEntities(combinedEntities, { trackChange: false }, db);
           try {
             localStorage.setItem(BUILTIN_FINGERPRINT_KEY, fingerprint);
           } catch {
             // ignore
           }
         }
-        await removeFree5eIndexJunk();
+        await removeFree5eIndexJunk(db);
         // rebuildable built-in rows that were retired (sheet copies are untouched)
         await db.compendium.bulkDelete([...RETIRED_BUILTIN_IDS]);
         let refreshed = await db.compendium.toArray();
         // old Free5e syncs stored names like "&#160;&#160;Dulcimer": clean them in place (same ids)
         const renamed = entitiesWithCleanNames(refreshed);
         if (renamed.length > 0) {
-          await upsertCompendiumEntities(renamed, { trackChange: false });
+          await upsertCompendiumEntities(renamed, { trackChange: false }, db);
           const renamedById = new Map(renamed.map((e) => [e.id, e]));
           refreshed = refreshed.map((e) => renamedById.get(e.id) ?? e);
         }
@@ -206,7 +208,7 @@ export function useStoreHydration({
             .then(async (changed) => {
               if (!active || changed === null) return;
               if (changed.length > 0) {
-                await upsertCompendiumEntities(changed, { trackChange: false });
+                await upsertCompendiumEntities(changed, { trackChange: false }, db);
                 setCompendium((prev) => {
                   const map = new Map(changed.map((e) => [e.id, e]));
                   return prev.map((e) => map.get(e.id) ?? e);
@@ -228,9 +230,9 @@ export function useStoreHydration({
           void fetchCampaignPackFromGitHub({ owner: 'Solopass', repo: 'free5e', branch: 'main' })
             .then(async (res) => {
               if (!active || res.entities.length === 0) return;
-              await upsertCompendiumEntities(res.entities, { trackChange: false });
+              await upsertCompendiumEntities(res.entities, { trackChange: false }, db);
               const packRecord = toInstalledPack(res, { owner: 'Solopass', repo: 'free5e', branch: 'main' });
-              await savePack(packRecord);
+              await savePack(packRecord, db);
               setPacks((prev) => [...prev.filter((p) => p.id !== packRecord.id), packRecord]);
               setCompendium((prev) => {
                 const map = new Map(prev.map((e) => [e.id, e]));
@@ -260,5 +262,5 @@ export function useStoreHydration({
     return () => {
       active = false;
     };
-  }, [initialCharacter, initialEncounter, defaultCampaign, appendLog]);
+  }, [db, initialCharacter, initialEncounter, defaultCampaign, appendLog]);
 }

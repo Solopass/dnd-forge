@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
-import { setupSecondStore, setupStore, useFreshDatabase, type StoreHook } from '../storeHarness';
+import { setupIsolatedStore, setupStore, useFreshDatabase, type StoreHook } from '../storeHarness';
 import { db } from '../../../storage/db';
 import { computeCharacterSheet } from '../../../engine/rules-math';
 import { stubVersionedGitHub } from '../../../engine/__tests__/fakeVersionedGithub';
@@ -55,8 +55,8 @@ const numbers = (h: StoreHook) => {
 describe('everything pack: Live Table', () => {
   it('a joining player gets the linked pack with its class, plays it with the DM\'s numbers, and rolls and the sheet reach the DM', async () => {
     const host = await setupStore();
-    // the player's app is open before the pack exists anywhere, so it can only get it from the table
-    const player = await setupSecondStore();
+    // the player runs on its own isolated IndexedDB, so it can only get the pack over the table
+    const { hook: player } = await setupIsolatedStore('live-table-player');
     // the DM has the pack as a personal pack and links it to the campaign
     await stage(() => host.result.current.installPack({ owner: PACK_OWNER, repo: PACK_REPO }));
     await confirm(host);

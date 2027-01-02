@@ -8,7 +8,7 @@ import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import { computeFixedMaxHp, syncClassResourcePools } from '../../engine/classes';
 import { advanceWorldClock, createDefaultCampaign, getXpForNextLevel, ShopItem } from '../../engine/dm-tools';
 import { advanceDowntimeProjects, rollBastionEvent, shouldTriggerBastionTurn } from '../../engine/downtime-rules';
-import { db, saveCampaign, saveCharacter } from '../../storage/db';
+import { saveCampaign, saveCharacter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
 
@@ -32,6 +32,7 @@ export function useCampaignActions(core: StoreCore) {
     pendingShopRequests,
     setPendingShopRequests,
     liveSessionRef,
+    db,
   } = core;
 
   const campaignRef = useRef(campaign);
@@ -71,7 +72,7 @@ export function useCampaignActions(core: StoreCore) {
       const fresh = createDefaultCampaign(id, name.trim() || 'New Campaign');
       fresh.setting = setting.trim() || 'Forgotten Realms';
       fresh.entries = [];
-      await saveCampaign(fresh);
+      await saveCampaign(fresh, db);
       setCampaignList((prev) => [...prev, fresh]);
       setCampaign(fresh);
       appendLog(`Created campaign "${fresh.name}".`, 'info');
@@ -260,7 +261,7 @@ export function useCampaignActions(core: StoreCore) {
         return { ...c, currency: { ...cur, gp: cur.gp + share } };
       });
       for (const ch of nextList) {
-        await saveCharacter(ch);
+        await saveCharacter(ch, db);
       }
       setCharacterList(nextList);
       const activeUpdated = nextList.find((c) => c.id === rawChar.id);
@@ -387,7 +388,7 @@ export function useCampaignActions(core: StoreCore) {
         return { ...c, xp: nextXp };
       });
       for (const ch of nextList) {
-        await saveCharacter(ch);
+        await saveCharacter(ch, db);
       }
       setCharacterList(nextList);
       const activeUpdated = nextList.find((c) => c.id === rawChar.id);
@@ -439,7 +440,7 @@ export function useCampaignActions(core: StoreCore) {
     });
 
     for (const ch of nextList) {
-      await saveCharacter(ch);
+      await saveCharacter(ch, db);
     }
     setCharacterList(nextList);
     const activeUpdated = nextList.find((c) => c.id === rawChar.id);
@@ -672,7 +673,7 @@ export function useCampaignActions(core: StoreCore) {
         ...targetPc,
         items: [newItem, ...targetPc.items],
       };
-      await saveCharacter(updatedPc);
+      await saveCharacter(updatedPc, db);
       setCharacterList((list) => list.map((c) => (c.id === updatedPc.id ? updatedPc : c)));
       if (updatedPc.id === rawChar.id) {
         setRawChar(updatedPc);

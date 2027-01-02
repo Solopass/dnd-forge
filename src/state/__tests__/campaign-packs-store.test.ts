@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
-import { setupSecondStore, setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
+import { setupIsolatedStore, setupStore, useFreshDatabase, logTexts, type StoreHook } from './storeHarness';
 import { db } from '../../storage/db';
 import { setStoredGithubPat } from '../../engine/campaign-repo-sync';
 import { createDefaultCampaign } from '../../engine/dm-tools';
@@ -63,7 +63,7 @@ afterEach(() => {
 
 async function table(room = 'TEST') {
   const host = await setupStore();
-  const player = await setupSecondStore();
+  const { hook: player } = await setupIsolatedStore('campaign-packs-player');
   await act(async () => {
     host.result.current.hostLocalTable(room);
   });

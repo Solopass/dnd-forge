@@ -379,6 +379,8 @@ export function DmHubModal({
       {tab === 'improv' && (
         <ImprovTab
           characterList={characterList}
+          campaignName={campaign.name}
+          binderEntries={campaign.entries}
           onUpsertEntry={onUpsertEntry}
           onSpawnImprovEncounter={onSpawnImprovEncounter}
         />

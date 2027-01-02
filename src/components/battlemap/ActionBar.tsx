@@ -122,17 +122,15 @@ export function BattlemapActionBar({
                 className={`pill ${strictMountRules ? 'active' : ''}`}
                 aria-pressed={strictMountRules}
                 title="Toggle strict enforcement to disable actions other than Dash, Disengage, and Dodge for a controlled mount"
-                onClick={() =>
-                  setStrictMountRules((prev) => {
-                    const next = !prev;
-                    try {
-                      localStorage.setItem('dnd-forge-strict-mount-rules', String(next));
-                    } catch {
-                      // best effort
-                    }
-                    return next;
-                  })
-                }
+                onClick={() => {
+                  const next = !strictMountRules;
+                  setStrictMountRules(next);
+                  try {
+                    localStorage.setItem('dnd-forge-strict-mount-rules', String(next));
+                  } catch {
+                    // best effort
+                  }
+                }}
               >
                 {strictMountRules ? 'Strict ON' : 'Enforce'}
               </button>

@@ -14,7 +14,7 @@ import type { ImportPlan } from '../../engine/import-preview';
 import type { ChoosableRuleset } from '../../engine/ruleset-suggestion';
 import { type ImportReport } from '../../engine/import-pipeline';
 import { useStoreHydration } from './core-hydration';
-import { AbilityKey, ActiveBuffState, RollMode } from '../../types/core';
+import { AbilityKey, ActiveBuffState, RollMode, WeaponMastery } from '../../types/core';
 import { computeCharacterSheet, syncSpellSlotPools } from '../../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import type { InstalledPack } from '../../types/pack';
@@ -90,6 +90,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   const [encounterList, setEncounterList] = useState<CombatEncounterState[]>([initialEncounter]);
 
   const [campaign, setCampaign] = useState<CampaignRecord>(defaultCampaign);
+  const campaignRef = useRef(campaign);
+  campaignRef.current = campaign;
 
   const [campaignList, setCampaignList] = useState<CampaignRecord[]>([defaultCampaign]);
 
@@ -134,6 +136,32 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     abilityOrSkill: string;
     dc?: number;
   } | null>(null);
+
+  type PendingMasteryPrompt = {
+    id: string;
+    mastery: WeaponMastery;
+    attackerId?: string;
+    attackerName: string;
+    targetId: string;
+    targetName: string;
+    prompt: string;
+    saveDc?: number;
+  };
+  const [pendingMasteryQueue, setPendingMasteryQueue] = useState<PendingMasteryPrompt[]>([]);
+  const pendingMasteryPrompt = pendingMasteryQueue[0] ?? null;
+  const setPendingMasteryPrompt = useCallback((next: PendingMasteryPrompt | null) => {
+    setPendingMasteryQueue(next ? [next] : []);
+  }, []);
+  const enqueueMasteryPrompts = useCallback((prompts: PendingMasteryPrompt[]) => {
+    if (prompts.length === 0) return;
+    setPendingMasteryQueue((prev) => [...prev, ...prompts]);
+  }, []);
+  const shiftMasteryPrompt = useCallback(() => {
+    setPendingMasteryQueue((prev) => prev.slice(1));
+  }, []);
+  const clearMasteryPrompts = useCallback(() => {
+    setPendingMasteryQueue([]);
+  }, []);
 
   const [claimedTokenId, setClaimedTokenId] = useState<string | null>(null);
   /** Host: AI proposals waiting for Approve / Reject. */
@@ -672,86 +700,81 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     };
   }, []);
 
+  const persistSafely = useCallback(
+    (label: string, write: () => Promise<void>) => {
+      const attempt = () => {
+        void write().catch((err) => {
+          const reason = err instanceof Error ? err.message : 'Storage write failed';
+          const msg = `Could not save ${label}: ${reason}`;
+          appendLog(msg, 'warn');
+          pushToast(msg, 'warn', undefined, {
+            label: 'Retry save',
+            onClick: () => {
+              attempt();
+            },
+          });
+        });
+      };
+      attempt();
+    },
+    [appendLog, pushToast]
+  );
+
   const persistCharacter = useCallback(
     (updater: (prev: RawCharacterState) => RawCharacterState) => {
       recordUndoSnapshot();
-      setRawChar((prev) => {
-        const drafted = updater(prev);
-        const totalAbilities = {
-          str: drafted.baseAbilities.str + drafted.bonusAbilities.str,
-          dex: drafted.baseAbilities.dex + drafted.bonusAbilities.dex,
-          con: drafted.baseAbilities.con + drafted.bonusAbilities.con,
-          int: drafted.baseAbilities.int + drafted.bonusAbilities.int,
-          wis: drafted.baseAbilities.wis + drafted.bonusAbilities.wis,
-          cha: drafted.baseAbilities.cha + drafted.bonusAbilities.cha,
-        };
-        const withClassPools = syncClassResourcePools(drafted.classes, drafted.resources, totalAbilities, packsRef.current, drafted.ruleset);
-        const syncedResources = syncSpellSlotPools(drafted.classes, withClassPools, drafted.ruleset);
-        const next = { ...drafted, resources: syncedResources };
-        rawCharRef.current = next;
-        void saveCharacter(next);
-        tabSyncRef.current?.announceCharacter(next);
-        setCharacterList((list) =>
-          list.some((c) => c.id === next.id)
-            ? list.map((c) => (c.id === next.id ? next : c))
-            : [...list, next]
-        );
-        return next;
-      });
+      const drafted = updater(rawCharRef.current);
+      const totalAbilities = {
+        str: drafted.baseAbilities.str + drafted.bonusAbilities.str,
+        dex: drafted.baseAbilities.dex + drafted.bonusAbilities.dex,
+        con: drafted.baseAbilities.con + drafted.bonusAbilities.con,
+        int: drafted.baseAbilities.int + drafted.bonusAbilities.int,
+        wis: drafted.baseAbilities.wis + drafted.bonusAbilities.wis,
+        cha: drafted.baseAbilities.cha + drafted.bonusAbilities.cha,
+      };
+      const withClassPools = syncClassResourcePools(drafted.classes, drafted.resources, totalAbilities, packsRef.current, drafted.ruleset);
+      const syncedResources = syncSpellSlotPools(drafted.classes, withClassPools, drafted.ruleset);
+      const next = { ...drafted, resources: syncedResources };
+      rawCharRef.current = next;
+      setRawChar(next);
+      setCharacterList((list) =>
+        list.some((c) => c.id === next.id)
+          ? list.map((c) => (c.id === next.id ? next : c))
+          : [...list, next]
+      );
+      persistSafely(next.name || 'character', () => saveCharacter(next));
+      tabSyncRef.current?.announceCharacter(next);
     },
-    [recordUndoSnapshot]
+    [recordUndoSnapshot, persistSafely]
   );
-
-  /** Said outside the state updater (React may run that twice): the set keeps one of each. */
-  const fallenRef = useRef(new Map<string, string>());
-  const wonRef = useRef<string | null>(null);
-  const endedOnDmgRef = useRef<Set<string>>(new Set());
 
   const persistEncounter = useCallback(
     (updater: (prev: CombatEncounterState) => CombatEncounterState, fallenSheets?: ReadonlyArray<{ id: string; name: string }>) => {
       recordUndoSnapshot();
-      setEncounter((prev) => {
-        // falling to 0 HP ends concentration on every path, in the same undo step as the damage
-        const { state: fallen, lines, ids } = endConcentrationOfFallen(prev, updater(prev), fallenSheets);
-        // conditions come and go with the effects that own them; a player's copy is the DM's, already settled
-        const next = isApplyingRemoteRef.current ? endRageOfFallen(fallen) : settleEffectConditions(prev, endRageOfFallen(fallen));
-        const won = livePlayerRef.current ? null : fightWonLine(prev, next);
-        if (won) {
-          wonRef.current = won;
-          queueMicrotask(() => {
-            if (wonRef.current) appendLog(wonRef.current, 'crit');
-            wonRef.current = null;
-          });
-        }
-        const wokeLines = isApplyingRemoteRef.current ? [] : damageEndedLines(prev, next);
-        if (wokeLines.length > 0) {
-          wokeLines.forEach((l) => endedOnDmgRef.current.add(l));
-          queueMicrotask(() => {
-            for (const l of endedOnDmgRef.current) appendLog(l, 'info');
-            endedOnDmgRef.current.clear();
-          });
-        }
-        if (lines.length > 0) {
-          lines.forEach((line, i) => fallenRef.current.set(line, ids[i] ?? ''));
-          queueMicrotask(() => {
-            for (const [line, id] of fallenRef.current) {
-              appendLog(line, 'warn');
-              setPendingConcDc(null, id);
-            }
-            fallenRef.current.clear();
-          });
-        }
-        encounterRef.current = next;
-        void saveEncounter(next);
-        setEncounterList((list) =>
-          list.some((e) => e.id === next.id)
-            ? list.map((e) => (e.id === next.id ? next : e))
-            : [...list, next]
-        );
-        return next;
-      });
+      const prev = encounterRef.current;
+      // falling to 0 HP ends concentration on every path, in the same undo step as the damage
+      const { state: fallen, lines, ids } = endConcentrationOfFallen(prev, updater(prev), fallenSheets);
+      // conditions come and go with the effects that own them; a player's copy is the DM's, already settled
+      const next = isApplyingRemoteRef.current ? endRageOfFallen(fallen) : settleEffectConditions(prev, endRageOfFallen(fallen));
+      encounterRef.current = next;
+      setEncounter(next);
+      setEncounterList((list) =>
+        list.some((e) => e.id === next.id)
+          ? list.map((e) => (e.id === next.id ? next : e))
+          : [...list, next]
+      );
+      persistSafely(next.name || 'encounter', () => saveEncounter(next));
+      const won = livePlayerRef.current ? null : fightWonLine(prev, next);
+      if (won) appendLog(won, 'crit');
+      const wokeLines = isApplyingRemoteRef.current ? [] : damageEndedLines(prev, next);
+      for (const l of wokeLines) appendLog(l, 'info');
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line) appendLog(line, 'warn');
+        setPendingConcDc(null, ids[i] ?? '');
+      }
     },
-    [recordUndoSnapshot, appendLog, setPendingConcDc]
+    [recordUndoSnapshot, appendLog, setPendingConcDc, persistSafely]
   );
 
   /**
@@ -770,10 +793,10 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       }
       characterListRef.current = characterListRef.current.map((c) => (c.id === characterId ? next : c));
       setCharacterList((list) => list.map((c) => (c.id === characterId ? next : c)));
-      void saveCharacter(next);
+      persistSafely(next.name || 'character', () => saveCharacter(next));
       tabSyncRef.current?.announceCharacter(next);
     },
-    [recordUndoSnapshot]
+    [recordUndoSnapshot, persistSafely]
   );
 
   /**
@@ -796,9 +819,9 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     }
     characterListRef.current = characterListRef.current.map((c) => (c.id === characterId ? next : c));
     setCharacterList((list) => list.map((c) => (c.id === characterId ? next : c)));
-    void saveCharacter(next);
+    persistSafely(next.name || 'character', () => saveCharacter(next));
     tabSyncRef.current?.announceCharacter(next);
-  }, []);
+  }, [persistSafely]);
 
   /** Puts a history step's saved sheets back and returns what they held, for the way back. */
   const restoreSheets = useCallback((sheets: SheetVitals[] | undefined): SheetVitals[] | undefined => {
@@ -811,13 +834,13 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       held.push(vitalsOf(current));
       const next = { ...current, ...vitals };
       changed.set(next.id, next);
-      void saveCharacter(next);
+      persistSafely(next.name || 'character', () => saveCharacter(next));
       tabSyncRef.current?.announceCharacter(next);
     }
     characterListRef.current = characterListRef.current.map((c) => changed.get(c.id) ?? c);
     setCharacterList((list) => list.map((c) => changed.get(c.id) ?? c));
     return held;
-  }, []);
+  }, [persistSafely]);
 
   /** A Live Table player's claimed token stands for their open sheet; otherwise the character's own token. */
   const rageTokenOf = useCallback((enc: CombatEncounterState, characterId: string, player: { claimed: string | null } | null) => {
@@ -936,8 +959,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       }
       setRawChar(lastSnapshot.rawChar);
       setEncounter(lastSnapshot.encounter);
-      void saveCharacter(lastSnapshot.rawChar);
-      void saveEncounter(lastSnapshot.encounter);
+      persistSafely(lastSnapshot.rawChar.name || 'character', () => saveCharacter(lastSnapshot.rawChar));
+      persistSafely(lastSnapshot.encounter.name || 'encounter', () => saveEncounter(lastSnapshot.encounter));
       setCharacterList((list) =>
         list.map((c) => (c.id === lastSnapshot.rawChar.id ? lastSnapshot.rawChar : c))
       );
@@ -946,6 +969,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       );
       syncHistoryCounts();
       bumpUndoToken();
+      setPendingMasteryQueue([]);
       const undoMsg = steps > 1
         ? `Undid ${steps} steps (to before: ${lastSnapshot.label || 'Edit'})`
         : lastSnapshot.label
@@ -956,7 +980,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     } finally {
       isApplyingHistoryRef.current = false;
     }
-  }, [appendLog, pushToast, bumpUndoToken, restoreSheets, syncHistoryCounts]);
+  }, [appendLog, pushToast, bumpUndoToken, restoreSheets, syncHistoryCounts, persistSafely]);
 
   const redoSteps = useCallback((count = 1) => {
     if (!Number.isFinite(count) || count < 1 || futureRef.current.length === 0) return;
@@ -985,8 +1009,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       }
       setRawChar(lastSnapshot.rawChar);
       setEncounter(lastSnapshot.encounter);
-      void saveCharacter(lastSnapshot.rawChar);
-      void saveEncounter(lastSnapshot.encounter);
+      persistSafely(lastSnapshot.rawChar.name || 'character', () => saveCharacter(lastSnapshot.rawChar));
+      persistSafely(lastSnapshot.encounter.name || 'encounter', () => saveEncounter(lastSnapshot.encounter));
       setCharacterList((list) =>
         list.map((c) => (c.id === lastSnapshot.rawChar.id ? lastSnapshot.rawChar : c))
       );
@@ -1005,7 +1029,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     } finally {
       isApplyingHistoryRef.current = false;
     }
-  }, [appendLog, pushToast, bumpUndoToken, restoreSheets, syncHistoryCounts]);
+  }, [appendLog, pushToast, bumpUndoToken, restoreSheets, syncHistoryCounts, persistSafely]);
 
   const undo = useCallback(() => {
     undoSteps(1);
@@ -1023,18 +1047,20 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
 
   const onLiveEventRef = useRef<(event: LiveSessionEvent) => void>(() => {});
 
-  const persistCampaign = useCallback((updater: (prev: CampaignRecord) => CampaignRecord) => {
-    setCampaign((prev) => {
-      const next = updater(prev);
-      void saveCampaign(next);
+  const persistCampaign = useCallback(
+    (updater: (prev: CampaignRecord) => CampaignRecord) => {
+      const next = updater(campaignRef.current);
+      campaignRef.current = next;
+      setCampaign(next);
       setCampaignList((list) =>
         list.some((c) => c.id === next.id)
           ? list.map((c) => (c.id === next.id ? next : c))
           : [...list, next]
       );
-      return next;
-    });
-  }, []);
+      persistSafely(next.name || 'campaign', () => saveCampaign(next));
+    },
+    [persistSafely]
+  );
 
   const playerDisplayChannelRef = useRef<BroadcastChannel | null>(null);
 
@@ -1084,6 +1110,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setActiveRiders,
     pendingRollRequest,
     setPendingRollRequest,
+    pendingMasteryPrompt,
+    setPendingMasteryPrompt,
+    enqueueMasteryPrompts,
+    shiftMasteryPrompt,
+    clearMasteryPrompts,
     claimedTokenId,
     setClaimedTokenId,
     aiProposals,

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { useSheetStore } from '../useSheetStore';
 import { SEED_CHARACTER, SEED_ENCOUNTER } from '../seed';
-import { db } from '../../storage/db';
+import { db, DndForgeDatabase } from '../../storage/db';
 import { expectedCompendiumSize } from './compendiumReady';
 import { useSlimCompendium } from './test-compendium';
 
@@ -36,6 +36,21 @@ export async function setupSecondStore(opts?: { clearSharedPacks?: boolean }): P
   return hook;
 }
 
+let isolatedDbSeq = 0;
+const isolatedDbs: DndForgeDatabase[] = [];
+
+/**
+ * Opens an isolated Dexie database with a unique name (automatically deleted in `useFreshDatabase` afterEach).
+ * Useful for tests that verify storage isolation without touching the shared singleton `db`.
+ */
+export async function createIsolatedDatabase(label = 'isolated'): Promise<DndForgeDatabase> {
+  isolatedDbSeq += 1;
+  const instance = new DndForgeDatabase(`dnd-forge-test-${label}-${Date.now()}-${isolatedDbSeq}`);
+  await instance.open();
+  isolatedDbs.push(instance);
+  return instance;
+}
+
 export function logTexts(h: StoreHook): string[] {
   return h.result.current.consoleLines.map((l) => l.text);
 }
@@ -53,6 +68,10 @@ export function useFreshDatabase() {
   afterEach(async () => {
     cleanup();
     await db.transaction('rw', db.tables, () => undefined);
+    while (isolatedDbs.length > 0) {
+      const extra = isolatedDbs.pop()!;
+      await extra.delete();
+    }
     localStorage.clear();
     vi.restoreAllMocks();
   });

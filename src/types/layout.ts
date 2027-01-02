@@ -36,11 +36,15 @@ export interface WidgetLayoutItem {
   visible: boolean;
 }
 
+export type LayoutTier = 'simple' | 'standard' | 'tactical' | 'power' | 'dm';
+
 export interface WorkspaceLayoutConfig {
   id: string;
   name: string;
   description?: string;
   builtIn?: boolean;
+  tier?: LayoutTier;
+  tags?: string[];
   gap: 'tight' | 'normal' | 'wide';
   widgets: WidgetLayoutItem[];
 }

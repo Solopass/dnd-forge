@@ -49,4 +49,35 @@ describe('Encounter Builder staging (audit D4)', () => {
     // the staged list comes after the table in the page, not before it
     expect(table.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('defaults party picker to PCs in the encounter and displays 2024 Low/Moderate/High XP budgets', () => {
+    render(
+      <EncounterBuilderModal
+        isOpen
+        onClose={() => {}}
+        partyLevels={[5, 5, 5]}
+        partyRoster={[
+          { id: 'pc-1', name: 'Aria', level: 5, inEncounter: true },
+          { id: 'pc-2', name: 'Bram', level: 5, inEncounter: true },
+          { id: 'pc-3', name: 'Bench Alt', level: 20, inEncounter: false },
+        ]}
+        activeCharacterId="pc-1"
+        ruleset="2024"
+        compendiumMonsters={[mob('m-a', 'Alpha Beast', '1/4')]}
+        onSpawnMonsters={() => {}}
+        onCreateCustomMonster={() => {}}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Aria (Lv 5)' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Bram (Lv 5)' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Bench Alt (Lv 20)' }).getAttribute('aria-pressed')).toBe('false');
+    // Two level-5 PCs under 2024 DMG budgets: Low 1000, Moderate 1500, High 2200
+    expect(screen.getByText('Low 1000')).toBeTruthy();
+    expect(screen.getByText('Moderate 1500')).toBeTruthy();
+    expect(screen.getByText('High 2200')).toBeTruthy();
+
+    // Toggling Bench Alt (Lv 20: Low 6400) updates the budget immediately
+    fireEvent.click(screen.getByRole('button', { name: 'Bench Alt (Lv 20)' }));
+    expect(screen.getByText('Low 7400')).toBeTruthy();
+  });
 });

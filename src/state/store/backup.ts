@@ -23,6 +23,7 @@ import {
 } from '../../storage/backup-target';
 import { markBackedUp, pendingChangeSince } from '../../storage/change-tracker';
 import { CURRENT_SCHEMA_VERSION, db, exportFullBundle, importBackupBundle, saveCampaign, saveEncounter, upsertCompendiumEntities } from '../../storage/db';
+import { decryptArchive, isEncryptedArchive } from '../../engine/encrypted-archive';
 import type { StoreCore } from './core';
 import type { useContentImportActions } from './content-import';
 
@@ -316,12 +317,22 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
    * (folder or download), then re-adds the built-in content that slim backups leave out and refreshes the store.
    */
   const restoreBackupReplace = useCallback(
-    async (rawText: string): Promise<RestoreResult> => {
+    async (rawText: string, passphrase?: string): Promise<RestoreResult> => {
       let parsed: unknown;
       try {
         parsed = JSON.parse(rawText);
       } catch {
         return { ok: false, error: 'That file is not valid JSON.' };
+      }
+      if (isEncryptedArchive(parsed)) {
+        if (!passphrase || !passphrase.trim()) {
+          return { ok: false, error: 'This backup is encrypted. Enter the passphrase to decrypt it.' };
+        }
+        try {
+          parsed = await decryptArchive(parsed, passphrase);
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : 'Could not decrypt encrypted backup.' };
+        }
       }
       const bundle = parsed as { app?: unknown; schemaVersion?: unknown; characters?: unknown; packs?: unknown } | null;
       if (typeof bundle !== 'object' || bundle === null || Array.isArray(bundle) || bundle.app !== 'dnd-forge') {
@@ -409,7 +420,11 @@ export function useBackupActions(core: StoreCore, deps: BackupDeps) {
         setHistoryCounts({ past: 0, future: 0, undoHistory: [], redoHistory: [] });
         bumpUndoToken();
       }
-      const baseText = `Restored ${summary.importedCharacters} character(s), ${summary.importedEntities} custom compendium item(s), ${summary.importedEncounters} encounter(s). Your previous data was saved first (${safety.fileName}).`;
+      const safetyNote =
+        safety.target === 'folder'
+          ? `Your previous data was saved first (${safety.fileName}).`
+          : `A safety backup download was triggered (${safety.fileName}) — confirm it finished saving to disk.`;
+      const baseText = `Restored ${summary.importedCharacters} character(s), ${summary.importedEntities} custom compendium item(s), ${summary.importedEncounters} encounter(s). ${safetyNote}`;
       for (const w of summary.warnings) appendLog(w, 'warn');
       if (followUpErrors.length > 0) {
         const detail = followUpErrors.join('; ');

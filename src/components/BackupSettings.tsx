@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { backupAgeText } from '../engine/backup-policy';
+import { isEncryptedArchive } from '../engine/encrypted-archive';
 import type { BackupResult, BackupStatus, RestoreResult } from '../state/store/backup';
 
 /** What the Backups section needs from the store (all actions are store actions; this component never touches storage). */
@@ -17,7 +18,7 @@ export interface BackupControls {
   /** Merge: the normal import preview. */
   onRestoreMerge: (text: string) => Promise<void>;
   /** Replace everything (the store saves a safety backup first). */
-  onRestoreReplace: (text: string) => Promise<RestoreResult>;
+  onRestoreReplace: (text: string, passphrase?: string) => Promise<RestoreResult>;
 }
 
 function whereText(status: BackupStatus): string {
@@ -32,10 +33,20 @@ export function BackupSettings({ controls }: { controls: BackupControls }) {
   const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<{ name: string; text: string } | null>(null);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const [decryptPassphrase, setDecryptPassphrase] = useState('');
   const [message, setMessage] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [working, setWorking] = useState(false);
   const [repoDraft, setRepoDraft] = useState(controls.status.githubRepo);
   const [repoNote, setRepoNote] = useState<string | null>(null);
+
+  const pickedEncrypted = useMemo(() => {
+    if (!picked) return false;
+    try {
+      return isEncryptedArchive(JSON.parse(picked.text));
+    } catch {
+      return false;
+    }
+  }, [picked]);
 
   useEffect(() => {
     setNow(Date.now());
@@ -187,33 +198,53 @@ export function BackupSettings({ controls }: { controls: BackupControls }) {
               if (!file) return;
               setMessage(null);
               setConfirmReplace(false);
-              void file.text().then((text) => setPicked({ name: file.name, text }));
+              setDecryptPassphrase('');
+              void file
+                .text()
+                .then((text) => setPicked({ name: file.name, text }))
+                .catch((err) => {
+                  setPicked(null);
+                  setMessage({
+                    tone: 'warn',
+                    text: `Could not read backup file: ${err instanceof Error ? err.message : String(err)}`,
+                  });
+                });
             }}
           />
         </label>
         {picked && !confirmReplace && (
           <div className="forge-stack">
             <div className="forge-muted text-md">
-              <strong>{picked.name}</strong> is ready. How should it be restored?
+              <strong>{picked.name}</strong> is ready.{' '}
+              {pickedEncrypted ? 'This backup is encrypted and restores via Replace everything.' : 'How should it be restored?'}
             </div>
             <div className="forge-row wrap gap-2">
+              {!pickedEncrypted && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={working}
+                  onClick={() =>
+                    void run(async () => {
+                      await controls.onRestoreMerge(picked.text);
+                      setPicked(null);
+                    })
+                  }
+                >
+                  Merge (add to what I have)
+                </button>
+              )}
+              <button type="button" className="btn btn-danger" disabled={working} onClick={() => setConfirmReplace(true)}>
+                {pickedEncrypted ? 'Decrypt & replace...' : 'Replace everything...'}
+              </button>
               <button
                 type="button"
                 className="btn"
-                disabled={working}
-                onClick={() =>
-                  void run(async () => {
-                    await controls.onRestoreMerge(picked.text);
-                    setPicked(null);
-                  })
-                }
+                onClick={() => {
+                  setPicked(null);
+                  setDecryptPassphrase('');
+                }}
               >
-                Merge (add to what I have)
-              </button>
-              <button type="button" className="btn btn-danger" disabled={working} onClick={() => setConfirmReplace(true)}>
-                Replace everything...
-              </button>
-              <button type="button" className="btn" onClick={() => setPicked(null)}>
                 Cancel
               </button>
             </div>
@@ -225,23 +256,49 @@ export function BackupSettings({ controls }: { controls: BackupControls }) {
               <strong>Replace everything?</strong> All characters, encounters, campaigns and homebrew in this browser are swapped for the ones in{' '}
               <strong>{picked.name}</strong>. What is here now is saved to a safety file first (folder, or a download).
             </div>
+            {pickedEncrypted && (
+              <div className="forge-row wrap gap-2">
+                <input
+                  type="password"
+                  className="forge-input"
+                  aria-label="Backup decryption passphrase"
+                  placeholder="Enter backup passphrase"
+                  value={decryptPassphrase}
+                  onChange={(e) => setDecryptPassphrase(e.target.value)}
+                />
+              </div>
+            )}
             <div className="forge-row wrap gap-2">
               <button
                 type="button"
                 className="btn btn-danger"
-                disabled={working}
+                disabled={working || (pickedEncrypted && !decryptPassphrase.trim())}
                 onClick={() =>
                   void run(async () => {
-                    const res = await controls.onRestoreReplace(picked.text);
+                    const res = pickedEncrypted
+                      ? await controls.onRestoreReplace(picked.text, decryptPassphrase)
+                      : await controls.onRestoreReplace(picked.text);
                     setMessage(res.ok ? { tone: 'ok', text: res.summary } : { tone: 'warn', text: res.error });
-                    setConfirmReplace(false);
-                    if (res.ok) setPicked(null);
+                    if (res.ok) {
+                      setConfirmReplace(false);
+                      setPicked(null);
+                      setDecryptPassphrase('');
+                    } else if (!pickedEncrypted) {
+                      setConfirmReplace(false);
+                    }
                   })
                 }
               >
                 Yes, replace everything
               </button>
-              <button type="button" className="btn" onClick={() => setConfirmReplace(false)}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setConfirmReplace(false);
+                  setDecryptPassphrase('');
+                }}
+              >
                 No, go back
               </button>
             </div>

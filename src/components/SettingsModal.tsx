@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { isSoundEnabled, playTableSound, setSoundEnabled } from '../engine/sound';
 import {
   getCustomInitiativeSoundUrl,
+  isSafeAudioUrl,
   setCustomInitiativeSoundUrl,
   tabletopSoundboard,
 } from '../engine/soundboard';
@@ -45,6 +46,7 @@ interface SettingsModalProps {
   onPickScheme?: (scheme: 'light' | 'dark') => void;
   onOpenThemeStudio?: () => void;
   onExportBackup: () => Promise<void>;
+  onExportEncryptedBackup?: (passphrase: string) => Promise<void>;
   onImportBackup?: (file: File) => Promise<void>;
   /** When given, a Backups section is shown (and the plain Restore button is replaced by its merge/replace choice). */
   backup?: BackupControls;
@@ -131,6 +133,7 @@ export function SettingsModal({
   onPickScheme,
   onOpenThemeStudio,
   onExportBackup,
+  onExportEncryptedBackup,
   onImportBackup,
   backup,
   onExportActiveCharacter,
@@ -159,10 +162,20 @@ export function SettingsModal({
   const [patSavedNotice, setPatSavedNotice] = useState(false);
   const [initiativeSfxUrl, setInitiativeSfxUrl] = useState<string>(getCustomInitiativeSoundUrl);
   const [sfxSavedNotice, setSfxSavedNotice] = useState(false);
+  const [sfxUrlError, setSfxUrlError] = useState<string | null>(null);
+  const [encryptOpen, setEncryptOpen] = useState(false);
+  const [encryptPassphrase, setEncryptPassphrase] = useState('');
+  const [encryptError, setEncryptError] = useState<string | null>(null);
+  const [encrypting, setEncrypting] = useState(false);
   useEffect(() => {
     if (!isOpen) {
       setPatSavedNotice(false);
       setSfxSavedNotice(false);
+      setSfxUrlError(null);
+      setEncryptOpen(false);
+      setEncryptPassphrase('');
+      setEncryptError(null);
+      setEncrypting(false);
     }
   }, [isOpen]);
   const [audience, setAudience] = useState<BreakdownAudience>(() => readBreakdownAudience());
@@ -553,6 +566,19 @@ export function SettingsModal({
             >
               Export Full Backup (.json)
             </button>
+            {onExportEncryptedBackup && (
+              <button
+                type="button"
+                className="btn"
+                aria-expanded={encryptOpen}
+                onClick={() => {
+                  setEncryptOpen((v) => !v);
+                  setEncryptError(null);
+                }}
+              >
+                Export Encrypted Backup…
+              </button>
+            )}
             {onImportBackup && !backup && (
               <label className="btn clickable">
                 Restore Backup (.json)
@@ -569,6 +595,49 @@ export function SettingsModal({
               </label>
             )}
           </div>
+          {onExportEncryptedBackup && encryptOpen && (
+            <div className="forge-row wrap gap-2">
+              <input
+                type="password"
+                className="forge-input"
+                aria-label="Encryption passphrase"
+                placeholder="Passphrase (min 4 chars)"
+                value={encryptPassphrase}
+                onChange={(e) => {
+                  setEncryptPassphrase(e.target.value);
+                  setEncryptError(null);
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={encrypting}
+                onClick={() => {
+                  if (encrypting) return;
+                  setEncrypting(true);
+                  void onExportEncryptedBackup(encryptPassphrase).then(
+                    () => {
+                      setEncryptPassphrase('');
+                      setEncryptOpen(false);
+                      setEncryptError(null);
+                    },
+                    (err: unknown) => {
+                      setEncryptError(err instanceof Error ? err.message : 'Encryption failed.');
+                    }
+                  ).finally(() => {
+                    setEncrypting(false);
+                  });
+                }}
+              >
+                {encrypting ? 'Encrypting…' : 'Download Encrypted'}
+              </button>
+              {encryptError && (
+                <span className="forge-muted text-sm" role="alert">
+                  {encryptError}
+                </span>
+              )}
+            </div>
+          )}
           <div className="forge-muted">
             All characters, custom maps, homebrew entries, and encounters are saved offline in your browser IndexedDB.
           </div>
@@ -593,14 +662,20 @@ export function SettingsModal({
               onChange={(e) => {
                 setInitiativeSfxUrl(e.target.value);
                 setSfxSavedNotice(false);
+                setSfxUrlError(null);
               }}
             />
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => {
-                setCustomInitiativeSoundUrl(initiativeSfxUrl.trim());
-                setSfxSavedNotice(true);
+                const ok = setCustomInitiativeSoundUrl(initiativeSfxUrl.trim());
+                setSfxSavedNotice(ok);
+                if (!ok) {
+                  setSfxUrlError('Use an https://, http://, ./ relative, blob:, or data:audio/ URL.');
+                } else {
+                  setSfxUrlError(null);
+                }
               }}
             >
               {sfxSavedNotice ? 'Saved ✓' : 'Save URL'}
@@ -608,11 +683,19 @@ export function SettingsModal({
             <button
               type="button"
               className="btn"
-              onClick={() => tabletopSoundboard.playInitiativeAlertSound(initiativeSfxUrl || undefined)}
+              onClick={() => {
+                if (initiativeSfxUrl.trim() && !isSafeAudioUrl(initiativeSfxUrl)) {
+                  setSfxUrlError('Use an https://, http://, ./ relative, blob:, or data:audio/ URL.');
+                  return;
+                }
+                setSfxUrlError(null);
+                tabletopSoundboard.playInitiativeAlertSound(initiativeSfxUrl || undefined);
+              }}
             >
               Test Sound
             </button>
           </div>
+          {sfxUrlError && <div role="alert" className="forge-muted text-sm">{sfxUrlError}</div>}
         </div>
 
         <div className={sectionClass('sync')} data-settings-section="sync">

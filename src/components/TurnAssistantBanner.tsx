@@ -72,6 +72,15 @@ export function TurnAssistantBanner({ enabled, character, onSelectAction }: Turn
               Concentrating: {options.concentrationSpell}
             </span>
           )}
+          {options.heroicInspirationAvailable && (
+            <span
+              className="badge badge--accent"
+              data-testid="turn-assistant-inspiration"
+              title="Spend Heroic Inspiration to reroll any d20 test."
+            >
+              Heroic Inspiration Ready
+            </span>
+          )}
         </div>
         <div className="forge-row gap-1">
           {used.size > 0 && (

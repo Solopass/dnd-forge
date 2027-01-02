@@ -162,3 +162,115 @@ export function pickImage(file: File | undefined, kind: UploadKind, onDone: (dat
   if (!file) return;
   fileToImageDataUrl(file, kind).then(onDone, () => onFail?.());
 }
+
+export type TokenRingStyle = 'none' | 'ally' | 'foe' | 'neutral' | 'gold';
+
+export const TOKEN_RING_COLORS: Record<Exclude<TokenRingStyle, 'none'>, string> = {
+  ally: '#38bdf8',
+  foe: '#ef4444',
+  neutral: '#a3a3a3',
+  gold: '#eab308',
+};
+
+export interface CircularTokenCropPlan {
+  sx: number;
+  sy: number;
+  sSize: number;
+  outputSize: number;
+}
+
+/**
+ * Pure source-rectangle calculation for an interactive circular token cropper.
+ * `zoom` is clamped to [1, 4]; `panX` and `panY` are normalized offsets in [-1, 1].
+ */
+export function planCircularTokenCrop(
+  width: number,
+  height: number,
+  zoom = 1,
+  panX = 0,
+  panY = 0,
+  outputSize = MAX_EDGE_SMALL
+): CircularTokenCropPlan {
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round(height));
+  const clampedZoom = Math.max(1, Math.min(4, Number.isFinite(zoom) ? zoom : 1));
+  const clampedPanX = Math.max(-1, Math.min(1, Number.isFinite(panX) ? panX : 0));
+  const clampedPanY = Math.max(-1, Math.min(1, Number.isFinite(panY) ? panY : 0));
+
+  const baseSize = Math.min(w, h);
+  const sSize = Math.max(1, Math.round(baseSize / clampedZoom));
+  const maxOffsetX = Math.max(0, w - sSize);
+  const maxOffsetY = Math.max(0, h - sSize);
+  const sx = Math.round(((clampedPanX + 1) / 2) * maxOffsetX);
+  const sy = Math.round(((clampedPanY + 1) / 2) * maxOffsetY);
+  const target = Math.max(32, Math.min(MAX_EDGE_SMALL, Math.round(outputSize)));
+
+  return { sx, sy, sSize, outputSize: target };
+}
+
+export interface RenderCircularTokenOptions {
+  zoom?: number;
+  panX?: number;
+  panY?: number;
+  ring?: TokenRingStyle;
+  outputSize?: number;
+}
+
+/**
+ * Renders a circular-clipped VTT token portrait with an optional colored border ring.
+ * Uses WebP (which supports alpha transparency) when available, falling back to PNG so the
+ * circular transparency mask is preserved.
+ */
+export async function renderCircularTokenDataUrl(
+  src: string,
+  opts: RenderCircularTokenOptions = {}
+): Promise<string> {
+  const img = await loadImage(src);
+  const { sx, sy, sSize, outputSize } = planCircularTokenCrop(
+    img.naturalWidth,
+    img.naturalHeight,
+    opts.zoom ?? 1,
+    opts.panX ?? 0,
+    opts.panY ?? 0,
+    opts.outputSize ?? MAX_EDGE_SMALL
+  );
+  const canvas = document.createElement('canvas');
+  canvas.width = outputSize;
+  canvas.height = outputSize;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+
+  const half = outputSize / 2;
+  const ringStyle = opts.ring ?? 'none';
+  const ringWidth = ringStyle === 'none' ? 0 : Math.max(4, Math.round(outputSize * 0.055));
+  const clipRadius = Math.max(1, half - ringWidth / 2);
+
+  ctx.clearRect(0, 0, outputSize, outputSize);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(half, half, clipRadius, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(img, sx, sy, sSize, sSize, 0, 0, outputSize, outputSize);
+  ctx.restore();
+
+  if (ringStyle !== 'none') {
+    ctx.beginPath();
+    ctx.arc(half, half, half - ringWidth / 2, 0, Math.PI * 2);
+    ctx.lineWidth = ringWidth;
+    ctx.strokeStyle = TOKEN_RING_COLORS[ringStyle];
+    ctx.stroke();
+  }
+
+  // Prefer alpha-capable WebP within budget; fall back to PNG (not JPEG) to preserve circular alpha.
+  let best = '';
+  for (const q of QUALITIES) {
+    const out = canvas.toDataURL('image/webp', q);
+    if (!out.startsWith('data:image/webp')) {
+      return canvas.toDataURL('image/png');
+    }
+    if (!best || dataUrlBytes(out) < dataUrlBytes(best)) best = out;
+    if (dataUrlBytes(out) <= TARGET_BYTES) return out;
+  }
+  return best || canvas.toDataURL('image/png');
+}

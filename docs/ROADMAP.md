@@ -169,8 +169,19 @@ Goal: Finish the hardening started in v2.73-v2.74 and make releases cheaper to c
   - **5.7** `bun run release:check` pre-release gate script (`scripts/release-check.ts`).
   - **5.8** `DmHubModal` WAI-ARIA `tablist`/`tabpanel` linkage + roving arrow/Home/End keyboard navigation, and `role="region"` on `CommandPalette` list containers.
   - **5.9** `ItemHoverCard.tsx` full `weaponMasteryTip` hover tooltip + `formatMasteryApplyPrompt` pure helper in `weapon-mastery.ts`.
-- **Remaining external-hardware checks:** local `bun run e2e` (`1.1`), real D&D Beyond PDF import (`1.2`), and two-device WebRTC smoke test (`1.3`).
+- **Completed on `dev` (ready to ship as `v2.86.0`):**
+  - Phase 1–2 cleanup: `EncounterBuilderModal` (`0` AC/HP + 80-row cap notice), `ItemInspectorPanel` (per-activity `upcastLevels`, trimmed `customName` on blur, hide Remove from Sheet for party stash), `AppBanners` (`0` initiative, explicit `save`/`check` roll requests), `action-list` (`pinnedIds` parse guard + upcast slot fallback), `combat-targeting` (prefer `rawChar.id` / `activeTurnNode` match), `InventoryHub` (block drag-reorder while sorted, inspect-first party grid click, `aria-label`/`aria-pressed` polish), `ModularCanvas` (zoom-aware keyboard resize + `onDragLeave` flicker guard).
+  - Wild Shape attacks use only the beast stat block + `exhaustion2024Penalty` (`rules-math-actions.ts`).
+  - **5.9 follow-up:** One-click **Topple** Weapon Mastery apply prompt (`pendingMasteryPrompt`, `applyPendingMastery`, `dismissMasteryPrompt`, `AppBanners.tsx`) + `mastery-prompt-store.test.ts` (confirmed `Push`/`Sap`/`Slow`/`Vex`/`Cleave`/`Nick`/`Graze` already auto-resolve so only `Topple` prompts).
+  - **5.3 follow-up:** `DndForgeDatabase(name)` constructor + `createIsolatedDatabase()` helper with auto-cleanup in `storeHarness.ts` (simultaneous hooks still share the singleton `db`; `clearSharedPacks: true` isolates pack state).
+  - **4.2 check:** `public/sw.js` cache bumped to `dnd-forge-v2.86` (precaches shell: `./`, `./index.html`, `./manifest.webmanifest`, `./icon.svg`; runtime-caches hashed `./assets/*`).
+- **Shipped in `v2.88.0` (Phases 2–4 & Horizons 4.3/4.4 + local E2E):**
+  - Bug sweeps: StrictMode nested state updaters, stale refs, player-role guards (`Alt+M`, `quickActions.ts`), Encounter Builder party-picker reset, Modular Focus View blank-canvas/Escape leak & `pinned-actions` JSON guard, `db.ts` backup hotkey merge precedence, unhandled storage rejections (`live-table.ts`, `live-session.ts`, `replay.ts`), and `BattlemapModal.tsx` `onLostPointerCapture` cleanup.
+  - **Phase 2 (Combat Engine & 2024 Rules):** `filterAttackTargets` + `computePerTargetAttackModifiers` (`combat-resolution.ts`), spell-specific `filterEffectiveHitReactions` (`Shield` filtering in `reactions.ts`), and 2024 standard actions (`Influence`, `Magic`, `Search`, `Study`, `Utilize`) + `Heroic Inspiration Ready` badge.
+  - **Phase 3 (Battlemap & Visual Table — Horizon 4.4):** collision-free `computeSpawnFormation` (`cluster`, `line`, `ambush`, `flank` in `spawn-formations.ts`) and built-in circular token cropper (`TokenCropperModal.tsx` + `image-upload.ts`).
+  - **Phase 4 (Opt-In Local AI Co-DM — Horizon 4.3):** `src/engine/local-ai-codm.ts` (off by default, localhost/private-LAN-only URL guardrail, Binder `@Entity`-grounded prompt builder, invalid-JSON guard, `AbortSignal`) wired into `ImprovTab.tsx` / `DmHubModal.tsx`.
+  - **Local E2E (`1.1`):** Fixed `[content] pack update` wait race in `tools/e2e/specs/content.spec.ts` (`173/174` on full run, then `14/14` on `content.spec.ts`).
+- **Remaining external-hardware checks:** real D&D Beyond PDF import (`1.2`), and two-device WebRTC smoke test (`1.3`).
 - **Next build targets:**
-  1. Wire `formatMasteryApplyPrompt` into the hit/action UI (`5.9` follow-up).
-  2. Full separate IndexedDB per store hook (`5.3` follow-up).
-  3. PWA precache verification (Horizon 4.2) and local `bun run e2e` (`1.1`).
+  1. Optional build-time hashed-asset precache manifest for `public/sw.js` (Horizon 4.2 full offline first load).
+  2. Optional full per-hook `db` injection across store modules (Horizon 5.3).

@@ -500,6 +500,81 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
       density: 'comfortable',
     },
   },
+  {
+    id: 'beyond-classic',
+    name: 'Beyond Classic',
+    author: 'Sidereroll',
+    description: 'Clean crimson-and-white light character sheet inspired by classic online sheets.',
+    colorScheme: 'light',
+    builtIn: true,
+    tokens: {
+      bgBase: '#f2f2f2',
+      bgSurface: '#ffffff',
+      bgElevated: '#f8f8f8',
+      bgCardHeader: '#ececec',
+      borderSubtle: '#d3d5d7',
+      textPrimary: '#1c1e21',
+      textSecondary: '#4a4e54',
+      textMuted: '#666b72',
+      accentBrand: '#c53131',
+      accentSecondary: '#8b6508',
+      accentSuccess: '#227a3e',
+      accentDanger: '#b42318',
+      accentWarning: '#9a6700',
+      bgHover: '#f0f0f0',
+      bgRail: '#eaeaea',
+      borderAccent: '#c53131',
+      accentBlue: '#1a5fa0',
+      accentGold: '#a67c00',
+      accentPurple: '#6f42c1',
+      accentTeal: '#0f766e',
+    },
+    overrides: {
+      topbarBg: '#f7f7f7',
+      topbarBorder: '#c53131',
+      consoleBg: '#f7f7f7',
+      pillActiveBg: '#c53131',
+      pillActiveBorder: '#a02626',
+      btnPrimaryBg: '#c53131',
+      btnPrimaryBorder: '#a02626',
+      btnPrimaryText: '#ffffff',
+      btnHoverBg: '#f0f0f0',
+      btnInfoAccent: '#1a5fa0',
+      btnSuccessAccent: '#227a3e',
+      btnWarningAccent: '#9a6700',
+      btnDangerAccent: '#c53131',
+      btnPurpleAccent: '#6f42c1',
+      btnTealAccent: '#0f766e',
+      btnGoldAccent: '#a67c00',
+      btnDiceAccent: '#c53131',
+      econAction: '#c53131',
+      econBonus: '#1a5fa0',
+      econReaction: '#6f42c1',
+      econFree: '#4a4e54',
+      vitalAc: '#1c1e21',
+      vitalInit: '#1c1e21',
+      vitalSpeed: '#1c1e21',
+      vitalSpell: '#6f42c1',
+      vitalHp: '#227a3e',
+      vitalTempHp: '#1a5fa0',
+      passivePerc: '#1c1e21',
+      passiveInv: '#1c1e21',
+      passiveIns: '#1c1e21',
+      skillExpertise: '#a67c00',
+    },
+    typography: {
+      displayFont: 'Inter',
+      bodyFont: 'Inter',
+      monoFont: 'JetBrains Mono',
+      fontScale: 1,
+    },
+    surface: {
+      radiusScale: 'balanced',
+      elevation: 'subtle',
+      texture: 'none',
+      density: 'comfortable',
+    },
+  },
 ];
 
 function hexToRgb(hex: string): [number, number, number] | null {
@@ -696,28 +771,118 @@ export function readStoredActiveThemeId(): string {
   }
 }
 
+const VALID_DENSITIES = new Set(['compact', 'comfortable', 'spacious']);
+const VALID_ELEVATIONS = new Set(['flat', 'subtle', 'elevated']);
+const VALID_TEXTURES = new Set(['none', 'grain', 'parchment']);
+const VALID_RADII = new Set(['sharp', 'rounded', 'pill']);
+const VALID_DISPLAY_FONTS = new Set(['cinzel', 'serif', 'sans', 'mono']);
+const VALID_BODY_FONTS = new Set(['inter', 'serif', 'sans', 'system']);
+const VALID_MONO_FONTS = new Set(['jetbrains', 'mono', 'system']);
+const SAFE_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+
+function sanitizeStoredTheme(item: unknown): ThemeDefinition | null {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+  const raw = item as Record<string, unknown>;
+  if (typeof raw.id !== 'string' || !raw.id.trim() || typeof raw.name !== 'string' || !raw.name.trim()) return null;
+  if (!raw.tokens || typeof raw.tokens !== 'object' || Array.isArray(raw.tokens)) return null;
+  if (!raw.typography || typeof raw.typography !== 'object' || Array.isArray(raw.typography)) return null;
+  if (!raw.surface || typeof raw.surface !== 'object' || Array.isArray(raw.surface)) return null;
+
+  const fallback = BUILTIN_THEMES[0]!;
+  const rawTokens = raw.tokens as Record<string, unknown>;
+  const safeHex = (val: unknown, fb: string): string =>
+    typeof val === 'string' && SAFE_COLOR_RE.test(val.trim()) ? val.trim() : fb;
+  const optHex = (val: unknown): string | undefined =>
+    typeof val === 'string' && SAFE_COLOR_RE.test(val.trim()) ? val.trim() : undefined;
+
+  const tokens: ThemeDefinition['tokens'] = {
+    bgBase: safeHex(rawTokens.bgBase, fallback.tokens.bgBase),
+    bgSurface: safeHex(rawTokens.bgSurface, fallback.tokens.bgSurface),
+    bgElevated: safeHex(rawTokens.bgElevated, fallback.tokens.bgElevated),
+    bgCardHeader: safeHex(rawTokens.bgCardHeader, fallback.tokens.bgCardHeader),
+    borderSubtle: safeHex(rawTokens.borderSubtle, fallback.tokens.borderSubtle),
+    textPrimary: safeHex(rawTokens.textPrimary, fallback.tokens.textPrimary),
+    textSecondary: safeHex(rawTokens.textSecondary, fallback.tokens.textSecondary),
+    textMuted: safeHex(rawTokens.textMuted, fallback.tokens.textMuted),
+    accentBrand: safeHex(rawTokens.accentBrand, fallback.tokens.accentBrand),
+    accentSecondary: safeHex(rawTokens.accentSecondary, fallback.tokens.accentSecondary),
+    accentSuccess: safeHex(rawTokens.accentSuccess, fallback.tokens.accentSuccess),
+    accentWarning: safeHex(rawTokens.accentWarning, fallback.tokens.accentWarning),
+    accentDanger: safeHex(rawTokens.accentDanger, fallback.tokens.accentDanger),
+    ...(optHex(rawTokens.bgHover) ? { bgHover: optHex(rawTokens.bgHover) } : {}),
+    ...(optHex(rawTokens.bgRail) ? { bgRail: optHex(rawTokens.bgRail) } : {}),
+    ...(optHex(rawTokens.borderAccent) ? { borderAccent: optHex(rawTokens.borderAccent) } : {}),
+    ...(optHex(rawTokens.accentBlue) ? { accentBlue: optHex(rawTokens.accentBlue) } : {}),
+    ...(optHex(rawTokens.accentGold) ? { accentGold: optHex(rawTokens.accentGold) } : {}),
+    ...(optHex(rawTokens.accentPurple) ? { accentPurple: optHex(rawTokens.accentPurple) } : {}),
+    ...(optHex(rawTokens.accentTeal) ? { accentTeal: optHex(rawTokens.accentTeal) } : {}),
+    ...(optHex(rawTokens.accentMagenta) ? { accentMagenta: optHex(rawTokens.accentMagenta) } : {}),
+  };
+
+  const rawTypo = raw.typography as Record<string, unknown>;
+  const fontScale =
+    typeof rawTypo.fontScale === 'number' && Number.isFinite(rawTypo.fontScale)
+      ? Math.max(0.85, Math.min(1.25, rawTypo.fontScale))
+      : fallback.typography.fontScale;
+  const typography: ThemeDefinition['typography'] = {
+    displayFont: (VALID_DISPLAY_FONTS.has(String(rawTypo.displayFont))
+      ? rawTypo.displayFont
+      : fallback.typography.displayFont) as ThemeDefinition['typography']['displayFont'],
+    bodyFont: (VALID_BODY_FONTS.has(String(rawTypo.bodyFont))
+      ? rawTypo.bodyFont
+      : fallback.typography.bodyFont) as ThemeDefinition['typography']['bodyFont'],
+    monoFont: (VALID_MONO_FONTS.has(String(rawTypo.monoFont))
+      ? rawTypo.monoFont
+      : fallback.typography.monoFont) as ThemeDefinition['typography']['monoFont'],
+    fontScale,
+  };
+
+  const rawSurf = raw.surface as Record<string, unknown>;
+  const surface: ThemeDefinition['surface'] = {
+    density: (VALID_DENSITIES.has(String(rawSurf.density))
+      ? rawSurf.density
+      : fallback.surface.density) as ThemeDefinition['surface']['density'],
+    elevation: (VALID_ELEVATIONS.has(String(rawSurf.elevation))
+      ? rawSurf.elevation
+      : fallback.surface.elevation) as ThemeDefinition['surface']['elevation'],
+    texture: (VALID_TEXTURES.has(String(rawSurf.texture))
+      ? rawSurf.texture
+      : fallback.surface.texture) as ThemeDefinition['surface']['texture'],
+    radiusScale: (VALID_RADII.has(String(rawSurf.radiusScale))
+      ? rawSurf.radiusScale
+      : fallback.surface.radiusScale) as ThemeDefinition['surface']['radiusScale'],
+  };
+
+  const overrides: NonNullable<ThemeDefinition['overrides']> = {};
+  if (raw.overrides && typeof raw.overrides === 'object' && !Array.isArray(raw.overrides)) {
+    const rawOv = raw.overrides as Record<string, unknown>;
+    for (const key of THEME_OVERRIDE_KEYS) {
+      const hex = optHex(rawOv[key]);
+      if (hex) overrides[key] = hex;
+    }
+  }
+
+  return {
+    id: raw.id.trim().slice(0, 80),
+    name: raw.name.trim().slice(0, 80),
+    colorScheme: raw.colorScheme === 'light' ? 'light' : 'dark',
+    builtIn: false,
+    tokens,
+    typography,
+    surface,
+    ...(Object.keys(overrides).length > 0 ? { overrides } : {}),
+  };
+}
+
 export function readStoredCustomThemes(): ThemeDefinition[] {
   try {
     const raw = localStorage.getItem(CUSTOM_THEMES_STORAGE_KEY);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is ThemeDefinition =>
-        Boolean(
-          item &&
-            typeof item === 'object' &&
-            !Array.isArray(item) &&
-            typeof (item as Record<string, unknown>).id === 'string' &&
-            typeof (item as Record<string, unknown>).name === 'string' &&
-            (item as Record<string, unknown>).tokens &&
-            typeof (item as Record<string, unknown>).tokens === 'object' &&
-            (item as Record<string, unknown>).typography &&
-            typeof (item as Record<string, unknown>).typography === 'object' &&
-            (item as Record<string, unknown>).surface &&
-            typeof (item as Record<string, unknown>).surface === 'object'
-        )
-    );
+    return parsed
+      .map(sanitizeStoredTheme)
+      .filter((t): t is ThemeDefinition => t !== null);
   } catch {
     return [];
   }

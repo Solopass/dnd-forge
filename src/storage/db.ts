@@ -1,4 +1,6 @@
 import { presetsForBackup, restorePresetsFromBackup } from './layout-presets';
+import { cleanPresetHotkeys, readPresetHotkeys, writePresetHotkeys } from './preset-hotkeys';
+import { layoutRulesForBackup, restoreLayoutRulesFromBackup } from './layout-rules';
 import Dexie, { Table } from 'dexie';
 import { CampaignRecord } from '../types/campaign';
 import { RawCharacterState } from '../types/character';
@@ -36,6 +38,10 @@ export interface BackupBundle {
   replayAssets?: ReplayAsset[];
   /** Saved layout presets (layout only, no character data). A bundle without this key leaves the local presets alone. */
   layoutPresets?: unknown[];
+  /** Pinned Alt+1..9 hotkey slots for layout presets. */
+  presetHotkeys?: Record<string, string>;
+  /** Opt-in combat auto-switch and per-character default layout preset rules. */
+  layoutRules?: unknown;
 }
 
 export function normalizeSearchQuery(raw: string): string {
@@ -67,8 +73,8 @@ export class DndForgeDatabase extends Dexie {
   replayFrames!: Table<ReplayFrame, number>;
   replayAssets!: Table<ReplayAsset, string>;
 
-  constructor() {
-    super('dnd-forge-local-db');
+  constructor(name = 'dnd-forge-local-db') {
+    super(name);
 
     this.version(1).stores({
       characters: 'id, name, ruleset',
@@ -541,6 +547,8 @@ export async function exportFullBundle(options: { includeReplays?: boolean } = {
     ...(replayFrames ? { replayFrames } : {}),
     ...(replayAssets ? { replayAssets } : {}),
     layoutPresets: presetsForBackup(),
+    presetHotkeys: readPresetHotkeys() as Record<string, string>,
+    layoutRules: layoutRulesForBackup(),
   };
 }
 
@@ -654,7 +662,12 @@ export async function importBackupBundle(
 
   const validReplayAssets = Array.isArray(candidate.replayAssets)
     ? candidate.replayAssets.filter(
-        (a): a is ReplayAsset => typeof a === 'object' && a !== null && typeof a.hash === 'string' && typeof a.dataUrl === 'string'
+        (a): a is ReplayAsset =>
+          typeof a === 'object' &&
+          a !== null &&
+          typeof a.hash === 'string' &&
+          typeof a.dataUrl === 'string' &&
+          a.dataUrl.startsWith('data:image/')
       )
     : [];
 
@@ -703,19 +716,23 @@ export async function importBackupBundle(
 
   await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog, db.replayFrames, db.replayAssets], async () => {
     if (mode === 'replace') {
+      const shouldClearTable = (raw: unknown, validCount: number): boolean =>
+        Array.isArray(raw) && (raw.length === 0 || validCount > 0);
       await db.characters.clear();
-      if (Array.isArray(candidate.compendium)) await db.compendium.clear();
-      if (Array.isArray(candidate.encounters)) await db.encounters.clear();
-      if (Array.isArray(candidate.campaigns)) await db.campaigns.clear();
-      if (Array.isArray(candidate.scenes)) await db.scenes.clear();
-      if (Array.isArray(candidate.dupDecisions)) await db.dupDecisions.clear();
-      if (Array.isArray(candidate.contentFixes)) await db.contentFixes.clear();
-      if (Array.isArray(candidate.packs)) await db.packs.clear();
-      if (Array.isArray(candidate.gameLog)) await db.gameLog.clear();
+      if (shouldClearTable(candidate.compendium, validCompendium.length)) await db.compendium.clear();
+      if (shouldClearTable(candidate.encounters, validEncounters.length)) await db.encounters.clear();
+      if (shouldClearTable(candidate.campaigns, validCampaigns.length)) await db.campaigns.clear();
+      if (shouldClearTable(candidate.scenes, validScenes.length)) await db.scenes.clear();
+      if (shouldClearTable(candidate.dupDecisions, validDecisions.length)) await db.dupDecisions.clear();
+      if (shouldClearTable(candidate.contentFixes, validFixes.length)) await db.contentFixes.clear();
+      if (shouldClearTable(candidate.packs, validPacks.length)) await db.packs.clear();
+      if (shouldClearTable(candidate.gameLog, validGameLog.length)) await db.gameLog.clear();
       // a backup made without replays (or with assets and no frames) must not wipe the replays that are here
       if (validReplayFrames.length > 0) {
         await db.replayFrames.clear();
-        await db.replayAssets.clear();
+        if (shouldClearTable(candidate.replayAssets, validReplayAssets.length)) {
+          await db.replayAssets.clear();
+        }
       }
     }
     if (validCharacters.length > 0) {
@@ -752,10 +769,12 @@ export async function importBackupBundle(
         await db.gameLog.bulkPut(structuredClone(validGameLog));
       } else {
         // merge: keep existing rows and seq intact, appending only new rows (sorted by timestamp for tidy new seqs)
+        const gameLogKey = (r: GameLogEvent): string =>
+          JSON.stringify([r.campaignId, r.timestamp, r.kind, r.visibility, r.senderId, r.tone, r.text]);
         const existing = await db.gameLog.toArray();
-        const have = new Set(existing.map((r) => `${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`));
+        const have = new Set(existing.map(gameLogKey));
         const fresh = validGameLog
-          .filter((r) => !have.has(`${r.campaignId}|${r.timestamp}|${r.senderId}|${r.text}`))
+          .filter((r) => !have.has(gameLogKey(r)))
           .sort((a, b) => a.timestamp - b.timestamp || (a.seq ?? Number.MAX_SAFE_INTEGER) - (b.seq ?? Number.MAX_SAFE_INTEGER));
         if (fresh.length > 0) {
           await db.gameLog.bulkAdd(fresh.map(({ seq: _seq, ...rest }) => structuredClone(rest) as GameLogEvent));
@@ -794,6 +813,27 @@ export async function importBackupBundle(
     } else {
       warnings.push('Ignored invalid layoutPresets field: expected an array.');
     }
+  }
+  if (candidate.presetHotkeys !== undefined && typeof candidate.presetHotkeys === 'object' && candidate.presetHotkeys !== null) {
+    const incomingHotkeys = cleanPresetHotkeys(candidate.presetHotkeys);
+    if (mode === 'replace') {
+      writePresetHotkeys(incomingHotkeys);
+    } else {
+      const existingHotkeys = readPresetHotkeys();
+      const existingPresetIds = new Set(Object.values(existingHotkeys));
+      const merged = { ...existingHotkeys };
+      for (const [slotStr, presetId] of Object.entries(incomingHotkeys)) {
+        const slot = Number(slotStr) as keyof typeof merged;
+        if (!merged[slot] && presetId && !existingPresetIds.has(presetId)) {
+          merged[slot] = presetId;
+          existingPresetIds.add(presetId);
+        }
+      }
+      writePresetHotkeys(merged);
+    }
+  }
+  if (candidate.layoutRules !== undefined) {
+    restoreLayoutRulesFromBackup(candidate.layoutRules, mode);
   }
   noteDataChanged();
 

@@ -8,10 +8,12 @@ import { parse5eToolsEntries } from '../engine/tags';
 import { scaleDiceForUpcast } from '../engine/dice';
 import { canHaveMagicBonus, clampMagicBonus, displayItemName } from '../engine/magic-variants';
 import { checkSpellComponent } from '../engine/spell-components';
+import { resolveSpellSlotSelection } from '../engine/spell-slot-selection';
 import { defaultIconForEntity } from '../engine/icon-catalog';
 import { EntityImage } from './EntityImage';
 import { DamageTypeSelect } from './sheet/DamageTypeSelect';
 import { useSheetRefresh } from './SheetRefreshContext';
+import { QuantityStepper } from './QuantityStepper';
 
 interface ItemInspectorPanelProps {
   item: CompendiumEntity | null;
@@ -85,9 +87,9 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   onReportFix,
   onBackToCombat,
 }) => {
-  const [upcastLevel, setUpcastLevel] = useState<number | null>(null);
+  const [upcastLevels, setUpcastLevels] = useState<Record<string, number>>({});
   useEffect(() => {
-    setUpcastLevel(null);
+    setUpcastLevels({});
   }, [item?.id]);
   const [damageTypes, setDamageTypes] = useState<Record<string, string>>({});
   const refreshApi = useSheetRefresh();
@@ -224,27 +226,15 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
       {isPhysical && isPartyStashItem && (
         <div className="subpanel forge-row inspector-controls" data-testid="inspector-stash-controls">
           {onUpdatePartyStashQuantity && (
-            <div className="forge-row inspector-qty-group">
-              <button
-                type="button"
-                className="btn inspector-qty-btn"
-                aria-label="Decrease party stash quantity"
-                onClick={() => onUpdatePartyStashQuantity(item.id, -1)}
-              >
-                -
-              </button>
-              <span className="tabular inspector-qty-val">
-                ×{item.quantity ?? 1}
-              </span>
-              <button
-                type="button"
-                className="btn inspector-qty-btn"
-                aria-label="Increase party stash quantity"
-                onClick={() => onUpdatePartyStashQuantity(item.id, 1)}
-              >
-                +
-              </button>
-            </div>
+            <QuantityStepper
+              label="party stash quantity"
+              displayValue={`×${item.quantity ?? 1}`}
+              containerClassName="forge-row inspector-qty-group"
+              buttonClassName="btn inspector-qty-btn"
+              valueClassName="tabular inspector-qty-val"
+              onDecrement={() => onUpdatePartyStashQuantity(item.id, -1)}
+              onIncrement={() => onUpdatePartyStashQuantity(item.id, 1)}
+            />
           )}
           {onClaimPartyStashItem && (
             <>
@@ -287,25 +277,15 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
               {item.attuned ? 'Attuned' : 'Attune'}
             </button>
           )}
-          <div className="forge-row inspector-qty-group">
-            <button
-              type="button"
-              className="btn inspector-qty-btn"
-              onClick={() => onUpdateQuantity(item.id, -1)}
-            >
-              -
-            </button>
-            <span className="tabular inspector-qty-val">
-              ×{item.quantity ?? 1}
-            </span>
-            <button
-              type="button"
-              className="btn inspector-qty-btn"
-              onClick={() => onUpdateQuantity(item.id, 1)}
-            >
-              +
-            </button>
-          </div>
+          <QuantityStepper
+            label={`${item.name} quantity`}
+            displayValue={`×${item.quantity ?? 1}`}
+            containerClassName="forge-row inspector-qty-group"
+            buttonClassName="btn inspector-qty-btn"
+            valueClassName="tabular inspector-qty-val"
+            onDecrement={() => onUpdateQuantity(item.id, -1)}
+            onIncrement={() => onUpdateQuantity(item.id, 1)}
+          />
           <select
             aria-label="Item container"
             className="forge-input inspector-container-select"
@@ -350,7 +330,8 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
             defaultValue={item.customName ?? ''}
             key={`${item.id}-${item.customName ?? ''}`}
             onBlur={(e) => {
-              if (e.target.value.trim() !== (item.customName ?? '')) onUpdateMagic(item.id, { customName: e.target.value });
+              const trimmed = e.target.value.trim();
+              if (trimmed !== (item.customName ?? '')) onUpdateMagic(item.id, { customName: trimmed });
             }}
           />
           {item.category === 'armor' && (!item.acFormula || /\([^)]*\bor\b[^)]*\)|\((?:any\s+)?(?:light|medium|heavy)\b/i.test(item.entries?.[0] ?? '')) && (
@@ -520,20 +501,11 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
         <div className="forge-stack inspector-actions">
           <div className="forge-section-label">ACTIONS &amp; ROLLS</div>
           {allResolvedActivities.map((act) => {
-            const slotMatch = act.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
-            const baseSlotLvl = slotMatch?.[1] ? Number.parseInt(slotMatch[1], 10) : 0;
-            const higherSlots =
-              baseSlotLvl > 0 && act.upcastDicePerLevel
-                ? sheet.resources
-                    .map((r) => {
-                      const m = r.id.match(/^spell_slot_(\d+)$/);
-                      const lvl = m?.[1] ? Number.parseInt(m[1], 10) : 0;
-                      return { lvl, pool: r };
-                    })
-                    .filter((x) => x.lvl >= baseSlotLvl && x.pool.max > 0)
-                : [];
-            const chosenSlot = upcastLevel ?? baseSlotLvl;
-            const extraLevels = baseSlotLvl > 0 ? Math.max(0, chosenSlot - baseSlotLvl) : 0;
+            const { baseSlotLvl, higherSlots, chosenSlot, extraLevels } = resolveSpellSlotSelection(
+              act,
+              sheet.resources,
+              upcastLevels[act.id]
+            );
             const damageOptions = act.damageTypeOptions && act.damageTypeOptions.length > 1 ? act.damageTypeOptions : [];
             const storedDamageType = damageTypes[act.id];
             const chosenDamageType =
@@ -570,7 +542,10 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                       aria-label="Upcast slot level"
                       className="forge-input tabular inspector-upcast-select"
                       value={chosenSlot}
-                      onChange={(e) => setUpcastLevel(Number.parseInt(e.target.value, 10))}
+                      onChange={(e) => {
+                        const lvl = Number.parseInt(e.target.value, 10);
+                        setUpcastLevels((prev) => ({ ...prev, [act.id]: lvl }));
+                      }}
                     >
                       {higherSlots.map((s) => (
                         <option key={s.lvl} value={s.lvl}>
@@ -613,13 +588,15 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
         <span className="forge-muted text-xs">
           ID: {item.id}
         </span>
-        <button
-          type="button"
-          className="btn inspector-remove-btn"
-          onClick={() => onRemoveItem(item.id)}
-        >
-          Remove from Sheet
-        </button>
+        {!isPartyStashItem && (
+          <button
+            type="button"
+            className="btn inspector-remove-btn"
+            onClick={() => onRemoveItem(item.id)}
+          >
+            Remove from Sheet
+          </button>
+        )}
       </div>
     </div>
   );

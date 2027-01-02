@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -23,9 +26,47 @@ function noChunkCycles(): Plugin {
   };
 }
 
+/**
+ * Emits `dist/precache-manifest.json` listing emitted production assets (JS/CSS/HTML/SVG/PNG/WOFF2/webmanifest/JSON)
+ * and stamps a deterministic build hash into `dist/sw.js` so offline cache invalidation is automatic.
+ */
+function swPrecacheManifest(): Plugin {
+  let outDir = 'dist';
+  let buildHash = '';
+  return {
+    name: 'sw-precache-manifest',
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    generateBundle(_options, bundle) {
+      const assets = Object.keys(bundle)
+        .filter((file) => !file.endsWith('.map') && file !== 'sw.js' && file !== 'precache-manifest.json')
+        .sort()
+        .map((file) => `./${file}`);
+      buildHash = createHash('sha256').update(assets.join('\n')).digest('hex').slice(0, 12);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'precache-manifest.json',
+        source: JSON.stringify(assets, null, 2),
+      });
+    },
+    closeBundle() {
+      const swPath = resolve(outDir, 'sw.js');
+      try {
+        const src = readFileSync(swPath, 'utf8');
+        if (src.includes('__BUILD_HASH__')) {
+          writeFileSync(swPath, src.replace('__BUILD_HASH__', buildHash || String(Date.now())), 'utf8');
+        }
+      } catch {
+        // Ignore when sw.js isn't emitted (e.g. non-standard build outputs).
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react(), noChunkCycles()],
+  plugins: [react(), noChunkCycles(), swPrecacheManifest()],
   build: {
     chunkSizeWarningLimit: 700,
     rollupOptions: {

@@ -276,9 +276,35 @@ export function TopBar({ store, ui }: AppSectionProps) {
             <option value="classic">Layout: Beyond Classic</option>
             <option value="unified">Layout: Unified Command</option>
             <option value="modular">Layout: Modular Grid</option>
-            <optgroup label="Presets">
-              {listedBuiltIns.map((p) => <option key={p.id} value={`preset:${p.id}`}>{BASE_LABELS[p.base]}: {p.name}</option>)}
-              {layoutPresets.presets.map((p) => <option key={p.id} value={`preset:${p.id}`}>Saved: {p.name}</option>)}
+            {(['simple', 'standard', 'tactical', 'power', 'dm'] as const).map((tier) => {
+              const items = listedBuiltIns.filter((p) => (p.tier ?? 'standard') === tier);
+              if (items.length === 0) return null;
+              const label =
+                tier === 'simple'
+                  ? 'Simple'
+                  : tier === 'standard'
+                    ? 'Standard'
+                    : tier === 'tactical'
+                      ? 'Tactical'
+                      : tier === 'power'
+                        ? 'Power'
+                        : 'DM';
+              return (
+                <optgroup key={tier} label={label}>
+                  {items.map((p) => (
+                    <option key={p.id} value={`preset:${p.id}`}>
+                      {BASE_LABELS[p.base]}: {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+            <optgroup label="Saved">
+              {layoutPresets.presets.map((p) => (
+                <option key={p.id} value={`preset:${p.id}`}>
+                  Saved: {p.name}
+                </option>
+              ))}
               <option value="__manage">Manage presets…</option>
             </optgroup>
           </select>

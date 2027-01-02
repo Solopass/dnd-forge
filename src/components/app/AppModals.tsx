@@ -1,6 +1,7 @@
 import { themeForScheme } from '../../engine/themes';
 import { previewRest } from '../../engine/change-summary';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { computeSpawnFormation, type SpawnFormation } from '../../engine/spawn-formations';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { StatusConsole, CommandPalette } from '../SummonCombatDrawer';
 import { ModalDialog } from '../ModalDialog';
 import { ToastStack } from '../ToastStack';
@@ -44,6 +45,19 @@ const FIRST_RUN_KEY = 'sidereroll-first-run-done';
 
 export function AppModals({ store, ui, panels }: AppLayoutProps) {
   const [newCharKey, setNewCharKey] = useState(0);
+  const encounterPartyRoster = useMemo(() => {
+    const encounterPcIds = new Set(
+      store.encounter.combatants
+        .filter((c) => c.kind === 'pc')
+        .map((c) => c.characterId ?? c.id)
+    );
+    return store.characterList.map((c) => ({
+      id: c.id,
+      name: c.name,
+      level: Math.max(1, c.classes.reduce((s, cl) => s + cl.level, 0)),
+      inEncounter: encounterPcIds.has(c.id),
+    }));
+  }, [store.characterList, store.encounter.combatants]);
   // First start: ask who is playing and which layout (flag in localStorage; not in the Auto-DM flow).
   const [welcomeOpen, setWelcomeOpen] = useState(() => {
     try {
@@ -147,6 +161,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setModularEnabled,
     handleExportActiveCharacter,
     handleExport,
+    handleExportEncrypted,
   } = ui;
 
   // The theme change runs inside a view transition, so `activeTheme` lags a quick second click on
@@ -633,38 +648,81 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           isOpen={encounterBuilderOpen}
           onClose={() => setEncounterBuilderOpen(false)}
           partyLevels={store.characterList.map((c) => c.classes.reduce((s, cl) => s + cl.level, 0))}
+          partyRoster={encounterPartyRoster}
+          activeCharacterId={store.rawChar.id}
+          ruleset={store.rawChar.ruleset === '2024' ? '2024' : '2014'}
           compendiumMonsters={store.effectiveCompendium.filter((e) => e.category === 'monster')}
-          onSpawnMonsters={(monsters) => {
-            for (const m of monsters) {
-              if (!m.monsterMeta) continue;
+          onSpawnMonsters={(monsters, formation?: SpawnFormation) => {
+            const valid = monsters.filter((m) => Boolean(m.monsterMeta));
+            const occupied = store.encounter.combatants
+              .filter((c) => c.x !== undefined && c.y !== undefined)
+              .map((c) => ({ x: c.x!, y: c.y! }));
+            const pcs = store.encounter.combatants.filter((c) => c.kind === 'pc' && c.x !== undefined && c.y !== undefined);
+            const partyAnchor = pcs.length > 0
+              ? {
+                  x: Math.round(pcs.reduce((s, c) => s + c.x!, 0) / pcs.length),
+                  y: Math.round(pcs.reduce((s, c) => s + c.y!, 0) / pcs.length),
+                }
+              : undefined;
+            const coords = computeSpawnFormation({
+              count: valid.length,
+              formation: formation ?? 'cluster',
+              cols: store.encounter.map?.cols ?? 20,
+              rows: store.encounter.map?.rows ?? 12,
+              occupied,
+              partyAnchor,
+            });
+            valid.forEach((m, i) => {
+              const meta = m.monsterMeta!;
               store.addMonsterToEncounter(
                 m.name,
-                m.monsterMeta.ac,
-                m.monsterMeta.hp,
-                m.monsterMeta.dexModifier,
+                meta.ac,
+                meta.hp,
+                meta.dexModifier,
                 m.activities,
-                m.monsterMeta.cr,
-                m.monsterMeta,
+                meta.cr,
+                meta,
                 (m.entries ?? []).join(' '),
-                m.imageUrl
+                m.imageUrl,
+                coords[i]
               );
-            }
+            });
           }}
-          onLaunchAndStart={(monsters) => {
-            for (const m of monsters) {
-              if (!m.monsterMeta) continue;
+          onLaunchAndStart={(monsters, formation?: SpawnFormation) => {
+            const valid = monsters.filter((m) => Boolean(m.monsterMeta));
+            const occupied = store.encounter.combatants
+              .filter((c) => c.x !== undefined && c.y !== undefined)
+              .map((c) => ({ x: c.x!, y: c.y! }));
+            const pcs = store.encounter.combatants.filter((c) => c.kind === 'pc' && c.x !== undefined && c.y !== undefined);
+            const partyAnchor = pcs.length > 0
+              ? {
+                  x: Math.round(pcs.reduce((s, c) => s + c.x!, 0) / pcs.length),
+                  y: Math.round(pcs.reduce((s, c) => s + c.y!, 0) / pcs.length),
+                }
+              : undefined;
+            const coords = computeSpawnFormation({
+              count: valid.length,
+              formation: formation ?? 'cluster',
+              cols: store.encounter.map?.cols ?? 20,
+              rows: store.encounter.map?.rows ?? 12,
+              occupied,
+              partyAnchor,
+            });
+            valid.forEach((m, i) => {
+              const meta = m.monsterMeta!;
               store.addMonsterToEncounter(
                 m.name,
-                m.monsterMeta.ac,
-                m.monsterMeta.hp,
-                m.monsterMeta.dexModifier,
+                meta.ac,
+                meta.hp,
+                meta.dexModifier,
                 m.activities,
-                m.monsterMeta.cr,
-                m.monsterMeta,
+                meta.cr,
+                meta,
                 (m.entries ?? []).join(' '),
-                m.imageUrl
+                m.imageUrl,
+                coords[i]
               );
-            }
+            });
             store.startEncounterAlert();
           }}
           onCreateCustomMonster={(entity) => {
@@ -763,6 +821,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           }}
           onOpenThemeStudio={() => setThemeStudioOpen(true)}
           onExportBackup={handleExport}
+          onExportEncryptedBackup={handleExportEncrypted}
           onImportBackup={async (file) => {
             await store.importJsonFilePayload(await file.text());
           }}
@@ -807,6 +866,14 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           onRemove={layoutPresets.remove}
           onRestore={layoutPresets.restore}
           onUse={applyLayoutPreset}
+          hotkeySlots={ui.presetHotkeys.hotkeys}
+          onSetHotkeySlot={ui.presetHotkeys.setSlot}
+          onResetHotkeys={ui.presetHotkeys.resetDefaults}
+          layoutRules={ui.layoutRules.rules}
+          activeCharacter={{ id: store.rawChar.id, name: store.rawChar.name }}
+          onSetCombatPreset={ui.layoutRules.setCombatPreset}
+          onSetOutOfCombatPreset={ui.layoutRules.setOutOfCombatPreset}
+          onSetCharacterPreset={ui.layoutRules.setCharacterPreset}
         />
 
         <ThemeStudioModal
@@ -866,6 +933,67 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
             <div className="forge-list-row">
               <span>Close active modal or dialog</span>
               <span className="badge tabular">Esc</span>
+            </div>
+          </div>
+          <div className="card forge-stack">
+            <div className="card-header">
+              <div className="forge-section-label">LAYOUT PRESET HOTKEYS</div>
+            </div>
+            <div className="forge-list-row">
+              <span>Switch to pinned layout preset slot 1–9</span>
+              <span className="badge tabular">Alt + 1–9</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Cycle previous / next pinned preset</span>
+              <span className="badge tabular">Alt + [ / Alt + ]</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Flip between current and previous preset</span>
+              <span className="badge tabular">Alt + `</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Toggle Edit Blocks mode (in Modular Grid)</span>
+              <span className="badge tabular">Alt + E</span>
+            </div>
+            {ui.presetHotkeys.pinned.length > 0 && (
+              <div className="forge-stack">
+                <div className="muted-label">YOUR PINNED SLOTS</div>
+                {ui.presetHotkeys.pinned.map(({ slot, preset }) => (
+                  <div key={slot} className="forge-list-row">
+                    <span>{preset.name}</span>
+                    <span className="badge badge--accent tabular">Alt + {slot}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="card forge-stack">
+            <div className="card-header">
+              <div className="forge-section-label">NAVIGATION &amp; FOCUS HOTKEYS</div>
+            </div>
+            <div className="forge-list-row">
+              <span>Toggle Focus / Zen Mode (collapses top bar)</span>
+              <span className="badge tabular">Alt + Z</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Open / toggle Tactical Battlemap</span>
+              <span className="badge tabular">Alt + B</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Open Theme Studio</span>
+              <span className="badge tabular">Alt + T</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Open Layout Presets manager</span>
+              <span className="badge tabular">Alt + P</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Toggle Player View / DM Studio</span>
+              <span className="badge tabular">Alt + M</span>
+            </div>
+            <div className="forge-list-row">
+              <span>Focus Quick Roll / Dice input</span>
+              <span className="badge tabular">Alt + R</span>
             </div>
           </div>
           <div className="card forge-stack">

@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_EVENT_SFX,
   EVENT_SFX_STORAGE_KEY,
+  getCustomInitiativeSoundUrl,
+  isSafeAudioUrl,
   readEventSfxSettings,
   resolveSfxForLogLine,
   saveEventSfxSettings,
+  setCustomInitiativeSoundUrl,
 } from '../soundboard';
 
 beforeEach(() => {
@@ -55,5 +58,22 @@ describe('soundboard event triggers', () => {
     expect(resolveSfxForLogLine({ text: 'Pip casts Fireball (3rd-level spell slot).' }, allOn)).toBe('fireball');
     expect(resolveSfxForLogLine({ text: 'Attack', card: { d20: { kept: [14] } } }, allOn)).toBeNull();
     expect(resolveSfxForLogLine({ text: 'Attack', card: { d20: { kept: [20] } } }, DEFAULT_EVENT_SFX)).toBeNull();
+  });
+
+  it('validates custom initiative audio URLs and blocks unsafe schemes', () => {
+    const safeHttps = ['https:', '//localhost/horn.mp3'].join('');
+    expect(isSafeAudioUrl('')).toBe(true);
+    expect(isSafeAudioUrl(safeHttps)).toBe(true);
+    expect(isSafeAudioUrl('./sounds/horn.ogg')).toBe(true);
+    expect(isSafeAudioUrl('/sounds/horn.wav')).toBe(true);
+    expect(isSafeAudioUrl('data:audio/mpeg;base64,SUQz')).toBe(true);
+    expect(isSafeAudioUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeAudioUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
+    expect(isSafeAudioUrl('//untrusted/a.mp3')).toBe(false);
+
+    expect(setCustomInitiativeSoundUrl('javascript:alert(1)')).toBe(false);
+    expect(getCustomInitiativeSoundUrl()).toBe('');
+    expect(setCustomInitiativeSoundUrl(safeHttps)).toBe(true);
+    expect(getCustomInitiativeSoundUrl()).toBe(safeHttps);
   });
 });

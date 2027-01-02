@@ -6,7 +6,11 @@ import { readStoredLayout, saveStoredLayout } from '../../engine/layout-engine';
 import { useColumnLayout } from './useColumnLayout';
 import { useModularLayoutEdit } from './useModularLayoutEdit';
 import { useLayoutPresets } from './useLayoutPresets';
-import { useApplyLayoutPreset } from './useApplyLayoutPreset';
+import { useLayoutRules } from './useLayoutRules';
+import { usePresetHotkeys } from './usePresetHotkeys';
+import { useApplyLayoutPreset, type ApplyPresetOptions } from './useApplyLayoutPreset';
+import type { HotkeySlot } from '../../storage/preset-hotkeys';
+import { resolvePresetById } from '../../storage/layout-rules';
 import { cleanPreset, cleanPresetName, newPresetId, type LayoutPreset, type PresetBase } from '../../engine/layout-preset';
 import { readUiSize } from '../../lib/ui-size';
 import {
@@ -18,6 +22,7 @@ import {
 } from '../../engine/themes';
 import { applyUiMode, readStoredUiMode, UiMode } from '../../engine/ui-mode';
 import { exportFullBundle } from '../../storage/db';
+import { encryptArchive } from '../../engine/encrypted-archive';
 import type { ThemeDefinition } from '../../types/theme';
 import type { WorkspaceLayoutConfig } from '../../types/layout';
 import type { ItemCategory } from '../../types/compendium';
@@ -37,6 +42,7 @@ const DICE_TRAY_KEY = 'dnd-forge-dice-tray';
 /** All of App's UI state (modal flags, layout mode, role, selections), its effects and derived flags. */
 export function useAppUiState(store: SheetStore) {
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const [newCharOpen, setNewCharOpen] = useState(false);
@@ -69,23 +75,19 @@ export function useAppUiState(store: SheetStore) {
     }
   });
   const toggleDiceTray = () => {
-    setDiceTrayEnabled((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(DICE_TRAY_KEY, next ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    const next = !diceTrayEnabled;
+    setDiceTrayEnabled(next);
+    try {
+      localStorage.setItem(DICE_TRAY_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
   };
   const [turnAssistantEnabled, setTurnAssistantEnabled] = useState<boolean>(readTurnAssistantEnabled);
   const toggleTurnAssistant = () => {
-    setTurnAssistantEnabled((prev) => {
-      const next = !prev;
-      saveTurnAssistantEnabled(next);
-      return next;
-    });
+    const next = !turnAssistantEnabled;
+    setTurnAssistantEnabled(next);
+    saveTurnAssistantEnabled(next);
   };
   const [activeDiceRoll, setActiveDiceRoll] = useState<DiceTrayRoll | null>(null);
   // `store.consoleLines` is newest-first (prepended in store/core.ts).
@@ -312,7 +314,12 @@ export function useAppUiState(store: SheetStore) {
       { keepId: true }
     );
   };
-  const applyLayoutPreset = useApplyLayoutPreset({
+  const layoutRules = useLayoutRules();
+  const presetHotkeys = usePresetHotkeys(layoutPresets.presets);
+  const activePresetRef = useRef<LayoutPreset | null>(null);
+  const previousPresetRef = useRef<LayoutPreset | null>(null);
+
+  const rawApplyLayoutPreset = useApplyLayoutPreset({
     modularMode,
     uiMode,
     activeLayout,
@@ -324,6 +331,102 @@ export function useAppUiState(store: SheetStore) {
     setUiMode,
     pushToast: store.pushToast,
   });
+
+  const applyLayoutPreset = useCallback(
+    (p: LayoutPreset, opts?: ApplyPresetOptions) => {
+      const prevActive = activePresetRef.current;
+      const prevPrevious = previousPresetRef.current;
+      if (prevActive && prevActive.id !== p.id) {
+        previousPresetRef.current = prevActive;
+      }
+      activePresetRef.current = p;
+      const userOnUndo = opts?.onUndo;
+      rawApplyLayoutPreset(p, {
+        ...opts,
+        onUndo: () => {
+          activePresetRef.current = prevActive;
+          previousPresetRef.current = prevPrevious;
+          userOnUndo?.();
+        },
+      });
+    },
+    [rawApplyLayoutPreset]
+  );
+
+  const cyclePinnedPreset = useCallback(
+    (direction: 1 | -1) => {
+      const list = presetHotkeys.pinned;
+      if (list.length === 0) {
+        store.pushToast('No layout presets are pinned to hotkeys. Open Layout Presets to pin slots 1–9.', 'info');
+        return;
+      }
+      const curId = activePresetRef.current?.id;
+      const curIdx = curId ? list.findIndex((item) => item.preset.id === curId) : -1;
+      const nextIdx =
+        curIdx === -1
+          ? direction === 1
+            ? 0
+            : list.length - 1
+          : (curIdx + direction + list.length) % list.length;
+      const picked = list[nextIdx]!;
+      applyLayoutPreset(picked.preset, { viaHotkey: `Alt+${picked.slot}` });
+    },
+    [presetHotkeys.pinned, applyLayoutPreset, store]
+  );
+
+  const togglePreviousPreset = useCallback(() => {
+    const prev = previousPresetRef.current;
+    if (!prev) {
+      store.pushToast('Switch to another layout preset first to toggle back with Alt+`.', 'info');
+      return;
+    }
+    const slot = presetHotkeys.getSlotFor(prev.id);
+    applyLayoutPreset(prev, { viaHotkey: slot ? `Alt+${slot}` : 'Alt+`' });
+  }, [applyLayoutPreset, presetHotkeys, store]);
+
+  // Opt-in auto-switch on combat start/end transitions (never on initial mount).
+  const prevInitRolledRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    const rolled = Boolean(store.encounter.initiativeRolled);
+    const prev = prevInitRolledRef.current;
+    prevInitRolledRef.current = rolled;
+    if (prev === null || prev === rolled || !isPlayerRole) return;
+    const targetId = rolled ? layoutRules.rules.combatPresetId : layoutRules.rules.outOfCombatPresetId;
+    if (!targetId) return;
+    const preset = resolvePresetById(targetId, layoutPresets.presets);
+    if (!preset) return;
+    if (activePresetRef.current?.id === preset.id) return;
+    applyLayoutPreset(preset, { viaHotkey: rolled ? 'Combat started' : 'Combat ended' });
+  }, [
+    store.encounter.initiativeRolled,
+    isPlayerRole,
+    layoutRules.rules.combatPresetId,
+    layoutRules.rules.outOfCombatPresetId,
+    layoutPresets.presets,
+    applyLayoutPreset,
+  ]);
+
+  // Opt-in per-character default preset when switching active character (never on initial mount).
+  const prevCharIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const charId = store.rawChar.id;
+    const prev = prevCharIdRef.current;
+    prevCharIdRef.current = charId;
+    if (prev === null || prev === charId || !isPlayerRole) return;
+    const targetId = layoutRules.rules.characterPresetIds[charId];
+    if (!targetId) return;
+    const preset = resolvePresetById(targetId, layoutPresets.presets);
+    if (!preset) return;
+    if (activePresetRef.current?.id === preset.id) return;
+    applyLayoutPreset(preset, { viaHotkey: store.rawChar.name });
+  }, [
+    store.rawChar.id,
+    store.rawChar.name,
+    isPlayerRole,
+    layoutRules.rules.characterPresetIds,
+    layoutPresets.presets,
+    applyLayoutPreset,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -341,12 +444,14 @@ export function useAppUiState(store: SheetStore) {
       if (isEditable) return;
 
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        if (document.querySelector('[role="dialog"], dialog[open]')) return;
         e.preventDefault();
         store.undo();
       } else if (
         (e.ctrlKey || e.metaKey) &&
         (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))
       ) {
+        if (document.querySelector('[role="dialog"], dialog[open]')) return;
         e.preventDefault();
         store.redo();
       } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key === '?') {
@@ -355,6 +460,68 @@ export function useAppUiState(store: SheetStore) {
         e.preventDefault();
         setShortcutsOpen((open) => !open);
       } else if (
+        !e.repeat &&
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        !document.querySelector('[role="dialog"], dialog[open]')
+      ) {
+        if (e.code === 'KeyZ') {
+          e.preventDefault();
+          const next = !zenMode;
+          setZenMode(next);
+          store.pushToast(
+            next ? 'Zen Mode on — hover the top edge or press Alt+Z to restore the top bar.' : 'Zen Mode off.',
+            'info'
+          );
+        } else if (e.code === 'KeyB') {
+          e.preventDefault();
+          if (!isPlayerRole) setDmSection('battlemap');
+          else if (uiMode === 'unified') setUnifiedView('vtt');
+          else setBattlemapOpen((open) => !open);
+        } else if (e.code === 'KeyT') {
+          e.preventDefault();
+          setThemeStudioOpen(true);
+        } else if (e.code === 'KeyP') {
+          e.preventDefault();
+          setLayoutPresetsOpen(true);
+        } else if (e.code === 'KeyM' && store.liveStatus.role !== 'player') {
+          e.preventDefault();
+          setTableRolePersisted(tableRole === 'player' ? 'dm' : 'player');
+        } else if (e.code === 'KeyR') {
+          const rollInput = document.querySelector<HTMLInputElement>(
+            'input[aria-label*="roll" i], input[placeholder*="roll" i], input[placeholder*="1d20" i]'
+          );
+          if (rollInput) {
+            e.preventDefault();
+            rollInput.focus();
+            rollInput.select();
+          }
+        } else if (isPlayerRole && /^Digit[1-9]$/.test(e.code)) {
+          const slot = Number(e.code.slice(5)) as HotkeySlot;
+          const preset = presetHotkeys.resolveSlot(slot);
+          if (preset) {
+            e.preventDefault();
+            applyLayoutPreset(preset, { viaHotkey: `Alt+${slot}` });
+          }
+        } else if (isPlayerRole && e.code === 'BracketRight') {
+          e.preventDefault();
+          cyclePinnedPreset(1);
+        } else if (isPlayerRole && e.code === 'BracketLeft') {
+          e.preventDefault();
+          cyclePinnedPreset(-1);
+        } else if (isPlayerRole && e.code === 'Backquote') {
+          e.preventDefault();
+          togglePreviousPreset();
+        } else if (isPlayerRole && e.code === 'KeyE' && modularMode) {
+          e.preventDefault();
+          if (modularEdit.editing) modularEdit.done();
+          else modularEdit.start();
+        }
+      } else if (
+        !isPlayerRole &&
+        !e.repeat &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -370,7 +537,20 @@ export function useAppUiState(store: SheetStore) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [store, shortcutsOpen]);
+  }, [
+    store,
+    shortcutsOpen,
+    isPlayerRole,
+    tableRole,
+    zenMode,
+    uiMode,
+    presetHotkeys,
+    applyLayoutPreset,
+    cyclePinnedPreset,
+    togglePreviousPreset,
+    modularMode,
+    modularEdit,
+  ]);
 
   const handleExportActiveCharacter = () => {
     const blob = new Blob([JSON.stringify(store.rawChar, null, 2)], { type: 'application/json' });
@@ -395,12 +575,34 @@ export function useAppUiState(store: SheetStore) {
     store.appendLog('Exported full local IndexedDB bundle (.json).', 'info');
   };
 
-  const shellClass =
+  const handleExportEncrypted = async (passphrase: string) => {
+    const bundle = await exportFullBundle();
+    const envelope = await encryptArchive(bundle, passphrase);
+    const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dnd-forge-backup-${Date.now()}.encrypted.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    store.appendLog('Exported encrypted local backup (.encrypted.json).', 'info');
+  };
+
+  const toggleZenMode = useCallback(() => {
+    setZenMode((on) => !on);
+  }, []);
+
+  const shellClass = [
+    'app-shell',
     consoleSize === 'collapsed'
-      ? 'app-shell console-collapsed'
+      ? 'console-collapsed'
       : consoleSize === 'expanded'
-      ? 'app-shell console-expanded'
-      : 'app-shell';
+        ? 'console-expanded'
+        : '',
+    zenMode ? 'is-zen-mode' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   const charLevel = store.rawChar.classes.reduce((s, x) => s + x.level, 0);
   const classSummary = store.rawChar.classes.map((c) => `${c.className} ${c.level}`).join(' / ') || 'Adventurer';
@@ -541,12 +743,19 @@ export function useAppUiState(store: SheetStore) {
     setModularEnabled,
     handleExportActiveCharacter,
     handleExport,
+    handleExportEncrypted,
     shellClass,
     columns,
     charLevel,
     classSummary,
     inspectedItem,
     isInDmStudio,
+    layoutRules,
+    presetHotkeys,
+    cyclePinnedPreset,
+    togglePreviousPreset,
+    zenMode,
+    toggleZenMode,
   };
 }
 

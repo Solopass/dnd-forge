@@ -1,4 +1,5 @@
 import { autoFixContrastHex } from '../../engine/themes';
+import { applyUiStyleToTheme, BUILTIN_UI_STYLES, matchesUiStyle } from '../../engine/ui-styles';
 import {
   ThemeBodyFont,
   ThemeDefinition,
@@ -58,6 +59,7 @@ export function ThemeQuickTweakTab({
           <button
             type="button"
             className={`pill ${draft.colorScheme === 'dark' ? 'active' : ''}`}
+            aria-pressed={draft.colorScheme === 'dark'}
             onClick={() => onUpdateDraft((prev) => ({ ...prev, colorScheme: 'dark' }))}
           >
             Dark Base
@@ -65,6 +67,7 @@ export function ThemeQuickTweakTab({
           <button
             type="button"
             className={`pill ${draft.colorScheme === 'light' ? 'active' : ''}`}
+            aria-pressed={draft.colorScheme === 'light'}
             onClick={() => onUpdateDraft((prev) => ({ ...prev, colorScheme: 'light' }))}
           >
             Light Base
@@ -98,6 +101,30 @@ export function ThemeQuickTweakTab({
               />
             </label>
           ))}
+        </div>
+      </div>
+
+      <div className="card forge-stack">
+        <div className="forge-row-between wrap gap-2">
+          <div className="forge-section-label">UI FEEL (KEEPS YOUR COLORS)</div>
+          <span className="forge-muted text-sm">Changes fonts, spacing, corners, and texture only</span>
+        </div>
+        <div className="pill-row">
+          {BUILTIN_UI_STYLES.map((style) => {
+            const active = matchesUiStyle(draft, style);
+            return (
+              <button
+                key={style.id}
+                type="button"
+                className={`pill ${active ? 'active' : ''}`}
+                aria-pressed={active}
+                title={style.description}
+                onClick={() => onUpdateDraft((prev) => applyUiStyleToTheme(prev, style))}
+              >
+                {style.name}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -190,6 +217,7 @@ export function ThemeQuickTweakTab({
                   key={d}
                   type="button"
                   className={`pill ${draft.surface.density === d ? 'active' : ''}`}
+                  aria-pressed={draft.surface.density === d}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,
@@ -210,6 +238,7 @@ export function ThemeQuickTweakTab({
                   key={r}
                   type="button"
                   className={`pill ${draft.surface.radiusScale === r ? 'active' : ''}`}
+                  aria-pressed={draft.surface.radiusScale === r}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,
@@ -230,6 +259,7 @@ export function ThemeQuickTweakTab({
                   key={el}
                   type="button"
                   className={`pill ${draft.surface.elevation === el ? 'active' : ''}`}
+                  aria-pressed={draft.surface.elevation === el}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,
@@ -250,6 +280,7 @@ export function ThemeQuickTweakTab({
                   key={tx}
                   type="button"
                   className={`pill ${draft.surface.texture === tx ? 'active' : ''}`}
+                  aria-pressed={draft.surface.texture === tx}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,

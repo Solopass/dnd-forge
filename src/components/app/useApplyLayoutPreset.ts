@@ -36,7 +36,12 @@ interface Offer {
  * the sheet size, and which layout was showing) and is withdrawn as soon as the layout or size changes again, so it can never
  * undo a later change. Layout is not part of the character history, so this does not use `store.undo()`.
  */
-export function useApplyLayoutPreset(d: Deps): (p: LayoutPreset) => void {
+export interface ApplyPresetOptions {
+  viaHotkey?: string;
+  onUndo?: () => void;
+}
+
+export function useApplyLayoutPreset(d: Deps): (p: LayoutPreset, opts?: ApplyPresetOptions) => void {
   const { modularMode, uiMode, activeLayout, savedColumns } = d;
   const sig = useMemo(() => JSON.stringify([modularMode, uiMode, savedColumns, activeLayout]), [modularMode, uiMode, savedColumns, activeLayout]);
   const sigRef = useRef(sig);
@@ -59,23 +64,24 @@ export function useApplyLayoutPreset(d: Deps): (p: LayoutPreset) => void {
     if (o && o.applied && o.sig !== sig) offerRef.current = null;
   }, [sig]);
 
-  return (p: LayoutPreset) => {
+  return (p: LayoutPreset, opts?: ApplyPresetOptions) => {
+    const initial = depsRef.current;
     const before = {
-      modularMode: d.modularMode,
-      uiMode: d.uiMode,
-      layout: structuredClone(d.activeLayout),
-      columns: d.savedColumns[p.base === 'modular' ? d.uiMode : p.base],
+      modularMode: initial.modularMode,
+      uiMode: initial.uiMode,
+      layout: structuredClone(initial.activeLayout),
+      columns: initial.savedColumns[p.base === 'modular' ? initial.uiMode : p.base],
       size: readUiSize(),
     };
     // a customize session ends without saving: Classic / Unified drop their draft in applyColumns, Modular here
-    d.cancelModularEdit();
+    initial.cancelModularEdit();
     if (p.base === 'modular') {
-      if (p.modular) d.changeModular(structuredClone(p.modular));
-      d.setModularEnabled(true);
+      if (p.modular) initial.changeModular(structuredClone(p.modular));
+      initial.setModularEnabled(true);
     } else {
-      d.applyColumns(p.base, p.columns ?? defaultColumnLayout(p.base));
-      d.setModularEnabled(false);
-      d.setUiMode(p.base);
+      initial.applyColumns(p.base, p.columns ?? defaultColumnLayout(p.base));
+      initial.setModularEnabled(false);
+      initial.setUiMode(p.base);
     }
     const size = writeUiSize(p.size);
 
@@ -95,9 +101,11 @@ export function useApplyLayoutPreset(d: Deps): (p: LayoutPreset) => void {
         cur.setModularEnabled(before.modularMode);
         cur.setUiMode(before.uiMode);
         writeUiSize(before.size);
+        opts?.onUndo?.();
       },
     };
     offerRef.current = offer;
-    d.pushToast(`Layout "${p.name}" is in use.`, 'info', offer.undo);
+    const tag = opts?.viaHotkey ? ` (${opts.viaHotkey})` : '';
+    initial.pushToast(`Layout "${p.name}"${tag} is in use.`, 'info', offer.undo);
   };
 }

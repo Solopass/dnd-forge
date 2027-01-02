@@ -1,34 +1,26 @@
 import { useCallback } from 'react';
 import { isMagicMissile } from '../../engine/auto-hit';
-import { resolveTargetAuto, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
-import { isDodgeActive, isFlanking } from '../../engine/combat-maneuvers';
-import {
-  evaluateSqueezing,
-  evaluateUnderwaterAttack,
-  hasCombatantSwimSpeed,
-  isExemptUnderwaterRangedWeapon,
-  isTokenInWater,
-} from '../../engine/environment-rules';
+import { resolveTargetAuto, resolveTargetAttack, resolveTargetSaves } from '../../engine/target-combat';
+import { isTokenInWater } from '../../engine/environment-rules';
+import { computePerTargetAttackModifiers, filterAttackTargets } from '../../engine/combat-resolution';
 import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
-import { canCombatantTakeReaction, matchCombatEventReactions } from '../../engine/reactions';
-import { computePushDestination, findCleaveCandidates } from '../../engine/weapon-mastery';
+import {
+  canCombatantTakeReaction,
+  filterEffectiveHitReactions,
+  matchCombatEventReactions,
+} from '../../engine/reactions';
+import { computePushDestination, resolveWeaponMasteryEffects } from '../../engine/weapon-mastery';
 import { notifyReactionSeatNotice } from './reaction-notify';
 import { CombatEncounterState } from '../../types/combat';
 import {
-  checkLineOfSightAndCover,
   enemyBeside,
   ignoresEnemyBeside,
-  isRangedAttack,
-  measureGridDistanceFeet,
   outOfRange,
-  parseAttackRangeFeet,
 } from '../../engine/vtt-aoe';
 import { expandMultiattackSteps, formatMultiattackSteps } from '../../engine/multiattack';
 import { Activity, MultiattackStep } from '../../types/compendium';
 import { RollMode, WeaponMastery } from '../../types/core';
-import { HAND_CAUSE, attackedConditionSources, critCondition } from '../../engine/conditions';
-import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
-import { evaluateDiceExpression } from '../../engine/dice';
+import type { ModeCauses } from '../../engine/roll-reasons';
 import { affectsOf, unaffectedReason } from '../../engine/creature-types';
 import { inflictsOf } from '../../engine/save-conditions';
 import { parseMaxHpReduction } from '../../engine/hp-change';
@@ -94,7 +86,14 @@ export function useCombatTargeting(
         appendLog('Select one or more targets first.', 'warn');
         return curEnc;
       }
-      const targets = curEnc.combatants.filter((c) => targetIds.includes(c.id));
+      const targetsById = new Map(curEnc.combatants.map((c) => [c.id, c]));
+      const seenTargetIds = new Set<string>();
+      const targets = targetIds.flatMap((id) => {
+        if (seenTargetIds.has(id)) return [];
+        seenTargetIds.add(id);
+        const found = targetsById.get(id);
+        return found ? [found] : [];
+      });
       if (targets.length === 0) {
         // never drop an attack without a word (a seat's target may have left the encounter)
         if (liveStatus.role !== 'player') appendLog(`${attackerName} (${activity.name}): the target is no longer in the encounter.`, 'warn');
@@ -131,120 +130,57 @@ export function useCombatTargeting(
       /** Same line without a monster's real hit point numbers: that is what the table sees. */
       const publicOf = (text: string, targetId: string, nextHp: number) =>
         targets.find((t) => t.id === targetId)?.kind === 'pc' ? text : text.replace(` (HP -> ${nextHp})`, '');
-      const rangeSpec = parseAttackRangeFeet(activity);
-      const maxRangeFeet = rangeSpec.longFeet ?? rangeSpec.normalFeet;
-      const gridFeet = curEnc.map?.gridFeet ?? 5;
+      const filtered = filterAttackTargets({
+        attacker: attackerNode,
+        attackerName,
+        targets,
+        activity,
+        encounter: curEnc,
+      });
+      for (const skipped of filtered.skippedLogs) {
+        appendLog(skipped, 'warn', { visibility: vis });
+      }
+      const { inRangeTargets, maxRangeFeet, gridFeet } = filtered;
+      if (inRangeTargets.length === 0) return curEnc;
 
       // shooting with an enemy beside you; a feat that says otherwise (its own words) lifts it
       const beside = attackerNode && !ignoresEnemyBeside(sheetItemsOf(attackerNode)) ? enemyBeside(attackerNode, curEnc.combatants, gridFeet, curEnc) : undefined;
 
-      const inRangeTargets: typeof targets = [];
-      const targetDisadvantageReason = new Map<string, string>();
-      const targetUnderwaterDisReasons = new Map<string, string[]>();
-      const attackerInWater = Boolean(attackerNode && isTokenInWater(attackerNode, curEnc.map?.terrainCells));
-      const attackerHasSwim = Boolean(attackerNode && hasCombatantSwimSpeed(attackerNode, curEnc.activeEffects));
-      const exemptUnderwaterRanged = isExemptUnderwaterRangedWeapon(activity.name, activity.description);
-      for (const t of targets) {
-        const hasCoords =
-          attackerNode?.x !== undefined &&
-          attackerNode?.y !== undefined &&
-          t.x !== undefined &&
-          t.y !== undefined;
-        let distFeet = 5;
-        if (hasCoords && attackerNode) {
-          distFeet = measureGridDistanceFeet(attackerNode, t, gridFeet);
-          if (distFeet > maxRangeFeet) {
-            appendLog(
-              `${attackerName} → ${t.name} (${activity.name}): Out of range (${distFeet} ft > ${maxRangeFeet} ft).`,
-              'warn'
-            );
-            continue;
-          }
-          const los = checkLineOfSightAndCover(attackerNode, t, curEnc);
-          if (los.obscuredOrCover) {
-            targetDisadvantageReason.set(t.id, los.reason ?? 'Obscured / Cover');
-          } else if (distFeet > rangeSpec.normalFeet) {
-            targetDisadvantageReason.set(t.id, 'Long Range');
-          }
-        }
-        if (attackerInWater && activity.spellLevel === undefined) {
-          const attackKind = isRangedAttack(activity, distFeet) ? 'ranged' : 'melee';
-          const uw = evaluateUnderwaterAttack({
-            attackKind,
-            damageType: activity.damageType,
-            hasSwimSpeed: attackerHasSwim,
-            isExemptRangedWeapon: exemptUnderwaterRanged,
-            beyondNormalRange: hasCoords && distFeet > rangeSpec.normalFeet,
-            targetSubmerged: isTokenInWater(t, curEnc.map?.terrainCells),
-          });
-          if (uw.autoMiss) {
-            appendLog(
-              `${attackerName} → ${t.name} (${activity.name}): Automatic miss (${uw.reasons.join(', ')}).`,
-              'warn'
-            );
-            continue;
-          }
-          if (uw.disadvantage) {
-            targetUnderwaterDisReasons.set(
-              t.id,
-              uw.reasons.filter((r) => !r.includes('submerged target resists fire'))
-            );
-          }
-        }
-        inRangeTargets.push(t);
-      }
-      if (inRangeTargets.length === 0) return curEnc;
-
       const cardInfo = new Map<string, { mode: RollMode; notes: string[] }>();
       const outcomes = inRangeTargets.map((t) => {
-        const disReason = targetDisadvantageReason.get(t.id);
-        // no map position: a melee attack is taken to be made from within 5 feet
-        const placed = attackerNode?.x !== undefined && attackerNode.y !== undefined && t.x !== undefined && t.y !== undefined;
-        const within5 = placed ? measureGridDistanceFeet(attackerNode, t, gridFeet) <= 5 : maxRangeFeet <= 10 || /\b(reach|melee)\b/i.test(activity.attackRange ?? activity.description ?? '');
-        const own = conditionsOf(t);
-        const state = t.kind === 'pc' && t.hp.current <= 0 ? [...new Set([...own, 'Unconscious'])] : own;
-        const critCause = critCondition(state, within5);
-        const onTarget = causesOf(attackedConditionSources(state, within5));
-        const shot = beside && placed && isRangedAttack(activity, measureGridDistanceFeet(attackerNode, t, gridFeet)) ? [`enemy within 5 ft (${beside.name})`] : [];
-        const dodgeDis = isDodgeActive(t, state) ? ['Dodging'] : [];
-        const helpAdv = t.helped ? ['Help'] : [];
-        const vexAdv = attackerNode && t.vexedBy?.attackerId === attackerNode.id ? ['Vex'] : [];
-        const sapDis = attackerNode?.sapped ? ['Sap'] : [];
-        const attackerSqueezingDis = attackerNode && evaluateSqueezing(attackerNode).attackDisadvantage ? ['Squeezing'] : [];
-        const targetSqueezingAdv = evaluateSqueezing({ conditions: state }).attackersHaveAdvantage ? ['Squeezing'] : [];
-        const uwDis = targetUnderwaterDisReasons.get(t.id) ?? [];
-        const flanked = Boolean(
-          houseRules.flankingRule !== 'off' &&
-          attackerNode &&
-          isFlanking(attackerNode, t, curEnc.combatants)
-        );
-        const flankAdv = houseRules.flankingRule === 'advantage' && flanked ? ['Flanking'] : [];
-        const flankBonusExpr = houseRules.flankingRule === 'plus2' && flanked
-          ? (opts?.extraAttackBonusExpr ? `${opts.extraAttackBonusExpr}+2` : '+2')
-          : (opts?.extraAttackBonusExpr ?? '');
-        const extra: ModeCauses = {
-          advantage: [...onTarget.advantage, ...helpAdv, ...vexAdv, ...flankAdv, ...targetSqueezingAdv],
-          disadvantage: [...onTarget.disadvantage, ...sapDis, ...(disReason ? [disReason] : []), ...shot, ...dodgeDis, ...attackerSqueezingDis, ...uwDis],
-        };
-        // the hand switch is named only when this browser's own switch decided the mode (never for a remote player's attack)
-        const base = opts?.modeCauses ?? causesOf(opts?.rollModeOverride === undefined && effectiveRollMode !== 'normal' ? [{ kind: effectiveRollMode, cause: HAND_CAUSE }] : []);
-        // the target's conditions, cover and long range are further causes: any advantage plus any disadvantage is a normal roll
-        const perTargetMode: RollMode = extra.advantage.length + extra.disadvantage.length > 0 ? modeWithExtraCauses(base, effectiveRollMode, extra) : effectiveRollMode;
+        const disReason = filtered.disadvantageReasonByTarget.get(t.id);
+        const mods = computePerTargetAttackModifiers({
+          attacker: attackerNode,
+          target: t,
+          targetConditions: conditionsOf(t),
+          activity,
+          combatants: curEnc.combatants,
+          gridFeet,
+          maxRangeFeet,
+          enemyBesideAttacker: beside,
+          disadvantageReason: disReason,
+          underwaterDisReasons: filtered.underwaterDisReasonsByTarget.get(t.id),
+          flankingRule: houseRules.flankingRule,
+          effectiveRollMode,
+          rollModeOverride: opts?.rollModeOverride,
+          modeCauses: opts?.modeCauses,
+          extraAttackBonusExpr: opts?.extraAttackBonusExpr,
+        });
         const outcome = resolveTargetAttack(
           activity,
           t,
-          perTargetMode,
+          mods.perTargetMode,
           customBonus,
           undefined,
           weaponMastery,
           attackerAbilityMod,
           houseRules.critRule,
-          flankBonusExpr,
+          mods.flankBonusExpr,
           opts?.critThreshold ?? 20,
           defensesOf(t),
           activity.hitSave ? sheetOf(t)?.abilities[activity.hitSave.ability].save.final : undefined,
           conditionsOf(t),
-          critCause,
+          mods.critCause,
           isTokenInWater(t, curEnc.map?.terrainCells)
         );
         if (outcome.hitSave) {
@@ -254,9 +190,13 @@ export function useCombatTargeting(
         if (disReason) {
           outcome.modifierNote = [outcome.modifierNote, `${disReason} DIS`].filter(Boolean).join(' • ');
         }
-        // The card names why (own conditions, hand switch, flanking, cover or range); the mode itself is unchanged.
-        const causes: ModeCauses = { advantage: [...base.advantage, ...extra.advantage], disadvantage: [...base.disadvantage, ...extra.disadvantage] };
-        cardInfo.set(t.id, { mode: perTargetMode, notes: [...rollModeNotes(causes, perTargetMode), ...(critCause && outcome.hit ? [`Critical: target ${critCause}, within 5 ft`] : [])] });
+        cardInfo.set(t.id, {
+          mode: mods.perTargetMode,
+          notes: [
+            ...mods.baseNotes,
+            ...(mods.critCause && outcome.hit ? [`Critical: target ${mods.critCause}, within 5 ft`] : []),
+          ],
+        });
         return outcome;
       });
       const shapeChanges = new Map(outcomes.map((o) => [o.targetId, throughBeast(o, inRangeTargets.find((t) => t.id === o.targetId))]));
@@ -265,104 +205,47 @@ export function useCombatTargeting(
           .filter((o) => o.targetId !== rawChar.id)
           .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
       );
-      const proneTargets = new Set<string>();
       const attackerProf =
-        attackerNode && attackerNode.id !== rawChar.id
-          ? attackerNode.cr
-            ? proficiencyBonusForCr(attackerNode.cr)
-            : 2
-          : resolvedSheet.proficiencyBonus.final;
+        (attackerNode ? sheetOf(attackerNode)?.proficiencyBonus.final : undefined) ??
+        (attackerNode?.cr
+          ? proficiencyBonusForCr(attackerNode.cr)
+          : attackerNode?.id === rawChar.id
+            ? resolvedSheet.proficiencyBonus.final
+            : 2);
       const toppleDc = 8 + attackerProf + attackerAbilityMod;
-
-      for (const o of outcomes) {
-        if (o.hit && weaponMastery === 'Topple') {
-          const tNode = targets.find((t) => t.id === o.targetId);
-          const conBonus = (tNode && (sheetOf(tNode)?.abilities.con.save.final ?? resolveTargetSaveModifier(tNode, 'con'))) ?? 0;
-          const conSign = conBonus >= 0 ? '+' : '';
-          const state = targetSaveState(tNode ? conditionsOf(tNode) : [], 'con');
-          const reasons = [...state.notes, ...(tNode ? exhaustionNote(tNode) : [])];
-          const why = reasons.length > 0 ? ` [${reasons.join(', ')}]` : '';
-          // no condition fails a CON save today; the branch keeps Topple in step with the other saves
-          const total = state.autoFail ? null : evaluateDiceExpression(`1d20${conSign}${conBonus}`, state.mode).total;
-          if (total === null || total < toppleDc) {
-            proneTargets.add(o.targetId);
-            appendLog(
-              `Topple: ${o.targetName} CON save ${total ?? 'fails'} vs DC ${toppleDc} — FAILED (knocked Prone).${why}`,
-              'warn',
-              { visibility: vis }
-            );
-          } else {
-            appendLog(
-              `Topple: ${o.targetName} CON save ${total} vs DC ${toppleDc} — resisted.${why}`,
-              'info',
-              { visibility: vis }
-            );
-          }
-        }
-      }
-
-      const vexTargets = new Set<string>();
-      const sapTargets = new Set<string>();
-      const slowTargets = new Set<string>();
-      const pushMoves = new Map<string, { x: number; y: number }>();
-      let markCleaveUsed = false;
-      let markNickUsed = false;
       const mapCols = curEnc.map?.cols ?? 20;
       const mapRows = curEnc.map?.rows ?? 12;
       const terrainCells = curEnc.map?.terrainCells ?? [];
-      for (const o of outcomes) {
-        if (!o.hit || !weaponMastery) continue;
-        const tNode = inRangeTargets.find((t) => t.id === o.targetId);
-        if (!tNode) continue;
-        if (weaponMastery === 'Vex' && attackerNode) {
-          vexTargets.add(o.targetId);
-        } else if (weaponMastery === 'Sap') {
-          sapTargets.add(o.targetId);
-        } else if (weaponMastery === 'Slow' && o.appliedDamage > 0) {
-          slowTargets.add(o.targetId);
-        } else if (weaponMastery === 'Push' && attackerNode) {
-          const dest = computePushDestination(attackerNode, tNode, 2, mapCols, mapRows, terrainCells, curEnc.combatants);
-          if (dest) {
-            pushMoves.set(o.targetId, { x: dest.x, y: dest.y });
-            appendLog(
-              `Push: ${o.targetName} pushed ${dest.cellsMoved * gridFeet} ft to (${dest.x + 1}, ${dest.y + 1}).`,
-              'info',
-              { visibility: vis }
-            );
-          }
-        } else if (weaponMastery === 'Cleave' && attackerNode && !attackerNode.cleaveUsedThisTurn && !markCleaveUsed) {
-          const candidates = findCleaveCandidates(attackerNode, tNode, curEnc.combatants, gridFeet, maxRangeFeet);
-          if (candidates.length > 0) {
-            markCleaveUsed = true;
-            const names = candidates.map((c) => c.name).join(', ');
-            appendLog(
-              `Cleave: ${attackerName} may make a free weapon attack against an adjacent foe (${names}) without adding ability mod to damage.`,
-              'info',
-              { visibility: vis }
-            );
-          }
-        } else if (weaponMastery === 'Nick' && attackerNode && !attackerNode.nickUsedThisTurn && !markNickUsed) {
-          markNickUsed = true;
-          appendLog(
-            `Nick: ${attackerName}'s extra Light weapon attack is part of the Attack action (Bonus Action remains free).`,
-            'info',
-            { visibility: vis }
-          );
-        }
+      const masteryEffects = resolveWeaponMasteryEffects({
+        weaponMastery,
+        attacker: attackerNode,
+        attackerName,
+        targets: inRangeTargets,
+        outcomes,
+        combatants: curEnc.combatants,
+        mapCols,
+        mapRows,
+        gridFeet,
+        maxRangeFeet,
+        terrainCells,
+        toppleDc,
+      });
+      for (const line of masteryEffects.logs) {
+        appendLog(line, 'info', { visibility: vis });
       }
-
+      const vexTargets = masteryEffects.vexTargetIds;
+      const sapTargets = masteryEffects.sapTargetIds;
+      const slowTargets = masteryEffects.slowTargetIds;
+      const pushMoves = masteryEffects.pushMoves;
+      const markCleaveUsed = masteryEffects.markCleaveUsed;
+      const markNickUsed = masteryEffects.markNickUsed;
+      const consumedVexTargetIds = masteryEffects.consumedVexTargetIds;
+      const clearAttackerSapId = masteryEffects.clearAttackerSapId;
       const helpedTargetIds = new Set(inRangeTargets.filter((t) => t.helped).map((t) => t.id));
-      const consumedVexTargetIds = new Set(
-        inRangeTargets
-          .filter((t) => attackerNode && t.vexedBy?.attackerId === attackerNode.id && !vexTargets.has(t.id))
-          .map((t) => t.id)
-      );
-      const clearAttackerSapId = attackerNode?.sapped ? attackerNode.id : undefined;
       const revealAttackerId = attackerNode?.hidden ? attackerNode.id : undefined;
       let nextEnc = curEnc;
       const hasCombatantMutation =
         hpUpdates.size > 0 ||
-        proneTargets.size > 0 ||
         helpedTargetIds.size > 0 ||
         revealAttackerId !== undefined ||
         vexTargets.size > 0 ||
@@ -378,7 +261,6 @@ export function useCombatTargeting(
           ...prev,
           combatants: prev.combatants.map((c) => {
             const hpUpd = hpUpdates.get(c.id);
-            const addProne = proneTargets.has(c.id) && !c.conditions.includes('Prone');
             const clearHelp = helpedTargetIds.has(c.id) && Boolean(c.helped);
             const reveal = revealAttackerId === c.id && Boolean(c.hidden);
             const applyVex = vexTargets.has(c.id) && attackerNode ? { attackerId: attackerNode.id, expiresRound: prev.round + 1 } : undefined;
@@ -391,7 +273,6 @@ export function useCombatTargeting(
             const setNick = markNickUsed && attackerNode?.id === c.id;
             if (
               hpUpd === undefined &&
-              !addProne &&
               !clearHelp &&
               !reveal &&
               !applyVex &&
@@ -408,7 +289,6 @@ export function useCombatTargeting(
             return {
               ...c,
               hp: hpUpd !== undefined ? { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } : c.hp,
-              conditions: addProne ? [...c.conditions, 'Prone'] : c.conditions,
               ...(clearHelp ? { helped: false } : {}),
               ...(reveal ? { hidden: false } : {}),
               ...(applyVex ? { vexedBy: applyVex } : clearVex ? { vexedBy: undefined } : {}),
@@ -432,7 +312,12 @@ export function useCombatTargeting(
         if (!targetNode || !canCombatantTakeReaction(targetNode)) continue;
         const targetSheet = sheetOf(targetNode);
         if (!targetSheet) continue;
-        const hitPrompts = matchCombatEventReactions(targetSheet, 'attack_hit');
+        const rawHitPrompts = matchCombatEventReactions(targetSheet, 'attack_hit');
+        const hitPrompts = filterEffectiveHitReactions(rawHitPrompts, {
+          attackTotal: o.attackTotal,
+          targetAc: targetNode.ac,
+          isCrit: o.isCrit,
+        });
         const elemPrompts = isElementalHit && o.appliedDamage > 0 ? matchCombatEventReactions(targetSheet, 'elemental_damage') : [];
         const dmgPrompts = o.appliedDamage > 0 ? matchCombatEventReactions(targetSheet, 'damage_taken') : [];
         const seenIds = new Set<string>();
@@ -539,6 +424,20 @@ export function useCombatTargeting(
             askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
           }
         }
+      }
+      if (masteryEffects.topplePrompts.length > 0 && weaponMastery === 'Topple') {
+        core.enqueueMasteryPrompts(
+          masteryEffects.topplePrompts.map((p) => ({
+            id: `mastery-${Date.now()}-${p.targetId}`,
+            mastery: weaponMastery,
+            attackerId: attackerNode?.id,
+            attackerName,
+            targetId: p.targetId,
+            targetName: p.targetName,
+            prompt: p.prompt,
+            saveDc: p.saveDc,
+          }))
+        );
       }
 
       const inflicts = inflictsOf(activity);
@@ -652,7 +551,11 @@ export function useCombatTargeting(
         return;
       }
 
-      const attackerNode = curEnc.combatants.find((c) => c.name === attackerName);
+      const activeTurnNode = curEnc.combatants[curEnc.activeTurnIndex];
+      const attackerNode =
+        (attackerName === rawChar.name ? curEnc.combatants.find((c) => c.id === rawChar.id) : undefined) ??
+        (activeTurnNode?.name === attackerName ? activeTurnNode : undefined) ??
+        curEnc.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, chosen);
       const affects = affectsOf(activity);
       const targets = chosen.filter((t) => {
@@ -815,7 +718,11 @@ export function useCombatTargeting(
         return;
       }
 
-      const attackerNode = curEnc.combatants.find((c) => c.name === attackerName);
+      const activeTurnNode = curEnc.combatants[curEnc.activeTurnIndex];
+      const attackerNode =
+        (attackerName === rawChar.name ? curEnc.combatants.find((c) => c.id === rawChar.id) : undefined) ??
+        (activeTurnNode?.name === attackerName ? activeTurnNode : undefined) ??
+        curEnc.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, chosen);
       // the darts go to those within range (an activity that names no range is not checked)
       const targets = chosen.filter((t) => {
@@ -877,10 +784,87 @@ export function useCombatTargeting(
     [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf, encounter.map?.gridFeet, encounter.map?.terrainCells, shieldUpOn]
   );
 
+  const dismissMasteryPrompt = useCallback(() => {
+    core.shiftMasteryPrompt();
+  }, [core.shiftMasteryPrompt]);
+
+  const applyPendingMastery = useCallback(() => {
+    const prompt = core.pendingMasteryPrompt;
+    if (!prompt) return;
+    const curEnc = core.encounterRef.current ?? encounter;
+    const target = curEnc.combatants.find((c) => c.id === prompt.targetId);
+    const attacker = prompt.attackerId
+      ? curEnc.combatants.find((c) => c.id === prompt.attackerId)
+      : curEnc.combatants.find((c) => c.name === prompt.attackerName);
+    const key = prompt.mastery.trim().toLowerCase();
+    const vis = rollVisibility(attacker, target ? [target] : []);
+
+    if (key === 'push' && attacker && target) {
+      const cols = curEnc.map?.cols ?? 20;
+      const rows = curEnc.map?.rows ?? 20;
+      const dest = computePushDestination(attacker, target, 2, cols, rows, curEnc.map?.terrainCells ?? [], curEnc.combatants);
+      if (dest) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => (c.id === target.id ? { ...c, x: dest.x, y: dest.y } : c)),
+        }));
+        const gridFeet = curEnc.map?.gridFeet ?? 5;
+        appendLog(`${prompt.attackerName} applied Push: ${target.name} pushed ${dest.cellsMoved * gridFeet} ft.`, 'info', { visibility: vis });
+      } else {
+        appendLog(`${prompt.attackerName} applied Push: ${target.name} could not be pushed further.`, 'info', { visibility: vis });
+      }
+    } else if (key === 'topple' && target) {
+      const dc = prompt.saveDc ?? 10;
+      const res = rollSaveFor(target, 'con', dc, false);
+      if (res.passed) {
+        appendLog(`${prompt.attackerName} applied Topple: ${target.name} CON save ${res.total} vs DC ${dc} — PASS (stays standing).`, 'info', { visibility: vis });
+      } else {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === target.id && !c.conditions.includes('Prone')
+              ? { ...c, conditions: [...c.conditions, 'Prone'] }
+              : c
+          ),
+        }));
+        appendLog(`${prompt.attackerName} applied Topple: ${target.name} CON save ${res.autoFail ? 'fails' : res.total} vs DC ${dc} — FAIL (Prone).`, 'roll', { visibility: vis });
+      }
+    } else if (key === 'sap' || key === 'slow' || key === 'vex') {
+      const effectLabel =
+        key === 'sap'
+          ? 'Sap (Disadvantage on next attack)'
+          : key === 'slow'
+            ? 'Slow (-10 ft Speed)'
+            : `Vex (Advantage for ${prompt.attackerName})`;
+      persistEncounter((prev) => ({
+        ...prev,
+        activeEffects: [
+          ...prev.activeEffects,
+          {
+            id: `mastery-fx-${Date.now()}-${prompt.targetId}`,
+            name: effectLabel,
+            sourceCombatantId: attacker?.id ?? rawChar.id,
+            targetCombatantId: prompt.targetId,
+            isConcentration: false,
+            expiration: key === 'vex' ? 'end_of_source_turn' : 'start_of_source_turn',
+            roundsRemaining: 1,
+          },
+        ],
+      }));
+      appendLog(`${prompt.attackerName} applied ${prompt.prompt}.`, 'info', { visibility: vis });
+    } else {
+      appendLog(`${prompt.attackerName} applied ${prompt.prompt}.`, 'info', { visibility: vis });
+    }
+
+    core.shiftMasteryPrompt();
+  }, [core.pendingMasteryPrompt, core.shiftMasteryPrompt, core.encounterRef, encounter, persistEncounter, appendLog, rollSaveFor, rollVisibility, rawChar.id]);
+
   return {
     targetAttackCombatants,
     triggerMultiattack,
     targetSaveCombatants,
     targetAutoCombatants,
+    applyPendingMastery,
+    dismissMasteryPrompt,
   };
 }

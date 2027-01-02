@@ -73,7 +73,10 @@ describe('saved layouts from before this version', () => {
       expect(n.widgets.slice(0, preset.widgets.length).map((w) => [w.id, w.colSpan, w.heightPreset, w.visible])).toEqual(
         preset.widgets.map((w) => [w.id, w.colSpan, w.heightPreset, w.visible])
       );
-      expect(n.widgets.some((w) => 'size' in w)).toBe(false);
+      expect(n.widgets.slice(0, preset.widgets.length).map((w) => w.size)).toEqual(
+        preset.widgets.map((w) => w.size)
+      );
+      expect(n.widgets.slice(preset.widgets.length).some((w) => 'size' in w)).toBe(false);
     }
     const old = {
       id: 'layout-user-x-1',

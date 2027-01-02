@@ -11,6 +11,7 @@ import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
 import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 import { handleInspectRowClick, inspectRowClass } from './inspect-row';
 import { weaponMasteryTip } from '../../engine/weapon-mastery';
+import { resolveSpellSlotSelection } from '../../engine/spell-slot-selection';
 
 export type ActionFilter = 'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration';
 
@@ -54,22 +55,22 @@ export function useActionListState(
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('dnd-forge-pinned-actions');
-      return raw ? (JSON.parse(raw) as string[]) : [];
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
     } catch {
       return [];
     }
   });
 
   const togglePin = (actId: string) => {
-    setPinnedIds((prev) => {
-      const next = prev.includes(actId) ? prev.filter((id) => id !== actId) : [...prev, actId];
-      try {
-        localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
-      } catch (err) {
-        onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
-      }
-      return next;
-    });
+    const next = pinnedIds.includes(actId) ? pinnedIds.filter((id) => id !== actId) : [...pinnedIds, actId];
+    setPinnedIds(next);
+    try {
+      localStorage.setItem('dnd-forge-pinned-actions', JSON.stringify(next));
+    } catch (err) {
+      onLog?.(`Could not save pinned action: ${err instanceof Error ? err.message : String(err)}`, 'warn');
+    }
   };
 
   const matchesFilter = (act: ResolvedActivity): boolean => {
@@ -202,20 +203,11 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
   const contextMenu = useContextMenu();
   const { pinnedIds, togglePin, upcastOverrides, setUpcastOverrides } = list;
   const desc = act.resolvedDescription ?? act.description;
-  const slotMatch = act.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
-  const baseSlotLvl = slotMatch?.[1] ? Number.parseInt(slotMatch[1], 10) : 0;
-  const higherSlots =
-    baseSlotLvl > 0 && act.upcastDicePerLevel
-      ? sheet.resources
-          .map((r) => {
-            const m = r.id.match(/^spell_slot_(\d+)$/);
-            const lvl = m?.[1] ? Number.parseInt(m[1], 10) : 0;
-            return { lvl, pool: r };
-          })
-          .filter((x) => x.lvl >= baseSlotLvl && x.pool.max > 0)
-      : [];
-  const chosenSlot = upcastOverrides[act.id] ?? baseSlotLvl;
-  const extraLevels = baseSlotLvl > 0 ? Math.max(0, chosenSlot - baseSlotLvl) : 0;
+  const { baseSlotLvl, higherSlots, chosenSlot, extraLevels } = resolveSpellSlotSelection(
+    act,
+    sheet.resources,
+    upcastOverrides[act.id]
+  );
   const damageOptions = act.damageTypeOptions && act.damageTypeOptions.length > 1 ? act.damageTypeOptions : [];
   const [chosenDamageType, setChosenDamageType] = useState<string>(damageOptions[0] ?? act.damageType ?? '');
   const selectedDamageType =

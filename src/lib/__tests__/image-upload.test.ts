@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { dataUrlBytes, encodeWithinBudget, isPassThroughImage, maxEdgeFor, planDownscale, planSquareCrop } from '../image-upload';
+import {
+  TOKEN_RING_COLORS,
+  dataUrlBytes,
+  encodeWithinBudget,
+  isPassThroughImage,
+  maxEdgeFor,
+  planCircularTokenCrop,
+  planDownscale,
+  planSquareCrop,
+} from '../image-upload';
 
 /** Fake canvas: the "file" gets smaller as quality drops. */
 function fakeCanvas(bytesAtQuality: (q: number) => number, supportsWebp = true) {
@@ -76,5 +85,29 @@ describe('image upload sizing', () => {
     expect(planSquareCrop(800, 400)).toEqual({ sx: 200, sy: 0, size: 400 });
     expect(planSquareCrop(400, 800)).toEqual({ sx: 0, sy: 200, size: 400 });
     expect(planSquareCrop(512, 512)).toEqual({ sx: 0, sy: 0, size: 512 });
+  });
+
+  it('computes zoom and pan bounds for circular token crops and exposes ring colors', () => {
+    expect(planCircularTokenCrop(800, 400, 1, 0, 0, 512)).toEqual({
+      sx: 200,
+      sy: 0,
+      sSize: 400,
+      outputSize: 512,
+    });
+    expect(planCircularTokenCrop(800, 400, 2, -1, 1, 256)).toEqual({
+      sx: 0,
+      sy: 200,
+      sSize: 200,
+      outputSize: 256,
+    });
+    // Clamps out-of-range zoom and pan
+    expect(planCircularTokenCrop(400, 400, 10, 5, -5, 9999)).toEqual({
+      sx: 300,
+      sy: 0,
+      sSize: 100,
+      outputSize: 512,
+    });
+    expect(TOKEN_RING_COLORS.ally).toMatch(/^#/);
+    expect(TOKEN_RING_COLORS.foe).toMatch(/^#/);
   });
 });

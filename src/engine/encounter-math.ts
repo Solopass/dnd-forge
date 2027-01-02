@@ -142,6 +142,63 @@ export function evaluateEncounterDifficulty(
   return { rawXp, adjustedXp, rating, thresholds };
 }
 
+/** 2024 DMG Encounter XP Budget per character (no monster-count multiplier). */
+export const PARTY_XP_BUDGETS_2024: Record<number, readonly [number, number, number]> = {
+  1: [50, 75, 100],
+  2: [100, 150, 200],
+  3: [150, 225, 400],
+  4: [250, 375, 500],
+  5: [500, 750, 1100],
+  6: [600, 1000, 1400],
+  7: [750, 1300, 1700],
+  8: [1000, 1700, 2100],
+  9: [1300, 2000, 2600],
+  10: [1600, 2300, 3100],
+  11: [1900, 2900, 4100],
+  12: [2200, 3700, 4700],
+  13: [2600, 4200, 5400],
+  14: [2900, 4900, 6200],
+  15: [3300, 5400, 7800],
+  16: [3800, 6100, 9800],
+  17: [4500, 7200, 11700],
+  18: [5000, 8700, 14200],
+  19: [5500, 10700, 17200],
+  20: [6400, 13200, 22000],
+};
+
+export type DifficultyRating2024 = 'Trivial' | 'Low' | 'Moderate' | 'High';
+
+export interface EncounterDifficulty2024Result {
+  rawXp: number;
+  rating: DifficultyRating2024;
+  budgets: { low: number; moderate: number; high: number };
+}
+
+export function evaluateEncounterDifficulty2024(
+  pcLevels: number[],
+  monsterCrs: string[]
+): EncounterDifficulty2024Result {
+  const effectiveLevels = pcLevels.length > 0 ? pcLevels : [1];
+  const budgets = { low: 0, moderate: 0, high: 0 };
+
+  for (const rawLvl of effectiveLevels) {
+    const lvl = Math.max(1, Math.min(20, Math.round(rawLvl)));
+    const row = PARTY_XP_BUDGETS_2024[lvl] ?? [50, 75, 100];
+    budgets.low += row[0];
+    budgets.moderate += row[1];
+    budgets.high += row[2];
+  }
+
+  const rawXp = monsterCrs.reduce((sum, cr) => sum + crToXp(cr), 0);
+
+  let rating: DifficultyRating2024 = 'Trivial';
+  if (rawXp >= budgets.high) rating = 'High';
+  else if (rawXp >= budgets.moderate) rating = 'Moderate';
+  else if (rawXp >= budgets.low) rating = 'Low';
+
+  return { rawXp, rating, budgets };
+}
+
 // ------------------------------------------------------------------ encounter generator
 
 /** Small seeded random number generator (mulberry32): the same seed always gives the same sequence. */

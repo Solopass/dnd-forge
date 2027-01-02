@@ -114,6 +114,15 @@ describe('Undo for using a layout preset', () => {
     t.undo();
     expect(t.hook.result.current.savedColumns.classic).toEqual(changed);
   });
+
+  it('calls onUndo when the Undo action succeeds', () => {
+    const t = setup();
+    const onUndo = vi.fn();
+    act(() => t.hook.result.current.apply(preset('builtin-classic-big-text'), { onUndo }));
+    expect(onUndo).not.toHaveBeenCalled();
+    t.undo();
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('using a preset while customizing Classic', () => {

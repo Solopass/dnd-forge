@@ -24,6 +24,10 @@ export function ModularLayout({ store, ui, panels }: AppLayoutProps) {
         layout={modularEdit.layout}
         onChangeLayout={modularEdit.editing ? modularEdit.update : handleChangeLayout}
         isEditing={modularEdit.editing}
+        canUndoEdit={modularEdit.canUndo}
+        canRedoEdit={modularEdit.canRedo}
+        onUndoEdit={modularEdit.undo}
+        onRedoEdit={modularEdit.redo}
         sheet={store.resolvedSheet}
         rawChar={store.rawChar}
         sheetBlocks={sheetBlocks}

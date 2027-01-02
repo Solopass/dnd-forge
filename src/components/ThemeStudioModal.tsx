@@ -13,6 +13,7 @@ import { ThemeGalleryTab } from './theme-studio/ThemeGalleryTab';
 import { ThemeQuickTweakTab } from './theme-studio/ThemeQuickTweakTab';
 import { ThemeAdvancedTab } from './theme-studio/ThemeAdvancedTab';
 import { ThemeShareTab } from './theme-studio/ThemeShareTab';
+import { ThemePresetsTab } from './theme-studio/ThemePresetsTab';
 
 interface ThemeStudioModalProps {
   isOpen: boolean;
@@ -30,7 +31,7 @@ interface ThemeStudioModalProps {
   onLog: (msg: string, tone?: 'info' | 'warn') => void;
 }
 
-type StudioTab = 'gallery' | 'quick' | 'advanced' | 'ai' | 'share';
+type StudioTab = 'gallery' | 'presets' | 'quick' | 'advanced' | 'ai' | 'share';
 
 export function ThemeStudioModal({
   isOpen,
@@ -49,6 +50,8 @@ export function ThemeStudioModal({
 }: ThemeStudioModalProps) {
   const [tab, setTab] = useState<StudioTab>('gallery');
   const [draft, setDraft] = useState<ThemeDefinition>(() => structuredClone(activeTheme));
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [customName, setCustomName] = useState(() => `${activeTheme.name} Custom`);
   const [galleryFilter, setGalleryFilter] = useState<'all' | 'dark' | 'light' | 'custom'>('all');
   const [overrideSearch, setOverrideSearch] = useState('');
@@ -80,7 +83,8 @@ export function ThemeStudioModal({
   useEffect(() => () => clearTimeout(noticeTimerRef.current), []);
 
   const updateDraft = (updater: (prev: ThemeDefinition) => ThemeDefinition) => {
-    const next = updater(draft);
+    const next = updater(draftRef.current);
+    draftRef.current = next;
     setDraft(next);
     onApplyTheme(next);
   };
@@ -113,6 +117,7 @@ export function ThemeStudioModal({
     exportedAt: new Date().toISOString(),
     theme: activeTheme,
     layout: activeLayout,
+    layoutBase: 'modular',
     houseRules,
   });
 
@@ -158,6 +163,13 @@ export function ThemeStudioModal({
               onClick={() => setTab('gallery')}
             >
               Gallery ({allGalleryThemes.length})
+            </button>
+            <button
+              type="button"
+              className={`pill ${tab === 'presets' ? 'active' : ''}`}
+              onClick={() => setTab('presets')}
+            >
+              Presets ({allLayoutPresets.length})
             </button>
             <button
               type="button"
@@ -225,6 +237,24 @@ export function ThemeStudioModal({
               setTab('quick');
             }}
             onDeleteCustom={onDeleteCustomTheme}
+          />
+        )}
+
+        {tab === 'presets' && (
+          <ThemePresetsTab
+            activeLayout={activeLayout}
+            allLayoutPresets={allLayoutPresets}
+            onApplyLayout={onApplyLayout}
+            onApplyTheme={(t) => {
+              onApplyTheme(t);
+              setDraft(structuredClone(t));
+              setCustomName(t.name);
+            }}
+            onCloseAndEditLayout={() => {
+              onClose();
+              onEnterLayoutEditor();
+            }}
+            onFlashNotice={flashNotice}
           />
         )}
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { fileToTokenPortraitDataUrl } from '../../lib/image-upload';
+import { TokenCropperModal } from '../TokenCropperModal';
 import { formatTokenTacticalBadges, type ManeuverKind } from '../../engine/combat-maneuvers';
 import {
   canBreatheUnderwater,
@@ -70,6 +71,10 @@ export function SelectedTokenBar({
   onClearTokenBreath,
   onTriggerReadyAction,
 }: SelectedTokenBarProps) {
+  const [cropperOpen, setCropperOpen] = useState(false);
+  useEffect(() => {
+    setCropperOpen(false);
+  }, [selectedToken?.id]);
   if (!selectedToken) {
     return (
       <div className="subpanel forge-row battlemap__token-strip muted-label">
@@ -450,13 +455,31 @@ export function SelectedTokenBar({
           />
         </label>
         {selectedToken.portraitUrl && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onSetTokenPortrait?.(selectedToken.id, undefined)}
-          >
-            Clear Portrait
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setCropperOpen(true)}
+              title="Crop circular token and add an ally/foe border ring"
+            >
+              Crop Ring
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => onSetTokenPortrait?.(selectedToken.id, undefined)}
+            >
+              Clear Portrait
+            </button>
+            <TokenCropperModal
+              isOpen={cropperOpen}
+              imageSrc={selectedToken.portraitUrl}
+              tokenName={selectedToken.name}
+              initialRing={selectedToken.kind === 'pc' || selectedToken.kind === 'summon' ? 'ally' : selectedToken.kind === 'monster' ? 'foe' : 'neutral'}
+              onClose={() => setCropperOpen(false)}
+              onApply={(url) => onSetTokenPortrait?.(selectedToken.id, url)}
+            />
+          </>
         )}
         {onTriggerReadyAction && selectedToken.readiedAction && (
           <button

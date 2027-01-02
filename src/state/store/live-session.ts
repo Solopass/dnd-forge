@@ -398,8 +398,11 @@ export function useLiveSessionControls(core: StoreCore, deps: SessionControlDeps
     };
     encounterRef.current = next;
     setEncounter(next);
-    void saveEncounter(next);
-  }, [sheetAc, rawChar.id, encounter, liveStatus.role]);
+    void saveEncounter(next).catch((err) => {
+      const reason = err instanceof Error ? err.message : 'Storage write failed';
+      appendLog(`Could not save encounter AC sync: ${reason}`, 'warn');
+    });
+  }, [sheetAc, rawChar.id, encounter, liveStatus.role, appendLog]);
 
   useEffect(() => {
     const session = liveSessionRef.current;

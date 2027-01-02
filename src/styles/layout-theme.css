@@ -140,10 +140,12 @@ h1.topbar-brand-badge {
   background: color-mix(in oklab, var(--accent-brand) 55%, transparent);
 }
 
-@container widget (inline-size < 380px) {
-  .ability-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.widget-resize-handle:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
+@container widget (inline-size < 460px) {
   .forge-grid-2 {
     grid-template-columns: 1fr;
   }
@@ -212,6 +214,11 @@ h1.topbar-brand-badge {
 .widget-resize-handle-y:hover,
 .widget-resize-handle-y:focus-visible {
   background: color-mix(in oklab, var(--accent-brand) 55%, transparent);
+}
+
+.widget-resize-handle-y:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
 }
 
 .widget-resize-handle-corner {
@@ -424,15 +431,11 @@ h1.topbar-brand-badge {
   outline: none;
 }
 
+/* SkillWheel caption & hover pop-out */
 .skill-wheel-caption {
   font-size: var(--fs-sm);
   text-align: center;
-  min-height: 18px;
   color: var(--text-primary);
-}
-
-/* SkillWheel hover pop-out & scroll-lock fix */
-.skill-wheel-caption {
   width: 100%;
   height: 20px;
   line-height: 20px;
@@ -689,4 +692,131 @@ h1.topbar-brand-badge {
 @media (min-width: 1081px) and (max-width: 1439px) {
   .beyond-tab { padding-inline: 5px; font-size: var(--fs-sm); gap: 0; }
   .beyond-tab svg, .beyond-tab__words { display: none; }
+}
+
+/* ============================================================================
+   PHASE 3: THEME STUDIO PRESETS TAB & MINI-GRID WIREFRAME PREVIEWS
+   ============================================================================ */
+
+.presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 10px;
+}
+
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preset-card.is-active {
+  border-color: var(--accent-brand);
+}
+
+.wireframe-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 3px;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+}
+
+.wireframe-grid.gap-tight {
+  gap: 2px;
+}
+
+.wireframe-grid.gap-wide {
+  gap: 5px;
+}
+
+.wireframe-cell {
+  min-width: 0;
+  padding: 3px 4px;
+  border-radius: 2px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.15;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wireframe-h-compact {
+  min-height: 18px;
+}
+
+.wireframe-h-auto {
+  min-height: 24px;
+}
+
+.wireframe-h-tall {
+  min-height: 36px;
+}
+
+.wireframe-accent-brand {
+  border-color: var(--accent-brand);
+  background: color-mix(in oklab, var(--accent-brand) 14%, var(--bg-elevated));
+  color: var(--text-primary);
+}
+
+.wireframe-accent-gold {
+  border-color: var(--accent-gold);
+  background: color-mix(in oklab, var(--accent-gold) 16%, var(--bg-elevated));
+  color: var(--text-primary);
+}
+
+.wireframe-span-3 { grid-column: span 3; }
+.wireframe-span-4 { grid-column: span 4; }
+.wireframe-span-5 { grid-column: span 5; }
+.wireframe-span-6 { grid-column: span 6; }
+.wireframe-span-7 { grid-column: span 7; }
+.wireframe-span-8 { grid-column: span 8; }
+.wireframe-span-9 { grid-column: span 9; }
+.wireframe-span-10 { grid-column: span 10; }
+.wireframe-span-12 { grid-column: span 12; }
+
+/* Phase 3: Modular Canvas Edit QoL, Collapse & Focus */
+.modular-edit-qol-bar {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+}
+
+.widget-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.widget-frame.is-collapsed .widget-body {
+  display: none;
+}
+
+.widget-frame.is-focused {
+  min-height: min(72vh, 720px);
+}
+
+/* Phase 4: Focus / Zen Mode (hover-reveal top bar) */
+.app-shell.is-zen-mode .topbar {
+  max-height: 10px;
+  min-height: 10px;
+  overflow: hidden;
+  opacity: 0.18;
+  padding-block: 0;
+  transition: max-height 160ms ease, opacity 160ms ease, padding 160ms ease;
+}
+
+.app-shell.is-zen-mode .topbar:hover,
+.app-shell.is-zen-mode .topbar:focus-within {
+  max-height: 96px;
+  min-height: 44px;
+  opacity: 1;
+  padding-block: 6px;
 }

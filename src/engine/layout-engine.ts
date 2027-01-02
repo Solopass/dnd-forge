@@ -1,4 +1,5 @@
 import {
+  LayoutTier,
   WidgetAccent,
   WidgetColSpan,
   WidgetHeightPreset,
@@ -7,6 +8,22 @@ import {
   WidgetSize,
   WorkspaceLayoutConfig,
 } from '../types/layout';
+
+const VALID_LAYOUT_TIERS = new Set<LayoutTier>(['simple', 'standard', 'tactical', 'power', 'dm']);
+
+function cleanLayoutTier(raw: unknown): LayoutTier | undefined {
+  return typeof raw === 'string' && VALID_LAYOUT_TIERS.has(raw as LayoutTier) ? (raw as LayoutTier) : undefined;
+}
+
+function cleanLayoutTags(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const cleaned = raw
+    .filter((t): t is string => typeof t === 'string')
+    .map((t) => t.trim().slice(0, 24))
+    .filter(Boolean)
+    .slice(0, 8);
+  return cleaned.length > 0 ? cleaned : undefined;
+}
 
 export const ACTIVE_LAYOUT_STORAGE_KEY = 'dnd-forge-active-layout';
 export const SAVED_LAYOUTS_STORAGE_KEY = 'dnd-forge-saved-layouts';
@@ -50,6 +67,8 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
     name: 'Balanced Commander',
     description: '3-column tactical sheet with Vitals, Actions, Spells, and Combat Tracker.',
     builtIn: true,
+    tier: 'standard',
+    tags: ['balanced', 'sheet'],
     gap: 'normal',
     widgets: makeWidgets([
       ['vitals', 4],
@@ -75,6 +94,8 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
     name: 'Combat & Mini VTT',
     description: 'Front-loads Actions, Pinned Favorites, Combat Tracker, and Live Mini VTT.',
     builtIn: true,
+    tier: 'tactical',
+    tags: ['combat', 'vtt'],
     gap: 'normal',
     widgets: makeWidgets([
       ['vitals', 4],
@@ -96,6 +117,8 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
     name: 'Spellcaster Grimoire',
     description: 'Wide Spells & Spell Slots block paired with Concentration, Vitals, and Skills.',
     builtIn: true,
+    tier: 'tactical',
+    tags: ['spells', 'caster'],
     gap: 'normal',
     widgets: makeWidgets([
       ['vitals', 4],
@@ -117,6 +140,8 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
     name: 'DM Master Screen',
     description: 'Tactical VTT, Encounter Tracker, Campaign Clock, Party Stash, and Conditions side by side.',
     builtIn: true,
+    tier: 'dm',
+    tags: ['dm', 'vtt'],
     gap: 'tight',
     widgets: makeWidgets([
       ['combat_tracker', 4],
@@ -135,6 +160,87 @@ export const BUILTIN_LAYOUT_PRESETS: WorkspaceLayoutConfig[] = [
       ['inventory', 6, 'compact', false],
       ['dice_console', 12, 'compact', false],
     ]),
+  },
+  {
+    id: 'layout-starter-sheet',
+    name: 'Starter Sheet',
+    description: 'Simple 6-block sheet for new players: abilities, vitals, skills, actions, gear, and notes with roomy spacing.',
+    builtIn: true,
+    tier: 'simple',
+    tags: ['beginner', 'minimal'],
+    gap: 'wide',
+    widgets: makeWidgets([
+      ['abilities', 8],
+      ['vitals', 4],
+      ['skills', 4],
+      ['buffs_actions', 8],
+      ['inventory', 6, 'compact'],
+      ['features_notes', 6, 'compact'],
+      ['conditions', 4, 'auto', false],
+      ['pinned_favorites', 4, 'compact', false],
+      ['spells', 6, 'compact', false],
+      ['party_inventory', 4, 'compact', false],
+      ['combat_tracker', 4, 'auto', false],
+      ['mini_vtt', 6, 'compact', false],
+      ['dice_console', 12, 'compact', false],
+      ['description', 6, 'compact', false],
+      ['companions', 6, 'compact', false],
+      ['table_tools', 6, 'compact', false],
+    ]),
+  },
+  {
+    id: 'layout-beyond-classic-grid',
+    name: 'Beyond Classic Grid',
+    description: 'Tight 12-column grid matching the classic online sheet: 6-across abilities + vitals header, skills & favorites next to wide actions, defenses & roll log next to spells.',
+    builtIn: true,
+    tier: 'standard',
+    tags: ['classic', 'sheet'],
+    gap: 'tight',
+    widgets: [
+      { id: 'abilities', label: WIDGET_LABELS.abilities, colSpan: 8, heightPreset: 'auto', accent: 'brand', visible: true },
+      { id: 'vitals', label: WIDGET_LABELS.vitals, colSpan: 4, heightPreset: 'auto', accent: 'brand', visible: true },
+      { id: 'skills', label: WIDGET_LABELS.skills, colSpan: 3, heightPreset: 'tall', accent: 'default', visible: true },
+      { id: 'pinned_favorites', label: WIDGET_LABELS.pinned_favorites, colSpan: 3, heightPreset: 'compact', accent: 'gold', visible: true },
+      { id: 'buffs_actions', label: WIDGET_LABELS.buffs_actions, colSpan: 6, heightPreset: 'tall', accent: 'brand', visible: true },
+      { id: 'conditions', label: WIDGET_LABELS.conditions, colSpan: 3, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'dice_console', label: WIDGET_LABELS.dice_console, colSpan: 3, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'spells', label: WIDGET_LABELS.spells, colSpan: 6, heightPreset: 'tall', accent: 'default', visible: true },
+      { id: 'inventory', label: WIDGET_LABELS.inventory, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'features_notes', label: WIDGET_LABELS.features_notes, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'party_inventory', label: WIDGET_LABELS.party_inventory, colSpan: 4, heightPreset: 'compact', accent: 'default', visible: false },
+      { id: 'combat_tracker', label: WIDGET_LABELS.combat_tracker, colSpan: 4, heightPreset: 'auto', accent: 'default', visible: false },
+      { id: 'mini_vtt', label: WIDGET_LABELS.mini_vtt, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: false },
+      { id: 'description', label: WIDGET_LABELS.description, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: false },
+      { id: 'companions', label: WIDGET_LABELS.companions, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: false },
+      { id: 'table_tools', label: WIDGET_LABELS.table_tools, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: false },
+    ],
+  },
+  {
+    id: 'layout-all-in-one-command',
+    name: 'All-in-One Command',
+    description: 'High-density power-player layout keeping VTT, combat tracker, sheet, party stash, and roll log visible at once.',
+    builtIn: true,
+    tier: 'power',
+    tags: ['power', 'vtt', 'dense'],
+    gap: 'tight',
+    widgets: [
+      { id: 'vitals', label: WIDGET_LABELS.vitals, colSpan: 3, heightPreset: 'compact', accent: 'brand', visible: true },
+      { id: 'abilities', label: WIDGET_LABELS.abilities, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'combat_tracker', label: WIDGET_LABELS.combat_tracker, colSpan: 3, heightPreset: 'compact', accent: 'brand', visible: true },
+      { id: 'buffs_actions', label: WIDGET_LABELS.buffs_actions, colSpan: 4, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'mini_vtt', label: WIDGET_LABELS.mini_vtt, colSpan: 5, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'pinned_favorites', label: WIDGET_LABELS.pinned_favorites, colSpan: 3, heightPreset: 'compact', accent: 'gold', visible: true },
+      { id: 'spells', label: WIDGET_LABELS.spells, colSpan: 4, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'skills', label: WIDGET_LABELS.skills, colSpan: 4, heightPreset: 'compact', size: 'small', accent: 'default', visible: true },
+      { id: 'conditions', label: WIDGET_LABELS.conditions, colSpan: 4, heightPreset: 'compact', size: 'small', accent: 'default', visible: true },
+      { id: 'inventory', label: WIDGET_LABELS.inventory, colSpan: 4, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'party_inventory', label: WIDGET_LABELS.party_inventory, colSpan: 4, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'features_notes', label: WIDGET_LABELS.features_notes, colSpan: 4, heightPreset: 'compact', size: 'small', accent: 'default', visible: true },
+      { id: 'dice_console', label: WIDGET_LABELS.dice_console, colSpan: 12, heightPreset: 'compact', accent: 'default', visible: true },
+      { id: 'description', label: WIDGET_LABELS.description, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: false },
+      { id: 'companions', label: WIDGET_LABELS.companions, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: false },
+      { id: 'table_tools', label: WIDGET_LABELS.table_tools, colSpan: 6, heightPreset: 'compact', accent: 'default', visible: false },
+    ],
   },
 ];
 
@@ -320,10 +426,14 @@ export function normalizeLayoutConfig(raw: Partial<WorkspaceLayoutConfig>): Work
     }
   }
 
+  const tier = cleanLayoutTier(raw.tier);
+  const tags = cleanLayoutTags(raw.tags);
   return {
     id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : 'layout-custom',
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'Custom Layout',
     description: typeof raw.description === 'string' ? raw.description : undefined,
+    ...(tier ? { tier } : {}),
+    ...(tags ? { tags } : {}),
     gap: raw.gap === 'tight' || raw.gap === 'wide' ? raw.gap : 'normal',
     widgets: normalized,
   };
@@ -360,24 +470,59 @@ export function readStoredSavedLayouts(): WorkspaceLayoutConfig[] {
   }
 }
 
-export function saveCustomLayoutPreset(
-  layout: WorkspaceLayoutConfig,
-  name: string
-): WorkspaceLayoutConfig[] {
-  const cleanName = name.trim() || 'Custom Layout';
-  const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
-  const entry: WorkspaceLayoutConfig = {
-    ...structuredClone(layout),
-    id: `layout-user-${slug}-${Date.now().toString(36)}`,
-    name: cleanName,
-    builtIn: false,
+/**
+ * Compacts visible widgets into balanced 12-column rows so hidden/resized blocks leave no awkward trailing gaps.
+ * Hidden widgets are preserved in their relative order after visible widgets.
+ */
+export function tidyModularLayout(layout: WorkspaceLayoutConfig): WorkspaceLayoutConfig {
+  const visible = layout.widgets.filter((w) => w.visible).map((w) => ({ ...w }));
+  const hidden = layout.widgets.filter((w) => !w.visible).map((w) => ({ ...w }));
+
+  const nearestSpan = (target: number): WidgetColSpan => {
+    const clamped = Math.max(ALL_COL_SPANS[0]!, Math.min(12, target));
+    let best: WidgetColSpan = ALL_COL_SPANS[0]!;
+    for (const s of ALL_COL_SPANS) {
+      if (Math.abs(s - clamped) < Math.abs(best - clamped)) best = s;
+    }
+    return best;
   };
-  const existing = readStoredSavedLayouts().filter((p) => p.name !== cleanName);
-  const next = [entry, ...existing].slice(0, 12);
-  try {
-    localStorage.setItem(SAVED_LAYOUTS_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage errors
+
+  let row: typeof visible = [];
+  let rowSum = 0;
+  const flushRow = () => {
+    if (row.length === 0) return;
+    if (rowSum < 12) {
+      const gap = 12 - rowSum;
+      if (row.length === 1) {
+        row[0]!.colSpan = 12;
+      } else if (gap <= 4) {
+        const last = row[row.length - 1]!;
+        last.colSpan = nearestSpan(last.colSpan + gap);
+      } else {
+        const each = Math.floor(12 / row.length);
+        for (const w of row) w.colSpan = nearestSpan(each);
+        const total = row.reduce((acc, w) => acc + w.colSpan, 0);
+        if (total < 12) {
+          const last = row[row.length - 1]!;
+          last.colSpan = nearestSpan(last.colSpan + (12 - total));
+        }
+      }
+    }
+    row = [];
+    rowSum = 0;
+  };
+
+  for (const w of visible) {
+    if (row.length > 0 && rowSum + w.colSpan > 12) {
+      flushRow();
+    }
+    row.push(w);
+    rowSum += w.colSpan;
   }
-  return next;
+  flushRow();
+
+  return {
+    ...layout,
+    widgets: [...visible, ...hidden],
+  };
 }

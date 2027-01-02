@@ -134,7 +134,8 @@ check('pack update: "Update available", preview, new version in the card and the
   await prev.waitFor({ state: 'visible', timeout: 30_000 });
   await confirmPreview(page);
   await dlg.getByRole('button', { name: 'SRD & DLC Packs', exact: true }).click();
-  const after = (await dlg.locator('li.packs-panel__item', { hasText: 'Everything Pack' }).innerText()).replace(/\s+/g, ' ');
+  await card.getByText('v1.1.0').waitFor({ timeout: 15_000 });
+  const after = (await card.innerText()).replace(/\s+/g, ' ');
   expect(after).toContain('v1.1.0');
   expect(after).toContain('e2e2e2e');
   // v2: the Kite Charm is gone, Thunder Lash deals 4d8

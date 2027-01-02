@@ -59,4 +59,76 @@ describe('ThemePresetsTab', () => {
     expect(onApplyLayout.mock.calls[0]![0].id).toBe('layout-beyond-classic-grid');
     expect(onFlashNotice).toHaveBeenCalledWith('Applied "D&D Beyond Classic" setup!');
   });
+
+  it('applies layout only without changing the active theme', () => {
+    const onApplyLayout = vi.fn();
+    const onApplyTheme = vi.fn();
+    const onCloseAndEditLayout = vi.fn();
+    const onFlashNotice = vi.fn();
+
+    render(
+      <ThemePresetsTab
+        activeLayout={BUILTIN_LAYOUT_PRESETS[0]!}
+        allLayoutPresets={BUILTIN_LAYOUT_PRESETS}
+        onApplyLayout={onApplyLayout}
+        onApplyTheme={onApplyTheme}
+        onCloseAndEditLayout={onCloseAndEditLayout}
+        onFlashNotice={onFlashNotice}
+      />
+    );
+
+    const layoutOnlyButtons = screen.getAllByRole('button', { name: 'Layout Only' });
+    fireEvent.click(layoutOnlyButtons[0]!);
+
+    expect(onApplyTheme).not.toHaveBeenCalled();
+    expect(onApplyLayout).toHaveBeenCalledTimes(1);
+    expect(onApplyLayout.mock.calls[0]![0].id).toBe('layout-beyond-classic-grid');
+    expect(onFlashNotice).toHaveBeenCalledWith('Applied "Beyond Classic Grid" grid');
+  });
+
+  it('copies a FORGE-UI share code to the clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const onFlashNotice = vi.fn();
+    render(
+      <ThemePresetsTab
+        activeLayout={BUILTIN_LAYOUT_PRESETS[0]!}
+        allLayoutPresets={BUILTIN_LAYOUT_PRESETS}
+        onApplyLayout={vi.fn()}
+        onApplyTheme={vi.fn()}
+        onCloseAndEditLayout={vi.fn()}
+        onFlashNotice={onFlashNotice}
+      />
+    );
+
+    const copyButtons = screen.getAllByRole('button', { name: 'Copy Code' });
+    fireEvent.click(copyButtons[0]!);
+
+    await vi.waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    expect(String(writeText.mock.calls[0]![0]).startsWith('FORGE-UI:')).toBe(true);
+    expect(onFlashNotice).toHaveBeenCalledWith('Copied FORGE-UI code for "D&D Beyond Classic"!');
+  });
+
+  it('renders the empty-filter message when no layouts match the selected tier', () => {
+    const simpleOnly = BUILTIN_LAYOUT_PRESETS.filter((p) => p.tier === 'simple');
+    render(
+      <ThemePresetsTab
+        activeLayout={simpleOnly[0]!}
+        allLayoutPresets={simpleOnly}
+        onApplyLayout={vi.fn()}
+        onApplyTheme={vi.fn()}
+        onCloseAndEditLayout={vi.fn()}
+        onFlashNotice={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'DM' }));
+    expect(screen.getByText('No layouts match this complexity filter.')).toBeTruthy();
+  });
 });

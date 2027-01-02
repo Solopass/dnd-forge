@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { crToXp, evaluateEncounterDifficulty, generateEncounter, normalizeCr, type GeneratorDifficulty } from '../engine/encounter-math';
+import { crToXp, evaluateEncounterDifficulty, evaluateEncounterDifficulty2024, generateEncounter, normalizeCr, type GeneratorDifficulty } from '../engine/encounter-math';
 import { simulateEncounterDifficulty } from '../engine/encounter-sim';
 import { dedupeCompendium } from '../engine/compendium-dedupe';
 import { readStoredSourcePriority } from '../storage/source-priority';
@@ -19,10 +19,21 @@ import {
   saveWaveQueue,
 } from '../storage/encounter-waves';
 
+export interface EncounterPartyOption {
+  id: string;
+  name: string;
+  level: number;
+  inEncounter: boolean;
+}
+
 interface EncounterBuilderModalProps {
   isOpen: boolean;
   onClose: () => void;
   partyLevels: number[];
+  /** Optional named party roster; when provided, defaults to PCs in the current encounter. */
+  partyRoster?: EncounterPartyOption[];
+  activeCharacterId?: string;
+  ruleset?: '2014' | '2024';
   compendiumMonsters?: CompendiumEntity[];
   onSpawnMonsters: (monsters: CompendiumEntity[]) => void;
   onLaunchAndStart?: (monsters: CompendiumEntity[]) => void;
@@ -33,10 +44,20 @@ interface EncounterBuilderModalProps {
   onPrintMonsterCards?: () => void;
 }
 
+function defaultSelectedPartyIds(roster: EncounterPartyOption[], activeCharacterId?: string): string[] {
+  const inEnc = roster.filter((p) => p.inEncounter).map((p) => p.id);
+  if (inEnc.length > 0) return inEnc;
+  if (activeCharacterId && roster.some((p) => p.id === activeCharacterId)) return [activeCharacterId];
+  return roster.length > 0 ? [roster[0]!.id] : [];
+}
+
 export function EncounterBuilderModal({
   isOpen,
   onClose,
   partyLevels,
+  partyRoster,
+  activeCharacterId,
+  ruleset,
   compendiumMonsters = [],
   onSpawnMonsters,
   onLaunchAndStart,
@@ -53,6 +74,15 @@ export function EncounterBuilderModal({
   const [presets, setPresets] = useState<EncounterPreset[]>(readEncounterPresets);
   const [waveQueue, setWaveQueue] = useState<EncounterPreset[]>(readWaveQueue);
   const [presetName, setPresetName] = useState('');
+  const [selectedPartyIds, setSelectedPartyIds] = useState<string[]>(() =>
+    partyRoster ? defaultSelectedPartyIds(partyRoster, activeCharacterId) : []
+  );
+
+  useEffect(() => {
+    if (isOpen && partyRoster) {
+      setSelectedPartyIds(defaultSelectedPartyIds(partyRoster, activeCharacterId));
+    }
+  }, [isOpen, partyRoster, activeCharacterId]);
 
   useEffect(() => {
     const syncWaves = () => setWaveQueue(readWaveQueue());
@@ -119,17 +149,31 @@ export function EncounterBuilderModal({
     });
   }, [allMonsters, query, rulesetFilter, sizeFilter, crFilter]);
 
+  const effectivePartyLevels = useMemo(() => {
+    if (partyRoster && partyRoster.length > 0) {
+      const chosen = partyRoster.filter((p) => selectedPartyIds.includes(p.id)).map((p) => p.level);
+      return chosen.length > 0 ? chosen : [1];
+    }
+    return partyLevels;
+  }, [partyRoster, selectedPartyIds, partyLevels]);
+
+  const is2024Rules = rulesetFilter === '2024' || (rulesetFilter === 'all' && ruleset === '2024');
+
   const stagedCrs = staged.flatMap((s) =>
     Array.from({ length: s.count }, () => s.entity.monsterMeta?.cr ?? '1')
   );
   const diff = useMemo(
-    () => evaluateEncounterDifficulty(partyLevels, stagedCrs),
-    [partyLevels, stagedCrs]
+    () => evaluateEncounterDifficulty(effectivePartyLevels, stagedCrs),
+    [effectivePartyLevels, stagedCrs]
+  );
+  const diff2024 = useMemo(
+    () => evaluateEncounterDifficulty2024(effectivePartyLevels, stagedCrs),
+    [effectivePartyLevels, stagedCrs]
   );
 
   const simRisk = useMemo(() => {
-    if (staged.length === 0 || partyLevels.length === 0) return null;
-    const party = partyLevels.map((lvl, i) => ({
+    if (staged.length === 0 || effectivePartyLevels.length === 0) return null;
+    const party = effectivePartyLevels.map((lvl, i) => ({
       id: `pc-${i}`,
       hp: Math.max(8, lvl * 7 + 4),
       ac: 14 + Math.floor(lvl / 4),
@@ -161,7 +205,7 @@ export function EncounterBuilderModal({
       }));
     });
     return simulateEncounterDifficulty(party, enemies, { trials: 80, seed: 42 });
-  }, [partyLevels, staged]);
+  }, [effectivePartyLevels, staged]);
 
   const addToStage = (entity: CompendiumEntity) => {
     setStaged((prev) => {
@@ -175,7 +219,7 @@ export function EncounterBuilderModal({
 
   const runGenerator = (seed: number) => {
     const res = generateEncounter({
-      partyLevels,
+      partyLevels: effectivePartyLevels,
       difficulty: genDifficulty,
       monsterPool: allMonsters,
       theme: genTheme,
@@ -328,16 +372,75 @@ export function EncounterBuilderModal({
 
         {tab === 'builder' && (
           <div className="forge-stack">
+            {partyRoster && partyRoster.length > 0 && (
+              <div className="subpanel forge-row wrap gap-2" role="group" aria-label="Encounter party members">
+                <span className="muted-label">Party ({selectedPartyIds.length}):</span>
+                {partyRoster.map((pc) => {
+                  const selected = selectedPartyIds.includes(pc.id);
+                  return (
+                    <button
+                      key={pc.id}
+                      type="button"
+                      className={`pill ${selected ? 'active' : ''}`}
+                      aria-pressed={selected}
+                      onClick={() =>
+                        setSelectedPartyIds((prev) =>
+                          prev.includes(pc.id) ? prev.filter((id) => id !== pc.id) : [...prev, pc.id]
+                        )
+                      }
+                    >
+                      {pc.name} (Lv {pc.level})
+                    </button>
+                  );
+                })}
+                {partyRoster.length > 1 && (
+                  <>
+                    {partyRoster.some((p) => p.inEncounter) && (
+                      <button
+                        type="button"
+                        className="pill"
+                        onClick={() => setSelectedPartyIds(partyRoster.filter((p) => p.inEncounter).map((p) => p.id))}
+                      >
+                        In Encounter
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="pill"
+                      onClick={() => setSelectedPartyIds(partyRoster.map((p) => p.id))}
+                    >
+                      All
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
             <div className="subpanel forge-row-between enc-thresholds-bar">
               <div className="forge-row wrap">
-                <span className="badge tabular">Easy {diff.thresholds.easy}</span>
-                <span className="badge tabular">Med {diff.thresholds.medium}</span>
-                <span className="badge tabular">Hard {diff.thresholds.hard}</span>
-                <span className="badge tabular">Deadly {diff.thresholds.deadly}</span>
+                {is2024Rules ? (
+                  <>
+                    <span className="muted-label">2024 XP:</span>
+                    <span className="badge tabular">Low {diff2024.budgets.low}</span>
+                    <span className="badge tabular">Moderate {diff2024.budgets.moderate}</span>
+                    <span className="badge tabular">High {diff2024.budgets.high}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="badge tabular">Easy {diff.thresholds.easy}</span>
+                    <span className="badge tabular">Med {diff.thresholds.medium}</span>
+                    <span className="badge tabular">Hard {diff.thresholds.hard}</span>
+                    <span className="badge tabular">Deadly {diff.thresholds.deadly}</span>
+                  </>
+                )}
               </div>
               <div className="forge-row">
                 <span className="badge tabular">
-                  Staged: <strong>{diff.adjustedXp} adj XP</strong> ({diff.rating})
+                  {is2024Rules ? (
+                    <>Staged: <strong>{diff2024.rawXp} XP</strong> ({diff2024.rating})</>
+                  ) : (
+                    <>Staged: <strong>{diff.adjustedXp} adj XP</strong> ({diff.rating})</>
+                  )}
                 </span>
                 <button
                   type="button"
@@ -516,6 +619,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-search-input"
+                aria-label="Search monsters by name"
                 placeholder="Search monsters by name..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -636,6 +740,7 @@ export function EncounterBuilderModal({
                   <input
                     type="text"
                     className="input enc-preset-input"
+                    aria-label="Encounter preset name"
                     placeholder="Preset name (e.g. Goblin Ambush)..."
                     value={presetName}
                     onChange={(e) => setPresetName(e.target.value)}
@@ -701,6 +806,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-forge-name"
+                aria-label="Monster name"
                 placeholder="Monster Name (e.g. Ashfang Drake)"
                 value={mName}
                 onChange={(e) => setMName(e.target.value)}
@@ -708,6 +814,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-w-80"
+                aria-label="Challenge rating"
                 placeholder="CR"
                 value={mCr}
                 onChange={(e) => setMCr(e.target.value)}
@@ -763,6 +870,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-forge-speed"
+                aria-label="Monster speeds"
                 placeholder="Speeds (e.g. 40 ft, Fly 60 ft)"
                 value={mSpeed}
                 onChange={(e) => setMSpeed(e.target.value)}
@@ -772,6 +880,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-forge-atk-name"
+                aria-label="Primary attack name"
                 placeholder="Primary Attack Name"
                 value={mAtkName}
                 onChange={(e) => setMAtkName(e.target.value)}
@@ -779,6 +888,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-w-70"
+                aria-label="Attack bonus"
                 placeholder="+Atk"
                 value={mAtkBonus}
                 onChange={(e) => setMAtkBonus(e.target.value)}
@@ -786,6 +896,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-w-100"
+                aria-label="Damage formula"
                 placeholder="Damage"
                 value={mDmg}
                 onChange={(e) => setMDmg(e.target.value)}
@@ -793,6 +904,7 @@ export function EncounterBuilderModal({
               <input
                 type="text"
                 className="input enc-w-110"
+                aria-label="Damage type"
                 placeholder="Type"
                 value={mDmgType}
                 onChange={(e) => setMDmgType(e.target.value)}
@@ -801,6 +913,7 @@ export function EncounterBuilderModal({
             <textarea
               className="textarea"
               rows={3}
+              aria-label="Monster traits and notes"
               placeholder="Traits, resistances, or tactical notes..."
               value={mTraits}
               onChange={(e) => setMTraits(e.target.value)}

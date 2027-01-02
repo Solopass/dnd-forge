@@ -470,24 +470,59 @@ export function readStoredSavedLayouts(): WorkspaceLayoutConfig[] {
   }
 }
 
-export function saveCustomLayoutPreset(
-  layout: WorkspaceLayoutConfig,
-  name: string
-): WorkspaceLayoutConfig[] {
-  const cleanName = name.trim() || 'Custom Layout';
-  const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'custom';
-  const entry: WorkspaceLayoutConfig = {
-    ...structuredClone(layout),
-    id: `layout-user-${slug}-${Date.now().toString(36)}`,
-    name: cleanName,
-    builtIn: false,
+/**
+ * Compacts visible widgets into balanced 12-column rows so hidden/resized blocks leave no awkward trailing gaps.
+ * Hidden widgets are preserved in their relative order after visible widgets.
+ */
+export function tidyModularLayout(layout: WorkspaceLayoutConfig): WorkspaceLayoutConfig {
+  const visible = layout.widgets.filter((w) => w.visible).map((w) => ({ ...w }));
+  const hidden = layout.widgets.filter((w) => !w.visible).map((w) => ({ ...w }));
+
+  const nearestSpan = (target: number): WidgetColSpan => {
+    const clamped = Math.max(ALL_COL_SPANS[0]!, Math.min(12, target));
+    let best: WidgetColSpan = ALL_COL_SPANS[0]!;
+    for (const s of ALL_COL_SPANS) {
+      if (Math.abs(s - clamped) < Math.abs(best - clamped)) best = s;
+    }
+    return best;
   };
-  const existing = readStoredSavedLayouts().filter((p) => p.name !== cleanName);
-  const next = [entry, ...existing].slice(0, 12);
-  try {
-    localStorage.setItem(SAVED_LAYOUTS_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // Ignore storage errors
+
+  let row: typeof visible = [];
+  let rowSum = 0;
+  const flushRow = () => {
+    if (row.length === 0) return;
+    if (rowSum < 12) {
+      const gap = 12 - rowSum;
+      if (row.length === 1) {
+        row[0]!.colSpan = 12;
+      } else if (gap <= 4) {
+        const last = row[row.length - 1]!;
+        last.colSpan = nearestSpan(last.colSpan + gap);
+      } else {
+        const each = Math.floor(12 / row.length);
+        for (const w of row) w.colSpan = nearestSpan(each);
+        const total = row.reduce((acc, w) => acc + w.colSpan, 0);
+        if (total < 12) {
+          const last = row[row.length - 1]!;
+          last.colSpan = nearestSpan(last.colSpan + (12 - total));
+        }
+      }
+    }
+    row = [];
+    rowSum = 0;
+  };
+
+  for (const w of visible) {
+    if (row.length > 0 && rowSum + w.colSpan > 12) {
+      flushRow();
+    }
+    row.push(w);
+    rowSum += w.colSpan;
   }
-  return next;
+  flushRow();
+
+  return {
+    ...layout,
+    widgets: [...visible, ...hidden],
+  };
 }

@@ -1,5 +1,6 @@
 import type { CombatantNode, TerrainCell } from '../types/combat';
 import type { CreatureSize } from '../types/compendium';
+import type { WeaponMastery } from '../types/core';
 import { measureGridDistanceFeet } from './vtt-aoe';
 
 const PUSHABLE_SIZES = new Set<string>(['tiny', 'small', 'medium', 'large']);
@@ -180,4 +181,137 @@ export function formatMasteryApplyPrompt(mastery: string, targetName: string, sa
     default:
       return `Apply ${mastery} mastery to ${target}`;
   }
+}
+
+export interface MasteryAttackOutcomeSummary {
+  targetId: string;
+  targetName: string;
+  hit: boolean;
+  appliedDamage: number;
+  nextHp: number;
+}
+
+export interface ResolveWeaponMasteryInput {
+  weaponMastery?: WeaponMastery;
+  attacker?: CombatantNode;
+  attackerName: string;
+  targets: readonly CombatantNode[];
+  outcomes: readonly MasteryAttackOutcomeSummary[];
+  combatants: readonly CombatantNode[];
+  mapCols: number;
+  mapRows: number;
+  gridFeet: number;
+  maxRangeFeet: number;
+  terrainCells: readonly TerrainCell[];
+  toppleDc: number;
+}
+
+export interface WeaponMasteryEffects {
+  vexTargetIds: Set<string>;
+  consumedVexTargetIds: Set<string>;
+  sapTargetIds: Set<string>;
+  clearAttackerSapId?: string;
+  slowTargetIds: Set<string>;
+  pushMoves: Map<string, { x: number; y: number }>;
+  markCleaveUsed: boolean;
+  markNickUsed: boolean;
+  topplePrompts: Array<{
+    targetId: string;
+    targetName: string;
+    prompt: string;
+    saveDc: number;
+  }>;
+  logs: string[];
+}
+
+/**
+ * Pure 2024 Weapon Mastery effect resolver for a single attack (or multi-target attack).
+ * Enforces 2024 rules: Vex and Slow require dealing damage (> 0), Push moves up to 10 ft
+ * against Large-or-smaller targets, Cleave/Nick mark once-per-turn usage, Topple queues
+ * one-click CON save prompts, and existing Vex/Sap flags consumed by this attack are cleared.
+ */
+export function resolveWeaponMasteryEffects(input: ResolveWeaponMasteryInput): WeaponMasteryEffects {
+  const {
+    weaponMastery,
+    attacker,
+    attackerName,
+    targets,
+    outcomes,
+    combatants,
+    mapCols,
+    mapRows,
+    gridFeet,
+    maxRangeFeet,
+    terrainCells,
+    toppleDc,
+  } = input;
+
+  const vexTargetIds = new Set<string>();
+  const sapTargetIds = new Set<string>();
+  const slowTargetIds = new Set<string>();
+  const pushMoves = new Map<string, { x: number; y: number }>();
+  const topplePrompts: WeaponMasteryEffects['topplePrompts'] = [];
+  const logs: string[] = [];
+  let markCleaveUsed = false;
+  let markNickUsed = false;
+
+  for (const o of outcomes) {
+    if (!o.hit || !weaponMastery) continue;
+    const tNode = targets.find((t) => t.id === o.targetId);
+    if (!tNode) continue;
+    if (weaponMastery === 'Vex' && attacker && o.appliedDamage > 0) {
+      vexTargetIds.add(o.targetId);
+    } else if (weaponMastery === 'Sap') {
+      sapTargetIds.add(o.targetId);
+    } else if (weaponMastery === 'Slow' && o.appliedDamage > 0) {
+      slowTargetIds.add(o.targetId);
+    } else if (weaponMastery === 'Push' && attacker) {
+      const dest = computePushDestination(attacker, tNode, 2, mapCols, mapRows, terrainCells, combatants);
+      if (dest) {
+        pushMoves.set(o.targetId, { x: dest.x, y: dest.y });
+        logs.push(`Push: ${o.targetName} pushed ${dest.cellsMoved * gridFeet} ft to (${dest.x + 1}, ${dest.y + 1}).`);
+      }
+    } else if (weaponMastery === 'Cleave' && attacker && !attacker.cleaveUsedThisTurn && !markCleaveUsed) {
+      const candidates = findCleaveCandidates(attacker, tNode, combatants, gridFeet, maxRangeFeet);
+      if (candidates.length > 0) {
+        markCleaveUsed = true;
+        const names = candidates.map((c) => c.name).join(', ');
+        logs.push(
+          `Cleave: ${attackerName} may make a free weapon attack against an adjacent foe (${names}) without adding ability mod to damage.`
+        );
+      }
+    } else if (weaponMastery === 'Nick' && attacker && !attacker.nickUsedThisTurn && !markNickUsed) {
+      markNickUsed = true;
+      logs.push(
+        `Nick: ${attackerName}'s extra Light weapon attack is part of the Attack action (Bonus Action remains free).`
+      );
+    } else if (weaponMastery === 'Topple' && (o.nextHp > 0 || tNode.kind === 'pc')) {
+      topplePrompts.push({
+        targetId: o.targetId,
+        targetName: o.targetName,
+        prompt: formatMasteryApplyPrompt(weaponMastery, o.targetName, toppleDc),
+        saveDc: toppleDc,
+      });
+    }
+  }
+
+  const consumedVexTargetIds = new Set(
+    targets
+      .filter((t) => attacker && t.vexedBy?.attackerId === attacker.id && !vexTargetIds.has(t.id))
+      .map((t) => t.id)
+  );
+  const clearAttackerSapId = attacker?.sapped ? attacker.id : undefined;
+
+  return {
+    vexTargetIds,
+    consumedVexTargetIds,
+    sapTargetIds,
+    clearAttackerSapId,
+    slowTargetIds,
+    pushMoves,
+    markCleaveUsed,
+    markNickUsed,
+    topplePrompts,
+    logs,
+  };
 }

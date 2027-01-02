@@ -11,6 +11,7 @@ import { handleContextMenuKey, useContextMenu } from '../ContextMenuProvider';
 import { copyToClipboard, type ContextMenuItem } from '../ContextMenu';
 import { handleInspectRowClick, inspectRowClass } from './inspect-row';
 import { weaponMasteryTip } from '../../engine/weapon-mastery';
+import { resolveSpellSlotSelection } from '../../engine/spell-slot-selection';
 
 export type ActionFilter = 'all' | 'attack' | 'save' | 'heal' | 'summon' | 'concentration';
 
@@ -204,24 +205,11 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
   const contextMenu = useContextMenu();
   const { pinnedIds, togglePin, upcastOverrides, setUpcastOverrides } = list;
   const desc = act.resolvedDescription ?? act.description;
-  const slotMatch = act.resourceCost?.poolId.match(/^spell_slot_(\d+)$/);
-  const baseSlotLvl = slotMatch?.[1] ? Number.parseInt(slotMatch[1], 10) : 0;
-  const higherSlots =
-    baseSlotLvl > 0 && act.upcastDicePerLevel
-      ? sheet.resources
-          .map((r) => {
-            const m = r.id.match(/^spell_slot_(\d+)$/);
-            const lvl = m?.[1] ? Number.parseInt(m[1], 10) : 0;
-            return { lvl, pool: r };
-          })
-          .filter((x) => x.lvl >= baseSlotLvl && x.pool.max > 0)
-      : [];
-  const fallbackSlotLvl =
-    higherSlots.length > 0 && !higherSlots.some((x) => x.lvl === baseSlotLvl)
-      ? higherSlots[0]!.lvl
-      : baseSlotLvl;
-  const chosenSlot = upcastOverrides[act.id] ?? fallbackSlotLvl;
-  const extraLevels = baseSlotLvl > 0 ? Math.max(0, chosenSlot - baseSlotLvl) : 0;
+  const { baseSlotLvl, higherSlots, chosenSlot, extraLevels } = resolveSpellSlotSelection(
+    act,
+    sheet.resources,
+    upcastOverrides[act.id]
+  );
   const damageOptions = act.damageTypeOptions && act.damageTypeOptions.length > 1 ? act.damageTypeOptions : [];
   const [chosenDamageType, setChosenDamageType] = useState<string>(damageOptions[0] ?? act.damageType ?? '');
   const selectedDamageType =

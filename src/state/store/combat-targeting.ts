@@ -11,7 +11,7 @@ import {
 } from '../../engine/environment-rules';
 import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
 import { canCombatantTakeReaction, matchCombatEventReactions } from '../../engine/reactions';
-import { computePushDestination, findCleaveCandidates, formatMasteryApplyPrompt } from '../../engine/weapon-mastery';
+import { computePushDestination, resolveWeaponMasteryEffects } from '../../engine/weapon-mastery';
 import { notifyReactionSeatNotice } from './reaction-notify';
 import { CombatEncounterState } from '../../types/combat';
 import {
@@ -93,7 +93,14 @@ export function useCombatTargeting(
         appendLog('Select one or more targets first.', 'warn');
         return curEnc;
       }
-      const targets = curEnc.combatants.filter((c) => targetIds.includes(c.id));
+      const targetsById = new Map(curEnc.combatants.map((c) => [c.id, c]));
+      const seenTargetIds = new Set<string>();
+      const targets = targetIds.flatMap((id) => {
+        if (seenTargetIds.has(id)) return [];
+        seenTargetIds.add(id);
+        const found = targetsById.get(id);
+        return found ? [found] : [];
+      });
       if (targets.length === 0) {
         // never drop an attack without a word (a seat's target may have left the encounter)
         if (liveStatus.role !== 'player') appendLog(`${attackerName} (${activity.name}): the target is no longer in the encounter.`, 'warn');
@@ -272,65 +279,35 @@ export function useCombatTargeting(
             ? resolvedSheet.proficiencyBonus.final
             : 2);
       const toppleDc = 8 + attackerProf + attackerAbilityMod;
-      const topplePrompts: Parameters<typeof core.enqueueMasteryPrompts>[0] = [];
-
-      const vexTargets = new Set<string>();
-      const sapTargets = new Set<string>();
-      const slowTargets = new Set<string>();
-      const pushMoves = new Map<string, { x: number; y: number }>();
-      let markCleaveUsed = false;
-      let markNickUsed = false;
       const mapCols = curEnc.map?.cols ?? 20;
       const mapRows = curEnc.map?.rows ?? 12;
       const terrainCells = curEnc.map?.terrainCells ?? [];
-      for (const o of outcomes) {
-        if (!o.hit || !weaponMastery) continue;
-        const tNode = inRangeTargets.find((t) => t.id === o.targetId);
-        if (!tNode) continue;
-        if (weaponMastery === 'Vex' && attackerNode) {
-          vexTargets.add(o.targetId);
-        } else if (weaponMastery === 'Sap') {
-          sapTargets.add(o.targetId);
-        } else if (weaponMastery === 'Slow' && o.appliedDamage > 0) {
-          slowTargets.add(o.targetId);
-        } else if (weaponMastery === 'Push' && attackerNode) {
-          const dest = computePushDestination(attackerNode, tNode, 2, mapCols, mapRows, terrainCells, curEnc.combatants);
-          if (dest) {
-            pushMoves.set(o.targetId, { x: dest.x, y: dest.y });
-            appendLog(
-              `Push: ${o.targetName} pushed ${dest.cellsMoved * gridFeet} ft to (${dest.x + 1}, ${dest.y + 1}).`,
-              'info',
-              { visibility: vis }
-            );
-          }
-        } else if (weaponMastery === 'Cleave' && attackerNode && !attackerNode.cleaveUsedThisTurn && !markCleaveUsed) {
-          const candidates = findCleaveCandidates(attackerNode, tNode, curEnc.combatants, gridFeet, maxRangeFeet);
-          if (candidates.length > 0) {
-            markCleaveUsed = true;
-            const names = candidates.map((c) => c.name).join(', ');
-            appendLog(
-              `Cleave: ${attackerName} may make a free weapon attack against an adjacent foe (${names}) without adding ability mod to damage.`,
-              'info',
-              { visibility: vis }
-            );
-          }
-        } else if (weaponMastery === 'Nick' && attackerNode && !attackerNode.nickUsedThisTurn && !markNickUsed) {
-          markNickUsed = true;
-          appendLog(
-            `Nick: ${attackerName}'s extra Light weapon attack is part of the Attack action (Bonus Action remains free).`,
-            'info',
-            { visibility: vis }
-          );
-        }
+      const masteryEffects = resolveWeaponMasteryEffects({
+        weaponMastery,
+        attacker: attackerNode,
+        attackerName,
+        targets: inRangeTargets,
+        outcomes,
+        combatants: curEnc.combatants,
+        mapCols,
+        mapRows,
+        gridFeet,
+        maxRangeFeet,
+        terrainCells,
+        toppleDc,
+      });
+      for (const line of masteryEffects.logs) {
+        appendLog(line, 'info', { visibility: vis });
       }
-
+      const vexTargets = masteryEffects.vexTargetIds;
+      const sapTargets = masteryEffects.sapTargetIds;
+      const slowTargets = masteryEffects.slowTargetIds;
+      const pushMoves = masteryEffects.pushMoves;
+      const markCleaveUsed = masteryEffects.markCleaveUsed;
+      const markNickUsed = masteryEffects.markNickUsed;
+      const consumedVexTargetIds = masteryEffects.consumedVexTargetIds;
+      const clearAttackerSapId = masteryEffects.clearAttackerSapId;
       const helpedTargetIds = new Set(inRangeTargets.filter((t) => t.helped).map((t) => t.id));
-      const consumedVexTargetIds = new Set(
-        inRangeTargets
-          .filter((t) => attackerNode && t.vexedBy?.attackerId === attackerNode.id && !vexTargets.has(t.id))
-          .map((t) => t.id)
-      );
-      const clearAttackerSapId = attackerNode?.sapped ? attackerNode.id : undefined;
       const revealAttackerId = attackerNode?.hidden ? attackerNode.id : undefined;
       let nextEnc = curEnc;
       const hasCombatantMutation =
@@ -507,25 +484,21 @@ export function useCombatTargeting(
             if (pcNode && o.appliedDamage > 0) hitSavedSheet(o, shapeChanges.get(o.targetId));
             askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
           }
-          // Push, Sap, Slow, Vex, Cleave, Nick, and Graze are already auto-resolved above;
-          // Topple needs a one-click CON save prompt so the player/DM can trigger it.
-          const toppleTarget = inRangeTargets.find((t) => t.id === o.targetId);
-          if (weaponMastery === 'Topple' && (o.nextHp > 0 || toppleTarget?.kind === 'pc')) {
-            topplePrompts.push({
-              id: `mastery-${Date.now()}-${o.targetId}`,
-              mastery: weaponMastery,
-              attackerId: attackerNode?.id,
-              attackerName,
-              targetId: o.targetId,
-              targetName: o.targetName,
-              prompt: formatMasteryApplyPrompt(weaponMastery, o.targetName, toppleDc),
-              saveDc: toppleDc,
-            });
-          }
         }
       }
-      if (topplePrompts.length > 0) {
-        core.enqueueMasteryPrompts(topplePrompts);
+      if (masteryEffects.topplePrompts.length > 0 && weaponMastery === 'Topple') {
+        core.enqueueMasteryPrompts(
+          masteryEffects.topplePrompts.map((p) => ({
+            id: `mastery-${Date.now()}-${p.targetId}`,
+            mastery: weaponMastery,
+            attackerId: attackerNode?.id,
+            attackerName,
+            targetId: p.targetId,
+            targetName: p.targetName,
+            prompt: p.prompt,
+            saveDc: p.saveDc,
+          }))
+        );
       }
 
       const inflicts = inflictsOf(activity);

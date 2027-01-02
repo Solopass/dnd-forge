@@ -450,4 +450,93 @@ describe('replay storage', () => {
     expect(await db.dupDecisions.get(oldGroup)).toBeUndefined();
     await db.delete();
   });
+
+  it('replace mode preserves optional tables omitted from older backups and clears explicit empty arrays', async () => {
+    const { db, CURRENT_SCHEMA_VERSION, appendGameLog, savePack, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    await db.campaigns.put({ id: 'camp-keep', name: 'Keeper Campaign' } as never);
+    await db.scenes.put({ id: 'scene-keep', name: 'Keeper Scene' } as never);
+    await db.dupDecisions.put({ id: 'a|b', memberIds: ['a', 'b'], action: 'keep-both', decidedAt: 'now' });
+    await db.contentFixes.put({
+      id: 'fix-keep', entityId: 'e1', baseSnapshotHash: 'h', patch: { range: '30 ft' }, note: 'n', author: 'A',
+      status: 'approved', createdAt: 'now', reviewedAt: 'now',
+    });
+    await savePack({ id: 'pack-keep', name: 'Keep Pack', version: '1.0.0', repo: 'a/b', ref: '', installedAt: 'now' });
+    await appendGameLog([
+      { campaignId: 'camp-keep', timestamp: 1, kind: 'chat', senderId: 's1', senderName: 'Ann', visibility: 'public', tone: 'info', text: 'kept' },
+    ]);
+
+    // Older backup omits optional tables entirely -> existing local tables survive
+    await importBackupBundle(
+      { app: 'dnd-forge', schemaVersion: CURRENT_SCHEMA_VERSION, characters: [{ id: 'c1', name: 'Hero', ruleset: '2024', items: [] }] },
+      'replace'
+    );
+    expect(await db.campaigns.get('camp-keep')).toBeDefined();
+    expect(await db.scenes.get('scene-keep')).toBeDefined();
+    expect(await db.dupDecisions.get('a|b')).toBeDefined();
+    expect(await db.contentFixes.get('fix-keep')).toBeDefined();
+    expect(await db.packs.get('pack-keep')).toBeDefined();
+    expect(await db.gameLog.count()).toBe(1);
+
+    // Explicit empty array clears that table
+    await importBackupBundle(
+      {
+        app: 'dnd-forge',
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        characters: [{ id: 'c1', name: 'Hero', ruleset: '2024', items: [] }],
+        gameLog: [],
+      },
+      'replace'
+    );
+    expect(await db.gameLog.count()).toBe(0);
+    expect(await db.campaigns.get('camp-keep')).toBeDefined();
+    await db.delete();
+  });
+
+  it('replace mode preserves replayAssets when replayFrames are restored without replayAssets', async () => {
+    const { db, CURRENT_SCHEMA_VERSION, appendReplayFrames, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    await appendReplayFrames([frame('s1', 10, { map: 'asset:aaa' }, 'key')], { aaa: 'data:image/png;base64,AAA' });
+
+    await importBackupBundle(
+      {
+        app: 'dnd-forge',
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        characters: [],
+        replayFrames: [frame('s2', 20, { map: 'asset:aaa' }, 'key')],
+      },
+      'replace'
+    );
+    expect((await db.replayFrames.toArray()).map((f) => f.sessionId)).toEqual(['s2']);
+    expect((await db.replayAssets.get('aaa'))?.dataUrl).toBe('data:image/png;base64,AAA');
+    await db.delete();
+  });
+
+  it('merge mode keeps gameLog events that share text/timestamp/sender but differ in kind or visibility', async () => {
+    const { db, CURRENT_SCHEMA_VERSION, appendGameLog, importBackupBundle } = await import('../db');
+    await db.delete();
+    await db.open();
+    const base = { campaignId: 'c1', timestamp: 100, senderId: 's1', senderName: 'Ann', tone: 'info' as const, text: 'same' };
+    await appendGameLog([{ ...base, kind: 'chat', visibility: 'public' }]);
+
+    await importBackupBundle(
+      {
+        app: 'dnd-forge',
+        schemaVersion: CURRENT_SCHEMA_VERSION,
+        characters: [],
+        gameLog: [
+          { ...base, kind: 'chat', visibility: 'public' }, // exact duplicate -> skipped
+          { ...base, kind: 'chat', visibility: 'dm' }, // different visibility -> kept
+          { ...base, kind: 'system', visibility: 'public' }, // different kind -> kept
+        ],
+      },
+      'merge'
+    );
+    const rows = await db.gameLog.toArray();
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => `${r.kind}:${r.visibility}`)).toEqual(['chat:public', 'chat:dm', 'system:public']);
+    await db.delete();
+  });
 });

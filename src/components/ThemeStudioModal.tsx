@@ -116,6 +116,7 @@ export function ThemeStudioModal({
     exportedAt: new Date().toISOString(),
     theme: activeTheme,
     layout: activeLayout,
+    layoutBase: 'modular',
     houseRules,
   });
 

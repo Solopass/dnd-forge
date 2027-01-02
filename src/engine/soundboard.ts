@@ -4,24 +4,42 @@ export type SfxPresetId = 'sword' | 'fireball' | 'thunder' | 'door' | 'fanfare' 
 
 const CUSTOM_INITIATIVE_SFX_KEY = 'sidereroll-initiative-sfx-url';
 
+/** Allows relative paths (`./`, `/`) or safe audio URL schemes (`https:`, `http:`, `blob:`, `data:audio/`). */
+export function isSafeAudioUrl(raw: string): boolean {
+  const clean = raw.trim();
+  if (!clean) return true;
+  if (clean.startsWith('./') || clean.startsWith('/')) return !clean.startsWith('//');
+  const lower = clean.toLowerCase();
+  if (lower.startsWith('data:audio/')) return true;
+  try {
+    const parsed = new URL(clean);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'blob:';
+  } catch {
+    return false;
+  }
+}
+
 export function getCustomInitiativeSoundUrl(): string {
   try {
-    return localStorage.getItem(CUSTOM_INITIATIVE_SFX_KEY) ?? '';
+    const stored = localStorage.getItem(CUSTOM_INITIATIVE_SFX_KEY) ?? '';
+    return isSafeAudioUrl(stored) ? stored : '';
   } catch {
     return '';
   }
 }
 
-export function setCustomInitiativeSoundUrl(url: string): void {
+export function setCustomInitiativeSoundUrl(url: string): boolean {
   try {
     const clean = url.trim();
+    if (!isSafeAudioUrl(clean)) return false;
     if (clean) {
       localStorage.setItem(CUSTOM_INITIATIVE_SFX_KEY, clean);
     } else {
       localStorage.removeItem(CUSTOM_INITIATIVE_SFX_KEY);
     }
+    return true;
   } catch {
-    // ignore storage errors
+    return false;
   }
 }
 
@@ -296,7 +314,7 @@ class TabletopSoundboard {
   playInitiativeAlertSound(overrideUrl?: string): void {
     if (this.volume <= 0) return;
     const url = (overrideUrl ?? getCustomInitiativeSoundUrl()).trim();
-    if (url && typeof Audio !== 'undefined') {
+    if (url && isSafeAudioUrl(url) && typeof Audio !== 'undefined') {
       try {
         if (this.customAudio) {
           this.customAudio.pause();

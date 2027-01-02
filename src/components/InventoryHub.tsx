@@ -14,6 +14,7 @@ import { copyToClipboard, type ContextMenuItem } from './ContextMenu';
 import { useSheetRefresh } from './SheetRefreshContext';
 import { handleInspectRowClick, inspectRowClass } from './sheet/inspect-row';
 import { InventoryGrid } from './inventory/InventoryGrid';
+import { QuantityStepper } from './QuantityStepper';
 
 export type InventoryViewMode = 'grid' | 'list';
 export type InventorySortKey = 'default' | 'name' | 'equipped' | 'weight' | 'qty' | 'category';
@@ -758,27 +759,17 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
           {onUpdateCurrency && (
             <div className="forge-row wrap gap-1">
               {COINS.map((coin) => (
-                <div
+                <QuantityStepper
                   key={coin}
-                  className="subpanel forge-row inv-coin-pill"
-                >
-                  <span className="forge-muted">{coin.toUpperCase()}</span>
-                  <button
-                    type="button"
-                    className="btn inv-coin-btn"
-                    onClick={() => onUpdateCurrency(coin, Math.max(0, coins[coin] - 1))}
-                  >
-                    -
-                  </button>
-                  <strong className="tabular">{coins[coin]}</strong>
-                  <button
-                    type="button"
-                    className="btn inv-coin-btn"
-                    onClick={() => onUpdateCurrency(coin, coins[coin] + 1)}
-                  >
-                    +
-                  </button>
-                </div>
+                  label={coin.toUpperCase()}
+                  prefix={<span className="forge-muted">{coin.toUpperCase()}</span>}
+                  displayValue={coins[coin]}
+                  strongValue
+                  containerClassName="subpanel forge-row inv-coin-pill"
+                  buttonClassName="btn inv-coin-btn"
+                  onDecrement={() => onUpdateCurrency(coin, Math.max(0, coins[coin] - 1))}
+                  onIncrement={() => onUpdateCurrency(coin, coins[coin] + 1)}
+                />
               ))}
             </div>
           )}
@@ -994,6 +985,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
               <input
                 type="text"
                 className="forge-input flex-1"
+                aria-label="Shared item name"
                 placeholder="Add shared item (e.g. Potion of Healing, Rope)..."
                 value={stashName}
                 onChange={(e) => setStashName(e.target.value)}
@@ -1002,6 +994,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                 type="number"
                 min={1}
                 className="forge-input tabular inv-stash-qty"
+                aria-label="Shared item quantity"
                 value={stashQty}
                 onChange={(e) => setStashQty(Math.max(1, Number.parseInt(e.target.value, 10) || 1))}
               />

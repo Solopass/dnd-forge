@@ -1,4 +1,5 @@
 import { PASSIVES_STRIP_LABELS, PASSIVES_STRIP_MODES, setPassivesBar } from '../../engine/column-layout';
+import { BASE_LABELS, BUILTIN_PRESETS } from '../../engine/layout-preset';
 import { readFavoriteRolls } from '../../engine/favorite-rolls';
 import { tabletopSoundboard, type AmbientPresetId, type SfxPresetId } from '../../engine/soundboard';
 import type { DmHubTab } from '../DmHubModal';
@@ -43,6 +44,7 @@ export function buildQuickActions(
       label: ui.isPlayerRole ? 'Switch to DM Studio' : 'Switch to Player View',
       group: 'Workspace',
       keywords: 'role dm player mode switch',
+      shortcut: 'Alt+M',
       onRun: () => ui.setTableRolePersisted(ui.isPlayerRole ? 'dm' : 'player'),
     },
     {
@@ -50,6 +52,7 @@ export function buildQuickActions(
       label: 'Open Tactical Battlemap',
       group: 'Workspace',
       keywords: 'map vtt grid tokens battlemap',
+      shortcut: 'Alt+B',
       onRun: () => {
         if (!ui.isPlayerRole) ui.setDmSection('battlemap');
         else if (ui.uiMode === 'unified') ui.setUnifiedView('vtt');
@@ -68,6 +71,7 @@ export function buildQuickActions(
       label: 'Open Theme Studio',
       group: 'Workspace',
       keywords: 'colors dark light theme appearance',
+      shortcut: 'Alt+T',
       onRun: () => ui.setThemeStudioOpen(true),
     },
     {
@@ -75,13 +79,23 @@ export function buildQuickActions(
       label: 'Manage Layout Presets',
       group: 'Workspace',
       keywords: 'layout presets save share import',
+      shortcut: 'Alt+P',
       onRun: () => ui.setLayoutPresetsOpen(true),
+    },
+    {
+      id: 'toggle-zen-mode',
+      label: ui.zenMode ? 'Exit Focus / Zen Mode' : 'Enter Focus / Zen Mode',
+      group: 'Workspace',
+      keywords: 'zen focus fullscreen hide topbar maximize',
+      shortcut: 'Alt+Z',
+      onRun: () => ui.toggleZenMode?.(),
     },
     {
       id: 'open-shortcuts',
       label: 'Keyboard Shortcuts & Tips',
       group: 'Workspace',
       keywords: 'help keys hotkeys shortcuts',
+      shortcut: '?',
       onRun: () => ui.setShortcutsOpen(true),
     },
   );
@@ -125,6 +139,49 @@ export function buildQuickActions(
         group: 'Layout',
         keywords: `ticker bar compact off passives ${mode}`,
         onRun: () => ui.columns.updateSaved((c) => setPassivesBar(c, mode)),
+      });
+    }
+
+    if (ui.applyLayoutPreset) {
+      const savedPresets = ui.layoutPresets?.presets ?? [];
+      const seenIds = new Set<string>();
+      const allPresets = [...savedPresets, ...BUILTIN_PRESETS].filter((p) => {
+        if (seenIds.has(p.id)) return false;
+        seenIds.add(p.id);
+        return true;
+      });
+      for (const preset of allPresets) {
+        const slot = ui.presetHotkeys?.getSlotFor(preset.id) ?? null;
+        actions.push({
+          id: `preset-${preset.id}`,
+          label: `Preset: ${preset.name} (${BASE_LABELS[preset.base]})`,
+          group: 'Layout',
+          keywords: `preset layout ${preset.name} ${preset.base} ${preset.tier ?? ''} ${slot ? `alt+${slot}` : ''}`,
+          ...(slot ? { shortcut: `Alt+${slot}` } : {}),
+          onRun: () => ui.applyLayoutPreset(preset, slot ? { viaHotkey: `Alt+${slot}` } : undefined),
+        });
+      }
+    }
+
+    if (ui.cyclePinnedPreset) {
+      actions.push({
+        id: 'preset-cycle-next',
+        label: 'Cycle Next Pinned Layout Preset',
+        group: 'Layout',
+        keywords: 'preset layout cycle next switch hotkey',
+        shortcut: 'Alt+]',
+        onRun: () => ui.cyclePinnedPreset(1),
+      });
+    }
+
+    if (ui.togglePreviousPreset) {
+      actions.push({
+        id: 'preset-toggle-previous',
+        label: 'Toggle Previous Layout Preset',
+        group: 'Layout',
+        keywords: 'preset layout previous back toggle swap hotkey',
+        shortcut: 'Alt+`',
+        onRun: () => ui.togglePreviousPreset(),
       });
     }
   }

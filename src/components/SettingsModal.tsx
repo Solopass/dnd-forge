@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { isSoundEnabled, playTableSound, setSoundEnabled } from '../engine/sound';
 import {
   getCustomInitiativeSoundUrl,
+  isSafeAudioUrl,
   setCustomInitiativeSoundUrl,
   tabletopSoundboard,
 } from '../engine/soundboard';
@@ -161,6 +162,7 @@ export function SettingsModal({
   const [patSavedNotice, setPatSavedNotice] = useState(false);
   const [initiativeSfxUrl, setInitiativeSfxUrl] = useState<string>(getCustomInitiativeSoundUrl);
   const [sfxSavedNotice, setSfxSavedNotice] = useState(false);
+  const [sfxUrlError, setSfxUrlError] = useState<string | null>(null);
   const [encryptOpen, setEncryptOpen] = useState(false);
   const [encryptPassphrase, setEncryptPassphrase] = useState('');
   const [encryptError, setEncryptError] = useState<string | null>(null);
@@ -169,6 +171,7 @@ export function SettingsModal({
     if (!isOpen) {
       setPatSavedNotice(false);
       setSfxSavedNotice(false);
+      setSfxUrlError(null);
       setEncryptOpen(false);
       setEncryptPassphrase('');
       setEncryptError(null);
@@ -659,14 +662,20 @@ export function SettingsModal({
               onChange={(e) => {
                 setInitiativeSfxUrl(e.target.value);
                 setSfxSavedNotice(false);
+                setSfxUrlError(null);
               }}
             />
             <button
               type="button"
               className="btn btn-primary"
               onClick={() => {
-                setCustomInitiativeSoundUrl(initiativeSfxUrl.trim());
-                setSfxSavedNotice(true);
+                const ok = setCustomInitiativeSoundUrl(initiativeSfxUrl.trim());
+                setSfxSavedNotice(ok);
+                if (!ok) {
+                  setSfxUrlError('Use an https://, http://, ./ relative, blob:, or data:audio/ URL.');
+                } else {
+                  setSfxUrlError(null);
+                }
               }}
             >
               {sfxSavedNotice ? 'Saved ✓' : 'Save URL'}
@@ -674,11 +683,19 @@ export function SettingsModal({
             <button
               type="button"
               className="btn"
-              onClick={() => tabletopSoundboard.playInitiativeAlertSound(initiativeSfxUrl || undefined)}
+              onClick={() => {
+                if (initiativeSfxUrl.trim() && !isSafeAudioUrl(initiativeSfxUrl)) {
+                  setSfxUrlError('Use an https://, http://, ./ relative, blob:, or data:audio/ URL.');
+                  return;
+                }
+                setSfxUrlError(null);
+                tabletopSoundboard.playInitiativeAlertSound(initiativeSfxUrl || undefined);
+              }}
             >
               Test Sound
             </button>
           </div>
+          {sfxUrlError && <div role="alert" className="forge-muted text-sm">{sfxUrlError}</div>}
         </div>
 
         <div className={sectionClass('sync')} data-settings-section="sync">

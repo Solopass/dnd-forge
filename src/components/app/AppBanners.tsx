@@ -308,37 +308,39 @@ export function AppBanners({ store, ui }: AppSectionProps) {
         </div>
       )}
 
-      {store.pendingMasteryPrompt && (
-        <div
-          className="subpanel forge-row-between app-banner-strip--alert"
-          role="region"
-          aria-label="Weapon Mastery prompt"
-          data-testid="weapon-mastery-prompt-banner"
-        >
-          <div className="forge-row gap-3 wrap">
-            <span className="badge">
-              MASTERY: {store.pendingMasteryPrompt.mastery.toUpperCase()}
-            </span>
-            <span>{store.pendingMasteryPrompt.prompt}</span>
+      <div aria-live="polite" aria-atomic="true">
+        {store.pendingMasteryPrompt && (
+          <div
+            className="subpanel forge-row-between app-banner-strip--alert"
+            role="region"
+            aria-label="Weapon Mastery prompt"
+            data-testid="weapon-mastery-prompt-banner"
+          >
+            <div className="forge-row gap-3 wrap">
+              <span className="badge">
+                MASTERY: {store.pendingMasteryPrompt.mastery.toUpperCase()}
+              </span>
+              <span>{store.pendingMasteryPrompt.prompt}</span>
+            </div>
+            <div className="forge-row gap-2">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={store.applyPendingMastery}
+              >
+                Apply Mastery
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={store.dismissMasteryPrompt}
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
-          <div className="forge-row gap-2">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={store.applyPendingMastery}
-            >
-              Apply Mastery
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={store.dismissMasteryPrompt}
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {store.pendingRollRequest && (
         <div

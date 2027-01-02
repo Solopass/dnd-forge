@@ -15,6 +15,12 @@ const MAX_ITERATIONS = 2_000_000;
 const MIN_PASSPHRASE_LENGTH = 8;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
+const GCM_TAG_BYTES = 16;
+const CANONICAL_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+function isCanonicalBase64(b64: string): boolean {
+  return b64.length > 0 && CANONICAL_BASE64.test(b64);
+}
 
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -25,6 +31,9 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
+  if (!isCanonicalBase64(b64)) {
+    throw new Error('Invalid base64 encoding.');
+  }
   const binary = atob(b64);
   const buffer = new ArrayBuffer(binary.length);
   const bytes = new Uint8Array(buffer);
@@ -65,11 +74,11 @@ export function isEncryptedArchive(raw: unknown): raw is EncryptedArchiveEnvelop
     obj.iterations >= MIN_ITERATIONS &&
     obj.iterations <= MAX_ITERATIONS &&
     typeof obj.salt === 'string' &&
-    obj.salt.length > 0 &&
+    isCanonicalBase64(obj.salt) &&
     typeof obj.iv === 'string' &&
-    obj.iv.length > 0 &&
+    isCanonicalBase64(obj.iv) &&
     typeof obj.ciphertext === 'string' &&
-    obj.ciphertext.length > 0
+    isCanonicalBase64(obj.ciphertext)
   );
 }
 
@@ -82,15 +91,15 @@ export async function encryptArchive<T>(
   passphrase: string,
   opts?: { iterations?: number }
 ): Promise<EncryptedArchiveEnvelope> {
-  const trimmed = passphrase.trim();
-  if (trimmed.length < MIN_PASSPHRASE_LENGTH) {
+  if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
     throw new Error(`Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`);
   }
   const requested = opts?.iterations ?? DEFAULT_ITERATIONS;
-  const iterations = Math.min(MAX_ITERATIONS, Math.max(MIN_ITERATIONS, Math.round(requested)));
+  const safeRequested = Number.isFinite(requested) ? requested : DEFAULT_ITERATIONS;
+  const iterations = Math.min(MAX_ITERATIONS, Math.max(MIN_ITERATIONS, Math.round(safeRequested)));
   const salt = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(SALT_BYTES)));
   const iv = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(IV_BYTES)));
-  const key = await deriveKey(trimmed, salt, iterations, ['encrypt']);
+  const key = await deriveKey(passphrase, salt, iterations, ['encrypt']);
   const encoded = new TextEncoder().encode(JSON.stringify(payload));
   const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
 
@@ -114,8 +123,7 @@ export async function decryptArchive<T>(raw: unknown, passphrase: string): Promi
   if (!isEncryptedArchive(raw)) {
     throw new Error('Invalid or unsupported encrypted archive format.');
   }
-  const trimmed = passphrase.trim();
-  if (trimmed.length === 0) {
+  if (passphrase.length === 0) {
     throw new Error('Passphrase is required to decrypt this archive.');
   }
 
@@ -133,10 +141,13 @@ export async function decryptArchive<T>(raw: unknown, passphrase: string): Promi
   if (salt.byteLength !== SALT_BYTES || iv.byteLength !== IV_BYTES) {
     throw new Error('Invalid encrypted archive parameters (unexpected salt or IV length).');
   }
+  if (ciphertext.byteLength < GCM_TAG_BYTES) {
+    throw new Error('Could not decrypt archive. The file appears corrupted.');
+  }
 
   let plaintext: ArrayBuffer;
   try {
-    const key = await deriveKey(trimmed, salt, raw.iterations, ['decrypt']);
+    const key = await deriveKey(passphrase, salt, raw.iterations, ['decrypt']);
     plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
   } catch {
     throw new Error('Could not decrypt archive. Check your passphrase or file integrity.');

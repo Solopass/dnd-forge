@@ -59,6 +59,7 @@ export function ThemeQuickTweakTab({
           <button
             type="button"
             className={`pill ${draft.colorScheme === 'dark' ? 'active' : ''}`}
+            aria-pressed={draft.colorScheme === 'dark'}
             onClick={() => onUpdateDraft((prev) => ({ ...prev, colorScheme: 'dark' }))}
           >
             Dark Base
@@ -66,6 +67,7 @@ export function ThemeQuickTweakTab({
           <button
             type="button"
             className={`pill ${draft.colorScheme === 'light' ? 'active' : ''}`}
+            aria-pressed={draft.colorScheme === 'light'}
             onClick={() => onUpdateDraft((prev) => ({ ...prev, colorScheme: 'light' }))}
           >
             Light Base
@@ -215,6 +217,7 @@ export function ThemeQuickTweakTab({
                   key={d}
                   type="button"
                   className={`pill ${draft.surface.density === d ? 'active' : ''}`}
+                  aria-pressed={draft.surface.density === d}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,
@@ -235,6 +238,7 @@ export function ThemeQuickTweakTab({
                   key={r}
                   type="button"
                   className={`pill ${draft.surface.radiusScale === r ? 'active' : ''}`}
+                  aria-pressed={draft.surface.radiusScale === r}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,
@@ -255,6 +259,7 @@ export function ThemeQuickTweakTab({
                   key={el}
                   type="button"
                   className={`pill ${draft.surface.elevation === el ? 'active' : ''}`}
+                  aria-pressed={draft.surface.elevation === el}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,
@@ -275,6 +280,7 @@ export function ThemeQuickTweakTab({
                   key={tx}
                   type="button"
                   className={`pill ${draft.surface.texture === tx ? 'active' : ''}`}
+                  aria-pressed={draft.surface.texture === tx}
                   onClick={() =>
                     onUpdateDraft((prev) => ({
                       ...prev,

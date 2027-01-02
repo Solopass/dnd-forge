@@ -27,7 +27,28 @@ describe('encrypted-archive', () => {
     expect(isEncryptedArchive({ format: 'dnd-forge-encrypted-archive', version: 2 })).toBe(false);
     expect(isEncryptedArchive({ ...env, iterations: 99_999_999 })).toBe(false);
 
-    await expect(decryptArchive({ ...env, salt: '!!!not-base64!!!' }, 'correct-horse')).rejects.toThrow('corrupted');
+    expect(isEncryptedArchive({ ...env, salt: '!!!not-base64!!!' })).toBe(false);
+    await expect(decryptArchive({ ...env, salt: '!!!not-base64!!!' }, 'correct-horse')).rejects.toThrow('Invalid or unsupported');
     await expect(decryptArchive({ ...env, iv: btoa('short') }, 'correct-horse')).rejects.toThrow('unexpected salt or IV length');
+    await expect(decryptArchive({ ...env, ciphertext: btoa('short') }, 'correct-horse')).rejects.toThrow('corrupted');
+
+    const tampered = env.ciphertext.slice(0, -2) + (env.ciphertext.endsWith('AA') ? 'BB' : 'AA');
+    await expect(decryptArchive({ ...env, ciphertext: tampered }, 'correct-horse')).rejects.toThrow('Could not decrypt');
+  });
+
+  it('preserves leading and trailing whitespace in passphrases', async () => {
+    const env = await encryptArchive({ secret: 1 }, '  spaced-pass  ', { iterations: 10_000 });
+    await expect(decryptArchive(env, 'spaced-pass')).rejects.toThrow('Could not decrypt');
+    expect(await decryptArchive(env, '  spaced-pass  ')).toEqual({ secret: 1 });
+  });
+
+  it('rejects non-integer or non-finite iterations safely', async () => {
+    const env = await encryptArchive({ ok: true }, 'correct-horse', { iterations: 10_000 });
+    expect(isEncryptedArchive({ ...env, iterations: 10_000.5 })).toBe(false);
+    expect(isEncryptedArchive({ ...env, iterations: Number.NaN })).toBe(false);
+    expect(isEncryptedArchive({ ...env, iterations: Number.POSITIVE_INFINITY })).toBe(false);
+
+    const defaulted = await encryptArchive({ ok: true }, 'correct-horse', { iterations: Number.NaN });
+    expect(defaulted.iterations).toBe(600_000);
   });
 });

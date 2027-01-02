@@ -140,6 +140,11 @@ h1.topbar-brand-badge {
   background: color-mix(in oklab, var(--accent-brand) 55%, transparent);
 }
 
+.widget-resize-handle:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+
 @container widget (inline-size < 460px) {
   .forge-grid-2 {
     grid-template-columns: 1fr;
@@ -209,6 +214,11 @@ h1.topbar-brand-badge {
 .widget-resize-handle-y:hover,
 .widget-resize-handle-y:focus-visible {
   background: color-mix(in oklab, var(--accent-brand) 55%, transparent);
+}
+
+.widget-resize-handle-y:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
 }
 
 .widget-resize-handle-corner {
@@ -421,15 +431,11 @@ h1.topbar-brand-badge {
   outline: none;
 }
 
+/* SkillWheel caption & hover pop-out */
 .skill-wheel-caption {
   font-size: var(--fs-sm);
   text-align: center;
-  min-height: 18px;
   color: var(--text-primary);
-}
-
-/* SkillWheel hover pop-out & scroll-lock fix */
-.skill-wheel-caption {
   width: 100%;
   height: 20px;
   line-height: 20px;
@@ -775,3 +781,42 @@ h1.topbar-brand-badge {
 .wireframe-span-9 { grid-column: span 9; }
 .wireframe-span-10 { grid-column: span 10; }
 .wireframe-span-12 { grid-column: span 12; }
+
+/* Phase 3: Modular Canvas Edit QoL, Collapse & Focus */
+.modular-edit-qol-bar {
+  margin-bottom: 8px;
+  padding: 6px 10px;
+}
+
+.widget-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+}
+
+.widget-frame.is-collapsed .widget-body {
+  display: none;
+}
+
+.widget-frame.is-focused {
+  min-height: min(72vh, 720px);
+}
+
+/* Phase 4: Focus / Zen Mode (hover-reveal top bar) */
+.app-shell.is-zen-mode .topbar {
+  max-height: 10px;
+  min-height: 10px;
+  overflow: hidden;
+  opacity: 0.18;
+  padding-block: 0;
+  transition: max-height 160ms ease, opacity 160ms ease, padding 160ms ease;
+}
+
+.app-shell.is-zen-mode .topbar:hover,
+.app-shell.is-zen-mode .topbar:focus-within {
+  max-height: 96px;
+  min-height: 44px;
+  opacity: 1;
+  padding-block: 6px;
+}

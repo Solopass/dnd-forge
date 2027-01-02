@@ -12,6 +12,7 @@ import {
   setWidgetAccent,
   setWidgetSize,
   spanForDrag,
+  tidyModularLayout,
   toggleWidgetVisibility,
 } from '../engine/layout-engine';
 import {
@@ -37,6 +38,10 @@ interface ModularCanvasProps {
   layout: WorkspaceLayoutConfig;
   onChangeLayout: (next: WorkspaceLayoutConfig) => void;
   isEditing: boolean;
+  canUndoEdit?: boolean;
+  canRedoEdit?: boolean;
+  onUndoEdit?: () => void;
+  onRedoEdit?: () => void;
   sheet: ResolvedCharacterSheet;
   rawChar: RawCharacterState;
   /** Shared sheet blocks (vitals, abilities, skills, conditions, actions, spells, features), built once in app/panels.tsx. */
@@ -74,6 +79,10 @@ export function ModularCanvas({
   layout,
   onChangeLayout,
   isEditing,
+  canUndoEdit = false,
+  canRedoEdit = false,
+  onUndoEdit,
+  onRedoEdit,
   sheet,
   rawChar,
   sheetBlocks,
@@ -108,6 +117,8 @@ export function ModularCanvas({
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [resizingInfo, setResizingInfo] = useState<{ id: WidgetId; text: string } | null>(null);
+  const [collapsedIds, setCollapsedIds] = useState<Set<WidgetId>>(() => new Set());
+  const [focusedWidgetId, setFocusedWidgetId] = useState<WidgetId | null>(null);
   /** Grid rows each block spans (measured height), so short blocks leave no gap under them. */
   const [rowSpans, setRowSpans] = useState<Record<string, number>>({});
   const [lootTargetId, setLootTargetId] = useState('');
@@ -150,6 +161,27 @@ export function ModularCanvas({
     resizeCleanupRef.current?.();
     resizeCleanupRef.current = null;
   }, []);
+
+  useEffect(() => {
+    if (!focusedWidgetId) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setFocusedWidgetId(null);
+      }
+    };
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [focusedWidgetId]);
+
+  const toggleCollapsed = (id: WidgetId) => {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const zoomOf = (el: HTMLElement | null) => Number.parseFloat(el ? getComputedStyle(el).zoom : '1') || 1;
   const unzoomedHeight = (el: HTMLElement | null) =>
@@ -521,14 +553,54 @@ export function ModularCanvas({
             </button>
           </div>
         )}
+      {isEditing && (
+        <div className="modular-edit-qol-bar subpanel forge-row-between wrap gap-2" role="toolbar" aria-label="Edit blocks tools">
+          <span className="forge-muted text-sm">Drag blocks to reorder, drag edges to resize, or press Alt+E when done.</span>
+          <div className="forge-row gap-2">
+            <button
+              type="button"
+              className="btn customize-btn"
+              onClick={() => onChangeLayout(tidyModularLayout(layout))}
+              title="Compact visible blocks into balanced 12-column rows"
+            >
+              Tidy Grid
+            </button>
+            {onUndoEdit && (
+              <button
+                type="button"
+                className="btn customize-btn"
+                disabled={!canUndoEdit}
+                onClick={onUndoEdit}
+                aria-label="Undo layout edit"
+              >
+                Undo
+              </button>
+            )}
+            {onRedoEdit && (
+              <button
+                type="button"
+                className="btn customize-btn"
+                disabled={!canRedoEdit}
+                onClick={onRedoEdit}
+                aria-label="Redo layout edit"
+              >
+                Redo
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div
         ref={canvasRef}
-        className={`modular-canvas ${isEditing ? 'editing' : ''}`}
+        className={`modular-canvas ${isEditing ? 'editing' : ''} ${focusedWidgetId ? 'has-focused' : ''}`}
         style={{ columnGap: gapPx }}
       >
         {layout.widgets.map((w, idx) => {
           if (!w.visible) return null;
           if (isPlayerRole && (w.id === 'dm_notes' || w.id === 'dm_loot')) return null;
+          if (focusedWidgetId && focusedWidgetId !== w.id) return null;
+          const isCollapsed = collapsedIds.has(w.id) && focusedWidgetId !== w.id;
+          const isFocused = focusedWidgetId === w.id;
           return (
             <section
               key={w.id}
@@ -536,12 +608,14 @@ export function ModularCanvas({
               data-accent={w.accent ?? 'default'}
               data-block-size={w.size}
               className={`widget-frame height-${w.heightPreset} ${isEditing ? 'editing' : ''} ${
+                isCollapsed ? 'is-collapsed' : ''
+              } ${isFocused ? 'is-focused' : ''} ${
                 dragOverIndex === idx ? 'drag-over' : ''
               }`}
               style={{
-                gridColumn: `span ${w.colSpan}`,
-                gridRow: `span ${rowSpans[w.id] ?? 1}`,
-                ...(w.heightPx ? { height: w.heightPx } : {}),
+                gridColumn: isFocused ? '1 / -1' : `span ${w.colSpan}`,
+                gridRow: isFocused ? 'auto' : `span ${isCollapsed ? 1 : rowSpans[w.id] ?? 1}`,
+                ...(!isCollapsed && !isFocused && w.heightPx ? { height: w.heightPx } : {}),
               }}
               draggable={isEditing}
               onDragStart={(e) => {
@@ -607,6 +681,29 @@ export function ModularCanvas({
                   {isEditing && <span aria-hidden="true">⠿</span>}
                   <span>{w.label.toUpperCase()}</span>
                 </div>
+                {!isEditing && (
+                  <div className="widget-header-actions">
+                    <button
+                      type="button"
+                      className="btn customize-btn"
+                      aria-label={isCollapsed ? `Expand ${w.label}` : `Collapse ${w.label}`}
+                      aria-expanded={!isCollapsed}
+                      title={isCollapsed ? 'Expand block' : 'Collapse block'}
+                      onClick={() => toggleCollapsed(w.id)}
+                    >
+                      {isCollapsed ? '▸' : '▾'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn customize-btn"
+                      aria-label={isFocused ? `Exit focus view for ${w.label}` : `Focus ${w.label}`}
+                      title={isFocused ? 'Restore grid (Esc)' : 'Maximize block'}
+                      onClick={() => setFocusedWidgetId(isFocused ? null : w.id)}
+                    >
+                      {isFocused ? '⤡' : '⤢'}
+                    </button>
+                  </div>
+                )}
                 {isEditing && (
                   <div className="widget-toolbar__tools">
                     <button type="button" className="btn customize-btn" title="Move earlier" aria-label={`Move ${w.label} earlier`} onClick={() => onChangeLayout(moveWidgetById(layout, w.id, -1))}>←</button>
@@ -724,6 +821,7 @@ export function ModularCanvas({
                     aria-valuemin={ALL_COL_SPANS[0]}
                     aria-valuemax={ALL_COL_SPANS[ALL_COL_SPANS.length - 1]}
                     aria-valuenow={w.colSpan}
+                    aria-valuetext={`${w.colSpan} of 12 columns, ${Math.round(w.heightPx ?? 240)}px height`}
                     tabIndex={0}
                     className="widget-resize-handle-corner"
                     title="Drag corner to resize width & height"

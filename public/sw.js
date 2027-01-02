@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dnd-forge-v2.89';
+const CACHE_NAME = 'dnd-forge-v2.90';
 const NAV_TIMEOUT_MS = 5000;
 const SHELL_ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 

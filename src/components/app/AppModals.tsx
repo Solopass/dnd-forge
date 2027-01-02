@@ -147,6 +147,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
     setModularEnabled,
     handleExportActiveCharacter,
     handleExport,
+    handleExportEncrypted,
   } = ui;
 
   // The theme change runs inside a view transition, so `activeTheme` lags a quick second click on
@@ -763,6 +764,7 @@ export function AppModals({ store, ui, panels }: AppLayoutProps) {
           }}
           onOpenThemeStudio={() => setThemeStudioOpen(true)}
           onExportBackup={handleExport}
+          onExportEncryptedBackup={handleExportEncrypted}
           onImportBackup={async (file) => {
             await store.importJsonFilePayload(await file.text());
           }}

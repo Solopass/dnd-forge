@@ -85,9 +85,9 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
   onReportFix,
   onBackToCombat,
 }) => {
-  const [upcastLevel, setUpcastLevel] = useState<number | null>(null);
+  const [upcastLevels, setUpcastLevels] = useState<Record<string, number>>({});
   useEffect(() => {
-    setUpcastLevel(null);
+    setUpcastLevels({});
   }, [item?.id]);
   const [damageTypes, setDamageTypes] = useState<Record<string, string>>({});
   const refreshApi = useSheetRefresh();
@@ -350,7 +350,8 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
             defaultValue={item.customName ?? ''}
             key={`${item.id}-${item.customName ?? ''}`}
             onBlur={(e) => {
-              if (e.target.value.trim() !== (item.customName ?? '')) onUpdateMagic(item.id, { customName: e.target.value });
+              const trimmed = e.target.value.trim();
+              if (trimmed !== (item.customName ?? '')) onUpdateMagic(item.id, { customName: trimmed });
             }}
           />
           {item.category === 'armor' && (!item.acFormula || /\([^)]*\bor\b[^)]*\)|\((?:any\s+)?(?:light|medium|heavy)\b/i.test(item.entries?.[0] ?? '')) && (
@@ -532,7 +533,7 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                     })
                     .filter((x) => x.lvl >= baseSlotLvl && x.pool.max > 0)
                 : [];
-            const chosenSlot = upcastLevel ?? baseSlotLvl;
+            const chosenSlot = upcastLevels[act.id] ?? baseSlotLvl;
             const extraLevels = baseSlotLvl > 0 ? Math.max(0, chosenSlot - baseSlotLvl) : 0;
             const damageOptions = act.damageTypeOptions && act.damageTypeOptions.length > 1 ? act.damageTypeOptions : [];
             const storedDamageType = damageTypes[act.id];
@@ -570,7 +571,10 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
                       aria-label="Upcast slot level"
                       className="forge-input tabular inspector-upcast-select"
                       value={chosenSlot}
-                      onChange={(e) => setUpcastLevel(Number.parseInt(e.target.value, 10))}
+                      onChange={(e) => {
+                        const lvl = Number.parseInt(e.target.value, 10);
+                        setUpcastLevels((prev) => ({ ...prev, [act.id]: lvl }));
+                      }}
                     >
                       {higherSlots.map((s) => (
                         <option key={s.lvl} value={s.lvl}>
@@ -613,13 +617,15 @@ export const ItemInspectorPanel: React.FC<ItemInspectorPanelProps> = ({
         <span className="forge-muted text-xs">
           ID: {item.id}
         </span>
-        <button
-          type="button"
-          className="btn inspector-remove-btn"
-          onClick={() => onRemoveItem(item.id)}
-        >
-          Remove from Sheet
-        </button>
+        {!isPartyStashItem && (
+          <button
+            type="button"
+            className="btn inspector-remove-btn"
+            onClick={() => onRemoveItem(item.id)}
+          >
+            Remove from Sheet
+          </button>
+        )}
       </div>
     </div>
   );

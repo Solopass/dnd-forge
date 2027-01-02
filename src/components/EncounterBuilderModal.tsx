@@ -591,6 +591,13 @@ export function EncounterBuilderModal({
                       </td>
                     </tr>
                   ))}
+                  {filteredMonsters.length > 80 && (
+                    <tr>
+                      <td colSpan={5} className="forge-muted text-sm">
+                        Showing first 80 of {filteredMonsters.length} monsters — narrow your search to see more.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -726,7 +733,10 @@ export function EncounterBuilderModal({
                   type="number"
                   className="input input-compact enc-w-64"
                   value={mAc}
-                  onChange={(e) => setMAc(Number.parseInt(e.target.value, 10) || 10)}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    setMAc(Number.isFinite(parsed) ? parsed : 0);
+                  }}
                 />
               </label>
               <label className="forge-row">
@@ -735,7 +745,10 @@ export function EncounterBuilderModal({
                   type="number"
                   className="input input-compact enc-w-74"
                   value={mHp}
-                  onChange={(e) => setMHp(Number.parseInt(e.target.value, 10) || 10)}
+                  onChange={(e) => {
+                    const parsed = Number.parseInt(e.target.value, 10);
+                    setMHp(Number.isFinite(parsed) ? parsed : 0);
+                  }}
                 />
               </label>
               <label className="forge-row">

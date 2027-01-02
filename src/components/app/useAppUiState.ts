@@ -18,6 +18,7 @@ import {
 } from '../../engine/themes';
 import { applyUiMode, readStoredUiMode, UiMode } from '../../engine/ui-mode';
 import { exportFullBundle } from '../../storage/db';
+import { encryptArchive } from '../../engine/encrypted-archive';
 import type { ThemeDefinition } from '../../types/theme';
 import type { WorkspaceLayoutConfig } from '../../types/layout';
 import type { ItemCategory } from '../../types/compendium';
@@ -355,6 +356,7 @@ export function useAppUiState(store: SheetStore) {
         e.preventDefault();
         setShortcutsOpen((open) => !open);
       } else if (
+        !e.repeat &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -393,6 +395,19 @@ export function useAppUiState(store: SheetStore) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     store.appendLog('Exported full local IndexedDB bundle (.json).', 'info');
+  };
+
+  const handleExportEncrypted = async (passphrase: string) => {
+    const bundle = await exportFullBundle();
+    const envelope = await encryptArchive(bundle, passphrase);
+    const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dnd-forge-backup-${Date.now()}.encrypted.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    store.appendLog('Exported encrypted local backup (.encrypted.json).', 'info');
   };
 
   const shellClass =
@@ -541,6 +556,7 @@ export function useAppUiState(store: SheetStore) {
     setModularEnabled,
     handleExportActiveCharacter,
     handleExport,
+    handleExportEncrypted,
     shellClass,
     columns,
     charLevel,

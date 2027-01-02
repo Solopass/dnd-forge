@@ -299,11 +299,7 @@ export function resolveCharacterActions(input: ResolveCharacterActionsInput): Re
               profFinal,
               atk.attackAbility,
               0,
-              effectiveLevel,
-              {
-                saveDc: raw.overrides.spellSaveDc ?? undefined,
-                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
-              }
+              effectiveLevel
             )
           )
         : null;
@@ -315,11 +311,7 @@ export function resolveCharacterActions(input: ResolveCharacterActionsInput): Re
               profFinal,
               atk.attackAbility,
               0,
-              effectiveLevel,
-              {
-                saveDc: raw.overrides.spellSaveDc ?? undefined,
-                attackBonus: raw.overrides.spellAttackBonus ?? undefined,
-              }
+              effectiveLevel
             )
           )
         : null;
@@ -350,9 +342,7 @@ export function resolveCharacterActions(input: ResolveCharacterActionsInput): Re
         concentration: false,
         ritual: false,
         computedAttackBonus:
-          baseWildAtk !== null
-            ? baseWildAtk + attackAllBonus + exhaustion2024Penalty
-            : null,
+          baseWildAtk !== null ? baseWildAtk + exhaustion2024Penalty : null,
         computedSaveDc:
           baseWildDc !== null ? baseWildDc + exhaustion2024Penalty : null,
         computedDamage: resolvedWildDamage,

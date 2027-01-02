@@ -307,19 +307,19 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
   }, [partyStash, partyQuery, sortBy, partyOrder]);
 
   const handleReorderPersonal = (sourceId: string, targetId: string) => {
-    const baseOrder = sortItems(gearItems, sortBy, personalOrder).map((it) => it.id);
+    if (sortBy !== 'default') return;
+    const baseOrder = sortItems(gearItems, 'default', personalOrder).map((it) => it.id);
     const nextOrder = moveItemId(baseOrder, sourceId, targetId);
     setPersonalOrder(nextOrder);
     writeStoredOrder(pOrderKey, nextOrder);
-    if (sortBy !== 'default') setSortBy('default');
   };
 
   const handleReorderParty = (sourceId: string, targetId: string) => {
-    const baseOrder = sortItems(partyStash, sortBy, partyOrder).map((it) => it.id);
+    if (sortBy !== 'default') return;
+    const baseOrder = sortItems(partyStash, 'default', partyOrder).map((it) => it.id);
     const nextOrder = moveItemId(baseOrder, sourceId, targetId);
     setPartyOrder(nextOrder);
     writeStoredOrder(PARTY_ORDER_KEY, nextOrder);
-    if (sortBy !== 'default') setSortBy('default');
   };
 
   const buildPersonalItemMenu = (item: CompendiumEntity): ContextMenuItem[] => {
@@ -638,10 +638,10 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
     ? 'Click: Inspect · Shift+Click/E: Equip · Drag: Move · Right-click: Actions'
     : 'Shift+Click/E: Equip · Drag: Move · Right-click: Actions';
 
-  const partyHoverHint = onClaimPartyStashItem
-    ? 'Click: Claim 1 · Drag: Reorder · Right-click: Actions'
-    : onInspectItem
-      ? 'Click: Inspect · Drag: Reorder · Right-click: Actions'
+  const partyHoverHint = onInspectItem
+    ? 'Click: Inspect · Drag: Reorder · Right-click: Actions'
+    : onClaimPartyStashItem
+      ? 'Click: Claim 1 · Drag: Reorder · Right-click: Actions'
       : 'Drag: Reorder · Right-click: Actions';
 
   return (
@@ -652,6 +652,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             <button
               type="button"
               className={`pill ${view === 'personal' ? 'active' : ''}`}
+              aria-pressed={view === 'personal'}
               onClick={() => setActiveView('personal')}
             >
               My Inventory ({gearItems.length})
@@ -659,6 +660,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
             <button
               type="button"
               className={`pill ${view === 'party' ? 'active' : ''} ${dropTarget === 'party-tab' ? 'inv-drop-target' : ''}`}
+              aria-pressed={view === 'party'}
               onClick={() => setActiveView('party')}
               onDragOver={
                 onDepositToPartyStash
@@ -791,6 +793,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                   key={c}
                   type="button"
                   className={`pill ${containerFilter === c ? 'active' : ''} ${dropTarget === dropKey ? 'inv-drop-target' : ''}`}
+                  aria-pressed={containerFilter === c}
                   onClick={() => setContainerFilter(c)}
                   onDragOver={
                     canDrop
@@ -847,7 +850,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                   setDraggingItemId(null);
                   setDropTarget(null);
                 }}
-                onReorderItems={handleReorderPersonal}
+                onReorderItems={sortBy === 'default' ? handleReorderPersonal : undefined}
                 testId="inv-grid-personal"
               />
             ) : filteredPersonal.length === 0 ? (
@@ -896,6 +899,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     <button
                       type="button"
                       className="btn inv-qty-btn"
+                      aria-label={`Decrease ${item.name} quantity`}
                       disabled={(item.quantity ?? 1) <= 0}
                       onClick={() => onUpdateQuantity(item.id, -1)}
                     >
@@ -907,6 +911,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     <button
                       type="button"
                       className="btn inv-qty-btn"
+                      aria-label={`Increase ${item.name} quantity`}
                       onClick={() => onUpdateQuantity(item.id, 1)}
                     >
                       +
@@ -927,6 +932,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                     <button
                       type="button"
                       className={`pill ${item.equipped ? 'active' : ''}`}
+                      aria-pressed={Boolean(item.equipped)}
                       onClick={() => onToggleEquipped(item.id)}
                     >
                       {item.equipped ? 'Unequip' : 'Equip'}
@@ -935,6 +941,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                       <button
                         type="button"
                         className={`pill ${item.attuned ? 'active' : ''}`}
+                        aria-pressed={Boolean(item.attuned)}
                         onClick={() => onToggleAttuned(item.id)}
                       >
                         {item.attuned ? 'Att' : 'Attune'}
@@ -944,6 +951,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                       <button
                         type="button"
                         className="btn inv-party-btn"
+                        aria-label={`Send ${item.name} to party stash`}
                         title="Send 1 to Party Shared Inventory"
                         onClick={() => onDepositToPartyStash(item.id)}
                       >
@@ -1017,13 +1025,13 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                 hoverHint={partyHoverHint}
                 buildMenu={buildPartyItemMenu}
                 onSlotClick={
-                  onClaimPartyStashItem
-                    ? (item) => onClaimPartyStashItem(item.id)
-                    : onInspectItem
-                      ? (item) => onInspectItem(item.id)
+                  onInspectItem
+                    ? (item) => onInspectItem(item.id)
+                    : onClaimPartyStashItem
+                      ? (item) => onClaimPartyStashItem(item.id)
                       : undefined
                 }
-                onReorderItems={handleReorderParty}
+                onReorderItems={sortBy === 'default' ? handleReorderParty : undefined}
                 testId="inv-grid-party"
               />
             ) : filteredPartyStash.length === 0 ? (
@@ -1077,6 +1085,7 @@ export const InventoryHub: React.FC<InventoryHubProps> = ({
                       <button
                         type="button"
                         className="btn btn-primary inv-claim-btn"
+                        aria-label={`Claim ${item.name} from party stash`}
                         onClick={() => onClaimPartyStashItem(item.id)}
                       >
                         Claim →

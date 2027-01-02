@@ -412,8 +412,8 @@ describe('RuneScape-style InventoryGrid & HoverCard', () => {
     fireEvent.click(keyLabel);
     expect(onInspect).toHaveBeenCalledWith('st-undef');
 
-    const claimBtns = screen.getAllByRole('button', { name: 'Claim →' });
-    fireEvent.click(claimBtns[0]!);
+    const claimBtn = screen.getByRole('button', { name: 'Claim Mystery Key from party stash' });
+    fireEvent.click(claimBtn);
     expect(onClaim).toHaveBeenCalledWith('st-undef');
     expect(onInspect).toHaveBeenCalledTimes(1);
   });

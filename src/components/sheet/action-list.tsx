@@ -54,7 +54,9 @@ export function useActionListState(
   const [pinnedIds, setPinnedIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('dnd-forge-pinned-actions');
-      return raw ? (JSON.parse(raw) as string[]) : [];
+      if (!raw) return [];
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
     } catch {
       return [];
     }
@@ -214,7 +216,11 @@ export function ActivityRow({ act, sheet, list, onTriggerActivity, onRollInlineE
           })
           .filter((x) => x.lvl >= baseSlotLvl && x.pool.max > 0)
       : [];
-  const chosenSlot = upcastOverrides[act.id] ?? baseSlotLvl;
+  const fallbackSlotLvl =
+    higherSlots.length > 0 && !higherSlots.some((x) => x.lvl === baseSlotLvl)
+      ? higherSlots[0]!.lvl
+      : baseSlotLvl;
+  const chosenSlot = upcastOverrides[act.id] ?? fallbackSlotLvl;
   const extraLevels = baseSlotLvl > 0 ? Math.max(0, chosenSlot - baseSlotLvl) : 0;
   const damageOptions = act.damageTypeOptions && act.damageTypeOptions.length > 1 ? act.damageTypeOptions : [];
   const [chosenDamageType, setChosenDamageType] = useState<string>(damageOptions[0] ?? act.damageType ?? '');

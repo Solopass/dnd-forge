@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { isMagicMissile } from '../../engine/auto-hit';
-import { resolveTargetAuto, resolveTargetAttack, resolveTargetSaveModifier, resolveTargetSaves, targetSaveState } from '../../engine/target-combat';
+import { resolveTargetAuto, resolveTargetAttack, resolveTargetSaves } from '../../engine/target-combat';
 import { isDodgeActive, isFlanking } from '../../engine/combat-maneuvers';
 import {
   evaluateSqueezing,
@@ -11,7 +11,7 @@ import {
 } from '../../engine/environment-rules';
 import { detectSentinelAllyReactions } from '../../engine/opportunity-attack';
 import { canCombatantTakeReaction, matchCombatEventReactions } from '../../engine/reactions';
-import { computePushDestination, findCleaveCandidates } from '../../engine/weapon-mastery';
+import { computePushDestination, findCleaveCandidates, formatMasteryApplyPrompt } from '../../engine/weapon-mastery';
 import { notifyReactionSeatNotice } from './reaction-notify';
 import { CombatEncounterState } from '../../types/combat';
 import {
@@ -28,7 +28,6 @@ import { Activity, MultiattackStep } from '../../types/compendium';
 import { RollMode, WeaponMastery } from '../../types/core';
 import { HAND_CAUSE, attackedConditionSources, critCondition } from '../../engine/conditions';
 import { causesOf, modeWithExtraCauses, rollModeNotes, type ModeCauses } from '../../engine/roll-reasons';
-import { evaluateDiceExpression } from '../../engine/dice';
 import { affectsOf, unaffectedReason } from '../../engine/creature-types';
 import { inflictsOf } from '../../engine/save-conditions';
 import { parseMaxHpReduction } from '../../engine/hp-change';
@@ -265,41 +264,15 @@ export function useCombatTargeting(
           .filter((o) => o.targetId !== rawChar.id)
           .map((o) => [o.targetId, { nextHp: o.nextHp, tempRemaining: o.tempRemaining }])
       );
-      const proneTargets = new Set<string>();
       const attackerProf =
-        attackerNode && attackerNode.id !== rawChar.id
-          ? attackerNode.cr
-            ? proficiencyBonusForCr(attackerNode.cr)
-            : 2
-          : resolvedSheet.proficiencyBonus.final;
+        (attackerNode ? sheetOf(attackerNode)?.proficiencyBonus.final : undefined) ??
+        (attackerNode?.cr
+          ? proficiencyBonusForCr(attackerNode.cr)
+          : attackerNode?.id === rawChar.id
+            ? resolvedSheet.proficiencyBonus.final
+            : 2);
       const toppleDc = 8 + attackerProf + attackerAbilityMod;
-
-      for (const o of outcomes) {
-        if (o.hit && weaponMastery === 'Topple') {
-          const tNode = targets.find((t) => t.id === o.targetId);
-          const conBonus = (tNode && (sheetOf(tNode)?.abilities.con.save.final ?? resolveTargetSaveModifier(tNode, 'con'))) ?? 0;
-          const conSign = conBonus >= 0 ? '+' : '';
-          const state = targetSaveState(tNode ? conditionsOf(tNode) : [], 'con');
-          const reasons = [...state.notes, ...(tNode ? exhaustionNote(tNode) : [])];
-          const why = reasons.length > 0 ? ` [${reasons.join(', ')}]` : '';
-          // no condition fails a CON save today; the branch keeps Topple in step with the other saves
-          const total = state.autoFail ? null : evaluateDiceExpression(`1d20${conSign}${conBonus}`, state.mode).total;
-          if (total === null || total < toppleDc) {
-            proneTargets.add(o.targetId);
-            appendLog(
-              `Topple: ${o.targetName} CON save ${total ?? 'fails'} vs DC ${toppleDc} — FAILED (knocked Prone).${why}`,
-              'warn',
-              { visibility: vis }
-            );
-          } else {
-            appendLog(
-              `Topple: ${o.targetName} CON save ${total} vs DC ${toppleDc} — resisted.${why}`,
-              'info',
-              { visibility: vis }
-            );
-          }
-        }
-      }
+      const topplePrompts: Parameters<typeof core.enqueueMasteryPrompts>[0] = [];
 
       const vexTargets = new Set<string>();
       const sapTargets = new Set<string>();
@@ -362,7 +335,6 @@ export function useCombatTargeting(
       let nextEnc = curEnc;
       const hasCombatantMutation =
         hpUpdates.size > 0 ||
-        proneTargets.size > 0 ||
         helpedTargetIds.size > 0 ||
         revealAttackerId !== undefined ||
         vexTargets.size > 0 ||
@@ -378,7 +350,6 @@ export function useCombatTargeting(
           ...prev,
           combatants: prev.combatants.map((c) => {
             const hpUpd = hpUpdates.get(c.id);
-            const addProne = proneTargets.has(c.id) && !c.conditions.includes('Prone');
             const clearHelp = helpedTargetIds.has(c.id) && Boolean(c.helped);
             const reveal = revealAttackerId === c.id && Boolean(c.hidden);
             const applyVex = vexTargets.has(c.id) && attackerNode ? { attackerId: attackerNode.id, expiresRound: prev.round + 1 } : undefined;
@@ -391,7 +362,6 @@ export function useCombatTargeting(
             const setNick = markNickUsed && attackerNode?.id === c.id;
             if (
               hpUpd === undefined &&
-              !addProne &&
               !clearHelp &&
               !reveal &&
               !applyVex &&
@@ -408,7 +378,6 @@ export function useCombatTargeting(
             return {
               ...c,
               hp: hpUpd !== undefined ? { ...c.hp, current: hpUpd.nextHp, temp: hpUpd.tempRemaining } : c.hp,
-              conditions: addProne ? [...c.conditions, 'Prone'] : c.conditions,
               ...(clearHelp ? { helped: false } : {}),
               ...(reveal ? { hidden: false } : {}),
               ...(applyVex ? { vexedBy: applyVex } : clearVex ? { vexedBy: undefined } : {}),
@@ -538,7 +507,25 @@ export function useCombatTargeting(
             if (pcNode && o.appliedDamage > 0) hitSavedSheet(o, shapeChanges.get(o.targetId));
             askConcentration(o, inRangeTargets.find((t) => t.id === o.targetId), vis);
           }
+          // Push, Sap, Slow, Vex, Cleave, Nick, and Graze are already auto-resolved above;
+          // Topple needs a one-click CON save prompt so the player/DM can trigger it.
+          const toppleTarget = inRangeTargets.find((t) => t.id === o.targetId);
+          if (weaponMastery === 'Topple' && (o.nextHp > 0 || toppleTarget?.kind === 'pc')) {
+            topplePrompts.push({
+              id: `mastery-${Date.now()}-${o.targetId}`,
+              mastery: weaponMastery,
+              attackerId: attackerNode?.id,
+              attackerName,
+              targetId: o.targetId,
+              targetName: o.targetName,
+              prompt: formatMasteryApplyPrompt(weaponMastery, o.targetName, toppleDc),
+              saveDc: toppleDc,
+            });
+          }
         }
+      }
+      if (topplePrompts.length > 0) {
+        core.enqueueMasteryPrompts(topplePrompts);
       }
 
       const inflicts = inflictsOf(activity);
@@ -652,7 +639,11 @@ export function useCombatTargeting(
         return;
       }
 
-      const attackerNode = curEnc.combatants.find((c) => c.name === attackerName);
+      const activeTurnNode = curEnc.combatants[curEnc.activeTurnIndex];
+      const attackerNode =
+        (attackerName === rawChar.name ? curEnc.combatants.find((c) => c.id === rawChar.id) : undefined) ??
+        (activeTurnNode?.name === attackerName ? activeTurnNode : undefined) ??
+        curEnc.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, chosen);
       const affects = affectsOf(activity);
       const targets = chosen.filter((t) => {
@@ -815,7 +806,11 @@ export function useCombatTargeting(
         return;
       }
 
-      const attackerNode = curEnc.combatants.find((c) => c.name === attackerName);
+      const activeTurnNode = curEnc.combatants[curEnc.activeTurnIndex];
+      const attackerNode =
+        (attackerName === rawChar.name ? curEnc.combatants.find((c) => c.id === rawChar.id) : undefined) ??
+        (activeTurnNode?.name === attackerName ? activeTurnNode : undefined) ??
+        curEnc.combatants.find((c) => c.name === attackerName);
       const vis = rollVisibility(attackerNode, chosen);
       // the darts go to those within range (an activity that names no range is not checked)
       const targets = chosen.filter((t) => {
@@ -877,10 +872,87 @@ export function useCombatTargeting(
     [encounter.combatants, persistEncounter, appendLog, rollVisibility, rawChar.id, rawChar.name, liveStatus.role, liveSessionRef, adjustHp, hitSavedSheet, throughBeast, askConcentration, defensesOf, encounter.map?.gridFeet, encounter.map?.terrainCells, shieldUpOn]
   );
 
+  const dismissMasteryPrompt = useCallback(() => {
+    core.shiftMasteryPrompt();
+  }, [core.shiftMasteryPrompt]);
+
+  const applyPendingMastery = useCallback(() => {
+    const prompt = core.pendingMasteryPrompt;
+    if (!prompt) return;
+    const curEnc = core.encounterRef.current ?? encounter;
+    const target = curEnc.combatants.find((c) => c.id === prompt.targetId);
+    const attacker = prompt.attackerId
+      ? curEnc.combatants.find((c) => c.id === prompt.attackerId)
+      : curEnc.combatants.find((c) => c.name === prompt.attackerName);
+    const key = prompt.mastery.trim().toLowerCase();
+    const vis = rollVisibility(attacker, target ? [target] : []);
+
+    if (key === 'push' && attacker && target) {
+      const cols = curEnc.map?.cols ?? 20;
+      const rows = curEnc.map?.rows ?? 20;
+      const dest = computePushDestination(attacker, target, 2, cols, rows, curEnc.map?.terrainCells ?? [], curEnc.combatants);
+      if (dest) {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) => (c.id === target.id ? { ...c, x: dest.x, y: dest.y } : c)),
+        }));
+        const gridFeet = curEnc.map?.gridFeet ?? 5;
+        appendLog(`${prompt.attackerName} applied Push: ${target.name} pushed ${dest.cellsMoved * gridFeet} ft.`, 'info', { visibility: vis });
+      } else {
+        appendLog(`${prompt.attackerName} applied Push: ${target.name} could not be pushed further.`, 'info', { visibility: vis });
+      }
+    } else if (key === 'topple' && target) {
+      const dc = prompt.saveDc ?? 10;
+      const res = rollSaveFor(target, 'con', dc, false);
+      if (res.passed) {
+        appendLog(`${prompt.attackerName} applied Topple: ${target.name} CON save ${res.total} vs DC ${dc} — PASS (stays standing).`, 'info', { visibility: vis });
+      } else {
+        persistEncounter((prev) => ({
+          ...prev,
+          combatants: prev.combatants.map((c) =>
+            c.id === target.id && !c.conditions.includes('Prone')
+              ? { ...c, conditions: [...c.conditions, 'Prone'] }
+              : c
+          ),
+        }));
+        appendLog(`${prompt.attackerName} applied Topple: ${target.name} CON save ${res.autoFail ? 'fails' : res.total} vs DC ${dc} — FAIL (Prone).`, 'roll', { visibility: vis });
+      }
+    } else if (key === 'sap' || key === 'slow' || key === 'vex') {
+      const effectLabel =
+        key === 'sap'
+          ? 'Sap (Disadvantage on next attack)'
+          : key === 'slow'
+            ? 'Slow (-10 ft Speed)'
+            : `Vex (Advantage for ${prompt.attackerName})`;
+      persistEncounter((prev) => ({
+        ...prev,
+        activeEffects: [
+          ...prev.activeEffects,
+          {
+            id: `mastery-fx-${Date.now()}-${prompt.targetId}`,
+            name: effectLabel,
+            sourceCombatantId: attacker?.id ?? rawChar.id,
+            targetCombatantId: prompt.targetId,
+            isConcentration: false,
+            expiration: key === 'vex' ? 'end_of_source_turn' : 'start_of_source_turn',
+            roundsRemaining: 1,
+          },
+        ],
+      }));
+      appendLog(`${prompt.attackerName} applied ${prompt.prompt}.`, 'info', { visibility: vis });
+    } else {
+      appendLog(`${prompt.attackerName} applied ${prompt.prompt}.`, 'info', { visibility: vis });
+    }
+
+    core.shiftMasteryPrompt();
+  }, [core.pendingMasteryPrompt, core.shiftMasteryPrompt, core.encounterRef, encounter, persistEncounter, appendLog, rollSaveFor, rollVisibility, rawChar.id]);
+
   return {
     targetAttackCombatants,
     triggerMultiattack,
     targetSaveCombatants,
     targetAutoCombatants,
+    applyPendingMastery,
+    dismissMasteryPrompt,
   };
 }

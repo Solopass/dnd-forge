@@ -14,7 +14,7 @@ import type { ImportPlan } from '../../engine/import-preview';
 import type { ChoosableRuleset } from '../../engine/ruleset-suggestion';
 import { type ImportReport } from '../../engine/import-pipeline';
 import { useStoreHydration } from './core-hydration';
-import { AbilityKey, ActiveBuffState, RollMode } from '../../types/core';
+import { AbilityKey, ActiveBuffState, RollMode, WeaponMastery } from '../../types/core';
 import { computeCharacterSheet, syncSpellSlotPools } from '../../engine/rules-math';
 import { BUILTIN_CONTENT_PACKS } from '../../engine/srd-packs';
 import type { InstalledPack } from '../../types/pack';
@@ -134,6 +134,32 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     abilityOrSkill: string;
     dc?: number;
   } | null>(null);
+
+  type PendingMasteryPrompt = {
+    id: string;
+    mastery: WeaponMastery;
+    attackerId?: string;
+    attackerName: string;
+    targetId: string;
+    targetName: string;
+    prompt: string;
+    saveDc?: number;
+  };
+  const [pendingMasteryQueue, setPendingMasteryQueue] = useState<PendingMasteryPrompt[]>([]);
+  const pendingMasteryPrompt = pendingMasteryQueue[0] ?? null;
+  const setPendingMasteryPrompt = useCallback((next: PendingMasteryPrompt | null) => {
+    setPendingMasteryQueue(next ? [next] : []);
+  }, []);
+  const enqueueMasteryPrompts = useCallback((prompts: PendingMasteryPrompt[]) => {
+    if (prompts.length === 0) return;
+    setPendingMasteryQueue((prev) => [...prev, ...prompts]);
+  }, []);
+  const shiftMasteryPrompt = useCallback(() => {
+    setPendingMasteryQueue((prev) => prev.slice(1));
+  }, []);
+  const clearMasteryPrompts = useCallback(() => {
+    setPendingMasteryQueue([]);
+  }, []);
 
   const [claimedTokenId, setClaimedTokenId] = useState<string | null>(null);
   /** Host: AI proposals waiting for Approve / Reject. */
@@ -946,6 +972,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       );
       syncHistoryCounts();
       bumpUndoToken();
+      setPendingMasteryQueue([]);
       const undoMsg = steps > 1
         ? `Undid ${steps} steps (to before: ${lastSnapshot.label || 'Edit'})`
         : lastSnapshot.label
@@ -1084,6 +1111,11 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     setActiveRiders,
     pendingRollRequest,
     setPendingRollRequest,
+    pendingMasteryPrompt,
+    setPendingMasteryPrompt,
+    enqueueMasteryPrompts,
+    shiftMasteryPrompt,
+    clearMasteryPrompts,
     claimedTokenId,
     setClaimedTokenId,
     aiProposals,

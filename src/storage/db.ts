@@ -67,8 +67,8 @@ export class DndForgeDatabase extends Dexie {
   replayFrames!: Table<ReplayFrame, number>;
   replayAssets!: Table<ReplayAsset, string>;
 
-  constructor() {
-    super('dnd-forge-local-db');
+  constructor(name = 'dnd-forge-local-db') {
+    super(name);
 
     this.version(1).stores({
       characters: 'id, name, ruleset',
@@ -654,7 +654,12 @@ export async function importBackupBundle(
 
   const validReplayAssets = Array.isArray(candidate.replayAssets)
     ? candidate.replayAssets.filter(
-        (a): a is ReplayAsset => typeof a === 'object' && a !== null && typeof a.hash === 'string' && typeof a.dataUrl === 'string'
+        (a): a is ReplayAsset =>
+          typeof a === 'object' &&
+          a !== null &&
+          typeof a.hash === 'string' &&
+          typeof a.dataUrl === 'string' &&
+          a.dataUrl.startsWith('data:image/')
       )
     : [];
 
@@ -703,15 +708,17 @@ export async function importBackupBundle(
 
   await db.transaction('rw', [db.characters, db.compendium, db.encounters, db.campaigns, db.scenes, db.dupDecisions, db.contentFixes, db.packs, db.gameLog, db.replayFrames, db.replayAssets], async () => {
     if (mode === 'replace') {
+      const shouldClearTable = (raw: unknown, validCount: number): boolean =>
+        raw === undefined || (Array.isArray(raw) && (raw.length === 0 || validCount > 0));
       await db.characters.clear();
-      if (Array.isArray(candidate.compendium)) await db.compendium.clear();
-      if (Array.isArray(candidate.encounters)) await db.encounters.clear();
-      if (Array.isArray(candidate.campaigns)) await db.campaigns.clear();
-      if (Array.isArray(candidate.scenes)) await db.scenes.clear();
-      if (Array.isArray(candidate.dupDecisions)) await db.dupDecisions.clear();
-      if (Array.isArray(candidate.contentFixes)) await db.contentFixes.clear();
-      if (Array.isArray(candidate.packs)) await db.packs.clear();
-      if (Array.isArray(candidate.gameLog)) await db.gameLog.clear();
+      if (shouldClearTable(candidate.compendium, validCompendium.length)) await db.compendium.clear();
+      if (shouldClearTable(candidate.encounters, validEncounters.length)) await db.encounters.clear();
+      if (shouldClearTable(candidate.campaigns, validCampaigns.length)) await db.campaigns.clear();
+      if (shouldClearTable(candidate.scenes, validScenes.length)) await db.scenes.clear();
+      if (shouldClearTable(candidate.dupDecisions, validDecisions.length)) await db.dupDecisions.clear();
+      if (shouldClearTable(candidate.contentFixes, validFixes.length)) await db.contentFixes.clear();
+      if (shouldClearTable(candidate.packs, validPacks.length)) await db.packs.clear();
+      if (shouldClearTable(candidate.gameLog, validGameLog.length)) await db.gameLog.clear();
       // a backup made without replays (or with assets and no frames) must not wipe the replays that are here
       if (validReplayFrames.length > 0) {
         await db.replayFrames.clear();

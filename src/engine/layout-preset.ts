@@ -1,4 +1,4 @@
-import type { WorkspaceLayoutConfig } from '../types/layout';
+import type { LayoutTier, WorkspaceLayoutConfig } from '../types/layout';
 import type { ColumnLayoutConfig } from '../types/column-layout';
 import { clampUiSize, UI_SIZE_DEFAULT } from '../lib/ui-size';
 import { availableBlocks, BLOCK_LABELS, CENTER_LABELS, defaultColumnLayout, normalizeColumnLayout } from './column-layout';
@@ -17,6 +17,8 @@ export interface LayoutPreset {
   id: string;
   name: string;
   base: PresetBase;
+  /** Complexity tier for grouping presets from Simple to DM. */
+  tier?: LayoutTier;
   /** Sheet size in percent (80-120). */
   size: number;
   columns?: ColumnLayoutConfig;
@@ -60,20 +62,26 @@ function cleanModular(raw: unknown, id: string, name: string): WorkspaceLayoutCo
  * Rebuilds a preset from untrusted input, reading known fields only. Returns null when it is not a preset.
  * `keepId` keeps a well-formed id (our own storage); otherwise a fresh local id is made.
  */
+const VALID_TIERS: readonly LayoutTier[] = ['simple', 'standard', 'tactical', 'power', 'dm'];
+function cleanTier(raw: unknown): LayoutTier | undefined {
+  return typeof raw === 'string' && (VALID_TIERS as readonly string[]).includes(raw) ? (raw as LayoutTier) : undefined;
+}
+
 export function cleanPreset(raw: unknown, opts: { keepId?: boolean } = {}): LayoutPreset | null {
   if (!isRecord(raw)) return null;
   const base = raw.base;
   if (base !== 'classic' && base !== 'unified' && base !== 'modular') return null;
   const id = opts.keepId && typeof raw.id === 'string' && SAFE_ID.test(raw.id) ? raw.id : newPresetId();
   const name = cleanPresetName(raw.name);
+  const tier = cleanTier(raw.tier);
   const size = raw.size === undefined ? UI_SIZE_DEFAULT : clampUiSize(raw.size);
-  if (base === 'modular') return { v: 1, id, name, base, size, modular: cleanModular(raw.modular, id, name) };
-  return { v: 1, id, name, base, size, columns: normalizeColumnLayout(base, raw.columns) };
+  if (base === 'modular') return { v: 1, id, name, base, ...(tier ? { tier } : {}), size, modular: cleanModular(raw.modular, id, name) };
+  return { v: 1, id, name, base, ...(tier ? { tier } : {}), size, columns: normalizeColumnLayout(base, raw.columns) };
 }
 
 /** Shareable payload: no id (the receiver makes its own). */
 function payloadOf(p: LayoutPreset): Record<string, unknown> {
-  return { v: 1, name: p.name, base: p.base, size: p.size, ...(p.columns ? { columns: p.columns } : {}), ...(p.modular ? { modular: { gap: p.modular.gap, widgets: p.modular.widgets.map(({ id, colSpan, heightPreset, heightPx, accent, size, visible }) => ({ id, colSpan, heightPreset, heightPx, accent, size, visible })) } } : {}) };
+  return { v: 1, name: p.name, base: p.base, ...(p.tier ? { tier: p.tier } : {}), size: p.size, ...(p.columns ? { columns: p.columns } : {}), ...(p.modular ? { modular: { gap: p.modular.gap, widgets: p.modular.widgets.map(({ id, colSpan, heightPreset, heightPx, accent, size, visible }) => ({ id, colSpan, heightPreset, heightPx, accent, size, visible })) } } : {}) };
 }
 
 function toBase64Utf8(str: string): string {
@@ -148,19 +156,22 @@ const classicBlocks = (order: Array<'hp' | 'abilities' | 'resources' | 'skills'>
 
 /** Built-in presets. Standard = what Reset gives. They are not stored and cannot be renamed or deleted. */
 export const BUILTIN_PRESETS: LayoutPreset[] = [
-  { v: 1, id: 'builtin-classic-standard', name: 'Standard', base: 'classic', size: 100, columns: defaultColumnLayout('classic') },
+  { v: 1, id: 'builtin-classic-standard', name: 'Standard', base: 'classic', tier: 'standard', size: 100, columns: defaultColumnLayout('classic') },
+  { v: 1, id: 'builtin-classic-focus', name: 'Focus Sheet', base: 'classic', tier: 'simple', size: 105, columns: defaultColumnLayout('classic') },
   {
     v: 1,
     id: 'builtin-classic-combat',
     name: 'Combat',
     base: 'classic',
+    tier: 'tactical',
     size: 100,
     columns: builtInColumns('classic', { blocks: classicBlocks(['hp', 'resources', 'skills', 'abilities']) as ColumnLayoutConfig['blocks'], rightWidth: 440 }),
   },
-  { v: 1, id: 'builtin-classic-big-text', name: 'Big text', base: 'classic', size: 115, columns: defaultColumnLayout('classic') },
-  { v: 1, id: 'builtin-unified-standard', name: 'Standard', base: 'unified', size: 100, columns: defaultColumnLayout('unified') },
-  { v: 1, id: 'builtin-unified-map-first', name: 'Map first', base: 'unified', size: 100, columns: builtInColumns('unified', { leftWidth: 260, rightWidth: 560 }) },
-  ...BUILTIN_LAYOUT_PRESETS.map((l): LayoutPreset => ({ v: 1, id: `builtin-${l.id}`, name: l.name, base: 'modular', size: 100, modular: structuredClone(l) })),
+  { v: 1, id: 'builtin-classic-big-text', name: 'Big text', base: 'classic', tier: 'simple', size: 115, columns: defaultColumnLayout('classic') },
+  { v: 1, id: 'builtin-unified-standard', name: 'Standard', base: 'unified', tier: 'standard', size: 100, columns: defaultColumnLayout('unified') },
+  { v: 1, id: 'builtin-unified-map-first', name: 'Map first', base: 'unified', tier: 'tactical', size: 100, columns: builtInColumns('unified', { leftWidth: 260, rightWidth: 560 }) },
+  { v: 1, id: 'builtin-unified-compact', name: 'Compact Unified', base: 'unified', tier: 'power', size: 90, columns: builtInColumns('unified', { leftWidth: 250, rightWidth: 360 }) },
+  ...BUILTIN_LAYOUT_PRESETS.map((l): LayoutPreset => ({ v: 1, id: `builtin-${l.id}`, name: l.name, base: 'modular', ...(l.tier ? { tier: l.tier } : {}), size: 100, modular: structuredClone(l) })),
 ];
 
 export function isBuiltInPreset(id: string): boolean {

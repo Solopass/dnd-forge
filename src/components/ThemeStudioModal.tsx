@@ -13,6 +13,7 @@ import { ThemeGalleryTab } from './theme-studio/ThemeGalleryTab';
 import { ThemeQuickTweakTab } from './theme-studio/ThemeQuickTweakTab';
 import { ThemeAdvancedTab } from './theme-studio/ThemeAdvancedTab';
 import { ThemeShareTab } from './theme-studio/ThemeShareTab';
+import { ThemePresetsTab } from './theme-studio/ThemePresetsTab';
 
 interface ThemeStudioModalProps {
   isOpen: boolean;
@@ -30,7 +31,7 @@ interface ThemeStudioModalProps {
   onLog: (msg: string, tone?: 'info' | 'warn') => void;
 }
 
-type StudioTab = 'gallery' | 'quick' | 'advanced' | 'ai' | 'share';
+type StudioTab = 'gallery' | 'presets' | 'quick' | 'advanced' | 'ai' | 'share';
 
 export function ThemeStudioModal({
   isOpen,
@@ -80,9 +81,11 @@ export function ThemeStudioModal({
   useEffect(() => () => clearTimeout(noticeTimerRef.current), []);
 
   const updateDraft = (updater: (prev: ThemeDefinition) => ThemeDefinition) => {
-    const next = updater(draft);
-    setDraft(next);
-    onApplyTheme(next);
+    setDraft((prev) => {
+      const next = updater(prev);
+      onApplyTheme(next);
+      return next;
+    });
   };
 
   const flashNotice = (msg: string) => {
@@ -161,6 +164,13 @@ export function ThemeStudioModal({
             </button>
             <button
               type="button"
+              className={`pill ${tab === 'presets' ? 'active' : ''}`}
+              onClick={() => setTab('presets')}
+            >
+              Presets ({allLayoutPresets.length})
+            </button>
+            <button
+              type="button"
               className={`pill ${tab === 'quick' ? 'active' : ''}`}
               onClick={() => openEditorTab('quick')}
             >
@@ -225,6 +235,24 @@ export function ThemeStudioModal({
               setTab('quick');
             }}
             onDeleteCustom={onDeleteCustomTheme}
+          />
+        )}
+
+        {tab === 'presets' && (
+          <ThemePresetsTab
+            activeLayout={activeLayout}
+            allLayoutPresets={allLayoutPresets}
+            onApplyLayout={onApplyLayout}
+            onApplyTheme={(t) => {
+              onApplyTheme(t);
+              setDraft(structuredClone(t));
+              setCustomName(t.name);
+            }}
+            onCloseAndEditLayout={() => {
+              onClose();
+              onEnterLayoutEditor();
+            }}
+            onFlashNotice={flashNotice}
           />
         )}
 

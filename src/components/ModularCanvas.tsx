@@ -151,6 +151,10 @@ export function ModularCanvas({
     resizeCleanupRef.current = null;
   }, []);
 
+  const zoomOf = (el: HTMLElement | null) => Number.parseFloat(el ? getComputedStyle(el).zoom : '1') || 1;
+  const unzoomedHeight = (el: HTMLElement | null) =>
+    el ? el.getBoundingClientRect().height / (zoomOf(canvasRef.current) * zoomOf(el)) : 320;
+
   const startResizePointer = (
     widgetId: WidgetId,
     startSpan: WidgetColSpan,
@@ -167,7 +171,6 @@ export function ModularCanvas({
     const canvasWidth = canvasRef.current?.getBoundingClientRect().width || 1100;
     // the size setting zooms the canvas: pointer distances are on screen, a block's `height` is in its own (zoomed) pixels
     // (the block's own Small / Large zoom counts too)
-    const zoomOf = (el: HTMLElement | null) => Number.parseFloat(el ? getComputedStyle(el).zoom : '1') || 1;
     const zoom = zoomOf(canvasRef.current) * zoomOf(blockEl);
 
     const onMove = (ev: PointerEvent) => {
@@ -553,7 +556,9 @@ export function ModularCanvas({
                 e.preventDefault();
                 setDragOverIndex(idx);
               }}
-              onDragLeave={() => setDragOverIndex(null)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOverIndex(null);
+              }}
               onDrop={(e) => {
                 e.preventDefault();
                 if (dragIndex !== null && dragIndex !== idx) {
@@ -668,13 +673,16 @@ export function ModularCanvas({
                     role="separator"
                     aria-orientation="vertical"
                     aria-label={`Resize ${w.label} width`}
+                    aria-valuemin={ALL_COL_SPANS[0]}
+                    aria-valuemax={ALL_COL_SPANS[ALL_COL_SPANS.length - 1]}
+                    aria-valuenow={w.colSpan}
                     tabIndex={0}
                     className="widget-resize-handle"
                     title="Drag horizontally to resize width"
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       const cardEl = e.currentTarget.parentElement;
-                      const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
+                      const h = unzoomedHeight(cardEl);
                       startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'x');
                     }}
                     onKeyDown={(e) => {
@@ -689,20 +697,23 @@ export function ModularCanvas({
                     role="separator"
                     aria-orientation="horizontal"
                     aria-label={`Resize ${w.label} height`}
+                    aria-valuemin={160}
+                    aria-valuemax={1600}
+                    aria-valuenow={Math.round(w.heightPx ?? 240)}
                     tabIndex={0}
                     className="widget-resize-handle-y"
                     title="Drag vertically to resize height"
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       const cardEl = e.currentTarget.parentElement;
-                      const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
+                      const h = unzoomedHeight(cardEl);
                       startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'y');
                     }}
                     onKeyDown={(e) => {
                       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
                       e.preventDefault();
                       const cardEl = e.currentTarget.parentElement;
-                      const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
+                      const h = unzoomedHeight(cardEl);
                       const nextH = Math.max(160, Math.round(h + (e.key === 'ArrowDown' ? 24 : -24)));
                       onChangeLayout(resizeWidget(layoutRef.current, w.id, w.colSpan, undefined, nextH));
                     }}
@@ -710,13 +721,16 @@ export function ModularCanvas({
                   <div
                     role="separator"
                     aria-label={`Resize ${w.label} width and height`}
+                    aria-valuemin={ALL_COL_SPANS[0]}
+                    aria-valuemax={ALL_COL_SPANS[ALL_COL_SPANS.length - 1]}
+                    aria-valuenow={w.colSpan}
                     tabIndex={0}
                     className="widget-resize-handle-corner"
                     title="Drag corner to resize width & height"
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       const cardEl = e.currentTarget.parentElement;
-                      const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
+                      const h = unzoomedHeight(cardEl);
                       startResizePointer(w.id, w.colSpan, h, cardEl, e.clientX, e.clientY, 'both');
                     }}
                     onKeyDown={(e) => {
@@ -728,7 +742,7 @@ export function ModularCanvas({
                       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                         e.preventDefault();
                         const cardEl = e.currentTarget.parentElement;
-                        const h = cardEl ? cardEl.getBoundingClientRect().height : 320;
+                        const h = unzoomedHeight(cardEl);
                         const nextH = Math.max(160, Math.round(h + (e.key === 'ArrowDown' ? 24 : -24)));
                         onChangeLayout(resizeWidget(layoutRef.current, w.id, w.colSpan, undefined, nextH));
                       }

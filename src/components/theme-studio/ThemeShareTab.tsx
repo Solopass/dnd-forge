@@ -1,4 +1,6 @@
 import { decodeSetupShareCode, DndForgeSetupBundle, downloadSetupJson } from '../../engine/setup-sharing';
+import { cleanPreset, cleanPresetName, MAX_PRESETS, newPresetId } from '../../engine/layout-preset';
+import { readPresets, writePresets } from '../../storage/layout-presets';
 import { HouseRulesConfig } from '../../engine/ruleset-config';
 import { ThemeDefinition } from '../../types/theme';
 import { WorkspaceLayoutConfig } from '../../types/layout';
@@ -79,6 +81,31 @@ export function ThemeShareTab({
           </button>
           <button type="button" className="btn btn-info" onClick={() => downloadSetupJson(buildCurrentBundle())}>
             Download Setup .json
+          </button>
+          <button
+            type="button"
+            className="btn btn-gold"
+            onClick={() => {
+              const name = cleanPresetName(activeLayout.name, 'Saved Layout');
+              const fresh = cleanPreset(
+                { id: newPresetId(), name, base: 'modular', ...(activeLayout.tier ? { tier: activeLayout.tier } : {}), modular: activeLayout },
+                { keepId: true }
+              );
+              if (!fresh) {
+                onFlashNotice('Could not snapshot current layout.');
+                return;
+              }
+              const rest = readPresets().filter((p) => p.name !== fresh.name);
+              if (rest.length >= MAX_PRESETS) {
+                onFlashNotice(`You can keep ${MAX_PRESETS} presets. Delete one first.`);
+                return;
+              }
+              const err = writePresets([fresh, ...rest]);
+              if (err === null) onFlashNotice(`Saved "${fresh.name}" to layout presets!`);
+              else onFlashNotice(err);
+            }}
+          >
+            Save Snapshot as Preset
           </button>
         </div>
         <textarea

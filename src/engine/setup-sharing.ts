@@ -1,8 +1,10 @@
 import { ThemeDefinition, ThemeOverrideKey, ThemeOverrides } from '../types/theme';
 import { WorkspaceLayoutConfig } from '../types/layout';
+import { clampUiSize } from '../lib/ui-size';
 import { HouseRulesConfig, RULE_DEFINITIONS, RULESET_2024_DEFAULTS } from './ruleset-config';
 import { BUILTIN_THEMES, THEME_OVERRIDE_KEYS } from './themes';
 import { normalizeLayoutConfig } from './layout-engine';
+import { PRESET_BASES, type PresetBase } from './layout-preset';
 
 export interface DndForgeSetupBundle {
   schema: 'dnd-forge-setup-v1';
@@ -11,6 +13,8 @@ export interface DndForgeSetupBundle {
   exportedAt: string;
   theme: ThemeDefinition;
   layout: WorkspaceLayoutConfig;
+  layoutBase?: PresetBase;
+  uiSize?: number;
   houseRules?: HouseRulesConfig;
 }
 
@@ -165,6 +169,15 @@ export function decodeSetupShareCode(rawInput: string): DndForgeSetupBundle {
     throw new Error('Invalid D&D Forge setup payload: missing theme or layout.');
   }
 
+  const layoutBase =
+    typeof parsed.layoutBase === 'string' && (PRESET_BASES as readonly string[]).includes(parsed.layoutBase)
+      ? (parsed.layoutBase as PresetBase)
+      : undefined;
+  const uiSize =
+    typeof parsed.uiSize === 'number' && Number.isFinite(parsed.uiSize)
+      ? clampUiSize(parsed.uiSize)
+      : undefined;
+
   return {
     schema: 'dnd-forge-setup-v1',
     name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'Shared Setup',
@@ -172,6 +185,8 @@ export function decodeSetupShareCode(rawInput: string): DndForgeSetupBundle {
     exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
     theme: sanitizeThemeDefinition(parsed.theme),
     layout: normalizeLayoutConfig(parsed.layout),
+    ...(layoutBase ? { layoutBase } : {}),
+    ...(uiSize !== undefined ? { uiSize } : {}),
     houseRules: sanitizeHouseRules(parsed.houseRules),
   };
 }

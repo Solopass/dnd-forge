@@ -113,6 +113,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     triggerMultiattack,
     targetSaveCombatants,
     targetAutoCombatants,
+    applyPendingMastery,
+    dismissMasteryPrompt,
   } = useCombatTargeting(core, adjustHp, sync);
 
   /** Heals tokens and the saved sheets behind them together: a sheet left behind writes its old number back on the next hit. */
@@ -675,6 +677,7 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     core.clearPendingSentinelPrompt();
     core.clearPendingOaPrompt();
     core.clearPendingReactionPrompt();
+    core.clearMasteryPrompts();
     // Shield lasts until the caster's next turn starts (a Live Table player's own browser does this for them)
     if (starter && sheet && endSpellEffects(sheet.items, 'turn') !== sheet.items) {
       syncSavedPcFromCombatant(starter.id, (ch) => ({ ...ch, items: endSpellEffects(ch.items, 'turn') }));
@@ -1230,6 +1233,8 @@ export function useCombatActions(core: StoreCore, deps: CombatDeps) {
     triggerMultiattack,
     targetSaveCombatants,
     targetAutoCombatants,
+    applyPendingMastery,
+    dismissMasteryPrompt,
     dismissInitiativeAlert,
     startEncounterAlert,
   };

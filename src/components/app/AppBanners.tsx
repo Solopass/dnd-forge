@@ -43,7 +43,12 @@ export function AppBanners({ store, ui }: AppSectionProps) {
   // the alert is for players, and it goes away once my own token has an initiative in this fight
   const myId = store.claimedTokenId ?? store.rawChar.id;
   const myCombatant = store.encounter.combatants.find((c) => c.id === myId);
-  const myInitiativeRolled = Boolean(store.encounter.initiativeRolled && myCombatant && myCombatant.initiative !== 0);
+  const myInitiativeRolled = Boolean(
+    store.encounter.initiativeRolled &&
+      myCombatant &&
+      typeof myCombatant.initiative === 'number' &&
+      Number.isFinite(myCombatant.initiative)
+  );
   return (
     <>
       <BackupBanner store={store} />
@@ -303,6 +308,38 @@ export function AppBanners({ store, ui }: AppSectionProps) {
         </div>
       )}
 
+      {store.pendingMasteryPrompt && (
+        <div
+          className="subpanel forge-row-between app-banner-strip--alert"
+          role="region"
+          aria-label="Weapon Mastery prompt"
+          data-testid="weapon-mastery-prompt-banner"
+        >
+          <div className="forge-row gap-3 wrap">
+            <span className="badge">
+              MASTERY: {store.pendingMasteryPrompt.mastery.toUpperCase()}
+            </span>
+            <span>{store.pendingMasteryPrompt.prompt}</span>
+          </div>
+          <div className="forge-row gap-2">
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={store.applyPendingMastery}
+            >
+              Apply Mastery
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={store.dismissMasteryPrompt}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {store.pendingRollRequest && (
         <div
           className="subpanel forge-row-between"
@@ -337,9 +374,10 @@ export function AppBanners({ store, ui }: AppSectionProps) {
                 if (req.kind === 'save') {
                   const ab = store.resolvedSheet.abilities[req.abilityOrSkill as keyof typeof store.resolvedSheet.abilities];
                   mod = ab?.save.final ?? 0;
-                } else {
+                } else if (req.kind === 'check') {
                   const sk = store.resolvedSheet.skills[req.abilityOrSkill as keyof typeof store.resolvedSheet.skills];
-                  mod = sk?.final ?? 0;
+                  const ab = store.resolvedSheet.abilities[req.abilityOrSkill as keyof typeof store.resolvedSheet.abilities];
+                  mod = sk?.final ?? ab?.modifier ?? 0;
                 }
                 const sign = mod >= 0 ? '+' : '';
                 store.rollInlineExpression(

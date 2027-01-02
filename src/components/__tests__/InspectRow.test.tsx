@@ -91,7 +91,7 @@ describe('Full-row click to open Inspector', () => {
     // Clicking nested controls must NOT trigger inspector.
     fireEvent.click(screen.getByRole('button', { name: 'Equip' }));
     expect(onToggleEquipped).toHaveBeenCalledWith('sword-1');
-    fireEvent.click(screen.getByRole('button', { name: '+' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Sunblade quantity' }));
     expect(onUpdateQuantity).toHaveBeenCalledWith('sword-1', 1);
     fireEvent.click(screen.getByLabelText('Sunblade container'));
     expect(onInspect).toHaveBeenCalledTimes(1);

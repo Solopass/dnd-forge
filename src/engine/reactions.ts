@@ -16,8 +16,8 @@ export interface ReactionPrompt {
   hint: string;
 }
 
-const KNOWN_REACTION_RULES: ReadonlyArray<{ pattern: RegExp; trigger: ReactionTrigger; hint: string }> = [
-  { pattern: /\bshield\b/i, trigger: 'hit_by_attack', hint: '+5 AC until start of your next turn (blocks Magic Missile).' },
+const KNOWN_REACTION_RULES: ReadonlyArray<{ pattern: RegExp; trigger: ReactionTrigger; hint: string; nameOnly?: boolean }> = [
+  { pattern: /^shield(?:\s*\(|$)/i, trigger: 'hit_by_attack', hint: '+5 AC until start of your next turn (blocks Magic Missile).', nameOnly: true },
   { pattern: /\babsorb elements\b/i, trigger: 'takes_elemental_damage', hint: 'Resistance to the triggering damage type + bonus melee damage.' },
   { pattern: /\bcounterspell\b/i, trigger: 'creature_casts_spell', hint: 'Interrupt a spell being cast within 60 ft.' },
   { pattern: /\bfeather fall\b/i, trigger: 'falling', hint: 'Slow up to 5 falling creatures within 60 ft.' },
@@ -31,9 +31,11 @@ const KNOWN_REACTION_RULES: ReadonlyArray<{ pattern: RegExp; trigger: ReactionTr
 ];
 
 export function classifyReactionTrigger(name: string, description = ''): { trigger: ReactionTrigger; hint: string } {
-  const combined = `${name} ${description}`;
+  const trimmedName = name.trim();
+  const combined = `${trimmedName} ${description}`;
   for (const rule of KNOWN_REACTION_RULES) {
-    if (rule.pattern.test(combined)) {
+    const target = rule.nameOnly ? trimmedName : combined;
+    if (rule.pattern.test(target)) {
       return { trigger: rule.trigger, hint: rule.hint };
     }
   }

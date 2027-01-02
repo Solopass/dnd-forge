@@ -10,6 +10,7 @@ import {
   type CoDmPromptKind,
   type LocalAiCoDmConfig,
   type LocalCoDmDraftResult,
+  autoLinkBinderEntities,
   readLocalAiCoDmConfig,
   requestLocalCoDmDraft,
   saveLocalAiCoDmConfig,
@@ -56,7 +57,8 @@ export function ImprovTab({
   const [coDmFocus, setCoDmFocus] = useState('');
   const [coDmLoading, setCoDmLoading] = useState(false);
   const [coDmError, setCoDmError] = useState<string | null>(null);
-  const [coDmDraft, setCoDmDraft] = useState<(LocalCoDmDraftResult & { kind: CoDmPromptKind; focus: string }) | null>(null);
+  const [coDmDraft, setCoDmDraft] = useState<(LocalCoDmDraftResult & { kind: CoDmPromptKind; focus: string; linkedTitles: string[] }) | null>(null);
+  const [coDmSaveCat, setCoDmSaveCat] = useState<CampaignEntry['category']>('npc');
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -97,7 +99,9 @@ export function ImprovTab({
         signal: ctrl.signal,
       });
       if (abortRef.current !== ctrl) return;
-      setCoDmDraft({ ...res, kind: requestedKind, focus: requestedFocus });
+      const linked = autoLinkBinderEntities(res.text, binderEntries);
+      setCoDmSaveCat(CODM_KIND_CATEGORY[requestedKind]);
+      setCoDmDraft({ ...res, text: linked.text, linkedTitles: linked.linkedTitles, kind: requestedKind, focus: requestedFocus });
     } catch (err) {
       if (abortRef.current !== ctrl) return;
       setCoDmError(err instanceof Error ? err.message : 'Local AI request failed.');
@@ -298,7 +302,11 @@ export function ImprovTab({
                 <button
                   type="button"
                   className="btn"
-                  onClick={() => abortRef.current?.abort()}
+                  onClick={() => {
+                    abortRef.current?.abort();
+                    abortRef.current = null;
+                    setCoDmLoading(false);
+                  }}
                 >
                   Cancel
                 </button>
@@ -322,8 +330,26 @@ export function ImprovTab({
                     Grounded in Binder: {coDmDraft.usedEntryTitles.join(', ')}
                   </span>
                 )}
+                {coDmDraft.linkedTitles.length > 0 && (
+                  <span className="muted-label text-sm">
+                    Auto-linked: {coDmDraft.linkedTitles.join(', ')}
+                  </span>
+                )}
                 <div className="pre-wrap text-md">{coDmDraft.text}</div>
-                <div className="forge-row gap-2">
+                <div className="forge-row wrap gap-2">
+                  <select
+                    aria-label="Save draft category"
+                    className="forge-input"
+                    value={coDmSaveCat}
+                    onChange={(e) => setCoDmSaveCat(e.target.value as CampaignEntry['category'])}
+                  >
+                    <option value="npc">Save as NPC</option>
+                    <option value="location">Save as Location</option>
+                    <option value="quest">Save as Quest</option>
+                    <option value="session">Save as Session</option>
+                    <option value="faction">Save as Faction</option>
+                    <option value="handout">Save as Handout</option>
+                  </select>
                   <button
                     type="button"
                     className="btn"
@@ -335,7 +361,7 @@ export function ImprovTab({
                       onUpsertEntry({
                         id: `codm-${id}`,
                         title,
-                        category: CODM_KIND_CATEGORY[coDmDraft.kind],
+                        category: coDmSaveCat,
                         status: 'active',
                         summary: `Drafted locally with ${coDmDraft.model}`,
                         body: coDmDraft.text,

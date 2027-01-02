@@ -19,7 +19,7 @@ export type BuilderDeps = Pick<ReturnType<typeof useContentImportActions>, 'addC
 
 /** Homebrew builder: save a built monster / spell / item to the compendium, and open any entry as a draft to copy. */
 export function useBuilderActions(core: StoreCore, deps: BuilderDeps) {
-  const { effectiveCompendium, setCompendium, appendLog, pushToast } = core;
+  const { db, effectiveCompendium, setCompendium, appendLog, pushToast } = core;
   const { addCompendiumItemToSheet } = deps;
 
   const saveBuiltEntity = useCallback(
@@ -33,7 +33,7 @@ export function useBuilderActions(core: StoreCore, deps: BuilderDeps) {
       }
       const entity = res.entity;
       try {
-        await upsertCompendiumEntities([entity]);
+        await upsertCompendiumEntities([entity], {}, db);
       } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
         appendLog(`Homebrew "${entity.name}" was not saved: ${error}.`, 'warn');

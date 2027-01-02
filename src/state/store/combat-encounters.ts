@@ -5,7 +5,7 @@ import { computeCharacterSheet } from '../../engine/rules-math';
 import { evaluateDiceExpression } from '../../engine/dice';
 import { sortInitiativeOrder } from '../../engine/combat-machine';
 import { hasSentinelFeat } from '../../engine/opportunity-attack';
-import { db, saveEncounter } from '../../storage/db';
+import { saveEncounter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
 
@@ -23,6 +23,7 @@ export function useEncounterCrud(core: StoreCore) {
     rollMode,
     appendLog,
     pushUndoToast,
+    db,
   } = core;
 
   const resetEncounter = useCallback(() => {
@@ -92,7 +93,7 @@ export function useEncounterCrud(core: StoreCore) {
         log: [],
         map: { cols: 20, rows: 12, gridFeet: 5, templates: [] },
       };
-      await saveEncounter(fresh);
+      await saveEncounter(fresh, db);
       setEncounterList((prev) => [...prev, fresh]);
       setEncounter(fresh);
       clearConcChecks();
@@ -107,7 +108,7 @@ export function useEncounterCrud(core: StoreCore) {
       id: `enc-${Date.now().toString(36)}`,
       name: `${encounter.name} (Copy)`,
     };
-    await saveEncounter(copy);
+    await saveEncounter(copy, db);
     setEncounterList((prev) => [...prev, copy]);
     setEncounter(copy);
     clearConcChecks();

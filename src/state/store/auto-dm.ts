@@ -128,7 +128,7 @@ interface Run {
 const DAMAGE_LINE = /^(.+?) → (.+?) \(.+?\)[^\n]*? for (\d+) dmg/;
 
 export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
-  const { appendLog, pushToast, liveSessionRef, encounterRef, startupDone } = core;
+  const { db, appendLog, pushToast, liveSessionRef, encounterRef, startupDone } = core;
   const [view, setView] = useState<AutoDmView | null>(null);
   const [requested, setRequested] = useState<{ id: string; opts: AutoDmOptions } | null>(null);
   const runRef = useRef<Run | null>(null);
@@ -190,7 +190,7 @@ export function useAutoDmActions(core: StoreCore, deps: AutoDmDeps) {
       try {
         if (run.sessionId) {
           await live.current.deps.endSession();
-          frames = (await loadReplayFrames(run.sessionId)).length;
+          frames = (await loadReplayFrames(run.sessionId, db)).length;
           const enc = encounterRef.current;
           addFailures(run, enc, enc, { type: 'session_end', frames });
         }

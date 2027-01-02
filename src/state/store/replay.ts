@@ -14,7 +14,6 @@ import {
 } from '../../engine/replay';
 import {
   appendReplayFrames,
-  db,
   deleteReplaySession,
   getReplayAssets,
   lastReplayFrameTime,
@@ -74,6 +73,7 @@ export function useReplayActions(core: StoreCore) {
     sessionMarkerRef,
     flushGameLog,
     appendLog,
+    db,
   } = core;
 
   const [activeSession, setActiveSessionState] = useState<SessionRecord | null>(null);
@@ -119,7 +119,7 @@ export function useReplayActions(core: StoreCore) {
     r.frames = [];
     r.assets = {};
     try {
-      await appendReplayFrames(frames, assets);
+      await appendReplayFrames(frames, assets, db);
     } catch {
       for (const hash of Object.keys(assets)) r.written.delete(hash);
       r.frames = [...frames, ...r.frames];
@@ -174,7 +174,7 @@ export function useReplayActions(core: StoreCore) {
         .then(async (c) => {
           if (!c) return;
           const next = apply(c);
-          await saveCampaign(next);
+          await saveCampaign(next, db);
           setCampaignList((list) => list.map((x) => (x.id === campaignId ? next : x)));
         })
         .catch((err) => {
@@ -324,7 +324,7 @@ export function useReplayActions(core: StoreCore) {
       const now = Date.now();
       const sorted = [...stale].sort((a, b) => b.startedAt - a.startedAt);
       for (const [i, s] of sorted.entries()) {
-        const last = (await lastReplayFrameTime(s.id)) ?? s.startedAt;
+        const last = (await lastReplayFrameTime(s.id, db)) ?? s.startedAt;
         if (i === 0 && now - last <= SESSION_GAP_MS && active && !replaySessionRef.current) {
           const r = rec.current;
           r.last = null;
@@ -402,7 +402,7 @@ export function useReplayActions(core: StoreCore) {
     async (id: string): Promise<void> => {
       if (replaySessionRef.current?.id === id) await closeActive(Date.now(), true);
       await flushFrames();
-      await deleteReplaySession(id);
+      await deleteReplaySession(id, db);
       rec.current.written.clear();
       patchSession(campaignRef.current.id, id, null);
     },
@@ -416,7 +416,7 @@ export function useReplayActions(core: StoreCore) {
     await flushGameLog();
     const frameCounts: Record<string, number> = {};
     for (const s of campaignRef.current.sessions ?? []) frameCounts[s.id] = await db.replayFrames.where('sessionId').equals(s.id).count();
-    return { frameCounts, logTimes: await loadGameLogTimes(campaignRef.current.id) };
+    return { frameCounts, logTimes: await loadGameLogTimes(campaignRef.current.id, db) };
   }, [capture, flushFrames, flushGameLog]);
 
   /** Frames, log rows and pictures for one replay (a recorded session, or only a time range of the log). */
@@ -425,11 +425,11 @@ export function useReplayActions(core: StoreCore) {
       capture();
       await flushFrames();
       await flushGameLog();
-      const frames = range.sessionId ? await loadReplayFrames(range.sessionId) : [];
+      const frames = range.sessionId ? await loadReplayFrames(range.sessionId, db) : [];
       const hashes = new Set<string>();
       for (const f of frames) for (const h of assetHashesIn(f.data)) hashes.add(h);
-      const assets = hashes.size > 0 ? await getReplayAssets([...hashes]) : {};
-      const events = await loadGameLogRange(range.campaignId, range.from, range.to);
+      const assets = hashes.size > 0 ? await getReplayAssets([...hashes], db) : {};
+      const events = await loadGameLogRange(range.campaignId, range.from, range.to, db);
       return { frames, events, assets };
     },
     [capture, flushFrames, flushGameLog]

@@ -27,7 +27,7 @@ export function lineFromRow(row: GameLogEvent): ConsoleLine {
  * campaign (newest first) and "Load older" pages further back; rows are written by `appendLog` (core.ts).
  */
 export function useGameLogActions(core: StoreCore) {
-  const { campaign, consoleLines, setConsoleLines, appendLog, flushGameLog, logKeepRef, liveStatus, dmRollsHidden, setDmRollsHidden } = core;
+  const { db, campaign, consoleLines, setConsoleLines, appendLog, flushGameLog, logKeepRef, liveStatus, dmRollsHidden, setDmRollsHidden } = core;
   const [gameLogFilter, setGameLogFilter] = useState<GameLogFilter>('all');
   const [canLoadOlderLog, setCanLoadOlderLog] = useState(false);
   const activeCampaignIdRef = useRef(campaign.id);
@@ -40,7 +40,7 @@ export function useGameLogActions(core: StoreCore) {
     void (async () => {
       try {
         await flushGameLog();
-        const rows = await loadGameLog(campaign.id, { limit: LOG_UI_LIMIT });
+        const rows = await loadGameLog(campaign.id, { limit: LOG_UI_LIMIT }, db);
         if (!active) return;
         logKeepRef.current = Math.max(LOG_UI_LIMIT, rows.length);
         const seqs = new Set(rows.map((r) => r.seq));
@@ -69,7 +69,7 @@ export function useGameLogActions(core: StoreCore) {
     }
     const targetCampaignId = campaign.id;
     const oldest = Math.min(...seqs);
-    const rows = await loadGameLog(targetCampaignId, { limit: LOG_PAGE, beforeSeq: oldest });
+    const rows = await loadGameLog(targetCampaignId, { limit: LOG_PAGE, beforeSeq: oldest }, db);
     if (activeCampaignIdRef.current !== targetCampaignId) return;
     logKeepRef.current += rows.length;
     setConsoleLines((prev) => {

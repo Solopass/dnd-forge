@@ -51,6 +51,18 @@ export async function createIsolatedDatabase(label = 'isolated'): Promise<DndFor
   return instance;
 }
 
+/**
+ * Mounts a full `useSheetStore` hook bound to its own isolated IndexedDB database instance
+ * (automatically deleted in `useFreshDatabase` afterEach). Writes in this store never leak into
+ * the default singleton `db` or another isolated store.
+ */
+export async function setupIsolatedStore(label = 'isolated-store'): Promise<{ hook: StoreHook; db: DndForgeDatabase }> {
+  const isolatedDb = await createIsolatedDatabase(label);
+  const hook = renderHook(() => useSheetStore(SEED_CHARACTER, SEED_ENCOUNTER, { db: isolatedDb }));
+  await waitFor(() => expect(hook.result.current.startupDone).toBe(true), { timeout: 20_000 });
+  return { hook, db: isolatedDb };
+}
+
 export function logTexts(h: StoreHook): string[] {
   return h.result.current.consoleLines.map((l) => l.text);
 }

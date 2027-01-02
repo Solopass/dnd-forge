@@ -53,7 +53,7 @@ function newSeed(): number {
  * Rolls and draws go to the game log; a dealt card goes to the player as a private `card_dealt` message.
  */
 export function useTableToolsActions(core: StoreCore) {
-  const { packs, setPacks, campaign, persistCampaign, persistCharacter, rawChar, appendLog, pushToast, liveSessionRef, liveStatus, dmRollsHiddenRef } = core;
+  const { db, packs, setPacks, campaign, persistCampaign, persistCharacter, rawChar, appendLog, pushToast, liveSessionRef, liveStatus, dmRollsHiddenRef } = core;
 
   const rollTables = useMemo(() => collectRollTables(packs), [packs]);
   const decks = useMemo(() => collectDecks(packs), [packs]);
@@ -73,8 +73,8 @@ export function useTableToolsActions(core: StoreCore) {
 
   const writePack = useCallback(
     async (id: string, next: InstalledPack, empty: boolean) => {
-      if (empty) await removePackFromDb(id);
-      else await savePack(next);
+      if (empty) await removePackFromDb(id, db);
+      else await savePack(next, db);
       setPacks((prev) => {
         const rest = prev.filter((p) => p.id !== id);
         return empty ? rest : [...rest, next];

@@ -1,5 +1,6 @@
 import { RawCharacterState } from '../types/character';
 import { CombatEncounterState } from '../types/combat';
+import type { DndForgeDatabase } from '../storage/db';
 import { useStoreCore } from './store/core';
 import { useCharacterActions } from './store/character';
 import { useActivitiesActions } from './store/activities';
@@ -23,8 +24,17 @@ import { useCommandRunner } from './store/command-runner';
 
 export type { ConsoleLine, ToastMessage, LevelUpPlanInput } from './store/types';
 
-export function useSheetStore(initialCharacter: RawCharacterState, initialEncounter: CombatEncounterState) {
-  const core = useStoreCore(initialCharacter, initialEncounter);
+export interface UseSheetStoreOptions {
+  /** Optional isolated Dexie database (used by multi-client Live Table tests). Defaults to the app singleton. */
+  db?: DndForgeDatabase;
+}
+
+export function useSheetStore(
+  initialCharacter: RawCharacterState,
+  initialEncounter: CombatEncounterState,
+  options?: UseSheetStoreOptions
+) {
+  const core = useStoreCore(initialCharacter, initialEncounter, options?.db);
   const character = useCharacterActions(core);
   const combat = useCombatActions(core, { adjustHp: character.adjustHp, toggleCondition: character.toggleCondition });
   const activities = useActivitiesActions(core, { targetAttackCombatants: combat.targetAttackCombatants, targetSaveCombatants: combat.targetSaveCombatants, targetAutoCombatants: combat.targetAutoCombatants, healCombatants: combat.healCombatants });

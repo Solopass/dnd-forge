@@ -14,7 +14,7 @@ import { releaseGrapplesHeldBy } from '../../engine/combat-maneuvers';
 import { buildCharacterFromPreset, NewCharacterPresetInput } from '../../engine/classes';
 import { summarizeRest } from '../../engine/change-summary';
 import { playTableSound } from '../../engine/sound';
-import { db, saveCharacter } from '../../storage/db';
+import { saveCharacter } from '../../storage/db';
 import { noteDataChanged } from '../../storage/change-tracker';
 import type { StoreCore } from './core';
 import { useCharacterItemActions } from './character-items';
@@ -39,6 +39,7 @@ export function useCharacterActions(core: StoreCore) {
     pushUndoToast,
     persistEncounter,
     resolvedSheet,
+    db,
   } = core;
 
   const itemActions = useCharacterItemActions(core);
@@ -59,7 +60,7 @@ export function useCharacterActions(core: StoreCore) {
     async (name: string) => {
       const id = `char-${Date.now().toString(36)}`;
       const fresh = createBlankCharacter(id, name.trim() || 'New Hero');
-      await saveCharacter(fresh);
+      await saveCharacter(fresh, db);
       setCharacterList((prev) => [...prev, fresh]);
       setRawChar(fresh);
       appendLog(`Created new character "${fresh.name}".`, 'info');
@@ -71,7 +72,7 @@ export function useCharacterActions(core: StoreCore) {
     async (input: Omit<NewCharacterPresetInput, 'id'>) => {
       const id = `char-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
       const fresh = buildCharacterFromPreset({ ...input, id }, effectiveCompendium, core.packs);
-      await saveCharacter(fresh);
+      await saveCharacter(fresh, db);
       setCharacterList((prev) => [...prev, fresh]);
       setRawChar(fresh);
       appendLog(
@@ -93,7 +94,7 @@ export function useCharacterActions(core: StoreCore) {
       id,
       name: `${sourceChar.name} (Copy)`,
     };
-    await saveCharacter(copy);
+    await saveCharacter(copy, db);
     setCharacterList((prev) => [...prev, copy]);
     setRawChar(copy);
     appendLog(`Duplicated character as "${copy.name}".`, 'info');

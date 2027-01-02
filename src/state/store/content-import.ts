@@ -41,7 +41,6 @@ import { ExternalRepoConfig } from '../../types/campaign';
 import {
   adoptEntityIds,
   buildSearchTokens,
-  db,
   deleteDuplicateDecision,
   importBackupBundle,
   markOrphans,
@@ -112,6 +111,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
     setTablePackSync,
     tablePackRequestRef,
     tablePackChainRef,
+    db,
   } = core;
   const { addMonsterToEncounter } = deps;
   const packsLiveRef = useRef(packs);
@@ -174,7 +174,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
   const commitPipelineResult = useCallback(
     async (piped: PipelineResult) => {
       if (piped.accepted.length > 0) {
-        await upsertCompendiumEntities(piped.accepted);
+        await upsertCompendiumEntities(piped.accepted, {}, db);
         const ids = new Set(piped.accepted.map((e) => e.id));
         setCompendium((prev) => [...piped.accepted, ...prev.filter((e) => !ids.has(e.id))]);
       }
@@ -191,7 +191,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             : imported;
           const ch = prepareImportedCharacter(candidate, packsLiveRef.current);
           existingIds.add(ch.id);
-          await saveCharacter(ch);
+          await saveCharacter(ch, db);
           setCharacterList((prev) => (prev.some((p) => p.id === ch.id) ? prev : [...prev, ch]));
           setRawChar(ch);
           if (collided) {
@@ -284,7 +284,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       if (!pack) return;
       try {
         const piped = runImportPipelineOnEntities(pack.entities, { name: pack.name, explicitIds: true });
-        await upsertCompendiumEntities(piped.accepted);
+        await upsertCompendiumEntities(piped.accepted, {}, db);
         const refreshed = await db.compendium.toArray();
         setCompendium(refreshed);
         logPipelineIssues(piped);
@@ -312,9 +312,9 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
           const character = piped.characters[0] ?? result.character;
           if (!quiet) logPipelineIssues({ ...piped, warnings: [] });
           stageImport(`D&D Beyond PDF "${character.name}"`, character.items, 1, async () => {
-            await saveCharacter(character);
+            await saveCharacter(character, db);
             if (character.items.length > 0) {
-              await upsertCompendiumEntities(character.items);
+              await upsertCompendiumEntities(character.items, {}, db);
               const refreshed = await db.compendium.toArray();
               setCompendium(refreshed);
             }
@@ -425,7 +425,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
 
         if (piped.format === 'app-bundle' && piped.bundle !== undefined) {
           stageImport('backup bundle', piped.accepted, piped.characters.length, async () => {
-            const summary = await importBackupBundle(piped.bundle, 'merge');
+            const summary = await importBackupBundle(piped.bundle, 'merge', db);
             const [refreshedChars, refreshedCompendium, refreshedEncounters, refreshedCampaigns, refreshedScenes] = await Promise.all([
               db.characters.toArray(),
               db.compendium.toArray(),
@@ -498,7 +498,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         pushToast(`Not created: ${reason}`, 'warn');
         return;
       }
-      await upsertCompendiumEntities([entity]);
+      await upsertCompendiumEntities([entity], {}, db);
       setCompendium((prev) => [entity, ...prev.filter((i) => i.id !== entity.id)]);
       if (addToSheet && entity.category !== 'monster') {
         const sheetItem: CompendiumEntity = {
@@ -541,7 +541,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
         ...(action === 'keep-both' ? {} : { keepId: keepId ?? group.members[0]!.id }),
         decidedAt: new Date().toISOString(),
       };
-      await saveDuplicateDecision(decision);
+      await saveDuplicateDecision(decision, db);
       setDupDecisions((prev) => [...prev.filter((d) => d.id !== decision.id), decision]);
       appendLog(`Duplicates: ${action} for ${group.members.map((m) => m.name).join(' / ')}.`, 'info');
     },
@@ -550,7 +550,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
 
   const undoDuplicateDecision = useCallback(
     async (groupId: string) => {
-      await deleteDuplicateDecision(groupId);
+      await deleteDuplicateDecision(groupId, db);
       setDupDecisions((prev) => prev.filter((d) => d.id !== groupId));
     },
     []
@@ -610,7 +610,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
       characterListLiveRef.current = replace
         ? characterListLiveRef.current.map((c) => (c.id === targetChar.id ? targetChar : c))
         : [...characterListLiveRef.current, targetChar];
-      await saveCharacter(targetChar);
+      await saveCharacter(targetChar, db);
       setCharacterList((prev) => (replace ? prev.map((c) => (c.id === targetChar.id ? targetChar : c)) : [...prev, targetChar]));
       setRawChar(targetChar);
       setPendingConcDc(null);
@@ -787,15 +787,15 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
 
                 // Upsert incoming entities first so a failed write never leaves the old pack deleted.
                 if (fetched.entities.length > 0) {
-                  await upsertCompendiumEntities(fetched.entities);
-                  await markOrphans(new Set([...keep, ...latestKeptIds]), false);
+                  await upsertCompendiumEntities(fetched.entities, {}, db);
+                  await markOrphans(new Set([...keep, ...latestKeptIds]), false, db);
                 }
                 if (latestAdoption.size > 0) {
-                  moved = await adoptEntityIds(latestAdoption);
+                  moved = await adoptEntityIds(latestAdoption, db);
                 }
                 if (toDelete.length > 0) {
                   await db.compendium.bulkDelete(toDelete);
-                  if (stale.length > 0) await markOrphans(new Set(stale), true);
+                  if (stale.length > 0) await markOrphans(new Set(stale), true, db);
                 }
                 record = {
                   ...toInstalledPack(fetched, cfg),
@@ -803,7 +803,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
                   // a personal pack the table later pins stays personal; one the table installed stays managed
                   ...((latestExisting ? latestExisting.managedByCampaign : mode.managed) ? { managedByCampaign: true } : {}),
                 };
-                await savePack(record);
+                await savePack(record, db);
                 const nextPacks = [...dbPacks.filter((p) => p.id !== record.id), record];
                 // spell slots and class pools, now that the pack's own classes are known
                 // A character that is already saved is the player's copy now (hit points, levels, gear): an update or
@@ -812,7 +812,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
                 packCharacters = fetched.characters
                   .filter((ch) => !savedIds.has(ch.id))
                   .map((ch) => prepareImportedCharacter(ch, nextPacks));
-                for (const ch of packCharacters) await saveCharacter(ch);
+                for (const ch of packCharacters) await saveCharacter(ch, db);
               }
             );
             installed = record;
@@ -945,7 +945,7 @@ export function useContentImportActions(core: StoreCore, deps: ContentImportDeps
             removed.push(...owned.map(String));
             if (owned.length > 0) await db.compendium.bulkDelete(owned);
             await db.packs.delete(packId);
-            if (owned.length > 0) await markOrphans(new Set(removed), true);
+            if (owned.length > 0) await markOrphans(new Set(removed), true, db);
 
             if (opts?.removeFromSheets || opts?.removeCharacters) {
               const removedIds = new Set(removed);

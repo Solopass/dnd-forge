@@ -64,6 +64,7 @@ export function useLiveSessionControls(core: StoreCore, deps: SessionControlDeps
     lastBroadcastDigestRef,
     resolvedSheet,
     campaign,
+    db,
   } = core;
   const { importSingleCharacter, sendSnapshotTo, sendCampaignPacks, announcedClaimRef, knownConditionsRef } = deps;
 
@@ -398,7 +399,7 @@ export function useLiveSessionControls(core: StoreCore, deps: SessionControlDeps
     };
     encounterRef.current = next;
     setEncounter(next);
-    void saveEncounter(next).catch((err) => {
+    void saveEncounter(next, db).catch((err) => {
       const reason = err instanceof Error ? err.message : 'Storage write failed';
       appendLog(`Could not save encounter AC sync: ${reason}`, 'warn');
     });

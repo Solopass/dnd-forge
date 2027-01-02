@@ -26,6 +26,8 @@ import { getStoredTurn } from '../../storage/live-turn';
 import { AiProposalEntry, LiveInviteInfo, LivePeerInfo, LiveSessionEvent, LiveTableMessage, LiveTableRole, LiveTableSession } from '../../engine/live-sync';
 import { playTableSound } from '../../engine/sound';
 import {
+  db as defaultDb,
+  type DndForgeDatabase,
   saveCampaign,
   saveCharacter,
   appendGameLog,
@@ -78,7 +80,12 @@ const vitalsOf = (c: RawCharacterState): SheetVitals => ({
   conditions: [...c.conditions],
 });
 
-export function useStoreCore(initialCharacter: RawCharacterState, initialEncounter: CombatEncounterState) {
+export function useStoreCore(
+  initialCharacter: RawCharacterState,
+  initialEncounter: CombatEncounterState,
+  customDb?: DndForgeDatabase
+) {
+  const db = customDb ?? defaultDb;
   const defaultCampaign = useMemo(() => createDefaultCampaign(), []);
 
   const [rawChar, setRawChar] = useState<RawCharacterState>(initialCharacter);
@@ -489,7 +496,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     if (batch.length === 0) return;
     pendingLogRef.current = [];
     try {
-      const keys = await appendGameLog(batch.map((b) => b.event));
+      const keys = await appendGameLog(batch.map((b) => b.event), db);
       const seqById = new Map(batch.map((b, i) => [b.lineId, keys[i]] as const));
       setConsoleLines((prev) => prev.map((l) => (seqById.has(l.id) ? { ...l, seq: seqById.get(l.id) } : l)));
     } catch {
@@ -650,6 +657,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   }, [bumpUndoToken, syncHistoryCounts]);
 
   useStoreHydration({
+    db,
     initialCharacter,
     initialEncounter,
     defaultCampaign,
@@ -742,7 +750,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           ? list.map((c) => (c.id === next.id ? next : c))
           : [...list, next]
       );
-      persistSafely(next.name || 'character', () => saveCharacter(next));
+      persistSafely(next.name || 'character', () => saveCharacter(next, db));
       tabSyncRef.current?.announceCharacter(next);
     },
     [recordUndoSnapshot, persistSafely]
@@ -763,7 +771,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           ? list.map((e) => (e.id === next.id ? next : e))
           : [...list, next]
       );
-      persistSafely(next.name || 'encounter', () => saveEncounter(next));
+      persistSafely(next.name || 'encounter', () => saveEncounter(next, db));
       const won = livePlayerRef.current ? null : fightWonLine(prev, next);
       if (won) appendLog(won, 'crit');
       const wokeLines = isApplyingRemoteRef.current ? [] : damageEndedLines(prev, next);
@@ -793,7 +801,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       }
       characterListRef.current = characterListRef.current.map((c) => (c.id === characterId ? next : c));
       setCharacterList((list) => list.map((c) => (c.id === characterId ? next : c)));
-      persistSafely(next.name || 'character', () => saveCharacter(next));
+      persistSafely(next.name || 'character', () => saveCharacter(next, db));
       tabSyncRef.current?.announceCharacter(next);
     },
     [recordUndoSnapshot, persistSafely]
@@ -819,7 +827,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
     }
     characterListRef.current = characterListRef.current.map((c) => (c.id === characterId ? next : c));
     setCharacterList((list) => list.map((c) => (c.id === characterId ? next : c)));
-    persistSafely(next.name || 'character', () => saveCharacter(next));
+    persistSafely(next.name || 'character', () => saveCharacter(next, db));
     tabSyncRef.current?.announceCharacter(next);
   }, [persistSafely]);
 
@@ -834,7 +842,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       held.push(vitalsOf(current));
       const next = { ...current, ...vitals };
       changed.set(next.id, next);
-      persistSafely(next.name || 'character', () => saveCharacter(next));
+      persistSafely(next.name || 'character', () => saveCharacter(next, db));
       tabSyncRef.current?.announceCharacter(next);
     }
     characterListRef.current = characterListRef.current.map((c) => changed.get(c.id) ?? c);
@@ -959,8 +967,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       }
       setRawChar(lastSnapshot.rawChar);
       setEncounter(lastSnapshot.encounter);
-      persistSafely(lastSnapshot.rawChar.name || 'character', () => saveCharacter(lastSnapshot.rawChar));
-      persistSafely(lastSnapshot.encounter.name || 'encounter', () => saveEncounter(lastSnapshot.encounter));
+      persistSafely(lastSnapshot.rawChar.name || 'character', () => saveCharacter(lastSnapshot.rawChar, db));
+      persistSafely(lastSnapshot.encounter.name || 'encounter', () => saveEncounter(lastSnapshot.encounter, db));
       setCharacterList((list) =>
         list.map((c) => (c.id === lastSnapshot.rawChar.id ? lastSnapshot.rawChar : c))
       );
@@ -1009,8 +1017,8 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
       }
       setRawChar(lastSnapshot.rawChar);
       setEncounter(lastSnapshot.encounter);
-      persistSafely(lastSnapshot.rawChar.name || 'character', () => saveCharacter(lastSnapshot.rawChar));
-      persistSafely(lastSnapshot.encounter.name || 'encounter', () => saveEncounter(lastSnapshot.encounter));
+      persistSafely(lastSnapshot.rawChar.name || 'character', () => saveCharacter(lastSnapshot.rawChar, db));
+      persistSafely(lastSnapshot.encounter.name || 'encounter', () => saveEncounter(lastSnapshot.encounter, db));
       setCharacterList((list) =>
         list.map((c) => (c.id === lastSnapshot.rawChar.id ? lastSnapshot.rawChar : c))
       );
@@ -1057,7 +1065,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
           ? list.map((c) => (c.id === next.id ? next : c))
           : [...list, next]
       );
-      persistSafely(next.name || 'campaign', () => saveCampaign(next));
+      persistSafely(next.name || 'campaign', () => saveCampaign(next, db));
     },
     [persistSafely]
   );
@@ -1073,6 +1081,7 @@ export function useStoreCore(initialCharacter: RawCharacterState, initialEncount
   activePingsRef.current = activePings;
 
   return {
+    db,
     defaultCampaign,
     rawChar,
     setRawChar,
